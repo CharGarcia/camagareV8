@@ -204,10 +204,11 @@ el concepto de respaldo.
 
 Es la misma configuración que *Configuración Contable → Nómina → Reglas por
 Empleado*: lo que se cambia en un lado se ve en el otro. Los cambios rigen para
-los roles que se contabilicen desde ese momento. En cada concepto
-del asiento del rol se usa la cuenta propia del empleado si la tiene y, si no, la
-General. Si el rol sale en un solo asiento o en uno por empleado se elige en
-*Configuración Contable → Nómina → Configuración General*.
+los roles que se contabilicen desde ese momento. Un empleado con
+cuentas personalizadas siempre tiene su propio asiento del rol, con sus cuentas
+(y la General en los conceptos que no personalizó). Los que usan la General salen
+juntos o uno por uno según *Configuración Contable → Nómina → Configuración
+General*.
 
 ## Ficha en PDF y Excel
 
@@ -405,7 +406,7 @@ producción**: es un catálogo maestro, siempre el mismo.
 
 ## Historial de cambios
 
-- **1.19** — Las cuentas propias del empleado se usan en sus líneas del asiento del rol y, donde no tiene, la General. Si el rol sale en un solo asiento o en uno por empleado ya no se elige en Configuración de Empresa sino en Configuración Contable → Nómina.
+- **1.19** — El empleado con cuentas personalizadas siempre tiene su propio asiento del rol. Para los que usan la General, la opción un solo asiento / uno por empleado pasa de Configuración de Empresa a Configuración Contable → Nómina.
 - **1.18** — En la pestaña **Contable**, con el asiento en *General*, las cuentas se pueden cambiar ahí mismo: se cambia la cuenta General de la empresa (todos los empleados), con aviso y confirmación.
 - **1.17** — Nueva pestaña **Contable**: cuentas del asiento del rol del empleado, con el selector *General / Personalizado* y solo los conceptos que corresponden a su forma de pago de fondos de reserva, décimos y aporte al IESS. Cambiar esas opciones en la pestaña Laboral ya no altera los roles generados antes.
 

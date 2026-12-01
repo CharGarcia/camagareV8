@@ -369,20 +369,27 @@ class RolAsientoService
         // La cuenta de cada línea se resuelve por concepto (cuentaCadena), igual que en la factura
         // de venta: la personalizada del empleado (Configuración Contable → Reglas por Empleado o
         // pestaña Contable de su ficha) y, si no la tiene, la General.
-        // Cuántos asientos salen lo elige la empresa en Configuración Contable → Nómina →
-        // Configuración General (asientos_preferencia_empresa): 'general' = uno solo para todo el
-        // rol (por defecto), 'por_empleado' = uno por cada empleado.
+        // Asientos que salen:
+        //  - Empleado con cuentas personalizadas: SIEMPRE su propio asiento, con sus cuentas (y la
+        //    General en los conceptos que no personalizó).
+        //  - Empleados que usan la Configuración General: lo elige la empresa en Configuración
+        //    Contable → Nómina → Configuración General (asientos_preferencia_empresa): 'general' =
+        //    uno solo para todos ellos (por defecto), 'por_empleado' = uno por cada uno.
         $porEmpleado = $progRepo->getMetodoPreferencia($idEmpresa, 'nomina') === 'por_empleado';
         $overridesPorEmpleado = [];
+        $empleadosPropios = [];
         foreach ($detalle as $lin) {
             $idEmp = (int) $lin['id_empleado'];
             $overridesPorEmpleado[$idEmp] = $progRepo->getReglasEmpleado($idEmpresa, $idEmp);
+            if (!empty($overridesPorEmpleado[$idEmp])) {
+                $empleadosPropios[$idEmp] = true;
+            }
         }
 
         // Líneas agrupadas por empleado (id_empleado => líneas[]) para validar el cuadre de cada
-        // uno contra el rol. En un solo asiento se funden SUMANDO por cuenta (agruparPorCuenta) —
-        // una línea por cuenta con el total, no una por empleado por concepto; por empleado, cada
-        // grupo es su propio asiento.
+        // uno contra el rol. En el asiento general se funden SUMANDO por cuenta (agruparPorCuenta)
+        // — una línea por cuenta con el total, no una por empleado por concepto; en los
+        // individuales, cada grupo es su propio asiento.
         $lineasPorEmpleado = [];
         $push = function (string $codigo, string $lado, float $valor, string $concepto, array $empOv, int $idEmp, string $nombre) use (&$lineasPorEmpleado, $cuentaDe, $ref): void {
             $valor = round($valor, 2);
@@ -441,7 +448,7 @@ class RolAsientoService
         $propia = $this->repo->beginTransactionPropia();
         try {
             $this->repo->lockContabilizacion($idRol, $idEmpresa);
-            $resultado = $this->persistir($cab, $idRol, $idEmpresa, $idUsuario, $ref, $porEmpleado, $lineasPorEmpleado, $nombresPorEmpleado, $asientoService);
+            $resultado = $this->persistir($cab, $idRol, $idEmpresa, $idUsuario, $ref, $porEmpleado, $empleadosPropios, $lineasPorEmpleado, $nombresPorEmpleado, $asientoService);
             if ($propia) $this->repo->commit();
             return $resultado;
         } catch (\Throwable $e) {
@@ -505,13 +512,15 @@ class RolAsientoService
     /**
      * Guarda el/los asiento(s) del rol. Corre dentro de la transacción y el candado de contabilizar().
      *
-     * $porEmpleado = false: un solo asiento con todo el rol, sumado por cuenta.
-     * $porEmpleado = true:  un asiento por cada empleado (*Rol … - Nombre*).
+     * Empleados con cuentas personalizadas ($empleadosPropios: id_empleado => true): siempre un
+     * asiento propio cada uno. Los que usan la Configuración General: con $porEmpleado = false,
+     * un solo asiento para todos ellos, sumado por cuenta; con true, uno por cada uno
+     * (*Rol … - Nombre*).
      *
      * Los asientos que ya tenía el rol se reutilizan (se actualizan en el mismo lugar) y los que
      * sobran se anulan: cambiar el método entre una contabilización y otra no duplica la nómina.
      */
-    private function persistir(array $cab, int $idRol, int $idEmpresa, int $idUsuario, string $ref, bool $porEmpleado, array $lineasPorEmpleado, array $nombresPorEmpleado, AsientoContableService $asientoService): array
+    private function persistir(array $cab, int $idRol, int $idEmpresa, int $idUsuario, string $ref, bool $porEmpleado, array $empleadosPropios, array $lineasPorEmpleado, array $nombresPorEmpleado, AsientoContableService $asientoService): array
     {
         $fecha          = $cab['fecha_pago'] ?: date('Y-m-t', mktime(0, 0, 0, (int) $cab['periodo_mes'], 1, (int) $cab['periodo_anio']));
         $tituloBase     = CatalogoRol::nombreTipo((string) $cab['tipo_rol']) . ' - ' . $ref;
@@ -531,52 +540,61 @@ class RolAsientoService
         }
 
         // ── Grupos: cada uno es un asiento ──────────────────────────────────────
+        // Individual: todo empleado con cuentas personalizadas y, con $porEmpleado, también los
+        // que usan la General. General: los que usan la General, juntos y sumados por cuenta.
         $grupos = [];
-        if ($porEmpleado) {
-            foreach ($lineasPorEmpleado as $idEmp => $lineasEmp) {
+        $lineasGeneral = [];
+        foreach ($lineasPorEmpleado as $idEmp => $lineasEmp) {
+            if ($porEmpleado || isset($empleadosPropios[$idEmp])) {
                 $grupos[] = [
                     'empleado' => (int) $idEmp,
                     'concepto' => $tituloBase . ' - ' . ($nombresPorEmpleado[$idEmp] ?? ''),
                     'lineas'   => $lineasEmp,
                 ];
+            } else {
+                $lineasGeneral[] = $lineasEmp;
             }
-        } else {
-            $grupos[] = [
+        }
+        if (!empty($lineasGeneral)) {
+            array_unshift($grupos, [
                 'empleado' => null,
                 'concepto' => $tituloBase,
-                'lineas'   => $this->agruparPorCuenta(array_merge(...array_values($lineasPorEmpleado))),
-            ];
+                'lineas'   => $this->agruparPorCuenta(array_merge(...$lineasGeneral)),
+            ]);
         }
 
         // ── Emparejar con los asientos que el rol ya tenía ──────────────────────
-        // Por empleado: el asiento previo cuyas líneas son solo de ese empleado. Un solo asiento:
-        // el previo que cubre más empleados (el general de antes, si lo hay). Lo demás se anula.
+        // Primero los individuales: el asiento previo cuyas líneas son solo de ese empleado.
+        // Luego el general: el general de antes (sus líneas sumadas no llevan empleado) o, si no
+        // hay, el que cubra más empleados. Lo que quede sin reclamar se anula.
         $sinReclamar = [];
         foreach ($idsExistentes as $idExistente) {
             $sinReclamar[$idExistente] = array_map('intval', $asientoService->getEntidadesDeAsiento($idExistente, 'empleado'));
         }
         $previoPorGrupo = [];
         foreach ($grupos as $i => $g) {
-            if ($g['empleado'] !== null) {
-                foreach ($sinReclamar as $idA => $ents) {
-                    if ($ents === [$g['empleado']]) {
-                        $previoPorGrupo[$i] = $idA;
-                        unset($sinReclamar[$idA]);
-                        break;
-                    }
+            if ($g['empleado'] === null) continue;
+            foreach ($sinReclamar as $idA => $ents) {
+                if ($ents === [$g['empleado']]) {
+                    $previoPorGrupo[$i] = $idA;
+                    unset($sinReclamar[$idA]);
+                    break;
                 }
-            } elseif (!empty($sinReclamar)) {
-                $mejor = null;
-                $mejorN = -1;
-                foreach ($sinReclamar as $idA => $ents) {
-                    if (count($ents) > $mejorN) {
-                        $mejor  = $idA;
-                        $mejorN = count($ents);
-                    }
-                }
-                $previoPorGrupo[$i] = $mejor;
-                unset($sinReclamar[$mejor]);
             }
+        }
+        foreach ($grupos as $i => $g) {
+            if ($g['empleado'] !== null || empty($sinReclamar)) continue;
+            $mejor = null;
+            $mejorN = -1;
+            foreach ($sinReclamar as $idA => $ents) {
+                $n = empty($ents) ? PHP_INT_MAX : count($ents);
+                if ($n > $mejorN) {
+                    $mejor  = $idA;
+                    $mejorN = $n;
+                }
+            }
+            $previoPorGrupo[$i] = $mejor;
+            unset($sinReclamar[$mejor]);
         }
         foreach (array_keys($sinReclamar) as $idSobrante) {
             $asientoService->anular($idSobrante, $idEmpresa, $idUsuario);

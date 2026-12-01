@@ -252,8 +252,8 @@
             if (!res.ok) throw new Error(res.error || 'No se pudo guardar.');
             metodoNominaActual = metodo;
             const texto = metodo === 'por_empleado'
-                ? 'Los roles que se contabilicen desde ahora generarán un asiento por cada empleado.'
-                : 'Los roles que se contabilicen desde ahora generarán un solo asiento para todos los empleados.';
+                ? 'Desde ahora, cada empleado que usa la configuración General tendrá su propio asiento del rol.'
+                : 'Desde ahora, los empleados que usan la configuración General irán juntos en un solo asiento del rol.';
             if (window.Swal) Swal.fire({ icon: 'success', title: 'Guardado', text: texto, timer: 2200, showConfirmButton: false });
         } catch (err) {
             ASIENTOPROG_marcarMetodoNomina(metodoNominaActual);

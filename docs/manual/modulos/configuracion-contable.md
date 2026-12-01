@@ -492,17 +492,18 @@ concepto opcional.
 ## Nómina: un solo asiento o uno por cada empleado
 
 Al elegir **Nómina** y abrir **1. Configuración General**, arriba de las cuentas
-está **Asiento del rol mensual**, con dos botones:
+está **Asiento de los empleados con esta configuración General**, con dos
+botones. La opción decide cómo se contabilizan **solo los empleados que usan las
+cuentas generales**:
 
 | Opción | Qué genera al contabilizar un rol |
 |--------|-----------------------------------|
-| **Un solo asiento para todos los empleados** (por defecto) | Un asiento por rol, sumado por cuenta: los empleados que usan la cuenta General quedan juntos en una línea y la cuenta propia de un empleado en su propia línea. |
-| **Un asiento por cada empleado** | Un asiento por empleado, con su nombre en el concepto (*Rol … - Nombre*). |
+| **Un solo asiento para todos** (por defecto) | Un asiento con todos esos empleados juntos, sumado por cuenta. |
+| **Un asiento por cada empleado** | Un asiento por cada uno, con su nombre en el concepto (*Rol … - Nombre*), usando las cuentas generales. |
 
-En las dos opciones las cuentas se eligen igual, como en una factura de venta:
-la **cuenta propia** del empleado en ese concepto (*Reglas por Empleado* o
-pestaña **Contable** de su ficha) y, si no la tiene, la de **Configuración
-General**.
+Un empleado con **cuentas personalizadas** (*Reglas por Empleado* o pestaña
+**Contable** de su ficha) **no depende de esta opción**: siempre genera su propio
+asiento con sus cuentas, y en los conceptos que no personalizó usa la General.
 
 - Se guarda al hacer clic y queda registrado en el log del sistema. Cambiarlo
   requiere permiso de modificar.
@@ -684,7 +685,7 @@ retención, cuentas eliminadas) se configura aquí.
 
 ## Historial de cambios
 
-- **1.45** — Nómina: nueva opción **Asiento del rol mensual** en Configuración General para elegir entre un solo asiento para todos los empleados (por defecto) o uno por cada empleado. Reemplaza a la opción que estaba en Configuración de Empresa.
+- **1.45** — Nómina: nueva opción en Configuración General para que los empleados que usan las cuentas generales salgan en un solo asiento (por defecto) o en uno por cada empleado. El empleado con cuentas personalizadas siempre tiene su propio asiento. Reemplaza a la opción que estaba en Configuración de Empresa.
 - **1.44** — Nómina incorpora cuatro conceptos opcionales según la forma de pago de los beneficios: *Fondos de Reserva pagados en rol*, *Décimo Tercero mensualizado*, *Décimo Cuarto mensualizado* y *Fondos de Reserva por Pagar IESS*. Lo pagado en el rol deja de ir a *Ingresos No Gravados* cuando el gasto del beneficio tiene cuenta. Las reglas por empleado también se editan desde la pestaña **Contable** de la ficha del empleado.
 - **1.43** — El aviso de asientos pendientes ya no trae el enlace **Configurar** a esta pantalla: las cuentas que faltan
   se asignan en el propio aviso, en la pestaña de cada tipo de asiento. Lo que el aviso no puede asignar se configura aquí.
