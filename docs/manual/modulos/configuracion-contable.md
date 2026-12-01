@@ -31,6 +31,11 @@ configurada. *Cierre del Ejercicio* aparece siempre. Si llega desde otra pantall
 con un tipo de asiento ya elegido (por ejemplo, desde Configuración de Producción),
 el tipo pedido se muestra aunque no cumpla esa regla.
 
+Al pulsar **Configurar**, la tarjeta **Configuración para: …** trae un recuadro
+**Cómo funciona** con la ayuda **de ese tipo de asiento**: qué documento lo
+genera, qué cuentas pide, qué reglas específicas admite y qué pasa si falta una
+cuenta. Cambia al elegir otro tipo.
+
 ## De lo general a lo específico
 
 Las cuentas se resuelven por **especificidad**: si una entidad concreta —un
@@ -685,7 +690,7 @@ retención, cuentas eliminadas) se configura aquí.
 
 ## Historial de cambios
 
-- **1.45** — Nómina: nueva opción en Configuración General para que los empleados que usan las cuentas generales salgan en un solo asiento (por defecto) o en uno por cada empleado. El empleado con cuentas personalizadas siempre tiene su propio asiento. Reemplaza a la opción que estaba en Configuración de Empresa.
+- **1.45** — El recuadro **Cómo funciona** de la tarjeta *Configuración para: …* muestra la ayuda propia de cada tipo de asiento (antes era el mismo texto de ventas y compras para todos). Nómina: nueva opción en Configuración General para que los empleados que usan las cuentas generales salgan en un solo asiento (por defecto) o en uno por cada empleado. El empleado con cuentas personalizadas siempre tiene su propio asiento. Reemplaza a la opción que estaba en Configuración de Empresa.
 - **1.44** — Nómina incorpora cuatro conceptos opcionales según la forma de pago de los beneficios: *Fondos de Reserva pagados en rol*, *Décimo Tercero mensualizado*, *Décimo Cuarto mensualizado* y *Fondos de Reserva por Pagar IESS*. Lo pagado en el rol deja de ir a *Ingresos No Gravados* cuando el gasto del beneficio tiene cuenta. Las reglas por empleado también se editan desde la pestaña **Contable** de la ficha del empleado.
 - **1.43** — El aviso de asientos pendientes ya no trae el enlace **Configurar** a esta pantalla: las cuentas que faltan
   se asignan en el propio aviso, en la pestaña de cada tipo de asiento. Lo que el aviso no puede asignar se configura aquí.

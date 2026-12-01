@@ -201,18 +201,9 @@ $base = BASE_URL;
                 </button>
             <?php endif; ?>
         </div>
-        <div class="text-muted mt-2 pt-2 border-top" style="font-size:0.72rem; line-height:1.55;">
-            <span class="fw-bold text-dark"><i class="bi bi-info-circle me-1"></i>Cómo funciona:</span>
-            La pestaña <b>General</b> es la base obligatoria: una cuenta por cada concepto (ventas/compras, IVA, cuentas por cobrar/pagar, costo, etc.). Sobre esa base puedes crear <b>reglas específicas</b> por Cliente/Proveedor, Producto, Categoría o Marca.
-            <div class="fw-bold text-dark mt-1">Cómo decide el sistema la cuenta de cada documento (cascada):</div>
-            <ul class="mb-1 mt-1 ps-3">
-                <li><b>1. Cliente / Proveedor</b> — si la entidad del documento tiene reglas, <b>todo el documento se contabiliza con sus cuentas</b>; los conceptos que no le configuraste pasan directo a <b>General</b> (no se reparten por producto).</li>
-                <li><b>2. Producto → Categoría → Marca</b> — solo cuando el documento <b>no</b> tiene cliente/proveedor con reglas. En <b>Ventas con Factura</b> (incluye Notas de Crédito, que reusan la misma configuración), <b>Recibos de Venta</b> y <b>Compras</b>, cada línea arma su <b>asiento completo</b> con la cuenta de su producto/ítem (si no, categoría; si no, marca): Cuenta por Cobrar/Por Pagar, Subtotal, Costo e Inventario pueden quedar repartidos en varias líneas contables, una por cada producto/categoría/marca presente en el documento. En Ventas/Recibos el ICE también se reparte así; en Compras, ICE sigue sin repartirse (el subtotal ya viene neto por línea).</li>
-                <li><b>3. Tipo de Producción (Bien / Servicio)</b> — solo en <b>Ventas con Factura</b> (y Notas de Crédito) y <b>Recibos de Venta</b>, y solo para las líneas cuyo producto no resolvió cuenta por Producto/Categoría/Marca. Es la dimensión menos específica de las cuatro (solo 2 valores posibles), por eso se evalúa al final, justo antes de caer a General.</li>
-                <li><b>4. General</b> — todo lo que no haya resuelto un nivel anterior (para cualquier concepto que la entidad no cubrió).</li>
-            </ul>
-            <b>Propina</b> nunca se reparte por Producto/Categoría/Marca/Tipo de Producción: siempre sale del Cliente/Proveedor o de la General. El <b>IVA por tarifa</b> tiene su propia cascada independiente (cliente/proveedor → producto → categoría → marca → general; Tipo de Producción no participa en esa cascada). Las columnas <b>Debe / Haber</b> indican la naturaleza de la cuenta, y <b>“Copiar cuentas de General”</b> precarga las cuentas base.
-        </div>
+        <!-- Ayuda «Cómo funciona» propia de cada tipo de asiento (App\Helpers\AyudaConfiguracionContable).
+             Se dibujan todas ocultas; ASIENTOPROG_mostrarAyuda() deja visible la del tipo elegido. -->
+        <?= \App\Helpers\AyudaConfiguracionContable::paneles() ?>
     </div>
 
     <!-- Productos/servicios sin categoría o marca cuando el tipo se contabiliza por ellas (ASIENTOPROG_renderSinClasificacion) -->

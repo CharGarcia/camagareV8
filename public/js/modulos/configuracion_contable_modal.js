@@ -208,6 +208,16 @@
         }
     });
 
+    // Ayuda «Cómo funciona» del tipo de asiento elegido (paneles de AyudaConfiguracionContable);
+    // si el tipo no tiene una propia, la general.
+    function ASIENTOPROG_mostrarAyuda(tipoAsiento) {
+        const paneles = document.querySelectorAll('.cc-ayuda-tipo');
+        const propia = Array.from(paneles).some(p => p.dataset.tipo === tipoAsiento);
+        paneles.forEach(p => {
+            p.style.display = (p.dataset.tipo === (propia ? tipoAsiento : '_general')) ? '' : 'none';
+        });
+    }
+
     // ── Nómina: un solo asiento por rol o uno por empleado (asientos_preferencia_empresa) ──
     let metodoNominaActual = 'general';
     let metodoNominaGuardando = false;
@@ -286,6 +296,7 @@
             if (res.ok) {
                 const btnCopiaRecibo = document.getElementById('btnCopiarFacturaARecibo');
                 if (btnCopiaRecibo) btnCopiaRecibo.style.display = tipoAsiento === 'recibos_venta' ? '' : 'none';
+                ASIENTOPROG_mostrarAyuda(tipoAsiento);
                 ASIENTOPROG_cargarMetodoNomina(tipoAsiento);
                 ASIENTOPROG_renderSinClasificacion(res.sin_clasificacion);
                 // Modos especiales con dos acordeones (referencias de otros módulos)
