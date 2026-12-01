@@ -17,6 +17,7 @@ import {
   TipoIdentificacion,
 } from '../api/clientes';
 import { mensajeError } from '../api/client';
+import { useUbicacionAccion } from '../hooks/useUbicacionAccion';
 import SelectorLista from '../components/SelectorLista';
 
 const RUC = '04';
@@ -30,6 +31,8 @@ export default function ClienteFormScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'ClienteForm'>>();
   const idCliente = route.params?.id;
   const editando = !!idCliente;
+  // Recorrido de usuarios: ubicación al guardar (solo si la empresa lo activó).
+  const ubicacion = useUbicacionAccion(!editando);
 
   const [cargando, setCargando] = useState(editando);
   const [guardando, setGuardando] = useState(false);
@@ -184,7 +187,7 @@ export default function ClienteFormScreen() {
           { text: 'OK', onPress: () => navigation.goBack() },
         ]);
       } else {
-        await crearCliente(input);
+        await crearCliente({ ...input, ubicacion: await ubicacion.obtener() });
         Alert.alert('Cliente creado', 'El cliente se registró correctamente.', [
           { text: 'OK', onPress: () => navigation.goBack() },
         ]);

@@ -33,6 +33,7 @@ import {
 import { ClienteListado, listarClientes } from '../api/clientes';
 import { ProductoListado, listarProductos } from '../api/productos';
 import { mensajeError } from '../api/client';
+import { useUbicacionAccion } from '../hooks/useUbicacionAccion';
 import SelectorFechaHora from '../components/SelectorFechaHora';
 import SelectorLista from '../components/SelectorLista';
 import { modoIva, r2, redondear, repartirIva } from '../utils/iva';
@@ -112,6 +113,8 @@ export default function FacturaVentaFormScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'FacturaVentaForm'>>();
   const idFactura = route.params?.id;
+  // Recorrido de usuarios: ubicación al guardar (solo si la empresa lo activó).
+  const ubicacion = useUbicacionAccion();
 
   const [modo, setModo] = useState<Modo>(idFactura ? 'ver' : 'crear');
   const [cargando, setCargando] = useState(!!idFactura);
@@ -498,6 +501,7 @@ export default function FacturaVentaFormScreen() {
         await cargarFactura();
       } else {
         const res = await crearFactura({
+          ubicacion: await ubicacion.obtener(),
           fecha_emision: fechaLocalISO(fechaEmision),
           id_cliente: clienteSeleccionado.id,
           id_establecimiento: idEstablecimiento as number,
@@ -667,6 +671,7 @@ export default function FacturaVentaFormScreen() {
     setError(null);
     try {
       const res = await registrarCobro({
+        ubicacion: await ubicacion.obtener(),
         token_guardado: tokenCobro.current,
         id_factura: id,
         monto,

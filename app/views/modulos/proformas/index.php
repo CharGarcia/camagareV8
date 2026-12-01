@@ -270,6 +270,11 @@ window.PF_CONFIG  = {
     // Empresa → Facturación «¿Se puede editar la descripción…?» (apagado por defecto):
     // permite modificar la descripción de un producto del catálogo solo en la proforma.
     editar_descripcion: <?= (($empresa['editar_descripcion_factura'] ?? false) === 'true' || ($empresa['editar_descripcion_factura'] ?? false) === true) ? 'true' : 'false' ?>,
+    // Empresa → Facturación «Permitir ingreso de registros libremente»: igual que en
+    // Facturas de Venta, se puede escribir un ítem que no está en el catálogo; al guardar
+    // se crea como servicio. Apagado: solo productos del catálogo (el servidor lo valida).
+    facturacion_libre: <?= \App\Helpers\Booleano::es($empresa['facturacion_libre'] ?? false) ? 'true' : 'false' ?>,
+    id_tarifa_iva_defecto_libre: <?= !empty($empresa['id_tarifa_iva_defecto_libre']) ? (int) $empresa['id_tarifa_iva_defecto_libre'] : 'null' ?>,
     storageKey: 'pf_borrador_<?= (int)($_SESSION['id_empresa'] ?? 0) ?>_<?= (int)($_SESSION['id_usuario'] ?? 0) ?>',
     // Regresar una proforma aprobada a borrador: solo administrador (nivel 2) y
     // superadministrador (nivel 3). El servidor lo vuelve a validar.

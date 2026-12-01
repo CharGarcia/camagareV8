@@ -380,11 +380,15 @@ class FacturasVentaController extends ApiBaseController
 
         $data['token_guardado'] = $tokenGuardado;
 
+        $this->exigirUbicacion($body);
+
         try {
             $id = $this->service->crear($data);
         } catch (Throwable $e) {
             $this->jsonError('ERROR_GUARDAR', $e->getMessage(), 422);
         }
+
+        $this->registrarUbicacion($body, 'crear', 'ventas_cabecera', (int) $id);
 
         // ya_existia: era un reintento y la factura ya estaba guardada; no se creó otra.
         $this->jsonOk(['id' => $id, 'ya_existia' => $this->service->ultimoGuardadoPrevio], [], 201);
@@ -866,6 +870,8 @@ class FacturasVentaController extends ApiBaseController
         $idEmpresa = (int) $_SESSION['id_empresa'];
         $idUsuario = (int) $_SESSION['id_usuario'];
 
+        $this->exigirUbicacion($body);
+
         // Guardado único (CLAUDE.md §8): la transacción se abre aquí, ANTES de validar el
         // saldo, y lo primero es buscar la clave del formulario de cobro. Un reintento tras
         // perderse la respuesta devuelve el ingreso ya creado; sin esto, un cobro parcial
@@ -1061,6 +1067,8 @@ class FacturasVentaController extends ApiBaseController
 
         // La transacción es nuestra: el asiento se genera después del COMMIT (ver IngresoService::crear).
         $ingresoService->tareasPostCommit($idIngreso, $payload);
+
+        $this->registrarUbicacion($body, 'cobrar', 'ingresos_cabecera', (int) $idIngreso, 'modulos/ingresos');
 
         $this->jsonOk(['id_ingreso' => $idIngreso, 'ya_existia' => false], [], 201);
     }

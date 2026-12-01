@@ -24,6 +24,7 @@ use App\repositories\modulos\EgresoRepository;
 use App\repositories\modulos\FormaPagoRepository;
 use App\Rules\modulos\EgresoRules;
 use App\Services\LogSistemaService;
+use App\Services\modulos\ActividadUbicacionService;
 use App\Services\modulos\ComprasService;
 use App\Services\modulos\DocumentoAutomatedRegisterService;
 use App\Services\modulos\EgresoService;
@@ -122,6 +123,8 @@ class ComprasController extends ApiBaseController
         $idEmpresa = (int) $_SESSION['id_empresa'];
         $idUsuario = (int) $_SESSION['id_usuario'];
 
+        $this->exigirUbicacion($body);
+
         $sriService = new SriService();
         $respuesta = $sriService->obtenerComprobanteXml($clave);
 
@@ -148,6 +151,10 @@ class ComprasController extends ApiBaseController
                 422,
                 ['estado_registro' => $resRegistro['estado_registro'] ?? 'ERROR']
             );
+        }
+
+        if (empty($resRegistro['existe'])) {
+            ActividadUbicacionService::crear()->registrarCompraCargada($idEmpresa, $idUsuario, $body['ubicacion'] ?? null, $clave);
         }
 
         $this->jsonOk([
@@ -271,6 +278,8 @@ class ComprasController extends ApiBaseController
             $this->jsonError('NO_ENCONTRADO', 'Compra no encontrada.', 404);
         }
 
+        $this->exigirUbicacion($body);
+
         $db = \App\core\Database::getConnection();
         $stPto = $db->prepare(
             "SELECT pe.codigo_punto AS punto, es.id AS id_estab, es.codigo AS estab
@@ -375,6 +384,8 @@ class ComprasController extends ApiBaseController
 
         // La transacción es nuestra: el asiento se genera después del COMMIT (ver EgresoService::registrar).
         $egresoService->tareasPostCommit($idEgreso, $dataEgreso);
+
+        $this->registrarUbicacion($body, 'pago', 'egresos_cabecera', (int) $idEgreso, 'modulos/egresos');
 
         $this->jsonOk([
             'id_egreso' => $idEgreso,

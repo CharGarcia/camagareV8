@@ -28,6 +28,7 @@ import {
   Secuencial,
 } from '../api/pedidos';
 import { codigoError, mensajeError } from '../api/client';
+import { useUbicacionAccion } from '../hooks/useUbicacionAccion';
 import { useSerie } from '../pedidos/SerieContext';
 import SelectorFechaHora from '../components/SelectorFechaHora';
 import SelectorRangoHoras from '../components/SelectorRangoHoras';
@@ -74,6 +75,8 @@ export default function PedidoFormScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'PedidoForm'>>();
   const idPedido = route.params?.id;
+  // Recorrido de usuarios: ubicación al guardar (solo si la empresa lo activó).
+  const ubicacion = useUbicacionAccion(!idPedido);
   const soloLectura = !!idPedido;
   const { serie, establecimientos, cargarEstablecimientos, seleccionarSerie } = useSerie();
 
@@ -290,7 +293,8 @@ export default function PedidoFormScreen() {
           punto_emision: serie.punto_emision,
           secuencial: secuencial.formateado,
         },
-        detalles.map(({ producto_nombre, ...d }) => d)
+        detalles.map(({ producto_nombre, ...d }) => d),
+        await ubicacion.obtener()
       );
       // Creado: el botón queda desactivado hasta salir (otro toque crearía otro pedido).
       creado = true;

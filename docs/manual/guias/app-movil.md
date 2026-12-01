@@ -4,8 +4,8 @@ resumen: Cómo funcionan los listados, las facturas de venta y el registro de en
 categoria: Primeros pasos
 tipo: guia
 visibilidad: todos
-etiquetas: total no cuadra en la app, iva en la app, se duplico la factura, factura repetida, doble toque, permisos de la app, proformas en la app, cotizacion desde el celular, cotizar, enviar proforma, aprobar proforma, convertir proforma, app movil, app móvil, aplicacion, celular, telefono, iphone, android, ios, app store, play store, listado, solo veo 20, solo salen 20, ver mas filas, cargar mas, mas registros, factura desde el celular, editar precio en la app, descuento en la app, entregas en la app, observacion de entrega, comentario de entrega, repartidor
-version: 1.2
+etiquetas: recorrido de usuarios, ubicacion al guardar, gps en la app, total no cuadra en la app, iva en la app, se duplico la factura, factura repetida, doble toque, permisos de la app, proformas en la app, cotizacion desde el celular, cotizar, enviar proforma, aprobar proforma, convertir proforma, app movil, app móvil, aplicacion, celular, telefono, iphone, android, ios, app store, play store, listado, solo veo 20, solo salen 20, ver mas filas, cargar mas, mas registros, factura desde el celular, editar precio en la app, descuento en la app, entregas en la app, observacion de entrega, comentario de entrega, repartidor
+version: 1.3
 orden: 40
 estado: activo
 ---
@@ -110,6 +110,14 @@ productos), **fotos** (imagen de un producto) y **ubicación** mientras se usa
 la app (al confirmar una entrega y al marcar asistencia). No usa el micrófono
 ni Face ID.
 
+Si la empresa activó el **Recorrido de usuarios** (Configuración de Empresa →
+pestaña Recorrido de usuarios), la app también toma la ubicación al guardar
+pedidos, facturas, cobros, proformas, clientes, proveedores, órdenes de
+servicio y compras. La primera vez avisa al usuario. Solo lo hace con la app
+abierta, nunca en segundo plano. Si el usuario no da el permiso, el documento
+se guarda igual, salvo que la empresa exija la ubicación. El recorrido se ve en
+el módulo **Recorrido de usuarios**.
+
 ## Reglas de negocio
 
 - El servidor vuelve a validar todo al guardar: si el establecimiento no
@@ -146,6 +154,9 @@ ni Face ID.
 
 ## Historial de cambios
 
+- **1.3** — Recorrido de usuarios: si la empresa lo activa, la app registra la
+  ubicación al guardar pedidos, facturas, cobros, proformas, clientes,
+  proveedores, órdenes de servicio y compras.
 - **1.2** — Totales de facturas y proformas según la configuración de
   facturación de la serie (modo del IVA y decimales); un doble toque o un
   reintento ya no crea documentos ni cobros repetidos; la app deja de pedir micrófono y

@@ -30,6 +30,14 @@ class ProformaService
     /** true si el último crear() devolvió una proforma ya creada con la misma clave de guardado (reintento, §8). */
     public bool $ultimoGuardadoPrevio = false;
 
+    /**
+     * Descripciones de las líneas libres de la proforma ORIGEN al duplicar: la copia las
+     * conserva aunque hoy la configuración no admita ítems libres (ver resolverItemsLibres).
+     * Lo fija solo duplicar(), nunca el navegador.
+     * @var string[]
+     */
+    private array $libresHeredados = [];
+
     public function __construct(
         ProformaRepository $repository,
         ProformaRules $rules,
@@ -90,6 +98,12 @@ class ProformaService
             if ($this->repository->existeSecuencial($idEmpresa, $idEstab, $idPunto, $secuencial)) {
                 throw new \RuntimeException("El secuencial {$secuencial} ya está en uso. Recargue e intente nuevamente.");
             }
+
+            // Ítems libres: con el permiso se crean como servicios del catálogo (igual que
+            // en Facturas de Venta); sin él se rechazan.
+            $libresPrevios = $this->libresHeredados;
+            $this->libresHeredados = [];
+            $data['detalles'] = $this->resolverItemsLibres($data, $config, $libresPrevios);
 
             $idProforma = $this->repository->insertCabecera($data);
             $this->guardarDetalles($idProforma, $data['detalles']);
@@ -180,9 +194,19 @@ class ProformaService
             throw new \RuntimeException("El secuencial {$data['secuencial']} ya está en uso.");
         }
 
+        // Líneas libres que la proforma ya tenía: se conservan aunque hoy la
+        // configuración no admita ítems libres (ProformaRules::validarItemsLibres).
+        $libresPrevios = [];
+        foreach ($this->repository->getDetalles($id) as $dp) {
+            if (empty($dp['id_producto'])) {
+                $libresPrevios[] = self::normalizarTexto((string) ($dp['descripcion'] ?? ''));
+            }
+        }
+
         $db = Database::getConnection();
         $db->beginTransaction();
         try {
+            $data['detalles'] = $this->resolverItemsLibres($data, $config, $libresPrevios);
             $this->repository->updateCabecera($id, $data);
             $this->repository->deleteDetalles($id);
             $this->guardarDetalles($id, $data['detalles']);
@@ -408,8 +432,20 @@ class ProformaService
             'info_adicional'      => $adicional,
         ];
 
+        // La copia conserva las líneas libres del original (ver resolverItemsLibres).
+        $this->libresHeredados = [];
+        foreach ($items as $it) {
+            if (empty($it['id_producto'])) {
+                $this->libresHeredados[] = self::normalizarTexto((string) $it['descripcion']);
+            }
+        }
+
         // crear() abre la transacción, toma el secuencial con su candado y audita el alta.
-        $idNueva = $this->crear($data);
+        try {
+            $idNueva = $this->crear($data);
+        } finally {
+            $this->libresHeredados = [];
+        }
 
         // Registro adicional para dejar rastro de DE QUÉ proforma salió esta copia.
         try {
@@ -1314,6 +1350,38 @@ class ProformaService
         [$detallesPf, $tot] = ProformaTotales::aplicarModoIva($detallesPf, IvaSubtotal::modo($config));
         $tot['total'] = round($tot['subtotal'] + (float) ($proforma['total_ice'] ?? 0) + $tot['iva'], 2);
         return [$detallesPf, $tot];
+    }
+
+    /**
+     * Ítems libres (líneas sin producto del catálogo), igual que en Facturas de Venta:
+     * con «Permitir ingreso de registros libremente» activo en el establecimiento de la
+     * serie, cada línea libre se crea en el catálogo como servicio (así la proforma se
+     * puede convertir luego en pedido, factura o recibo sin líneas huérfanas); sin él,
+     * las líneas libres nuevas se rechazan. Ver ItemsLibresProformaService (lo comparte
+     * con las Plantillas). Debe llamarse DENTRO de la transacción del guardado.
+     *
+     * @param string[] $libresPrevios descripciones normalizadas de líneas libres ya guardadas
+     */
+    private function resolverItemsLibres(array $data, array $config, array $libresPrevios): array
+    {
+        $detalles = $data['detalles'] ?? [];
+        if (!is_array($detalles)) {
+            return [];
+        }
+        $idEmpresa = (int) ($data['id_empresa'] ?? 0);
+        if (!ItemsLibresProformaService::descripcionesLibres($detalles)) {
+            return $detalles;
+        }
+        // Configuración del establecimiento de la serie (la del controlador; si no vino,
+        // p. ej. al duplicar, se resuelve con la serie de la proforma).
+        $libre = ItemsLibresProformaService::facturacionLibre($config, $idEmpresa, $data);
+        return (new ItemsLibresProformaService($this->rules, $this->log))
+            ->resolver($detalles, $libre, $idEmpresa, (int) ($data['id_usuario'] ?? 0), $libresPrevios, 'proformas');
+    }
+
+    private static function normalizarTexto(string $texto): string
+    {
+        return ItemsLibresProformaService::normalizarTexto($texto);
     }
 
     private function guardarDetalles(int $idProforma, array $detalles): void

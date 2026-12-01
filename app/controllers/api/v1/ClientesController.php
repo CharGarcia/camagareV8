@@ -98,15 +98,20 @@ class ClientesController extends ApiBaseController
             $this->jsonError('METODO_NO_PERMITIDO', 'Use POST.', 405);
         }
 
-        $data = $this->datosDesdeBody($this->getJsonBody());
+        $body = $this->getJsonBody();
+        $data = $this->datosDesdeBody($body);
         $data['id_empresa'] = (int) $_SESSION['id_empresa'];
         $data['id_usuario'] = (int) $_SESSION['id_usuario'];
+
+        $this->exigirUbicacion($body);
 
         try {
             $id = $this->service->crear($data);
         } catch (Throwable $e) {
             $this->jsonError('ERROR_GUARDAR', $e->getMessage(), 422);
         }
+
+        $this->registrarUbicacion($body, 'crear', 'clientes', (int) $id);
 
         $this->jsonOk(['id' => $id], [], 201);
     }

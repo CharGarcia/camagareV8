@@ -1,0 +1,315 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services\modulos;
+
+use App\repositories\modulos\ActividadUbicacionRepository;
+use App\Rules\modulos\ActividadUbicacionRules;
+use App\Services\ErrorLogService;
+
+/**
+ * Recorrido de usuarios de la app móvil: guarda la ubicación GPS de cada acción
+ * que el usuario registra en la app y arma su recorrido.
+ *
+ * La ubicación es un dato auxiliar del documento: registrar() nunca lanza. Si
+ * falla, el documento ya guardado se queda como está y el error va al log de
+ * errores. La única excepción es la opción de empresa «ubicacion_obligatoria»,
+ * que el controlador verifica con faltaUbicacionExigida() ANTES de crear el
+ * documento.
+ *
+ * Diseño: docs/diseno/recorrido-usuarios-app-movil.md
+ */
+class ActividadUbicacionService
+{
+    /** Clave del módulo en ConfigModulo::CATALOGO y ruta MVC de la pantalla. */
+    public const MODULO = 'modulos/recorrido-usuarios';
+
+    /** Filtro «Tipo» de la pantalla: valor => etiqueta. */
+    public const TIPOS_FILTRO = [
+        ''           => 'Todas las acciones',
+        'documentos' => 'Documentos de la app',
+        'entrega'    => 'Entregas',
+        'asistencia' => 'Asistencia',
+        'alertas'    => 'Solo con alertas',
+    ];
+
+    /** Nombre de cada acción para mostrar. */
+    public const ACCIONES = [
+        'crear'      => 'Registro',
+        'cobrar'     => 'Cobro',
+        'pago'       => 'Pago',
+        'cargar'     => 'Carga de compra',
+        'entrega'    => 'Entrega',
+        'asistencia' => 'Asistencia',
+    ];
+
+    /** Texto de cada alerta. */
+    public const ALERTAS = [
+        'sin_ubicacion' => 'Sin ubicación',
+        'lejos'         => 'Lejos del cliente',
+        'simulada'      => 'GPS simulado',
+        'sospechosa'    => 'Marcación sospechosa',
+    ];
+
+    /** Texto de cada motivo de «sin ubicación». */
+    public const MOTIVOS = [
+        'sin_permiso' => 'Permiso de ubicación negado',
+        'gps_apagado' => 'GPS apagado',
+        'sin_senal'   => 'Sin señal GPS',
+        'app_antigua' => 'App sin actualizar',
+        'invalida'    => 'Ubicación no válida',
+    ];
+
+    public function __construct(
+        private ActividadUbicacionRepository $repository,
+        private ConfigModuloService $config
+    ) {
+    }
+
+    public static function crear(): self
+    {
+        return new self(new ActividadUbicacionRepository(), ConfigModuloService::crear());
+    }
+
+    /** ¿La empresa registra la ubicación de las acciones de la app? */
+    public function activa(int $idEmpresa): bool
+    {
+        return (bool) $this->config->valor($idEmpresa, self::MODULO, 'ubicacion_acciones');
+    }
+
+    /** ¿La empresa exige ubicación para guardar? (solo si además está activa) */
+    public function obligatoria(int $idEmpresa): bool
+    {
+        return $this->activa($idEmpresa)
+            && (bool) $this->config->valor($idEmpresa, self::MODULO, 'ubicacion_obligatoria');
+    }
+
+    /** Distancia (m) a partir de la cual una parada se marca «lejos del cliente». */
+    public function distanciaAlerta(int $idEmpresa): int
+    {
+        return max(50, (int) $this->config->valor($idEmpresa, self::MODULO, 'distancia_alerta_m'));
+    }
+
+    /** Lo que la app necesita saber al entrar a la empresa. */
+    public function configApp(int $idEmpresa): array
+    {
+        return [
+            'activa'      => $this->activa($idEmpresa),
+            'obligatoria' => $this->obligatoria($idEmpresa),
+        ];
+    }
+
+    /**
+     * true si la empresa exige ubicación y la acción llegó sin coordenadas: el
+     * controlador debe rechazarla antes de crear el documento.
+     *
+     * @param mixed $ubicacionRaw objeto `ubicacion` del cuerpo
+     */
+    public function faltaUbicacionExigida(int $idEmpresa, $ubicacionRaw): bool
+    {
+        if (!$this->obligatoria($idEmpresa)) {
+            return false;
+        }
+        return !ActividadUbicacionRules::tieneCoordenadas(ActividadUbicacionRules::normalizar($ubicacionRaw));
+    }
+
+    /**
+     * Guarda la parada de una acción. No lanza nunca.
+     *
+     * @param mixed $ubicacionRaw objeto `ubicacion` del cuerpo (null si la app no lo envió)
+     */
+    public function registrar(
+        int $idEmpresa,
+        int $idUsuario,
+        $ubicacionRaw,
+        string $modulo,
+        string $accion,
+        string $tabla,
+        int $idRegistro
+    ): void {
+        try {
+            if ($idEmpresa <= 0 || $idUsuario <= 0 || $idRegistro <= 0
+                || !ActividadUbicacionRepository::tablaPermitida($tabla)
+                || !$this->activa($idEmpresa)) {
+                return;
+            }
+            // Reintento de guardado (el documento ya existía): la parada ya está.
+            if ($this->repository->existe($idEmpresa, $tabla, $idRegistro, $accion)) {
+                return;
+            }
+
+            $doc = $this->repository->datosDocumento($tabla, $idRegistro, $idEmpresa);
+            if ($doc === null) {
+                return;
+            }
+            $ubic = ActividadUbicacionRules::normalizar($ubicacionRaw);
+
+            $distancia = null;
+            if (ActividadUbicacionRules::tieneCoordenadas($ubic)
+                && $doc['tercero_lat'] !== null && $doc['tercero_lon'] !== null) {
+                $distancia = self::distanciaMetros($ubic['latitud'], $ubic['longitud'], $doc['tercero_lat'], $doc['tercero_lon']);
+            }
+
+            $this->repository->insertar([
+                'id_empresa'           => $idEmpresa,
+                'id_usuario'           => $idUsuario,
+                'modulo'               => mb_substr($modulo, 0, 60),
+                'accion'               => mb_substr($accion, 0, 30),
+                'tabla'                => $tabla,
+                'id_registro'          => $idRegistro,
+                'referencia'           => $doc['referencia'],
+                'tipo_tercero'         => $doc['tipo_tercero'],
+                'id_tercero'           => $doc['id_tercero'],
+                'tipo_ambiente'        => $doc['tipo_ambiente'],
+                'latitud'              => $ubic['latitud'],
+                'longitud'             => $ubic['longitud'],
+                'precision_m'          => $ubic['precision_m'],
+                'simulada'             => $ubic['simulada'],
+                'motivo_sin_ubicacion' => $ubic['motivo_sin_ubicacion'],
+                'distancia_tercero_m'  => $distancia,
+                'capturado_en'         => $ubic['capturado_en'],
+                'dispositivo_id'       => $ubic['dispositivo_id'],
+            ]);
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+        }
+    }
+
+    /**
+     * Parada de «cargar compra por número de autorización»: solo si la clave quedó
+     * registrada como compra (no si era una venta, retención u otro documento).
+     *
+     * @param mixed $ubicacionRaw
+     */
+    public function registrarCompraCargada(int $idEmpresa, int $idUsuario, $ubicacionRaw, string $claveAcceso): void
+    {
+        try {
+            if (!$this->activa($idEmpresa)) {
+                return;
+            }
+            $idCompra = $this->repository->compraPorAutorizacion($idEmpresa, $claveAcceso);
+            if ($idCompra !== null) {
+                $this->registrar($idEmpresa, $idUsuario, $ubicacionRaw, 'modulos/compras', 'cargar', 'compras_cabecera', $idCompra);
+            }
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+        }
+    }
+
+    /**
+     * Recorrido de un usuario entre dos fechas (Y-m-d), con alertas y la
+     * distancia recorrida aproximada (suma en línea recta entre paradas).
+     *
+     * @throws \InvalidArgumentException fechas inválidas
+     */
+    public function recorrido(int $idEmpresa, int $idUsuario, string $desde, string $hasta, string $tipo = ''): array
+    {
+        [$ini, $fin] = ActividadUbicacionRules::rangoRecorrido($desde, $hasta);
+        if (!array_key_exists($tipo, self::TIPOS_FILTRO)) {
+            $tipo = '';
+        }
+        $alerta = $this->distanciaAlerta($idEmpresa);
+
+        try {
+            $filas = $this->repository->recorrido($idEmpresa, $idUsuario, $ini, $fin);
+        } catch (\PDOException $e) {
+            // Sin la tabla (SQL aún no aplicado) el recorrido sale vacío.
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $filas = [];
+        }
+
+        $paradas = [];
+        $total = 0.0;
+        $anterior = null;
+        $sinUbicacion = 0;
+        $lejos = 0;
+        foreach ($filas as $f) {
+            $lat = $f['latitud'] !== null ? (float) $f['latitud'] : null;
+            $lon = $f['longitud'] !== null ? (float) $f['longitud'] : null;
+            $dist = $f['distancia_tercero_m'] !== null ? (int) $f['distancia_tercero_m'] : null;
+            if ($dist === null && $lat !== null && $f['tercero_lat'] !== null && $f['tercero_lon'] !== null) {
+                $dist = self::distanciaMetros($lat, $lon, (float) $f['tercero_lat'], (float) $f['tercero_lon']);
+            }
+
+            $alertas = [];
+            if ($lat === null) {
+                $alertas[] = 'sin_ubicacion';
+            }
+            if ($dist !== null && $dist > $alerta) {
+                $alertas[] = 'lejos';
+            }
+            if (!empty($f['simulada']) && $f['simulada'] !== 'f') {
+                $alertas[] = 'simulada';
+            }
+            if (($f['estado'] ?? '') === 'sospechosa') {
+                $alertas[] = 'sospechosa';
+            }
+
+            $incluir = match ($tipo) {
+                'documentos' => $f['origen'] === 'app',
+                'entrega'    => $f['origen'] === 'entrega',
+                'asistencia' => $f['origen'] === 'asistencia',
+                'alertas'    => $alertas !== [],
+                default      => true,
+            };
+            if (!$incluir) {
+                continue;
+            }
+            if ($lat === null) {
+                $sinUbicacion++;
+            }
+            if (in_array('lejos', $alertas, true)) {
+                $lejos++;
+            }
+
+            if ($lat !== null) {
+                if ($anterior !== null) {
+                    $total += self::distanciaMetros($anterior[0], $anterior[1], $lat, $lon);
+                }
+                $anterior = [$lat, $lon];
+            }
+
+            $paradas[] = [
+                'origen'      => $f['origen'],
+                'accion'      => $f['accion'],
+                'modulo'      => $f['modulo'],
+                'id_registro' => (int) $f['id_registro'],
+                'referencia'  => (string) $f['referencia'],
+                'tercero'     => $f['tercero'],
+                'hora'        => $f['hora'],
+                'latitud'     => $lat,
+                'longitud'    => $lon,
+                'precision_m' => $f['precision_m'] !== null ? (float) $f['precision_m'] : null,
+                'motivo'      => $f['motivo_sin_ubicacion'],
+                'distancia_m' => $dist,
+                'alertas'     => $alertas,
+            ];
+        }
+
+        return [
+            'paradas' => $paradas,
+            'resumen' => [
+                'paradas'       => count($paradas),
+                'sin_ubicacion' => $sinUbicacion,
+                'lejos'         => $lejos,
+                'distancia_km'  => round($total / 1000, 1),
+                'alerta_m'      => $alerta,
+            ],
+        ];
+    }
+
+    public function usuariosEmpresa(int $idEmpresa): array
+    {
+        return $this->repository->usuariosEmpresa($idEmpresa);
+    }
+
+    /** Distancia en línea recta (haversine), en metros. */
+    public static function distanciaMetros(float $lat1, float $lon1, float $lat2, float $lon2): int
+    {
+        $r = 6371000.0;
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLon = deg2rad($lon2 - $lon1);
+        $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLon / 2) ** 2;
+        return (int) round($r * 2 * atan2(sqrt($a), sqrt(1 - $a)));
+    }
+}

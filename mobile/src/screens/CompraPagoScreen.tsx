@@ -12,6 +12,7 @@ import {
   registrarPagoCompra,
 } from '../api/compras';
 import { mensajeError } from '../api/client';
+import { useUbicacionAccion } from '../hooks/useUbicacionAccion';
 import SelectorLista from '../components/SelectorLista';
 
 function saldoPendiente(c: CompraDetalle): number {
@@ -22,6 +23,8 @@ function saldoPendiente(c: CompraDetalle): number {
 export default function CompraPagoScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { params } = useRoute<RouteProp<RootStackParamList, 'CompraPago'>>();
+  // Recorrido de usuarios: ubicación al guardar (solo si la empresa lo activó).
+  const ubicacion = useUbicacionAccion();
 
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
@@ -76,6 +79,7 @@ export default function CompraPagoScreen() {
         monto_pagar: montoNum,
         id_punto_emision: idPunto,
         id_forma_pago: idFormaPago,
+        ubicacion: await ubicacion.obtener(),
       });
       Alert.alert(
         'Pago registrado',

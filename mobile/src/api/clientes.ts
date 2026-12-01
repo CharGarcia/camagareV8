@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { UbicacionAccion } from '../hooks/useUbicacionAccion';
 
 export type ClienteListado = {
   id: number;
@@ -27,6 +28,8 @@ export async function obtenerCliente(id: number) {
 }
 
 export type ClienteInput = {
+  /** Recorrido de usuarios: ubicación al guardar (solo si la empresa lo activó). */
+  ubicacion?: UbicacionAccion;
   nombre: string;
   tipo_id: string;
   identificacion: string;

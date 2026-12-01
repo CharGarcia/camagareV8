@@ -563,6 +563,11 @@ return [
         'id_submodulo' => 0, // Ajustar con el ID real tras registrar el submódulo en submodulos_menu
         'legacy_rutas' => [],
     ],
+    // Recorrido de usuarios de la app móvil (docs/diseno/recorrido-usuarios-app-movil.md).
+    'modulos/recorrido-usuarios' => [
+        'id_submodulo' => 0, // Ajustar con el ID real tras registrar el submódulo en submodulos_menu
+        'legacy_rutas' => [],
+    ],
     'modulos/empresa' => [
         'legacy_rutas' => ['modulos/empresa.php'],
     ],

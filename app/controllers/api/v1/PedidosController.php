@@ -134,11 +134,15 @@ class PedidosController extends ApiBaseController
             $this->jsonError('SECUENCIAL_NO_DISPONIBLE', $validacion['mensaje'] ?? 'El secuencial ya no está disponible, vuelve a intentar.', 409);
         }
 
+        $this->exigirUbicacion($body);
+
         try {
             $idPedido = $this->service->guardarPedido($cabecera, $detalles, (int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario']);
         } catch (Exception $e) {
             $this->jsonError('ERROR_GUARDAR', $e->getMessage(), 500);
         }
+
+        $this->registrarUbicacion($body, 'crear', 'pedidos_cabecera', (int) $idPedido);
 
         $this->jsonOk(['id' => $idPedido], [], 201);
     }

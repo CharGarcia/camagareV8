@@ -47,9 +47,9 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "CaMaGaRe usa tu ubicación solo mientras usas la app: al confirmar una entrega y al marcar tu asistencia, para registrar dónde se hizo.",
-          "locationAlwaysAndWhenInUsePermission": "CaMaGaRe usa tu ubicación solo mientras usas la app: al confirmar una entrega y al marcar tu asistencia, para registrar dónde se hizo.",
-          "locationAlwaysPermission": "CaMaGaRe usa tu ubicación solo mientras usas la app: al confirmar una entrega y al marcar tu asistencia, para registrar dónde se hizo."
+          "locationWhenInUsePermission": "CaMaGaRe usa tu ubicación solo mientras usas la app: al confirmar una entrega, al marcar tu asistencia y, si tu empresa lo activa, al guardar pedidos, facturas, cobros, proformas, clientes, proveedores, órdenes de servicio y compras, para registrar dónde se hizo.",
+          "locationAlwaysAndWhenInUsePermission": "CaMaGaRe usa tu ubicación solo mientras usas la app: al confirmar una entrega, al marcar tu asistencia y, si tu empresa lo activa, al guardar pedidos, facturas, cobros, proformas, clientes, proveedores, órdenes de servicio y compras, para registrar dónde se hizo.",
+          "locationAlwaysPermission": "CaMaGaRe usa tu ubicación solo mientras usas la app: al confirmar una entrega, al marcar tu asistencia y, si tu empresa lo activa, al guardar pedidos, facturas, cobros, proformas, clientes, proveedores, órdenes de servicio y compras, para registrar dónde se hizo."
         }
       ],
       [

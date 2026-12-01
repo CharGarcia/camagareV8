@@ -62,7 +62,8 @@ class ProformaPlantillaService
                 'condiciones_html' => ProformaRules::sanitizarCondiciones($data['condiciones_html'] ?? null),
             ]);
 
-            foreach ($this->redondearDetalles($data['detalles'], $config) as $det) {
+            $detalles = $this->resolverItemsLibres($data, $config, []);
+            foreach ($this->redondearDetalles($detalles, $config) as $det) {
                 $det['id_plantilla'] = $idPlantilla;
                 $this->repository->insertDetalle($det);
             }
@@ -110,9 +111,14 @@ class ProformaPlantillaService
             throw new \RuntimeException('La plantilla debe tener al menos un ítem en el detalle.');
         }
 
+        // Líneas libres que la plantilla ya tenía: se conservan aunque hoy la
+        // configuración no admita ítems libres.
+        $libresPrevios = ItemsLibresProformaService::descripcionesLibres($this->repository->getDetalles($id));
+
         $db = Database::getConnection();
         $db->beginTransaction();
         try {
+            $detalles = $this->resolverItemsLibres($data, $config, $libresPrevios);
             $this->repository->updateCabecera($id, [
                 'id_usuario'      => $idUsuario,
                 'nombre'          => $nombre,
@@ -122,7 +128,7 @@ class ProformaPlantillaService
             ]);
 
             $this->repository->deleteDetalles($id);
-            foreach ($this->redondearDetalles($data['detalles'], $config) as $det) {
+            foreach ($this->redondearDetalles($detalles, $config) as $det) {
                 $det['id_plantilla'] = $id;
                 $this->repository->insertDetalle($det);
             }
@@ -148,6 +154,29 @@ class ProformaPlantillaService
             $db->rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * Ítems libres de la plantilla, igual que en la proforma y en Facturas de Venta: con
+     * «Permitir ingreso de registros libremente» activo, cada línea escrita a mano se crea
+     * en el catálogo como servicio y la plantilla queda con ese producto (al aplicarla, la
+     * proforma ya trae productos del catálogo); sin él, las líneas libres nuevas se
+     * rechazan y las ya guardadas se conservan. La plantilla no tiene serie: manda el
+     * primer establecimiento, el mismo que usa su pantalla.
+     * Va DENTRO de la transacción del guardado.
+     *
+     * @param string[] $libresPrevios descripciones normalizadas de líneas libres ya guardadas
+     */
+    private function resolverItemsLibres(array $data, array $config, array $libresPrevios): array
+    {
+        $detalles  = is_array($data['detalles'] ?? null) ? $data['detalles'] : [];
+        $idEmpresa = (int) $data['id_empresa'];
+        if (!ItemsLibresProformaService::descripcionesLibres($detalles)) {
+            return $detalles;
+        }
+        $libre = ItemsLibresProformaService::facturacionLibre($config, $idEmpresa);
+        return (new ItemsLibresProformaService(null, $this->log))
+            ->resolver($detalles, $libre, $idEmpresa, (int) $data['id_usuario'], $libresPrevios, 'proformas_plantillas');
     }
 
     /**

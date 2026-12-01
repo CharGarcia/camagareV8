@@ -30,6 +30,7 @@ import {
   SerieProforma,
 } from '../api/proformas';
 import { mensajeError } from '../api/client';
+import { useUbicacionAccion } from '../hooks/useUbicacionAccion';
 import SelectorFechaHora from '../components/SelectorFechaHora';
 import SelectorLista from '../components/SelectorLista';
 import { modoIva, r2, redondear, repartirIva } from '../utils/iva';
@@ -100,6 +101,8 @@ export default function ProformaFormScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'ProformaForm'>>();
   const idProforma = route.params?.id;
+  // Recorrido de usuarios: ubicación al guardar (solo si la empresa lo activó).
+  const ubicacion = useUbicacionAccion(!idProforma);
 
   const [modo, setModo] = useState<Modo>(idProforma ? 'ver' : 'crear');
   const [cargando, setCargando] = useState(!!idProforma);
@@ -365,6 +368,7 @@ export default function ProformaFormScreen() {
           id_establecimiento: serie.idEstablecimiento,
           id_punto_emision: serie.id,
           token_guardado: tokenGuardado.current,
+          ubicacion: await ubicacion.obtener(),
         });
         // Creada: el botón queda desactivado hasta abrir la proforma (otro toque crearía otra).
         creada = true;

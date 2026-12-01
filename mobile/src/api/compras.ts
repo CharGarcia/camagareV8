@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { UbicacionAccion } from '../hooks/useUbicacionAccion';
 
 export type CompraListado = {
   id: number;
@@ -59,8 +60,8 @@ export type CargaAutorizacionResultado = {
   total: number | null;
 };
 
-export async function cargarCompraPorAutorizacion(numeroAutorizacion: string) {
-  const resp = await api.post('/compras/cargar-por-autorizacion', { numero_autorizacion: numeroAutorizacion });
+export async function cargarCompraPorAutorizacion(numeroAutorizacion: string, ubicacion?: UbicacionAccion) {
+  const resp = await api.post('/compras/cargar-por-autorizacion', { numero_autorizacion: numeroAutorizacion, ubicacion });
   return resp.data.data as CargaAutorizacionResultado;
 }
 
@@ -73,6 +74,8 @@ export async function obtenerDependenciasPago() {
 }
 
 export type RegistrarPagoInput = {
+  /** Recorrido de usuarios: ubicación al guardar (solo si la empresa lo activó). */
+  ubicacion?: UbicacionAccion;
   id_compra: number;
   monto_pagar: number;
   id_punto_emision: number;

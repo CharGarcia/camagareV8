@@ -73,6 +73,35 @@ final class ConfigModulo
                 ],
             ],
         ],
+        // Recorrido de usuarios de la app móvil (ActividadUbicacionService).
+        // Apagado por defecto: sin activarlo la app no pide la ubicación en estas
+        // acciones (solo en entregas y asistencia, como siempre).
+        'modulos/recorrido-usuarios' => [
+            'titulo'      => 'Recorrido de usuarios',
+            'icono'       => 'bi-geo-alt',
+            'descripcion' => 'Registra la ubicación GPS del celular cuando un usuario guarda pedidos, facturas, cobros, proformas, clientes, proveedores, órdenes de servicio, compras o pagos desde la app móvil. El recorrido se consulta en Recorrido de usuarios.',
+            'opciones'    => [
+                'ubicacion_acciones' => [
+                    'tipo'     => 'bool',
+                    'etiqueta' => 'Registrar la ubicación de las acciones de la app móvil',
+                    'ayuda'    => 'Al activarlo, la app pide permiso de ubicación y muestra a cada usuario un aviso de que su ubicación se registra al guardar. Avisa a tu personal antes de activarlo.',
+                    'def'      => false,
+                ],
+                'ubicacion_obligatoria' => [
+                    'tipo'     => 'bool',
+                    'etiqueta' => 'Exigir la ubicación para guardar',
+                    'ayuda'    => 'Si está marcado, la app no deja guardar sin ubicación (permiso negado o GPS apagado). Si no, el documento se guarda igual y la parada queda «sin ubicación».',
+                    'def'      => false,
+                ],
+                'distancia_alerta_m' => [
+                    'tipo'     => 'select',
+                    'etiqueta' => 'Marcar como «lejos del cliente» a partir de',
+                    'ayuda'    => 'Distancia entre el celular y la ubicación registrada del cliente o proveedor.',
+                    'valores'  => ['100' => '100 m', '200' => '200 m', '500' => '500 m', '1000' => '1 km'],
+                    'def'      => '200',
+                ],
+            ],
+        ],
     ];
 
     /** Definición del módulo, o null si no es personalizable. */

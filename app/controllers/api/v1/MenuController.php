@@ -12,6 +12,7 @@ namespace App\controllers\api\v1;
 
 use App\controllers\api\ApiBaseController;
 use App\models\ModuloMenu;
+use App\Services\modulos\ActividadUbicacionService;
 
 class MenuController extends ApiBaseController
 {
@@ -64,5 +65,25 @@ class MenuController extends ApiBaseController
         $modulos = array_values(array_filter($modulos, static fn ($m) => !empty($m['submodulos'])));
 
         $this->jsonOk($modulos);
+    }
+
+    /**
+     * GET /api/v1/menu/configuracion
+     * Opciones de la empresa activa que cambian el comportamiento de la app. Por
+     * ahora, el recorrido de usuarios: si debe tomar la ubicación al guardar y si
+     * es obligatoria (docs/diseno/recorrido-usuarios-app-movil.md).
+     */
+    public function configuracion(): void
+    {
+        $this->requireAuthApi();
+
+        $idEmpresa = (int) ($_SESSION['id_empresa'] ?? 0);
+        if ($idEmpresa <= 0) {
+            $this->jsonError('SIN_EMPRESA', 'No hay empresa activa.', 403);
+        }
+
+        $this->jsonOk([
+            'ubicacion' => ActividadUbicacionService::crear()->configApp($idEmpresa),
+        ]);
     }
 }

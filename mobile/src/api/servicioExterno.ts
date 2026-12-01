@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { UbicacionAccion } from '../hooks/useUbicacionAccion';
 
 export type OrdenListado = {
   id: number;
@@ -106,6 +107,8 @@ export type LineaInput = {
 };
 
 export type OrdenInput = {
+  /** Recorrido de usuarios: ubicación al guardar (solo si la empresa lo activó). */
+  ubicacion?: UbicacionAccion;
   id_punto_emision: number;
   secuencial: string;
   id_cliente: number;

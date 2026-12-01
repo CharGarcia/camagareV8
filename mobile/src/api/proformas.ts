@@ -4,6 +4,7 @@ import { api } from './client';
 import { API_BASE_URL } from './config';
 import { getAccessToken } from '../auth/tokenStore';
 import type { PaginaListado } from '../hooks/useListadoPaginado';
+import type { UbicacionAccion } from '../hooks/useUbicacionAccion';
 
 export type EstadoProforma = 'borrador' | 'aprobada' | 'rechazada' | 'convertida' | 'anulada';
 
@@ -114,6 +115,8 @@ export async function buscarProductosProforma(q: string) {
 }
 
 export type ProformaInput = {
+  /** Recorrido de usuarios: ubicación al guardar (solo si la empresa lo activó). */
+  ubicacion?: UbicacionAccion;
   fecha_emision: string;
   id_cliente: number;
   id_vendedor?: number;

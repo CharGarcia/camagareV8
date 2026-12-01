@@ -4,6 +4,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { api } from './client';
 import { API_BASE_URL } from './config';
 import { getAccessToken } from '../auth/tokenStore';
+import type { UbicacionAccion } from '../hooks/useUbicacionAccion';
 
 export type FacturaListado = {
   id: number;
@@ -116,6 +117,8 @@ export async function obtenerCatalogosFacturas() {
 }
 
 export type FacturaInput = {
+  /** Recorrido de usuarios: ubicación al guardar (solo si la empresa lo activó). */
+  ubicacion?: UbicacionAccion;
   fecha_emision: string;
   id_cliente: number;
   id_establecimiento: number;
@@ -188,6 +191,8 @@ export async function obtenerSeriesIngreso() {
 export type TipoOperacionBancaria = 'TRANSFERENCIA' | 'DEPOSITO' | 'DEBITO' | 'CHEQUE';
 
 export type CobroInput = {
+  /** Recorrido de usuarios: ubicación al guardar (solo si la empresa lo activó). */
+  ubicacion?: UbicacionAccion;
   id_factura: number;
   monto: number;
   id_forma_cobro: number;

@@ -228,11 +228,15 @@ class ProformasController extends ApiBaseController
             'token_guardado'   => trim((string) ($body['token_guardado'] ?? '')),
         ]);
 
+        $this->exigirUbicacion($body);
+
         try {
             $id = $this->service->crear($data, $this->documentos->empresaConfig($idEmpresa, $data));
         } catch (Throwable $e) {
             $this->jsonError('ERROR_GUARDAR', $e->getMessage(), 422);
         }
+
+        $this->registrarUbicacion($body, 'crear', 'proformas_cabecera', (int) $id);
 
         // ya_existia: era un reintento y la proforma ya estaba guardada; no se creó otra.
         $this->jsonOk([

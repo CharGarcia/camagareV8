@@ -1,0 +1,147 @@
+---
+titulo: Recorrido de usuarios
+resumen: Dónde estaba cada usuario de la app móvil al registrar pedidos, facturas, cobros y demás, en un mapa y en una lista en orden de hora.
+categoria: Reportes
+ruta_modulo: modulos/recorrido-usuarios
+tipo: modulo
+visibilidad: todos
+etiquetas: recorrido, ruta del vendedor, ruta, seguimiento, rastreo, ubicacion, ubicación, gps, mapa, donde estuvo, donde estaba el vendedor, visitas, control de vendedores, control de campo, geolocalizacion, app movil, celular, lejos del cliente, ubicacion falsa, gps falso
+version: 1.0
+orden: 0
+estado: activo
+---
+
+Muestra en un mapa y en una lista **dónde estaba un usuario de la app móvil
+cada vez que registró algo**, en orden de hora. Por ejemplo: a las 10:30 creó un
+cliente en un punto, a las 11:30 registró un pedido en el local del cliente 2 y
+a las 12:10 cobró una factura en otro lugar.
+
+## Qué es y para qué sirve
+
+Sirve para controlar el trabajo de campo de vendedores, cobradores,
+repartidores y técnicos que usan la app móvil.
+
+El sistema **no sigue al usuario todo el tiempo**. Guarda la ubicación solo en
+el momento en que el usuario guarda algo en la app, y con la app abierta. El
+recorrido se arma uniendo esas paradas. Entre una parada y otra no se sabe por
+dónde fue: la línea del mapa es en línea recta.
+
+Las acciones que dejan parada son:
+
+| Acción en la app | Aparece como |
+|---|---|
+| Crear un pedido, una factura, una proforma, una orden de servicio | Registro |
+| Crear un cliente o un proveedor | Registro |
+| Cobrar una factura | Cobro |
+| Cargar una compra por número de autorización | Carga de compra |
+| Pagar una compra | Pago |
+| Confirmar una entrega de consignación | Entrega |
+| Marcar asistencia | Asistencia |
+
+Las entregas y la asistencia guardan su ubicación siempre, como antes. Las demás
+acciones solo si la empresa lo activa.
+
+## Requisitos previos
+
+1. **Activar el registro de ubicación** en *Configuración de Empresa → pestaña
+   Recorrido de usuarios → «Registrar la ubicación de las acciones de la app
+   móvil»*. Sin esto la pantalla solo muestra entregas y asistencia.
+2. **Avisar al personal.** La ubicación del celular es un dato personal: el
+   empleado debe saber que se registra. La app además le muestra un aviso la
+   primera vez.
+3. **App actualizada** en cada celular. Las versiones anteriores de la app no
+   envían la ubicación: sus paradas salen como «App sin actualizar».
+4. Para que aparezcan las marcaciones de **asistencia** de un usuario, su ficha
+   de empleado debe estar vinculada a su usuario del sistema.
+5. Para la alerta **«Lejos del cliente»**, el cliente o proveedor debe tener su
+   ubicación registrada en su ficha.
+
+## Cómo se usa
+
+1. Entre a **Recorrido de usuarios**.
+2. Elija el **usuario**, el día (**Desde** y **Hasta**, máximo 7 días) y, si
+   quiere, el **Tipo** de acción.
+3. Toque **Mostrar**.
+4. En el **mapa**, cada parada tiene un número en orden de hora y una línea las
+   une. Toque un número para ver la hora, el documento, el cliente, la precisión
+   y el enlace a Google Maps.
+5. En la **lista**, toque una fila para centrar el mapa en esa parada.
+6. Use los botones **PDF** y **Excel** para descargar la lista.
+
+Colores de los números: azul = registro, verde = cobro, morado = compra o pago,
+naranja = entrega, turquesa = asistencia, rojo = tiene una alerta, gris (solo
+en la lista) = sin ubicación.
+
+## Campos del formulario
+
+| Campo | Obligatorio | Qué significa |
+|-------|-------------|---------------|
+| Usuario | Sí | De quién es el recorrido. Sin acceso total solo aparece usted. |
+| Desde / Hasta | Sí | Días a consultar. Máximo 7 días por consulta. |
+| Tipo | No | Todas las acciones, solo documentos de la app, solo entregas, solo asistencia o solo las paradas con alertas. |
+
+Indicadores de la tarjeta:
+
+| Indicador | Qué significa |
+|---|---|
+| Paradas | Acciones en el periodo. |
+| Sin ubicación | Acciones guardadas sin coordenadas (permiso negado, GPS apagado, sin señal o app sin actualizar). |
+| Lejos del cliente | Acciones hechas a más de la distancia configurada del cliente o proveedor. |
+| Distancia aprox. | Suma en línea recta entre paradas. La distancia real recorrida es mayor. |
+
+## Permisos
+
+- **Ver**: entra al módulo.
+- **Acceso total**: elige a cualquier usuario de la empresa. **Sin acceso
+  total** solo ve su propio recorrido.
+- Nivel 3 (superadministrador) ve a todos.
+- Activar o desactivar el registro se hace en Configuración de Empresa.
+
+## Reglas de negocio
+
+- La ubicación se toma **solo con la app abierta**, nunca en segundo plano.
+- La app empieza a buscar la ubicación al abrir el formulario, para que el
+  usuario no espere al guardar. Al guardar espera como máximo 5 segundos.
+- **Si el usuario niega el permiso o no hay señal, el documento se guarda
+  igual** y la parada queda «sin ubicación» con el motivo. Con la opción
+  **«Exigir la ubicación para guardar»**, la app no deja guardar sin ubicación.
+- Un mismo documento deja **una sola parada**, aunque el guardado se reintente.
+- **GPS simulado**: en Android, si la ubicación viene de una app que falsea el
+  GPS, la parada se marca con esa alerta.
+- **Lejos del cliente**: se compara con la ubicación registrada en la ficha del
+  cliente o proveedor. La distancia de la alerta se elige en la configuración
+  (100 m, 200 m, 500 m o 1 km; por defecto 200 m).
+- Como todo reporte, muestra solo documentos de **producción**. Los documentos
+  hechos en ambiente de pruebas no aparecen. Clientes, proveedores y asistencia
+  no tienen ambiente y aparecen siempre.
+- La hora de cada parada es la del celular en el momento de guardar.
+
+## Integraciones con otros módulos
+
+- **App móvil**: es la que envía la ubicación (ver la guía *App móvil*).
+- **Configuración de Empresa → Recorrido de usuarios**: activa el registro y
+  define las opciones.
+- **Entregas de consignaciones** y **Control de asistencia**: sus ubicaciones se
+  leen de sus propios registros.
+- **Clientes / Proveedores**: su ubicación registrada alimenta la alerta «Lejos
+  del cliente».
+
+## Errores frecuentes
+
+- **Solo aparecen entregas y asistencia**: la empresa no activó el registro, o
+  el usuario usa una versión anterior de la app.
+- **Muchas paradas «Permiso de ubicación negado»**: el usuario no dio permiso.
+  Se cambia en los ajustes del celular → CaMaGaRe → Ubicación → «Mientras se
+  usa la app».
+- **«Tu empresa exige registrar la ubicación para guardar»** en la app: está
+  activa la opción de exigir la ubicación y el celular no la obtuvo. Hay que
+  prender el GPS y dar el permiso.
+- **No sale la asistencia del usuario**: su ficha de empleado no está vinculada
+  a su usuario del sistema.
+- **Un documento no aparece**: se hizo en ambiente de pruebas, o desde la web
+  (la web no registra ubicación).
+
+## Historial de cambios
+
+- **1.0** — Versión inicial: mapa y lista de paradas, alertas (sin ubicación,
+  lejos del cliente, GPS simulado, asistencia sospechosa), PDF y Excel.

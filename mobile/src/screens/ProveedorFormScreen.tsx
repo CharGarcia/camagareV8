@@ -17,6 +17,7 @@ import {
   TipoIdentificacion,
 } from '../api/proveedores';
 import { mensajeError } from '../api/client';
+import { useUbicacionAccion } from '../hooks/useUbicacionAccion';
 import SelectorLista from '../components/SelectorLista';
 
 const RUC = '04';
@@ -30,6 +31,8 @@ export default function ProveedorFormScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'ProveedorForm'>>();
   const idProveedor = route.params?.id;
   const editando = !!idProveedor;
+  // Recorrido de usuarios: ubicación al guardar (solo si la empresa lo activó).
+  const ubicacion = useUbicacionAccion(!editando);
 
   const [cargando, setCargando] = useState(editando);
   const [guardando, setGuardando] = useState(false);
@@ -188,7 +191,7 @@ export default function ProveedorFormScreen() {
           { text: 'OK', onPress: () => navigation.goBack() },
         ]);
       } else {
-        await crearProveedor(input);
+        await crearProveedor({ ...input, ubicacion: await ubicacion.obtener() });
         Alert.alert('Proveedor creado', 'El proveedor se registró correctamente.', [
           { text: 'OK', onPress: () => navigation.goBack() },
         ]);

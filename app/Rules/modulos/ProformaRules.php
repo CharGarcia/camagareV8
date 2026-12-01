@@ -56,6 +56,40 @@ class ProformaRules
     }
 
     /**
+     * Ítems libres (líneas sin producto del catálogo). Mismo criterio que Facturas de
+     * Venta: solo se admiten si el establecimiento de la serie tiene activo «Permitir
+     * ingreso de registros libremente» (facturacion_libre). Con el permiso, el Service
+     * crea esas líneas como servicios en el catálogo; sin él se rechazan.
+     *
+     * Las líneas libres que la proforma YA tenía guardadas (de antes de esta regla, o de
+     * cuando la configuración estaba activa) se conservan aunque hoy esté apagada, para
+     * no dejar sin poder editar/duplicar una proforma vieja. Se reconocen por su
+     * descripción normalizada ($libresPrevios).
+     *
+     * @param array    $detalles       Líneas ya normalizadas (descripción sin espacios dobles).
+     * @param string[] $libresPrevios  Descripciones de las líneas libres ya guardadas.
+     * @return string[] errores
+     */
+    public function validarItemsLibres(array $detalles, bool $facturacionLibre, array $libresPrevios = []): array
+    {
+        if ($facturacionLibre) {
+            return [];
+        }
+        $previos = array_flip(array_map('mb_strtolower', $libresPrevios));
+        $culpables = [];
+        foreach ($detalles as $i => $d) {
+            if (!is_array($d) || !empty($d['id_producto'])) continue;
+            $desc = (string) ($d['descripcion'] ?? '');
+            if ($desc === '' || isset($previos[mb_strtolower($desc)])) continue;
+            $culpables[] = 'fila ' . ($i + 1) . ' («' . mb_substr($desc, 0, 60) . '»)';
+        }
+        if (!$culpables) {
+            return [];
+        }
+        return ['La configuración de facturación del establecimiento no permite ítems libres: seleccione un producto o servicio del catálogo en ' . implode(', ', $culpables) . '.'];
+    }
+
+    /**
      * Limpia el HTML de las "Condiciones" (editor enriquecido). Ese mismo HTML se
      * vuelve a inyectar en el editor al abrir la proforma y se imprime con TCPDF,
      * así que a la BD solo pueden llegar etiquetas de formato: se quitan scripts,

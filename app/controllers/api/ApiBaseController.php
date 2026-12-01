@@ -18,6 +18,7 @@ namespace App\controllers\api;
 
 use App\core\Controller;
 use App\middleware\ApiAuthMiddleware;
+use App\Services\modulos\ActividadUbicacionService;
 use App\Traits\PermisoModuloTrait;
 
 abstract class ApiBaseController extends Controller
@@ -115,6 +116,42 @@ abstract class ApiBaseController extends Controller
             }
         }
         return $_POST;
+    }
+
+    /**
+     * Recorrido de usuarios (docs/diseno/recorrido-usuarios-app-movil.md): si la
+     * empresa exige la ubicación para guardar y el cuerpo no trae coordenadas en
+     * `ubicacion`, responde 422 UBICACION_REQUERIDA. Llamar ANTES de crear el
+     * documento.
+     */
+    protected function exigirUbicacion(array $body): void
+    {
+        $idEmpresa = (int) ($_SESSION['id_empresa'] ?? 0);
+        if (ActividadUbicacionService::crear()->faltaUbicacionExigida($idEmpresa, $body['ubicacion'] ?? null)) {
+            $this->jsonError(
+                'UBICACION_REQUERIDA',
+                'Tu empresa exige registrar la ubicación para guardar. Activa el GPS y da permiso de ubicación a la app.',
+                422
+            );
+        }
+    }
+
+    /**
+     * Guarda la parada del recorrido para el registro recién creado, con la
+     * `ubicacion` que envió la app. Nunca corta la respuesta: si falla, el
+     * documento ya guardado no se toca.
+     */
+    protected function registrarUbicacion(array $body, string $accion, string $tabla, int $idRegistro, ?string $modulo = null): void
+    {
+        ActividadUbicacionService::crear()->registrar(
+            (int) ($_SESSION['id_empresa'] ?? 0),
+            (int) ($_SESSION['id_usuario'] ?? 0),
+            $body['ubicacion'] ?? null,
+            $modulo ?? $this->getRutaModulo(),
+            $accion,
+            $tabla,
+            $idRegistro
+        );
     }
 
     private function salidaJson(array $body, int $status): never

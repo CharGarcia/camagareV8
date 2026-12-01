@@ -238,11 +238,15 @@ class ServicioExternoController extends ApiBaseController
             'detalles' => $detalles,
         ];
 
+        $this->exigirUbicacion($body);
+
         try {
             $id = $this->service->crear($data);
         } catch (Throwable $e) {
             $this->jsonError('ERROR_GUARDAR', $e->getMessage(), 422);
         }
+
+        $this->registrarUbicacion($body, 'crear', 'servicioexterno_ordenes', (int) $id);
 
         $this->jsonOk(['id' => $id], [], 201);
     }

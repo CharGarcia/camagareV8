@@ -531,7 +531,8 @@
         </td>
         <td>
             <input type="text" class="form-control form-control-sm input-detalle input-descripcion"
-                value="${_esc(data.descripcion || '')}" placeholder="Buscar producto o escribe descripción...">
+                value="${_esc(data.descripcion || '')}" placeholder="${_pfLibre() ? 'Escribe o busca un producto/servicio...' : 'Buscar producto o servicio...'}"
+                title="${_pfLibre() ? 'Modo libre: puedes escribir directamente o seleccionar del catálogo' : ''}">
             <input type="hidden" class="input-id-producto" value="${data.id_producto || ''}">
             <input type="hidden" class="input-imagen" value="${_esc(data.producto_imagen || data.imagen || '')}">
         </td>
@@ -621,11 +622,34 @@
         const descEditable = () => !!(window.PF_CONFIG && window.PF_CONFIG.editar_descripcion) && !!idProdEl.value;
         tr.dataset.descElegida    = data.descripcion || '';
         tr.dataset.nombreCatalogo = data.producto_nombre || data.descripcion || '';
+        // Línea guardada sin producto del catálogo (ítem libre de antes): se conserva tal
+        // cual aunque hoy la configuración no admita ítems libres (el servidor igual).
+        // Cualquier línea precargada sin producto (guardada o de una plantilla) ya trae su
+        // IVA y precio: se marca como libre para no volver a aplicarle los valores por defecto.
+        if (!data.id_producto && data.descripcion) {
+            if (data.id) tr.dataset.libreHeredado = '1';
+            if (data.id || _pfLibre()) {
+                tr.dataset.libre = '1';
+                _pfPintarLibre(tr, true);
+            }
+        }
+
         inpDesc.addEventListener('blur', () => {
             // Descripción editada y dejada en blanco: vuelve el nombre del catálogo.
             if (descEditable() && !inpDesc.value.trim() && tr.dataset.nombreCatalogo) {
                 inpDesc.value = tr.dataset.nombreCatalogo;
                 return;
+            }
+            // Texto escrito sin elegir un producto del catálogo: con facturación libre
+            // queda como ítem libre (se crea como servicio al guardar, como en Facturas de
+            // Venta); sin ella se marca en rojo, porque no se podrá guardar.
+            if (!idProdEl.value) {
+                inpDesc.value = inpDesc.value.replace(/\s+/g, ' ').trim();
+                if (inpDesc.value && _pfLibre()) {
+                    _pfMarcarLibre(tr, false);
+                } else {
+                    inpDesc.classList.toggle('is-invalid', !!inpDesc.value && !tr.dataset.libreHeredado);
+                }
             }
             // Sin permiso: se buscó sobre un producto elegido y no se eligió otro →
             // la descripción vuelve a la del producto. Si enseguida se elige uno de la
@@ -663,15 +687,20 @@
                 const q = inp.value.trim();
                 if (!q) {
                     ddProd.classList.add('d-none');
-                    // Sin texto ya no hay producto de catálogo: la línea queda como concepto libre
+                    // Sin texto ya no hay producto de catálogo ni ítem libre.
                     tr.querySelector('.input-id-producto').value = '';
+                    if (inp === inpDesc) _pfPintarLibre(tr, false);
                     return;
                 }
                 timer = setTimeout(async () => {
                     try {
                         const res = await (await fetch(`${urlBase()}/getProductosAjax?q=${encodeURIComponent(q)}`)).json();
+                        // Facturación libre: al final de la lista (o sola, sin coincidencias)
+                        // la opción de registrar lo escrito como servicio libre.
+                        const ofrecerLibre = _pfLibre() && inp === inpDesc;
                         if (!res.ok || !res.data?.length) {
-                            ddProd.innerHTML = '<div class="list-group-item text-muted small py-2 px-3">Sin resultados</div>';
+                            ddProd.innerHTML = ofrecerLibre ? ''
+                                : '<div class="list-group-item text-muted small py-2 px-3">Sin coincidencias en el catálogo</div>';
                         } else {
                             // El producto NO va serializado dentro del onclick: un apóstrofo en el
                             // nombre/código (p. ej. «TUBO 1/2'») rompía el atributo y el clic no hacía nada.
@@ -685,6 +714,7 @@
                                 el.addEventListener('click', () => window._pfSelProd(el, res.data[+el.dataset.idx]));
                             });
                         }
+                        if (ofrecerLibre) _pfAgregarOpcionLibre(ddProd, q, () => _pfMarcarLibre(tr, true));
                         _posDdProd();
                         ddProd.classList.remove('d-none');
                     } catch(e) { console.error(e); }
@@ -753,7 +783,87 @@
 
     // Rellena una fila del detalle con los datos de un producto. Reutilizable:
     // desde el autocomplete y al crear un producto nuevo desde la proforma.
+    /* ── Ítems libres (Empresa → Facturación «Permitir ingreso de registros libremente») ──
+       Mismo comportamiento que Facturas de Venta: con la opción activa se puede escribir
+       un ítem que no está en el catálogo y al guardar la proforma el servidor lo crea como
+       servicio (ProformaService::resolverItemsLibres). Apagada, solo productos del catálogo. */
+    function _pfLibre() {
+        return !!(window.PF_CONFIG && window.PF_CONFIG.facturacion_libre);
+    }
+
+    // Al final del desplegable de productos: «registrar lo escrito como servicio libre».
+    // Lo usan el detalle de la proforma y el de la plantilla.
+    function _pfAgregarOpcionLibre(ddProd, q, alElegir) {
+        ddProd.insertAdjacentHTML('beforeend', `
+            <div class="list-group-item py-1 px-3 text-muted bg-light border-top" style="font-size:0.72rem;">ó cotizar como servicio libre:</div>
+            <div class="list-group-item list-group-item-action py-2 px-3 bg-warning bg-opacity-10 pf-dd-libre" style="cursor:pointer;">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-lightning-charge-fill text-warning"></i>
+                    <div>
+                        <div class="fw-bold small text-dark">"${_esc(q)}"</div>
+                        <div class="text-muted" style="font-size:0.72rem;">Registrar como servicio libre (se creará en el catálogo al guardar)</div>
+                    </div>
+                </div>
+            </div>`);
+        ddProd.querySelector('.pf-dd-libre').addEventListener('click', () => {
+            ddProd.classList.add('d-none');
+            alElegir();
+        });
+    }
+
+    function _pfPintarLibre(tr, on) {
+        tr.classList.toggle('table-warning', !!on);
+        if (on) {
+            tr.title = tr.dataset.libreHeredado && !_pfLibre()
+                ? 'Ítem libre guardado anteriormente (no está en el catálogo)'
+                : 'Servicio libre: se creará en el catálogo al guardar';
+            tr.querySelector('.input-descripcion, .plt-input-descripcion')?.classList.remove('is-invalid');
+        } else {
+            tr.removeAttribute('title');
+            delete tr.dataset.libre;
+        }
+    }
+
+    // Deja la fila como ítem libre. explicito = el usuario eligió la opción del
+    // desplegable (se lleva el foco al precio); si no, se marcó al salir del campo.
+    function _pfMarcarLibre(tr, explicito) {
+        const inpDesc = tr.querySelector('.input-descripcion');
+        const texto   = (inpDesc.value || '').replace(/\s+/g, ' ').trim();
+        if (!_pfLibre() || !texto) return;
+        inpDesc.value = texto;
+        tr.querySelector('.input-id-producto').value = '';
+        const yaLibre = tr.dataset.libre === '1';
+        tr.dataset.libre = '1';
+        _pfPintarLibre(tr, true);
+
+        if (!yaLibre) {
+            // Tarifa de IVA por defecto para ítems libres (si la empresa la configuró).
+            const idTar = window.PF_CONFIG.id_tarifa_iva_defecto_libre;
+            const selIva = tr.querySelector('.input-iva');
+            if (idTar && selIva) {
+                const opt = Array.from(selIva.options).find(o => parseInt(o.dataset.id) === parseInt(idTar));
+                if (opt) {
+                    selIva.selectedIndex = opt.index;
+                    selIva.dispatchEvent(new Event('change'));
+                }
+            }
+            // Un servicio libre no tiene lista de precios: solo el precio escrito.
+            const selLista = tr.querySelector('.input-lista-precios');
+            if (selLista) selLista.innerHTML = _listaPreciosOpts(null, leerPrecio(tr.querySelector('.input-precio')));
+            _recalcFila(tr);
+        }
+        if (explicito) {
+            const inpPrecio = tr.querySelector('.input-precio');
+            setTimeout(() => { inpPrecio?.focus(); inpPrecio?.select(); }, 50);
+        }
+    }
+
     function _pfLlenarFilaProducto(tr, p) {
+        // Producto del catálogo: la fila deja de ser ítem libre.
+        _pfPintarLibre(tr, false);
+        delete tr.dataset.libreHeredado;
+        tr.querySelector('.input-descripcion')?.classList.remove('is-invalid');
+
         // Obtener precio sin IVA
         const pSin = parseFloat(p.precio_base || 0);
         const pCon = parseFloat(p.pvp || 0);
@@ -1284,7 +1394,8 @@
         </td>
         <td>
             <input type="text" class="form-control form-control-sm input-detalle plt-input-descripcion"
-                value="${_esc(data.descripcion || '')}" placeholder="Buscar producto o escribe descripción...">
+                value="${_esc(data.descripcion || '')}" placeholder="${_pfLibre() ? 'Escribe o busca un producto/servicio...' : 'Buscar producto o servicio...'}"
+                title="${_pfLibre() ? 'Modo libre: puedes escribir directamente o seleccionar del catálogo' : ''}">
             <input type="hidden" class="plt-input-id-producto" value="${data.id_producto || ''}">
         </td>
         <td>
@@ -1342,6 +1453,25 @@
             ddProd.style.width = Math.max(r.width, 340) + 'px';
         }
 
+        // Ítems libres: mismo criterio que el detalle de la proforma (ver _pfLibre()).
+        const idProdEl = tr.querySelector('.plt-input-id-producto');
+        if (!data.id_producto && data.descripcion) {
+            if (data.id) tr.dataset.libreHeredado = '1';
+            if (data.id || _pfLibre()) {
+                tr.dataset.libre = '1';
+                _pfPintarLibre(tr, true);
+            }
+        }
+        inpDesc.addEventListener('blur', () => {
+            if (idProdEl.value) return;
+            inpDesc.value = inpDesc.value.replace(/\s+/g, ' ').trim();
+            if (inpDesc.value && _pfLibre()) {
+                _pltMarcarLibre(tr, false);
+            } else {
+                inpDesc.classList.toggle('is-invalid', !!inpDesc.value && !tr.dataset.libreHeredado);
+            }
+        });
+
         let timer;
         [inpCod, inpDesc].forEach(inp => {
             inp.addEventListener('keydown', e => {
@@ -1362,13 +1492,16 @@
                 if (!q) {
                     ddProd.classList.add('d-none');
                     tr.querySelector('.plt-input-id-producto').value = '';
+                    if (inp === inpDesc) _pfPintarLibre(tr, false);
                     return;
                 }
                 timer = setTimeout(async () => {
                     try {
                         const res = await (await fetch(`${urlBase()}/getProductosAjax?q=${encodeURIComponent(q)}`)).json();
+                        const ofrecerLibre = _pfLibre() && inp === inpDesc;
                         if (!res.ok || !res.data?.length) {
-                            ddProd.innerHTML = '<div class="list-group-item text-muted small py-2 px-3">Sin resultados</div>';
+                            ddProd.innerHTML = ofrecerLibre ? ''
+                                : '<div class="list-group-item text-muted small py-2 px-3">Sin coincidencias en el catálogo</div>';
                         } else {
                             ddProd.innerHTML = res.data.map((p, i) =>
                                 `<div class="list-group-item list-group-item-action py-1 px-3" style="font-size:0.8rem;cursor:pointer;" data-idx="${i}">
@@ -1380,6 +1513,7 @@
                                 el.addEventListener('click', () => window._pltSelProd(el, res.data[+el.dataset.idx]));
                             });
                         }
+                        if (ofrecerLibre) _pfAgregarOpcionLibre(ddProd, q, () => _pltMarcarLibre(tr, true));
                         _posDdProd();
                         ddProd.classList.remove('d-none');
                     } catch (e) { console.error(e); }
@@ -1398,6 +1532,11 @@
         const tr = dd?._pltTr;
         if (!tr) return;
         dd.classList.add('d-none');
+
+        // Producto del catálogo: la fila deja de ser ítem libre.
+        _pfPintarLibre(tr, false);
+        delete tr.dataset.libreHeredado;
+        tr.querySelector('.plt-input-descripcion')?.classList.remove('is-invalid');
 
         tr.querySelector('.plt-input-id-producto').value = p.id     || '';
         tr.querySelector('.plt-input-codigo').value      = p.codigo || '';
@@ -1428,6 +1567,28 @@
             else if (pctFinal === 0) selIva.value = '0';
         }
     };
+
+    // Fila de plantilla como ítem libre (al guardar la plantilla se crea como servicio).
+    function _pltMarcarLibre(tr, explicito) {
+        const inpDesc = tr.querySelector('.plt-input-descripcion');
+        const texto   = (inpDesc.value || '').replace(/\s+/g, ' ').trim();
+        if (!_pfLibre() || !texto) return;
+        inpDesc.value = texto;
+        tr.querySelector('.plt-input-id-producto').value = '';
+        const yaLibre = tr.dataset.libre === '1';
+        tr.dataset.libre = '1';
+        _pfPintarLibre(tr, true);
+        if (!yaLibre) {
+            const idTar  = window.PF_CONFIG.id_tarifa_iva_defecto_libre;
+            const selIva = tr.querySelector('.plt-input-iva');
+            const opt    = idTar && selIva ? Array.from(selIva.options).find(o => parseInt(o.dataset.id) === parseInt(idTar)) : null;
+            if (opt) selIva.selectedIndex = opt.index;
+        }
+        if (explicito) {
+            const inpPrecio = tr.querySelector('.plt-input-precio');
+            setTimeout(() => { inpPrecio?.focus(); inpPrecio?.select(); }, 50);
+        }
+    }
 
     function _recolectarPlantillaModal() {
         const detalles = [];
@@ -1872,6 +2033,20 @@
             if (!payload.id_cliente)         { toast('Seleccione un cliente', 'error'); return; }
             if (!payload.detalles.length)    { toast('Agregue al menos un ítem', 'error'); return; }
 
+            // Sin facturación libre solo se cotizan productos del catálogo (el servidor lo
+            // vuelve a validar). Las líneas libres ya guardadas antes se conservan.
+            if (!_pfLibre()) {
+                const sueltas = Array.from(document.querySelectorAll('#pf_tbodyDetalle .row-detalle'))
+                    .filter(tr => tr.querySelector('.input-descripcion')?.value.trim()
+                               && !tr.querySelector('.input-id-producto')?.value
+                               && !tr.dataset.libreHeredado);
+                if (sueltas.length) {
+                    sueltas.forEach(tr => tr.querySelector('.input-descripcion').classList.add('is-invalid'));
+                    toast('La configuración no permite ítems libres: seleccione un producto o servicio del catálogo en las líneas marcadas.', 'error');
+                    return;
+                }
+            }
+
             const btn = $id('pf_btnGuardar');
             if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Guardando...'; }
 
@@ -2061,6 +2236,20 @@
             const detalles = _recolectarPlantillaModal();
             if (!detalles.length) { toast('Agregue al menos un ítem con descripción', 'error'); return; }
 
+            // Sin facturación libre solo productos del catálogo (el servidor lo vuelve a
+            // validar). Las líneas libres ya guardadas en la plantilla se conservan.
+            if (!_pfLibre()) {
+                const sueltas = Array.from(document.querySelectorAll('#plt_tbodyDetalle .row-plt-detalle'))
+                    .filter(tr => tr.querySelector('.plt-input-descripcion')?.value.trim()
+                               && !tr.querySelector('.plt-input-id-producto')?.value
+                               && !tr.dataset.libreHeredado);
+                if (sueltas.length) {
+                    sueltas.forEach(tr => tr.querySelector('.plt-input-descripcion').classList.add('is-invalid'));
+                    toast('La configuración no permite ítems libres: seleccione un producto o servicio del catálogo en las líneas marcadas.', 'error');
+                    return;
+                }
+            }
+
             const info_adicional = [];
             document.querySelectorAll('#plt_tbodyAdicional tr').forEach(tr => {
                 const n = tr.querySelector('.inp-ad-nombre')?.value.trim() || '';
@@ -2114,8 +2303,10 @@
 
                 const tbody = $id('pf_tbodyDetalle');
                 tbody.innerHTML = '';
+                // id: 0 → son líneas NUEVAS de la proforma; el id de la plantilla no es
+                // una línea guardada de esta proforma (ni cuenta como ítem libre heredado).
                 (p.detalles || []).forEach(d => {
-                    tbody.appendChild(_crearFila({ ...d, adicional: d.info_adicional }));
+                    tbody.appendChild(_crearFila({ ...d, id: 0, adicional: d.info_adicional }));
                 });
                 if (!tbody.children.length) tbody.appendChild(_crearFila());
                 _calcularTotales();

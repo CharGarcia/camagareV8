@@ -5,11 +5,14 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { cargarCompraPorAutorizacion } from '../api/compras';
 import { mensajeError } from '../api/client';
+import { useUbicacionAccion } from '../hooks/useUbicacionAccion';
 
 export default function CompraCargarScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [numeroAutorizacion, setNumeroAutorizacion] = useState('');
   const [cargando, setCargando] = useState(false);
+  // Recorrido de usuarios: ubicación al guardar (solo si la empresa lo activó).
+  const ubicacion = useUbicacionAccion();
 
   const soloDigitos = numeroAutorizacion.replace(/\D/g, '');
   const longitudValida = soloDigitos.length === 49;
@@ -22,7 +25,7 @@ export default function CompraCargarScreen() {
 
     setCargando(true);
     try {
-      const res = await cargarCompraPorAutorizacion(soloDigitos);
+      const res = await cargarCompraPorAutorizacion(soloDigitos, await ubicacion.obtener());
 
       if (res.existe) {
         Alert.alert('Ya estaba registrada', res.mensaje, [{ text: 'OK', onPress: () => navigation.goBack() }]);

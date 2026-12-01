@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { UbicacionAccion } from '../hooks/useUbicacionAccion';
 
 export type ProveedorListado = {
   id: number;
@@ -28,6 +29,8 @@ export async function obtenerProveedor(id: number) {
 }
 
 export type ProveedorInput = {
+  /** Recorrido de usuarios: ubicación al guardar (solo si la empresa lo activó). */
+  ubicacion?: UbicacionAccion;
   razon_social: string;
   tipo_id_proveedor: string;
   identificacion: string;

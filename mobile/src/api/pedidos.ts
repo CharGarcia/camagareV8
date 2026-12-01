@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { UbicacionAccion } from '../hooks/useUbicacionAccion';
 
 export type PedidoListado = {
   id: number;
@@ -48,8 +49,12 @@ export type CabeceraPedidoInput = {
   secuencial: string;
 };
 
-export async function crearPedido(cabecera: CabeceraPedidoInput, detalles: DetallePedidoInput[]) {
-  const resp = await api.post('/pedidos/crear', { cabecera, detalles });
+export async function crearPedido(
+  cabecera: CabeceraPedidoInput,
+  detalles: DetallePedidoInput[],
+  ubicacion?: UbicacionAccion
+) {
+  const resp = await api.post('/pedidos/crear', { cabecera, detalles, ubicacion });
   return resp.data.data as { id: number };
 }
 

@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/proformas
 tipo: modulo
 visibilidad: todos
-etiquetas: proforma, proformas, crm, oportunidad, proforma desde el crm, embudo de ventas, ordenar por dos columnas, ordenar por estado y fecha, cotizacion, cotizar, presupuesto, oferta, duplicar, duplicar proforma, copiar proforma, repetir cotizacion, volver a cotizar, regresar a borrador, volver a borrador, reabrir proforma, reabrir, desaprobar, quitar aprobacion, editar proforma aprobada, convertir a factura, enviar a pedidos, generar pedido, pasar a pedido, crear pedido desde proforma, despacho, orden de despacho, items sin producto, concepto libre, linea sin producto, pestana pedidos, enviar por whatsapp, exportar excel, info productos, ficha de productos, catalogo, imagenes de productos, informacion adicional, plantillas, plantilla de proforma, guardar como plantilla, condiciones, terminos y condiciones, anexo, pdf de condiciones, texto con formato, clausulas, numeracion por fecha, numero con el año, reiniciar numeracion, reinicio anual, reinicio mensual, correlativo por año, correlativo por mes, modo de numeracion, pdf de la proforma, codigo del producto en el pdf, columna codigo, buscar por codigo, codigo en el detalle, columna codigo en la proforma, observaciones en el pdf, numero repetido, secuencial repetido, secuencial duplicado, dos proformas con el mismo numero, buscar proforma, buscador, filtros, filtrar proformas, buscar por producto, proformas vencidas, proformas sin facturar, filtro de fechas, chips, imprimir, impresora, vendedor del cliente, vendedor asignado, vendedor por defecto, celular, movil, telefono, columnas cortadas, descripcion completa, iva al subtotal, iva item por item, iva linea por linea, calculo del iva, cambiar la descripcion del producto en la proforma, editar descripcion, modificar descripcion del item
-version: 1.33
+etiquetas: proforma, proformas, crm, oportunidad, proforma desde el crm, embudo de ventas, ordenar por dos columnas, ordenar por estado y fecha, cotizacion, cotizar, presupuesto, oferta, duplicar, duplicar proforma, copiar proforma, repetir cotizacion, volver a cotizar, regresar a borrador, volver a borrador, reabrir proforma, reabrir, desaprobar, quitar aprobacion, editar proforma aprobada, convertir a factura, enviar a pedidos, generar pedido, pasar a pedido, crear pedido desde proforma, despacho, orden de despacho, items sin producto, concepto libre, linea sin producto, pestana pedidos, enviar por whatsapp, exportar excel, info productos, ficha de productos, catalogo, imagenes de productos, informacion adicional, plantillas, plantilla de proforma, guardar como plantilla, condiciones, terminos y condiciones, anexo, pdf de condiciones, texto con formato, clausulas, numeracion por fecha, numero con el año, reiniciar numeracion, reinicio anual, reinicio mensual, correlativo por año, correlativo por mes, modo de numeracion, pdf de la proforma, codigo del producto en el pdf, columna codigo, buscar por codigo, codigo en el detalle, columna codigo en la proforma, observaciones en el pdf, numero repetido, secuencial repetido, secuencial duplicado, dos proformas con el mismo numero, buscar proforma, buscador, filtros, filtrar proformas, buscar por producto, proformas vencidas, proformas sin facturar, filtro de fechas, chips, imprimir, impresora, vendedor del cliente, vendedor asignado, vendedor por defecto, celular, movil, telefono, columnas cortadas, descripcion completa, iva al subtotal, iva item por item, iva linea por linea, calculo del iva, cambiar la descripcion del producto en la proforma, editar descripcion, modificar descripcion del item, item libre, items libres, servicio libre, facturacion libre, registros libremente, producto que no esta en el catalogo, crear servicio desde la proforma
+version: 1.35
 orden: 15
 estado: activo
 ---
@@ -50,10 +50,38 @@ Escriba en cualquiera de las dos y se despliega la misma lista de sugerencias
 (código, nombre y precio); al elegir una, la línea se completa con el código, el
 nombre, el precio y el IVA del producto. Con un producto ya elegido, **Backspace
 o Supr** en cualquiera de esos dos campos limpia la selección completa (código,
-descripción y producto) de una vez, para volver a buscar. Si escribe a mano sin
-elegir nada de la lista, la línea queda como concepto libre y se guarda tal cual
-lo escribió, código incluido. La tabla de ítems de una **plantilla** funciona
-igual.
+descripción y producto) de una vez, para volver a buscar. Escribir un ítem que
+no está en el catálogo depende de la configuración de la empresa: ver
+la sección **Ítems libres** más abajo.
+La tabla de ítems de una **plantilla** busca igual.
+
+## Ítems libres: productos o servicios que no están en el catálogo
+
+Funciona igual que en **Facturas de Venta** y depende de la opción **Permitir
+ingreso de registros libremente (solo servicios)** de *Empresa → Facturación*, del
+establecimiento de la serie de la proforma:
+
+- **Encendida**: escriba la descripción del ítem. Al final de la lista de
+  sugerencias aparece **«ó cotizar como servicio libre»**; elíjala (o simplemente
+  salga del campo sin elegir un producto) y la línea queda resaltada en amarillo,
+  con la tarifa de IVA por defecto para ítems libres si la empresa la configuró.
+  Escriba el precio. **Al guardar la proforma**, el sistema crea ese ítem en el
+  catálogo de **Productos** como **servicio**, con código automático (S001,
+  S002…) o con el código que usted haya escrito en la columna **Código** (si ese
+  código ya existe, el guardado se rechaza). Desde ahí la línea es un producto
+  más: la proforma se puede enviar a pedidos, facturar o convertir en recibo.
+- **Apagada**: solo se pueden cotizar productos y servicios del catálogo. Un
+  texto escrito sin elegir un producto se marca en rojo y la proforma no se
+  guarda hasta que elija uno de la lista (o cree el producto con el botón de
+  nuevo producto).
+- Las líneas libres que una proforma **ya tenía guardadas** antes (sin producto)
+  se conservan al editarla o duplicarla aunque la opción esté apagada. Si la
+  opción está encendida, al volver a guardarla se crean en el catálogo como
+  servicios.
+- Las **plantillas** siguen la misma regla: un ítem escrito a mano en el detalle
+  de una plantilla se crea en el catálogo como servicio **al guardar la
+  plantilla** (con la opción encendida), o no se deja guardar (con la opción
+  apagada). Así, al usar la plantilla, la proforma ya trae productos del catálogo.
 
 ## Modificar la descripción de un producto
 
@@ -415,6 +443,12 @@ El IVA de cada línea de la plantilla se recalcula con la tarifa **vigente** al
 usarla, no con la que tenía cuando se guardó — así una plantilla antigua no
 aplica un IVA desactualizado.
 
+Los ítems escritos a mano (que no están en el catálogo) siguen la misma regla
+que en la proforma: ver la sección **Ítems libres**. Con la opción encendida se
+crean como servicios en el catálogo al guardar la plantilla; con la opción
+apagada solo se pueden elegir productos del catálogo, y las líneas libres que la
+plantilla ya tenía guardadas se conservan.
+
 ## Enviar la proforma por WhatsApp
 
 Desde la proforma guardada, el botón de **WhatsApp** la manda al cliente con su
@@ -492,6 +526,13 @@ asigne el siguiente.
   proformas, o no hay ninguna serie disponible. Configúrela en *Empresa → Puntos
   de emisión* antes de emitir.
 - **El cliente no aparece**: regístrelo primero en Clientes, en esta misma empresa.
+- **"La configuración de facturación del establecimiento no permite ítems
+  libres…"**: hay líneas escritas a mano sin producto del catálogo y la opción
+  *Permitir ingreso de registros libremente* está apagada. Elija un producto de la
+  lista en esas líneas, o pida al administrador que encienda la opción.
+- **"El código … ya existe en el catálogo de productos"**: escribió en la columna
+  Código de un ítem libre un código que ya usa otro producto. Cámbielo o déjelo
+  vacío para que se genere uno automático.
 
 ## Numeración por fecha de emisión
 
@@ -529,6 +570,9 @@ Si la proforma se cierra sin guardar, no queda nada enlazado. Detalle en el
 manual del **CRM**.
 
 ## Historial de cambios
+
+- **1.35** — Las **plantillas** también siguen la regla de ítems libres: con *Permitir ingreso de registros libremente* encendido, un ítem escrito a mano se ofrece como «servicio libre» y se crea en el catálogo al guardar la plantilla; apagado, solo productos del catálogo (las líneas libres ya guardadas se conservan).
+- **1.34** — **Ítems libres como en Facturas de Venta**: con *Permitir ingreso de registros libremente* encendido, un ítem escrito a mano se ofrece como «servicio libre» y al guardar la proforma se crea en el catálogo como servicio (así puede pasar a pedido, factura o recibo). Con la opción apagada solo se cotizan productos del catálogo; las líneas libres ya guardadas se conservan.
 
 - **1.33** — Detalle: con la opción de Empresa → Facturación **¿Se puede editar la descripción de un producto o servicio en la factura?** encendida (viene apagada), después de elegir un producto se puede modificar su descripción solo para esa proforma, manteniendo el código. Apagada, un texto escrito sobre un producto ya elegido sin elegir otro ya no se guarda: vuelve la descripción original.
 - **1.32** — Nueva pestaña **Información** en la ventana de la proforma (solo niveles 2 y 3, solo lectura): quién la creó y modificó, con fecha y hora, y sus acciones registradas. Ver la guía *Pestaña Información*.

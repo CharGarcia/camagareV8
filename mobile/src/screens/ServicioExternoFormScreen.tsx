@@ -26,6 +26,7 @@ import {
   obtenerSiguienteSecuencial,
 } from '../api/servicioExterno';
 import { mensajeError } from '../api/client';
+import { useUbicacionAccion } from '../hooks/useUbicacionAccion';
 import SelectorLista from '../components/SelectorLista';
 import SelectorFechaHora from '../components/SelectorFechaHora';
 
@@ -34,6 +35,8 @@ function aIso(d: Date): string {
 }
 
 export default function ServicioExternoFormScreen() {
+  // Recorrido de usuarios: ubicación al guardar (solo si la empresa lo activó).
+  const ubicacion = useUbicacionAccion();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   const [cargando, setCargando] = useState(true);
@@ -226,6 +229,7 @@ export default function ServicioExternoFormScreen() {
     setError(null);
     try {
       const res = await crearOrden({
+        ubicacion: await ubicacion.obtener(),
         id_punto_emision: idPunto,
         secuencial,
         id_cliente: clienteSeleccionado.id,
