@@ -863,7 +863,13 @@ class AsientoProgramadoRepository extends BaseRepository
      */
     public function getMetodoPreferencia(int $idEmpresa, string $tipoAsiento): string
     {
-        $sql = "SELECT metodo FROM asientos_preferencia_empresa 
+        // Sin la tabla (SQL database/2026-12-01_asientos_preferencia_empresa.sql sin aplicar) se
+        // usa el método por defecto. Se pregunta con to_regclass en vez de capturar el error porque
+        // un error dentro de una transacción de PostgreSQL la deja abortada.
+        if (!$this->db->query("SELECT to_regclass('public.asientos_preferencia_empresa') IS NOT NULL")->fetchColumn()) {
+            return 'general';
+        }
+        $sql ="SELECT metodo FROM asientos_preferencia_empresa 
                 WHERE id_empresa = :id_empresa AND tipo_asiento = :tipo_asiento AND eliminado = false 
                 LIMIT 1";
         $stmt = $this->db->prepare($sql);

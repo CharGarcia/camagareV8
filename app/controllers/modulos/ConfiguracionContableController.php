@@ -2071,7 +2071,7 @@ class ConfiguracionContableController extends BaseModuloController
 
     public function getMetodoPreferenciaAjax(): void
     {
-        $this->requireVer();
+        $this->requireLeer();
         header('Content-Type: application/json');
 
         $idEmpresa = (int) $_SESSION['id_empresa'];

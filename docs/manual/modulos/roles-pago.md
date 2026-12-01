@@ -395,18 +395,25 @@ mismo). Para cada línea, el asiento toma:
 2. si no tiene, la cuenta **General** del concepto o, si no la hay, la de su
    respaldo.
 
-### Un solo asiento por rol
+### Un solo asiento o uno por cada empleado
 
-Como cualquier documento (por ejemplo, una factura de venta), el rol mensual se
-contabiliza en **un solo asiento**, sin nada que configurar. Cada línea usa la
-cuenta según la regla de arriba: la **cuenta propia** del empleado si la tiene
-en ese concepto y, si no, la **General**. El asiento suma por cuenta: los
-empleados que usan la General quedan juntos en una línea y la cuenta propia de
-un empleado queda en su propia línea.
+Cuántos asientos genera el rol mensual se elige en *Configuración Contable →
+Nómina → 1. Configuración General → Asiento del rol mensual*:
 
-Si el rol se había contabilizado antes con un asiento por empleado, al volver a
-contabilizarlo queda un solo asiento y los demás se anulan, sin duplicar la
-nómina.
+- **Un solo asiento para todos los empleados** (por defecto): como una factura
+  de venta, un asiento por rol, sumado por cuenta. Los empleados que usan la
+  General quedan juntos en una línea y la cuenta propia de un empleado queda en
+  su propia línea.
+- **Un asiento por cada empleado**: uno por empleado, con su nombre en el
+  concepto.
+
+En las dos opciones cada línea usa la cuenta según la regla de arriba: la
+**cuenta propia** del empleado si la tiene en ese concepto y, si no, la
+**General**.
+
+Rige para los roles que se contabilicen desde ese momento. Si se vuelve a
+contabilizar un rol que ya tenía asientos, se reacomodan: se actualizan los que
+existían y se anulan los que sobran, sin duplicar la nómina.
 
 ### El asiento tiene que cuadrar con el rol
 
@@ -574,7 +581,7 @@ módulo. Para regresar al orden de fábrica, ordene por *Período* de mayor a me
 
 ## Historial de cambios
 
-- **1.28** — Se retiró la opción *Asiento contable del rol mensual* de Configuración de Empresa. Ahora el rol sale siempre en un solo asiento, como una factura: cada línea usa la cuenta propia del empleado si la tiene y, si no, la General. Antes, en *Automático*, bastaba un empleado con cuentas propias para que todo el rol saliera en un asiento por empleado.
+- **1.28** — La opción del asiento del rol pasa de Configuración de Empresa a *Configuración Contable → Nómina → Configuración General* y queda en dos valores: **un solo asiento** (por defecto) o **uno por cada empleado**. Las cuentas siempre se eligen igual: la propia del empleado y, si no la tiene, la General. Antes, en *Automático*, bastaba un empleado con cuentas propias para que todo el rol saliera en un asiento por empleado.
 
 - **1.27** — Fondos de reserva y décimos se contabilizan **según cómo se pagan**: lo pagado en el rol va a los conceptos nuevos *Fondos de Reserva pagados en rol* y *Décimo Tercero/Cuarto mensualizado* (sin cuenta, al Gasto del beneficio; antes iba a *Ingresos No Gravados*) y la provisión de fondos de reserva por *Planilla IESS* va a *Fondos de Reserva por Pagar IESS*. Cada rol guarda la forma de pago de cada beneficio: cambiar después la ficha del empleado ya no altera los roles generados. La empresa elige si el asiento es **automático**, **uno general** o **uno por empleado**. Las cuentas propias del empleado se configuran en la nueva pestaña **Contable** de su ficha.
 

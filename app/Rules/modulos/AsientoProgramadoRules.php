@@ -9,6 +9,27 @@ use Exception;
 class AsientoProgramadoRules
 {
     /**
+     * Métodos de contabilización que acepta cada tipo de asiento en asientos_preferencia_empresa
+     * (el primero es el valor por defecto). Nómina: 'general' = un solo asiento por rol,
+     * 'por_empleado' = un asiento por cada empleado (RolAsientoService).
+     */
+    public const METODOS_PREFERENCIA = [
+        'nomina' => ['general', 'por_empleado'],
+    ];
+
+    /** Rechaza un tipo de asiento sin preferencia o un método que no le corresponde. */
+    public function validarMetodoPreferencia(string $tipoAsiento, string $metodo): void
+    {
+        $validos = self::METODOS_PREFERENCIA[$tipoAsiento] ?? null;
+        if ($validos === null) {
+            throw new Exception('Este tipo de asiento no tiene métodos de contabilización para elegir.');
+        }
+        if (!in_array($metodo, $validos, true)) {
+            throw new Exception('Método de contabilización no válido.');
+        }
+    }
+
+    /**
      * Valida los datos requeridos para crear/actualizar un asiento programado.
      */
     public function validar(array $data): void

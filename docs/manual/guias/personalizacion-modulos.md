@@ -68,6 +68,6 @@ nuevo).
 
 ## Historial de cambios
 
-- **1.2** — Se retiró la pestaña **Roles de Pago**: el asiento del rol ya no se configura (ver el manual de *Roles de pago*).
+- **1.2** — Se retiró la pestaña **Roles de Pago**: el asiento del rol se elige ahora en *Configuración Contable → Nómina → Configuración General*.
 - **1.1** — Nueva pestaña **Roles de Pago**: cómo se arma el asiento del rol mensual (automático, uno general o uno por empleado).
 - **1.0** — Versión inicial: pestaña Consignaciones (columnas del comprobante por cliente).

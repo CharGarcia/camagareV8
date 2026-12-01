@@ -365,11 +365,14 @@ class RolAsientoService
             return null;
         };
 
-        // ── Un solo asiento por rol, como cualquier documento ───────────────────
-        // Igual que la factura de venta: un documento = un asiento. La cuenta de cada línea se
-        // resuelve por concepto (cuentaCadena): la personalizada del empleado (Configuración
-        // Contable → Reglas por Empleado o pestaña Contable de su ficha) y, si no la tiene, la
-        // General. Las cuentas personalizadas quedan en su propia línea del asiento.
+        // ── Cuentas y número de asientos ──────────────────────────────────────
+        // La cuenta de cada línea se resuelve por concepto (cuentaCadena), igual que en la factura
+        // de venta: la personalizada del empleado (Configuración Contable → Reglas por Empleado o
+        // pestaña Contable de su ficha) y, si no la tiene, la General.
+        // Cuántos asientos salen lo elige la empresa en Configuración Contable → Nómina →
+        // Configuración General (asientos_preferencia_empresa): 'general' = uno solo para todo el
+        // rol (por defecto), 'por_empleado' = uno por cada empleado.
+        $porEmpleado = $progRepo->getMetodoPreferencia($idEmpresa, 'nomina') === 'por_empleado';
         $overridesPorEmpleado = [];
         foreach ($detalle as $lin) {
             $idEmp = (int) $lin['id_empleado'];
@@ -377,8 +380,9 @@ class RolAsientoService
         }
 
         // Líneas agrupadas por empleado (id_empleado => líneas[]) para validar el cuadre de cada
-        // uno contra el rol; al guardar se funden en el asiento SUMANDO por cuenta
-        // (agruparPorCuenta) — una línea por cuenta con el total, no una por empleado por concepto.
+        // uno contra el rol. En un solo asiento se funden SUMANDO por cuenta (agruparPorCuenta) —
+        // una línea por cuenta con el total, no una por empleado por concepto; por empleado, cada
+        // grupo es su propio asiento.
         $lineasPorEmpleado = [];
         $push = function (string $codigo, string $lado, float $valor, string $concepto, array $empOv, int $idEmp, string $nombre) use (&$lineasPorEmpleado, $cuentaDe, $ref): void {
             $valor = round($valor, 2);
@@ -437,7 +441,7 @@ class RolAsientoService
         $propia = $this->repo->beginTransactionPropia();
         try {
             $this->repo->lockContabilizacion($idRol, $idEmpresa);
-            $resultado = $this->persistir($cab, $idRol, $idEmpresa, $idUsuario, $ref, $lineasPorEmpleado, $asientoService);
+            $resultado = $this->persistir($cab, $idRol, $idEmpresa, $idUsuario, $ref, $porEmpleado, $lineasPorEmpleado, $nombresPorEmpleado, $asientoService);
             if ($propia) $this->repo->commit();
             return $resultado;
         } catch (\Throwable $e) {
@@ -499,12 +503,15 @@ class RolAsientoService
     }
 
     /**
-     * Guarda el asiento del rol (uno solo). Corre dentro de la transacción y el candado de
-     * contabilizar(). Si el rol ya tenía asiento se actualiza en el mismo lugar; si tenía varios
-     * (roles contabilizados antes con un asiento por empleado), se reutiliza uno y se anulan los
-     * demás para no duplicar la nómina.
+     * Guarda el/los asiento(s) del rol. Corre dentro de la transacción y el candado de contabilizar().
+     *
+     * $porEmpleado = false: un solo asiento con todo el rol, sumado por cuenta.
+     * $porEmpleado = true:  un asiento por cada empleado (*Rol … - Nombre*).
+     *
+     * Los asientos que ya tenía el rol se reutilizan (se actualizan en el mismo lugar) y los que
+     * sobran se anulan: cambiar el método entre una contabilización y otra no duplica la nómina.
      */
-    private function persistir(array $cab, int $idRol, int $idEmpresa, int $idUsuario, string $ref, array $lineasPorEmpleado, AsientoContableService $asientoService): array
+    private function persistir(array $cab, int $idRol, int $idEmpresa, int $idUsuario, string $ref, bool $porEmpleado, array $lineasPorEmpleado, array $nombresPorEmpleado, AsientoContableService $asientoService): array
     {
         $fecha          = $cab['fecha_pago'] ?: date('Y-m-t', mktime(0, 0, 0, (int) $cab['periodo_mes'], 1, (int) $cab['periodo_anio']));
         $tituloBase     = CatalogoRol::nombreTipo((string) $cab['tipo_rol']) . ' - ' . $ref;
@@ -523,44 +530,93 @@ class RolAsientoService
             }
         }
 
-        // Asiento a reutilizar: el que cubre más empleados (el general de una contabilización
-        // anterior, si lo hay). Los demás se anulan.
-        $previoId = null;
-        $previoN  = -1;
-        foreach ($idsExistentes as $idExistente) {
-            $n = count($asientoService->getEntidadesDeAsiento($idExistente, 'empleado'));
-            if ($n > $previoN) {
-                $previoId = $idExistente;
-                $previoN  = $n;
+        // ── Grupos: cada uno es un asiento ──────────────────────────────────────
+        $grupos = [];
+        if ($porEmpleado) {
+            foreach ($lineasPorEmpleado as $idEmp => $lineasEmp) {
+                $grupos[] = [
+                    'empleado' => (int) $idEmp,
+                    'concepto' => $tituloBase . ' - ' . ($nombresPorEmpleado[$idEmp] ?? ''),
+                    'lineas'   => $lineasEmp,
+                ];
             }
-        }
-        foreach ($idsExistentes as $idExistente) {
-            if ($idExistente !== $previoId) {
-                $asientoService->anular($idExistente, $idEmpresa, $idUsuario);
-            }
+        } else {
+            $grupos[] = [
+                'empleado' => null,
+                'concepto' => $tituloBase,
+                'lineas'   => $this->agruparPorCuenta(array_merge(...array_values($lineasPorEmpleado))),
+            ];
         }
 
-        $lineas = $this->agruparPorCuenta(array_merge(...array_values($lineasPorEmpleado)));
-        $cabeceraData = [
-            'id'                   => $previoId,
-            'fecha_asiento'        => $fecha,
-            'tipo_comprobante'     => 'nomina',
-            'numero_comprobante'   => '',
-            'concepto'             => $tituloBase,
-            'estado'               => 'contabilizado',
-            'modulo_origen'        => 'nomina',
-            'id_referencia_origen' => $idRol,
-            'observaciones'        => null,
-        ];
-        $idAsiento = $asientoService->guardarAsiento($cabeceraData, $lineas, $idEmpresa, $idUsuario);
-        $this->verificarUnSoloJuego($idRol, $idEmpresa, [$idAsiento], $asientoService);
+        // ── Emparejar con los asientos que el rol ya tenía ──────────────────────
+        // Por empleado: el asiento previo cuyas líneas son solo de ese empleado. Un solo asiento:
+        // el previo que cubre más empleados (el general de antes, si lo hay). Lo demás se anula.
+        $sinReclamar = [];
+        foreach ($idsExistentes as $idExistente) {
+            $sinReclamar[$idExistente] = array_map('intval', $asientoService->getEntidadesDeAsiento($idExistente, 'empleado'));
+        }
+        $previoPorGrupo = [];
+        foreach ($grupos as $i => $g) {
+            if ($g['empleado'] !== null) {
+                foreach ($sinReclamar as $idA => $ents) {
+                    if ($ents === [$g['empleado']]) {
+                        $previoPorGrupo[$i] = $idA;
+                        unset($sinReclamar[$idA]);
+                        break;
+                    }
+                }
+            } elseif (!empty($sinReclamar)) {
+                $mejor = null;
+                $mejorN = -1;
+                foreach ($sinReclamar as $idA => $ents) {
+                    if (count($ents) > $mejorN) {
+                        $mejor  = $idA;
+                        $mejorN = count($ents);
+                    }
+                }
+                $previoPorGrupo[$i] = $mejor;
+                unset($sinReclamar[$mejor]);
+            }
+        }
+        foreach (array_keys($sinReclamar) as $idSobrante) {
+            $asientoService->anular($idSobrante, $idEmpresa, $idUsuario);
+        }
 
-        $this->repo->setIdAsiento($idRol, $idAsiento);
+        // ── Guardar ──────────────────────────────────────────────────────────
+        $idsGenerados = [];
+        $totalLineas  = 0;
+        foreach ($grupos as $i => $g) {
+            $cabeceraData = [
+                'id'                   => $previoPorGrupo[$i] ?? null,
+                'fecha_asiento'        => $fecha,
+                'tipo_comprobante'     => 'nomina',
+                'numero_comprobante'   => '',
+                'concepto'             => $g['concepto'],
+                'estado'               => 'contabilizado',
+                'modulo_origen'        => 'nomina',
+                'id_referencia_origen' => $idRol,
+                'observaciones'        => null,
+            ];
+            $idsGenerados[] = $asientoService->guardarAsiento($cabeceraData, $g['lineas'], $idEmpresa, $idUsuario);
+            $totalLineas   += count($g['lineas']);
+        }
+        $this->verificarUnSoloJuego($idRol, $idEmpresa, $idsGenerados, $asientoService);
+
+        // rol_cabecera.id_asiento guarda el primero: solo se usa como marcador booleano de "¿este
+        // rol ya tiene asiento(s)?" (ver anularAsiento() y SincronizadorAsientosService, que
+        // detectan la lista real por origen, no por esta columna).
+        $modo = $porEmpleado ? 'por_empleado' : 'general';
+        $this->repo->setIdAsiento($idRol, $idsGenerados[0] ?? null);
         $this->repo->setEstado($idRol, $idEmpresa, 'contabilizado', $idUsuario);
-        $this->sincronizarUpdatedAt($idRol, $asientoService, [$idAsiento]);
-        $this->log->registrar($idUsuario, $idEmpresa, 'CONTABILIZAR', 'rol_cabecera', $idRol, $cab, ['id_asiento' => $idAsiento]);
+        $this->sincronizarUpdatedAt($idRol, $asientoService, $idsGenerados);
+        $this->log->registrar($idUsuario, $idEmpresa, 'CONTABILIZAR', 'rol_cabecera', $idRol, $cab, ['ids_asiento' => $idsGenerados, 'modo' => $modo]);
 
-        return ['id_asiento' => $idAsiento, 'ids_asiento' => [$idAsiento], 'lineas' => count($lineas)];
+        return [
+            'id_asiento'  => $idsGenerados[0] ?? null,
+            'ids_asiento' => $idsGenerados,
+            'lineas'      => $totalLineas,
+            'modo'        => $modo,
+        ];
     }
 
     /**

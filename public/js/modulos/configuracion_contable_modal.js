@@ -208,6 +208,62 @@
         }
     });
 
+    // ── Nómina: un solo asiento por rol o uno por empleado (asientos_preferencia_empresa) ──
+    let metodoNominaActual = 'general';
+    let metodoNominaGuardando = false;
+
+    function ASIENTOPROG_marcarMetodoNomina(metodo) {
+        const radio = document.getElementById(metodo === 'por_empleado' ? 'metodoNominaPorEmpleado' : 'metodoNominaGeneral');
+        if (radio) radio.checked = true;
+    }
+
+    async function ASIENTOPROG_cargarMetodoNomina(tipoAsiento) {
+        const cont = document.getElementById('metodoAsientoNomina');
+        if (!cont) return;
+        if (tipoAsiento !== 'nomina') {
+            cont.style.display = 'none';
+            return;
+        }
+        cont.style.display = '';
+        try {
+            const res = await fetch(`${API_PROG}/getMetodoPreferenciaAjax?tipo_asiento=nomina`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(r => r.json());
+            if (res.ok) metodoNominaActual = res.metodo === 'por_empleado' ? 'por_empleado' : 'general';
+        } catch (e) { /* sin respuesta: queda el valor por defecto */ }
+        ASIENTOPROG_marcarMetodoNomina(metodoNominaActual);
+    }
+
+    document.addEventListener('change', async function (ev) {
+        const radio = ev.target;
+        if (!radio || radio.name !== 'metodo_asiento_nomina') return;
+        const metodo = radio.value;
+        if (metodoNominaGuardando || metodo === metodoNominaActual) return;
+        metodoNominaGuardando = true;
+        const radios = document.querySelectorAll('input[name="metodo_asiento_nomina"]');
+        radios.forEach(r => { r.disabled = true; });
+        try {
+            const body = new URLSearchParams({ tipo_asiento: 'nomina', metodo });
+            const res = await fetch(`${API_PROG}/guardarMetodoPreferenciaAjax`, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' },
+                body
+            }).then(r => r.json());
+            if (!res.ok) throw new Error(res.error || 'No se pudo guardar.');
+            metodoNominaActual = metodo;
+            const texto = metodo === 'por_empleado'
+                ? 'Los roles que se contabilicen desde ahora generarán un asiento por cada empleado.'
+                : 'Los roles que se contabilicen desde ahora generarán un solo asiento para todos los empleados.';
+            if (window.Swal) Swal.fire({ icon: 'success', title: 'Guardado', text: texto, timer: 2200, showConfirmButton: false });
+        } catch (err) {
+            ASIENTOPROG_marcarMetodoNomina(metodoNominaActual);
+            if (window.Swal) Swal.fire('Error', err.message, 'error');
+        } finally {
+            radios.forEach(r => { r.disabled = false; });
+            metodoNominaGuardando = false;
+        }
+    });
+
     window.ASIENTOPROG_configurar = async function () {
         const selector = document.getElementById('tipoAsientoSelector');
         const tipoAsiento = selector.value;
@@ -230,6 +286,7 @@
             if (res.ok) {
                 const btnCopiaRecibo = document.getElementById('btnCopiarFacturaARecibo');
                 if (btnCopiaRecibo) btnCopiaRecibo.style.display = tipoAsiento === 'recibos_venta' ? '' : 'none';
+                ASIENTOPROG_cargarMetodoNomina(tipoAsiento);
                 ASIENTOPROG_renderSinClasificacion(res.sin_clasificacion);
                 // Modos especiales con dos acordeones (referencias de otros módulos)
                 if (res.modo === 'ingresos_egresos') {

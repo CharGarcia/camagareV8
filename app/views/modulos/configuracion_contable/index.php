@@ -229,6 +229,25 @@ $base = BASE_URL;
             </h2>
             <div id="collapseGeneral" class="accordion-collapse collapse" aria-labelledby="headingGeneral" data-bs-parent="#acordeonConfiguracion">
                 <div class="accordion-body p-0 border-top bg-white">
+                    <!-- Solo Nómina: cuántos asientos genera el rol mensual (asientos_preferencia_empresa,
+                         ASIENTOPROG_cargarMetodoNomina en configuracion_contable_modal.js) -->
+                    <div id="metodoAsientoNomina" class="px-3 pt-3 pb-2 border-bottom" style="display:none;">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="small fw-bold text-dark"><i class="bi bi-journal-text me-1 text-primary"></i>Asiento del rol mensual:</span>
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Asiento del rol mensual">
+                                <input type="radio" class="btn-check" name="metodo_asiento_nomina" id="metodoNominaGeneral" value="general" autocomplete="off"
+                                       <?= empty($perm['actualizar']) ? 'disabled' : '' ?>>
+                                <label class="btn btn-outline-primary" for="metodoNominaGeneral"><i class="bi bi-file-earmark-text me-1"></i>Un solo asiento para todos los empleados</label>
+                                <input type="radio" class="btn-check" name="metodo_asiento_nomina" id="metodoNominaPorEmpleado" value="por_empleado" autocomplete="off"
+                                       <?= empty($perm['actualizar']) ? 'disabled' : '' ?>>
+                                <label class="btn btn-outline-primary" for="metodoNominaPorEmpleado"><i class="bi bi-files me-1"></i>Un asiento por cada empleado</label>
+                            </div>
+                        </div>
+                        <div class="text-muted mt-1" style="font-size:0.72rem;">
+                            En ambos casos cada concepto usa la cuenta personalizada del empleado (Reglas por Empleado) y, si no la tiene, la de esta configuración General.
+                            El cambio rige para los roles que se contabilicen desde ahora.
+                        </div>
+                    </div>
                     <!-- Vista de dos columnas (Debe | Haber): ventas, compras y demás conceptos con naturaleza fija -->
                     <div id="dosColumnasGeneral" class="p-3" style="display:none;">
                         <div class="row g-3">

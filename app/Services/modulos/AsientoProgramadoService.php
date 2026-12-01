@@ -1025,8 +1025,11 @@ class AsientoProgramadoService
      */
     public function guardarMetodoPreferencia(int $idEmpresa, string $tipoAsiento, string $metodo, int $idUsuario): void
     {
+        $this->rules->validarMetodoPreferencia($tipoAsiento, $metodo);
+
         $this->db->beginTransaction();
         try {
+            $antes = $this->repo->getMetodoPreferencia($idEmpresa, $tipoAsiento);
             $this->repo->guardarMetodoPreferencia($idEmpresa, $tipoAsiento, $metodo, $idUsuario);
 
             // Registrar log de auditoría
@@ -1036,7 +1039,7 @@ class AsientoProgramadoService
                 'CAMBIAR PREFERENCIA CONTABILIZACION',
                 'asientos_preferencia_empresa',
                 0,
-                null,
+                ['tipo_asiento' => $tipoAsiento, 'metodo' => $antes],
                 ['tipo_asiento' => $tipoAsiento, 'metodo' => $metodo]
             );
 
