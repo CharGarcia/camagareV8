@@ -6,7 +6,7 @@ ruta_modulo: modulos/roles-pago
 tipo: modulo
 visibilidad: todos
 etiquetas: rol de pago, fondos de reserva en rol, fondos de reserva planilla iess, fondos de reserva por pagar iess, decimo mensualizado, decimo acumulado, ingresos no gravados, gasto fondos de reserva, cuentas propias del empleado, asiento por empleado, un asiento general, asiento automatico, cambie la forma de pago, recibos, recibo para firmar, firma del empleado, neto cero, sin valor a pagar, imprimir recibos, empleado en contra, descuento automatico, cuenta por cobrar empleado, saldo en contra mes siguiente, sale en contra, neto negativo, valor negativo, saldo en contra, debe a la empresa, mover prestamo al siguiente mes, roles, enviar rol por correo, correo del empleado, editar correo, varios correos, destinatario, avisos del rol, avisos tapan el modal, no se puede cerrar el rol, empleados sin periodo, pendientes de desembolso, nomina, sueldo, quincena, semanal, mensual, pago de empleados, descuentos, liquido a recibir, neteo, quincena sin pagar, quincena pendiente, no aparece el rol mensual en egresos, no puedo pagar el rol mensual, doble pago, pagar dos veces, anticipo sin pagar, prestamo sin desembolsar, no puedo desembolsar el prestamo, cuota perdida, cargar novedades por excel, por pagar, ya entregado, ingresos de quincena, bono en quincena, horas extra en quincena, observacion, observaciones, detalle de novedad, motivo del descuento, asiento contable, contabilizacion, cuentas de nomina, prestamo quirografario, prestamo hipotecario, prestamo empresa, prestamos iess, aporte iess, base del iess, con iess, sin iess, bonos, comisiones, horas extra, dias no laborados, faltas, dias laborados, sueldo ganado, fondos de reserva, decimo tercero, decimo cuarto, buscar rol de pago, buscador, filtros, filtrar roles, buscar empleado en el rol, buscar rubro, chips, ordenar, ordenamiento, ordenar por periodo, ordenar columnas, orden del listado, periodo mas reciente, imprimir, impresora, eliminar rol, anular rol, rol eliminado, nomina duplicada, nomina contabilizada dos veces, asiento duplicado, asiento general e individual, rol migrado, asiento migrado, cuadre del asiento, asiento no cuadra con el rol, gasto de nomina inflado, asiento sigue contabilizado, asiento de rol eliminado, pagado, pago pendiente, pago parcial, estado de pago, referencia del pago, egreso del rol, ver egreso, pdf del egreso, comprobante de egreso, con que se pago, como se pago, transferencia, cheque, pestaña pago, rol migrado incompleto, faltan empleados en el rol, empleados inactivos desaparecen, rol migrado cambio de valores, rol migrado se recalcula, quincena en novedades, empleado omitido en la quincena, falta un empleado en la quincena, quincena cargada por excel
-version: 1.27
+version: 1.28
 orden: 30
 estado: activo
 ---
@@ -395,18 +395,18 @@ mismo). Para cada línea, el asiento toma:
 2. si no tiene, la cuenta **General** del concepto o, si no la hay, la de su
    respaldo.
 
-### Un asiento general o uno por empleado
+### Un solo asiento por rol
 
-En *Configuración de Empresa → Roles de Pago → Asiento contable del rol mensual*
-se elige cómo se arma el asiento:
+Como cualquier documento (por ejemplo, una factura de venta), el rol mensual se
+contabiliza en **un solo asiento**, sin nada que configurar. Cada línea usa la
+cuenta según la regla de arriba: la **cuenta propia** del empleado si la tiene
+en ese concepto y, si no, la **General**. El asiento suma por cuenta: los
+empleados que usan la General quedan juntos en una línea y la cuenta propia de
+un empleado queda en su propia línea.
 
-- **Automático (como siempre)**: un solo asiento para todos, salvo que algún
-  empleado tenga cuentas propias; en ese caso, un asiento por cada empleado.
-- **Uno general para todos los empleados**: un solo asiento sumado por cuenta,
-  aunque haya cuentas propias (cada cuenta propia queda en su propia línea).
-- **Uno por cada empleado**: siempre un asiento por empleado.
-
-El cambio rige para los roles que se contabilicen desde ese momento.
+Si el rol se había contabilizado antes con un asiento por empleado, al volver a
+contabilizarlo queda un solo asiento y los demás se anulan, sin duplicar la
+nómina.
 
 ### El asiento tiene que cuadrar con el rol
 
@@ -568,11 +568,13 @@ módulo. Para regresar al orden de fábrica, ordene por *Período* de mayor a me
 - **Cambié la forma de pago del empleado y el rol de este mes no cambió**: el rol
   guarda la forma de pago con la que se generó. Vuelva a generarlo (botón
   **Generar**) si todavía no está pagado.
-- **Ahora sale un asiento por cada empleado**: algún empleado tiene cuentas
-  propias y la empresa está en *Automático*. Elija *Uno general para todos* en
-  Configuración de Empresa → Roles de Pago.
+- **Un empleado salió con otra cuenta en el asiento**: tiene una cuenta propia
+  en ese concepto (pestaña **Contable** de su ficha). Si debe usar la General,
+  vuelva esa pestaña a **General** y contabilice de nuevo el rol.
 
 ## Historial de cambios
+
+- **1.28** — Se retiró la opción *Asiento contable del rol mensual* de Configuración de Empresa. Ahora el rol sale siempre en un solo asiento, como una factura: cada línea usa la cuenta propia del empleado si la tiene y, si no, la General. Antes, en *Automático*, bastaba un empleado con cuentas propias para que todo el rol saliera en un asiento por empleado.
 
 - **1.27** — Fondos de reserva y décimos se contabilizan **según cómo se pagan**: lo pagado en el rol va a los conceptos nuevos *Fondos de Reserva pagados en rol* y *Décimo Tercero/Cuarto mensualizado* (sin cuenta, al Gasto del beneficio; antes iba a *Ingresos No Gravados*) y la provisión de fondos de reserva por *Planilla IESS* va a *Fondos de Reserva por Pagar IESS*. Cada rol guarda la forma de pago de cada beneficio: cambiar después la ficha del empleado ya no altera los roles generados. La empresa elige si el asiento es **automático**, **uno general** o **uno por empleado**. Las cuentas propias del empleado se configuran en la nueva pestaña **Contable** de su ficha.
 

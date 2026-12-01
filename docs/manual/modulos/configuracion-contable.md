@@ -487,7 +487,8 @@ Las **Reglas por Empleado** también se editan desde la pestaña **Contable** de
 ficha del empleado, que muestra solo los conceptos que corresponden a su forma de
 pago. Si un empleado tiene cuenta propia en un concepto de respaldo (por ejemplo,
 su propio *Gasto Fondos de Reserva*), esa cuenta se usa antes que la General del
-concepto opcional. Detalle en *Roles de pago → Asiento contable del rol mensual*.
+concepto opcional. El rol se contabiliza en un solo asiento; detalle en *Roles de pago → Un solo
+asiento por rol*.
 
 ## Ajustes de Inventario: sobrantes y faltantes
 

@@ -6,7 +6,7 @@ ruta_modulo: modulos/empleados
 tipo: modulo
 visibilidad: todos
 etiquetas: empleados, pestaña contable, cuentas contables del empleado, asiento personalizado, asiento general, cuenta propia del empleado, fondos de reserva, decimo tercero, decimo cuarto, mensualiza, acumula, planilla iess, empleado, personal, trabajadores, nomina, ficha, cedula, sueldo, contratacion, credencial, qr personal, asistencia, marcar, rostro, reconocimiento facial, probar rostro, no me reconoce, vacaciones del empleado, periodos de vacaciones, saldo de vacaciones, vacaciones tomadas, vacaciones pagadas, empleados de otro sistema, horario, turno, asignar turno, punto de servicio, atrasos, tratamiento de atrasos, descuento por atrasos, solicitud de vacaciones, solicitar vacaciones, enviar solicitud por correo, aprobar vacaciones, detalle de vacaciones pdf, cedula falsa, cedula invalida, cedula incorrecta, ruc invalido, digito verificador, validar cedula, comprobar cedula, sueldo neto, cuanto gana, liquido a recibir, resumen de sueldo, imprimir, impresora, pestaña informacion, quien creo el empleado, quien modifico el empleado, historial de cambios del empleado, pdf de empleados, listado de empleados pdf, exportar empleados, descargar empleados, buscar empleado, buscador, filtros, filtrar empleados, empleados inactivos, empleados por cargo, empleados por departamento, empleados por sueldo, chips
-version: 1.18
+version: 1.19
 orden: 10
 estado: activo
 ---
@@ -204,9 +204,9 @@ el concepto de respaldo.
 
 Es la misma configuración que *Configuración Contable → Nómina → Reglas por
 Empleado*: lo que se cambia en un lado se ve en el otro. Los cambios rigen para
-los roles que se contabilicen desde ese momento. Si algún empleado tiene cuentas
-propias, el rol puede pasar a generar un asiento por empleado; eso se decide en
-*Configuración de Empresa → Roles de Pago*.
+los roles que se contabilicen desde ese momento. El rol se contabiliza
+en un solo asiento: en cada concepto se usa la cuenta propia del empleado si la
+tiene y, si no, la General.
 
 ## Ficha en PDF y Excel
 
@@ -404,6 +404,7 @@ producción**: es un catálogo maestro, siempre el mismo.
 
 ## Historial de cambios
 
+- **1.19** — El rol sale siempre en un solo asiento; las cuentas propias del empleado se usan en sus líneas y, donde no tiene, la General. Ya no se configura en Configuración de Empresa.
 - **1.18** — En la pestaña **Contable**, con el asiento en *General*, las cuentas se pueden cambiar ahí mismo: se cambia la cuenta General de la empresa (todos los empleados), con aviso y confirmación.
 - **1.17** — Nueva pestaña **Contable**: cuentas del asiento del rol del empleado, con el selector *General / Personalizado* y solo los conceptos que corresponden a su forma de pago de fondos de reserva, décimos y aporte al IESS. Cambiar esas opciones en la pestaña Laboral ya no altera los roles generados antes.
 
