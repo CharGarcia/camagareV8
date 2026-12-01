@@ -90,6 +90,69 @@ final class AyudaConfiguracionContable
             ],
         ],
 
+        'factura_reembolso' => [
+            'intro'  => 'Cuentas del asiento de cada <b>factura de reembolso</b>, que se contabiliza cuando el SRI la autoriza. Se configuran solo en <b>General</b>.',
+            'puntos' => [
+                '<b>Cuenta por cobrar al cliente</b> (Debe): el total de la factura.',
+                '<b>Reembolso a terceros</b> (Haber, cuenta puente): la base y el IVA de los gastos que se reembolsan.',
+                '<b>Ingresos por honorarios</b> e <b>IVA en ventas</b> (Haber): las líneas propias de la empresa (no reembolsables).',
+            ],
+            'nota'   => 'Sin cuenta por cobrar o de ingresos, se usan las de <i>Ventas con Factura</i>. La cuenta <b>Reembolso a terceros</b> no tiene respaldo: sin ella el asiento no se genera. El IVA usa la cuenta del cliente si la tiene.',
+        ],
+
+        'consignacion_venta' => [
+            'intro'  => 'Cuentas del asiento de cada <b>consignación de venta</b>: no es una venta, solo traslada la mercadería a costo (del kardex). Se configuran solo en <b>General</b>.',
+            'puntos' => [
+                '<b>Mercadería en consignación</b> (Debe) e <b>Inventario</b> (Haber).',
+                'Las mismas cuentas, al revés, sirven para la <b>facturación</b> de la consignación, los <b>retornos</b> y los <b>cambios de producto</b>.',
+            ],
+            'nota'   => 'Sin cuenta de Inventario se usa la de <i>Ventas con Factura</i>. <b>Mercadería en consignación</b> no tiene respaldo: sin ella el asiento queda pendiente y se genera al configurarla. Sin costo no hay asiento.',
+        ],
+
+        'adquisiciones_importacion' => [
+            'intro'  => 'Cuentas del asiento de la <b>nacionalización de cada importación</b>. Se configuran solo en <b>General</b>: no se usan las reglas por proveedor ni por producto de Compras.',
+            'puntos' => [
+                '<b>Debe</b>: Inventario (o Materia Prima y Producto Terminado), IVA de importación, ISD y otros gastos.',
+                '<b>Haber</b>: Cuenta por pagar al proveedor del exterior, Tributos aduaneros por pagar y la reclasificación de gastos ya facturados.',
+                'El reparto entre <b>Materia Prima</b> y <b>Producto Terminado</b> solo se hace si las dos tienen cuenta; si falta una, todo va a Inventario.',
+            ],
+            'nota'   => 'Si falta una cuenta con valor, la importación se nacionaliza igual pero sin asiento; se genera al configurarla.',
+        ],
+
+        'ingresos_egresos' => [
+            'intro'  => 'Cuenta de cada <b>opción de ingreso y de egreso</b> (los conceptos del módulo <i>Opciones de Ingreso/Egreso</i>): es la contrapartida del movimiento, al Haber en un ingreso y al Debe en un egreso.',
+            'puntos' => [
+                'La cuenta configurada aquí manda sobre la que tenga la opción en su propio módulo. Si una línea del documento trae su propia cuenta, esa manda para esa línea.',
+                'Las opciones que cobran o pagan un documento (factura, recibo, reembolso, compra, liquidación) usan la <b>cuenta por cobrar o por pagar</b> de ese documento (la del cliente o proveedor, o la General).',
+                'Una opción marcada para Ingresos y Egresos sale en los dos bloques: al asignarle cuenta en uno, el sistema ofrece aplicar la misma en el otro.',
+            ],
+            'nota'   => 'Si una opción usada no tiene cuenta, el asiento no se genera y aparece como pendiente con el nombre del concepto.',
+        ],
+
+        'cobros_pagos' => [
+            'intro'  => 'Cuenta de cada <b>forma de cobro y de pago</b> (banco, caja, tarjeta…): es la parte de dinero del asiento, al Debe en un ingreso y al Haber en un egreso. Es la misma configuración que se ve en <i>Formas de Cobros y Pagos</i>.',
+            'puntos' => [
+                'La cuenta configurada aquí manda sobre la que tenga la forma en su propio módulo.',
+                'Una forma que aplica en <b>Ambas</b> sale en los dos bloques: al asignarle cuenta en uno, el sistema ofrece aplicar la misma en el otro.',
+                '<b>Cheques posfechados</b> (opcional): con estas cuentas, un cheque con fecha futura va a la cuenta puente hasta registrar su Fecha Banco en Conciliación Bancaria; sin ellas, va a la cuenta de la forma.',
+            ],
+            'nota'   => 'Si una forma usada no tiene cuenta, el asiento no cuadra y no se genera; el aviso nombra la forma.',
+        ],
+
+        'activos_fijos_alta' => [
+            'intro'  => 'Asiento del <b>alta manual</b> de un activo fijo (el que viene de una compra se contabiliza con la compra).',
+            'puntos' => [
+                '<b>Debe</b>: la cuenta de activo configurada en el propio activo.',
+                '<b>Haber</b>: la contrapartida del propio activo y, si no la tiene, la <b>Contrapartida del alta</b> de esta configuración General.',
+            ],
+            'nota'   => 'Sin contrapartida en ninguno de los dos, el alta queda sin asiento hasta completar la configuración.',
+        ],
+
+        'activos_fijos_depreciacion' => [
+            'intro'  => 'Asiento de la <b>depreciación mensual</b> (uno por lote). Las cuentas salen de <b>cada activo</b> (gasto por depreciación al Debe y depreciación acumulada al Haber), no de esta pantalla: la categoría solo las propone y el activo manda.',
+            'nota'   => 'Aquí solo se configura la cuenta de <b>Ajuste por redondeo</b>.',
+        ],
+
         'ajuste_inventario' => [
             'intro'  => 'Cuentas del asiento de cada <b>ajuste de inventario</b> (entrada o salida del módulo Inventario), a costo. Se configuran solo en <b>General</b>.',
             'puntos' => [
