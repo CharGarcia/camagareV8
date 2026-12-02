@@ -773,9 +773,26 @@
         if (!bloque) return;
         const edad = edadTitular();
         bloque.style.display = (_hayVideo || (edad !== null && edad >= EDAD_VIDEO)) ? '' : 'none';
+        actualizarGuionVideo();
+    }
+    // Frase que el titular dice en el video (misma que FirmaElectronicaRules::guionVideo()).
+    function guionVideo() {
+        const val = id => (document.getElementById(id)?.value || '').trim();
+        const nombre = [val('firma_nombres'), val('firma_apellido_paterno'), val('firma_apellido_materno')]
+            .filter(Boolean).join(' ').replace(/\s+/g, ' ').toUpperCase();
+        const correo = val('firma_correo').toLowerCase();
+        const hoy = new Date();
+        const fecha = String(hoy.getDate()).padStart(2, '0') + '/' + String(hoy.getMonth() + 1).padStart(2, '0') + '/' + hoy.getFullYear();
+        return `Hoy ${fecha}, yo ${nombre || '(nombres completos)'} autorizo emitir mi firma electrónica al correo ${correo || '(correo)'}.`;
+    }
+    function actualizarGuionVideo() {
+        const el = document.getElementById('guionVideoAdultoMayor');
+        if (el) el.textContent = '“' + guionVideo() + '”';
     }
     document.getElementById('firma_fecha_nac')?.addEventListener('input', actualizarBloqueVideo);
     document.getElementById('firma_fecha_nac')?.addEventListener('change', actualizarBloqueVideo);
+    ['firma_nombres', 'firma_apellido_paterno', 'firma_apellido_materno', 'firma_correo']
+        .forEach(id => document.getElementById(id)?.addEventListener('input', actualizarGuionVideo));
 
     // Badge de estado de caducidad
     const inputFechaCad = document.getElementById('firma_fecha_cad');

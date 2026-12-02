@@ -311,6 +311,26 @@ class FirmaElectronicaRules
     }
 
     /**
+     * Texto que el titular de 65 años o más debe decir en su video de verificación:
+     * "Hoy dd/mm/aaaa, yo NOMBRES APELLIDOS autorizo emitir mi firma electrónica al correo x@y.z".
+     * La misma frase la arma el modal en JS (guionVideo() de firmas_electronicas_modal.js).
+     */
+    public static function guionVideo(array $firma, ?string $hoy = null): string
+    {
+        $apellidos = trim((string) ($firma['apellidos'] ?? ''));
+        if ($apellidos === '') {
+            $apellidos = trim(($firma['apellido_paterno'] ?? '') . ' ' . ($firma['apellido_materno'] ?? ''));
+        }
+        $nombre = preg_replace('/\s+/u', ' ', trim(($firma['nombres'] ?? '') . ' ' . $apellidos));
+        $nombre = mb_strtoupper((string) $nombre, 'UTF-8');
+        $correo = mb_strtolower(trim((string) ($firma['correo'] ?? '')), 'UTF-8');
+        $fecha  = date('d/m/Y', $hoy ? strtotime($hoy) : time());
+
+        return 'Hoy ' . $fecha . ', yo ' . ($nombre !== '' ? $nombre : '(nombres completos)')
+            . ' autorizo emitir mi firma electrónica al correo ' . ($correo !== '' ? $correo : '(correo)') . '.';
+    }
+
+    /**
      * Valida un archivo subido por el contenido real (finfo), no por la extensión.
      * Devuelve [mime, extensión].
      */

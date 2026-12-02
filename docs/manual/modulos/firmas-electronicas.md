@@ -6,7 +6,7 @@ ruta_modulo: modulos/firmas_electronicas
 tipo: modulo
 visibilidad: admin
 etiquetas: firma electronica, video adulto mayor, video 65 años, tercera edad, senior video, seniorVideo, video de verificacion, firma a credito, vender firma a credito, solicitud sin pago, factura por cobrar, cobrar despues, regalia, columna terminos, acepto terminos, ver si el cliente acepto, firma duplicada, solicitud repetida, firma vigente, ya existe una firma emitida, cliente con firma vigente, terminos y condiciones, proteccion de datos personales, lopdp, consentimiento del cliente, aceptar terminos, politica de privacidad, tratamiento de datos, casilla de aceptacion, solicitud cancelada por uanataca, anular solicitud en uanataca, celular equivocado, telefono incorrecto, reabrir para reenviar, reenviar a uanataca, solicitud rechazada, regalia, firma sin cobro, cortesia, firma gratis, 100 por ciento de descuento, siguiente paso del tramite, pestañas deshabilitadas, confirmar documentos, estado del tramite no cambia, reabrir solicitud cancelada, comision por firma, vendedor de la firma, cambiar vendedor de la firma, filtrar por vendedor, firmas por vendedor, firmas sin vendedor, quitar vendedor, asignar vendedor, qr por vendedor, enlace por vendedor, negocio que vendio la firma, donde se genero la firma, boton renovar, renovar firma antes de que venza, nueva solicitud con estos datos, volver a pedir firma, reutilizar documentos, segunda firma del mismo cliente, solicitar una nueva firma, mismo enlace, firma para persona natural, firma para representante legal, tipo de persona de la firma, vender firmas, aviso de vencimiento al cliente, recordatorio de renovacion, renovar firma del cliente, firma por vencer, enlace de renovacion, api uanataca, uanacreditos, creditos uanataca, precompra, distribuidor uanataca, miembro de empresa, representante legal, datos del representante legal, datos equivocados, puso sus datos en vez del representante, contador lleno la solicitud, confirmar representante legal, solicitud de firma, tramite de firma, uanataca, enlace para el cliente, formulario de firma, link de firma, whatsapp, pagar firma, payphone, transferencia, comprobante de pago, confirmar correo, factura de la firma, registrar en uanataca, firma emitida, observada, corregir solicitud, enlace fijo, qr de firma, imprimir qr, cartel con qr, codigo qr, editar solicitud el cliente, corregir datos desde el enlace, certificado, p12, caducada, por caducar, renovar firma, firma invalida, xades, anf, security data, buscar firma, filtros, firmas por facturar
-version: 3.30
+version: 3.31
 orden: 20
 estado: activo
 ---
@@ -580,6 +580,11 @@ hoy y, desde esa edad, el video pasa a ser un documento **obligatorio**:
 - **Ficha de la firma** (pestaña **Documentos**): el recuadro del video aparece
   al escribir una fecha de nacimiento de 65 años o más (o si ya hay un video
   subido) y se puede reproducir ahí mismo.
+- **Texto del video**: en los dos lugares se muestra la frase exacta que el
+  titular debe decir, armada con la fecha de hoy, su nombre completo y el
+  correo registrado. Por ejemplo: *Hoy 02/12/2026, yo JUAN CARLOS PÉREZ GARCÍA
+  autorizo emitir mi firma electrónica al correo juan@correo.com.* Por eso el
+  video debe grabarse el mismo día en que se sube.
 - **Envío a Uanataca**: el video viaja en el campo `seniorVideo` de la API.
   Sin el video, **Enviar a Uanataca** lo muestra entre los datos que faltan.
 
@@ -877,6 +882,7 @@ archivo, y volver a cargar la firma no lo soluciona.
 
 ## Historial de cambios
 
+- **3.31** — **Texto del video del titular de 65 años o más**: el enlace del cliente y la ficha muestran la frase que debe decir en el video: *Hoy (fecha de hoy), yo (nombres completos) autorizo emitir mi firma electrónica al correo (correo)*.
 - **3.30** — **Video del titular de 65 años o más**: si la fecha de nacimiento indica 65 años o más, el enlace del cliente y la ficha piden un **video de verificación** (MP4, WEBM o MOV, hasta 20 MB) como documento obligatorio, y se envía a Uanataca en el campo `seniorVideo`.
 
 - **3.29** — **Firma a crédito**: el selector *Cuenta / forma de cobro* de la pestaña Trámite incluye **A crédito** y **Regalía** (antes la regalía era un botón aparte). A crédito genera la factura por su valor y la deja por cobrar —o usa la que ya existe, sin crear otra— y el trámite sigue hacia Uanataca; el cobro se registra después en el mismo recuadro. Se retiró el botón **Generar Factura de Venta** de la pestaña Facturación: la factura sale siempre de la pestaña Trámite.

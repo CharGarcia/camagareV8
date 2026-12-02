@@ -545,6 +545,8 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigF
                                             </button>
                                         </div>
                                         <div class="form-text">El titular, con el rostro visible y sosteniendo su cédula, dice su nombre completo y que solicita su firma electrónica. MP4, WEBM o MOV. Máx. <?= intdiv(\App\Rules\modulos\FirmaElectronicaRules::MAX_BYTES_VIDEO, 1024 * 1024) ?> MB.</div>
+                                        <div class="small mt-2 fw-medium">En el video debe decir:</div>
+                                        <div class="small bg-light border rounded-2 p-2 fst-italic" id="guionVideoAdultoMayor"></div>
                                     </div>
                                 </div>
 
