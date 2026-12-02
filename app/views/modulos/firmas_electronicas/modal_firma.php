@@ -532,6 +532,22 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigF
                                     </div>
                                 </div>
 
+                                <!-- Video de verificación: obligatorio si el titular tiene 65 años o más (Uanataca: seniorVideo) -->
+                                <div class="col-md-6" id="bloqueVideoAdultoMayor" style="display:none;">
+                                    <div class="border rounded-3 p-3">
+                                        <h6 class="small fw-bold text-muted mb-2"><i class="bi bi-camera-video me-1 text-danger"></i>Video de verificación (<?= \App\Rules\modulos\FirmaElectronicaRules::EDAD_VIDEO ?> años o más)</h6>
+                                        <div id="previewVideoAdultoMayor" class="mb-2"></div>
+                                        <div class="input-group input-group-sm">
+                                            <input type="file" class="form-control form-control-sm" id="archivoVideoAdultoMayor"
+                                                accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime">
+                                            <button type="button" class="btn btn-outline-primary btn-sm" id="btnSubirVideoAdultoMayor">
+                                                <i class="bi bi-upload me-1"></i>Subir
+                                            </button>
+                                        </div>
+                                        <div class="form-text">El titular, con el rostro visible y sosteniendo su cédula, dice su nombre completo y que solicita su firma electrónica. MP4, WEBM o MOV. Máx. <?= intdiv(\App\Rules\modulos\FirmaElectronicaRules::MAX_BYTES_VIDEO, 1024 * 1024) ?> MB.</div>
+                                    </div>
+                                </div>
+
                                 <!-- Spinner de carga de adjuntos -->
                                 <div class="col-12" id="spinnerAdjuntos" style="display:none;">
                                     <div class="text-center py-3 text-muted small">

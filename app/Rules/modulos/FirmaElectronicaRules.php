@@ -25,7 +25,7 @@ class FirmaElectronicaRules
     public const TIPOS_ADJUNTO = [
         'cedula_frontal', 'cedula_posterior', 'selfie', 'comprobante_transferencia',
         'ruc_empresa', 'constitucion_compania', 'nombramiento', 'aceptacion_nombramiento',
-        'cedula_representante', 'autorizacion', 'otro',
+        'cedula_representante', 'autorizacion', 'video_adulto_mayor', 'otro',
     ];
 
     /** natural | juridica (representante legal) | miembro (miembro de empresa). */
@@ -42,12 +42,18 @@ class FirmaElectronicaRules
         'aceptacion_nombramiento'   => 'Aceptación del nombramiento',
         'cedula_representante'      => 'Cédula del representante legal',
         'autorizacion'              => 'Autorización del representante legal',
-        'otro'                      => 'Otro documento',
+        'video_adulto_mayor'        => 'Video de verificación (65 años o más)',
+        'otro'                     => 'Otro documento',
     ];
 
     private const MIME_IMAGEN = ['image/jpeg', 'image/png', 'image/webp'];
     private const MIME_PDF    = ['application/pdf'];
     public const MAX_BYTES    = 5 * 1024 * 1024;
+    /** Video del titular de 65 años o más (en Uanataca: campo seniorVideo). */
+    private const MIME_VIDEO  = ['video/mp4', 'video/webm', 'video/quicktime'];
+    public const MAX_BYTES_VIDEO = 20 * 1024 * 1024;
+    /** Desde esta edad (cumplida a la fecha) se exige el video del titular. */
+    public const EDAD_VIDEO   = 65;
     /** Código dactilar (reverso de la cédula): letras mayúsculas y números, de 6 a 10 (ej. V4443V4442). */
     public const RE_CODIGO_DACTILAR = '/^[A-Z0-9]{6,10}$/';
     /** Motivo de uso que se envía a Uanataca para representante legal si no se indicó otro. */
@@ -218,7 +224,7 @@ class FirmaElectronicaRules
             $req('rep_nombres', 'nombres del representante legal');
             $req('rep_apellidos', 'apellidos del representante legal');
         }
-        foreach (array_diff($this->adjuntosRequeridos($tipo), $tiposAdjuntos) as $t) {
+        foreach (array_diff($this->adjuntosRequeridos($tipo, $firma['fecha_nacimiento'] ?? null), $tiposAdjuntos) as $t) {
             $f[] = self::ETIQUETAS_ADJUNTO[$t] ?? $t;
         }
         return $f;
@@ -269,10 +275,16 @@ class FirmaElectronicaRules
         return sprintf('%04d-%02d-%02d', $anio, $mes, $dia);
     }
 
-    /** Documentos obligatorios según el tipo de persona. */
-    public function adjuntosRequeridos(string $tipoPersona): array
+    /**
+     * Documentos obligatorios según el tipo de persona y, si se conoce la fecha de nacimiento,
+     * el video de verificación cuando el titular tiene 65 años o más.
+     */
+    public function adjuntosRequeridos(string $tipoPersona, ?string $fechaNacimiento = null): array
     {
         $req = ['cedula_frontal', 'cedula_posterior', 'selfie'];
+        if (self::requiereVideo($fechaNacimiento)) {
+            $req[] = 'video_adulto_mayor';
+        }
         if ($tipoPersona === 'juridica') {
             $req = array_merge($req, ['ruc_empresa', 'constitucion_compania', 'nombramiento', 'aceptacion_nombramiento']);
         } elseif ($tipoPersona === 'miembro') {
@@ -281,19 +293,47 @@ class FirmaElectronicaRules
         return $req;
     }
 
+    /** Años cumplidos a la fecha $hoy (Y-m-d; por defecto hoy). null si la fecha no es válida. */
+    public static function edad(?string $fechaNacimiento, ?string $hoy = null): ?int
+    {
+        $ts = $fechaNacimiento ? strtotime($fechaNacimiento) : false;
+        if ($ts === false) {
+            return null;
+        }
+        return (new \DateTimeImmutable(date('Y-m-d', $ts)))->diff(new \DateTimeImmutable($hoy ?? date('Y-m-d')))->y;
+    }
+
+    /** El titular tiene 65 años o más: se exige su video de verificación. */
+    public static function requiereVideo(?string $fechaNacimiento, ?string $hoy = null): bool
+    {
+        $edad = self::edad($fechaNacimiento, $hoy);
+        return $edad !== null && $edad >= self::EDAD_VIDEO;
+    }
+
     /**
      * Valida un archivo subido por el contenido real (finfo), no por la extensión.
      * Devuelve [mime, extensión].
      */
     public function validarArchivo(array $file, string $tipo): array
     {
+        if (in_array($file['error'] ?? null, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+            throw new Exception('El archivo supera el tamaño que acepta el servidor.');
+        }
         if (empty($file['tmp_name']) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
             throw new Exception('No se recibió el archivo o hubo un error al subirlo.');
         }
-        if ((int) $file['size'] > self::MAX_BYTES) {
-            throw new Exception('El archivo supera el tamaño máximo permitido (5 MB).');
+        $esVideo = $tipo === 'video_adulto_mayor';
+        $max     = $esVideo ? self::MAX_BYTES_VIDEO : self::MAX_BYTES;
+        if ((int) $file['size'] > $max) {
+            throw new Exception('El archivo supera el tamaño máximo permitido (' . intdiv($max, 1024 * 1024) . ' MB).');
         }
         $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+        if ($esVideo) {
+            if (!in_array($mime, self::MIME_VIDEO, true)) {
+                throw new Exception('El video debe ser MP4, WEBM o MOV.');
+            }
+            return [$mime, ['video/mp4' => 'mp4', 'video/webm' => 'webm', 'video/quicktime' => 'mov'][$mime]];
+        }
 
         $soloPdf    = in_array($tipo, ['ruc_empresa', 'constitucion_compania', 'nombramiento', 'aceptacion_nombramiento', 'autorizacion'], true);
         $soloImagen = in_array($tipo, ['cedula_frontal', 'cedula_posterior', 'selfie'], true);

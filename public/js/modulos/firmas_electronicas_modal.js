@@ -756,6 +756,27 @@
     bindFechaInput('firma_fecha_nac');
     bindFechaInput('firma_fecha_cad');
 
+    // Video de verificación: se muestra si el titular tiene 65 años o más o si ya se subió uno.
+    const EDAD_VIDEO = 65;
+    let _hayVideo = false;
+    function edadTitular() {
+        const val = (document.getElementById('firma_fecha_nac')?.value || '').trim();
+        const m = val.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        if (!m) return null;
+        const hoy = new Date();
+        let edad = hoy.getFullYear() - +m[3];
+        if (hoy.getMonth() + 1 < +m[2] || (hoy.getMonth() + 1 === +m[2] && hoy.getDate() < +m[1])) edad--;
+        return edad;
+    }
+    function actualizarBloqueVideo() {
+        const bloque = document.getElementById('bloqueVideoAdultoMayor');
+        if (!bloque) return;
+        const edad = edadTitular();
+        bloque.style.display = (_hayVideo || (edad !== null && edad >= EDAD_VIDEO)) ? '' : 'none';
+    }
+    document.getElementById('firma_fecha_nac')?.addEventListener('input', actualizarBloqueVideo);
+    document.getElementById('firma_fecha_nac')?.addEventListener('change', actualizarBloqueVideo);
+
     // Badge de estado de caducidad
     const inputFechaCad = document.getElementById('firma_fecha_cad');
     const cadBadge      = document.getElementById('firma_cad_badge');
@@ -923,6 +944,7 @@
             return p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : val;
         }
         setVal('firma_fecha_nac', bdADisplay(data.fecha_nacimiento));
+        actualizarBloqueVideo();
         setVal('firma_fecha_cad', bdADisplay(data.fecha_caducidad));
         _cadManual = !!data.fecha_caducidad;
         // Firmas llegadas por el enlace antes de que se estimara en el servidor: se completa
@@ -1155,6 +1177,10 @@
         renderPreviewAdjunto('previewConstitucion', constitucion);
         renderPreviewAdjunto('previewNombramiento', nombramiento);
         renderPreviewAdjunto('previewAceptacion',   aceptacion);
+        const video = adjuntos.filter(a => a.tipo === 'video_adulto_mayor');
+        _hayVideo = video.length > 0;
+        renderPreviewAdjunto('previewVideoAdultoMayor', video);
+        actualizarBloqueVideo();
     }
 
     function escNombre(v) {
@@ -1168,6 +1194,12 @@
         const a = adjuntos[adjuntos.length - 1];
         const esImagen = /\.(jpg|jpeg|png|webp)$/i.test(a.nombre_original || '');
         const nombre = escNombre(a.nombre_original);
+        if (a.tipo === 'video_adulto_mayor') {
+            el.innerHTML = `<video src="${a.url_ver}" controls preload="metadata" class="rounded border mb-1 d-block" style="max-height:160px;max-width:100%;"></video>
+               <a href="${a.url_ver}" target="_blank" class="small d-block mb-1"><i class="bi bi-camera-video me-1"></i>${nombre}</a>
+               <button type="button" class="btn btn-outline-danger btn-sm d-block" style="font-size:.7rem;padding:1px 6px;" onclick="eliminarAdjunto(${a.id})"><i class="bi bi-trash"></i> Eliminar</button>`;
+            return;
+        }
         el.innerHTML = esImagen
             ? `<a href="${a.url_ver}" target="_blank"><img src="${a.url_ver}" class="img-fluid rounded border mb-1" style="max-height:120px;object-fit:cover;" alt="${nombre}"></a>
                <button type="button" class="btn btn-outline-danger btn-sm d-block" style="font-size:.7rem;padding:1px 6px;" onclick="eliminarAdjunto(${a.id})"><i class="bi bi-trash"></i> Eliminar</button>`
@@ -1235,10 +1267,13 @@
         [
             'previewCedulaFrontal', 'previewCedulaPosterior', 'previewSelfie', 'listaComprobantes',
             'previewRucEmpresa', 'previewConstitucion', 'previewNombramiento', 'previewAceptacion', 'previewCedulaRepresentante', 'previewAutorizacion',
+            'previewVideoAdultoMayor',
         ].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.innerHTML = '';
         });
+        _hayVideo = false;
+        actualizarBloqueVideo();
     }
 
     async function subirAdjunto(inputId, tipo) {
@@ -1303,6 +1338,7 @@
     document.getElementById('btnSubirAceptacion')?.addEventListener('click',      () => subirAdjunto('archivoAceptacion',      'aceptacion_nombramiento'));
     document.getElementById('btnSubirCedulaRepresentante')?.addEventListener('click', () => subirAdjunto('archivoCedulaRepresentante', 'cedula_representante'));
     document.getElementById('btnSubirAutorizacion')?.addEventListener('click',    () => subirAdjunto('archivoAutorizacion',    'autorizacion'));
+    document.getElementById('btnSubirVideoAdultoMayor')?.addEventListener('click', () => subirAdjunto('archivoVideoAdultoMayor', 'video_adulto_mayor'));
 
     document.getElementById('btnMostrarUploadComprobante')?.addEventListener('click', function () {
         document.getElementById('uploadZonaComprobante')?.classList.remove('d-none');

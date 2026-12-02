@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/firmas_electronicas
 tipo: modulo
 visibilidad: admin
-etiquetas: firma electronica, firma a credito, vender firma a credito, solicitud sin pago, factura por cobrar, cobrar despues, regalia, columna terminos, acepto terminos, ver si el cliente acepto, firma duplicada, solicitud repetida, firma vigente, ya existe una firma emitida, cliente con firma vigente, terminos y condiciones, proteccion de datos personales, lopdp, consentimiento del cliente, aceptar terminos, politica de privacidad, tratamiento de datos, casilla de aceptacion, solicitud cancelada por uanataca, anular solicitud en uanataca, celular equivocado, telefono incorrecto, reabrir para reenviar, reenviar a uanataca, solicitud rechazada, regalia, firma sin cobro, cortesia, firma gratis, 100 por ciento de descuento, siguiente paso del tramite, pestañas deshabilitadas, confirmar documentos, estado del tramite no cambia, reabrir solicitud cancelada, comision por firma, vendedor de la firma, cambiar vendedor de la firma, filtrar por vendedor, firmas por vendedor, firmas sin vendedor, quitar vendedor, asignar vendedor, qr por vendedor, enlace por vendedor, negocio que vendio la firma, donde se genero la firma, boton renovar, renovar firma antes de que venza, nueva solicitud con estos datos, volver a pedir firma, reutilizar documentos, segunda firma del mismo cliente, solicitar una nueva firma, mismo enlace, firma para persona natural, firma para representante legal, tipo de persona de la firma, vender firmas, aviso de vencimiento al cliente, recordatorio de renovacion, renovar firma del cliente, firma por vencer, enlace de renovacion, api uanataca, uanacreditos, creditos uanataca, precompra, distribuidor uanataca, miembro de empresa, representante legal, datos del representante legal, datos equivocados, puso sus datos en vez del representante, contador lleno la solicitud, confirmar representante legal, solicitud de firma, tramite de firma, uanataca, enlace para el cliente, formulario de firma, link de firma, whatsapp, pagar firma, payphone, transferencia, comprobante de pago, confirmar correo, factura de la firma, registrar en uanataca, firma emitida, observada, corregir solicitud, enlace fijo, qr de firma, imprimir qr, cartel con qr, codigo qr, editar solicitud el cliente, corregir datos desde el enlace, certificado, p12, caducada, por caducar, renovar firma, firma invalida, xades, anf, security data, buscar firma, filtros, firmas por facturar
-version: 3.29
+etiquetas: firma electronica, video adulto mayor, video 65 años, tercera edad, senior video, seniorVideo, video de verificacion, firma a credito, vender firma a credito, solicitud sin pago, factura por cobrar, cobrar despues, regalia, columna terminos, acepto terminos, ver si el cliente acepto, firma duplicada, solicitud repetida, firma vigente, ya existe una firma emitida, cliente con firma vigente, terminos y condiciones, proteccion de datos personales, lopdp, consentimiento del cliente, aceptar terminos, politica de privacidad, tratamiento de datos, casilla de aceptacion, solicitud cancelada por uanataca, anular solicitud en uanataca, celular equivocado, telefono incorrecto, reabrir para reenviar, reenviar a uanataca, solicitud rechazada, regalia, firma sin cobro, cortesia, firma gratis, 100 por ciento de descuento, siguiente paso del tramite, pestañas deshabilitadas, confirmar documentos, estado del tramite no cambia, reabrir solicitud cancelada, comision por firma, vendedor de la firma, cambiar vendedor de la firma, filtrar por vendedor, firmas por vendedor, firmas sin vendedor, quitar vendedor, asignar vendedor, qr por vendedor, enlace por vendedor, negocio que vendio la firma, donde se genero la firma, boton renovar, renovar firma antes de que venza, nueva solicitud con estos datos, volver a pedir firma, reutilizar documentos, segunda firma del mismo cliente, solicitar una nueva firma, mismo enlace, firma para persona natural, firma para representante legal, tipo de persona de la firma, vender firmas, aviso de vencimiento al cliente, recordatorio de renovacion, renovar firma del cliente, firma por vencer, enlace de renovacion, api uanataca, uanacreditos, creditos uanataca, precompra, distribuidor uanataca, miembro de empresa, representante legal, datos del representante legal, datos equivocados, puso sus datos en vez del representante, contador lleno la solicitud, confirmar representante legal, solicitud de firma, tramite de firma, uanataca, enlace para el cliente, formulario de firma, link de firma, whatsapp, pagar firma, payphone, transferencia, comprobante de pago, confirmar correo, factura de la firma, registrar en uanataca, firma emitida, observada, corregir solicitud, enlace fijo, qr de firma, imprimir qr, cartel con qr, codigo qr, editar solicitud el cliente, corregir datos desde el enlace, certificado, p12, caducada, por caducar, renovar firma, firma invalida, xades, anf, security data, buscar firma, filtros, firmas por facturar
+version: 3.30
 orden: 20
 estado: activo
 ---
@@ -99,7 +99,9 @@ formulario del cliente:
    - llena sus datos y elige la validez de la firma;
    - sube su cédula (frente y posterior) y una selfie con la cédula; si es
      representante legal, además el RUC, la constitución, el nombramiento y su
-     aceptación (en PDF). Cada archivo se guarda al subirlo;
+     aceptación (en PDF). Si el titular tiene **65 años o más**, también un
+     **video de verificación** (ver *Video del titular de 65 años o más*).
+     Cada archivo se guarda al subirlo;
    - paga **con tarjeta (Payphone)** o **sube el comprobante de la
      transferencia** (ve los datos bancarios que usted configuró).
    Cuando el cliente termina de subir sus documentos, llega un **correo al correo
@@ -172,7 +174,7 @@ al pasar el cursor por una pestaña apagada se ve qué falta.
 | Paso | Qué hace | Se habilita |
 |------|----------|-------------|
 | 1. Datos | Llene los datos del titular y pulse **Guardar**. La firma nace en *Borrador* | **Documentos** y **Trámite** |
-| 2. Documentos | Suba cédula (frente y posterior) y selfie; para representante legal, además RUC, constitución, nombramiento y aceptación. Luego, en Trámite, **Confirmar documentos** | **Pago** y **Facturación** |
+| 2. Documentos | Suba cédula (frente y posterior) y selfie; para representante legal, además RUC, constitución, nombramiento y aceptación; si el titular tiene 65 años o más, el video de verificación. Luego, en Trámite, **Confirmar documentos** | **Pago** y **Facturación** |
 | 3. Pago | En Trámite: elija la forma de cobro y **Aprobar y facturar**; o en ese mismo selector **A crédito** / **Regalía** | **Uanataca** |
 | 4. Uanataca | **Enviar a Uanataca** o **Ya la registré en Uanataca** | — |
 | 5. Emisión | **Marcar emitida** (con la API se actualiza solo) | — |
@@ -565,6 +567,25 @@ también con **Consultar estado ahora** en la pestaña Trámite):
 | Emitida | Pasa a *Emitida* con la fecha de vencimiento que informa Uanataca |
 | Cancelada, o eliminada por el operador | El trámite no cambia solo: el sistema **le avisa** y usted decide (ver *Solicitud cancelada por Uanataca*) |
 
+### Video del titular de 65 años o más
+
+Uanataca pide un **video de verificación** cuando el titular tiene **65 años o
+más**. El sistema calcula la edad con la **fecha de nacimiento** a la fecha de
+hoy y, desde esa edad, el video pasa a ser un documento **obligatorio**:
+
+- **Enlace del cliente**: en *Tus documentos* aparece la casilla **Video de
+  verificación (65 años o más)** con las indicaciones: rostro visible, la
+  cédula en la mano, y decir en voz alta su nombre completo y que solicita su
+  firma electrónica. Sin el video no puede **Enviar documentos**.
+- **Ficha de la firma** (pestaña **Documentos**): el recuadro del video aparece
+  al escribir una fecha de nacimiento de 65 años o más (o si ya hay un video
+  subido) y se puede reproducir ahí mismo.
+- **Envío a Uanataca**: el video viaja en el campo `seniorVideo` de la API.
+  Sin el video, **Enviar a Uanataca** lo muestra entre los datos que faltan.
+
+Formatos: **MP4, WEBM o MOV**, hasta **20 MB**. Un video de 20 a 30 segundos
+grabado con el celular suele pesar menos de eso.
+
 ### Solicitud cancelada por Uanataca
 
 La API de Uanataca no permite cancelar ni corregir una solicitud desde el
@@ -855,6 +876,8 @@ archivo, y volver a cargar la firma no lo soluciona.
   a intentar.
 
 ## Historial de cambios
+
+- **3.30** — **Video del titular de 65 años o más**: si la fecha de nacimiento indica 65 años o más, el enlace del cliente y la ficha piden un **video de verificación** (MP4, WEBM o MOV, hasta 20 MB) como documento obligatorio, y se envía a Uanataca en el campo `seniorVideo`.
 
 - **3.29** — **Firma a crédito**: el selector *Cuenta / forma de cobro* de la pestaña Trámite incluye **A crédito** y **Regalía** (antes la regalía era un botón aparte). A crédito genera la factura por su valor y la deja por cobrar —o usa la que ya existe, sin crear otra— y el trámite sigue hacia Uanataca; el cobro se registra después en el mismo recuadro. Se retiró el botón **Generar Factura de Venta** de la pestaña Facturación: la factura sale siempre de la pestaña Trámite.
 - **3.28** — Los **avisos de vencimiento** ya no crean una solicitud de renovación en *Borrador* por cada firma avisada: el enlace del aviso abre el portal de la firma que vence y la renovación se crea solo si el cliente pulsa **Solicitar una nueva firma**.

@@ -52,7 +52,9 @@ $documentos = [
     'aceptacion_nombramiento' => ['bi-file-earmark-check',  'application/pdf'],
     'cedula_representante'    => ['bi-person-vcard',        'image/*,application/pdf'],
     'autorizacion'            => ['bi-file-earmark-medical', 'application/pdf'],
+    'video_adulto_mayor'      => ['bi-camera-video',        'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov'],
 ];
+$pideVideo = in_array('video_adulto_mayor', $portal['requeridos'], true);
 $tipoPersona = $f['tipo_persona'] ?? 'natural';
 $colorEstado = [
     'borrador' => 'secondary', 'pendiente' => 'warning', 'por_registrar' => 'info', 'en_proceso' => 'primary', 'aprobada' => 'success',
@@ -508,6 +510,13 @@ $nacionalidades = ['Ecuatoriana', 'Colombiana', 'Peruana', 'Venezolana', 'Cubana
         <?php if ($tipoPersona === 'juridica'): ?>
             <div class="alert alert-warning small py-2"><i class="bi bi-exclamation-triangle-fill me-1"></i>La cédula y la selfie deben ser <b>del representante legal</b> que consta en el nombramiento.</div>
         <?php endif; ?>
+        <?php if ($pideVideo): ?>
+            <div class="alert alert-info small py-2">
+                <i class="bi bi-camera-video me-1"></i>Como el titular tiene <b><?= FirmaElectronicaRules::EDAD_VIDEO ?> años o más</b>, también se necesita
+                un <b>video corto</b> en el que se le vea el rostro con claridad sosteniendo su cédula y diga en voz alta su nombre completo y
+                que solicita su firma electrónica. MP4, WEBM o MOV, máximo <?= intdiv(FirmaElectronicaRules::MAX_BYTES_VIDEO, 1024 * 1024) ?> MB.
+            </div>
+        <?php endif; ?>
         <?php if (($f['origen'] ?? '') === 'renovacion' && $subidos && $estado === 'borrador'): ?>
             <div class="alert alert-info small py-2">
                 <i class="bi bi-info-circle me-1"></i>Cargamos los documentos de tu solicitud anterior. Revisa que sigan
@@ -519,7 +528,8 @@ $nacionalidades = ['Ecuatoriana', 'Colombiana', 'Peruana', 'Venezolana', 'Cubana
                 [$icono, $accept] = $documentos[$tipo];
                 $sub = $subidos[$tipo] ?? null; ?>
                 <div class="col-12 col-sm-6 col-md-4">
-                    <div class="adj-box <?= $sub ? 'ok' : '' ?>" data-tipo="<?= $tipo ?>">
+                    <div class="adj-box <?= $sub ? 'ok' : '' ?>" data-tipo="<?= $tipo ?>"
+                         data-max="<?= $tipo === 'video_adulto_mayor' ? FirmaElectronicaRules::MAX_BYTES_VIDEO : FirmaElectronicaRules::MAX_BYTES ?>">
                         <input type="file" accept="<?= $accept ?>">
                         <div class="adj-icon bi <?= $sub ? 'bi-check-circle-fill' : $icono ?>"></div>
                         <div class="fw-medium small mt-1"><?= $e(FirmaElectronicaRules::ETIQUETAS_ADJUNTO[$tipo]) ?> <span class="req">*</span></div>
@@ -947,7 +957,8 @@ $nacionalidades = ['Ecuatoriana', 'Colombiana', 'Peruana', 'Venezolana', 'Cubana
         box.querySelector('input[type=file]').addEventListener('change', async function () {
             const file = this.files[0];
             if (!file) return;
-            if (file.size > MAX_BYTES) { aviso('El archivo supera 5 MB.'); this.value = ''; return; }
+            const max = Number(box.dataset.max) || MAX_BYTES;
+            if (file.size > max) { aviso('El archivo supera ' + Math.round(max / 1048576) + ' MB.'); this.value = ''; return; }
             const fd = new FormData();
             fd.append('tipo', box.dataset.tipo);
             fd.append('archivo', file);

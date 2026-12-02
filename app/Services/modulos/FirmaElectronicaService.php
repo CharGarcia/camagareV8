@@ -1027,7 +1027,7 @@ TXT;
             'adjuntos'   => $idFirma ? $this->repository->getAdjuntos($idFirma, $idEmpresa) : [],
             'eventos'    => $idFirma ? $this->repository->getEventos($idFirma, $idEmpresa, true) : [],
             'tiposFirma' => $this->getTiposFirma($idEmpresa),
-            'requeridos' => $this->rules->adjuntosRequeridos((string) ($firma['tipo_persona'] ?? 'natural')),
+            'requeridos' => $this->rules->adjuntosRequeridos((string) ($firma['tipo_persona'] ?? 'natural'), $firma['fecha_nacimiento'] ?? null),
             'total'      => $total,
             'pago'       => [
                 'payphone'      => $cfg['payphone_activo'] && $this->payphoneDisponible($idEmpresa),
@@ -1363,7 +1363,7 @@ TXT;
             $this->exigirEditable($firma);
 
             $tiposSubidos = array_column($this->repository->getAdjuntos($idFirma, $idEmpresa), 'tipo');
-            $faltan = array_diff($this->rules->adjuntosRequeridos((string) $firma['tipo_persona']), $tiposSubidos);
+            $faltan = array_diff($this->rules->adjuntosRequeridos((string) $firma['tipo_persona'], $firma['fecha_nacimiento'] ?? null), $tiposSubidos);
             if ($faltan) {
                 $nombres = array_map(static fn($t) => FirmaElectronicaRules::ETIQUETAS_ADJUNTO[$t] ?? $t, $faltan);
                 throw new Exception('Falta subir: ' . implode(', ', $nombres) . '.');
@@ -2195,7 +2195,7 @@ TXT;
     public function documentosFaltantes(array $firma): array
     {
         $subidos = array_column($this->repository->getAdjuntos((int) $firma['id'], (int) $firma['id_empresa']), 'tipo');
-        $faltan  = array_diff($this->rules->adjuntosRequeridos((string) ($firma['tipo_persona'] ?? 'natural')), $subidos);
+        $faltan  = array_diff($this->rules->adjuntosRequeridos((string) ($firma['tipo_persona'] ?? 'natural'), $firma['fecha_nacimiento'] ?? null), $subidos);
         return array_values(array_map(static fn($t) => FirmaElectronicaRules::ETIQUETAS_ADJUNTO[$t] ?? $t, $faltan));
     }
 
@@ -2727,7 +2727,8 @@ TXT;
         'aceptacion_nombramiento' => 'acceptanceAppointment',
         'cedula_representante'    => 'managerIdentification',
         'autorizacion'            => 'authorization',
-        'otro'                    => 'additionalFile',
+        'video_adulto_mayor'      => 'seniorVideo',
+        'otro'                  => 'additionalFile',
     ];
 
     /** Mientras se envía, la firma queda marcada para que otro proceso no la envíe también. */
