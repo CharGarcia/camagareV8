@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/notas_credito
 tipo: modulo
 visibilidad: todos
-etiquetas: nota de credito, notas de credito, devolucion, descuento, anular factura, corregir factura, sri, buscar nota de credito, buscador, filtros, filtrar notas de credito, buscar por producto, filtro de fechas, documento modificado, chips, aparecen notas que no busque, resultados que no corresponden, buscar por clave de acceso, lote, lotes, nup, serial, numero de serie, caducidad, vencimiento, fecha de vencimiento, devolver al inventario, reingreso de stock, devolucion de mercaderia, lote equivocado, bodega de reintegro, sin bodegas asignadas, no tiene bodegas, no se refleja en inventario, no aparece en inventario, no devolvio stock, informacion adicional, info adicional, limite de caracteres, maximo 300 caracteres, value too long, no se pudo guardar la nota, codigo, codigo del producto, columna codigo, buscar por codigo, iva, tarifa iva, iva 12, 12%, iva anterior, iva historico, factura año anterior, exento, no objeto de impuesto, tarifa 0, descuento por pronto pago, pronto pago, descuento posterior, descuento comercial, rebaja de precio, bonificacion, no afecta inventario, sin afectar inventario, sin devolver mercaderia, nota de credito sin productos, linea libre, linea manual, subtotal negativo, valor negativo, descuento mayor, sin bodega, invalid input syntax for type integer, vendedor, asesor, vendedor de la nota de credito, cambiar vendedor, comision, motivo, cambiar vendedor nota autorizada, corregir vendedor, vendedor de la factura, vendedor equivocado, vendedor del cliente, imprimir, impresora, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, pdf en dos hojas, segunda hoja casi vacia, totales en otra pagina, el pdf corta la pagina, hoja de mas, registrar otra nota, nueva nota despues de guardar, seguir en esta, crear otra, elegir lote, escoger lote, que lote devolver, columna lote, columna nup, devolver a otro lote, lote no salio con la factura, solo quedan por devolver, numero saltado, se salto un numero, falta un numero, no sigue el secuencial, secuencial no consecutivo, error 45, secuencial registrado, no autorizada, reusar numero, estado:eliminada, ver notas eliminadas, nota de credito eliminada, nota borrada, restaurar nota de credito, recuperar nota eliminada, deshacer eliminar, no puedo buscar clientes, no aparecen clientes, no aparecen productos, no puedo buscar productos, usuario nivel 1 no ve clientes
-version: 1.46
+etiquetas: falta completar, campo obligatorio, campo vacio, texto gris, cursor en el campo, nota de credito, notas de credito, devolucion, descuento, anular factura, corregir factura, sri, buscar nota de credito, buscador, filtros, filtrar notas de credito, buscar por producto, filtro de fechas, documento modificado, chips, aparecen notas que no busque, resultados que no corresponden, buscar por clave de acceso, lote, lotes, nup, serial, numero de serie, caducidad, vencimiento, fecha de vencimiento, devolver al inventario, reingreso de stock, devolucion de mercaderia, lote equivocado, bodega de reintegro, sin bodegas asignadas, no tiene bodegas, no se refleja en inventario, no aparece en inventario, no devolvio stock, informacion adicional, info adicional, limite de caracteres, maximo 300 caracteres, value too long, no se pudo guardar la nota, codigo, codigo del producto, columna codigo, buscar por codigo, iva, tarifa iva, iva 12, 12%, iva anterior, iva historico, factura año anterior, exento, no objeto de impuesto, tarifa 0, descuento por pronto pago, pronto pago, descuento posterior, descuento comercial, rebaja de precio, bonificacion, no afecta inventario, sin afectar inventario, sin devolver mercaderia, nota de credito sin productos, linea libre, linea manual, subtotal negativo, valor negativo, descuento mayor, sin bodega, invalid input syntax for type integer, vendedor, asesor, vendedor de la nota de credito, cambiar vendedor, comision, motivo, cambiar vendedor nota autorizada, corregir vendedor, vendedor de la factura, vendedor equivocado, vendedor del cliente, imprimir, impresora, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, pdf en dos hojas, segunda hoja casi vacia, totales en otra pagina, el pdf corta la pagina, hoja de mas, registrar otra nota, nueva nota despues de guardar, seguir en esta, crear otra, elegir lote, escoger lote, que lote devolver, columna lote, columna nup, devolver a otro lote, lote no salio con la factura, solo quedan por devolver, numero saltado, se salto un numero, falta un numero, no sigue el secuencial, secuencial no consecutivo, error 45, secuencial registrado, no autorizada, reusar numero, estado:eliminada, ver notas eliminadas, nota de credito eliminada, nota borrada, restaurar nota de credito, recuperar nota eliminada, deshacer eliminar, no puedo buscar clientes, no aparecen clientes, no aparecen productos, no puedo buscar productos, usuario nivel 1 no ve clientes
+version: 1.47
 orden: 30
 estado: activo
 ---
@@ -434,6 +434,18 @@ Los botones **Excel** y **PDF** de la parte superior del listado exportan las
 notas de crédito que coinciden con el buscador y el orden aplicados en ese
 momento (no solo la página visible). Ambos incluyen la columna **Vendedor**.
 
+## Si falta un dato al guardar
+
+Cuando al pulsar **Guardar** falta un dato o hay uno incorrecto, el aviso dice
+cuál es y, al cerrarlo, **el cursor queda en ese campo**, resaltado en rojo hasta
+que lo corrija. Aplica al cliente, la serie, la bodega de reintegro, la factura a
+modificar y su fecha, el motivo, y la descripción, cantidad, lote, NUP, precio y
+descuento de cada línea. Si falta agregar ítems, el cursor queda en la factura a
+modificar. Si estaba en otra pestaña, se vuelve sola a la de la nota.
+
+El texto gris que se ve dentro de un campo vacío (por ejemplo *Motivo de la NC*)
+es solo una **guía**, no un dato ya ingresado.
+
 ## Errores frecuentes
 
 - **"Solo se pueden generar notas de crédito para facturas en estado
@@ -483,6 +495,8 @@ cierran en **Contabilidad → Períodos Contables**; reabrir el período permite
 la operación de inmediato.
 
 ## Historial de cambios
+
+- **1.47** — Al guardar con un **dato faltante o incorrecto**, el campo queda además **resaltado en rojo** con el cursor puesto, también cuando el error lo devuelve el servidor (antes solo en las revisiones de pantalla, y el texto de guía del campo hacía creer que ya estaba lleno). Ver *Si falta un dato al guardar*.
 
 - **1.46** — Los buscadores de **cliente** y de **producto** de la nota ya no dependen del permiso de *Facturas de Venta*: basta con poder ver Notas de Crédito (antes un usuario de nivel 1 sin acceso a Facturas no podía buscar clientes ni productos, ni quedaba seleccionado el cliente creado con «nuevo cliente»).
 - **1.45** — Al guardar una nota de crédito sobre una factura que ya tenía cobros o retención, si la factura queda cobrada de más aparece el aviso **Saldo a favor del cliente** con el valor. Es informativo: la nota se guarda igual. Ver *Saldo a favor del cliente* en [Facturas de Venta](factura-venta.md).

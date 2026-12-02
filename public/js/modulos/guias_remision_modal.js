@@ -406,6 +406,102 @@
     }
 
     /**
+     * Campos obligatorios de la guía, en el mismo orden y con los mismos mensajes
+     * que GuiaRemisionRules::validarGuardar(). Sirve para dos cosas: avisar antes
+     * de ir al servidor y saber en qué campo poner el cursor (también cuando el
+     * mensaje llega del servidor). El placeholder de un campo vacío se confunde
+     * con un dato ya escrito, por eso el aviso siempre deja el cursor en el campo.
+     */
+    const GR_CAMPOS_OBLIGATORIOS = [
+        { id: 'gr-serie',                 mensaje: 'Seleccione el establecimiento.' },
+        { id: 'gr-serie',                 mensaje: 'Seleccione el punto de emisión.' },
+        { id: 'gr-secuencial',            mensaje: 'El secuencial es requerido.', foco: 'gr-serie' },
+        { id: 'gr-id-cliente',            mensaje: 'Seleccione el destinatario (cliente).', foco: 'gr-search-cliente' },
+        { id: 'gr-id-transportista',      mensaje: 'Seleccione el transportista.', foco: 'gr-search-transportista' },
+        { id: 'gr-placa',                 mensaje: 'Ingrese la placa del vehículo transportista.' },
+        { id: 'gr-fecha-emision',         mensaje: 'La fecha de emisión es requerida.' },
+        { id: 'gr-fecha-inicio',          mensaje: 'La fecha de inicio de transporte es requerida.' },
+        { id: 'gr-fecha-fin',             mensaje: 'La fecha de fin de transporte es requerida.' },
+        { id: 'gr-partida',               mensaje: 'Ingrese la dirección de partida.' },
+        { id: 'gr-destino',               mensaje: 'Ingrese la dirección de destino.' },
+        { id: 'gr-motivo',                mensaje: 'Ingrese el motivo del traslado.' },
+        { id: 'gr-ruta',                  mensaje: 'Ingrese la ruta del traslado.' },
+        { id: 'gr-cod-est-destino',       mensaje: 'Ingrese el código del establecimiento de destino.' },
+    ];
+
+    /** Primer campo obligatorio sin llenar: { mensaje, el } o null si están todos. */
+    function grCampoFaltante() {
+        for (const c of GR_CAMPOS_OBLIGATORIOS) {
+            const valor = (document.getElementById(c.id)?.value || '').trim();
+            if (valor === '') return { mensaje: c.mensaje, el: document.getElementById(c.foco || c.id) };
+        }
+        if (window.GR_recolectarDetalles().length === 0) {
+            return {
+                mensaje: 'Debe agregar al menos un producto a la guía de remisión.',
+                el: document.querySelector('#gr-tbody-detalle tr.row-detalle .input-descripcion'),
+            };
+        }
+        return null;
+    }
+
+    /** Campo al que se refiere un mensaje de validación (propio o del servidor). */
+    function grCampoPorMensaje(mensaje) {
+        const msg = String(mensaje || '');
+        const c = GR_CAMPOS_OBLIGATORIOS.find(x => x.mensaje === msg);
+        if (c) return document.getElementById(c.foco || c.id);
+
+        if (msg.includes('número del documento de sustento')) return document.getElementById('gr-num-doc-sustento');
+        if (msg.includes('fecha del documento de sustento'))  return document.getElementById('gr-fecha-doc-sustento');
+        if (msg.includes('fecha de inicio de transporte no puede')) return document.getElementById('gr-fecha-inicio');
+        if (msg.includes('fecha de fin de transporte no puede'))    return document.getElementById('gr-fecha-fin');
+        if (msg.includes('al menos un producto')) return document.querySelector('#gr-tbody-detalle tr.row-detalle .input-descripcion');
+
+        // "Fila N: …" cuenta solo las líneas con descripción, igual que GR_recolectarDetalles().
+        const fila = msg.match(/^Fila (\d+):/);
+        if (fila) {
+            const filas = [...document.querySelectorAll('#gr-tbody-detalle tr.row-detalle')]
+                .filter(tr => tr.querySelector('.input-descripcion')?.value.trim());
+            const tr = filas[parseInt(fila[1], 10) - 1];
+            if (tr) return tr.querySelector(msg.includes('cantidad') ? '.input-cantidad' : '.input-descripcion');
+        }
+        return null;
+    }
+
+    /** Pone el cursor en el campo y lo marca en rojo hasta que el usuario lo corrige. */
+    function grEnfocarCampo(el) {
+        if (!el || el.disabled) return;
+        const pane = document.getElementById('gr-tab-guia');
+        let espera = 150; // deja terminar el cierre del aviso, que devuelve el foco al botón
+        if (pane && !pane.classList.contains('active')) {
+            const tabBtn = document.querySelector('[data-bs-target="#gr-tab-guia"], [href="#gr-tab-guia"]');
+            if (tabBtn && window.bootstrap?.Tab) { bootstrap.Tab.getOrCreateInstance(tabBtn).show(); espera = 350; }
+        }
+        setTimeout(() => {
+            el.classList.add('is-invalid');
+            const limpiar = () => {
+                el.classList.remove('is-invalid');
+                el.removeEventListener('input', limpiar);
+                el.removeEventListener('change', limpiar);
+            };
+            el.addEventListener('input', limpiar);
+            el.addEventListener('change', limpiar);
+            el.scrollIntoView({ block: 'nearest' });
+            el.focus();
+            if (typeof el.select === 'function' && el.type !== 'date') el.select();
+        }, espera);
+    }
+
+    /** Aviso de validación que, al cerrarse, deja el cursor en el campo que falta. */
+    function grAvisoCampo(icon, title, mensaje, el) {
+        Swal.fire({
+            icon, title, text: mensaje,
+            target: document.getElementById('modalGuiaRemision'),
+            returnFocus: !el,
+            didClose: () => grEnfocarCampo(el),
+        });
+    }
+
+    /**
      * Mantiene el orden lógico del traslado: emisión → salida → llegada.
      * Fija el mínimo de cada fecha según la anterior y, cuando el usuario cambia
      * una, empuja la siguiente si quedó por debajo. Con origen 'carga' solo pone
@@ -926,7 +1022,14 @@
 
         const errSustento = grErrorSustento();
         if (errSustento) {
-            Swal.fire({ icon: 'warning', title: 'Documento de sustento', text: errSustento, target: document.getElementById('modalGuiaRemision') });
+            grAvisoCampo('warning', 'Documento de sustento', errSustento, grCampoPorMensaje(errSustento));
+            return;
+        }
+
+        // Campo obligatorio vacío: se avisa aquí y el cursor queda en ese campo.
+        const faltante = grCampoFaltante();
+        if (faltante) {
+            grAvisoCampo('warning', 'Falta completar un campo', faltante.mensaje, faltante.el);
             return;
         }
 
@@ -971,7 +1074,8 @@
                 }
             } else {
                 liberarBoton();
-                Swal.fire({ icon: 'error', title: 'Error al guardar', text: d.mensaje || 'Error al guardar.' });
+                // Si el servidor rechaza por un campo, el cursor queda en ese campo.
+                grAvisoCampo('error', 'Error al guardar', d.mensaje || 'Error al guardar.', grCampoPorMensaje(d.mensaje));
             }
         })
         .catch(() => {

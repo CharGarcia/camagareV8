@@ -1652,18 +1652,66 @@
     window.NC_copiarClaveAcceso = () => window.NC_copiarCampoSri('nc-sri-clave-acceso');
 
     // Muestra el aviso y, al cerrarlo, deja el cursor en el campo que falta completar.
-    function NC_focusYError(el, mensaje) {
+    // El campo queda además marcado en rojo hasta que el usuario lo corrige: el placeholder
+    // de un campo vacío se confunde con un dato ya escrito.
+    function NC_focusYError(el, mensaje, titulo = 'Falta completar', icono = 'warning') {
         // Asegurar que la pestaña principal esté visible antes de enfocar.
+        let espera = 150; // deja terminar el cierre del aviso, que devuelve el foco al botón
         try {
+            const pane = document.getElementById('tab-nc-principal');
             const tabBtn = document.getElementById('tab-nc-principal-btn');
-            if (tabBtn && typeof bootstrap !== 'undefined') bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+            if (el && pane && !pane.classList.contains('active') && tabBtn && typeof bootstrap !== 'undefined') {
+                bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+                espera = 350;
+            }
         } catch (e) {}
-        Swal.fire('Falta completar', mensaje, 'warning').then(() => {
-            if (el) {
-                el.focus();
-                if (typeof el.select === 'function') { try { el.select(); } catch (e) {} }
+        Swal.fire({
+            title: titulo, text: mensaje, icon: icono,
+            returnFocus: !el,
+            didClose: () => {
+                if (!el || el.disabled) return;
+                setTimeout(() => {
+                    el.classList.add('is-invalid');
+                    const limpiar = () => {
+                        el.classList.remove('is-invalid');
+                        el.removeEventListener('input', limpiar);
+                        el.removeEventListener('change', limpiar);
+                    };
+                    el.addEventListener('input', limpiar);
+                    el.addEventListener('change', limpiar);
+                    el.scrollIntoView({ block: 'nearest' });
+                    el.focus();
+                    if (typeof el.select === 'function' && el.type !== 'date') { try { el.select(); } catch (e) {} }
+                }, espera);
             }
         });
+    }
+
+    // Campo al que se refiere un mensaje de validación que devolvió el servidor
+    // (NotaCreditoRules); null si el mensaje no corresponde a un campo.
+    function NC_campoPorMensaje(mensaje) {
+        const msg = String(mensaje || '');
+        const porId = id => document.getElementById(id);
+        if (msg.includes('cliente es obligatorio')) return porId('nc_cliente_search');
+        if (msg.includes('establecimiento es obligatorio') || msg.includes('punto de emisión es obligatorio')
+            || msg.includes('secuencial es obligatorio')) return porId('nc_id_punto_emision');
+        if (msg.includes('documento modificado')) return porId('nc_factura_search');
+        if (msg.includes('fecha del documento sustento')) return porId('nc_fecha_emision_docs_sustento');
+        if (msg.includes('motivo de la nota de crédito')) return porId('nc_motivo');
+        if (msg.includes('bodega de reintegro')) return porId('nc_id_bodega');
+        if (msg.includes('vendedor seleccionado')) return porId('nc_id_vendedor');
+
+        const det = msg.match(/del detalle (\d+) /);
+        if (det) {
+            const tr = tableBody.querySelectorAll('tr.row-det')[parseInt(det[1], 10) - 1];
+            if (!tr) return null;
+            const campo = msg.startsWith('La descripción') ? 'det_descripcion[]'
+                : msg.startsWith('La cantidad') ? 'det_cantidad[]'
+                : msg.startsWith('El precio') ? 'det_precio_unitario[]'
+                : 'det_descuento[]';
+            return tr.querySelector(`[name="${campo}"]`);
+        }
+        return null;
     }
 
     // Valida los campos obligatorios en orden y enfoca el primero que falte.
@@ -1692,7 +1740,7 @@
         if (!motivo || !motivo.value.trim()) { NC_focusYError(motivo, 'El motivo de la nota de crédito es obligatorio.'); return false; }
 
         const rows = Array.from(tableBody.querySelectorAll('tr.row-det'));
-        if (rows.length === 0) { NC_focusYError(null, 'Debe agregar al menos un ítem a la nota de crédito.'); return false; }
+        if (rows.length === 0) { NC_focusYError(document.getElementById('nc_factura_search'), 'Debe agregar al menos un ítem a la nota de crédito.'); return false; }
         for (const tr of rows) {
             const desc = tr.querySelector('input[name="det_descripcion[]"]');
             const cant = tr.querySelector('input[name="det_cantidad[]"]');
@@ -1872,7 +1920,8 @@
                     Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: data.mensaje || 'Guardado', showConfirmButton: false, timer: 2500, timerProgressBar: true });
                 }
             } else {
-                Swal.fire('Error', data.mensaje, 'error');
+                // Si el servidor rechaza por un campo, el cursor queda en ese campo.
+                NC_focusYError(NC_campoPorMensaje(data.mensaje), data.mensaje, 'Error', 'error');
             }
         } catch (e) {
             console.error('Error al guardar NC:', e);

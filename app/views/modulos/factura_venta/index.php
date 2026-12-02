@@ -1973,6 +1973,83 @@ $totalPages = $totalPagesOriginal;
 
     function copiarClaveAcceso() { copiarCampoSri('sri-clave-acceso'); }
 
+    /**
+     * Pone el cursor en el campo que falta completar y lo marca en rojo hasta que
+     * el usuario lo corrige. Si el campo está en otra pestaña (Formas de pago,
+     * Datos SRI…) la abre primero. El placeholder de un campo vacío se confunde
+     * con un dato ya escrito: por eso todo aviso de validación termina aquí.
+     */
+    function fvEnfocarCampo(el) {
+        if (!el || el.disabled) return;
+        let espera = 150; // deja terminar el cierre del aviso, que devuelve el foco al botón
+        const paneles = [];
+        for (let p = el.closest('.tab-pane'); p; p = p.parentElement?.closest('.tab-pane')) paneles.unshift(p);
+        paneles.forEach(p => {
+            if (p.classList.contains('active')) return;
+            const tabBtn = document.querySelector(`[data-bs-target="#${p.id}"], [href="#${p.id}"]`);
+            if (tabBtn && window.bootstrap?.Tab) { bootstrap.Tab.getOrCreateInstance(tabBtn).show(); espera = 350; }
+        });
+        setTimeout(() => {
+            el.classList.add('is-invalid');
+            const limpiar = () => {
+                el.classList.remove('is-invalid');
+                el.removeEventListener('input', limpiar);
+                el.removeEventListener('change', limpiar);
+            };
+            el.addEventListener('input', limpiar);
+            el.addEventListener('change', limpiar);
+            el.scrollIntoView({ block: 'nearest' });
+            el.focus();
+            if (typeof el.select === 'function' && el.type !== 'date') el.select();
+        }, espera);
+    }
+
+    /** Aviso de validación que, al cerrarse, deja el cursor en el campo indicado. */
+    function fvAvisoCampo(title, text, el, icon = 'warning') {
+        return Swal.fire({
+            icon, title, text,
+            ...(icon === 'error' ? { confirmButtonColor: '#d33' } : {}),
+            returnFocus: !el,
+            didClose: () => fvEnfocarCampo(el),
+        });
+    }
+
+    /** Campo al que se refiere un mensaje de validación que devolvió el servidor. */
+    function fvCampoPorMensaje(mensaje) {
+        const msg = String(mensaje || '');
+        const form = document.getElementById('formFacturaModal');
+        const primerPago = () => document.querySelector('#m-container-pagos .row-pago input[name="f_pago_valor[]"]');
+        const primeraDesc = () => document.querySelector('#m-tbodyDetalle .row-detalle .input-descripcion');
+
+        if (msg.includes('fecha de emisión')) return form?.querySelector('[name="fecha_emision"]');
+        if (msg.includes('seleccionar un cliente')) return document.getElementById('m-search-cliente');
+        if (msg.includes('establecimiento') || msg.includes('punto de emisión') || msg.includes('secuencial es obligatorio'))
+            return document.getElementById('m-select-puntos');
+        if (msg.includes('días de crédito')) return document.getElementById('m-input-dias-credito');
+        if (msg.includes('placa')) return document.getElementById('m-input-placa');
+        if (msg.includes('al menos un producto')) return primeraDesc();
+        if (msg.includes('forma de pago') || msg.includes('formas de pago')) return primerPago();
+        if (msg.includes('Consumidor Final')) return document.getElementById('m-search-cliente');
+
+        // "Línea #N: …" cuenta solo las líneas con contenido, como al recolectar.
+        const filas = [...document.querySelectorAll('#m-tbodyDetalle .row-detalle')].filter(tr =>
+            tr.querySelector('.input-id-producto')?.value || tr.querySelector('.input-descripcion')?.value.trim());
+        let tr = null;
+        const linea = msg.match(/^Línea #(\d+):/);
+        if (linea) tr = filas[parseInt(linea[1], 10) - 1] || null;
+        // "{descripción}: …" (lote, caducidad, NUP, descuento).
+        if (!tr) tr = filas.find(f => {
+            const d = f.querySelector('.input-descripcion')?.value.trim();
+            return d && msg.startsWith(d + ':');
+        }) || null;
+        if (!tr) return null;
+        if (msg.includes('lote')) return tr.querySelector('.input-lote');
+        if (msg.includes('caducidad')) return tr.querySelector('.input-caducidad');
+        if (msg.includes('NUP')) return tr.querySelector('.input-nup');
+        if (msg.includes('descuento')) return tr.querySelector('.input-desc');
+        return tr.querySelector('.input-descripcion');
+    }
+
     async function guardarFactura() {
         const btn = document.getElementById('btnGuardarFacturaModal');
         const form = document.getElementById('formFacturaModal');
@@ -1997,21 +2074,12 @@ $totalPages = $totalPagesOriginal;
         }
 
         // ”€”€ Validaciones de cabecera ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
-        if (!fecha) return Swal.fire({
-            icon: 'warning',
-            title: 'Atención',
-            text: 'La fecha de emisión es obligatoria.'
-        });
-        if (!idCliente) return Swal.fire({
-            icon: 'warning',
-            title: 'Atención',
-            text: 'Debe seleccionar un cliente.'
-        });
-        if (isNaN(diasCred) || diasCred < 0) return Swal.fire({
-            icon: 'warning',
-            title: 'Atención',
-            text: 'Los días de crédito no pueden ser menores a cero.'
-        });
+        if (!fecha) return fvAvisoCampo('Atención', 'La fecha de emisión es obligatoria.',
+            form.querySelector('[name="fecha_emision"]'));
+        if (!idCliente) return fvAvisoCampo('Atención', 'Debe seleccionar un cliente.',
+            document.getElementById('m-search-cliente'));
+        if (isNaN(diasCred) || diasCred < 0) return fvAvisoCampo('Atención', 'Los días de crédito no pueden ser menores a cero.',
+            document.getElementById('m-input-dias-credito'));
         if (totalFactura < 0) return Swal.fire({
             icon: 'warning',
             title: 'Atención',
@@ -2024,16 +2092,12 @@ $totalPages = $totalPagesOriginal;
         if (inputPlacaVal) fvNormalizarPlaca(inputPlacaVal);
         const _placa = (inputPlacaVal?.value || '').trim();
         if (EMPRESA_CONFIG.factura_operadora_transporte) {
-            if (!_placa) return Swal.fire({
-                icon: 'warning',
-                title: 'Atención',
-                text: 'Debe ingresar la placa del vehículo con el que se prestó el servicio de transporte (requisito del SRI para operadoras de transporte).'
-            });
-            if (!/^[A-Z]{3}[0-9]{4}$/.test(_placa)) return Swal.fire({
-                icon: 'warning',
-                title: 'Atención',
-                text: 'La placa debe tener el formato de 3 letras seguidas de números (ej. ABC1234).'
-            });
+            if (!_placa) return fvAvisoCampo('Atención',
+                'Debe ingresar la placa del vehículo con el que se prestó el servicio de transporte (requisito del SRI para operadoras de transporte).',
+                inputPlacaVal);
+            if (!/^[A-Z]{3}[0-9]{4}$/.test(_placa)) return fvAvisoCampo('Atención',
+                'La placa debe tener el formato de 3 letras seguidas de números (ej. ABC1234).',
+                inputPlacaVal);
         }
 
         // ”€”€ Recolectar ítems ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
@@ -2055,11 +2119,8 @@ $totalPages = $totalPagesOriginal;
             // "invalid input syntax for type numeric") y guardar líneas sin cantidad.
             const _cant = parseFloat(tr.querySelector('.input-cantidad')?.value);
             if (isNaN(_cant) || _cant <= 0) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Atención',
-                    text: `"${desc || 'Ítem'}": la cantidad debe ser un número mayor a cero.`
-                });
+                fvAvisoCampo('Atención', `"${desc || 'Ítem'}": la cantidad debe ser un número mayor a cero.`,
+                    tr.querySelector('.input-cantidad'));
                 hayError = true;
                 return;
             }
@@ -2067,21 +2128,16 @@ $totalPages = $totalPagesOriginal;
             const _prec = parseFloat(tr.querySelector('.input-precio')?.value) || 0;
             const _dcto = parseFloat(tr.querySelector('.input-desc')?.value) || 0;
             if (_prec < 0 || _dcto < 0) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Atención',
-                    text: `"${desc || 'Ítem'}": el precio y el descuento no pueden ser negativos.`
-                });
+                fvAvisoCampo('Atención', `"${desc || 'Ítem'}": el precio y el descuento no pueden ser negativos.`,
+                    tr.querySelector(_prec < 0 ? '.input-precio' : '.input-desc'));
                 hayError = true;
                 return;
             }
             const _bruto = r2((parseFloat(tr.querySelector('.input-cantidad')?.value) || 0) * _prec);
             if (r2(_dcto) - _bruto > 0.001) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Atención',
-                    text: `"${desc || 'Ítem'}": el descuento (${r2(_dcto).toFixed(2)}) no puede ser mayor que el subtotal de la línea (${_bruto.toFixed(2)}).`
-                });
+                fvAvisoCampo('Atención',
+                    `"${desc || 'Ítem'}": el descuento (${r2(_dcto).toFixed(2)}) no puede ser mayor que el subtotal de la línea (${_bruto.toFixed(2)}).`,
+                    tr.querySelector('.input-desc'));
                 hayError = true;
                 return;
             }
@@ -2093,29 +2149,17 @@ $totalPages = $totalPagesOriginal;
 
                 if (tipoProd !== '02' && esInv) {
                     if (EMPRESA_CONFIG.obligatorio_lotes && !tr.querySelector('.input-lote')?.value.trim()) {
-                        Swal.fire({
-                            icon: 'warning',
-                            title: 'Atención',
-                            text: `"${desc}": debe ingresar el Número de Lote.`
-                        });
+                        fvAvisoCampo('Atención', `"${desc}": debe ingresar el Número de Lote.`, tr.querySelector('.input-lote'));
                         hayError = true;
                         return;
                     }
                     if (EMPRESA_CONFIG.obligatorio_caducidad && !tr.querySelector('.input-caducidad')?.value.trim()) {
-                        Swal.fire({
-                            icon: 'warning',
-                            title: 'Atención',
-                            text: `"${desc}": debe ingresar la Fecha de Caducidad.`
-                        });
+                        fvAvisoCampo('Atención', `"${desc}": debe ingresar la Fecha de Caducidad.`, tr.querySelector('.input-caducidad'));
                         hayError = true;
                         return;
                     }
                     if (EMPRESA_CONFIG.obligatorio_nup && !tr.querySelector('.input-nup')?.value.trim()) {
-                        Swal.fire({
-                            icon: 'warning',
-                            title: 'Atención',
-                            text: `"${desc}": debe ingresar el NUP / Serial.`
-                        });
+                        fvAvisoCampo('Atención', `"${desc}": debe ingresar el NUP / Serial.`, tr.querySelector('.input-nup'));
                         hayError = true;
                         return;
                     }
@@ -2193,17 +2237,14 @@ $totalPages = $totalPagesOriginal;
         });
 
         if (hayError) return;
-        if (detalles.length === 0) return Swal.fire({
-            icon: 'warning',
-            title: 'Atención',
-            text: 'Debe agregar al menos un producto o servicio.'
-        });
+        if (detalles.length === 0) return fvAvisoCampo('Atención', 'Debe agregar al menos un producto o servicio.',
+            document.querySelector('#m-tbodyDetalle .row-detalle .input-descripcion'));
         // IVA al subtotal: cuadrar Σ IVA por línea con el IVA de la tarifa (public/js/app.js).
         CMG_repartirIvaSubtotal(detalles, fvModoIva());
 
         // ”€”€ Recolectar pagos ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
         let sumPagos = 0;
-        let pagoSinForma = false;
+        let pagoSinForma = null; // select de la fila con monto pero sin forma de pago
         const pagos = [];
         document.querySelectorAll('#m-container-pagos .row-pago').forEach(row => {
             const sel = row.querySelector('select[name="f_pago_id[]"]');
@@ -2211,7 +2252,7 @@ $totalPages = $totalPagesOriginal;
             const val = r2(parseFloat(inp?.value) || 0);
             if (sel && val > 0) {
                 // Con placeholder, un monto sin forma de pago seleccionada no es válido.
-                if (!sel.value) { pagoSinForma = true; return; }
+                if (!sel.value) { pagoSinForma = pagoSinForma || sel; return; }
                 pagos.push({
                     forma_pago: sel.value,
                     total: val.toFixed(2),
@@ -2222,23 +2263,15 @@ $totalPages = $totalPagesOriginal;
             }
         });
 
-        if (pagoSinForma) return Swal.fire({
-            icon: 'warning',
-            title: 'Forma de pago requerida',
-            text: 'Seleccione la forma de pago SRI para cada monto ingresado.'
-        });
+        const _primerPagoValor = document.querySelector('#m-container-pagos .row-pago input[name="f_pago_valor[]"]');
+        if (pagoSinForma) return fvAvisoCampo('Forma de pago requerida',
+            'Seleccione la forma de pago SRI para cada monto ingresado.', pagoSinForma);
 
-        if (pagos.length === 0) return Swal.fire({
-            icon: 'warning',
-            title: 'Atención',
-            text: 'Debe especificar al menos una forma de pago.'
-        });
+        if (pagos.length === 0) return fvAvisoCampo('Atención', 'Debe especificar al menos una forma de pago.', _primerPagoValor);
         if (Math.abs(sumPagos - totalFactura) > 0.001) {
-            return Swal.fire({
-                icon: 'warning',
-                title: 'Descuadre en Pagos',
-                text: `La suma de formas de pago ($${sumPagos.toFixed(2)}) no coincide con el total de la factura ($${totalFactura.toFixed(2)}).`
-            });
+            return fvAvisoCampo('Descuadre en Pagos',
+                `La suma de formas de pago ($${sumPagos.toFixed(2)}) no coincide con el total de la factura ($${totalFactura.toFixed(2)}).`,
+                _primerPagoValor);
         }
 
         // ”€”€ Validar límite consumidor final ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
@@ -2383,12 +2416,8 @@ $totalPages = $totalPagesOriginal;
                 btn.disabled = false;
             } else {
                 const titulo = (json.mensaje || '').includes('Stock insuficiente') ? 'Stock Insuficiente' : 'Oops...';
-                Swal.fire({
-                    icon: 'error',
-                    title: titulo,
-                    text: json.mensaje,
-                    confirmButtonColor: '#d33'
-                });
+                // Si el servidor rechaza por un campo, el cursor queda en ese campo.
+                fvAvisoCampo(titulo, json.mensaje, titulo === 'Oops...' ? fvCampoPorMensaje(json.mensaje) : null, 'error');
             }
         } catch (e) {
             Swal.fire({
