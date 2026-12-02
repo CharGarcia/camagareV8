@@ -6,7 +6,7 @@ ruta_modulo: config/migrar-mysql
 tipo: modulo
 visibilidad: superadmin
 etiquetas: migracion, migrar, sistema anterior, mysql, vendedor asignado, vendedor del cliente, clientes sin vendedor, vendedores migracion, asignacion de vendedor, migrar empresas, establecimientos migracion, ruc base, elegir establecimiento, fusionar establecimientos, cliente separado, serie, series, punto de emision, secuencial, numeracion, numero repetido, ingresos sin serie, egresos sin serie, pedidos sin serie, liquidacion pendiente de pago, liquidaciones de compra migradas, pagos migrados, egresos migrados, pago no aparece, cuentas por pagar migradas, compra pendiente de pago, compra pagada sale pendiente, pago no cruza, retencion en borrador, marcas, marca del producto, productos sin marca, catalogo de marcas, migrar marcas, cambios de productos migrados, cambio sin factura, factura del cambio, nup del cambio, recambio, registro de cambio, facturacion de consignacion migrada, unidad duplicada para devolver, iva inflado, iva multiplicado, iva x1000, asiento de compra mal, iva del asiento mayor, nota de credito compra asiento, contabilidad migrada, alumnos, migrar alumnos, estudiantes, campus, niveles, cursos, horarios, pension, servicios del alumno, descuento del alumno, alumnos activos, alumnos pasivos, representante del alumno, vehiculos, migrar vehiculos, placas, placa, chasis, chasis 123456789, año 2022, propietario privado, vehiculos faltantes, vehiculo sin orden, car wash migracion, cobros de recibos, recibo pendiente migrado, recibo sin abono, pago de recibo no cruza, recibos de venta migrados, saldo de recibo, liquidaciones 2020, liquidaciones antiguas pendientes, pagada en el sistema anterior, liquidacion sin pago migrada, egreso sin asiento, asiento no migrado, asiento contable faltante, desde, re-sincronizar contabilidad, registrado tarde, anulado en el sistema anterior, ingreso anulado con asiento, egreso anulado con asiento, asiento migrado vivo, asiento de documento anulado, categorias, categoria del producto, productos sin categoria, grupo de producto, grupo familiar, migrar categorias, suscripciones, facturas programadas, recibos programados, facturacion recurrente, migrar suscripciones, cobro periodico, nota de credito no aparece, nota de credito migrada en pruebas, ambiente de pruebas, saldo de inventario no paso, stock migrado incompleto, kardex migrado falta compra, egreso rol de pagos sin mes, ROL_PAGOS, quincena migrada, mes del rol en el egreso, roles de pago no se migran, roles omitidos, quincenas omitidas, empleado inactivo, empleados inactivos, empleado creado a mano, detalle adicional del item, adicional por linea, det. adicional migrado, info adicional del producto en la factura, re-migrar retenciones, retenciones pendientes, retencion pendiente migrada, retencion no se descuenta, factura pendiente pero cobrada, factura pagada sale pendiente, cobro migrado sin factura, ingreso no cruza con la factura, cuentas por cobrar migradas, re-enlazar cobros, cobro sin enlazar
-version: 1.32
+version: 1.33
 orden: 2
 estado: activo
 ---
@@ -611,7 +611,22 @@ Al volver a ejecutarla no se tocan:
 
 Una retención en borrador todavía no está emitida, así que Egresos y Cuentas por Pagar no la restan del saldo de la compra hasta que se autoriza.
 
+## Roles de pago y quincenas migrados
+
+El sistema anterior guarda un solo registro por empleado y mes, con los
+totales, no el detalle línea por línea. La migración arma con eso el rol de
+este sistema:
+
+- **Roles de pago (mensual)** llega como rol **mensual** y **Quincenas** como rol de **quincena**. Quedan *pagados*; los que el sistema anterior tenía inactivos (estado 0) quedan *anulados* y no suman al décimo tercero.
+- Cada empleado trae un resumen de rubros que cuadra con sus totales: sueldo, ingresos gravados y exentos, fondos de reserva, décimos, aporte al IESS, préstamos, descuentos y lo adelantado en la quincena.
+- Se migran **después de Empleados y Novedades** (es el orden de la lista): enlazan al empleado ya migrado y marcan como pagadas las novedades de su mes.
+- **El sueldo del rol mensual aporta al IESS**, igual que en un rol generado aquí. Por eso cuenta para el décimo tercero con base *Solo lo que aporta IESS* y para las provisiones del rol. La quincena no lleva esa marca, tampoco en los roles generados aquí: el aporte se calcula en el mensual.
+- Volver a ejecutar **Roles de pago (mensual)** corrige los roles que ya estaban migrados con el sueldo sin esa marca (ver *Errores frecuentes*). El resumen informa cuántos sueldos se corrigieron.
+- Si el sistema anterior no tiene los roles de algún mes, el décimo tercero de ese empleado se completa en la declaración con **Fuera del sistema** (ver el artículo *Décimo tercero*).
+
 ## Errores frecuentes
+
+- **El décimo tercero sale bajo en meses migrados, o las provisiones de un rol migrado no incluyen el sueldo**: los roles mensuales migrados antes de la versión 1.33 de este artículo guardaban el sueldo como si no aportara al IESS. Se corrige de una de estas dos formas y después se vuelve a calcular la declaración en **Décimo tercero** (los empleados que ya tienen el décimo pagado no se recalculan: su diferencia se resuelve aparte). Una: volver a ejecutar **Roles de pago (mensual)** de la empresa, que necesita la conexión a la base anterior. Dos: el script `database/20260918_roles_migrados_sueldo_aporta_iess.sql`, una empresa por ejecución, sin volver a migrar y con rastro en el log del sistema; su PASO 3 (solo lectura) lista los empleados cuyo décimo tercero cambia al volver a calcular.
 
 - **«Faltan las credenciales de la BD anterior (MySQL)»** o **«Faltan las
   credenciales del FTP de documentos»**: agregue el usuario y la contraseña en
@@ -744,6 +759,7 @@ Una retención en borrador todavía no está emitida, así que Egresos y Cuentas
 
 ## Historial de cambios
 
+- **1.33** — **Roles de pago y quincenas**: se documenta cómo llegan. El sueldo de los roles mensuales migrados pasa a aportar al IESS, como en los roles generados aquí; antes quedaba fuera de la base *Solo lo que aporta IESS* del décimo tercero y de las provisiones. Volver a ejecutar **Roles de pago (mensual)** corrige los ya migrados; también lo hace el script `database/20260918_roles_migrados_sueldo_aporta_iess.sql`.
 - **1.32** — **Cobros sin enlazar**: al terminar de migrar Facturas de venta, Recibos de venta o Cobros, los cobros ya migrados que quedaron sin su factura o recibo (por re-migrar las facturas después de los cobros) se enlazan de nuevo por número, y **Verificar migración** avisa de los que queden. Nueva sección *Facturas que aparecen pendientes aunque estaban cobradas*.
 - **1.31** — Los avisos de credenciales distinguen si falta `parametros.xml`, si tiene un error de formato (con la línea) o qué etiqueta falta; antes un XML mal formado se informaba como «faltan las credenciales».
 - **1.30** — Las credenciales de la base MySQL anterior y del FTP de documentos ya no tienen valor por defecto en el código: se leen solo de `config/parametros.xml`. Nueva sección *Credenciales del sistema anterior*.

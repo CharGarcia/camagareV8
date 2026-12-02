@@ -44,8 +44,15 @@ class DecimoTerceroRules
         if (isset($campos['valor_retencion']) && (float) $campos['valor_retencion'] < 0) {
             throw new Exception('El valor de retención no puede ser negativo.');
         }
-        if (isset($campos['total_ganado']) && (float) $campos['total_ganado'] < 0) {
-            throw new Exception('El total ganado no puede ser negativo.');
+        if (array_key_exists('ingresos_fuera_sistema', $campos)) {
+            $v = $campos['ingresos_fuera_sistema'];
+            if ($v === '' || $v === null) $v = 0;
+            if (!is_numeric($v) || (float) $v < 0) {
+                throw new Exception('Los ingresos fuera del sistema deben ser un valor igual o mayor a cero.');
+            }
+            if ((float) $v > 9999999.99) {
+                throw new Exception('Los ingresos fuera del sistema superan el máximo permitido.');
+            }
         }
     }
 }

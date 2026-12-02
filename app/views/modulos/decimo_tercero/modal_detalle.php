@@ -40,6 +40,7 @@
                     </div>
 
                     <div class="tab-pane fade" id="dtTabEmpleados">
+                        <div id="dt_aviso_meses" class="alert alert-warning small py-2 d-none"></div>
                         <div class="table-responsive" style="max-height: 50vh;">
                             <table class="table table-sm table-hover align-middle mb-0">
                                 <thead class="table-light" style="position: sticky; top: 0;">
@@ -48,6 +49,9 @@
                                         <th>Nombres</th>
                                         <th>Apellidos</th>
                                         <th class="text-center">Días</th>
+                                        <th class="text-center" title="Meses del período que tienen rol mensual en el sistema, frente a los meses laborados">Meses con rol</th>
+                                        <th class="text-end" title="Lo que suman los roles mensuales del sistema">Ganado en roles</th>
+                                        <th class="text-end" title="Lo ganado en los meses que no tienen rol en el sistema">Fuera del sistema</th>
                                         <th class="text-end">Total Ganado</th>
                                         <th class="text-end">Valor</th>
                                         <th class="text-end">Pagado</th>
@@ -60,7 +64,7 @@
                                 <tbody id="dt_tbody_empleados"></tbody>
                             </table>
                         </div>
-                        <div class="small text-muted mt-2">Los cambios en esta tabla se guardan automáticamente al salir del campo. Al editar "Total Ganado" se recalcula el Valor (÷12).</div>
+                        <div class="small text-muted mt-2">Los cambios en esta tabla se guardan automáticamente al salir del campo. <b>Total Ganado</b> = Ganado en roles + Fuera del sistema, y el Valor es ese total ÷ 12. Use <b>Fuera del sistema</b> para el empleado que ya trabajaba antes de usar el sistema: escriba lo que ganó en los meses que no tienen rol aquí. Ese valor se conserva al recalcular.</div>
                     </div>
                 </div>
             </div>

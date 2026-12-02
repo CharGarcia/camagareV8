@@ -776,6 +776,11 @@ $base = BASE_URL;
                         : '';
                     html += `<br><span class="text-warning small">ℹ ${fmt(d.sin_factura)} cambio(s) de productos siguen sin factura${muestra}. Si falta migrar las Facturas de venta, vuelva a ejecutar Cambios de productos después.</span>`;
                 }
+                // Roles de pago (mensual): los ya migrados con el Sueldo sin la marca "aporta IESS" se
+                // corrigen al volver a correr la entidad (base del décimo tercero y de las provisiones).
+                if (d.sueldo_iess_corregido > 0) {
+                    html += `<br><span class="text-success small">✔ ${fmt(d.sueldo_iess_corregido)} sueldo(s) de roles ya migrados quedaron como "aporta IESS" (cuentan para el décimo tercero con base «Solo lo que aporta IESS» y para las provisiones).</span>`;
+                }
                 // Alumnos: resumen de lo que trajo cada alumno y lo que hay que revisar a mano.
                 if (ent === 'alumnos' && d.migrados > 0) {
                     html += `<br><span class="text-muted small">${fmt(d.servicios || 0)} servicio(s) a facturar, ${fmt(d.horarios || 0)} horario(s) y ${fmt(d.periodos || 0)} matrícula(s) vigente(s).</span>`;

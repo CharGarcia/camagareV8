@@ -16,11 +16,43 @@ class DecimoCuartoRepository extends BaseRepository
     }
 
     // ─── Listado de cabeceras ───────────────────────────────────────────────
-    public function getListado(int $idEmpresa, string $buscar, int $page, int $perPage, string $ordenCol, string $ordenDir, ?int $idUsuarioFiltro = null): array
+    /**
+     * Columnas ordenables del listado: clave `data-sort` de la vista → expresión SQL.
+     * Es la whitelist del ORDER BY (OrdenListado::clausula). Las claves antiguas
+     * (region_grupo, fecha_limite_pago, total_valor) siguen valiendo para las
+     * preferencias guardadas.
+     */
+    public const MAPA_ORDEN = [
+        'anio'              => 'c.anio',
+        'region'            => 'c.region_grupo',
+        'periodo'           => 'c.fecha_desde',
+        'limite'            => 'c.fecha_limite_pago',
+        'empleados'         => 'c.total_empleados',
+        'total'             => 'c.total_valor',
+        'estado'            => 'c.estado',
+        'registro'          => 'c.created_at',
+        'id'                => 'c.id',
+        'region_grupo'      => 'c.region_grupo',
+        'fecha_limite_pago' => 'c.fecha_limite_pago',
+        'total_valor'       => 'c.total_valor',
+    ];
+
+    /** Años con declaración (para el select «Año» del modal de filtros). */
+    public function getAniosListado(int $idEmpresa): array
     {
-        $whitelist = ['anio', 'region_grupo', 'estado', 'fecha_limite_pago', 'total_valor', 'id'];
-        $ordenCol  = in_array($ordenCol, $whitelist, true) ? $ordenCol : 'id';
-        $ordenDir  = strtoupper($ordenDir) === 'ASC' ? 'ASC' : 'DESC';
+        $st = $this->db->prepare("SELECT DISTINCT anio FROM {$this->table} WHERE id_empresa = :e AND eliminado = false ORDER BY anio DESC");
+        $st->execute([':e' => $idEmpresa]);
+        return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    public function getListado(int $idEmpresa, string $buscar, int $page, int $perPage, string $ordenCol, string $ordenDir, ?int $idUsuarioFiltro = null, array $ordenMulti = []): array
+    {
+        // Una o varias columnas (Shift+clic), validadas contra MAPA_ORDEN; c.id desempata
+        // para que las filas empatadas no bailen entre páginas.
+        $ordenMulti = \App\Helpers\OrdenListado::normalizar(
+            $ordenMulti !== [] ? $ordenMulti : [['col' => $ordenCol, 'dir' => $ordenDir]]
+        );
+        $orderBy = \App\Helpers\OrdenListado::clausula($ordenMulti, self::MAPA_ORDEN, 'c.anio', 'c.id DESC');
 
         $params = [':id_empresa' => $idEmpresa];
         $where  = $this->getBaseWhere($idEmpresa, 'c', $idUsuarioFiltro);
@@ -30,8 +62,16 @@ class DecimoCuartoRepository extends BaseRepository
 
         $parsed = FiltrosBusqueda::parsear($buscar);
         if ($parsed['texto_libre'] !== '') {
+            // Texto libre sobre las columnas visibles del listado, tal como se muestran.
             $condicion = FiltrosBusqueda::condicionTexto(
-                ['c.region_grupo', 'c.estado'],
+                [
+                    'c.anio::text',
+                    "CASE WHEN c.region_grupo = 'sierra_amazonia' THEN 'Sierra / Amazonía' ELSE 'Costa / Insular' END",
+                    "to_char(c.fecha_limite_pago, 'DD-MM-YYYY')",
+                    'c.total_empleados::text',
+                    'c.total_valor::text',
+                    'c.estado',
+                ],
                 $parsed['texto_libre'],
                 $params,
                 'tl'
@@ -42,8 +82,8 @@ class DecimoCuartoRepository extends BaseRepository
         }
         FiltrosBusqueda::aplicarFiltros($where, $params, $parsed['filtros'], [
             'exacto'   => ['anio' => 'c.anio', 'region' => 'c.region_grupo', 'estado' => 'c.estado'],
-            'fecha'    => ['limite' => 'c.fecha_limite_pago'],
-            'numerico' => ['total' => 'c.total_valor'],
+            'fecha'    => ['limite' => 'c.fecha_limite_pago', 'registro' => 'c.created_at'],
+            'numerico' => ['total' => 'c.total_valor', 'empleados' => 'c.total_empleados'],
         ]);
 
         $from = "FROM {$this->table} c {$where}";
@@ -51,7 +91,7 @@ class DecimoCuartoRepository extends BaseRepository
         $stTotal->execute($params);
         $total = (int) $stTotal->fetchColumn();
 
-        $sql = "SELECT c.* {$from} ORDER BY c.{$ordenCol} {$ordenDir}, c.id DESC";
+        $sql = "SELECT c.* {$from} {$orderBy}";
         if ($perPage > 0) {
             $sql .= ' LIMIT ' . (int) $perPage . ' OFFSET ' . (int) (($page - 1) * $perPage);
         }

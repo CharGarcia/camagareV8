@@ -24,9 +24,15 @@ class DecimoTerceroService
         $this->calc = new DecimoTerceroCalculoService();
     }
 
-    public function getListado(int $idEmpresa, string $buscar, int $page, int $perPage, string $ordenCol, string $ordenDir, ?int $idUsuarioFiltro = null): array
+    public function getListado(int $idEmpresa, string $buscar, int $page, int $perPage, string $ordenCol, string $ordenDir, ?int $idUsuarioFiltro = null, array $ordenMulti = []): array
     {
-        return $this->repo->getListado($idEmpresa, $buscar, $page, $perPage, $ordenCol, $ordenDir, $idUsuarioFiltro);
+        return $this->repo->getListado($idEmpresa, $buscar, $page, $perPage, $ordenCol, $ordenDir, $idUsuarioFiltro, $ordenMulti);
+    }
+
+    /** Años con declaración, para el select del modal de filtros. */
+    public function getAniosListado(int $idEmpresa): array
+    {
+        return $this->repo->getAniosListado($idEmpresa);
     }
 
     public function getCabecera(int $id, int $idEmpresa): ?array
@@ -88,7 +94,13 @@ class DecimoTerceroService
             $dias = $this->calc->diasLaborados360($periodos, $periodo['fecha_desde'], $periodo['fecha_hasta']);
             if ($dias <= 0) continue; // ningún período del empleado cae dentro del rango de esta declaración
 
-            $totalGanado = $this->repo->getTotalGanadoEmpleado($idEmp, $idEmpresa, $periodo['fecha_desde'], $periodo['fecha_hasta'], $soloIess);
+            // total_ganado = lo que suman los roles del sistema + lo ganado en meses que
+            // no tienen rol aquí (empleado que ya trabajaba antes de usar el sistema).
+            // Ese segundo valor lo escribe el usuario en la grilla y se conserva al recalcular.
+            $ganadoRoles = $this->repo->getTotalGanadoEmpleado($idEmp, $idEmpresa, $periodo['fecha_desde'], $periodo['fecha_hasta'], $soloIess);
+            $fueraSistema = $prev ? round((float) ($prev['ingresos_fuera_sistema'] ?? 0), 2) : 0.0;
+            $totalGanado = round($ganadoRoles + $fueraSistema, 2);
+            $mesesConRol = $this->repo->getMesesConRolEmpleado($idEmp, $idEmpresa, $periodo['fecha_desde'], $periodo['fecha_hasta']);
             $mensualiza = ($emp['decimo_tercero'] ?? '') === 'mensualiza';
             $valor = $this->calc->valor($totalGanado, $mensualiza);
             $totalValor += $valor;
@@ -109,7 +121,9 @@ class DecimoTerceroService
                 'codigo_ocupacion'  => $emp['codigo_sectorial_iess'],
                 'dias_laborados'    => $dias,
                 'total_ganado'      => $totalGanado,
-                'valor'             => $valor,
+                'ingresos_fuera_sistema' => $fueraSistema,
+                'meses_con_rol'     => $mesesConRol,
+                'valor'            => $valor,
                 'mensualiza'        => $mensualiza,
                 // Ver mismo comentario en DecimoCuartoService::calcular(): no adivinar
                 // 'A' a partir del número de cuenta de la ficha (esa cuenta es la del rol,
@@ -154,23 +168,57 @@ class DecimoTerceroService
     }
 
     /**
-     * Ajusta tipo_pago/discapacidad/retención/nombres/total_ganado de una fila
-     * antes de exportar o pagar. Si se edita total_ganado, recalcula valor
-     * (total_ganado/12, o 0 si el empleado mensualiza).
+     * Ajusta tipo_pago/discapacidad/retención/nombres/ingresos fuera del sistema de
+     * una fila antes de exportar o pagar.
+     *
+     * "Ingresos fuera del sistema" es lo que el empleado ganó en los meses del período
+     * que no tienen rol aquí. Al cambiarlo: total_ganado = (lo de los roles) + ese
+     * valor, se recalcula el valor (÷12, o 0 si mensualiza) y el total de la cabecera.
+     * El total ganado ya no se escribe directo: así queda a la vista cuánto viene de
+     * los roles y cuánto se agregó, y el recálculo no lo pisa.
      */
     public function actualizarDetalleEmpleado(int $idDetalle, int $idEmpresa, array $campos, int $idUsuario): void
     {
+        unset($campos['total_ganado'], $campos['valor']); // derivados: nunca llegan de la pantalla
         $this->rules->validarDetalle($campos);
 
-        if (array_key_exists('total_ganado', $campos)) {
-            $fila = $this->repo->getDetalleFila($idDetalle, $idEmpresa);
-            if (!$fila) throw new Exception('Registro no encontrado.');
-            $mensualiza = $fila['mensualiza'] === true || $fila['mensualiza'] === 't' || $fila['mensualiza'] === '1';
-            $campos['valor'] = $this->calc->valor((float) $campos['total_ganado'], $mensualiza);
+        if (!array_key_exists('ingresos_fuera_sistema', $campos)) {
+            $ok = $this->repo->actualizarDetalle($idDetalle, $idEmpresa, $campos, $idUsuario);
+            if (!$ok) throw new Exception('No se pudo actualizar el registro (verifique los campos enviados).');
+            return;
         }
 
-        $ok = $this->repo->actualizarDetalle($idDetalle, $idEmpresa, $campos, $idUsuario);
-        if (!$ok) throw new Exception('No se pudo actualizar el registro (verifique los campos enviados).');
+        $this->repo->beginTransaction();
+        try {
+            $this->repo->lockDetalle($idDetalle);
+            $fila = $this->repo->getDetalleFila($idDetalle, $idEmpresa);
+            if (!$fila) throw new Exception('Registro no encontrado.');
+
+            $fueraAntes = round((float) ($fila['ingresos_fuera_sistema'] ?? 0), 2);
+            $fueraNuevo = round((float) $campos['ingresos_fuera_sistema'], 2);
+            $ganadoRoles = max(0.0, round((float) $fila['total_ganado'] - $fueraAntes, 2));
+            $mensualiza = $this->truthy($fila['mensualiza']);
+
+            $campos['ingresos_fuera_sistema'] = $fueraNuevo;
+            $campos['total_ganado'] = round($ganadoRoles + $fueraNuevo, 2);
+            $campos['valor'] = $this->calc->valor($campos['total_ganado'], $mensualiza);
+
+            $ok = $this->repo->actualizarDetalle($idDetalle, $idEmpresa, $campos, $idUsuario);
+            if (!$ok) throw new Exception('No se pudo actualizar el registro (verifique los campos enviados).');
+            $this->repo->recalcularTotalValor((int) $fila['id_cabecera'], $idEmpresa);
+
+            $this->log->registrar($idUsuario, $idEmpresa, 'INGRESOS_FUERA_SISTEMA', 'decimo_tercero_cabecera', (int) $fila['id_cabecera'], [
+                'id_empleado' => (int) $fila['id_empleado'], 'identificacion' => $fila['identificacion'],
+                'ingresos_fuera_sistema' => $fueraAntes, 'total_ganado' => (float) $fila['total_ganado'], 'valor' => (float) $fila['valor'],
+            ], [
+                'id_empleado' => (int) $fila['id_empleado'], 'identificacion' => $fila['identificacion'],
+                'ingresos_fuera_sistema' => $fueraNuevo, 'total_ganado' => $campos['total_ganado'], 'valor' => $campos['valor'],
+            ]);
+            $this->repo->commit();
+        } catch (Exception $e) {
+            $this->repo->rollBack();
+            throw $e;
+        }
     }
 
     public function anular(int $idCabecera, int $idEmpresa, int $idUsuario): void

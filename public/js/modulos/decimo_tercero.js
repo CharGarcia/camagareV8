@@ -98,20 +98,45 @@
     function pintarEmpleados(filas) {
         const tbody = $('dt_tbody_empleados');
         if (!tbody) return;
+        const aviso = $('dt_aviso_meses');
         if (!filas.length) {
-            tbody.innerHTML = '<tr><td colspan="11" class="text-center text-muted py-3">Sin empleados.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="14" class="text-center text-muted py-3">Sin empleados.</td></tr>';
+            if (aviso) aviso.classList.add('d-none');
             return;
         }
+        // Empleados con menos meses de rol que meses laborados y sin nada cargado como
+        // "fuera del sistema": su décimo está saliendo corto.
+        let incompletos = 0;
         tbody.innerHTML = filas.map(f => {
             const mensualiza = (f.mensualiza === true || f.mensualiza === 't' || f.mensualiza === '1');
             const discapacidad = (f.discapacidad === true || f.discapacidad === 't' || f.discapacidad === '1');
             const pagado = parseFloat(f.monto_pagado) || 0;
+            const fuera = parseFloat(f.ingresos_fuera_sistema) || 0;
+            const enRoles = Math.max(0, Math.round(((parseFloat(f.total_ganado) || 0) - fuera) * 100) / 100);
+            // meses_con_rol llega null en declaraciones calculadas antes de existir la columna.
+            const mesesRol = (f.meses_con_rol === null || f.meses_con_rol === undefined || f.meses_con_rol === '') ? null : parseInt(f.meses_con_rol, 10);
+            const mesesLab = Math.min(12, Math.ceil((parseInt(f.dias_laborados, 10) || 0) / 30));
+            const faltan = mesesRol === null ? 0 : Math.max(0, mesesLab - mesesRol);
+            let celdaMeses = '<span class="text-muted">—</span>';
+            if (mesesRol !== null) {
+                if (faltan > 0 && fuera <= 0 && !mensualiza) {
+                    incompletos++;
+                    celdaMeses = `<span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25" title="Faltan ${faltan} mes(es) de rol: el total ganado no incluye esos meses. Complete «Fuera del sistema».">${mesesRol} de ${mesesLab}</span>`;
+                } else if (faltan > 0) {
+                    celdaMeses = `<span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25" title="Faltan ${faltan} mes(es) de rol${fuera > 0 ? ', ya completados con «Fuera del sistema»' : ''}.">${mesesRol} de ${mesesLab}</span>`;
+                } else {
+                    celdaMeses = `<span class="text-muted">${mesesRol} de ${mesesLab}</span>`;
+                }
+            }
             return `<tr>
                 <td><code class="text-secondary">${f.identificacion || ''}</code></td>
                 <td><input class="form-control form-control-sm shadow-none" style="padding:0 4px;height:24px;font-size:0.78rem;" value="${(f.nombres || '').replace(/"/g, '&quot;')}" onchange="window.guardarCampoDt(${f.id}, 'nombres', this.value)"></td>
                 <td><input class="form-control form-control-sm shadow-none" style="padding:0 4px;height:24px;font-size:0.78rem;" value="${(f.apellidos || '').replace(/"/g, '&quot;')}" onchange="window.guardarCampoDt(${f.id}, 'apellidos', this.value)"></td>
                 <td class="text-center">${f.dias_laborados}</td>
-                <td class="text-end"><input type="number" step="0.01" min="0" class="form-control form-control-sm shadow-none text-end" style="padding:0 4px;height:24px;font-size:0.78rem;" value="${parseFloat(f.total_ganado) || 0}" onchange="window.guardarCampoDt(${f.id}, 'total_ganado', this.value)"></td>
+                <td class="text-center">${celdaMeses}</td>
+                <td class="text-end text-muted">${money(enRoles)}</td>
+                <td class="text-end"><input type="number" step="0.01" min="0" class="form-control form-control-sm shadow-none text-end" style="padding:0 4px;height:24px;font-size:0.78rem;min-width:90px;" value="${fuera}" title="Lo ganado en los meses que no tienen rol en el sistema" onchange="window.guardarCampoDt(${f.id}, 'ingresos_fuera_sistema', this.value)"></td>
+                <td class="text-end">${money(f.total_ganado)}</td>
                 <td class="text-end fw-bold" id="dt_valor_${f.id}">${money(f.valor)}</td>
                 <td class="text-end ${pagado > 0 ? 'text-success fw-bold' : 'text-muted'}">${money(pagado)}</td>
                 <td class="text-center">${mensualiza ? '<i class="bi bi-check-circle-fill text-success"></i>' : '<span class="text-muted">—</span>'}</td>
@@ -120,6 +145,11 @@
                 <td><input type="number" step="0.01" min="0" class="form-control form-control-sm shadow-none text-end" style="padding:0 4px;height:24px;font-size:0.78rem;" value="${parseFloat(f.valor_retencion) || 0}" onchange="window.guardarCampoDt(${f.id}, 'valor_retencion', this.value)"></td>
             </tr>`;
         }).join('');
+        if (aviso) {
+            aviso.classList.toggle('d-none', incompletos === 0);
+            aviso.innerHTML = incompletos === 0 ? '' :
+                `<i class="bi bi-exclamation-triangle me-1"></i><b>${incompletos} empleado(s)</b> tienen menos meses de rol en el sistema que meses laborados, así que su décimo está saliendo menor. Si ya trabajaban antes de usar el sistema, escriba en <b>Fuera del sistema</b> lo que ganaron en esos meses.`;
+        }
     }
 
     window.guardarCampoDt = async function (idDetalle, campo, valor) {
@@ -133,12 +163,18 @@
                 Swal.fire({ icon: 'error', title: 'No se pudo guardar', text: json.error });
                 return;
             }
-            // Si se editó total_ganado, el backend recalculó "valor": refrescamos toda la grilla.
-            if (campo === 'total_ganado') {
+            // Si se editó lo ganado fuera del sistema, el backend recalculó el total ganado,
+            // el valor y el total de la declaración: refrescamos grilla y resumen.
+            if (campo === 'ingresos_fuera_sistema') {
                 const id = $('dt_det_id').value;
                 const resp2 = await fetch(`${urlModulo}/getDetalleAjax?id=${id}`);
                 const res2 = await resp2.json();
-                if (res2.ok) pintarEmpleados(res2.detalle);
+                if (res2.ok) {
+                    const totalPagado = (res2.detalle || []).reduce((s, f) => s + (parseFloat(f.monto_pagado) || 0), 0);
+                    pintarResumen(res2.cabecera, totalPagado);
+                    pintarEmpleados(res2.detalle);
+                    window.dispatchEvent(new CustomEvent('decimoTerceroActualizado')); // total del listado
+                }
             }
         } catch (e) {}
     };

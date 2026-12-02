@@ -24,9 +24,15 @@ class DecimoCuartoService
         $this->calc = new DecimoCuartoCalculoService();
     }
 
-    public function getListado(int $idEmpresa, string $buscar, int $page, int $perPage, string $ordenCol, string $ordenDir, ?int $idUsuarioFiltro = null): array
+    public function getListado(int $idEmpresa, string $buscar, int $page, int $perPage, string $ordenCol, string $ordenDir, ?int $idUsuarioFiltro = null, array $ordenMulti = []): array
     {
-        return $this->repo->getListado($idEmpresa, $buscar, $page, $perPage, $ordenCol, $ordenDir, $idUsuarioFiltro);
+        return $this->repo->getListado($idEmpresa, $buscar, $page, $perPage, $ordenCol, $ordenDir, $idUsuarioFiltro, $ordenMulti);
+    }
+
+    /** Años con declaración, para el select del modal de filtros. */
+    public function getAniosListado(int $idEmpresa): array
+    {
+        return $this->repo->getAniosListado($idEmpresa);
     }
 
     public function getCabecera(int $id, int $idEmpresa): ?array

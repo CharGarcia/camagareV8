@@ -15,11 +15,38 @@ class VacacionRepository extends BaseRepository
         parent::__construct('vacaciones');
     }
 
-    public function getListado(int $idEmpresa, string $buscar, int $page, int $perPage, string $ordenCol, string $ordenDir, ?int $idUsuarioFiltro = null): array
+    /**
+     * Columnas ordenables del listado: clave `data-sort` de la vista → expresión SQL.
+     * Es la whitelist del ORDER BY (OrdenListado::clausula). Las claves antiguas
+     * (fecha_desde, fecha_hasta, dias_gozados, periodo_anio) siguen valiendo para las
+     * preferencias guardadas.
+     */
+    public const MAPA_ORDEN = [
+        'empleado'       => 'e.nombres_apellidos',
+        'identificacion' => 'e.identificacion',
+        'desde'          => 'v.fecha_desde',
+        'hasta'          => 'v.fecha_hasta',
+        'dias'           => 'v.dias_gozados',
+        'valor'          => 'v.valor',
+        'mes_rol'        => '(COALESCE(v.periodo_anio, 0) * 100 + COALESCE(v.periodo_mes, 0))',
+        'estado'         => 'v.estado',
+        'usuario'        => 'u.nombre',
+        'registro'       => 'v.created_at',
+        'id'             => 'v.id',
+        'fecha_desde'    => 'v.fecha_desde',
+        'fecha_hasta'    => 'v.fecha_hasta',
+        'dias_gozados'   => 'v.dias_gozados',
+        'periodo_anio'   => 'v.periodo_anio',
+    ];
+
+    public function getListado(int $idEmpresa, string $buscar, int $page, int $perPage, string $ordenCol, string $ordenDir, ?int $idUsuarioFiltro = null, array $ordenMulti = []): array
     {
-        $whitelist = ['fecha_desde', 'fecha_hasta', 'dias_gozados', 'valor', 'estado', 'empleado', 'id', 'periodo_anio'];
-        $ordenCol  = in_array($ordenCol, $whitelist, true) ? $ordenCol : 'fecha_desde';
-        $ordenDir  = strtoupper($ordenDir) === 'ASC' ? 'ASC' : 'DESC';
+        // Una o varias columnas (Shift+clic), validadas contra MAPA_ORDEN; v.id desempata
+        // para que las filas empatadas no bailen entre páginas.
+        $ordenMulti = \App\Helpers\OrdenListado::normalizar(
+            $ordenMulti !== [] ? $ordenMulti : [['col' => $ordenCol, 'dir' => $ordenDir]]
+        );
+        $orderBy = \App\Helpers\OrdenListado::clausula($ordenMulti, self::MAPA_ORDEN, 'v.fecha_desde', 'v.id DESC');
 
         $params = [':id_empresa' => $idEmpresa];
         $where  = $this->getBaseWhere($idEmpresa, 'v', $idUsuarioFiltro);
@@ -72,11 +99,10 @@ class VacacionRepository extends BaseRepository
                 // afecta_rol:si / afecta_rol:no
                 'afecta_rol' => "CASE WHEN COALESCE(v.afecta_rol, false) THEN 'si' ELSE 'no' END",
             ],
-            'fecha'    => ['desde' => 'v.fecha_desde', 'hasta' => 'v.fecha_hasta'],
+            'fecha'    => ['desde' => 'v.fecha_desde', 'hasta' => 'v.fecha_hasta', 'registro' => 'v.created_at'],
             'numerico' => ['dias' => 'v.dias_gozados', 'valor' => 'v.valor', 'dias_derecho' => 'v.dias_derecho'],
         ]);
 
-        $orderExpr = $ordenCol === 'empleado' ? 'e.nombres_apellidos' : "v.{$ordenCol}";
         $from = "FROM {$this->table} v JOIN empleados e ON e.id = v.id_empleado
                  LEFT JOIN usuarios u ON u.id = v.created_by {$where}";
 
@@ -84,8 +110,9 @@ class VacacionRepository extends BaseRepository
         $stTotal->execute($params);
         $total = (int) $stTotal->fetchColumn();
 
-        $sql = "SELECT v.*, e.nombres_apellidos AS empleado_nombre, e.identificacion AS empleado_identificacion
-                {$from} ORDER BY {$orderExpr} {$ordenDir}, v.id DESC";
+        $sql = "SELECT v.*, e.nombres_apellidos AS empleado_nombre, e.identificacion AS empleado_identificacion,
+                       u.nombre AS usuario_nombre
+                {$from} {$orderBy}";
         if ($perPage > 0) $sql .= ' LIMIT ' . (int) $perPage . ' OFFSET ' . (int) (($page - 1) * $perPage);
         $st = $this->db->prepare($sql);
         $st->execute($params);

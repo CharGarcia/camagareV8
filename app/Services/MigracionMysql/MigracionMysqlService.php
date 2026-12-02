@@ -2055,6 +2055,27 @@ class MigracionMysqlService
         // Enlaza los pagos de nómina ya migrados (egresos ROL) con las líneas de este rol → "pagado" por empleado.
         $res['pagos_rol_enlazados'] = $this->cruzarEgresosConRoles($idEmpresa);
 
+        // Reconcile en LOTE de los roles MENSUALES ya migrados con el Sueldo sin la marca "aporta
+        // IESS" (antes lineaRolMensual lo guardaba en false). Solo los insertados por la migración
+        // (vinculado = false): los vinculados son roles nativos. Mismo criterio que
+        // database/20260918_roles_migrados_sueldo_aporta_iess.sql. No toca rol_cabecera.updated_at
+        // a propósito (el sincronizador de asientos volvería a contabilizar el rol).
+        if (!$esQuincena) {
+            try {
+                $updIess = $pg->prepare("UPDATE rol_detalle_rubro rr SET aporta_iess = true
+                    FROM rol_detalle rd JOIN rol_cabecera rc ON rc.id = rd.id_rol AND rc.id_empresa = rd.id_empresa
+                    WHERE rr.id_detalle = rd.id AND rr.id_empresa = rd.id_empresa
+                      AND rc.id_empresa = :e AND rc.tipo_rol = 'MENSUAL' AND rc.eliminado = false
+                      AND rr.tipo = 'ingreso' AND rr.origen = 'sueldo' AND rr.aporta_iess = false
+                      AND EXISTS (SELECT 1 FROM migracion_mysql_map m WHERE m.id_empresa = rc.id_empresa AND m.entidad = :ent
+                                  AND m.id_destino = rc.id AND m.vinculado = false)");
+                $updIess->execute([':e' => $idEmpresa, ':ent' => $modo]);
+                $res['sueldo_iess_corregido'] = $updIess->rowCount();
+            } catch (Throwable $ex) {
+                if (empty($res['error_muestra'])) { $res['error_muestra'] = 'marca IESS del sueldo: ' . substr($ex->getMessage(), 0, 150); }
+            }
+        }
+
         return $res;
     }
 
@@ -2216,7 +2237,10 @@ class MigracionMysqlService
         $totEgr = (float) ($d['total_egresos'] ?? 0);
         $neto   = (float) ($d['a_recibir'] ?? 0);
         $ingresos = round($sueldo + $ig + $ie + $fr + $d3 + $d4, 2);
-        $rubros = [['ingreso', 'Sueldo', null, 'sueldo', round($sueldo, 2), false]];
+        // El Sueldo del rol mensual aporta IESS siempre, igual que en RolCalculoService: de esa
+        // marca salen la base «Solo IESS» del décimo tercero y la de las provisiones. Si el
+        // empleado aportó o no ese mes ya queda en aporte_iess de la línea, no en esta marca.
+        $rubros = [['ingreso', 'Sueldo', null, 'sueldo', round($sueldo, 2), true]];
         if ($fr > 0) { $rubros[] = ['ingreso', 'Fondo de reserva', null, 'fondos', round($fr, 2), false]; }
         if ($d3 > 0) { $rubros[] = ['ingreso', 'Décimo tercero', null, 'decimo', round($d3, 2), false]; }
         if ($d4 > 0) { $rubros[] = ['ingreso', 'Décimo cuarto', null, 'decimo', round($d4, 2), false]; }

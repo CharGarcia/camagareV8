@@ -31,21 +31,48 @@ class VacacionesController extends BaseModuloController
         return self::RUTA_MODULO;
     }
 
+    /** Columna y dirección por defecto del listado: la vacación más reciente primero. */
+    private const ORDEN_COL = 'desde';
+    private const ORDEN_DIR = 'DESC';
+
+    /** Columnas del listado, incluida la de acciones. */
+    private const COLSPAN = 11;
+
+    /**
+     * Lo que comparten el listado, su búsqueda por AJAX y las exportaciones: texto
+     * buscado, orden (una o varias columnas) y el filtro de registros propios (§6).
+     * @return array{buscar:string, orden:array, ordenCol:string, ordenDir:string, idUsuarioFiltro:?int, prefs:array}
+     */
+    private function parametrosListado(): array
+    {
+        $prefs = \App\Helpers\PreferenciasHelper::getPreferenciasVista(self::RUTA_MODULO);
+        $orden = \App\Helpers\OrdenListado::leer($prefs, self::ORDEN_COL, self::ORDEN_DIR);
+        $perm  = $this->getPermisos();
+        return [
+            'buscar'          => trim((string) ($_GET['b'] ?? $_POST['b'] ?? '')),
+            'orden'           => $orden,
+            'ordenCol'        => \App\Helpers\OrdenListado::primeraCol($orden, self::ORDEN_COL),
+            'ordenDir'        => \App\Helpers\OrdenListado::primeraDir($orden, self::ORDEN_DIR),
+            'idUsuarioFiltro' => empty($perm['todo']) ? (int) $_SESSION['id_usuario'] : null,
+            'prefs'           => $prefs,
+        ];
+    }
+
+    private function urlExport(string $accion, string $buscar, array $orden): string
+    {
+        return BASE_URL . '/' . self::RUTA_MODULO . '/' . $accion . '?b=' . urlencode($buscar) . '&orden=' . urlencode(\App\Helpers\OrdenListado::aCadena($orden));
+    }
+
     public function index(): void
     {
         $this->requireLeer();
-        $perm       = $this->getPermisos();
-        $idEmpresa  = (int) $_SESSION['id_empresa'];
-        $prefsVista = \App\Helpers\PreferenciasHelper::getPreferenciasVista(self::RUTA_MODULO);
+        $perm      = $this->getPermisos();
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $p         = $this->parametrosListado();
+        $page      = max(1, (int) ($_GET['page'] ?? 1));
+        $perPage   = $this->porPagina();
 
-        $buscar   = trim($_GET['b'] ?? '');
-        $page     = max(1, (int) ($_GET['page'] ?? 1));
-        $ordenCol = trim($_GET['sort'] ?? $prefsVista['__ordenCol__'] ?? 'fecha_desde');
-        $ordenDir = strtoupper(trim($_GET['dir'] ?? $prefsVista['__ordenDir__'] ?? 'DESC'));
-        $perPage = $this->porPagina();
-
-        $idUsuarioFiltro = empty($perm['todo']) ? (int) $_SESSION['id_usuario'] : null;
-        $result     = $this->service->getListado($idEmpresa, $buscar, $page, $perPage, $ordenCol, $ordenDir, $idUsuarioFiltro);
+        $result     = $this->service->getListado($idEmpresa, $p['buscar'], $page, $perPage, $p['ordenCol'], $p['ordenDir'], $p['idUsuarioFiltro'], $p['orden']);
         $totalPages = $perPage > 0 ? (int) ceil($result['total'] / $perPage) : 1;
 
         $this->viewWithLayout('layouts.main', 'modulos.vacaciones.index', [
@@ -57,15 +84,18 @@ class VacacionesController extends BaseModuloController
             'page'       => $page,
             'totalPages' => $totalPages,
             'perPage'    => $perPage,
-            'buscar'     => $buscar,
-            'ordenCol'   => $ordenCol,
-            'ordenDir'   => $ordenDir,
+            'buscar'     => $p['buscar'],
+            'ordenCol'   => $p['ordenCol'],
+            'ordenDir'   => $p['ordenDir'],
+            'ordenJson'  => \App\Helpers\OrdenListado::aJson($p['orden']),
+            'ordenParam' => \App\Helpers\OrdenListado::aCadena($p['orden']),
             'meses'      => CatalogoNovedades::MESES,
             // Selects del modal de filtros: solo los valores que la empresa realmente usa.
             'aniosFiltro'    => $this->service->getAniosUsados($idEmpresa),
             'usuariosFiltro' => $this->service->getUsuariosConVacaciones($idEmpresa),
-            'vistaConfig' => $prefsVista,
+            'vistaConfig' => $p['prefs'],
             'idEmpresa'  => $idEmpresa,
+            'fullWidth'  => true,
         ]);
     }
 
@@ -73,60 +103,186 @@ class VacacionesController extends BaseModuloController
     {
         $this->requireLeer();
         header('Content-Type: application/json');
-        $idEmpresa  = (int) $_SESSION['id_empresa'];
-        $prefsVista = \App\Helpers\PreferenciasHelper::getPreferenciasVista(self::RUTA_MODULO);
-        $buscar     = trim($_GET['b'] ?? '');
-        $page       = max(1, (int) ($_GET['page'] ?? 1));
-        $ordenCol   = trim($_GET['sort'] ?? $prefsVista['__ordenCol__'] ?? 'fecha_desde');
-        $ordenDir   = strtoupper(trim($_GET['dir'] ?? $prefsVista['__ordenDir__'] ?? 'DESC'));
-        $perPage = $this->porPagina();
-        $perm = $this->getPermisos();
-        $idUsuarioFiltro = empty($perm['todo']) ? (int) $_SESSION['id_usuario'] : null;
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $p         = $this->parametrosListado();
+        $page      = max(1, (int) ($_GET['page'] ?? 1));
+        $perPage   = $this->porPagina();
 
-        $result     = $this->service->getListado($idEmpresa, $buscar, $page, $perPage, $ordenCol, $ordenDir, $idUsuarioFiltro);
+        $result     = $this->service->getListado($idEmpresa, $p['buscar'], $page, $perPage, $p['ordenCol'], $p['ordenDir'], $p['idUsuarioFiltro'], $p['orden']);
         $totalPages = $perPage > 0 ? (int) ceil($result['total'] / $perPage) : 1;
         $from = $result['total'] > 0 ? (($page - 1) * $perPage) + 1 : 0;
         $to   = $result['total'] > 0 ? min($page * $perPage, $result['total']) : 0;
 
         ob_start();
         if (empty($result['rows'])) {
-            echo '<tr><td colspan="8" class="text-center py-5 text-muted">No hay vacaciones registradas.</td></tr>';
+            echo '<tr><td colspan="' . self::COLSPAN . '" class="text-center py-5 text-muted"><i class="bi bi-umbrella fs-3 d-block mb-2"></i>No se encontraron vacaciones.</td></tr>';
         } else {
-            foreach ($result['rows'] as $r) echo $this->renderFila($r);
+            foreach ($result['rows'] as $r) echo self::renderFila($r);
         }
         $rowsHtml = ob_get_clean();
 
         $prev = $page <= 1 ? 'disabled' : '';
         $next = $page >= $totalPages ? 'disabled' : '';
         $pag = '<div class="btn-group btn-group-sm">'
-            . '<button type="button" class="btn btn-outline-secondary" ' . $prev . ' onclick="cambiarPaginaAjax(' . ($page - 1) . ')"><i class="bi bi-chevron-left"></i></button>'
-            . '<button type="button" class="btn btn-outline-secondary" ' . $next . ' onclick="cambiarPaginaAjax(' . ($page + 1) . ')"><i class="bi bi-chevron-right"></i></button></div>';
+            . '<button type="button" class="btn btn-outline-secondary border-end-0 rounded-end-0" ' . $prev . ' onclick="cambiarPaginaAjax(' . ($page - 1) . ')"><i class="bi bi-chevron-left"></i></button>'
+            . '<button type="button" class="btn btn-outline-secondary rounded-start-0" ' . $next . ' onclick="cambiarPaginaAjax(' . ($page + 1) . ')"><i class="bi bi-chevron-right"></i></button></div>';
 
-        echo json_encode(['ok' => true, 'rows' => $rowsHtml, 'pagination' => $pag, 'info' => "$from-$to/" . $result['total'], 'total' => $result['total']]);
+        echo json_encode([
+            'ok'         => true,
+            'rows'       => $rowsHtml,
+            'pagination' => $pag,
+            'info'       => "$from-$to/" . $result['total'],
+            'total'      => $result['total'],
+            'pdf_url'    => $this->urlExport('export-pdf', $p['buscar'], $p['orden']),
+            'excel_url'  => $this->urlExport('export-excel', $p['buscar'], $p['orden']),
+        ]);
         exit;
     }
 
-    private function renderFila(array $r): string
+    /** Textos de una fila tal como se muestran (pantalla, PDF y Excel salen de aquí). */
+    private static function textosFila(array $r): array
+    {
+        $f = fn($v, string $fmt = 'd-m-Y') => !empty($v) ? date($fmt, strtotime((string) $v)) : '—';
+        $mes = (int) ($r['periodo_mes'] ?? 0);
+        $anio = (int) ($r['periodo_anio'] ?? 0);
+        return [
+            'empleado'       => (string) ($r['empleado_nombre'] ?? ''),
+            'identificacion' => (string) ($r['empleado_identificacion'] ?? ''),
+            'desde'          => $f($r['fecha_desde'] ?? null),
+            'hasta'          => $f($r['fecha_hasta'] ?? null),
+            'dias'           => (string) (float) ($r['dias_gozados'] ?? 0),
+            'valor'          => number_format((float) ($r['valor'] ?? 0), 2),
+            'mes_rol'        => ($mes > 0 && $anio > 0) ? (CatalogoNovedades::MESES[$mes] ?? (string) $mes) . ' ' . $anio : '—',
+            'estado'         => ucfirst((string) ($r['estado'] ?? '')),
+            'usuario'        => (string) (($r['usuario_nombre'] ?? '') !== '' ? $r['usuario_nombre'] : '—'),
+            'registro'       => $f($r['created_at'] ?? null, 'd-m-Y H:i:s'),
+        ];
+    }
+
+    /** Fila del listado. La usan la vista (carga inicial) y searchAjax, para que no diverjan. */
+    public static function renderFila(array $r): string
     {
         $h = fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
+        $t = self::textosFila($r);
         $dataJson = htmlspecialchars(json_encode($r), ENT_QUOTES, 'UTF-8');
-        $desde = $r['fecha_desde'] ? date('d-m-Y', strtotime((string) $r['fecha_desde'])) : '—';
-        $hasta = $r['fecha_hasta'] ? date('d-m-Y', strtotime((string) $r['fecha_hasta'])) : '—';
         $colores = ['registrado' => 'info', 'pagado' => 'success', 'anulado' => 'danger'];
         $c = $colores[$r['estado']] ?? 'secondary';
-        $estado = '<span class="badge bg-' . $c . ' bg-opacity-10 text-' . $c . ' border border-' . $c . ' border-opacity-25">' . $h(ucfirst((string) $r['estado'])) . '</span>';
+        $estado = '<span class="badge bg-' . $c . ' bg-opacity-10 text-' . $c . ' border border-' . $c . ' border-opacity-25">' . $h($t['estado']) . '</span>';
 
-        return '<tr class="vac-row" role="button" data-row=\'' . $dataJson . '\' onclick="abrirModalEditar(this)">'
-            . '<td class="ps-3 fw-medium" data-col="empleado">' . $h($r['empleado_nombre']) . '</td>'
-            . '<td data-col="identificacion"><code class="text-secondary">' . $h($r['empleado_identificacion']) . '</code></td>'
-            . '<td data-col="desde">' . $h($desde) . '</td>'
-            . '<td data-col="hasta">' . $h($hasta) . '</td>'
-            . '<td class="text-center" data-col="dias">' . (float) $r['dias_gozados'] . '</td>'
-            . '<td class="text-end fw-bold" data-col="valor">$' . number_format((float) $r['valor'], 2) . '</td>'
+        return '<tr class="vac-row" role="button" tabindex="0" data-row=\'' . $dataJson . '\' onclick="abrirModalEditar(this)">'
+            . '<td class="ps-3 fw-medium text-truncate" style="max-width:300px" data-col="empleado">' . $h($t['empleado']) . '</td>'
+            . '<td data-col="identificacion"><code class="text-secondary">' . $h($t['identificacion']) . '</code></td>'
+            . '<td data-col="desde">' . $h($t['desde']) . '</td>'
+            . '<td data-col="hasta">' . $h($t['hasta']) . '</td>'
+            . '<td class="text-center" data-col="dias">' . $h($t['dias']) . '</td>'
+            . '<td class="text-end fw-bold" data-col="valor">$' . $h($t['valor']) . '</td>'
+            . '<td data-col="mes_rol">' . $h($t['mes_rol']) . '</td>'
             . '<td class="text-center" data-col="estado">' . $estado . '</td>'
-            . '<td class="text-center pe-3" onclick="event.stopPropagation()">'
+            . '<td data-col="usuario">' . $h($t['usuario']) . '</td>'
+            . '<td data-col="registro">' . $h($t['registro']) . '</td>'
+            . '<td class="text-center pe-3" data-col="acciones" onclick="event.stopPropagation()">'
             . '<button class="btn btn-outline-danger btn-xs border-0 px-2" onclick="eliminarRegistro(' . (int) $r['id'] . ')" title="Eliminar"><i class="bi bi-trash"></i></button>'
             . '</td></tr>';
+    }
+
+    /** Filas del listado completo (sin paginar), con la misma búsqueda y orden de pantalla. */
+    private function filasExport(): array
+    {
+        $p = $this->parametrosListado();
+        $data = $this->service->getListado((int) $_SESSION['id_empresa'], $p['buscar'], 1, 0, $p['ordenCol'], $p['ordenDir'], $p['idUsuarioFiltro'], $p['orden']);
+        return $data['rows'];
+    }
+
+    public function exportPdf(): void
+    {
+        $this->requireLeer();
+        try {
+            $rows = $this->filasExport();
+            $empresa = (new \App\models\Empresa())->getPorId((int) $_SESSION['id_empresa']);
+            $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+
+            // Html2Pdf: el ancho va en CADA celda de CADA fila (si no, reparte distinto por fila).
+            $cols = [
+                ['Empleado', 'empleado', 25, 'left'], ['Identificación', 'identificacion', 11, 'left'], ['Desde', 'desde', 9, 'left'],
+                ['Hasta', 'hasta', 9, 'left'], ['Días', 'dias', 6, 'center'], ['Valor', 'valor', 10, 'right'],
+                ['Mes del rol', 'mes_rol', 12, 'left'], ['Estado', 'estado', 9, 'center'], ['Usuario', 'usuario', 9, 'left'],
+            ];
+            $sumaValor = 0.0;
+            $sumaDias = 0.0;
+            $html = '<style>
+                table { width: 100%; border-collapse: collapse; font-family: Arial, sans-serif; font-size: 8pt; }
+                th { background: #f2f2f2; border: 1px solid #ccc; padding: 4px; }
+                td { border: 1px solid #ccc; padding: 4px; }
+                h1 { margin: 0; font-size: 14pt; color: #333; text-align: center; }
+                h2 { margin: 3px 0 12px 0; color: #666; font-size: 10pt; text-align: center; }
+            </style>
+            <page backtop="10mm" backbottom="10mm" backleft="10mm" backright="10mm">
+                <h1>' . $h($empresa['nombre'] ?? '') . '</h1>
+                <h2>LISTADO DE VACACIONES</h2>
+                <table><thead><tr>';
+            foreach ($cols as [$titulo, , $w, $al]) {
+                $html .= '<th style="width:' . $w . '%; text-align:' . $al . ';">' . $h($titulo) . '</th>';
+            }
+            $html .= '</tr></thead><tbody>';
+            foreach ($rows as $r) {
+                $t = self::textosFila($r);
+                // Las anuladas se listan, pero no suman a los totales.
+                if (($r['estado'] ?? '') !== 'anulado') {
+                    $sumaValor += (float) $r['valor'];
+                    $sumaDias  += (float) $r['dias_gozados'];
+                }
+                $html .= '<tr>';
+                foreach ($cols as [, $clave, $w, $al]) {
+                    $html .= '<td style="width:' . $w . '%; text-align:' . $al . ';">' . $h($t[$clave]) . '</td>';
+                }
+                $html .= '</tr>';
+            }
+            if (empty($rows)) {
+                $html .= '<tr><td colspan="9" style="width:100%; text-align:center;">Sin vacaciones.</td></tr>';
+            } else {
+                $html .= '<tr><td colspan="4" style="width:54%; text-align:right;"><b>Total (sin anuladas)</b></td>'
+                    . '<td style="width:6%; text-align:center;"><b>' . $h((string) $sumaDias) . '</b></td>'
+                    . '<td style="width:10%; text-align:right;"><b>' . number_format($sumaValor, 2) . '</b></td>'
+                    . '<td colspan="3" style="width:30%;"></td></tr>';
+            }
+            $html .= '</tbody></table></page>';
+
+            $html2pdf = new \Spipu\Html2Pdf\Html2Pdf('L', 'A4', 'es');
+            $html2pdf->writeHTML($html);
+            $html2pdf->output('Vacaciones_' . date('Ymd_His') . '.pdf', 'D');
+            exit;
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            header('Content-Type: text/html; charset=utf-8');
+            echo 'Error al generar PDF: ' . htmlspecialchars($e->getMessage());
+            exit;
+        }
+    }
+
+    public function exportExcel(): void
+    {
+        $this->requireLeer();
+        try {
+            $rows = $this->filasExport();
+            $empresa = (new \App\models\Empresa())->getPorId((int) $_SESSION['id_empresa']);
+
+            $headers = ['Empleado', 'Identificación', 'Desde', 'Hasta', 'Días', 'Valor', 'Mes del rol', 'Estado', 'Observación', 'Usuario', 'Registrado'];
+            $data = [];
+            foreach ($rows as $r) {
+                $t = self::textosFila($r);
+                $data[] = [
+                    $t['empleado'], $t['identificacion'], $t['desde'], $t['hasta'], (float) $r['dias_gozados'], round((float) $r['valor'], 2),
+                    $t['mes_rol'], $t['estado'], (string) ($r['observacion'] ?? ''), $t['usuario'], $t['registro'],
+                ];
+            }
+            (new \App\Services\ReportService())->exportToExcel('Vacaciones', $headers, $data, 'Vacaciones', $empresa['nombre'] ?? '', [], [6 => '#,##0.00']);
+            exit;
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            header('Content-Type: text/html; charset=utf-8');
+            echo 'Error al generar Excel: ' . htmlspecialchars($e->getMessage());
+            exit;
+        }
     }
 
     public function buscarEmpleadosAjax(): void

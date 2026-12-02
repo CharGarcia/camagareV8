@@ -12,33 +12,60 @@
 /** @var string $ordenDir */
 /** @var array $meses */
 
+use App\controllers\modulos\VacacionesController;
+
 $base = BASE_URL;
 $urlBaseVac = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
+
+$rows       = $rows ?? [];
+$total      = $total ?? 0;
+$page       = $page ?? 1;
+$totalPages = $totalPages ?? 1;
+$perPage    = $perPage ?? 25;
+$ordenCol   = $ordenCol ?? 'desde';
+$ordenDir   = $ordenDir ?? 'DESC';
+$buscar     = $buscar ?? '';
 $from = $total > 0 ? (($page - 1) * $perPage) + 1 : 0;
 $to   = $total > 0 ? min($page * $perPage, $total) : 0;
-$colores = ['registrado' => 'info', 'pagado' => 'success', 'anulado' => 'danger'];
 ?>
-
 <style>
-    .vac-scroll { max-height: calc(100dvh - 250px); overflow-y: auto; }
-    .vac-scroll thead th { position: sticky; top: 0; z-index: 10; background: #f8f9fa; }
-    .vac-row { cursor: pointer; }
-    .vac-row:hover { background-color: rgba(0, 0, 0, .04); }
-</style>
+    .vac-header {
+        flex-shrink: 0;
+    }
 
+    .vac-scroll {
+        max-height: calc(100dvh - 240px);
+        overflow-y: auto;
+    }
+
+    .vac-scroll thead th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: #f8f9fa;
+        box-shadow: 0 1px 0 #dee2e6;
+    }
+
+    .vac-row {
+        cursor: pointer;
+    }
+
+    .vac-row:hover {
+        background-color: rgba(0, 0, 0, .04);
+    }
+</style>
 <?= \App\Helpers\PreferenciasHelper::renderEstilosColumnasOcultas($vistaConfig ?? []) ?>
 
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <h5 class="mb-0 fw-bold"><i class="bi bi-umbrella me-2 text-primary"></i> <?= htmlspecialchars($titulo) ?></h5>
-    <div class="d-flex gap-2">
-        <?php if ($perm['crear']): ?>
-            <button type="button" class="btn btn-primary btn-sm px-3 shadow-sm" onclick="abrirModalCrear()"><i class="bi bi-plus-lg me-1"></i> Nueva</button>
-        <?php endif; ?>
-    </div>
+<div class="vac-header d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h5 class="mb-0 fw-bold"><i class="bi bi-umbrella"></i> <?= htmlspecialchars($titulo) ?></h5>
+    <?php if ($perm['crear']): ?>
+        <button type="button" class="btn btn-primary btn-sm px-3" onclick="abrirModalCrear()"><i class="bi bi-plus-lg"></i> Nueva</button>
+    <?php endif; ?>
 </div>
 
-<div class="card cmg-table-card border-0 shadow-sm rounded-3">
+<div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
     <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <!-- Buscador y Exportación -->
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <?php
             // Buscador: texto libre sobre las columnas del listado (sin sugerencias) + botón
@@ -57,6 +84,7 @@ $colores = ['registrado' => 'info', 'pagado' => 'success', 'anulado' => 'danger'
             //             [Mes del rol 3][Año 3][Estado 3][Afecta al rol 3]
             //   Valores:  [Días gozados 4][Días de derecho 4][Valor 4]
             //   Empleado: [Empleado 3][Identificación 3][Observación 3][Usuario 3]
+            //   Registro: [Fecha de registro 6]
             $filtrosVacaciones = [
                 // ── Vacación ──
                 ['tab' => $tV, 'key' => 'desde',      'label' => 'Desde',          'icon' => 'bi-calendar-date',  'type' => 'date_range', 'grupo' => 'Vacación', 'col' => 6, 'atajos' => true],
@@ -81,6 +109,8 @@ $colores = ['registrado' => 'info', 'pagado' => 'success', 'anulado' => 'danger'
                 ['tab' => $tV, 'key' => 'identificacion', 'label' => 'Identificación',       'icon' => 'bi-card-text',      'type' => 'text',   'grupo' => 'Empleado', 'col' => 3],
                 ['tab' => $tV, 'key' => 'observacion',    'label' => 'Observación',          'icon' => 'bi-chat-left-text', 'type' => 'text',   'grupo' => 'Empleado', 'col' => 3],
                 ['tab' => $tV, 'key' => 'usuario',        'label' => 'Usuario que registró', 'icon' => 'bi-person-gear',    'type' => 'select', 'grupo' => 'Empleado', 'col' => 3, 'options' => $opcionesUsuarioVac],
+                // ── Registro ──
+                ['tab' => $tV, 'key' => 'registro',       'label' => 'Fecha de registro',    'icon' => 'bi-calendar-event', 'type' => 'date_range', 'grupo' => 'Registro', 'col' => 6, 'atajos' => true],
             ];
             ?>
             <link rel="stylesheet" href="<?= rtrim(BASE_URL, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
@@ -96,10 +126,10 @@ $colores = ['registrado' => 'info', 'pagado' => 'success', 'anulado' => 'danger'
                         placeholder: 'Buscar en todas las columnas...',
                         titulo: 'Filtros de vacaciones',
                         inputWidth: 420,
-                        extraId: 'fmExtraVAC',   // columnas, pegado al final del grupo
+                        extraId: 'fmExtraVAC',   // columnas + PDF + Excel, pegados al final del grupo
                         fields: <?= json_encode($filtrosVacaciones, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>,
                         loadingTarget: '#tbodyVacaciones',   // se atenúa mientras se busca
-                        onApply: () => window.cambiarPaginaAjax && window.cambiarPaginaAjax(1),
+                        onApply: () => window.fetchSearch && window.fetchSearch(1),
                     }).init();
                 });
             </script>
