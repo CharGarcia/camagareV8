@@ -959,6 +959,10 @@ class RetencionesComprasController extends BaseModuloController
             $rows[0]['retenciones_sugeridas'] = $this->repository->getRetencionesSugeridasProveedor(
                 (int) $rows[0]['id_proveedor'], $idEmpresa, date('Y-m-d')
             );
+            // Serie de retención elegida en la ficha del proveedor: el modal la preselecciona.
+            $rows[0]['id_punto_emision_retencion'] = $this->repository->getSerieRetencionProveedor(
+                (int) $rows[0]['id_proveedor'], $idEmpresa
+            );
             echo json_encode(['ok' => true, 'data' => $rows[0]]);
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);

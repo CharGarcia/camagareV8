@@ -1424,6 +1424,25 @@ class RetencionCompraRepository extends BaseRepository
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Serie elegida en la ficha del proveedor (pestaña Retenciones) para sus
+     * retenciones, o null si no eligió ninguna o la base aún no tiene la columna
+     * (SQL 2026-12-02c_proveedores_serie_retencion).
+     */
+    public function getSerieRetencionProveedor(int $idProveedor, int $idEmpresa): ?int
+    {
+        if (!$this->columnaExiste('proveedores', 'id_punto_emision_retencion')) {
+            return null;
+        }
+        $st = $this->db->prepare(
+            "SELECT id_punto_emision_retencion FROM proveedores
+              WHERE id = :id AND id_empresa = :ie AND eliminado = false"
+        );
+        $st->execute([':id' => $idProveedor, ':ie' => $idEmpresa]);
+        $id = $st->fetchColumn();
+        return $id ? (int) $id : null;
+    }
+
     public function getRetencionSriPorId(int $id): ?array
     {
         $st = $this->db->prepare("SELECT id, codigo_ret, cod_anexo_ret, concepto_ret, porcentaje_ret, impuesto_ret, (CASE WHEN UPPER(impuesto_ret) = 'RENTA' THEN COALESCE(NULLIF(cod_anexo_ret, ''), codigo_ret) ELSE codigo_ret END) AS codigo_sri FROM retenciones_sri WHERE id = ?");

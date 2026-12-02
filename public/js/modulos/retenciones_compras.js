@@ -1176,9 +1176,13 @@
         const inputSec = document.getElementById('ret_secuencial');
         if (inputSec) inputSec.placeholder = 'Cargando...';
 
+        const idPuntoPedido = sel.value;
         try {
-            const res  = await fetch(`${BASE}/getSecuencialAjax?id_punto_emision=${sel.value}`);
+            const res  = await fetch(`${BASE}/getSecuencialAjax?id_punto_emision=${idPuntoPedido}`);
             const data = await res.json();
+            // La serie cambió mientras se pedía este consecutivo (p. ej. se preseleccionó
+            // la serie del proveedor): esta respuesta ya no vale, manda la más reciente.
+            if (sel.value !== idPuntoPedido) return;
             if (data.ok) {
                 if (!retBloquearSecuencial && inputSec) {
                     inputSec.value = data.formateado || String(data.secuencial).padStart(9, '0');
@@ -2018,6 +2022,22 @@
         window.RET_abrirModalNuevo();
         window.RET_aplicarDocumentoSustento(doc);
         aplicarRetencionesSugeridas(doc);
+        aplicarSerieProveedor(doc);
+    }
+
+    /**
+     * Serie elegida en la ficha del proveedor (pestaña Retenciones): se preselecciona
+     * y se recalcula el consecutivo de esa serie. Si la serie ya no está en el
+     * selector (sin secuencial de retenciones, inactiva), se deja la que había.
+     */
+    function aplicarSerieProveedor(doc) {
+        const idSerie = doc?.id_punto_emision_retencion;
+        const sel = document.getElementById('ret_id_punto_emision');
+        if (!idSerie || !sel) return;
+        const existe = Array.from(sel.options).some(o => String(o.value) === String(idSerie));
+        if (!existe || String(sel.value) === String(idSerie)) return;
+        sel.value = String(idSerie);
+        window.RET_cargarSecuencial();
     }
 
     /**

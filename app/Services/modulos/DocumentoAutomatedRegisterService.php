@@ -2524,24 +2524,28 @@ class DocumentoAutomatedRegisterService
                 return "No se generó retención: No se pudieron calcular las líneas.";
             }
 
-            // 6. Obtener establecimiento y punto de emisión propio
-            $idEst = $this->empresaRepo->getPrimerEstablecimientoId($idEmpresa);
-            $db = Database::getConnection();
-            
-            // Obtener el código del establecimiento
-            $stEst = $db->prepare("SELECT codigo FROM empresa_establecimiento WHERE id = ? AND eliminado = false");
-            $stEst->execute([$idEst]);
-            $estRow = $stEst->fetch();
-            $estabCodigo = $estRow ? $estRow['codigo'] : '001';
-
-            // Obtener el punto de emisión
-            $st = $db->prepare("SELECT id, codigo_punto FROM empresa_punto_emision WHERE id_establecimiento = ? AND eliminado = false ORDER BY codigo_punto ASC LIMIT 1");
-            $st->execute([$idEst]);
-            $punto = $st->fetch();
-
-            if (!$punto) {
-                return "No se generó retención: No hay un punto de emisión configurado.";
+            // 6. Serie (establecimiento + punto de emisión) de la retención.
+            //    Antes se tomaba el primer establecimiento y su primer punto, aunque esa
+            //    serie no emitiera retenciones: el consecutivo salía de otra serie. Ahora:
+            //    la serie elegida en la ficha del proveedor (pestaña Retenciones) y, si no
+            //    hay o ya no es válida, la primera serie de la empresa con el secuencial
+            //    "Retenciones de compras" configurado (mismo filtro que el módulo).
+            $seriesRet = $this->proveedorRepo->getSeriesRetencionCompras($idEmpresa);
+            if (!$seriesRet) {
+                return "No se generó retención: No hay ninguna serie con el secuencial de \"Retenciones de compras\" configurado.";
             }
+            $serieRet = null;
+            $idSerieProv = !empty($prov['id_punto_emision_retencion']) ? (int)$prov['id_punto_emision_retencion'] : 0;
+            if ($idSerieProv) {
+                foreach ($seriesRet as $s) {
+                    if ((int)$s['id'] === $idSerieProv) { $serieRet = $s; break; }
+                }
+            }
+            $serieRet = $serieRet ?? $seriesRet[0];
+
+            $idEst       = (int)$serieRet['id_establecimiento'];
+            $estabCodigo = (string)$serieRet['cod_establecimiento'];
+            $punto       = ['id' => (int)$serieRet['id'], 'codigo_punto' => (string)$serieRet['codigo_punto']];
 
             // 7. Preparar datos finales
             $hoy = new \DateTime();

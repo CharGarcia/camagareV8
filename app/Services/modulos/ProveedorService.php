@@ -33,7 +33,8 @@ class ProveedorService
         $this->rules->validar($data);
 
         $idEmpresa = (int) $data['id_empresa'];
-        
+        $idSerieRetencion = $this->resolverSerieRetencion($data, $idEmpresa);
+
         if ($this->repository->existeIdentificacion($idEmpresa, ltrim($data['tipo_id_proveedor']), ltrim($data['identificacion']))) {
             throw new Exception("Ya existe un proveedor en la empresa con esa misma identificación.");
         }
@@ -71,6 +72,7 @@ class ProveedorService
                 'id_egreso_concepto_predeterminado' => !empty($data['id_egreso_concepto_predeterminado']) ? (int)$data['id_egreso_concepto_predeterminado'] : null,
                 'latitud'            => isset($data['latitud'])  && $data['latitud']  !== '' && $data['latitud']  !== null ? (float)$data['latitud']  : null,
                 'longitud'           => isset($data['longitud']) && $data['longitud'] !== '' && $data['longitud'] !== null ? (float)$data['longitud'] : null,
+                'id_punto_emision_retencion' => $idSerieRetencion,
                 'eliminado'          => false
             ];
 
@@ -95,11 +97,27 @@ class ProveedorService
     }
 
     /**
+     * Serie de la retención automática elegida en la pestaña Retenciones: null si
+     * no se eligió (se usará la serie por defecto) o si la base aún no tiene la
+     * columna; si se eligió, debe ser una serie válida para retenciones.
+     */
+    private function resolverSerieRetencion(array $data, int $idEmpresa): ?int
+    {
+        $idPunto = !empty($data['id_punto_emision_retencion']) ? (int) $data['id_punto_emision_retencion'] : null;
+        if (!$idPunto || !$this->repository->soportaSerieRetencion()) {
+            return null;
+        }
+        $this->rules->validarSerieRetencion($idPunto, $this->repository->getSerieRetencionCompras($idPunto, $idEmpresa));
+        return $idPunto;
+    }
+
+    /**
      * Actualiza un proveedor.
      */
     public function actualizar(int $id, int $idEmpresa, array $data): void
     {
         $this->rules->validar($data);
+        $idSerieRetencion = $this->resolverSerieRetencion($data, $idEmpresa);
 
         if ($this->repository->existeIdentificacion($idEmpresa, ltrim($data['tipo_id_proveedor']), ltrim($data['identificacion']), $id)) {
             throw new Exception("Ya existe otro proveedor con la misma identificación.");
@@ -146,6 +164,7 @@ class ProveedorService
                 'id_egreso_concepto_predeterminado' => !empty($data['id_egreso_concepto_predeterminado']) ? (int)$data['id_egreso_concepto_predeterminado'] : null,
                 'latitud'            => isset($data['latitud'])  && $data['latitud']  !== '' && $data['latitud']  !== null ? (float)$data['latitud']  : null,
                 'longitud'           => isset($data['longitud']) && $data['longitud'] !== '' && $data['longitud'] !== null ? (float)$data['longitud'] : null,
+                'id_punto_emision_retencion' => $idSerieRetencion,
                 'updated_by'         => (int)$data['id_usuario']
             ];
 

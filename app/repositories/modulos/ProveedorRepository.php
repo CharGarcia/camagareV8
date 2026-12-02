@@ -733,6 +733,10 @@ class ProveedorRepository extends BaseRepository
 
     public function create(array $data): int
     {
+        // Serie de la retención automática: solo si ya se aplicó su SQL.
+        $conSerie = $this->soportaSerieRetencion();
+        $colSerie = $conSerie ? ', id_punto_emision_retencion' : '';
+        $valSerie = $conSerie ? ', :id_punto_emision_retencion' : '';
         $sql = "INSERT INTO {$this->table} (
                     id_empresa, id_usuario, created_by, razon_social, nombre_comercial, tipo_id_proveedor,
                     identificacion, email, direccion, provincia, ciudad, telefono, tipo_empresa, plazo, unidad_tiempo, relacionado,
@@ -741,7 +745,7 @@ class ProveedorRepository extends BaseRepository
                     monto_minimo_auto_pago, monto_maximo_auto_pago,
                     id_retencion_renta, id_retencion_iva, id_sustento_tributario,
                     tipo_operacion_bancaria_predeterminada, id_egreso_concepto_predeterminado,
-                    latitud, longitud, geocodificado_en
+                    latitud, longitud, geocodificado_en{$colSerie}
                 ) VALUES (
                     :id_empresa, :id_usuario, :created_by, :razon_social, :nombre_comercial, :tipo_id_proveedor,
                     :identificacion, :email, :direccion, :provincia, :ciudad, :telefono, :tipo_empresa, :plazo, :unidad_tiempo, :relacionado,
@@ -750,10 +754,9 @@ class ProveedorRepository extends BaseRepository
                     :monto_minimo_auto_pago, :monto_maximo_auto_pago,
                     :id_retencion_renta, :id_retencion_iva, :id_sustento_tributario,
                     :tipo_operacion_bancaria_predeterminada, :id_egreso_concepto_predeterminado,
-                    :latitud::numeric, :longitud::numeric, :geocodificado_en::timestamp
+                    :latitud::numeric, :longitud::numeric, :geocodificado_en::timestamp{$valSerie}
                 )";
-        $st = $this->db->prepare($sql);
-        $st->execute([
+        $params = [
             ':id_empresa'         => $data['id_empresa'],
             ':id_usuario'         => $data['id_usuario'],
             ':created_by'         => $data['created_by'],
@@ -790,7 +793,12 @@ class ProveedorRepository extends BaseRepository
             ':latitud'           => isset($data['latitud'])  && $data['latitud']  !== '' ? $data['latitud']  : null,
             ':longitud'          => isset($data['longitud']) && $data['longitud'] !== '' ? $data['longitud'] : null,
             ':geocodificado_en'  => (isset($data['latitud']) && $data['latitud'] !== null && $data['latitud'] !== '') ? date('Y-m-d H:i:s') : null,
-        ]);
+        ];
+        if ($conSerie) {
+            $params[':id_punto_emision_retencion'] = !empty($data['id_punto_emision_retencion']) ? (int) $data['id_punto_emision_retencion'] : null;
+        }
+        $st = $this->db->prepare($sql);
+        $st->execute($params);
         return $this->lastInsertId();
     }
 
@@ -800,6 +808,8 @@ class ProveedorRepository extends BaseRepository
         $camposGeo = $tieneCoordenadas
             ? "latitud = :latitud::numeric, longitud = :longitud::numeric, geocodificado_en = CURRENT_TIMESTAMP,"
             : "latitud = :latitud::numeric, longitud = :longitud::numeric,";
+        $conSerie   = $this->soportaSerieRetencion();
+        $campoSerie = $conSerie ? 'id_punto_emision_retencion = :id_punto_emision_retencion,' : '';
 
         $sql = "UPDATE {$this->table} SET
                 razon_social = :razon_social,
@@ -826,13 +836,13 @@ class ProveedorRepository extends BaseRepository
                 id_retencion_iva = :id_retencion_iva,
                 id_sustento_tributario = :id_sustento_tributario,
                 id_egreso_concepto_predeterminado = :id_egreso_concepto_predeterminado,
+                {$campoSerie}
                 {$camposGeo}
                 status = :status,
                 updated_by = :updated_by,
                 updated_at = CURRENT_TIMESTAMP
                 WHERE id = :id AND id_empresa = :id_empresa AND eliminado = false";
-        $st = $this->db->prepare($sql);
-        return $st->execute([
+        $params = [
             ':razon_social'       => $data['razon_social'],
             ':nombre_comercial'   => $data['nombre_comercial'] ?? null,
             ':tipo_id_proveedor'  => $data['tipo_id_proveedor'],
@@ -863,7 +873,58 @@ class ProveedorRepository extends BaseRepository
             ':updated_by'         => $data['updated_by'],
             ':id'                 => $id,
             ':id_empresa'         => $idEmpresa
-        ]);
+        ];
+        if ($conSerie) {
+            $params[':id_punto_emision_retencion'] = !empty($data['id_punto_emision_retencion']) ? (int) $data['id_punto_emision_retencion'] : null;
+        }
+        $st = $this->db->prepare($sql);
+        return $st->execute($params);
+    }
+
+    // ── Serie de la retención automática ─────────────────────────────────────
+
+    /** ¿Ya existe proveedores.id_punto_emision_retencion? (SQL 2026-12-02c_proveedores_serie_retencion) */
+    public function soportaSerieRetencion(): bool
+    {
+        return $this->columnaExiste('proveedores', 'id_punto_emision_retencion');
+    }
+
+    /**
+     * Series (puntos de emisión activos) de la empresa que tienen configurado el
+     * secuencial "Retenciones de compras": las únicas desde las que se puede emitir
+     * una retención (mismo filtro que el selector Serie de Retenciones en Compras).
+     * Ordenadas por establecimiento y punto: la primera es la serie por defecto.
+     */
+    public function getSeriesRetencionCompras(int $idEmpresa): array
+    {
+        $st = $this->db->prepare(
+            "SELECT p.id, p.id_establecimiento, e.codigo AS cod_establecimiento, p.codigo_punto,
+                    e.codigo || '-' || p.codigo_punto AS serie
+               FROM empresa_punto_emision p
+               JOIN empresa_establecimiento e ON e.id = p.id_establecimiento
+              WHERE e.id_empresa = :ie
+                AND e.eliminado = false
+                AND p.eliminado = false
+                AND LOWER(p.estado) = 'activo'
+                AND EXISTS (SELECT 1 FROM empresa_secuencial s
+                             WHERE s.id_punto_emision = p.id
+                               AND s.tipo_documento = 'Retenciones de compras'
+                               AND s.eliminado = false)
+              ORDER BY e.codigo ASC, p.codigo_punto ASC"
+        );
+        $st->execute([':ie' => $idEmpresa]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Una serie de retención válida para la empresa (ver getSeriesRetencionCompras), o null. */
+    public function getSerieRetencionCompras(int $idPunto, int $idEmpresa): ?array
+    {
+        foreach ($this->getSeriesRetencionCompras($idEmpresa) as $serie) {
+            if ((int) $serie['id'] === $idPunto) {
+                return $serie;
+            }
+        }
+        return null;
     }
 
     /**

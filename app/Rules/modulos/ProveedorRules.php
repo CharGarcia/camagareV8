@@ -111,4 +111,20 @@ class ProveedorRules
             throw new Exception(implode(' ', $errores));
         }
     }
+
+    /**
+     * Serie de la retención automática (pestaña Retenciones): si el usuario eligió
+     * una, debe ser una serie de la empresa con el secuencial "Retenciones de
+     * compras" configurado. $serieValida es lo que resolvió el repositorio para ese
+     * id (null si no cumple).
+     */
+    public function validarSerieRetencion(?int $idPunto, ?array $serieValida): void
+    {
+        if ($idPunto && !$serieValida) {
+            throw new Exception(
+                'La serie elegida para las retenciones no está disponible: debe ser una serie activa de la empresa '
+                . 'con el secuencial de "Retenciones de compras" configurado.'
+            );
+        }
+    }
 }

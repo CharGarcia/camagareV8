@@ -5,8 +5,8 @@ categoria: Compras
 ruta_modulo: modulos/proveedores
 tipo: modulo
 visibilidad: todos
-etiquetas: proveedores, contable, cuenta contable, cuentas contables, asiento contable, configuracion contable, cuenta por pagar del proveedor, cuenta de gasto del proveedor, buscar proveedor, buscador, filtros, filtrar proveedores, proveedores sin correo, proveedores por banco, proveedores por ciudad, chips, ordenar por dos columnas, ordenar por ciudad y razon social, proveedor, acreedor, ruc, retencion, cuenta bancaria, plazo, credito, parte relacionada, pago automatico, cheque, egreso automatico, pagos pendientes, resumen comercial, por pagar, buscar, buscador, filtrar, copiar a otra empresa, replicar, duplicar, multiempresa, valores de terceros, otros conceptos, valores adicionales, bomberos, tasa de basura, planilla de luz, transacciones, productos comprados, servicios comprados, historial de compras, que le compre, ultimo precio, precio de compra, estado de cuenta, kardex, saldo del proveedor, historial de pagos, pagos realizados, egresos, ver egreso, cedula y ruc, cliente duplicado, proveedor duplicado, identificacion repetida, ruc es la cedula mas 001, mismo tercero dos fichas, estado de cuenta partido, cedula falsa, cedula invalida, cedula incorrecta, ruc invalido, digito verificador, validar cedula, comprobar cedula, imprimir, impresora, pestaña informacion, quien creo el proveedor, quien modifico el proveedor, historial del proveedor, detalle adicional, det adicional, informacion adicional, info adicional, por documento, ver compra, ver documento, detalle de la compra, lote, observacion del item
-version: 2.19
+etiquetas: proveedores, contable, cuenta contable, cuentas contables, asiento contable, configuracion contable, cuenta por pagar del proveedor, cuenta de gasto del proveedor, buscar proveedor, buscador, filtros, filtrar proveedores, proveedores sin correo, proveedores por banco, proveedores por ciudad, chips, ordenar por dos columnas, ordenar por ciudad y razon social, proveedor, acreedor, ruc, retencion, quitar retencion, borrar concepto de retencion, serie de la retencion, punto de emision de la retencion, secuencial de la retencion, retencion automatica, cuenta bancaria, plazo, credito, parte relacionada, pago automatico, cheque, egreso automatico, pagos pendientes, resumen comercial, por pagar, buscar, buscador, filtrar, copiar a otra empresa, replicar, duplicar, multiempresa, valores de terceros, otros conceptos, valores adicionales, bomberos, tasa de basura, planilla de luz, transacciones, productos comprados, servicios comprados, historial de compras, que le compre, ultimo precio, precio de compra, estado de cuenta, kardex, saldo del proveedor, historial de pagos, pagos realizados, egresos, ver egreso, cedula y ruc, cliente duplicado, proveedor duplicado, identificacion repetida, ruc es la cedula mas 001, mismo tercero dos fichas, estado de cuenta partido, cedula falsa, cedula invalida, cedula incorrecta, ruc invalido, digito verificador, validar cedula, comprobar cedula, imprimir, impresora, pestaña informacion, quien creo el proveedor, quien modifico el proveedor, historial del proveedor, detalle adicional, det adicional, informacion adicional, info adicional, por documento, ver compra, ver documento, detalle de la compra, lote, observacion del item
+version: 2.20
 orden: 10
 estado: activo
 ---
@@ -356,6 +356,30 @@ Estos valores son **propuestas**, no imposiciones: al registrar la compra o la
 retención se pueden cambiar. Configurarlos bien evita el error más común, que es
 retener con el porcentaje equivocado por descuido.
 
+### Quitar un concepto de retención
+
+Junto a cada buscador (renta e IVA) hay un botón rojo con una **X**: lo limpia de
+una vez. También se limpia entero al pulsar **Retroceso** o **Supr** sobre un
+concepto ya elegido. Al **guardar** la ficha, el proveedor queda sin ese concepto
+y la retención automática ya no lo incluye; si se quitan los dos, sus compras ya
+no generan retención automática.
+
+### Serie de la retención automática
+
+En la misma pestaña **Retenciones**, el campo **Serie de la retención** indica de
+qué serie (establecimiento-punto de emisión, p. ej. *001-101*) sale la retención
+que el sistema genera solo al registrar sus compras desde las descargas del SRI o
+un XML. El número de la retención es **el siguiente consecutivo de esa serie**.
+
+- Solo aparecen las series activas que tienen configurado el secuencial de
+  **Retenciones de compras** (en *Empresas → Secuenciales*). Si no aparece la
+  serie que busca, configúrele ese secuencial.
+- Si se deja en *Primera serie con retenciones*, el sistema usa la primera serie
+  de la empresa (por código de establecimiento y punto) que tenga ese secuencial.
+- Al emitir la retención a mano desde una compra o liquidación de ese proveedor
+  (botón de su pestaña *Retenciones*), la ventana también propone esa serie y su
+  consecutivo; se puede cambiar.
+
 ## Cuentas contables del proveedor (pestaña Contable)
 
 Si usted puede ver **Configuración Contable**, la ficha muestra la pestaña
@@ -476,8 +500,8 @@ Reglas en ambos casos:
 - Solo aparecen las empresas que usted tiene asignadas y en las que tiene permiso
   de **crear** proveedores.
 - Los datos que dependen de cada empresa —forma de pago y concepto de egreso
-  predeterminados, rango de monto para el pago automático y la ubicación
-  geográfica— **no se copian**: se configuran en la empresa destino. Los
+  predeterminados, rango de monto para el pago automático, la serie de la
+  retención y la ubicación geográfica— **no se copian**: se configuran en la empresa destino. Los
   catálogos generales (banco, cuenta, tipo de empresa, retenciones y sustento
   tributario) sí se copian.
 
@@ -525,6 +549,17 @@ lo referencian se conservan intactas. Si solo quiere dejar de usarlo, cámbielo 
 - **No aparece al registrar una compra**: está inactivo o pertenece a otra empresa.
 - **La retención sale con el porcentaje equivocado**: revise las retenciones
   predeterminadas de su ficha; se aplican a cada compra nueva.
+- **La retención automática salió con un número de otra serie**: elija la serie
+  correcta en *Retenciones → Serie de la retención*. Si la serie no aparece en la
+  lista, no tiene configurado el secuencial de *Retenciones de compras*.
+- **"La serie elegida para las retenciones no está disponible"**: la serie se
+  desactivó, se eliminó o perdió su secuencial de retenciones. Elija otra o deje
+  *Primera serie con retenciones*.
+- **"No se generó retención: No hay ninguna serie con el secuencial de
+  Retenciones de compras configurado"** (historial de la descarga del SRI): la
+  empresa no tiene ninguna serie que emita retenciones; configure ese secuencial.
+- **Quiero que un proveedor ya no tenga retención automática**: quite los dos
+  conceptos con la **X** y guarde.
 - **No se puede pagar por transferencia**: le faltan banco, número o tipo de
   cuenta.
 - **La factura vence en la fecha equivocada**: revise el campo *Plazo*.
@@ -559,6 +594,7 @@ lo referencian se conservan intactas. Si solo quiere dejar de usarlo, cámbielo 
 
 ## Historial de cambios
 
+- **2.20** (02-12-2026) — Pestaña **Retenciones**: botón **X** para quitar el concepto de renta o de IVA (también con Retroceso/Supr sobre el concepto elegido), y nuevo campo **Serie de la retención** para elegir de qué serie sale la retención automática. Corregido: la retención automática tomaba la primera serie del primer establecimiento aunque no emitiera retenciones (p. ej. una serie solo de reembolsos), y el consecutivo salía de esa serie; ahora usa la serie elegida o la primera con el secuencial de *Retenciones de compras*. Corregido: un proveedor nuevo podía quedar con los conceptos de retención del último proveedor abierto.
 - **2.19** (24-11-2026) — Pestaña **Estado de cuenta**: nuevo botón **Mostrar** junto a Limpiar; los datos ya no se cargan al abrir la pestaña ni al cambiar una fecha, sino al pulsarlo. Con *Historial de pagos* activo, el resumen del pie muestra solo el total de pagos. Enlaces **Este mes / Mes pasado / Este año / Año pasado** debajo de las fechas para llenar el período. El **Excel** respeta *Historial de pagos*. Nueva fila fija de **totales y saldo final** al pie de la tabla. Un egreso que paga varias facturas sale ahora en una fila por factura (antes una sola), para que la columna **Saldo** coincida fila por fila con el PDF. La tabla ya no se corta de 20 en 20: muestra todo el período (hasta 500 movimientos por página), para que la última fila sea el saldo final. Nuevo botón **PDF** junto a Excel. *Todos los movimientos / Historial de pagos* pasa a ser el selector **Movimientos**, junto a las fechas.
 - **2.18** — El **Estado** de la ficha pasa a ser un interruptor (*Activo*), igual que en Productos y Clientes; la estrella de favorito sigue funcionando. Al guardar aparece el aviso *Guardando / Actualizando proveedor...* mientras el servidor responde.
 - **2.17** — *Transacciones*: nueva columna **Det. Adicional** (el texto propio de cada ítem), nueva vista **Por documento** y, con un clic en un documento, una ventana con sus líneas, su **información adicional** y su PDF. El buscador también busca en el detalle adicional (filtro `adicional:`).

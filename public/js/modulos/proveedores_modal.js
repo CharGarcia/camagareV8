@@ -168,6 +168,7 @@
         }
 
         // Retenciones removidas de poblarCatalogosProv ya que ahora usan búsqueda Ajax
+        poblarSeriesRetencionProv();
 
         const selProv = document.getElementById('prov_provincia');
         if (selProv) {
@@ -295,6 +296,49 @@
         resultsDiv.classList.add('d-none');
     }
 
+    /**
+     * Quita el concepto de retención (renta o IVA) del proveedor: limpia el texto,
+     * el id oculto y cierra la lista. Al guardar, el proveedor queda sin ese concepto
+     * y la retención automática ya no lo incluye.
+     */
+    window.quitarRetencionSRI = function (tipo) {
+        const inputBusqueda = document.getElementById(tipo === 'RENTA' ? 'busqueda_retencion_renta' : 'busqueda_retencion_iva');
+        const hiddenId = document.getElementById(tipo === 'RENTA' ? 'prov_id_retencion_renta' : 'prov_id_retencion_iva');
+        const resultsDiv = document.getElementById(tipo === 'RENTA' ? 'results_retencion_renta' : 'results_retencion_iva');
+        if (inputBusqueda) inputBusqueda.value = '';
+        if (hiddenId) hiddenId.value = '';
+        if (resultsDiv) resultsDiv.classList.add('d-none');
+        if (inputBusqueda) inputBusqueda.focus();
+    };
+
+    // Con un concepto ya elegido, Backspace/Supr limpia toda la selección de una vez
+    // (regla de buscadores tipo "chip", CLAUDE.md §9 Controles).
+    window.teclaRetencionSRI = function (e, tipo) {
+        if (e.key !== 'Backspace' && e.key !== 'Delete') return;
+        const hiddenId = document.getElementById(tipo === 'RENTA' ? 'prov_id_retencion_renta' : 'prov_id_retencion_iva');
+        if (!hiddenId || !hiddenId.value) return;
+        e.preventDefault();
+        window.quitarRetencionSRI(tipo);
+    };
+
+    /** Selector "Serie de la retención": series con secuencial de Retenciones de compras. */
+    function poblarSeriesRetencionProv() {
+        const sel = document.getElementById('prov_id_punto_emision_retencion');
+        if (!sel || !datosCatalogosProv) return;
+        const div = document.getElementById('prov_div_serie_retencion');
+        // Sin el SQL aplicado la serie no se puede guardar: no se muestra el campo.
+        if (div) div.classList.toggle('d-none', !datosCatalogosProv.soporta_serie_retencion);
+        const previo = sel.value;
+        sel.innerHTML = '<option value="">— Primera serie con retenciones —</option>';
+        (datosCatalogosProv.series_retencion || []).forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = s.serie;
+            sel.appendChild(opt);
+        });
+        if (previo) sel.value = previo;
+    }
+
 
 
     /**
@@ -362,6 +406,12 @@
         if (brenta) brenta.value = '';
         const biva = document.getElementById('busqueda_retencion_iva');
         if (biva) biva.value = '';
+        // form.reset() no toca los ocultos: sin esto un alta heredaría los conceptos
+        // del último proveedor abierto.
+        const hRenta = document.getElementById('prov_id_retencion_renta');
+        if (hRenta) hRenta.value = '';
+        const hIva = document.getElementById('prov_id_retencion_iva');
+        if (hIva) hIva.value = '';
         tituloModalProv('');
 
         const btnDlt = document.getElementById('prov_btnEliminar');
@@ -476,6 +526,7 @@
         setVal('busqueda_retencion_renta', data.nombre_retencion_renta);
         setVal('prov_id_retencion_iva', data.id_retencion_iva);
         setVal('busqueda_retencion_iva', data.nombre_retencion_iva);
+        setVal('prov_id_punto_emision_retencion', data.id_punto_emision_retencion);
         setVal('prov_id_sustento_tributario', data.id_sustento_tributario);
 
         setVal('prov_forma_pago', data.id_forma_pago_predeterminada);

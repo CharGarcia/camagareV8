@@ -6,7 +6,7 @@ ruta_modulo: modulos/descargas-sri
 tipo: modulo
 visibilidad: todos
 etiquetas: descargas sri, claves a no registrar, documentos para no descargar, lista negra, ignorar documento, no volver a descargar, documento anulado, factura anulada en el sri, emitida por error, otro establecimiento, alcance, comprobantes recibidos, xml, facturas de proveedores, importar compras, portal sri, empresas del sistema, documentos entre empresas, compra automática, factura entre empresas, adicional del item, detalle adicional, pdf, ride, leer pdf, cargar pdf, registrar desde pdf, comprobante sin xml, inteligencia artificial, clave de acceso, archivo txt, documento de más de un mes, sri no responde, no carga el documento, ingreso manual, registrar a mano, digitar comprobante, comprobante emitido sin xml, factura emitida en otro sistema, sin ia
-version: 1.20
+version: 1.21
 orden: 50
 estado: activo
 ---
@@ -302,6 +302,11 @@ se escribe una nueva; no hay forma de recuperarla desde el sistema.
 
 - **No descarga nada**: revise las credenciales del SRI de la empresa y el rango
   de fechas.
+- **La retención automática salió con el número de otra serie**: la retención
+  automática sale de la serie elegida en la ficha del proveedor (*Retenciones →
+  Serie de la retención*) o, si no eligió ninguna, de la primera serie de la
+  empresa con el secuencial de *Retenciones de compras*. Ver *Proveedores →
+  Serie de la retención automática*.
 - **Por Clave de Acceso o Por Archivo TXT: "El SRI no da respuesta a documentos
   con fecha mayor a un mes atrás"**: el SRI solo entrega por clave de acceso los
   comprobantes de hasta un mes atrás (la fecha sale de los 8 primeros dígitos de
@@ -450,6 +455,7 @@ se escribe una nueva; no hay forma de recuperarla desde el sistema.
 
 ## Historial de cambios
 
+- **1.21** (02-12-2026) — La **retención automática** usa la serie elegida en la ficha del proveedor o, si no hay, la primera serie con el secuencial de *Retenciones de compras*. Antes tomaba la primera serie del primer establecimiento aunque no emitiera retenciones, y el consecutivo salía mal.
 - **1.20** — **Carga Masiva XML sin límite de archivos**: antes todos los XML
   viajaban en un solo envío y el servidor descartaba sin aviso los que pasaban
   de su tope (20). Ahora se envían por lotes de 10 con una barra de avance, y si

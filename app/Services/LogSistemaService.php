@@ -456,7 +456,9 @@ class LogSistemaService
             'id_retencion_renta'     => ['table' => 'retenciones_sri', 'field' => "codigo_ret || ' - ' || concepto_ret"],
             'id_retencion_iva'       => ['table' => 'retenciones_sri', 'field' => "codigo_ret || ' - ' || concepto_ret"],
             'id_sustento_tributario' => ['table' => 'sustento_tributario', 'field' => "codigo || ' - ' || nombre"],
-            'id_banco_ecuador'       => ['table' => 'bancos_ecuador', 'field' => 'nombre_banco'],
+            // Serie de la retención automática del proveedor: "001-002".
+            'id_punto_emision_retencion' => ['table' => 'empresa_punto_emision', 'field' => "(SELECT e.codigo FROM empresa_establecimiento e WHERE e.id = empresa_punto_emision.id_establecimiento) || '-' || codigo_punto"],
+            'id_banco_ecuador'      => ['table' => 'bancos_ecuador', 'field' => 'nombre_banco'],
             'id_cuenta_costo_gasto'  => ['table' => 'plan_cuentas', 'field' => "codigo || ' - ' || nombre"],
             'id_usuario_sistema'     => ['table' => 'usuarios', 'field' => 'nombre'],
             'id_usuario_vinculado'   => ['table' => 'usuarios', 'field' => 'nombre'],

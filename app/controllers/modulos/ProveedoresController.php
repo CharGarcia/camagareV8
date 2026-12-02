@@ -259,6 +259,14 @@ class ProveedoresController extends BaseModuloController
             $stConceptos->execute([$idEmpresa]);
             $data['conceptos_egreso'] = $stConceptos->fetchAll(\PDO::FETCH_ASSOC);
 
+            // 9. Series para la retención automática (pestaña Retenciones): solo las que
+            //    tienen secuencial de "Retenciones de compras". Vacío hasta aplicar su SQL.
+            $repoProv = new ProveedorRepository();
+            $data['series_retencion'] = $repoProv->soportaSerieRetencion()
+                ? $repoProv->getSeriesRetencionCompras($idEmpresa)
+                : [];
+            $data['soporta_serie_retencion'] = $repoProv->soportaSerieRetencion();
+
             echo json_encode(['ok' => true, 'data' => $data]);
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
@@ -1254,6 +1262,7 @@ class ProveedoresController extends BaseModuloController
             'monto_maximo_auto_pago'       => empty($_POST['monto_maximo_auto_pago']) ? null : (float)$_POST['monto_maximo_auto_pago'],
             'id_retencion_renta'           => empty($_POST['id_retencion_renta']) ? null : (int)$_POST['id_retencion_renta'],
             'id_retencion_iva'             => empty($_POST['id_retencion_iva']) ? null : (int)$_POST['id_retencion_iva'],
+            'id_punto_emision_retencion'   => empty($_POST['id_punto_emision_retencion']) ? null : (int)$_POST['id_punto_emision_retencion'],
             'id_sustento_tributario'       => empty($_POST['id_sustento_tributario']) ? null : (int)$_POST['id_sustento_tributario'],
             'id_egreso_concepto_predeterminado' => empty($_POST['id_egreso_concepto_predeterminado']) ? null : (int)$_POST['id_egreso_concepto_predeterminado'],
             'latitud'  => isset($_POST['latitud'])  && $_POST['latitud']  !== '' ? (float)$_POST['latitud']  : null,

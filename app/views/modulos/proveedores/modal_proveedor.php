@@ -423,21 +423,30 @@ if (!defined('LEAFLET_LOADED')) {
                                     <label class="form-label small fw-bold text-muted">Retención en la Fuente (Renta)</label>
                                     <div class="input-group input-group-sm mb-1 position-relative">
                                         <span class="input-group-text bg-light border-secondary-subtle"><i class="bi bi-search"></i></span>
-                                        <input type="text" id="busqueda_retencion_renta" class="form-control shadow-none border-secondary-subtle" placeholder="Buscar retención renta..." oninput="buscarRetencionSRI(this, 'RENTA')">
+                                        <input type="text" id="busqueda_retencion_renta" class="form-control shadow-none border-secondary-subtle" placeholder="Buscar retención renta..." autocomplete="off" oninput="buscarRetencionSRI(this, 'RENTA')" onkeydown="teclaRetencionSRI(event, 'RENTA')">
+                                        <button type="button" class="btn btn-outline-danger" id="btn_quitar_retencion_renta" title="Quitar concepto de renta" onclick="quitarRetencionSRI('RENTA')"><i class="bi bi-x-lg"></i></button>
                                         <input type="hidden" name="id_retencion_renta" id="prov_id_retencion_renta">
                                         <div id="results_retencion_renta" class="ac-results d-none position-absolute w-100 bg-white border shadow-lg rounded-bottom" style="top: 100%; left: 0; z-index: 2000; max-height: 200px; overflow-y: auto;"></div>
                                     </div>
-                                    <div class="form-text extra-small">Configuración de renta predeterminada.</div>
+                                    <div class="form-text extra-small">Configuración de renta predeterminada. Use la <i class="bi bi-x-lg"></i> para quitarla.</div>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label small fw-bold text-muted">Retención de IVA</label>
                                     <div class="input-group input-group-sm mb-1 position-relative">
                                         <span class="input-group-text bg-light border-secondary-subtle"><i class="bi bi-search"></i></span>
-                                        <input type="text" id="busqueda_retencion_iva" class="form-control shadow-none border-secondary-subtle" placeholder="Buscar retención IVA..." oninput="buscarRetencionSRI(this, 'IVA')">
+                                        <input type="text" id="busqueda_retencion_iva" class="form-control shadow-none border-secondary-subtle" placeholder="Buscar retención IVA..." autocomplete="off" oninput="buscarRetencionSRI(this, 'IVA')" onkeydown="teclaRetencionSRI(event, 'IVA')">
+                                        <button type="button" class="btn btn-outline-danger" id="btn_quitar_retencion_iva" title="Quitar concepto de IVA" onclick="quitarRetencionSRI('IVA')"><i class="bi bi-x-lg"></i></button>
                                         <input type="hidden" name="id_retencion_iva" id="prov_id_retencion_iva">
                                         <div id="results_retencion_iva" class="ac-results d-none position-absolute w-100 bg-white border shadow-lg rounded-bottom" style="top: 100%; left: 0; z-index: 2000; max-height: 200px; overflow-y: auto;"></div>
                                     </div>
-                                    <div class="form-text extra-small">Configuración de IVA predeterminada.</div>
+                                    <div class="form-text extra-small">Configuración de IVA predeterminada. Use la <i class="bi bi-x-lg"></i> para quitarla.</div>
+                                </div>
+                                <div class="col-md-6" id="prov_div_serie_retencion">
+                                    <label class="form-label small fw-bold text-muted" for="prov_id_punto_emision_retencion">Serie de la retención</label>
+                                    <select name="id_punto_emision_retencion" id="prov_id_punto_emision_retencion" class="form-select form-select-sm border-secondary-subtle">
+                                        <option value="">— Primera serie con retenciones —</option>
+                                    </select>
+                                    <div class="form-text extra-small">Serie (establecimiento-punto) de la que sale la retención automática; su consecutivo es el de esa serie. Solo aparecen las series con el secuencial de «Retenciones de compras» configurado.</div>
                                 </div>
                             </div>
                         </div>

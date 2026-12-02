@@ -114,6 +114,7 @@ class AuditoriaCampos
         'monto_maximo_auto_pago' => 'Monto máximo del pago automático',
         'id_retencion_renta'     => 'Retención de renta',
         'id_retencion_iva'       => 'Retención de IVA',
+        'id_punto_emision_retencion' => 'Serie de la retención',
         'id_sustento_tributario' => 'Sustento tributario',
         'id_cuenta_cobrar'       => 'Cuenta por cobrar',
         'id_cuenta_pagar'        => 'Cuenta por pagar',
