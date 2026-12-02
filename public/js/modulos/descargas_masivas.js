@@ -3,7 +3,7 @@
  * «Mostrar» cuenta cuántos documentos cumplen los filtros (contarAjax) y pinta
  * los indicadores del pie de la tarjeta de control y la tarjeta «Resumen de la
  * descarga» (debajo de la ayuda); si está dentro del límite esa tarjeta trae
- * «Descargar», que navega directo al endpoint (descargarAjax). El
+ * «Descargar», que lo pide con CMG_descargar (aviso «Generando…» mientras tarda). El
  * servidor decide si entrega un solo PDF o un ZIP según la cantidad y la entrega.
  * ========================================================================== */
 (function () {
@@ -96,7 +96,7 @@
         elResCard.style.display = '';
     }
 
-    // ── Período: Año / Mes / Fechas libres / Número ─────────────────────────
+    // ── Período: Año / Mes / Rango de fechas / Número ─────────────────────────
 
     function actualizarBloquesModo() {
         const modo = elModo.value;
@@ -288,6 +288,9 @@
     }
 
     let verificando = false;
+    // Resultado del último «Mostrar»: arma el texto del aviso de descarga.
+    let ultimaCantidad = 0;
+    let ultimaSalida = 'zip';
 
     async function verificar() {
         if (verificando) return;
@@ -313,6 +316,8 @@
             const salida = j.cantidad === 0 ? '—' : (comoPdf ? 'Un solo PDF' : 'ZIP');
             pintarStats(j.cantidad, salida, j.limite);
             pintarResumen(f, j);
+            ultimaCantidad = j.cantidad;
+            ultimaSalida = j.salida;
 
             if (j.cantidad === 0) {
                 mostrarAlerta('No se encontraron documentos con esos filtros.', 'alert-secondary');
@@ -341,27 +346,40 @@
         }
     }
 
-    function descargar() {
-        if (elResPie.style.display === 'none') return;
-        const params = new URLSearchParams(filtros());
-        // Navegación directa: el navegador maneja la descarga (Content-Disposition:
-        // attachment) sin salir de la pantalla actual.
-        const a = document.createElement('a');
-        a.href = `${URL('descargarAjax')}?${params.toString()}`;
-        a.style.display = 'none';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
+    let descargando = false;
+
+    /**
+     * Descarga con la pieza común CMG_descargar (app.js): mientras el servidor arma
+     * el PDF/ZIP —puede tardar con muchos documentos— muestra el aviso «Generando
+     * N documentos…» con un botón Cancelar, y al terminar guarda el archivo. Si el
+     * servidor responde un error, el aviso muestra el motivo.
+     */
+    async function descargar() {
+        if (descargando || elResPie.style.display === 'none') return;
+        descargando = true;
+        btnDescargar.disabled = true;
+
+        const url = `${URL('descargarAjax')}?${new URLSearchParams(filtros()).toString()}`;
+        const nombre = ultimaCantidad === 1 ? '1 documento' : `${ultimaCantidad} documentos`;
+        const archivo = ultimaSalida === 'pdf' ? 'descarga.pdf' : 'descarga.zip';
+        try {
+            await window.CMG_descargar(url, { nombre, archivo, cancelable: true });
+        } finally {
+            descargando = false;
+            btnDescargar.disabled = false;
+        }
     }
 
     function limpiar() {
         const hoy = new Date();
-        const iso = `${hoy.getFullYear()}-${dos(hoy.getMonth() + 1)}-${dos(hoy.getDate())}`;
+        // Rango de fechas por defecto: el mes actual completo (día 1 al último día).
+        const ultimoDia = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
+        const ym = `${hoy.getFullYear()}-${dos(hoy.getMonth() + 1)}`;
         elModo.value = 'mes';
         $('dm-mes').value = String(hoy.getMonth() + 1);
         $('dm-anio').value = String(hoy.getFullYear());
-        $('dm-desde').value = iso;
-        $('dm-hasta').value = iso;
+        $('dm-desde').value = `${ym}-01`;
+        $('dm-hasta').value = `${ym}-${dos(ultimoDia)}`;
         $('dm-numero-desde').value = '';
         $('dm-numero-hasta').value = '';
         elFormato.value = 'pdf';

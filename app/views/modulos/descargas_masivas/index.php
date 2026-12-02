@@ -2,7 +2,7 @@
 
 /**
  * Descargas Masivas: PDF y/o XML de varios documentos de un mismo tipo (año, mes,
- * fechas libres o rango de números; opcionalmente de un solo cliente/proveedor),
+ * rango de fechas o rango de números; opcionalmente de un solo cliente/proveedor),
  * en un solo PDF o en un ZIP.
  *
  * Diseño: tarjeta de control fija (CLAUDE.md §9) — encabezado con el título,
@@ -18,7 +18,8 @@
  * @var int    $umbralPdfUnico cantidad máxima para entregar PDF único en vez de ZIP
  */
 $base       = rtrim(BASE_URL ?? '', '/');
-$hoy        = date('Y-m-d');
+$inicioMes  = date('Y-m-01'); // Rango de fechas: por defecto el mes actual completo
+$finMes     = date('Y-m-t');
 $idModulo   = basename($rutaModulo);
 $anioActual = (int) date('Y');
 $mesActual  = (int) date('n');
@@ -66,12 +67,12 @@ $lbl        = 'form-label small fw-bold mb-1 d-block text-muted text-uppercase';
                 </div>
 
                 <!-- Filtrar por -->
-                <div style="width:125px;">
+                <div style="width:140px;">
                     <label class="<?= $lbl ?>" for="dm-modo">Filtrar por</label>
                     <select id="dm-modo" class="form-select form-select-sm shadow-none border">
                         <option value="anio">Año</option>
                         <option value="mes" selected>Mes</option>
-                        <option value="fecha">Fechas libres</option>
+                        <option value="fecha">Rango de fechas</option>
                         <option value="numero">Número</option>
                     </select>
                 </div>
@@ -96,14 +97,14 @@ $lbl        = 'form-label small fw-bold mb-1 d-block text-muted text-uppercase';
                     </select>
                 </div>
 
-                <!-- Fechas libres -->
+                <!-- Rango de fechas -->
                 <div style="width:115px;" data-dm-modo="fecha">
                     <label class="<?= $lbl ?>" for="dm-desde">Fecha desde</label>
-                    <input type="date" id="dm-desde" class="form-control form-control-sm shadow-none border" value="<?= $hoy ?>">
+                    <input type="date" id="dm-desde" class="form-control form-control-sm shadow-none border" value="<?= $inicioMes ?>">
                 </div>
                 <div style="width:115px;" data-dm-modo="fecha">
                     <label class="<?= $lbl ?>" for="dm-hasta">Fecha hasta</label>
-                    <input type="date" id="dm-hasta" class="form-control form-control-sm shadow-none border" value="<?= $hoy ?>">
+                    <input type="date" id="dm-hasta" class="form-control form-control-sm shadow-none border" value="<?= $finMes ?>">
                 </div>
 
                 <!-- Rango de número -->
@@ -204,7 +205,7 @@ $lbl        = 'form-label small fw-bold mb-1 d-block text-muted text-uppercase';
     <div class="card border-0 shadow-sm rounded-3">
         <div class="card-body py-2 px-3 small text-muted">
             <i class="bi bi-info-circle me-1"></i>
-            Elige el tipo de documento y el período (año, mes, fechas libres o rango de número) y presiona
+            Elige el tipo de documento y el período (año, mes, rango de fechas o rango de número) y presiona
             <strong>Mostrar</strong> para saber cuántos documentos hay; luego <strong>Descargar</strong>.
             Con <strong>Un solo PDF</strong>, si son hasta <strong><?= (int) $umbralPdfUnico ?></strong>
             documentos se unen en un archivo; si son más (o eliges XML), llegan en un <strong>ZIP</strong>.

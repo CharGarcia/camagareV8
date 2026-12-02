@@ -100,14 +100,10 @@ class DescargasMasivasController extends BaseModuloController
             header('Cache-Control: no-store');
             readfile($rutaArchivo);
         } catch (\InvalidArgumentException|\RuntimeException $e) {
-            http_response_code(400);
-            header('Content-Type: text/plain; charset=utf-8');
-            echo $e->getMessage();
+            $this->responderErrorDescarga(400, $e->getMessage());
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
-            http_response_code(500);
-            header('Content-Type: text/plain; charset=utf-8');
-            echo 'No se pudo generar la descarga.';
+            $this->responderErrorDescarga(500, 'No se pudo generar la descarga.');
         } finally {
             DescargaMasivaService::eliminarTemporal($rutaArchivo);
         }
@@ -171,6 +167,22 @@ class DescargasMasivasController extends BaseModuloController
         }
 
         return [$tipo, $formato, $filtro];
+    }
+
+    /**
+     * Error de la descarga: JSON {mensaje} si la pidió el JS (CMG_descargar lo muestra
+     * en su aviso), texto plano si se abrió el enlace directo.
+     */
+    private function responderErrorDescarga(int $codigo, string $mensaje): void
+    {
+        http_response_code($codigo);
+        if (strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest') {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => false, 'mensaje' => $mensaje], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        header('Content-Type: text/plain; charset=utf-8');
+        echo $mensaje;
     }
 
     private function idUsuarioFiltro(): ?int

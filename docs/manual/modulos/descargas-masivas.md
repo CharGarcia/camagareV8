@@ -6,7 +6,7 @@ ruta_modulo: modulos/descargas-masivas
 tipo: modulo
 visibilidad: todos
 etiquetas: descarga masiva, descargas masivas, zip, exportar facturas, exportar xml, exportar pdf, backup de comprobantes, descargar todas las facturas, descargar notas de crédito, descargar retenciones, descargar guías de remisión, descargar compras, descargar egresos, descargar ingresos, descargar cheques, rango de número, rango numérico, desde número hasta número, por cliente, por proveedor, facturas de un cliente, compras de un proveedor, documentos de un cliente, retenciones de un proveedor, por año, por mes, descargar el mes, descargar el año, documentos individuales, pdf separados, un pdf por documento
-version: 2.4
+version: 2.5
 orden: 0
 estado: activo
 ---
@@ -37,7 +37,8 @@ Cada descarga es un proceso de una sola vez — ver "Reglas de negocio".
    - **Año**: todo el año elegido (1 de enero al 31 de diciembre).
    - **Mes**: el mes y año elegidos, del día 1 al último día del mes. Es la
      opción que aparece seleccionada al entrar, con el mes actual.
-   - **Fechas libres**: cualquier rango desde/hasta. Sin límite de tamaño, un
+   - **Rango de fechas**: cualquier rango desde/hasta; viene puesto con el mes
+     actual completo (día 1 al último día). Sin límite de tamaño, un
      año con pocos documentos es tan válido como un solo día con muchos.
    - **Número**: descarga "desde el número X hasta el número Y" (sobre
      el secuencial del documento; en Cheques, sobre el número de cheque
@@ -61,8 +62,14 @@ Cada descarga es un proceso de una sola vez — ver "Reglas de negocio".
 6. Si la cantidad está dentro del límite, la tarjeta de resumen trae el
    botón **Descargar PDF** o **Descargar ZIP**. Si no hay documentos o se
    supera el límite, la tarjeta lo avisa y no muestra el botón: hay que
-   cambiar o acortar el período. **Limpiar** deja los filtros como al
-   entrar (mes actual, PDF, un solo PDF, sin cliente/proveedor).
+   cambiar o acortar el período.
+7. Al presionar **Descargar** aparece el aviso **«Generando N documentos…»**
+   mientras el sistema arma el archivo: con muchos documentos puede tardar
+   varios minutos, no hay que cerrar ni recargar la pantalla. Al terminar, el
+   aviso se cierra solo y el navegador guarda el PDF o ZIP. El aviso trae un
+   botón **Cancelar** para dejar de esperar. **Limpiar** deja los filtros como al
+   entrar (mes actual, rango de fechas del mes actual, PDF, un solo PDF, sin
+   cliente/proveedor).
 
 Cambiar cualquier filtro después de **Mostrar** borra el resultado y vuelve a
 esconde la tarjeta de resumen con su botón **Descargar**: hay que volver a
@@ -90,9 +97,9 @@ presionar **Mostrar**.
 |-------|-------------|---------------|
 | Tipo de documento | Sí | Uno de los 11 tipos soportados; una descarga trae un solo tipo a la vez |
 | Cliente / Proveedor | No | Limita la descarga a un solo tercero; la etiqueta cambia según el tipo de documento (ver "Filtro por cliente o proveedor") |
-| Filtrar por | Sí | Año, Mes, Fechas libres o Número (excluyentes) |
+| Filtrar por | Sí | Año, Mes, Rango de fechas o Número (excluyentes) |
 | Mes / Año | Sí, si el filtro es por Mes o Año | Período a descargar (Año: los últimos 11 años) |
-| Desde / Hasta (fecha) | Sí, si el filtro es Fechas libres | Rango de fecha de emisión del documento |
+| Desde / Hasta (fecha) | Sí, si el filtro es Rango de fechas | Rango de fecha de emisión del documento |
 | Número desde / hasta | Sí, si el filtro es por número | Rango del secuencial del documento (o del número de cheque, en Cheques) |
 | Formato | Sí | PDF, XML, o ambos (deshabilitado XML/Ambos para Egresos, Ingresos y Cheques) |
 | Entrega del PDF | Sí, si el formato es PDF | Un solo PDF (si son hasta el umbral) o Documentos individuales (siempre ZIP) |
@@ -200,6 +207,7 @@ en ninguno de ellos.
 
 ## Historial de cambios
 
+- **2.5** — En «Filtrar por», la opción «Fechas libres» pasa a llamarse **Rango de fechas** y viene puesta por defecto con el mes actual completo. Al presionar **Descargar** se muestra el aviso «Generando N documentos…» hasta que el archivo está listo (con opción de cancelar), y si algo falla se muestra el motivo.
 - **2.4** — Nuevo diseño con la **tarjeta de control** de los reportes: todos los filtros en una sola tarjeta fija arriba, el botón **Verificar cantidad** pasa a llamarse **Mostrar**, la cantidad, la forma de entrega y el máximo se ven en el pie de la tarjeta, y al presionar **Mostrar** aparece debajo la tarjeta **Resumen de la descarga** con los filtros aplicados y el botón **Descargar**. Nuevo botón **Limpiar**.
 - **2.3** — Filtro por **Año** y por **Mes** además de Fechas libres y Número. Nueva entrega **Documentos individuales**: un ZIP con un PDF por documento aunque sean pocos.
 - **2.2** — Nuevo filtro opcional por **cliente** o **proveedor** (según el tipo de documento), combinable con el rango de fechas o de número.
