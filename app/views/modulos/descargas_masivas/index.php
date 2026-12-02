@@ -1,9 +1,13 @@
 <?php
 
 /**
- * Descargas Masivas: PDF y/o XML de varios documentos de un mismo tipo (rango
- * de fechas o de números) comprimidos en un ZIP, o en un solo PDF si la
- * cantidad es pequeña.
+ * Descargas Masivas: PDF y/o XML de varios documentos de un mismo tipo (año, mes,
+ * fechas libres o rango de números; opcionalmente de un solo cliente/proveedor),
+ * en un solo PDF o en un ZIP.
+ *
+ * Diseño: tarjeta de control fija (CLAUDE.md §9) — encabezado con el título,
+ * cuerpo con los filtros y botones Limpiar / Mostrar, pie con los indicadores
+ * de la verificación y el botón Descargar.
  *
  * @var string $titulo
  * @var array  $perm           ['ver','crear','actualizar','eliminar','todo']
@@ -13,124 +17,210 @@
  * @var array  $terceroPorTipo [tipo => 'cliente'|'proveedor'] filtro opcional por tercero
  * @var int    $umbralPdfUnico cantidad máxima para entregar PDF único en vez de ZIP
  */
-$base = rtrim(BASE_URL ?? '', '/');
-$hoy  = date('Y-m-d');
+$base       = rtrim(BASE_URL ?? '', '/');
+$hoy        = date('Y-m-d');
+$idModulo   = basename($rutaModulo);
+$anioActual = (int) date('Y');
+$mesActual  = (int) date('n');
+$meses      = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
+               'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+$lbl        = 'form-label small fw-bold mb-1 d-block text-muted text-uppercase';
 ?>
 <script>document.body.classList.add('cmg-no-app-shell');</script>
 
-<div class="container-fluid py-4" id="dm-app"
+<style>
+    /* Altura idéntica y explícita para todos los controles de filtros (CLAUDE.md §9). */
+    #form-filtros-dm .form-select,
+    #form-filtros-dm .form-control,
+    #form-filtros-dm .input-group-text,
+    #form-filtros-dm .btn { height:28px; font-size:.75rem; }
+    #form-filtros-dm label.form-label { font-size:.65rem; }
+    #dm-tercero-lista .list-group-item { font-size:.75rem; }
+</style>
+
+<div class="container-fluid pt-0 pb-3 px-0 px-md-3" id="modulo-<?= htmlspecialchars($idModulo) ?>">
+<div id="dm-app"
      data-base="<?= htmlspecialchars($base) ?>"
      data-ruta="<?= htmlspecialchars($rutaModulo) ?>"
      data-tipos-sin-xml="<?= htmlspecialchars(json_encode(array_values($tiposSinXml))) ?>"
      data-tercero-por-tipo="<?= htmlspecialchars(json_encode($terceroPorTipo)) ?>">
 
-    <h5 class="mb-3 fw-bold text-dark">
-        <i class="bi bi-file-earmark-zip text-primary me-2"></i><?= htmlspecialchars($titulo) ?>
-    </h5>
+    <!-- ── Tarjeta de control fija (título + filtros + indicadores) ── -->
+    <div class="card cmg-control-card border-0 shadow-sm rounded-3 mb-3">
+        <div class="card-header bg-white border-bottom py-2 px-3">
+            <h5 class="mb-0 fw-bold"><i class="bi bi-file-earmark-zip me-2 text-primary"></i><?= htmlspecialchars($titulo) ?></h5>
+        </div>
 
-    <div class="row justify-content-center">
-        <div class="col-12 col-lg-8 col-xl-6">
-            <div class="card border-0 shadow-sm rounded-3">
-                <div class="card-body p-4">
-                    <p class="text-muted small mb-4">
-                        Descarga el PDF y/o XML de varios documentos de un mismo tipo. Si son hasta
-                        <strong><?= (int) $umbralPdfUnico ?></strong> documentos y el formato es PDF, se entrega
-                        <strong>un solo PDF</strong>; si son más (o eliges XML/Ambos), se entrega un <strong>ZIP</strong>.
-                        No hay límite de rango: se acota por la <strong>cantidad</strong> de documentos encontrados.
-                        Opcionalmente puedes limitarlo a un solo <strong>cliente</strong> o <strong>proveedor</strong>.
-                        El archivo se genera al momento y no queda guardado en el sistema.
-                    </p>
+        <div class="card-body p-3">
+            <form id="form-filtros-dm" onsubmit="event.preventDefault(); DM.verificar();"
+                  class="d-flex flex-wrap align-items-start gap-2">
 
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold text-muted mb-1">Tipo de documento</label>
-                        <select id="dm-tipo" class="form-select form-select-sm">
-                            <?php foreach ($tipos as $clave => $etiqueta): ?>
-                                <option value="<?= htmlspecialchars($clave) ?>"><?= htmlspecialchars($etiqueta) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
+                <!-- Tipo de documento -->
+                <div style="width:210px;">
+                    <label class="<?= $lbl ?>" for="dm-tipo">Documento</label>
+                    <select id="dm-tipo" class="form-select form-select-sm shadow-none border">
+                        <?php foreach ($tipos as $clave => $etiqueta): ?>
+                            <option value="<?= htmlspecialchars($clave) ?>"><?= htmlspecialchars($etiqueta) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
 
-                    <div class="mb-3 position-relative">
-                        <label class="form-label small fw-bold text-muted mb-1" for="dm-tercero-texto">
+                <!-- Filtrar por -->
+                <div style="width:125px;">
+                    <label class="<?= $lbl ?>" for="dm-modo">Filtrar por</label>
+                    <select id="dm-modo" class="form-select form-select-sm shadow-none border">
+                        <option value="anio">Año</option>
+                        <option value="mes" selected>Mes</option>
+                        <option value="fecha">Fechas libres</option>
+                        <option value="numero">Número</option>
+                    </select>
+                </div>
+
+                <!-- Mes (modo Mes) -->
+                <div style="width:120px;" data-dm-modo="mes">
+                    <label class="<?= $lbl ?>" for="dm-mes">Mes</label>
+                    <select id="dm-mes" class="form-select form-select-sm shadow-none border">
+                        <?php foreach ($meses as $i => $nombreMes): ?>
+                            <option value="<?= $i + 1 ?>" <?= ($i + 1) === $mesActual ? 'selected' : '' ?>><?= $nombreMes ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <!-- Año (modos Año y Mes) -->
+                <div style="width:85px;" data-dm-modo="anio mes">
+                    <label class="<?= $lbl ?>" for="dm-anio">Año</label>
+                    <select id="dm-anio" class="form-select form-select-sm shadow-none border">
+                        <?php for ($a = $anioActual; $a >= $anioActual - 10; $a--): ?>
+                            <option value="<?= $a ?>"><?= $a ?></option>
+                        <?php endfor; ?>
+                    </select>
+                </div>
+
+                <!-- Fechas libres -->
+                <div style="width:115px;" data-dm-modo="fecha">
+                    <label class="<?= $lbl ?>" for="dm-desde">Fecha desde</label>
+                    <input type="date" id="dm-desde" class="form-control form-control-sm shadow-none border" value="<?= $hoy ?>">
+                </div>
+                <div style="width:115px;" data-dm-modo="fecha">
+                    <label class="<?= $lbl ?>" for="dm-hasta">Fecha hasta</label>
+                    <input type="date" id="dm-hasta" class="form-control form-control-sm shadow-none border" value="<?= $hoy ?>">
+                </div>
+
+                <!-- Rango de número -->
+                <div style="width:105px;" data-dm-modo="numero">
+                    <label class="<?= $lbl ?>" for="dm-numero-desde">Número desde</label>
+                    <input type="number" min="1" id="dm-numero-desde" class="form-control form-control-sm shadow-none border" placeholder="Ej: 1">
+                </div>
+                <div style="width:105px;" data-dm-modo="numero">
+                    <label class="<?= $lbl ?>" for="dm-numero-hasta">Número hasta</label>
+                    <input type="number" min="1" id="dm-numero-hasta" class="form-control form-control-sm shadow-none border" placeholder="Ej: 100">
+                </div>
+
+                <!-- Formato -->
+                <div style="width:95px;">
+                    <label class="<?= $lbl ?>" for="dm-formato">Formato</label>
+                    <select id="dm-formato" class="form-select form-select-sm shadow-none border"
+                            title="Egresos, Ingresos y Cheques no tienen XML: solo PDF.">
+                        <option value="pdf" selected>PDF</option>
+                        <option value="xml">XML</option>
+                        <option value="ambos">PDF + XML</option>
+                    </select>
+                </div>
+
+                <!-- Entrega (solo formato PDF) -->
+                <div style="width:175px;" id="dm-bloque-entrega">
+                    <label class="<?= $lbl ?>" for="dm-entrega">Entrega del PDF</label>
+                    <select id="dm-entrega" class="form-select form-select-sm shadow-none border"
+                            title="Un solo PDF: une todos los documentos en un archivo si son hasta <?= (int) $umbralPdfUnico ?> (si son más, llegan en un ZIP). Documentos individuales: siempre un ZIP con un PDF por documento.">
+                        <option value="unico" selected>Un solo PDF</option>
+                        <option value="individual">Documentos individuales</option>
+                    </select>
+                </div>
+
+                <!-- Cliente/Proveedor + botones: un solo ítem, para que salten juntos de línea -->
+                <div class="d-flex flex-wrap align-items-start gap-2">
+                    <div class="position-relative" style="width:440px;max-width:100%;">
+                        <label class="<?= $lbl ?>" for="dm-tercero-texto">
                             <span id="dm-tercero-etiqueta">Cliente</span>
-                            <span class="fw-normal">(opcional)</span>
+                            <span class="fw-normal text-lowercase">(opcional)</span>
                         </label>
                         <div class="input-group input-group-sm">
-                            <span class="input-group-text"><i class="bi bi-person"></i></span>
-                            <input type="text" id="dm-tercero-texto" class="form-control form-control-sm"
+                            <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                            <input type="text" id="dm-tercero-texto" class="form-control border-start-0 px-1 shadow-none"
                                    autocomplete="off" placeholder="Todos — escribe nombre o identificación">
                             <button type="button" class="btn btn-outline-secondary" id="dm-tercero-limpiar"
                                     title="Quitar filtro" style="display:none;"><i class="bi bi-x-lg"></i></button>
                         </div>
                         <input type="hidden" id="dm-tercero-id" value="">
-                        <div id="dm-tercero-lista" class="list-group position-absolute w-100 shadow-sm"
-                             style="display:none; z-index:1050; max-height:260px; overflow-y:auto;"></div>
+                        <div id="dm-tercero-lista" class="list-group shadow position-absolute"
+                             style="display:none;z-index:1050;width:100%;max-height:240px;overflow-y:auto;margin-top:2px;"></div>
                     </div>
 
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold text-muted mb-1 d-block">Filtrar por</label>
-                        <div class="btn-group btn-group-sm w-100" role="group">
-                            <input type="radio" class="btn-check" name="dm-modo" id="dm-m-fecha" value="fecha" checked>
-                            <label class="btn btn-outline-secondary" for="dm-m-fecha"><i class="bi bi-calendar-range me-1"></i>Rango de fechas</label>
-
-                            <input type="radio" class="btn-check" name="dm-modo" id="dm-m-numero" value="numero">
-                            <label class="btn btn-outline-secondary" for="dm-m-numero"><i class="bi bi-123 me-1"></i>Rango de número</label>
+                    <div>
+                        <label class="form-label small fw-bold mb-1 d-block">&nbsp;</label>
+                        <div class="d-flex gap-1">
+                            <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="DM.limpiar()" title="Limpiar filtros">
+                                <i class="bi bi-eraser me-1"></i>Limpiar
+                            </button>
+                            <button type="submit" class="btn btn-success btn-sm px-2 shadow-sm" id="dm-btn-verificar" title="Mostrar cuántos documentos hay">
+                                <i class="bi bi-search me-1"></i>Mostrar
+                            </button>
                         </div>
-                    </div>
-
-                    <div class="row g-2 mb-3" id="dm-bloque-fecha">
-                        <div class="col-6">
-                            <label class="form-label small fw-bold text-muted mb-1">Desde</label>
-                            <input type="date" id="dm-desde" class="form-control form-control-sm" value="<?= $hoy ?>">
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label small fw-bold text-muted mb-1">Hasta</label>
-                            <input type="date" id="dm-hasta" class="form-control form-control-sm" value="<?= $hoy ?>">
-                        </div>
-                    </div>
-
-                    <div class="row g-2 mb-3" id="dm-bloque-numero" style="display:none;">
-                        <div class="col-6">
-                            <label class="form-label small fw-bold text-muted mb-1">Número desde</label>
-                            <input type="number" min="1" id="dm-numero-desde" class="form-control form-control-sm" placeholder="Ej: 1">
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label small fw-bold text-muted mb-1">Número hasta</label>
-                            <input type="number" min="1" id="dm-numero-hasta" class="form-control form-control-sm" placeholder="Ej: 100">
-                        </div>
-                    </div>
-
-                    <div class="mb-4">
-                        <label class="form-label small fw-bold text-muted mb-1 d-block">Formato</label>
-                        <div class="btn-group btn-group-sm w-100" role="group" id="dm-grupo-formato">
-                            <input type="radio" class="btn-check" name="dm-formato" id="dm-f-pdf" value="pdf" checked>
-                            <label class="btn btn-outline-primary" for="dm-f-pdf"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</label>
-
-                            <input type="radio" class="btn-check" name="dm-formato" id="dm-f-xml" value="xml">
-                            <label class="btn btn-outline-primary" for="dm-f-xml"><i class="bi bi-file-earmark-code me-1"></i>XML</label>
-
-                            <input type="radio" class="btn-check" name="dm-formato" id="dm-f-ambos" value="ambos">
-                            <label class="btn btn-outline-primary" for="dm-f-ambos"><i class="bi bi-files me-1"></i>Ambos</label>
-                        </div>
-                        <div class="form-text small" id="dm-sin-xml-aviso" style="display:none;">
-                            Este tipo de documento no tiene XML disponible: solo se puede descargar en PDF.
-                        </div>
-                    </div>
-
-                    <button type="button" class="btn btn-primary btn-sm w-100" id="dm-btn-verificar" onclick="DM.verificar()">
-                        <i class="bi bi-search me-1"></i> Verificar cantidad
-                    </button>
-
-                    <div id="dm-resultado" class="mt-4" style="display:none;">
-                        <div class="alert mb-3" id="dm-resultado-alert" role="alert"></div>
-                        <button type="button" class="btn btn-success btn-sm w-100" id="dm-btn-descargar" onclick="DM.descargar()">
-                            <i class="bi bi-download me-1"></i> Descargar
-                        </button>
                     </div>
                 </div>
+            </form>
+        </div>
+
+        <div class="card-footer bg-white border-top py-2 px-3">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <div class="cmg-control-card__stats">
+                    <div class="cmg-control-card__stat">
+                        <i class="bi bi-files bg-success bg-opacity-10 text-success"></i>
+                        <div>
+                            <div class="cmg-control-card__stat-value" id="dm-stat-cantidad">—</div>
+                            <div class="cmg-control-card__stat-label">Documentos</div>
+                        </div>
+                    </div>
+                    <div class="cmg-control-card__stat">
+                        <i class="bi bi-box-arrow-down bg-primary bg-opacity-10 text-primary"></i>
+                        <div>
+                            <div class="cmg-control-card__stat-value" id="dm-stat-salida">—</div>
+                            <div class="cmg-control-card__stat-label">Se entrega como</div>
+                        </div>
+                    </div>
+                    <div class="cmg-control-card__stat">
+                        <i class="bi bi-speedometer2 bg-warning bg-opacity-10 text-warning"></i>
+                        <div>
+                            <div class="cmg-control-card__stat-value" id="dm-stat-limite">—</div>
+                            <div class="cmg-control-card__stat-label">Máximo por descarga</div>
+                        </div>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm ms-auto px-3" id="dm-btn-descargar"
+                        onclick="DM.descargar()" disabled>
+                    <i class="bi bi-download me-1"></i>Descargar
+                </button>
             </div>
         </div>
     </div>
+
+    <!-- Resultado de la verificación -->
+    <div class="alert py-2 small mb-3" id="dm-resultado-alert" role="alert" style="display:none;"></div>
+
+    <!-- Ayuda -->
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-body py-2 px-3 small text-muted">
+            <i class="bi bi-info-circle me-1"></i>
+            Elige el tipo de documento y el período (año, mes, fechas libres o rango de número) y presiona
+            <strong>Mostrar</strong> para saber cuántos documentos hay; luego <strong>Descargar</strong>.
+            Con <strong>Un solo PDF</strong>, si son hasta <strong><?= (int) $umbralPdfUnico ?></strong>
+            documentos se unen en un archivo; si son más (o eliges XML), llegan en un <strong>ZIP</strong>.
+            <strong>Documentos individuales</strong> entrega siempre un ZIP con un PDF por documento.
+            Opcionalmente, limita la descarga a un solo <strong>cliente</strong> o <strong>proveedor</strong>.
+            El archivo se genera al momento y no queda guardado en el sistema.
+        </div>
+    </div>
+</div>
 </div>
 
 <script src="<?= $base ?>/js/modulos/descargas_masivas.js?v=<?= asset_ver('/js/modulos/descargas_masivas.js') ?>"></script>

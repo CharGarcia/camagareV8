@@ -27,6 +27,9 @@ class DescargaMasivaRules
 
     public const MODOS_VALIDOS = ['fecha', 'numero'];
 
+    /** Entrega del PDF: un solo PDF fusionado (si cabe en el umbral) o un ZIP con un PDF por documento. */
+    public const ENTREGAS_VALIDAS = ['unico', 'individual'];
+
     /**
      * Tipos que no son documentos SRI (no tienen XML): solo admiten formato "pdf".
      * Debe coincidir con DescargaMasivaService::TIPOS_SIN_XML.

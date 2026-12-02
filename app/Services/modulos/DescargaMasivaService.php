@@ -160,7 +160,7 @@ class DescargaMasivaService
             'cantidad'         => $cantidad,
             'limite'           => $limite,
             'dentro_limite'    => $cantidad > 0 && $cantidad <= $limite,
-            'salida'           => ($formato === 'pdf' && $cantidad > 0 && $cantidad <= $umbral) ? 'pdf' : 'zip',
+            'salida'           => ($cantidad > 0 && $this->salePdfUnico($formato, $filtro, $cantidad)) ? 'pdf' : 'zip',
             'umbral_pdf_unico' => $umbral,
         ];
     }
@@ -176,6 +176,17 @@ class DescargaMasivaService
     private function umbralPdfUnico(): int
     {
         return max(1, (int) ($this->config['umbral_pdf_unico'] ?? 20));
+    }
+
+    /**
+     * ¿Se entrega un solo PDF fusionado? Solo en formato PDF, con entrega «unico»
+     * y hasta el umbral; «individual» (un PDF por documento) siempre va en ZIP.
+     */
+    private function salePdfUnico(string $formato, array $filtro, int $cantidad): bool
+    {
+        return $formato === 'pdf'
+            && ($filtro['entrega'] ?? 'unico') !== 'individual'
+            && $cantidad <= $this->umbralPdfUnico();
     }
 
     private function listarDocumentos(int $idEmpresa, string $tipo, array $filtro, ?int $idUsuarioFiltro): array
@@ -235,7 +246,7 @@ class DescargaMasivaService
             throw new \RuntimeException("Se encontraron {$cantidad} documentos y el máximo por descarga es {$limite}. Reduce el rango.");
         }
 
-        if ($formato === 'pdf' && $cantidad <= $this->umbralPdfUnico()) {
+        if ($this->salePdfUnico($formato, $filtro, $cantidad)) {
             return $this->generarPdfUnico($idEmpresa, $idUsuario, $tipo, $rows, $filtro);
         }
         return $this->generarZip($idEmpresa, $idUsuario, $tipo, $rows, $filtro, $formato);
@@ -349,7 +360,7 @@ class DescargaMasivaService
             $tipo,
             null,
             null,
-            $detalle + ['formato' => $formato, 'cantidad' => $cantidad, 'errores' => $errores]
+            $detalle + ['formato' => $formato, 'entrega' => $filtro['entrega'] ?? 'unico', 'cantidad' => $cantidad, 'errores' => $errores]
         );
     }
 

@@ -5,8 +5,8 @@ categoria: Documentos
 ruta_modulo: modulos/descargas-masivas
 tipo: modulo
 visibilidad: todos
-etiquetas: descarga masiva, descargas masivas, zip, exportar facturas, exportar xml, exportar pdf, backup de comprobantes, descargar todas las facturas, descargar notas de crédito, descargar retenciones, descargar guías de remisión, descargar compras, descargar egresos, descargar ingresos, descargar cheques, rango de número, rango numérico, desde número hasta número, por cliente, por proveedor, facturas de un cliente, compras de un proveedor, documentos de un cliente, retenciones de un proveedor
-version: 2.2
+etiquetas: descarga masiva, descargas masivas, zip, exportar facturas, exportar xml, exportar pdf, backup de comprobantes, descargar todas las facturas, descargar notas de crédito, descargar retenciones, descargar guías de remisión, descargar compras, descargar egresos, descargar ingresos, descargar cheques, rango de número, rango numérico, desde número hasta número, por cliente, por proveedor, facturas de un cliente, compras de un proveedor, documentos de un cliente, retenciones de un proveedor, por año, por mes, descargar el mes, descargar el año, documentos individuales, pdf separados, un pdf por documento
+version: 2.4
 orden: 0
 estado: activo
 ---
@@ -33,33 +33,46 @@ Cada descarga es un proceso de una sola vez — ver "Reglas de negocio".
 ## Cómo se usa
 
 1. Elegir el **tipo de documento**.
-2. Elegir cómo filtrar: **Rango de fechas** o **Rango de número** (son
-   excluyentes, no se combinan).
-   - Rango de fechas: sin límite de tamaño, un año con pocos documentos es
-     tan válido como un solo día con muchos.
-   - Rango de número: descarga "desde el número X hasta el número Y" (sobre
+2. Elegir cómo filtrar (son excluyentes, no se combinan):
+   - **Año**: todo el año elegido (1 de enero al 31 de diciembre).
+   - **Mes**: el mes y año elegidos, del día 1 al último día del mes. Es la
+     opción que aparece seleccionada al entrar, con el mes actual.
+   - **Fechas libres**: cualquier rango desde/hasta. Sin límite de tamaño, un
+     año con pocos documentos es tan válido como un solo día con muchos.
+   - **Número**: descarga "desde el número X hasta el número Y" (sobre
      el secuencial del documento; en Cheques, sobre el número de cheque
      físico).
 3. Elegir el **formato**: PDF, XML o ambos. Egresos, Ingresos y Cheques no son
    documentos electrónicos del SRI, así que **no tienen XML**: para esos tipos
    el formulario solo deja elegir PDF.
-4. Presionar **Verificar cantidad**. El sistema cuenta cuántos documentos
-   cumplen el filtro sin generar nada todavía, y adelanta si la descarga va a
-   salir como **un solo PDF** o como **ZIP**.
-5. Opcional: en **Cliente** / **Proveedor**, escribir parte del nombre o de la
+   Con formato PDF, elegir además la **entrega**: **Un solo PDF** (todos los
+   documentos unidos en un archivo) o **Documentos individuales** (un ZIP con
+   un PDF por documento).
+4. Opcional: en **Cliente** / **Proveedor**, escribir parte del nombre o de la
    identificación y elegirlo de la lista para traer solo sus documentos. Se
-   combina con el rango de fechas o de número. Dejarlo vacío trae los de todos.
-6. Si la cantidad está dentro del límite, aparece el botón de descarga con la
-   etiqueta correspondiente ("Descargar PDF" o "Descargar ZIP"). Si supera el
-   límite, hay que acortar el rango.
+   combina con el período elegido. Dejarlo vacío trae los de todos.
+5. Presionar **Mostrar**. El sistema cuenta cuántos documentos cumplen el
+   filtro sin generar nada todavía, y lo muestra en el pie de la tarjeta:
+   **Documentos** (cantidad encontrada), **Se entrega como** (un solo PDF o
+   ZIP) y **Máximo por descarga**.
+6. Si la cantidad está dentro del límite, se habilita el botón **Descargar
+   PDF** o **Descargar ZIP** (a la derecha del pie de la tarjeta). Si supera
+   el límite, hay que acortar el período. **Limpiar** deja los filtros como al
+   entrar (mes actual, PDF, un solo PDF, sin cliente/proveedor).
+
+Cambiar cualquier filtro después de **Mostrar** borra el resultado y vuelve a
+deshabilitar **Descargar**: hay que volver a presionar **Mostrar**.
 
 ## Un solo PDF o un ZIP, según la cantidad
 
-- Si el formato es **PDF** y la cantidad de documentos es **menor o igual al
-  umbral** (`config/app.php` → `descargas_masivas.umbral_pdf_unico`, 20 por
+- Si el formato es **PDF**, la entrega es **Un solo PDF** y la cantidad de
+  documentos es **menor o igual al umbral** (`config/app.php` → `descargas_masivas.umbral_pdf_unico`, 20 por
   defecto), se entrega **un solo archivo PDF** con todos los documentos
   fusionados en orden (uno detrás de otro, respetando sus páginas originales).
   No hay que descomprimir nada.
+- Con entrega **Documentos individuales** se entrega **siempre un ZIP** con un
+  PDF por documento, aunque sean pocos (por ejemplo, para enviar cada factura
+  por separado). Cada archivo se llama con el número del documento.
 - En cualquier otro caso —más documentos que el umbral, o formato XML/Ambos—
   se entrega un **ZIP**, como siempre.
 - La fusión de PDF usa la librería `setasign/fpdi` (ya declarada en
@@ -72,10 +85,12 @@ Cada descarga es un proceso de una sola vez — ver "Reglas de negocio".
 |-------|-------------|---------------|
 | Tipo de documento | Sí | Uno de los 11 tipos soportados; una descarga trae un solo tipo a la vez |
 | Cliente / Proveedor | No | Limita la descarga a un solo tercero; la etiqueta cambia según el tipo de documento (ver "Filtro por cliente o proveedor") |
-| Filtrar por | Sí | "Rango de fechas" o "Rango de número" (excluyentes) |
-| Desde / Hasta (fecha) | Sí, si el filtro es por fecha | Rango de fecha de emisión del documento |
+| Filtrar por | Sí | Año, Mes, Fechas libres o Número (excluyentes) |
+| Mes / Año | Sí, si el filtro es por Mes o Año | Período a descargar (Año: los últimos 11 años) |
+| Desde / Hasta (fecha) | Sí, si el filtro es Fechas libres | Rango de fecha de emisión del documento |
 | Número desde / hasta | Sí, si el filtro es por número | Rango del secuencial del documento (o del número de cheque, en Cheques) |
 | Formato | Sí | PDF, XML, o ambos (deshabilitado XML/Ambos para Egresos, Ingresos y Cheques) |
+| Entrega del PDF | Sí, si el formato es PDF | Un solo PDF (si son hasta el umbral) o Documentos individuales (siempre ZIP) |
 
 ## Filtro por cliente o proveedor
 
@@ -91,7 +106,7 @@ El campo es opcional y se adapta al tipo de documento elegido:
   ejemplo) el cliente/proveedor elegido se quita.
 - Con un cliente/proveedor elegido, **Retroceso** o **Supr** lo quitan de una
   vez (o el botón ✕).
-- Si se escribe un texto pero no se elige nada de la lista, al verificar el
+- Si se escribe un texto pero no se elige nada de la lista, al presionar **Mostrar** el
   sistema avisa: hay que elegir uno o borrar el texto.
 - El nombre del archivo descargado lleva al final la identificación del
   cliente/proveedor.
@@ -158,7 +173,7 @@ en ninguno de ellos.
 ## Errores frecuentes
 
 - **"Se encontraron X documentos y el máximo por descarga es Y"**: acortar el
-  rango (de fecha o de número) y volver a verificar.
+  período (año, mes, fechas o números) y volver a presionar **Mostrar**.
 - **"No se encontraron documentos con esos filtros"**: revisar que el tipo,
   el rango y el cliente/proveedor sean correctos, y que existan documentos **autorizados/registrados**
   (no borradores) en ese rango.
@@ -180,6 +195,8 @@ en ninguno de ellos.
 
 ## Historial de cambios
 
+- **2.4** — Nuevo diseño con la **tarjeta de control** de los reportes: todos los filtros en una sola tarjeta fija arriba, el botón **Verificar cantidad** pasa a llamarse **Mostrar**, y la cantidad, la forma de entrega y el máximo se ven en el pie de la tarjeta junto al botón **Descargar**. Nuevo botón **Limpiar**.
+- **2.3** — Filtro por **Año** y por **Mes** además de Fechas libres y Número. Nueva entrega **Documentos individuales**: un ZIP con un PDF por documento aunque sean pocos.
 - **2.2** — Nuevo filtro opcional por **cliente** o **proveedor** (según el tipo de documento), combinable con el rango de fechas o de número.
 - **2.1** — Los PDF de facturas, notas de crédito y débito, guías, retenciones, liquidaciones, ingresos y egresos del paquete usan la configuración del **establecimiento de la serie** de cada documento (decimales, dirección, leyendas), no la del primer establecimiento de la empresa. El logo propio del punto de emisión sigue mandando.
 - **2.0** — Se agregan Egresos, Ingresos y Cheques (11 tipos en total). Nuevo

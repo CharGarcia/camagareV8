@@ -1,8 +1,9 @@
 /* ============================================================================
  * Descargas Masivas
- * Verifica cuántos documentos hay en el rango (contarAjax) y, si está dentro
- * del límite, descarga navegando directo al endpoint (descargarAjax). El
- * servidor decide si entrega un solo PDF o un ZIP según la cantidad.
+ * «Mostrar» cuenta cuántos documentos cumplen los filtros (contarAjax) y pinta
+ * los indicadores del pie de la tarjeta de control; si está dentro del límite
+ * se habilita «Descargar», que navega directo al endpoint (descargarAjax). El
+ * servidor decide si entrega un solo PDF o un ZIP según la cantidad y la entrega.
  * ========================================================================== */
 (function () {
     'use strict';
@@ -12,53 +13,93 @@
     const RUTA = app.dataset.ruta || 'modulos/descargas-masivas';
     const URL  = (accion) => `${BASE}/${RUTA}/${accion}`;
 
-    let TIPOS_SIN_XML = [];
-    try { TIPOS_SIN_XML = JSON.parse(app.dataset.tiposSinXml || '[]'); } catch (e) { TIPOS_SIN_XML = []; }
+    const leerJson = (txt, defecto) => { try { return JSON.parse(txt || ''); } catch (e) { return defecto; } };
+    const TIPOS_SIN_XML    = leerJson(app.dataset.tiposSinXml, []);
+    const TERCERO_POR_TIPO = leerJson(app.dataset.terceroPorTipo, {});
 
-    const elTipo = document.getElementById('dm-tipo');
-    const elBloqueFecha = document.getElementById('dm-bloque-fecha');
-    const elBloqueNumero = document.getElementById('dm-bloque-numero');
-    const elFxml = document.getElementById('dm-f-xml');
-    const elFambos = document.getElementById('dm-f-ambos');
-    const elFpdf = document.getElementById('dm-f-pdf');
-    const elAvisoSinXml = document.getElementById('dm-sin-xml-aviso');
+    const $ = (id) => document.getElementById(id);
+    const elTipo      = $('dm-tipo');
+    const elModo      = $('dm-modo');
+    const elFormato   = $('dm-formato');
+    const elEntrega   = $('dm-entrega');
+    const elBloqueEntrega = $('dm-bloque-entrega');
+    const elAlerta    = $('dm-resultado-alert');
+    const btnVerificar = $('dm-btn-verificar');
+    const btnDescargar = $('dm-btn-descargar');
 
-    function modoActual() {
-        return (document.querySelector('input[name="dm-modo"]:checked') || {}).value || 'fecha';
+    const dos = (n) => String(n).padStart(2, '0');
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    // ── Indicadores y resultado ─────────────────────────────────────────────
+
+    function pintarStats(cantidad, salida, limite) {
+        $('dm-stat-cantidad').textContent = cantidad;
+        $('dm-stat-salida').textContent = salida;
+        $('dm-stat-limite').textContent = limite;
     }
+
+    function ocultarResultado() {
+        elAlerta.style.display = 'none';
+        btnDescargar.disabled = true;
+        pintarStats('—', '—', '—');
+    }
+
+    function mostrarAlerta(html, clase) {
+        elAlerta.className = 'alert py-2 small mb-3 ' + clase;
+        elAlerta.innerHTML = html;
+        elAlerta.style.display = '';
+    }
+
+    // ── Período: Año / Mes / Fechas libres / Número ─────────────────────────
 
     function actualizarBloquesModo() {
-        const numero = modoActual() === 'numero';
-        elBloqueFecha.style.display = numero ? 'none' : '';
-        elBloqueNumero.style.display = numero ? '' : 'none';
-        document.getElementById('dm-resultado').style.display = 'none';
+        const modo = elModo.value;
+        document.querySelectorAll('[data-dm-modo]').forEach((el) => {
+            el.style.display = el.dataset.dmModo.split(' ').includes(modo) ? '' : 'none';
+        });
+        ocultarResultado();
     }
+
+    /** Año y Mes son atajos de fechas: se convierten a un rango desde/hasta. */
+    function rangoPeriodo(modo) {
+        const anio = parseInt($('dm-anio').value, 10);
+        if (modo === 'anio') {
+            return { desde: `${anio}-01-01`, hasta: `${anio}-12-31` };
+        }
+        const mes = parseInt($('dm-mes').value, 10);
+        const ultimo = new Date(anio, mes, 0).getDate();
+        return { desde: `${anio}-${dos(mes)}-01`, hasta: `${anio}-${dos(mes)}-${dos(ultimo)}` };
+    }
+
+    // ── Formato y entrega ───────────────────────────────────────────────────
 
     function actualizarFormatoDisponible() {
         const sinXml = TIPOS_SIN_XML.includes(elTipo.value);
-        elFxml.disabled = sinXml;
-        elFambos.disabled = sinXml;
-        if (sinXml && (elFxml.checked || elFambos.checked)) {
-            elFpdf.checked = true;
+        elFormato.querySelectorAll('option').forEach((o) => {
+            o.disabled = sinXml && o.value !== 'pdf';
+        });
+        if (sinXml) {
+            elFormato.value = 'pdf';
         }
-        elAvisoSinXml.style.display = sinXml ? '' : 'none';
-        document.getElementById('dm-resultado').style.display = 'none';
+        actualizarEntrega();
+    }
+
+    /** «Entrega del PDF» solo aplica al formato PDF (XML/Ambos siempre van en ZIP). */
+    function actualizarEntrega() {
+        elBloqueEntrega.style.display = elFormato.value === 'pdf' ? '' : 'none';
+        ocultarResultado();
     }
 
     // ── Filtro opcional Cliente / Proveedor ─────────────────────────────────
     // Selección tipo "chip": con un tercero elegido, Backspace/Supr limpia todo.
-    let TERCERO_POR_TIPO = {};
-    try { TERCERO_POR_TIPO = JSON.parse(app.dataset.terceroPorTipo || '{}'); } catch (e) { TERCERO_POR_TIPO = {}; }
 
-    const elTerTexto = document.getElementById('dm-tercero-texto');
-    const elTerId = document.getElementById('dm-tercero-id');
-    const elTerLista = document.getElementById('dm-tercero-lista');
-    const elTerLimpiar = document.getElementById('dm-tercero-limpiar');
-    const elTerEtiqueta = document.getElementById('dm-tercero-etiqueta');
+    const elTerTexto = $('dm-tercero-texto');
+    const elTerId = $('dm-tercero-id');
+    const elTerLista = $('dm-tercero-lista');
+    const elTerLimpiar = $('dm-tercero-limpiar');
+    const elTerEtiqueta = $('dm-tercero-etiqueta');
     let terTimer = null;
     let terPeticion = 0;
-
-    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     function cerrarListaTercero() {
         elTerLista.style.display = 'none';
@@ -70,7 +111,7 @@
         elTerTexto.value = '';
         elTerLimpiar.style.display = 'none';
         cerrarListaTercero();
-        document.getElementById('dm-resultado').style.display = 'none';
+        ocultarResultado();
     }
 
     function seleccionarTercero(t) {
@@ -78,12 +119,11 @@
         elTerTexto.value = (t.identificacion ? t.identificacion + ' - ' : '') + t.nombre;
         elTerLimpiar.style.display = '';
         cerrarListaTercero();
-        document.getElementById('dm-resultado').style.display = 'none';
+        ocultarResultado();
     }
 
     function actualizarTipoTercero() {
-        const esProveedor = TERCERO_POR_TIPO[elTipo.value] === 'proveedor';
-        const nuevo = esProveedor ? 'Proveedor' : 'Cliente';
+        const nuevo = TERCERO_POR_TIPO[elTipo.value] === 'proveedor' ? 'Proveedor' : 'Cliente';
         // Cambiar entre cliente y proveedor invalida la selección anterior.
         if (elTerEtiqueta.textContent !== nuevo) {
             limpiarTercero();
@@ -103,7 +143,7 @@
                 elTerLista.innerHTML = '<div class="list-group-item small text-muted">Sin resultados</div>';
             } else {
                 elTerLista.innerHTML = lista.map((t, i) =>
-                    `<button type="button" class="list-group-item list-group-item-action small py-1" data-i="${i}">` +
+                    `<button type="button" class="list-group-item list-group-item-action py-1" data-i="${i}">` +
                     `<span class="fw-semibold">${esc(t.nombre)}</span>` +
                     (t.identificacion ? ` <span class="text-muted">${esc(t.identificacion)}</span>` : '') +
                     '</button>'
@@ -127,10 +167,14 @@
             limpiarTercero();
         } else if (ev.key === 'Escape') {
             cerrarListaTercero();
+        } else if (ev.key === 'Enter' && elTerLista.style.display !== 'none') {
+            // Enter con la lista abierta no envía el formulario.
+            ev.preventDefault();
         }
     });
     elTerTexto.addEventListener('input', () => {
         if (elTerId.value) return;
+        ocultarResultado();
         clearTimeout(terTimer);
         const q = elTerTexto.value.trim();
         if (q.length < 2) { cerrarListaTercero(); return; }
@@ -139,25 +183,38 @@
     elTerTexto.addEventListener('blur', () => setTimeout(cerrarListaTercero, 150));
     elTerLimpiar.addEventListener('click', () => { limpiarTercero(); elTerTexto.focus(); });
 
-    document.querySelectorAll('input[name="dm-modo"]').forEach((r) => r.addEventListener('change', actualizarBloquesModo));
-    elTipo.addEventListener('change', actualizarFormatoDisponible);
-    elTipo.addEventListener('change', actualizarTipoTercero);
+    // ── Eventos e inicio ────────────────────────────────────────────────────
+
+    elModo.addEventListener('change', actualizarBloquesModo);
+    elTipo.addEventListener('change', () => { actualizarFormatoDisponible(); actualizarTipoTercero(); });
+    elFormato.addEventListener('change', actualizarEntrega);
+    elEntrega.addEventListener('change', ocultarResultado);
+    ['dm-anio', 'dm-mes', 'dm-desde', 'dm-hasta', 'dm-numero-desde', 'dm-numero-hasta']
+        .forEach((id) => $(id).addEventListener('change', ocultarResultado));
+
     actualizarBloquesModo();
     actualizarFormatoDisponible();
     actualizarTipoTercero();
 
+    // ── Filtros, verificación y descarga ────────────────────────────────────
+
     function filtros() {
+        const modo = elModo.value;
         const f = {
             tipo:    elTipo.value,
-            formato: (document.querySelector('input[name="dm-formato"]:checked') || {}).value || 'pdf',
-            modo:    modoActual(),
+            formato: elFormato.value || 'pdf',
+            // Año y Mes viajan al servidor como un rango de fechas normal.
+            modo:    modo === 'numero' ? 'numero' : 'fecha',
+            entrega: elEntrega.value || 'unico',
         };
-        if (f.modo === 'numero') {
-            f.numero_desde = document.getElementById('dm-numero-desde').value;
-            f.numero_hasta = document.getElementById('dm-numero-hasta').value;
+        if (modo === 'numero') {
+            f.numero_desde = $('dm-numero-desde').value;
+            f.numero_hasta = $('dm-numero-hasta').value;
+        } else if (modo === 'anio' || modo === 'mes') {
+            Object.assign(f, rangoPeriodo(modo));
         } else {
-            f.desde = document.getElementById('dm-desde').value;
-            f.hasta = document.getElementById('dm-hasta').value;
+            f.desde = $('dm-desde').value;
+            f.hasta = $('dm-hasta').value;
         }
         if (elTerId.value) {
             f.id_tercero = elTerId.value;
@@ -165,48 +222,35 @@
         return f;
     }
 
-    function mostrarResultado(html, clase) {
-        const cont = document.getElementById('dm-resultado');
-        const alerta = document.getElementById('dm-resultado-alert');
-        cont.style.display = '';
-        alerta.className = 'alert mb-3 ' + clase;
-        alerta.innerHTML = html;
-    }
-
-    async function verificar() {
-        const f = filtros();
+    function validar(f) {
         if (elTerTexto.value.trim() !== '' && !elTerId.value) {
-            Swal.fire({
-                icon: 'info',
-                title: `${elTerEtiqueta.textContent} sin elegir`,
-                text: 'Elige uno de la lista o borra el texto para descargar todos.',
-            });
-            return;
+            return [`${elTerEtiqueta.textContent} sin elegir`, 'Elige uno de la lista o borra el texto para descargar todos.'];
         }
         if (f.modo === 'numero') {
-            if (!f.numero_desde || !f.numero_hasta) {
-                Swal.fire({ icon: 'info', title: 'Faltan números', text: 'Indica el número "desde" y "hasta".' });
-                return;
-            }
-            if (parseInt(f.numero_desde, 10) > parseInt(f.numero_hasta, 10)) {
-                Swal.fire({ icon: 'info', title: 'Rango inválido', text: 'El número "desde" no puede ser mayor al "hasta".' });
-                return;
-            }
+            if (!f.numero_desde || !f.numero_hasta) return ['Faltan números', 'Indica el número "desde" y "hasta".'];
+            if (parseInt(f.numero_desde, 10) > parseInt(f.numero_hasta, 10)) return ['Rango inválido', 'El número "desde" no puede ser mayor al "hasta".'];
         } else {
-            if (!f.desde || !f.hasta) {
-                Swal.fire({ icon: 'info', title: 'Faltan fechas', text: 'Selecciona el rango de fechas.' });
-                return;
-            }
-            if (f.desde > f.hasta) {
-                Swal.fire({ icon: 'info', title: 'Rango inválido', text: 'La fecha "desde" no puede ser posterior a "hasta".' });
-                return;
-            }
+            if (!f.desde || !f.hasta) return ['Faltan fechas', 'Selecciona el rango de fechas.'];
+            if (f.desde > f.hasta) return ['Rango inválido', 'La fecha "desde" no puede ser posterior a "hasta".'];
+        }
+        return null;
+    }
+
+    let verificando = false;
+
+    async function verificar() {
+        if (verificando) return;
+        const f = filtros();
+        const error = validar(f);
+        if (error) {
+            Swal.fire({ icon: 'info', title: error[0], text: error[1] });
+            return;
         }
 
-        const btn = document.getElementById('dm-btn-verificar');
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Verificando…';
-        document.getElementById('dm-resultado').style.display = 'none';
+        verificando = true;
+        btnVerificar.disabled = true;
+        btnVerificar.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Mostrando…';
+        ocultarResultado();
 
         try {
             const params = new URLSearchParams(f);
@@ -214,41 +258,36 @@
             const j = await r.json();
             if (!j.ok) throw new Error(j.mensaje || 'No se pudo verificar.');
 
-            const btnDescargar = document.getElementById('dm-btn-descargar');
+            const comoPdf = j.salida === 'pdf';
+            const salida = j.cantidad === 0 ? '—' : (comoPdf ? 'Un solo PDF' : 'ZIP');
+            pintarStats(j.cantidad, salida, j.limite);
+
             if (j.cantidad === 0) {
-                mostrarResultado('No se encontraron documentos con esos filtros.', 'alert-secondary');
-                btnDescargar.style.display = 'none';
+                mostrarAlerta('No se encontraron documentos con esos filtros.', 'alert-secondary');
             } else if (!j.dentro_limite) {
-                mostrarResultado(
+                mostrarAlerta(
                     `Se encontraron <strong>${j.cantidad}</strong> documentos y el máximo por descarga es ` +
-                    `<strong>${j.limite}</strong>. Reduce el rango.`,
+                    `<strong>${j.limite}</strong>. Reduce el período.`,
                     'alert-warning'
                 );
-                btnDescargar.style.display = 'none';
             } else {
-                const comoPdf = j.salida === 'pdf';
-                mostrarResultado(
-                    `Se encontraron <strong>${j.cantidad}</strong> documentos, listos para descargar` +
-                    (comoPdf ? ' en <strong>un solo PDF</strong>.' : ' en un <strong>ZIP</strong>.'),
-                    'alert-success'
-                );
                 btnDescargar.innerHTML = comoPdf
-                    ? '<i class="bi bi-download me-1"></i> Descargar PDF'
-                    : '<i class="bi bi-download me-1"></i> Descargar ZIP';
-                btnDescargar.style.display = '';
+                    ? '<i class="bi bi-download me-1"></i>Descargar PDF'
+                    : '<i class="bi bi-download me-1"></i>Descargar ZIP';
+                btnDescargar.disabled = false;
             }
         } catch (e) {
-            mostrarResultado(e.message, 'alert-danger');
-            document.getElementById('dm-btn-descargar').style.display = 'none';
+            mostrarAlerta(esc(e.message), 'alert-danger');
         } finally {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-search me-1"></i> Verificar cantidad';
+            verificando = false;
+            btnVerificar.disabled = false;
+            btnVerificar.innerHTML = '<i class="bi bi-search me-1"></i>Mostrar';
         }
     }
 
     function descargar() {
-        const f = filtros();
-        const params = new URLSearchParams(f);
+        if (btnDescargar.disabled) return;
+        const params = new URLSearchParams(filtros());
         // Navegación directa: el navegador maneja la descarga (Content-Disposition:
         // attachment) sin salir de la pantalla actual.
         const a = document.createElement('a');
@@ -259,5 +298,22 @@
         a.remove();
     }
 
-    window.DM = { verificar, descargar };
+    function limpiar() {
+        const hoy = new Date();
+        const iso = `${hoy.getFullYear()}-${dos(hoy.getMonth() + 1)}-${dos(hoy.getDate())}`;
+        elModo.value = 'mes';
+        $('dm-mes').value = String(hoy.getMonth() + 1);
+        $('dm-anio').value = String(hoy.getFullYear());
+        $('dm-desde').value = iso;
+        $('dm-hasta').value = iso;
+        $('dm-numero-desde').value = '';
+        $('dm-numero-hasta').value = '';
+        elFormato.value = 'pdf';
+        elEntrega.value = 'unico';
+        limpiarTercero();
+        actualizarBloquesModo();
+        actualizarFormatoDisponible();
+    }
+
+    window.DM = { verificar, descargar, limpiar };
 })();

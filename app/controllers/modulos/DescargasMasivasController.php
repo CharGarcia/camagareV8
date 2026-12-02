@@ -149,6 +149,12 @@ class DescargasMasivasController extends BaseModuloController
         $modo    = trim((string) ($_GET['modo'] ?? 'fecha')) ?: 'fecha';
 
         $filtro = ['modo' => $modo];
+        // Entrega del PDF: 'unico' (fusiona si cabe en el umbral) o 'individual' (siempre ZIP).
+        $entrega = trim((string) ($_GET['entrega'] ?? 'unico')) ?: 'unico';
+        if (!in_array($entrega, DescargaMasivaRules::ENTREGAS_VALIDAS, true)) {
+            throw new \InvalidArgumentException('Forma de entrega no válida.');
+        }
+        $filtro['entrega'] = $entrega;
         // Cliente/proveedor opcional: se valida contra la empresa en el Service (resolverTercero).
         $idTercero = $_GET['id_tercero'] ?? '';
         if (is_numeric($idTercero) && (int) $idTercero > 0) {
