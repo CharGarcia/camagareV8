@@ -1042,9 +1042,10 @@ TXT;
 
     /**
      * Paso 1 del portal: datos del titular. Crea la firma la primera vez y la actualiza
-     * mientras el trámite siga editable.
+     * mientras el trámite siga editable. Si al crearla el titular ya tenía otra solicitud sin
+     * terminar (misma identificación), no crea otra: devuelve el token de esa para continuarla.
      */
-    public function guardarDatosPortal(string $token, array $data): void
+    public function guardarDatosPortal(string $token, array $data): ?string
     {
         $sol = $this->solicitudActiva($token);
         $idEmpresa = (int) $sol['id_empresa'];
@@ -1116,6 +1117,12 @@ TXT;
                 }
                 $this->logService->registrar(0, $idEmpresa, 'actualizar_portal', 'firmas_electronicas', (int) $firma['id'], $firma, $data);
             } else {
+                // El titular ya tiene otra solicitud sin terminar: se le lleva a esa.
+                $tokenPendiente = $this->retomarPendiente($idEmpresa, $data, (string) ($sol['origen'] ?? 'enlace'));
+                if ($tokenPendiente !== null) {
+                    $db->commit();
+                    return $tokenPendiente;
+                }
                 $this->crearFirmaDesdePortal($sol, $data);
             }
             $db->commit();
@@ -1137,6 +1144,43 @@ TXT;
             $this->avisarEdicionTrasPago(array_merge($editoPagada, $data),
                 'Cambió sus datos' . ($cambioCorreo ? ' y su correo (antes: ' . $editoPagada['correo'] . '); se le reenvió la factura para confirmarlo' : '') . '.');
         }
+        return null;
+    }
+
+    /**
+     * Un titular que dejó su solicitud a medias (Borrador, Observada o pendiente de pago) y
+     * vuelve a llenar un enlace con la misma identificación no crea otra solicitud: se le
+     * devuelve el token de la que ya tiene para que la continúe. Debe llamarse dentro de la
+     * transacción del llamador (toma un candado por identificación). null si no tiene ninguna.
+     */
+    private function retomarPendiente(int $idEmpresa, array $data, string $origen): ?string
+    {
+        $ident = trim((string) ($data['numero_identificacion'] ?? ''));
+        if ($ident === '') {
+            return null;
+        }
+        // Dos envíos a la vez con la misma cédula: el segundo espera y encuentra la del primero.
+        Database::getConnection()
+            ->prepare("SELECT pg_advisory_xact_lock(hashtext('firma_ident:' || :ie || ':' || :ident))")
+            ->execute([':ie' => $idEmpresa, ':ident' => $ident]);
+
+        $firma = $this->repository->getPendienteMismaIdentificacion($idEmpresa, $data);
+        if (!$firma) {
+            return null;
+        }
+        // Firma creada en la ficha (sin enlace propio): se le crea uno a nombre de su dueño.
+        $owner = (int) ($firma['id_usuario'] ?? 0) ?: (int) ($firma['created_by'] ?? 0)
+            ?: (int) $this->getConfigModulo($idEmpresa)['id_usuario_responsable'];
+        $sol = $this->asegurarSolicitudDeFirma($firma, $owner, '', '', '');
+        if (!$sol || empty($sol['token']) || in_array((string) $sol['estado'], ['expirado', 'cancelado'], true)) {
+            return null;   // su enlace ya no sirve: se registra la nueva solicitud como siempre
+        }
+        $this->repository->crearEvento($idEmpresa, (int) $firma['id'], 'retomada', 'El cliente retomó esta solicitud',
+            'Volvió a llenar un enlace (' . $origen . ') con la misma identificación; se le llevó a esta solicitud en lugar de crear otra.', false, null);
+        $this->logService->registrar(0, $idEmpresa, 'retomar_portal', 'firmas_electronicas', (int) $firma['id'], null, [
+            'numero_identificacion' => $ident, 'origen' => $origen,
+        ]);
+        return (string) $sol['token'];
     }
 
     /** Con el pago confirmado, los datos de facturación quedan como se facturaron. */
@@ -1197,17 +1241,19 @@ TXT;
         }
     }
 
-    /** Primer envío desde el enlace fijo: crea la solicitud y la firma juntas. Devuelve el token. */
-    public function crearDesdeEnlaceFijo(string $codigo, array $data, string $ip): string
+    /**
+     * Primer envío desde el enlace fijo: crea la solicitud y la firma juntas. Si el titular ya
+     * tenía una solicitud sin terminar (misma identificación), no crea otra y devuelve la suya.
+     *
+     * @return array{token:string, existente:bool}
+     */
+    public function crearDesdeEnlaceFijo(string $codigo, array $data, string $ip): array
     {
         $portal = $this->resolverEnlaceFijo($codigo);
         if (!$portal) {
             throw new Exception('Este enlace ya no está disponible.');
         }
         $idEmpresa = (int) $portal['solicitud']['id_empresa'];
-        if ($ip !== '' && $this->solRepo->contarRecientesPorIp($ip) >= self::MAX_POR_IP_HORA) {
-            throw new Exception('Se registraron demasiadas solicitudes desde esta conexión. Intente de nuevo en una hora.');
-        }
 
         $tipos = $this->repository->getTiposFirma($idEmpresa);
         $this->rules->validarPortal($data, array_map(static fn($t) => (int) $t['id'], $tipos));
@@ -1221,6 +1267,15 @@ TXT;
         $db = Database::getConnection();
         $db->beginTransaction();
         try {
+            $tokenPendiente = $this->retomarPendiente($idEmpresa, $data, 'enlace_fijo');
+            if ($tokenPendiente !== null) {
+                $db->commit();
+                return ['token' => $tokenPendiente, 'existente' => true];
+            }
+            // El límite por conexión cuenta solicitudes nuevas: retomar la propia no lo consume.
+            if ($ip !== '' && $this->solRepo->contarRecientesPorIp($ip) >= self::MAX_POR_IP_HORA) {
+                throw new Exception('Se registraron demasiadas solicitudes desde esta conexión. Intente de nuevo en una hora.');
+            }
             $idSol = $this->solRepo->crear([
                 'id_empresa'       => $idEmpresa,
                 'token'            => $token,
@@ -1244,7 +1299,7 @@ TXT;
             }
             throw $e;
         }
-        return $token;
+        return ['token' => $token, 'existente' => false];
     }
 
     private function crearFirmaDesdePortal(array $sol, array $data): int

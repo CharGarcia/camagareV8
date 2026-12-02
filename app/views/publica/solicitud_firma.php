@@ -135,6 +135,13 @@ $nacionalidades = ['Ecuatoriana', 'Colombiana', 'Peruana', 'Venezolana', 'Cubana
 
 <div class="container pb-5" style="max-width:760px;">
 
+<?php if ($firma && !empty($_GET['retomada'])): ?>
+    <div class="alert alert-warning small mb-3">
+        <i class="bi bi-arrow-repeat me-1"></i><b>Ya tenías una solicitud en curso con esta identificación.</b>
+        Te trajimos a ella para que la completes; no se creó otra. Guarda este enlace para volver a entrar.
+    </div>
+<?php endif; ?>
+
 <?php if ($firma): ?>
     <!-- ESTADO -->
     <div class="card border-0 shadow-sm rounded-3 mb-3">

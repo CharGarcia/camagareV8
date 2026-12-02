@@ -56,8 +56,9 @@ class SolicitudFirmaController extends Controller
         $codigo = trim($_GET['codigo'] ?? '');
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $this->responder(function () use ($codigo) {
-                $token = $this->service->crearDesdeEnlaceFijo($codigo, $this->recogerPost(), (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
-                return ['url' => FirmaElectronicaService::urlPortal($token)];
+                $res = $this->service->crearDesdeEnlaceFijo($codigo, $this->recogerPost(), (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+                // Ya tenía una solicitud sin terminar: se le lleva a esa, con un aviso.
+                return ['url' => FirmaElectronicaService::urlPortal($res['token']) . ($res['existente'] ? '?retomada=1' : '')];
             });
             return;
         }
@@ -94,7 +95,11 @@ class SolicitudFirmaController extends Controller
     public function guardar(): void
     {
         $this->responder(function () {
-            $this->service->guardarDatosPortal($this->token(), $this->recogerPost());
+            $pendiente = $this->service->guardarDatosPortal($this->token(), $this->recogerPost());
+            if ($pendiente !== null) {
+                // Ya tenía otra solicitud sin terminar: se le lleva a esa en lugar de crear otra.
+                return ['url' => FirmaElectronicaService::urlPortal($pendiente) . '?retomada=1'];
+            }
             return ['msg' => 'Datos guardados.'];
         });
     }

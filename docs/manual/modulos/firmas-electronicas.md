@@ -6,7 +6,7 @@ ruta_modulo: modulos/firmas_electronicas
 tipo: modulo
 visibilidad: admin
 etiquetas: firma electronica, video adulto mayor, video 65 años, tercera edad, senior video, seniorVideo, video de verificacion, firma a credito, vender firma a credito, solicitud sin pago, factura por cobrar, cobrar despues, regalia, columna terminos, acepto terminos, ver si el cliente acepto, firma duplicada, solicitud repetida, firma vigente, ya existe una firma emitida, cliente con firma vigente, terminos y condiciones, proteccion de datos personales, lopdp, consentimiento del cliente, aceptar terminos, politica de privacidad, tratamiento de datos, casilla de aceptacion, solicitud cancelada por uanataca, anular solicitud en uanataca, celular equivocado, telefono incorrecto, reabrir para reenviar, reenviar a uanataca, solicitud rechazada, regalia, firma sin cobro, cortesia, firma gratis, 100 por ciento de descuento, siguiente paso del tramite, pestañas deshabilitadas, confirmar documentos, estado del tramite no cambia, reabrir solicitud cancelada, comision por firma, vendedor de la firma, cambiar vendedor de la firma, filtrar por vendedor, firmas por vendedor, firmas sin vendedor, quitar vendedor, asignar vendedor, qr por vendedor, enlace por vendedor, negocio que vendio la firma, donde se genero la firma, boton renovar, renovar firma antes de que venza, nueva solicitud con estos datos, volver a pedir firma, reutilizar documentos, segunda firma del mismo cliente, solicitar una nueva firma, mismo enlace, firma para persona natural, firma para representante legal, tipo de persona de la firma, vender firmas, aviso de vencimiento al cliente, recordatorio de renovacion, renovar firma del cliente, firma por vencer, enlace de renovacion, api uanataca, uanacreditos, creditos uanataca, precompra, distribuidor uanataca, miembro de empresa, representante legal, datos del representante legal, datos equivocados, puso sus datos en vez del representante, contador lleno la solicitud, confirmar representante legal, solicitud de firma, tramite de firma, uanataca, enlace para el cliente, formulario de firma, link de firma, whatsapp, pagar firma, payphone, transferencia, comprobante de pago, confirmar correo, factura de la firma, registrar en uanataca, firma emitida, observada, corregir solicitud, enlace fijo, qr de firma, imprimir qr, cartel con qr, codigo qr, editar solicitud el cliente, corregir datos desde el enlace, certificado, p12, caducada, por caducar, renovar firma, firma invalida, xades, anf, security data, buscar firma, filtros, firmas por facturar
-version: 3.31
+version: 3.32
 orden: 20
 estado: activo
 ---
@@ -675,6 +675,18 @@ crear otra. Las fotos de más de 1 MB se reducen antes de enviarlas.
   datos*, el enlace de los avisos de vencimiento o **Solicitar una nueva firma**
   desde el enlace del cliente: esas renovaciones sí se permiten. Una firma ya
   vencida, cancelada o de otro tipo de persona no lo impide.
+- **Solicitud a medias: se retoma, no se duplica**: si el cliente guardó sus datos
+  pero no terminó (la solicitud quedó en *Borrador*, *Observada* o *Pendiente de
+  pago*) y vuelve a llenar un enlace —el fijo de la empresa, el de un vendedor o
+  uno enviado— con la **misma identificación** y el mismo tipo de persona (en
+  representante legal o miembro, además el mismo RUC de la empresa), al pulsar
+  **Continuar** no se crea otra solicitud: se le lleva a la que ya tenía, con el
+  aviso *«Ya tenías una solicitud en curso con esta identificación…»*, para que
+  suba los documentos o pague. Esa solicitud conserva sus datos (lo que escribió
+  esta vez no la cambia; puede corregirlos ahí mismo). En la ficha queda el
+  evento interno **El cliente retomó esta solicitud**. Si la solicitud anterior
+  ya está pagada o en trámite, o su enlace fue cancelado, se registra una nueva
+  como siempre.
 - El cliente puede corregir sus datos y documentos mientras la solicitud está
   en *Borrador*, *Pendiente de pago*, *Observada* o *Por registrar* (pagada y aún
   sin enviar a Uanataca). Después de pagar no puede cambiar la validez elegida ni
@@ -882,6 +894,7 @@ archivo, y volver a cargar la firma no lo soluciona.
 
 ## Historial de cambios
 
+- **3.32** — **Solicitudes a medias ya no se duplican**: si el titular vuelve a llenar un enlace (fijo, de vendedor o enviado) con la misma identificación y tiene una solicitud en *Borrador*, *Observada* o *Pendiente de pago*, se le lleva a esa solicitud para que la complete en lugar de crear otra.
 - **3.31** — **Texto del video del titular de 65 años o más**: el enlace del cliente y la ficha muestran la frase que debe decir en el video: *Hoy (fecha de hoy), yo (nombres completos) autorizo emitir mi firma electrónica al correo (correo)*. El video ya no pide mostrar la cédula: basta el rostro visible.
 - **3.30** — **Video del titular de 65 años o más**: si la fecha de nacimiento indica 65 años o más, el enlace del cliente y la ficha piden un **video de verificación** (MP4, WEBM o MOV, hasta 20 MB) como documento obligatorio, y se envía a Uanataca en el campo `seniorVideo`.
 

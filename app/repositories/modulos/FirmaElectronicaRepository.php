@@ -688,6 +688,34 @@ class FirmaElectronicaRepository extends BaseRepository
         return $row ?: null;
     }
 
+    /**
+     * Solicitud del mismo titular que quedó sin terminar (datos guardados, faltan documentos
+     * o el pago): misma identificación y tipo de persona y, para representante legal o
+     * miembro, la misma empresa (RUC). El enlace la retoma en lugar de crear otra.
+     */
+    public function getPendienteMismaIdentificacion(int $idEmpresa, array $data): ?array
+    {
+        $tipoPersona = (string) ($data['tipo_persona'] ?? 'natural');
+        $ident = trim((string) ($data['numero_identificacion'] ?? ''));
+        if ($ident === '') {
+            return null;
+        }
+        $where  = "f.id_empresa = :ie AND f.eliminado = false
+                   AND f.estado IN ('borrador', 'observada', 'pendiente')
+                   AND TRIM(f.numero_identificacion) = :ident AND f.tipo_persona = :tp";
+        $params = [':ie' => $idEmpresa, ':ident' => $ident, ':tp' => $tipoPersona];
+        if (in_array($tipoPersona, ['juridica', 'miembro'], true)) {
+            $where .= " AND TRIM(COALESCE(f.ruc_empresa, '')) = :ruc";
+            $params[':ruc'] = trim((string) ($data['ruc_empresa'] ?? ''));
+        }
+        $st = $this->db->prepare(
+            "SELECT f.* FROM {$this->table} f WHERE {$where} ORDER BY f.id DESC LIMIT 1"
+        );
+        $st->execute($params);
+        $row = $st->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
     /** Firma creada desde el portal: guarda además el origen y la solicitud que la generó. */
     public function createDesdePortal(array $data, int $idSolicitud): int
     {
