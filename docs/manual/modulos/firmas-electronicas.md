@@ -574,9 +574,9 @@ más**. El sistema calcula la edad con la **fecha de nacimiento** a la fecha de
 hoy y, desde esa edad, el video pasa a ser un documento **obligatorio**:
 
 - **Enlace del cliente**: en *Tus documentos* aparece la casilla **Video de
-  verificación (65 años o más)** con las indicaciones: rostro visible, la
-  cédula en la mano, y decir en voz alta su nombre completo y que solicita su
-  firma electrónica. Sin el video no puede **Enviar documentos**.
+  verificación (65 años o más)** con las indicaciones: rostro visible (sin
+  mostrar la cédula) y decir en voz alta la frase que se indica (ver *Texto
+  del video*). Sin el video no puede **Enviar documentos**.
 - **Ficha de la firma** (pestaña **Documentos**): el recuadro del video aparece
   al escribir una fecha de nacimiento de 65 años o más (o si ya hay un video
   subido) y se puede reproducir ahí mismo.
@@ -882,7 +882,7 @@ archivo, y volver a cargar la firma no lo soluciona.
 
 ## Historial de cambios
 
-- **3.31** — **Texto del video del titular de 65 años o más**: el enlace del cliente y la ficha muestran la frase que debe decir en el video: *Hoy (fecha de hoy), yo (nombres completos) autorizo emitir mi firma electrónica al correo (correo)*.
+- **3.31** — **Texto del video del titular de 65 años o más**: el enlace del cliente y la ficha muestran la frase que debe decir en el video: *Hoy (fecha de hoy), yo (nombres completos) autorizo emitir mi firma electrónica al correo (correo)*. El video ya no pide mostrar la cédula: basta el rostro visible.
 - **3.30** — **Video del titular de 65 años o más**: si la fecha de nacimiento indica 65 años o más, el enlace del cliente y la ficha piden un **video de verificación** (MP4, WEBM o MOV, hasta 20 MB) como documento obligatorio, y se envía a Uanataca en el campo `seniorVideo`.
 
 - **3.29** — **Firma a crédito**: el selector *Cuenta / forma de cobro* de la pestaña Trámite incluye **A crédito** y **Regalía** (antes la regalía era un botón aparte). A crédito genera la factura por su valor y la deja por cobrar —o usa la que ya existe, sin crear otra— y el trámite sigue hacia Uanataca; el cobro se registra después en el mismo recuadro. Se retiró el botón **Generar Factura de Venta** de la pestaña Facturación: la factura sale siempre de la pestaña Trámite.

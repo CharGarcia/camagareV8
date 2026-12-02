@@ -513,8 +513,8 @@ $nacionalidades = ['Ecuatoriana', 'Colombiana', 'Peruana', 'Venezolana', 'Cubana
         <?php if ($pideVideo): ?>
             <div class="alert alert-info small py-2">
                 <i class="bi bi-camera-video me-1"></i>Como el titular tiene <b><?= FirmaElectronicaRules::EDAD_VIDEO ?> años o más</b>, también se necesita
-                un <b>video corto</b> en el que se le vea el rostro con claridad sosteniendo su cédula y diga en voz alta su nombre completo y
-                que solicita su firma electrónica. MP4, WEBM o MOV, máximo <?= intdiv(FirmaElectronicaRules::MAX_BYTES_VIDEO, 1024 * 1024) ?> MB.
+                un <b>video corto</b> en el que se le vea el rostro con claridad (no hace falta mostrar la cédula) y diga en voz alta la
+                frase de abajo. MP4, WEBM o MOV, máximo <?= intdiv(FirmaElectronicaRules::MAX_BYTES_VIDEO, 1024 * 1024) ?> MB.
                 <div class="mt-2 mb-1 fw-medium">En el video debe decir:</div>
                 <div class="bg-white border rounded-2 p-2 fst-italic">“<?= $e(FirmaElectronicaRules::guionVideo($f)) ?>”</div>
                 <div class="mt-1">Grabe el video el mismo día que lo sube: la fecha que dice debe ser la de hoy.</div>
