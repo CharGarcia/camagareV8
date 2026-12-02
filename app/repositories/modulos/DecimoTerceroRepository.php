@@ -212,11 +212,11 @@ class DecimoTerceroRepository extends BaseRepository
         if (empty($filas)) return;
         $sql = "INSERT INTO decimo_tercero_detalle (
                     id_cabecera, id_empresa, id_empleado, identificacion, nombres, apellidos, sexo,
-                    codigo_ocupacion, dias_laborados, total_ganado, ingresos_fuera_sistema, meses_con_rol,
+                    codigo_ocupacion, dias_laborados, total_ganado, ingresos_fuera_sistema, fuera_sistema_manual, meses_con_rol,
                     valor, mensualiza, tipo_pago, discapacidad, valor_retencion, created_by, updated_by
                 ) VALUES (
                     :id_cabecera, :id_empresa, :id_empleado, :identificacion, :nombres, :apellidos, :sexo,
-                    :codigo_ocupacion, :dias, :total_ganado, :fuera, :meses_con_rol,
+                    :codigo_ocupacion, :dias, :total_ganado, :fuera, :fuera_manual, :meses_con_rol,
                     :valor, :mensualiza, :tipo_pago, :discapacidad, :valor_retencion, :id_u, :id_u
                 )";
         $st = $this->db->prepare($sql);
@@ -233,6 +233,7 @@ class DecimoTerceroRepository extends BaseRepository
                 ':dias'             => (int) $f['dias_laborados'],
                 ':total_ganado'     => (float) $f['total_ganado'],
                 ':fuera'            => (float) ($f['ingresos_fuera_sistema'] ?? 0),
+                ':fuera_manual'     => !empty($f['fuera_sistema_manual']) ? 't' : 'f',
                 ':meses_con_rol'    => isset($f['meses_con_rol']) ? (int) $f['meses_con_rol'] : null,
                 ':valor'           => (float) $f['valor'],
                 ':mensualiza'       => $f['mensualiza'] ? 't' : 'f',
@@ -247,10 +248,11 @@ class DecimoTerceroRepository extends BaseRepository
     /** Detalle por empleado, con lo pagado vía Egresos (tipo_documento='DECIMO_TERCERO') y el saldo. */
     public function getDetalle(int $idCabecera, int $idEmpresa): array
     {
-        $sql = "SELECT dtd.*,
+        $sql = "SELECT dtd.*, em.sueldo_base,
                        COALESCE(p.total_pagado, 0) AS monto_pagado,
                        (dtd.valor - COALESCE(p.total_pagado, 0)) AS saldo_pendiente
                 FROM decimo_tercero_detalle dtd
+                LEFT JOIN empleados em ON em.id = dtd.id_empleado AND em.id_empresa = dtd.id_empresa
                 LEFT JOIN (
                     SELECT d.id_referencia_documento, SUM(d.monto_pagado) AS total_pagado
                     FROM egresos_detalle d INNER JOIN egresos_cabecera e ON d.id_egreso = e.id
@@ -267,13 +269,13 @@ class DecimoTerceroRepository extends BaseRepository
 
     public function actualizarDetalle(int $idDetalle, int $idEmpresa, array $campos, int $idUsuario): bool
     {
-        $permitidos = ['tipo_pago', 'discapacidad', 'valor_retencion', 'nombres', 'apellidos', 'total_ganado', 'ingresos_fuera_sistema', 'valor'];
+        $permitidos = ['tipo_pago', 'discapacidad', 'valor_retencion', 'nombres', 'apellidos', 'total_ganado', 'ingresos_fuera_sistema', 'fuera_sistema_manual', 'valor'];
         $sets = [];
         $params = [':id' => $idDetalle, ':e' => $idEmpresa, ':u' => $idUsuario];
         foreach ($campos as $campo => $valor) {
             if (!in_array($campo, $permitidos, true)) continue;
             $sets[] = "{$campo} = :{$campo}";
-            if ($campo === 'discapacidad') {
+            if ($campo === 'discapacidad' || $campo === 'fuera_sistema_manual') {
                 $params[":{$campo}"] = $valor ? 't' : 'f';
             } else {
                 $params[":{$campo}"] = $valor === '' ? null : $valor;
@@ -300,7 +302,7 @@ class DecimoTerceroRepository extends BaseRepository
     public function getEmpleadosActivos(int $idEmpresa): array
     {
         $sql = "SELECT id, identificacion, nombres_apellidos, sexo, decimo_tercero,
-                       codigo_sectorial_iess, discapacidad, valor_retencion_judicial,
+                       codigo_sectorial_iess, discapacidad, valor_retencion_judicial, sueldo_base,
                        id_banco_ecuador, tipo_cuenta, numero_cuenta
                 FROM empleados
                 WHERE id_empresa = :id_empresa AND eliminado = false AND estado = 'activo'

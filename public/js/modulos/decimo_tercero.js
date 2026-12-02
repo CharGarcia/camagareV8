@@ -128,6 +128,19 @@
                     celdaMeses = `<span class="text-muted">${mesesRol} de ${mesesLab}</span>`;
                 }
             }
+            // Sugerido = sueldo base ÷ 30 × días laborados − ganado en roles (lo calcula el
+            // servidor, solo para quien tiene menos meses de rol que meses laborados).
+            const sugerido = parseFloat(f.fuera_sugerido) || 0;
+            const esManual = (f.fuera_sistema_manual === true || f.fuera_sistema_manual === 't' || f.fuera_sistema_manual === '1');
+            const sueldo = parseFloat(f.sueldo_base) || 0;
+            let ayudaFuera = '';
+            if (sugerido > 0 && Math.abs(sugerido - fuera) >= 0.005) {
+                ayudaFuera = `<button type="button" class="btn btn-link p-0 text-warning" style="line-height:1;font-size:0.85rem;"
+                        title="Sugerido: ${money(sugerido)} = sueldo base ${money(sueldo)} ÷ 30 × ${f.dias_laborados} días − ${money(enRoles)} ganado en roles. Clic para usarlo."
+                        onclick="window.guardarCampoDt(${f.id}, 'ingresos_fuera_sistema', '${sugerido.toFixed(2)}')"><i class="bi bi-magic"></i></button>`;
+            } else if (fuera > 0 && !esManual) {
+                ayudaFuera = `<i class="bi bi-cpu text-info" style="font-size:0.8rem;" title="Valor puesto por el sistema: sueldo base ${money(sueldo)} ÷ 30 × ${f.dias_laborados} días − ganado en roles. Se vuelve a calcular en cada recálculo; si lo cambia a mano, se conserva el suyo."></i>`;
+            }
             return `<tr>
                 <td><code class="text-secondary">${f.identificacion || ''}</code></td>
                 <td><input class="form-control form-control-sm shadow-none" style="padding:0 4px;height:24px;font-size:0.78rem;" value="${(f.nombres || '').replace(/"/g, '&quot;')}" onchange="window.guardarCampoDt(${f.id}, 'nombres', this.value)"></td>
@@ -135,7 +148,7 @@
                 <td class="text-center">${f.dias_laborados}</td>
                 <td class="text-center">${celdaMeses}</td>
                 <td class="text-end text-muted">${money(enRoles)}</td>
-                <td class="text-end"><input type="number" step="0.01" min="0" class="form-control form-control-sm shadow-none text-end" style="padding:0 4px;height:24px;font-size:0.78rem;min-width:90px;" value="${fuera}" title="Lo ganado en los meses que no tienen rol en el sistema" onchange="window.guardarCampoDt(${f.id}, 'ingresos_fuera_sistema', this.value)"></td>
+                <td class="text-end"><div class="d-flex align-items-center justify-content-end gap-1">${ayudaFuera}<input type="number" step="0.01" min="0" class="form-control form-control-sm shadow-none text-end" style="padding:0 4px;height:24px;font-size:0.78rem;min-width:90px;" value="${fuera}" title="Lo ganado en los meses que no tienen rol en el sistema" onchange="window.guardarCampoDt(${f.id}, 'ingresos_fuera_sistema', this.value)"></div></td>
                 <td class="text-end">${money(f.total_ganado)}</td>
                 <td class="text-end fw-bold" id="dt_valor_${f.id}">${money(f.valor)}</td>
                 <td class="text-end ${pagado > 0 ? 'text-success fw-bold' : 'text-muted'}">${money(pagado)}</td>
@@ -148,7 +161,7 @@
         if (aviso) {
             aviso.classList.toggle('d-none', incompletos === 0);
             aviso.innerHTML = incompletos === 0 ? '' :
-                `<i class="bi bi-exclamation-triangle me-1"></i><b>${incompletos} empleado(s)</b> tienen menos meses de rol en el sistema que meses laborados, así que su décimo está saliendo menor. Si ya trabajaban antes de usar el sistema, escriba en <b>Fuera del sistema</b> lo que ganaron en esos meses.`;
+                `<i class="bi bi-exclamation-triangle me-1"></i><b>${incompletos} empleado(s)</b> tienen menos meses de rol en el sistema que meses laborados, así que su décimo está saliendo menor. Si ya trabajaban antes de usar el sistema, escriba en <b>Fuera del sistema</b> lo que ganaron en esos meses, o use la varita <i class="bi bi-magic"></i> para tomar el valor sugerido (sueldo base ÷ 30 × días laborados − ganado en roles).`;
         }
     }
 

@@ -64,7 +64,7 @@
                                 <tbody id="dt_tbody_empleados"></tbody>
                             </table>
                         </div>
-                        <div class="small text-muted mt-2">Los cambios en esta tabla se guardan automáticamente al salir del campo. <b>Total Ganado</b> = Ganado en roles + Fuera del sistema, y el Valor es ese total ÷ 12. Use <b>Fuera del sistema</b> para el empleado que ya trabajaba antes de usar el sistema: escriba lo que ganó en los meses que no tienen rol aquí. Ese valor se conserva al recalcular.</div>
+                        <div class="small text-muted mt-2">Los cambios en esta tabla se guardan automáticamente al salir del campo. <b>Total Ganado</b> = Ganado en roles + Fuera del sistema, y el Valor es ese total ÷ 12. Use <b>Fuera del sistema</b> para el empleado que ya trabajaba antes de usar el sistema: escriba lo que ganó en los meses que no tienen rol aquí, o use la varita <i class="bi bi-magic text-warning"></i> para tomar el valor sugerido (sueldo base ÷ 30 × días laborados − ganado en roles). Lo que usted escribe o acepta se conserva al recalcular. Con la base <b>Solo IESS</b> el sistema pone ese valor sugerido por sí solo <i class="bi bi-cpu text-info"></i> y lo vuelve a calcular en cada recálculo.</div>
                     </div>
                 </div>
             </div>

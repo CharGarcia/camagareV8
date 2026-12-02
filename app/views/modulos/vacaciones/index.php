@@ -137,59 +137,76 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
             <div id="fmExtraVAC" class="btn-group btn-group-sm">
                 <?php
                 $columnasTabla = [
-                    'empleado' => 'Empleado', 'identificacion' => 'Identificación', 'desde' => 'Desde',
-                    'hasta' => 'Hasta', 'dias' => 'Días', 'valor' => 'Valor', 'estado' => 'Estado',
+                    'empleado'       => 'Empleado',
+                    'identificacion' => 'Identificación',
+                    'desde'          => 'Desde',
+                    'hasta'          => 'Hasta',
+                    'dias'           => 'Días',
+                    'valor'          => 'Valor',
+                    'mes_rol'        => 'Mes del rol',
+                    'estado'         => 'Estado',
+                    'usuario'        => 'Usuario',
+                    'registro'       => 'Registrado',
                 ];
                 ?>
                 <?= \App\Helpers\PreferenciasHelper::renderDropdownColumnas($columnasTabla, $vistaConfig ?? [], $rutaModulo) ?>
+
+                <a id="btnExportPdf" href="<?= $urlBaseVac ?>/export-pdf?b=<?= urlencode($buscar) ?>&orden=<?= urlencode($ordenParam ?? '') ?>"
+                    class="btn btn-outline-danger" title="Descargar PDF">
+                    <i class="bi bi-file-earmark-pdf"></i><span class="d-none d-md-inline"> PDF</span>
+                </a>
+                <a id="btnExportExcel" href="<?= $urlBaseVac ?>/export-excel?b=<?= urlencode($buscar) ?>&orden=<?= urlencode($ordenParam ?? '') ?>"
+                    class="btn btn-outline-success" title="Descargar Excel">
+                    <i class="bi bi-file-earmark-spreadsheet"></i><span class="d-none d-md-inline"> Excel</span>
+                </a>
             </div>
         </div>
+
+        <!-- Paginación -->
         <div class="d-flex align-items-center gap-3">
-            <span id="paginationInfo" class="text-muted small fw-medium"><?= $from ?>-<?= $to ?> / <?= $total ?></span>
-            <div id="wrapper-pagination" class="btn-group btn-group-sm">
-                <button type="button" class="btn btn-outline-secondary" onclick="cambiarPaginaAjax(<?= $page - 1 ?>)" <?= $page <= 1 ? 'disabled' : '' ?>><i class="bi bi-chevron-left"></i></button>
-                <button type="button" class="btn btn-outline-secondary" onclick="cambiarPaginaAjax(<?= $page + 1 ?>)" <?= $page >= $totalPages ? 'disabled' : '' ?>><i class="bi bi-chevron-right"></i></button>
+            <span id="paginationInfo" class="text-muted small fw-medium"><?= $from ?>-<?= $to ?>/<?= $total ?></span>
+            <div id="paginationContainer" class="btn-group btn-group-sm">
+                <?php if ($page <= 1): ?>
+                    <button type="button" class="btn btn-outline-secondary" disabled><i class="bi bi-chevron-left"></i></button>
+                <?php else: ?>
+                    <button type="button" class="btn btn-outline-secondary" onclick="cambiarPaginaAjax(<?= $page - 1 ?>)"><i class="bi bi-chevron-left"></i></button>
+                <?php endif; ?>
+
+                <?php if ($page >= $totalPages): ?>
+                    <button type="button" class="btn btn-outline-secondary" disabled><i class="bi bi-chevron-right"></i></button>
+                <?php else: ?>
+                    <button type="button" class="btn btn-outline-secondary" onclick="cambiarPaginaAjax(<?= $page + 1 ?>)"><i class="bi bi-chevron-right"></i></button>
+                <?php endif; ?>
             </div>
         </div>
     </div>
 
+    <!-- Tabla -->
     <div class="card-body p-0">
-        <div class="vac-scroll">
+        <div class="vac-scroll w-100">
             <table class="table table-hover table-sm mb-0 align-middle">
-                <thead class="table-light shadow-sm">
+                <thead class="table-light">
                     <tr>
-                        <th class="ps-3 sortable-header" data-sort="empleado" role="button" data-col="empleado">Empleado <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                        <th data-col="identificacion">Identificación</th>
-                        <th class="sortable-header" data-sort="fecha_desde" role="button" data-col="desde">Desde <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                        <th data-col="hasta">Hasta</th>
-                        <th class="text-center" data-col="dias">Días</th>
-                        <th class="text-end sortable-header" data-sort="valor" role="button" data-col="valor">Valor <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                        <th class="text-center sortable-header" data-sort="estado" role="button" data-col="estado">Estado <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                        <th class="text-center" style="width: 40px;"></th>
+                        <th class="ps-3 sortable-header" role="button" data-sort="empleado" data-col="empleado">Empleado <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header" role="button" data-sort="identificacion" data-col="identificacion">Identificación <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header" role="button" data-sort="desde" data-col="desde">Desde <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header" role="button" data-sort="hasta" data-col="hasta">Hasta <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header text-center" role="button" data-sort="dias" data-col="dias">Días <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header text-end" role="button" data-sort="valor" data-col="valor">Valor <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header" role="button" data-sort="mes_rol" data-col="mes_rol">Mes del rol <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header text-center" role="button" data-sort="estado" data-col="estado">Estado <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header" role="button" data-sort="usuario" data-col="usuario">Usuario <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header" role="button" data-sort="registro" data-col="registro">Registrado <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="text-center pe-3" data-col="acciones" style="width: 40px;"></th>
                     </tr>
                 </thead>
                 <tbody id="tbodyVacaciones">
                     <?php if (empty($rows)): ?>
-                        <tr><td colspan="8" class="text-center py-5 text-muted">No hay vacaciones registradas.</td></tr>
+                        <tr>
+                            <td colspan="11" class="text-center py-5 text-muted"><i class="bi bi-umbrella fs-3 d-block mb-2"></i>No se encontraron vacaciones.</td>
+                        </tr>
                     <?php else: ?>
-                        <?php foreach ($rows as $row):
-                            $c = $colores[$row['estado']] ?? 'secondary';
-                        ?>
-                            <tr class="vac-row" onclick="abrirModalEditar(this)" data-row='<?= htmlspecialchars(json_encode($row), ENT_QUOTES) ?>'>
-                                <td class="ps-3 fw-medium" data-col="empleado"><?= htmlspecialchars((string) $row['empleado_nombre']) ?></td>
-                                <td data-col="identificacion"><code class="text-secondary"><?= htmlspecialchars((string) $row['empleado_identificacion']) ?></code></td>
-                                <td data-col="desde"><?= $row['fecha_desde'] ? date('d-m-Y', strtotime((string) $row['fecha_desde'])) : '—' ?></td>
-                                <td data-col="hasta"><?= $row['fecha_hasta'] ? date('d-m-Y', strtotime((string) $row['fecha_hasta'])) : '—' ?></td>
-                                <td class="text-center" data-col="dias"><?= (float) $row['dias_gozados'] ?></td>
-                                <td class="text-end fw-bold" data-col="valor">$<?= number_format((float) $row['valor'], 2) ?></td>
-                                <td class="text-center" data-col="estado">
-                                    <span class="badge bg-<?= $c ?> bg-opacity-10 text-<?= $c ?> border border-<?= $c ?> border-opacity-25"><?= htmlspecialchars(ucfirst((string) $row['estado'])) ?></span>
-                                </td>
-                                <td class="text-center pe-3" onclick="event.stopPropagation()">
-                                    <button class="btn btn-outline-danger btn-xs border-0 px-2" onclick="eliminarRegistro(<?= $row['id'] ?>)" title="Eliminar"><i class="bi bi-trash"></i></button>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
+                        <?php foreach ($rows as $row) echo VacacionesController::renderFila($row); ?>
                     <?php endif; ?>
                 </tbody>
             </table>
@@ -197,44 +214,75 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
     </div>
 </div>
 
-<script>window.BASE_URL = '<?= $base ?>';</script>
-<?php include 'modal_vacacion.php'; ?>
+<script>
+    window.BASE_URL = '<?= $base ?>';
+</script>
+<?php include __DIR__ . '/modal_vacacion.php'; ?>
 <script src="<?= $base ?>/js/modulos/vacaciones.js?v=<?= asset_ver('/js/modulos/vacaciones.js') ?>"></script>
 
 <script>
-    (function () {
+    (function() {
         'use strict';
         const urlBase = '<?= $urlBaseVac ?>';
-        const inputB = document.getElementById('buscarVac');
-        let currentSort = '<?= $ordenCol ?>', currentDir = '<?= $ordenDir ?>';
+        const inputBuscar = document.getElementById('buscarVac');
+        window.currentSort = '<?= htmlspecialchars($ordenCol, ENT_QUOTES) ?>';
+        window.currentDir = '<?= htmlspecialchars($ordenDir, ENT_QUOTES) ?>';
+        // Orden múltiple (Shift+clic): lista completa de criterios, en el formato que lee
+        // OrdenListado en PHP. currentSort/currentDir quedan como el principal.
+        window.currentSorts = <?= $ordenJson ?? '[]' ?>;
+        window.currentPage = <?= (int) $page ?>;
+        let sorter = null;
 
-        window.cambiarPaginaAjax = (p) => cargarListado(p);
+        let timerId;
 
-        async function cargarListado(page = 1) {
-            const b = inputB ? inputB.value.trim() : '';
+        function debounce(func, delay = 350) {
+            return (...args) => {
+                clearTimeout(timerId);
+                timerId = setTimeout(() => func.apply(this, args), delay);
+            };
+        }
+
+        window.cambiarPaginaAjax = (n) => window.fetchSearch(n);
+
+        window.fetchSearch = async (page = 1) => {
+            const term = inputBuscar ? inputBuscar.value.trim() : '';
+            const orden = window.CMG_ordenParam(window.currentSorts || []);
+            const uri = `${urlBase}/searchAjax?b=${encodeURIComponent(term)}&page=${page}&orden=${encodeURIComponent(orden)}`;
             // Mismo indicador que el buscador (FiltrosModal): la tabla se atenúa mientras
             // carga, también al paginar u ordenar (que llaman a esta función directo).
             const tbody = document.getElementById('tbodyVacaciones');
             if (tbody) tbody.classList.add('fm-cargando-target');
             try {
-                const resp = await fetch(`${urlBase}/searchAjax?b=${encodeURIComponent(b)}&page=${page}&sort=${currentSort}&dir=${currentDir}`);
+                const resp = await fetch(uri);
                 const data = await resp.json();
                 if (data.ok) {
                     window.currentPage = page;
-                    document.getElementById('tbodyVacaciones').innerHTML = data.rows;
-                    document.getElementById('wrapper-pagination').innerHTML = data.pagination;
+                    tbody.innerHTML = data.rows;
+                    document.getElementById('paginationContainer').innerHTML = data.pagination;
                     document.getElementById('paginationInfo').textContent = data.info;
+                    document.getElementById('btnExportPdf').href = data.pdf_url;
+                    document.getElementById('btnExportExcel').href = data.excel_url;
+                    if (sorter) sorter.refreshIcons();
                 }
             } catch (e) {
-                console.error(e);
+                console.error('Error en búsqueda de vacaciones:', e);
             } finally {
                 if (tbody) tbody.classList.remove('fm-cargando-target');
             }
-        }
+        };
 
-        if (window.CMG_initSort) {
-            window.CMG_initSort('vacaciones', (col, dir) => { currentSort = col; currentDir = dir; cargarListado(1); }, { col: currentSort, dir: currentDir });
-        }
-        window.addEventListener('vacacionGuardada', () => cargarListado(window.currentPage || 1));
+        // multi: clic normal ordena por una columna; Shift+clic encadena hasta 3.
+        // reload:false porque fetchSearch repinta todo lo que depende del orden.
+        sorter = window.CMG_initSort('vacaciones', (col, dir, sorts) => {
+            window.currentSort  = col;
+            window.currentDir   = dir;
+            window.currentSorts = sorts;
+            fetchSearch(1);
+        }, { sorts: window.currentSorts, multi: true, container: '.vac-scroll', reload: false });
+
+        if (inputBuscar) inputBuscar.addEventListener('input', debounce(() => fetchSearch(1), 400));
+
+        // Guardar, eliminar o cambiar de estado una vacación: se repinta la página actual.
+        window.addEventListener('vacacionGuardada', () => fetchSearch(window.currentPage || 1));
     })();
 </script>

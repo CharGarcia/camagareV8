@@ -42,7 +42,16 @@ class DecimoTerceroService
 
     public function getDetalle(int $idCabecera, int $idEmpresa): array
     {
-        return $this->repo->getDetalle($idCabecera, $idEmpresa);
+        $filas = $this->repo->getDetalle($idCabecera, $idEmpresa);
+        // Sugerido de "fuera del sistema" por fila (la pantalla lo ofrece con un clic).
+        foreach ($filas as &$f) {
+            $fuera = (float) ($f['ingresos_fuera_sistema'] ?? 0);
+            $ganadoRoles = max(0.0, round((float) $f['total_ganado'] - $fuera, 2));
+            $meses = ($f['meses_con_rol'] ?? null) === null ? null : (int) $f['meses_con_rol'];
+            $f['fuera_sugerido'] = $this->calc->sugeridoFueraSistema((float) ($f['sueldo_base'] ?? 0), (int) $f['dias_laborados'], $ganadoRoles, $meses);
+        }
+        unset($f);
+        return $filas;
     }
 
     /**
@@ -98,9 +107,20 @@ class DecimoTerceroService
             // no tienen rol aquí (empleado que ya trabajaba antes de usar el sistema).
             // Ese segundo valor lo escribe el usuario en la grilla y se conserva al recalcular.
             $ganadoRoles = $this->repo->getTotalGanadoEmpleado($idEmp, $idEmpresa, $periodo['fecha_desde'], $periodo['fecha_hasta'], $soloIess);
-            $fueraSistema = $prev ? round((float) ($prev['ingresos_fuera_sistema'] ?? 0), 2) : 0.0;
-            $totalGanado = round($ganadoRoles + $fueraSistema, 2);
             $mesesConRol = $this->repo->getMesesConRolEmpleado($idEmp, $idEmpresa, $periodo['fecha_desde'], $periodo['fecha_hasta']);
+            // Fuera del sistema: lo que escribió el usuario se conserva tal cual. Si no escribió
+            // nada y la base es "solo IESS", se aplica el sugerido (sueldo base ÷ 30 × días −
+            // ganado en roles) a quien le faltan meses de rol; se recalcula en cada corrida,
+            // así no se duplica si después se cargan los roles que faltaban.
+            $fueraManual = $prev && $this->truthy($prev['fuera_sistema_manual'] ?? false);
+            if ($fueraManual) {
+                $fueraSistema = round((float) ($prev['ingresos_fuera_sistema'] ?? 0), 2);
+            } elseif ($soloIess) {
+                $fueraSistema = $this->calc->sugeridoFueraSistema((float) ($emp['sueldo_base'] ?? 0), $dias, $ganadoRoles, $mesesConRol);
+            } else {
+                $fueraSistema = 0.0;
+            }
+            $totalGanado = round($ganadoRoles + $fueraSistema, 2);
             $mensualiza = ($emp['decimo_tercero'] ?? '') === 'mensualiza';
             $valor = $this->calc->valor($totalGanado, $mensualiza);
             $totalValor += $valor;
@@ -122,6 +142,7 @@ class DecimoTerceroService
                 'dias_laborados'    => $dias,
                 'total_ganado'      => $totalGanado,
                 'ingresos_fuera_sistema' => $fueraSistema,
+                'fuera_sistema_manual' => $fueraManual,
                 'meses_con_rol'     => $mesesConRol,
                 'valor'            => $valor,
                 'mensualiza'        => $mensualiza,
@@ -200,6 +221,7 @@ class DecimoTerceroService
             $mensualiza = $this->truthy($fila['mensualiza']);
 
             $campos['ingresos_fuera_sistema'] = $fueraNuevo;
+            $campos['fuera_sistema_manual'] = true; // escrito o aceptado por el usuario: el recálculo ya no lo toca
             $campos['total_ganado'] = round($ganadoRoles + $fueraNuevo, 2);
             $campos['valor'] = $this->calc->valor($campos['total_ganado'], $mensualiza);
 

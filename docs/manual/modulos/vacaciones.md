@@ -6,7 +6,7 @@ ruta_modulo: modulos/vacaciones
 tipo: modulo
 visibilidad: todos
 etiquetas: vacaciones, dias de vacaciones, descanso, saldo de vacaciones, antiguedad, gozadas, periodo vacacional, buscar vacaciones, buscador, filtros, filtrar vacaciones, vacaciones por empleado, chips, periodos, periodos de vacaciones, periodos tomados, periodos pagados, vacaciones tomadas, vacaciones pagadas, vacaciones no gozadas, vacaciones acumuladas, saldo inicial de vacaciones, ajustar saldo, empleados de otro sistema, migracion de empleados, vacaciones al dia, solicitud de vacaciones, solicitar vacaciones, pedir vacaciones, permiso de vacaciones, formulario de vacaciones, enlace por correo, aprobar vacaciones, rechazar vacaciones, autorizar vacaciones, solicitudes pendientes, pdf de vacaciones, imprimir vacaciones, detalle de vacaciones
-version: 1.9
+version: 1.10
 orden: 40
 estado: activo
 ---
@@ -223,7 +223,18 @@ liquidarse en el rol del mes siguiente.
 ## Buscar y filtrar el listado
 
 Arriba de la tabla hay un solo grupo: el botón del **embudo**, el cuadro de
-búsqueda y el botón de columnas.
+búsqueda, el botón de columnas y los botones **PDF** y **Excel**.
+
+**Ordenar.** Clic en el encabezado de cualquier columna para ordenar por ella; un
+segundo clic invierte el orden. Con **Shift + clic** se encadenan hasta tres
+columnas (por ejemplo, empleado y dentro de cada empleado la fecha).
+
+**Columnas.** El botón de columnas oculta o muestra las que quiera, incluidas
+*Mes del rol*, *Usuario* y *Registrado*; se recuerda por usuario.
+
+**PDF y Excel.** Descargan el listado completo con la búsqueda, los filtros y el
+orden que tenga en pantalla. El PDF totaliza días y valor sin contar las
+vacaciones anuladas. El Excel incluye además la observación.
 
 **Búsqueda libre.** Escriba cualquier cosa en el cuadro y el listado se filtra
 solo, sin menús ni sugerencias. Busca en las columnas de la vacación: empleado,
@@ -245,6 +256,7 @@ ventana solo se cierra con la X, Cancelar, Aplicar o Limpiar filtros.
 | Vacación | Desde (con atajos *Hoy*, *Esta semana*, *Este mes*, *Mes pasado*, *Este año*), hasta, mes y año del rol, estado (registrado, pagado, anulado) y si afecta al rol |
 | Valores | Días gozados, días de derecho y valor (cada uno con mínimo y máximo) |
 | Empleado | Empleado, identificación, observación y usuario que registró |
+| Registro | Fecha de registro (con los mismos atajos) |
 
 Los selectores *Año del rol* y *Usuario que registró* listan solo lo que la
 empresa ya usó.
@@ -296,6 +308,7 @@ búsqueda**. La **×** quita solo ese filtro, y con el cuadro vacío la tecla
 
 ## Historial de cambios
 
+- **1.10** — El listado se puede ordenar por cualquier columna (hasta tres con Shift + clic), suma las columnas *Mes del rol*, *Usuario* y *Registrado*, el filtro por fecha de registro y la descarga en **PDF** y **Excel**.
 - **1.9** — El saldo del formulario de cada vacación se calcula ahora **a su
   fecha desde** (antes era a la fecha de hoy y cambiaba con cada registro nuevo).
   Muestra *Disponible al (fecha)*, *Esta vacación* y *Queda después*. Igual en el

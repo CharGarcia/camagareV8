@@ -37,4 +37,24 @@ class DecimoTerceroCalculoService
         if ($mensualiza || $totalGanado <= 0) return 0.0;
         return round($totalGanado / 12, 2);
     }
+
+    /** Meses laborados del período (días en base 360 → meses, tope 12). */
+    public function mesesLaborados(int $dias): int
+    {
+        return (int) min(12, ceil(max(0, $dias) / 30));
+    }
+
+    /**
+     * Valor sugerido de "ingresos fuera del sistema": lo que el empleado debió
+     * ganar en el período según su sueldo base (sueldo ÷ 30 × días laborados)
+     * menos lo que ya suman sus roles. Solo aplica si le faltan meses de rol;
+     * con todos los meses en el sistema no hay nada que completar (0).
+     * $mesesConRol null = declaración anterior a la columna: no se sugiere.
+     */
+    public function sugeridoFueraSistema(float $sueldoBase, int $dias, float $ganadoRoles, ?int $mesesConRol): float
+    {
+        if ($mesesConRol === null || $sueldoBase <= 0 || $dias <= 0) return 0.0;
+        if ($mesesConRol >= $this->mesesLaborados($dias)) return 0.0;
+        return max(0.0, round($sueldoBase / 30 * $dias - $ganadoRoles, 2));
+    }
 }
