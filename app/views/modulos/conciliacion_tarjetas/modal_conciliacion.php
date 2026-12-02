@@ -291,6 +291,12 @@ $ctarPestanasOcultables = array_filter([
                                 <input type="date" id="ctar-f-cobros-hasta" class="form-control form-control-sm shadow-none border"
                                        onchange="CTAR_filtrarFechas('cobros')">
                             </div>
+                            <div class="form-check form-switch mb-0 d-flex align-items-center gap-1"
+                                 title="Muestra también los cobros registrados con otras formas de cobro con tarjeta. Úselo cuando el cliente pagó con dos tarjetas de emisores distintos y se registró un solo cobro: seleccione la línea y cruce el cobro como pago parcial.">
+                                <input class="form-check-input mt-0" type="checkbox" role="switch" id="ctar-m-otras-tarjetas"
+                                       onchange="CTAR_alternarOtrasTarjetas(this.checked)">
+                                <label class="form-check-label small text-muted" for="ctar-m-otras-tarjetas">Otras tarjetas</label>
+                            </div>
                             <span class="small text-muted" id="ctar-m-resumen-cobros">0 disponibles</span>
                             <input type="search" class="form-control form-control-sm shadow-none border w-100" id="ctar-m-buscar-cobro"
                                    placeholder="Filtrar por cliente, documento, fecha o valor..." oninput="CTAR_filtrarCobros(this.value)">

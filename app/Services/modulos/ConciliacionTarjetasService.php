@@ -135,7 +135,7 @@ class ConciliacionTarjetasService
      * Conciliación completa para la pantalla de cruce: cabecera, líneas del estado
      * de cuenta, cobros disponibles y el diagnóstico contable.
      */
-    public function getDetalle(int $id, int $idEmpresa, ?int $idUsuarioFiltro = null): array
+    public function getDetalle(int $id, int $idEmpresa, ?int $idUsuarioFiltro = null, bool $otrasTarjetas = false): array
     {
         $cabecera = $this->repository->getCabecera($id, $idEmpresa);
         if ($cabecera === null) {
@@ -152,14 +152,17 @@ class ConciliacionTarjetasService
         // depósito. El período ya no se muestra en la pantalla, así que tampoco
         // puede filtrar a escondidas (fecha_desde/fecha_hasta quedan solo como dato
         // histórico de las conciliaciones antiguas).
+        //
+        // Cobros de OTRAS tarjetas: un cliente puede pagar con dos tarjetas de emisores
+        // distintos y quedar registrado como un solo cobro. Siempre se ofrecen los que ya
+        // tienen una parte conciliada (les queda saldo: lo normal es que el resto llegue
+        // en este estado de cuenta); con «Otras tarjetas» activado, todos los pendientes.
         $cobros = $this->repository->getCobrosPendientes(
             $idEmpresa,
             (int) $cabecera['id_forma_cobro'],
-            null,
-            null,
-            '',
             $idUsuarioFiltro,
-            $id
+            $id,
+            $otrasTarjetas ? ConciliacionTarjetasRepository::OTRAS_TODAS : ConciliacionTarjetasRepository::OTRAS_PARCIALES
         );
 
         // Índice id_linea → cobros cruzados, para pintar el emparejamiento.
@@ -180,7 +183,8 @@ class ConciliacionTarjetasService
             'cruces'        => $cruces,
             'cobros'        => $cobros,
             'totales'       => $totales,
-            'contabilidad'  => $this->evaluarContabilidad($cabecera, $idEmpresa, $totales),
+            'contabilidad'  => $this->evaluarContabilidad($cabecera, $idEmpresa, $totales, $cruces),
+            'otras_tarjetas' => $otrasTarjetas,
             // Desglose de lo que entra al banco, cobro por cobro, SIN la diferencia: la
             // pantalla la aplica en vivo con el neto depositado que se está digitando
             // (mismo criterio que depositosPorCobro: a la línea de mayor neto).
@@ -398,9 +402,11 @@ class ConciliacionTarjetasService
             $detalle['lineas'],
             static fn($l) => (int) $l['cruces'] === 0 && $l['estado'] !== 'sin_cobro'
         ));
+        // Con saldo por cruzar: los nunca cruzados y los que ya tienen una parte conciliada
+        // (aquí o en la conciliación de otra tarjeta).
         $libres = array_values(array_filter(
             $detalle['cobros'],
-            static fn($c) => empty($c['id_cruce'])
+            static fn($c) => round((float) ($c['saldo'] ?? 0), 2) > 0
         ));
 
         return $this->matchService->sugerir($sinCruzar, $libres);
@@ -408,10 +414,15 @@ class ConciliacionTarjetasService
 
     /**
      * Aplica sugerencias (o un cruce manual). Todo dentro de una transacción y con
-     * el candado de la procesadora tomado ANTES de releer los pendientes (§8), para
-     * que dos usuarios conciliando a la vez no crucen el mismo cobro.
+     * el candado de la empresa tomado ANTES de releer los saldos (§8), para que dos
+     * usuarios conciliando a la vez —aunque sea tarjetas distintas— no crucen el mismo
+     * saldo de un cobro.
      *
-     * @param array $pares [['id_linea' => X, 'id_ingreso_pago' => Y, 'origen' => 'auto'|'manual', ...], ...]
+     * Cada par cruza el saldo del cobro si cabe en la línea; con 'parcial' => true y un
+     * cobro mayor que lo que falta de la línea, cruza solo esa parte y el resto del cobro
+     * sigue pendiente (pago con dos tarjetas registrado como un solo cobro).
+     *
+     * @param array $pares [['id_linea' => X, 'id_ingreso_pago' => Y, 'origen' => 'auto'|'manual', 'parcial' => bool, ...], ...]
      * @return array{creados:int, omitidos:array}
      */
     public function cruzar(int $idCabecera, int $idEmpresa, int $idUsuario, array $pares, ?int $idUsuarioFiltro = null): array
@@ -424,15 +435,16 @@ class ConciliacionTarjetasService
         $db = Database::getConnection();
         $txPropia = $this->abrirTx($db);
         try {
-            $this->repository->lockConciliacion($idEmpresa, (int) $cabecera['id_forma_cobro']);
+            $this->repository->lockConciliacion($idEmpresa);
 
-            // Se releen los pendientes YA con el candado tomado.
-            $cobros = [];
-            foreach ($this->repository->getCobrosPendientes(
-                $idEmpresa, (int) $cabecera['id_forma_cobro'], null, null, '', $idUsuarioFiltro, $idCabecera
-            ) as $c) {
-                $cobros[(int) $c['id_ingreso_pago']] = $c;
-            }
+            // Se releen los cobros (con su saldo por conciliar) YA con el candado tomado.
+            // Por id: pueden ser de la procesadora que se concilia o de otra tarjeta.
+            $cobros = $this->repository->getCobrosPorIds(
+                $idEmpresa,
+                (int) $cabecera['id_forma_cobro'],
+                array_column($pares, 'id_ingreso_pago'),
+                $idUsuarioFiltro
+            );
 
             $creados  = 0;
             $omitidos = [];
@@ -448,11 +460,19 @@ class ConciliacionTarjetasService
                 // para la misma línea (depósito consolidado) y cada uno suma al anterior.
                 $linea = $this->repository->getLinea($idLinea, $idEmpresa);
                 $cobro = $cobros[$idPago] ?? null;
-                $ya    = $this->repository->estaCruzado($idPago);
+                // La línea debe ser de ESTA conciliación (el id viene del navegador).
+                if ($linea !== null && (int) $linea['id_cabecera'] !== $idCabecera) {
+                    $linea = null;
+                }
 
                 try {
-                    $this->rules->validarCruce($cabecera, $linea, $cobro, $ya);
-                    $this->rules->validarSaldoLinea($linea, $cobro, (float) $linea['monto_cruzado'], $tolerancia);
+                    $this->rules->validarCruce(
+                        $cabecera, $linea, $cobro,
+                        $linea !== null && $cobro !== null && $this->repository->estaCruzadoConLinea($idPago, $idLinea)
+                    );
+                    $monto = $this->rules->resolverMontoCruce(
+                        $linea, $cobro, (float) $linea['monto_cruzado'], $tolerancia, !empty($par['parcial'])
+                    );
                 } catch (\Throwable $e) {
                     $omitidos[] = ['id_linea' => $idLinea, 'id_ingreso_pago' => $idPago, 'motivo' => $e->getMessage()];
                     continue;
@@ -463,13 +483,15 @@ class ConciliacionTarjetasService
                     'id_linea'        => $idLinea,
                     'id_ingreso_pago' => $idPago,
                     'id_ingreso'      => (int) $cobro['id_ingreso'],
-                    'monto_cruzado'   => (float) $cobro['monto'],
+                    'monto_cruzado'   => $monto,
                     'origen'          => $par['origen'] ?? 'manual',
                     'score'           => $par['score'] ?? null,
                     'criterio'        => $par['criterio'] ?? null,
                 ]);
                 $this->repository->actualizarEstadoLinea($idLinea, $idEmpresa, $idUsuario, 'cruzada');
-                unset($cobros[$idPago]);
+                // El mismo cobro puede venir en otro par (repartido entre dos líneas):
+                // el siguiente ve el saldo ya descontado.
+                $cobros[$idPago]['saldo'] = round((float) $cobro['saldo'] - $monto, 2);
                 $creados++;
             }
 
@@ -550,7 +572,7 @@ class ConciliacionTarjetasService
         );
 
         $diagnostico = ContabilidadInterruptorService::crear()->contabiliza($idEmpresa, self::CLAVE_CONTABLE)
-            ? $this->evaluarContabilidad($cabecera, $idEmpresa, $totales)
+            ? $this->evaluarContabilidad($cabecera, $idEmpresa, $totales, $cruces)
             : ['puede' => false, 'motivo' => self::MOTIVO_APAGADO, 'cuentas' => []];
 
         $db = Database::getConnection();
@@ -566,7 +588,7 @@ class ConciliacionTarjetasService
                 $db->exec('SAVEPOINT ct_asiento');
                 try {
                     $depositos = $this->depositosPorCobro($lineas, $cruces, (float) $totales['diferencia']);
-                    $idAsiento = $this->generarAsiento($cabecera, $totales, $depositos, $diagnostico['cuentas'], $idEmpresa, $idUsuario);
+                    $idAsiento = $this->generarAsiento($cabecera, $totales, $depositos, $diagnostico['cuentas'], $idEmpresa, $idUsuario, $diagnostico['puentes'] ?? []);
                     $db->exec('RELEASE SAVEPOINT ct_asiento');
                 } catch (\Throwable $e) {
                     $db->exec('ROLLBACK TO SAVEPOINT ct_asiento');
@@ -632,7 +654,7 @@ class ConciliacionTarjetasService
         $cruces  = $this->repository->getCruces($id, $idEmpresa);
         $totales = $this->calcularTotales($lineas, $cruces, (float) $cabecera['neto_depositado']);
 
-        $diagnostico = $this->evaluarContabilidad($cabecera, $idEmpresa, $totales);
+        $diagnostico = $this->evaluarContabilidad($cabecera, $idEmpresa, $totales, $cruces);
         if (!$diagnostico['puede']) {
             throw new \Exception((string) $diagnostico['motivo']);
         }
@@ -641,7 +663,7 @@ class ConciliacionTarjetasService
         $txPropia = $this->abrirTx($db);
         try {
             $depositos = $this->depositosPorCobro($lineas, $cruces, (float) $totales['diferencia']);
-            $idAsiento = $this->generarAsiento($cabecera, $totales, $depositos, $diagnostico['cuentas'], $idEmpresa, $idUsuario);
+            $idAsiento = $this->generarAsiento($cabecera, $totales, $depositos, $diagnostico['cuentas'], $idEmpresa, $idUsuario, $diagnostico['puentes'] ?? []);
             $this->repository->enlazarAsiento($id, $idEmpresa, $idUsuario, $idAsiento);
             $this->commitTx($db, $txPropia);
         } catch (\Throwable $e) {
@@ -855,11 +877,18 @@ class ConciliacionTarjetasService
      * que esto NO bloquea: informa. El motivo se muestra en pantalla y queda
      * guardado en la cabecera al cerrar.
      *
-     * @return array{puede: bool, motivo: ?string, cuentas: array}
+     * `puentes` es el reparto del Haber: lo cruzado agrupado por la cuenta puente de la
+     * forma con la que se REGISTRÓ cada cobro. Lo normal es una sola (la de la procesadora
+     * que se concilia); hay más cuando se cruzó la parte de un cobro registrado con otra
+     * tarjeta (pago con dos tarjetas): ese cobro debitó la cuenta puente de SU forma, y es
+     * esa la que hay que acreditar.
+     *
+     * @param array $cruces Filas de getCruces() (traen la cuenta de la forma del cobro)
+     * @return array{puede: bool, motivo: ?string, cuentas: array, puentes: list<array{id_cuenta:int, monto:float, forma:string}>}
      */
-    public function evaluarContabilidad(array $cabecera, int $idEmpresa, array $totales): array
+    public function evaluarContabilidad(array $cabecera, int $idEmpresa, array $totales, array $cruces = []): array
     {
-        $sin = static fn(string $motivo) => ['puede' => false, 'motivo' => $motivo, 'cuentas' => []];
+        $sin = static fn(string $motivo) => ['puede' => false, 'motivo' => $motivo, 'cuentas' => [], 'puentes' => []];
 
         $idCuentaPuente = (int) ($cabecera['procesadora_id_cuenta'] ?? 0);
         if ($idCuentaPuente <= 0) {
@@ -899,6 +928,43 @@ class ConciliacionTarjetasService
             ));
         }
 
+        // Reparto del Haber por cuenta puente. Los cobros de la procesadora que se concilia
+        // van a su cuenta (ya validada arriba); los registrados con OTRA tarjeta, a la
+        // cuenta de esa forma, que debe cumplir lo mismo: existir, ser puente y no el banco.
+        $porCuenta = [];
+        foreach ($cruces as $cr) {
+            $monto = round((float) ($cr['monto_cruzado'] ?? 0), 2);
+            if ($monto <= 0) {
+                continue;
+            }
+            $idFormaCobro = (int) ($cr['cobro_id_forma'] ?? 0);
+            $idCuenta     = $idCuentaPuente;
+            $nombreForma  = (string) ($cabecera['procesadora_nombre'] ?? '');
+
+            if ($idFormaCobro > 0 && $idFormaCobro !== (int) $cabecera['id_forma_cobro']) {
+                $nombreForma = (string) ($cr['cobro_forma_nombre'] ?? '');
+                $idCuenta    = (int) ($cr['cobro_id_cuenta'] ?? 0);
+                if ($idCuenta <= 0) {
+                    return $sin(sprintf(
+                        'Se cruzó un cobro registrado con la forma de cobro "%s", que no tiene cuenta contable asignada. '
+                        . 'Asígnele una cuenta puente en Formas de Cobro/Pago para contabilizar el depósito.',
+                        $nombreForma
+                    ));
+                }
+                if ($idCuenta === $idCuentaBanco || !empty($cr['cobro_forma_id_banco'])) {
+                    return $sin(sprintf(
+                        'Se cruzó un cobro registrado con la forma de cobro "%s", cuya cuenta es bancaria o es la misma del banco destino. '
+                        . 'Su cuenta debe ser una cuenta puente (por ejemplo "Tarjetas de crédito por liquidar").',
+                        $nombreForma
+                    ));
+                }
+            }
+
+            $porCuenta[$idCuenta] ??= ['id_cuenta' => $idCuenta, 'monto' => 0.0, 'forma' => $nombreForma];
+            $porCuenta[$idCuenta]['monto'] = round($porCuenta[$idCuenta]['monto'] + $monto, 2);
+        }
+        $puentes = array_values($porCuenta);
+
         $config = $this->repository->getConfig($idEmpresa, (int) $cabecera['id_forma_cobro']) ?? [];
 
         // Cada descuento con valor necesita su cuenta; si no hay descuentos, no hace falta.
@@ -933,7 +999,7 @@ class ConciliacionTarjetasService
             $cuentas['id_cuenta_comision'] = $idCuenta;
         }
 
-        return ['puede' => true, 'motivo' => null, 'cuentas' => $cuentas];
+        return ['puede' => true, 'motivo' => null, 'cuentas' => $cuentas, 'puentes' => $puentes];
     }
 
     /**
@@ -942,11 +1008,18 @@ class ConciliacionTarjetasService
      *   Debe  Comisión + otros ..... gasto de la procesadora
      *   Debe  IVA de la comisión ... crédito tributario
      *   Debe  Retención IR / IVA ... lo que retuvo la procesadora
-     *      Haber  Cuenta puente .... bruto conciliado
+     *      Haber  Cuenta puente .... bruto conciliado (una línea por cuenta puente: la de
+     *                                la procesadora y, si se cruzó la parte de un cobro
+     *                                registrado con otra tarjeta, la de esa otra forma)
+     *
+     * @param list<array{id_cuenta:int, monto:float, forma:string}> $puentes Reparto del Haber
+     *        (evaluarContabilidad). Vacío = todo a la cuenta puente de la procesadora.
      */
-    private function generarAsiento(array $cabecera, array $totales, array $depositos, array $cuentas, int $idEmpresa, int $idUsuario): int
+    private function generarAsiento(array $cabecera, array $totales, array $depositos, array $cuentas, int $idEmpresa, int $idUsuario, array $puentes = []): int
     {
-        $mapaCuentas = $this->repository->getDatosCuentas(array_values($cuentas));
+        $mapaCuentas = $this->repository->getDatosCuentas(
+            array_merge(array_values($cuentas), array_column($puentes, 'id_cuenta'))
+        );
         $datosCuenta = static function (int $id) use ($mapaCuentas): array {
             return $mapaCuentas[$id] ?? ['codigo' => '', 'nombre' => ''];
         };
@@ -1002,7 +1075,14 @@ class ConciliacionTarjetasService
             $agregar((int) $cuentas['id_cuenta_retencion_iva'], (float) $totales['total_retencion_iva'], 0.0, 'Retención IVA ' . $proc);
         }
 
-        $agregar((int) $cuentas['puente'], 0.0, (float) $totales['total_bruto_cruzado'], 'Cobros con tarjeta liquidados — ' . $proc);
+        if (count($puentes) <= 1) {
+            $agregar((int) ($puentes[0]['id_cuenta'] ?? $cuentas['puente']), 0.0, (float) $totales['total_bruto_cruzado'], 'Cobros con tarjeta liquidados — ' . $proc);
+        } else {
+            // Cobros registrados con más de una tarjeta: cada cuenta puente recibe lo suyo.
+            foreach ($puentes as $p) {
+                $agregar((int) $p['id_cuenta'], 0.0, (float) $p['monto'], 'Cobros con tarjeta liquidados — ' . ($p['forma'] !== '' ? $p['forma'] : $proc));
+            }
+        }
 
         $this->ajustarCentavos($detalles);
 

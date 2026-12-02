@@ -5,8 +5,8 @@ categoria: Tesorería
 ruta_modulo: modulos/conciliacion-tarjetas
 tipo: modulo
 visibilidad: todos
-etiquetas: conciliar tarjetas, cobros individuales en el banco, cobro por cobro, voucher por voucher, recaps diners, interdin, visa, mastercard, discover, asiento no generado, asiento pendiente, contabilizar conciliacion, payphone, nuvei, datafono, tarjeta de credito, liquidacion, comision de tarjeta, deposito de tarjeta, retenciones tarjeta, cuadrar tarjetas, cobros por depositar, asiento del deposito, imprimir, impresora
-version: 2.6
+etiquetas: conciliar tarjetas, cobros individuales en el banco, cobro por cobro, voucher por voucher, recaps diners, interdin, visa, mastercard, discover, asiento no generado, asiento pendiente, contabilizar conciliacion, payphone, nuvei, datafono, tarjeta de credito, liquidacion, comision de tarjeta, deposito de tarjeta, retenciones tarjeta, cuadrar tarjetas, cobros por depositar, asiento del deposito, imprimir, impresora, pago con dos tarjetas, cruce parcial, pago parcial, cobro dividido, otras tarjetas, emisores distintos, saldo del cobro
+version: 2.7
 orden: 66
 estado: activo
 ---
@@ -114,6 +114,41 @@ ocultarla con el engranaje de las pestañas.
    contable** del mismo modal. Una conciliación cerrada se anula con el botón
    **Anular** de la barra de acciones superior.
 
+## Pago con dos tarjetas registrado como un solo cobro (cruce parcial)
+
+Pasa cuando el cliente paga una factura con **dos tarjetas** (por ejemplo $60 con
+una y $40 con otra) y en el sistema se registró **un solo cobro** de $100 con
+tarjeta. El estado de cuenta trae dos valores, y muchas veces en estados de
+cuenta distintos, porque cada tarjeta es de otro emisor. El cobro se concilia
+**por partes**, sin modificar el ingreso:
+
+1. Seleccione la línea del estado de cuenta (la de $60) y haga clic en el cobro de
+   $100. Como el cobro es mayor que la línea, el sistema pregunta **¿Cruzar como
+   pago parcial?** e indica cuánto se cruza y cuánto queda pendiente. Acepte.
+2. El cobro **sigue en la lista** por lo que le falta: muestra $40 y debajo *saldo
+   de $100*. Bajo la línea, el cruce queda marcado **parcial de $100**.
+3. El resto se cruza igual, con la línea que le corresponde:
+   - **Misma tarjeta**: seleccione la otra línea (la de $40) y haga clic en el cobro.
+   - **Otra tarjeta (otro emisor)**: abra o cree la conciliación de esa otra
+     tarjeta. El cobro aparece **solo** en su lista de cobros, con la etiqueta de la
+     forma de cobro con la que se registró, porque ya tiene una parte conciliada.
+     Seleccione la línea de $40 y haga clic en él.
+
+Si todavía no se ha cruzado ninguna parte y necesita un cobro registrado con
+**otra** forma de tarjeta, active el interruptor **Otras tarjetas** del encabezado
+de *Cobros del sistema*: la lista suma los cobros pendientes de las demás formas
+de cobro con tarjeta, cada uno con su etiqueta. Apagado, solo se ven los de la
+procesadora que se concilia (y los que ya tienen una parte conciliada).
+
+**Cruzar automáticamente** también ayuda: propone como *Cobro dividido — revisar*
+dos o tres líneas del mismo estado de cuenta que suman exactamente un cobro (llega
+sin marcar, para que usted lo confirme), y propone el resto de un cobro ya cruzado
+en parte cuando coincide con una línea.
+
+Puede cerrar una conciliación aunque al cobro le quede saldo: lo que falta sigue
+pendiente y se ofrece en la siguiente. Al **deshacer** un cruce o **anular** la
+conciliación, esa parte vuelve al saldo del cobro.
+
 ## Listado: buscar, filtrar, ordenar y páginas
 
 - **Buscar**: escriba en el buscador; busca en número, observaciones,
@@ -194,16 +229,22 @@ Módulos que contabilizan*, no se genera ninguno.
 
 ## Reglas de negocio
 
-- **Un cobro no se concilia dos veces.** La base de datos lo impide, incluso si
-  dos personas concilian al mismo tiempo.
+- **Un cobro no se concilia por más de su valor.** Cada cobro tiene un **saldo
+  por conciliar** (su monto menos lo ya cruzado, en cualquier conciliación) y
+  nunca se cruza más que ese saldo, incluso si dos personas concilian al mismo
+  tiempo tarjetas distintas. El mismo cobro no se cruza dos veces con la misma
+  línea.
+- **Un cobro puede repartirse entre varias líneas** (pago con dos tarjetas): cada
+  cruce toma una parte y el cobro sigue pendiente por el resto. El ingreso no se
+  modifica: sigue registrado con la forma de cobro original y por su valor total.
 - **Los cobros de una línea no pasan de su bruto.** Se cruza por el **bruto** (lo
   que pagó el cliente), no por el neto: la comisión y las retenciones de la línea
-  se descuentan al cerrar, en el asiento. Por eso, al asignar un cobro, si sumado a
-  lo ya cruzado supera el bruto de la línea, el sistema lo rechaza con *"El valor
-  del cobro es superior al que falta cruzar en la línea"*. Se admite la tolerancia
-  de la configuración (redondeos de centavos). Bajo el bruto de cada línea se ve
-  cuánto **falta** cruzar o si está **completa**; con una línea marcada, la lista
-  de cobros muestra **Falta por cruzar** y atenúa los cobros que no caben.
+  se descuentan al cerrar, en el asiento. Por eso, si el cobro supera lo que falta
+  de la línea, solo se cruza esa parte, y únicamente cuando usted acepta el **pago
+  parcial**. Se admite la tolerancia de la configuración (redondeos de centavos).
+  Bajo el bruto de cada línea se ve cuánto **falta** cruzar o si está
+  **completa**; con una línea marcada, la lista de cobros muestra **Falta por
+  cruzar**.
 - **Lo que no aparece, vuelve.** Un cobro sin línea en el estado de cuenta sigue
   pendiente y se vuelve a ofrecer en la siguiente conciliación, como un cheque
   girado y no cobrado.
@@ -228,7 +269,10 @@ Módulos que contabilizan*, no se genera ninguno.
   que es la llave más confiable para cruzar.
 - **Contabilidad**: al cerrar genera un asiento — Banco **una línea por cobro**
   (el neto de cada línea del estado de cuenta, con el cliente y la autorización),
-  más comisión, IVA y retenciones, contra la cuenta puente por el bruto.
+  más comisión, IVA y retenciones, contra la cuenta puente por el bruto. Si se
+  cruzó la parte de un cobro registrado con **otra** tarjeta, esa parte se acredita
+  a la cuenta puente de la forma con la que se registró el cobro (la que se debitó
+  al cobrar), y el asiento lleva una línea de Haber por cada cuenta puente.
 - **Conciliación Bancaria**: una conciliación **cerrada** aparece en la cuenta bancaria
   destino **cobro por cobro**: un depósito por cada línea cruzada del estado de
   cuenta, por su neto (bruto − comisión − IVA − retenciones − otros), a nombre del
@@ -242,9 +286,17 @@ Módulos que contabilizan*, no se genera ninguno.
 
 ## Errores frecuentes
 
-- **"El valor del cobro es superior al que falta cruzar en la línea"**: ese cobro
-  no cabe en lo que le falta a la línea. Revise si corresponde a otra línea, o
-  deshaga el cruce equivocado (la **x** junto al cobro cruzado) y vuelva a cruzar.
+- **"El valor por cruzar del cobro es superior al que falta cruzar en la línea"**:
+  ese cobro no cabe en lo que le falta a la línea. Si el cliente pagó con más de
+  una tarjeta, crúcelo a mano y acepte el **pago parcial**; si no, revise si
+  corresponde a otra línea, o deshaga el cruce equivocado (la **x** junto al cobro
+  cruzado) y vuelva a cruzar.
+- **"Ese cobro ya está cruzado con esta línea"**: para cambiar el valor cruzado,
+  deshaga ese cruce y vuelva a hacerlo.
+- **"Se cruzó un cobro registrado con la forma de cobro … que no tiene cuenta
+  contable"**: la otra tarjeta también necesita su cuenta puente en *Formas de
+  Cobro/Pago*. La conciliación se cierra igual, sin asiento, y el asiento se
+  genera solo cuando la cuenta esté asignada.
 - **"La forma de cobro no tiene cuenta contable asignada"**: la conciliación se
   guarda igual, pero sin asiento. Asigne una cuenta puente en *Formas de
   Cobro/Pago* si lleva contabilidad; el asiento se genera solo al volver a abrir
@@ -262,9 +314,9 @@ Módulos que contabilizan*, no se genera ninguno.
 - **Las cifras no cuadran por centavos**: pida revisar el separador decimal del
   perfil (punto o coma) y suba la tolerancia si su procesadora redondea distinto.
 - **Un cobro no aparece para cruzar**: revise primero los filtros **Desde / Hasta**
-  y el buscador del encabezado de la lista. Puede estar ya conciliado en otra
-  conciliación, haberse registrado con otra forma de cobro, o pertenecer a otro
-  usuario si usted no tiene acceso total. La fecha del cobro no lo oculta: se
+  y el buscador del encabezado de la lista. Puede estar ya conciliado completo en
+  otra conciliación, haberse registrado con otra forma de cobro con tarjeta (active
+  **Otras tarjetas**), o pertenecer a otro usuario si usted no tiene acceso total. La fecha del cobro no lo oculta: se
   muestran todos los cobros pendientes de la procesadora.
 
 ## Períodos contables cerrados
@@ -279,6 +331,13 @@ igual. Los períodos se abren y se cierran en **Contabilidad → Períodos
 Contables**; reabrir el período permite la operación de inmediato.
 
 ## Historial de cambios
+
+- **2.7** — **Cruce parcial**: un cobro registrado como un solo pago con tarjeta,
+  pero pagado con dos tarjetas, se reparte entre varias líneas del estado de
+  cuenta, incluso de tarjetas de emisores distintos (interruptor **Otras
+  tarjetas**). Cada cobro muestra su saldo por conciliar; el asiento acredita la
+  cuenta puente de la forma con la que se registró el cobro. Nueva sugerencia
+  *Cobro dividido — revisar* en **Cruzar automáticamente**.
 
 - **2.6** — Al cerrar, los cobros se registran **de forma individual** en el banco
   elegido en *Depositado en* (uno por línea cruzada del estado de cuenta, por su

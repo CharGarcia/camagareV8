@@ -228,35 +228,148 @@ class ConciliacionTarjetasRepository extends BaseRepository
 
     // ─── Cobros con tarjeta pendientes de conciliar ──────────────────────────
 
+    /** Qué cobros de OTRAS tarjetas se ofrecen además de los de la procesadora. */
+    public const OTRAS_NINGUNA   = 'ninguna';
+    /** Solo los que ya tienen una parte conciliada (les queda saldo por cruzar). */
+    public const OTRAS_PARCIALES = 'parciales';
+    /** Todos los pendientes de las demás formas de cobro con tarjeta. */
+    public const OTRAS_TODAS     = 'todas';
+
     /**
-     * Cobros con tarjeta que todavía no aparecen en ningún estado de cuenta.
+     * Cobros con tarjeta que todavía tienen SALDO por conciliar.
      *
-     * Un cobro deja esta lista solo cuando se cruza (existe una fila en
-     * conciliacion_tarjetas_cruces sin eliminar), así que al anular una
-     * conciliación sus cobros REAPARECEN aquí automáticamente — que es lo que se
-     * quiere: son como cheques girados y no cobrados.
+     * Un cobro puede repartirse entre varias líneas del estado de cuenta (el cliente
+     * pagó con dos tarjetas y se registró un solo cobro), así que lo que manda es su
+     * saldo: monto del cobro − Σ monto_cruzado de sus cruces vigentes, en cualquier
+     * conciliación. Sale de esta lista cuando el saldo llega a cero; al anular una
+     * conciliación o deshacer un cruce, el saldo vuelve solo — son como cheques
+     * girados y no cobrados.
      *
-     * `dias_transcurridos` alimenta el semáforo de atraso de la vista.
+     * Cada fila trae `cruzado_total` (en todas las conciliaciones), `cruzado_aqui`
+     * (en $idCabeceraActual), `saldo` y `otra_tarjeta` (el cobro se registró con una
+     * forma de cobro distinta de la que se concilia). `dias_transcurridos` alimenta
+     * el semáforo de atraso de la vista.
      *
-     * @param int|null $idCabeceraActual Incluye también los cobros ya cruzados en
-     *                                   ESA conciliación (para poder mostrarlos
-     *                                   marcados mientras se edita el borrador).
+     * @param int|null $idCabeceraActual Incluye también los cobros ya cruzados en ESA
+     *                                   conciliación aunque no les quede saldo (para
+     *                                   pintarlos y filtrar los totales del borrador).
+     * @param string   $otras            OTRAS_*: cobros de otras formas de tarjeta.
      */
     public function getCobrosPendientes(
         int $idEmpresa,
         int $idFormaCobro,
-        ?string $fechaDesde = null,
-        ?string $fechaHasta = null,
-        string $buscar = '',
         ?int $idUsuarioFiltro = null,
-        ?int $idCabeceraActual = null
+        ?int $idCabeceraActual = null,
+        string $otras = self::OTRAS_NINGUNA
     ): array {
-        [$from, $where, $params] = $this->armarConsultaPendientes(
-            $idEmpresa, $idFormaCobro, $fechaDesde, $fechaHasta, $buscar, $idUsuarioFiltro, $idCabeceraActual
+        $tipos = "'" . implode("','", self::TIPOS_LIQUIDACION_DIFERIDA) . "'";
+        $params = [':f2' => $idFormaCobro];
+
+        $alcance = match ($otras) {
+            self::OTRAS_TODAS     => "(ip.id_forma_cobro = :f2 OR UPPER(fp.tipo) IN ({$tipos}))",
+            self::OTRAS_PARCIALES => "(ip.id_forma_cobro = :f2 OR (UPPER(fp.tipo) IN ({$tipos}) AND x.cruzado_total > 0))",
+            default               => "ip.id_forma_cobro = :f2",
+        };
+
+        return $this->consultarCobros(
+            $idEmpresa,
+            $idFormaCobro,
+            $idCabeceraActual,
+            $idUsuarioFiltro,
+            "(x.cruces_aqui > 0 OR (ROUND(ip.monto - x.cruzado_total, 2) > 0 AND {$alcance}))",
+            $params
+        );
+    }
+
+    /**
+     * Cobros con tarjeta por id (ingresos_pagos.id), con su saldo por conciliar, sean de
+     * la forma de cobro que sean. Lo usa cruzar() para validar cada par YA con el candado
+     * tomado, sin releer todos los pendientes.
+     *
+     * @param int[] $idsIngresoPago
+     * @return array<int, array> Indexado por id_ingreso_pago.
+     */
+    public function getCobrosPorIds(int $idEmpresa, int $idFormaCobro, array $idsIngresoPago, ?int $idUsuarioFiltro = null): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $idsIngresoPago))));
+        if ($ids === []) {
+            return [];
+        }
+
+        $tipos  = "'" . implode("','", self::TIPOS_LIQUIDACION_DIFERIDA) . "'";
+        $marcas = [];
+        $params = [':f2' => $idFormaCobro];
+        foreach ($ids as $i => $id) {
+            $marcas[] = ":ip{$i}";
+            $params[":ip{$i}"] = $id;
+        }
+
+        $filas = $this->consultarCobros(
+            $idEmpresa,
+            $idFormaCobro,
+            null,
+            $idUsuarioFiltro,
+            'ip.id IN (' . implode(',', $marcas) . ") AND (ip.id_forma_cobro = :f2 OR UPPER(fp.tipo) IN ({$tipos}))",
+            $params
         );
 
-        $st = $this->db->prepare("SELECT {$this->columnasPendientes()} {$from} {$where}
-                                  ORDER BY ic.fecha_emision ASC, ip.id ASC");
+        $mapa = [];
+        foreach ($filas as $f) {
+            $mapa[(int) $f['id_ingreso_pago']] = $f;
+        }
+        return $mapa;
+    }
+
+    /**
+     * Consulta común de cobros con tarjeta. $condicion se agrega al WHERE base (empresa,
+     * ambiente, ingreso vigente, monto > 0 y registros propios) con sus $params.
+     * Los placeholders no se repiten (PDO pgsql): por eso :f1/:f2 y :cab1/:cab2.
+     */
+    private function consultarCobros(
+        int $idEmpresa,
+        int $idFormaCobro,
+        ?int $idCabeceraActual,
+        ?int $idUsuarioFiltro,
+        string $condicion,
+        array $params
+    ): array {
+        $params += [
+            ':e'    => $idEmpresa,
+            ':amb'  => $this->getTipoAmbiente($idEmpresa),
+            ':f1'   => $idFormaCobro,
+            ':cab1' => (int) ($idCabeceraActual ?? 0),
+            ':cab2' => (int) ($idCabeceraActual ?? 0),
+        ];
+
+        $where = "WHERE ic.id_empresa = :e
+                    AND ic.eliminado  = FALSE
+                    AND ic.estado    <> 'anulado'
+                    AND ic.tipo_ambiente = :amb
+                    AND ip.monto > 0
+                    AND {$condicion}";
+
+        if ($idUsuarioFiltro !== null) {
+            $params[':iuf'] = $idUsuarioFiltro;
+            $where .= " AND ic.created_by = :iuf";
+        }
+
+        $sql = "SELECT {$this->columnasPendientes()}
+                  FROM ingresos_pagos ip
+                 INNER JOIN ingresos_cabecera ic   ON ic.id = ip.id_ingreso
+                 INNER JOIN empresa_formas_pago fp ON fp.id = ip.id_forma_cobro
+                 LEFT  JOIN clientes cl            ON cl.id = ic.id_cliente
+                 -- Lo ya conciliado del cobro: en total y en la conciliación que se edita.
+                 LEFT  JOIN LATERAL (
+                        SELECT COALESCE(SUM(cr.monto_cruzado), 0) AS cruzado_total,
+                               COALESCE(SUM(cr.monto_cruzado) FILTER (WHERE cr.id_cabecera = :cab1), 0) AS cruzado_aqui,
+                               COUNT(*) FILTER (WHERE cr.id_cabecera = :cab2) AS cruces_aqui
+                          FROM conciliacion_tarjetas_cruces cr
+                         WHERE cr.id_ingreso_pago = ip.id AND cr.eliminado = FALSE
+                 ) x ON TRUE
+                 {$where}
+                 ORDER BY (ip.id_forma_cobro <> {$idFormaCobro}) ASC, ic.fecha_emision ASC, ip.id ASC";
+
+        $st = $this->db->prepare($sql);
         $st->execute($params);
         return $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
@@ -272,6 +385,11 @@ class ConciliacionTarjetasRepository extends BaseRepository
                 ip.referencia,
                 ip.id_forma_cobro,
                 fp.nombre            AS procesadora_nombre,
+                (ip.id_forma_cobro <> :f1)           AS otra_tarjeta,
+                x.cruzado_total,
+                x.cruzado_aqui,
+                x.cruces_aqui,
+                ROUND(ip.monto - x.cruzado_total, 2) AS saldo,
                 cl.nombre            AS cliente_nombre,
                 cl.identificacion    AS cliente_identificacion,
                 (CURRENT_DATE - ic.fecha_emision) AS dias_transcurridos,
@@ -303,103 +421,7 @@ class ConciliacionTarjetasRepository extends BaseRepository
                     (SELECT nt.authorization_code FROM nuvei_transacciones nt
                       WHERE nt.id_ingreso = ic.id AND nt.eliminado = FALSE
                       ORDER BY nt.id DESC LIMIT 1)
-                ) AS autorizacion,
-                -- Cruce vigente en la conciliación que se está editando
-                (SELECT cr.id FROM conciliacion_tarjetas_cruces cr
-                  WHERE cr.id_ingreso_pago = ip.id AND cr.eliminado = FALSE
-                  LIMIT 1) AS id_cruce";
-    }
-
-    /**
-     * FROM + WHERE + parámetros de los cobros pendientes.
-     *
-     * @param int|null $idFormaCobro null = todas las procesadoras de liquidación
-     *                               diferida (solo el listado lo usa así).
-     * @return array{0: string, 1: string, 2: array}
-     */
-    private function armarConsultaPendientes(
-        int $idEmpresa,
-        ?int $idFormaCobro,
-        ?string $fechaDesde,
-        ?string $fechaHasta,
-        string $buscar,
-        ?int $idUsuarioFiltro,
-        ?int $idCabeceraActual = null
-    ): array {
-        $params = [
-            ':e'   => $idEmpresa,
-            ':amb' => $this->getTipoAmbiente($idEmpresa),
-        ];
-
-        $where = "WHERE ic.id_empresa = :e
-                    AND ic.eliminado  = FALSE
-                    AND ic.estado    <> 'anulado'
-                    AND ic.tipo_ambiente = :amb
-                    AND ip.monto > 0";
-
-        if ($idFormaCobro !== null) {
-            $params[':f'] = $idFormaCobro;
-            $where .= " AND ip.id_forma_cobro = :f";
-        } else {
-            $tipos = "'" . implode("','", self::TIPOS_LIQUIDACION_DIFERIDA) . "'";
-            $params[':efp'] = $idEmpresa;
-            $where .= " AND fp.id_empresa = :efp AND UPPER(fp.tipo) IN ({$tipos})";
-        }
-
-        // Solo los no cruzados (o los cruzados en la conciliación que se edita).
-        if ($idCabeceraActual !== null) {
-            $params[':cab'] = $idCabeceraActual;
-            $where .= " AND NOT EXISTS (
-                            SELECT 1 FROM conciliacion_tarjetas_cruces cr
-                             WHERE cr.id_ingreso_pago = ip.id
-                               AND cr.eliminado = FALSE
-                               AND cr.id_cabecera <> :cab)";
-        } else {
-            $where .= " AND NOT EXISTS (
-                            SELECT 1 FROM conciliacion_tarjetas_cruces cr
-                             WHERE cr.id_ingreso_pago = ip.id
-                               AND cr.eliminado = FALSE)";
-        }
-
-        if ($fechaDesde !== null && $fechaDesde !== '') {
-            $params[':desde'] = $fechaDesde;
-            $where .= " AND ic.fecha_emision >= :desde";
-        }
-        if ($fechaHasta !== null && $fechaHasta !== '') {
-            $params[':hasta'] = $fechaHasta;
-            $where .= " AND ic.fecha_emision <= :hasta";
-        }
-        if ($idUsuarioFiltro !== null) {
-            $params[':iuf'] = $idUsuarioFiltro;
-            $where .= " AND ic.created_by = :iuf";
-        }
-
-        // Buscador: texto libre multi-palabra (§9) + filtros clave:valor.
-        $parsed = FiltrosBusqueda::parsear($buscar);
-        if ($parsed['texto_libre'] !== '') {
-            $cond = FiltrosBusqueda::condicionTexto(
-                ['cl.nombre', 'cl.identificacion', 'ic.numero_ingreso', 'ip.referencia'],
-                $parsed['texto_libre'],
-                $params,
-                'ctp'
-            );
-            if ($cond !== '') {
-                $where .= " AND {$cond}";
-            }
-        }
-        FiltrosBusqueda::aplicarFiltros($where, $params, $parsed['filtros'], [
-            'texto'    => ['cliente' => 'cl.nombre', 'ingreso' => 'ic.numero_ingreso', 'procesadora' => 'fp.nombre'],
-            'exacto'   => ['identificacion' => 'cl.identificacion'],
-            'fecha'    => ['fecha' => 'ic.fecha_emision'],
-            'numerico' => ['monto' => 'ip.monto'],
-        ]);
-
-        $from = "FROM ingresos_pagos ip
-                 INNER JOIN ingresos_cabecera ic   ON ic.id = ip.id_ingreso
-                 INNER JOIN empresa_formas_pago fp ON fp.id = ip.id_forma_cobro
-                 LEFT  JOIN clientes cl            ON cl.id = ic.id_cliente";
-
-        return [$from, $where, $params];
+                ) AS autorizacion";
     }
 
     // ─── Cabecera de la conciliación ─────────────────────────────────────────
@@ -879,17 +901,33 @@ class ConciliacionTarjetasRepository extends BaseRepository
         )->execute([':u' => $idUsuario, ':cab' => $idCabecera]);
     }
 
-    /** Cruces de una conciliación, con los datos del cobro para mostrarlos. */
+    /**
+     * Cruces de una conciliación, con los datos del cobro para mostrarlos.
+     *
+     * Trae también la forma de cobro con la que se REGISTRÓ el cobro y su cuenta contable
+     * efectiva (`cobro_id_cuenta`): un cobro pagado con dos tarjetas puede cruzarse en la
+     * conciliación de otra procesadora, y el asiento debe acreditar la cuenta puente que
+     * ese cobro debitó, no la de la procesadora que se concilia. `cobro_monto` permite
+     * saber si el cruce es parcial (monto_cruzado < cobro_monto).
+     */
     public function getCruces(int $idCabecera, int $idEmpresa): array
     {
         $sql = "SELECT cr.*,
                        ic.numero_ingreso, ic.fecha_emision, ic.id_cliente,
                        cl.nombre AS cliente_nombre,
+                       ip.monto          AS cobro_monto,
+                       ip.id_forma_cobro AS cobro_id_forma,
+                       fpc.nombre        AS cobro_forma_nombre,
+                       fpc.id_banco      AS cobro_forma_id_banco,
+                       COALESCE(apc.id_cuenta, fpc.id_cuenta_contable) AS cobro_id_cuenta,
                        (SELECT string_agg(idet.numero_documento, ', ' ORDER BY idet.id)
                           FROM ingresos_detalle idet WHERE idet.id_ingreso = ic.id) AS documentos
                   FROM conciliacion_tarjetas_cruces cr
                   INNER JOIN ingresos_cabecera ic ON ic.id = cr.id_ingreso
                   LEFT  JOIN clientes cl          ON cl.id = ic.id_cliente
+                  LEFT  JOIN ingresos_pagos ip    ON ip.id = cr.id_ingreso_pago
+                  LEFT  JOIN empresa_formas_pago fpc ON fpc.id = ip.id_forma_cobro
+                  {$this->joinCuentaFormaCobro('fpc', 'apc')}
                  WHERE cr.id_cabecera = :cab AND cr.id_empresa = :e AND cr.eliminado = FALSE
                  ORDER BY cr.id ASC";
         $st = $this->db->prepare($sql);
@@ -952,29 +990,28 @@ class ConciliacionTarjetasRepository extends BaseRepository
     }
 
     /**
-     * Candado del recurso "cobros pendientes de esta procesadora" (§8): se toma
-     * antes de leer los pendientes en cualquier flujo que después escriba cruces,
-     * para que dos usuarios conciliando a la vez no crucen el mismo cobro.
+     * Candado del recurso "saldo por conciliar de los cobros con tarjeta" (§8): se toma
+     * antes de leer los saldos en cualquier flujo que después escriba cruces, para que
+     * dos usuarios conciliando a la vez no crucen el mismo saldo.
+     * Es por EMPRESA y no por procesadora: un cobro puede cruzarse en la conciliación de
+     * otra tarjeta (pago con dos tarjetas registrado como un solo cobro), así que dos
+     * conciliaciones de procesadoras distintas compiten por el mismo saldo.
      * Se libera solo con el COMMIT/ROLLBACK de la transacción en curso.
      */
-    public function lockConciliacion(int $idEmpresa, int $idFormaCobro): void
+    public function lockConciliacion(int $idEmpresa): void
     {
-        $this->db->prepare("SELECT pg_advisory_xact_lock(hashtext('conciliacion_tarjetas_cruce:' || :e || ':' || :f))")
-                 ->execute([':e' => $idEmpresa, ':f' => $idFormaCobro]);
+        $this->db->prepare("SELECT pg_advisory_xact_lock(hashtext('conciliacion_tarjetas_cruce:' || :e))")
+                 ->execute([':e' => $idEmpresa]);
     }
 
-    /** Un cobro ya está cruzado en otra conciliación vigente. */
-    public function estaCruzado(int $idIngresoPago, ?int $exceptoCabecera = null): bool
+    /** ¿El cobro ya tiene un cruce vigente con ESA línea? (el par no se repite). */
+    public function estaCruzadoConLinea(int $idIngresoPago, int $idLinea): bool
     {
-        $sql = "SELECT COUNT(*) FROM conciliacion_tarjetas_cruces
-                 WHERE id_ingreso_pago = :ip AND eliminado = FALSE";
-        $params = [':ip' => $idIngresoPago];
-        if ($exceptoCabecera !== null) {
-            $sql .= " AND id_cabecera <> :cab";
-            $params[':cab'] = $exceptoCabecera;
-        }
-        $st = $this->db->prepare($sql);
-        $st->execute($params);
+        $st = $this->db->prepare(
+            "SELECT COUNT(*) FROM conciliacion_tarjetas_cruces
+              WHERE id_ingreso_pago = :ip AND id_linea = :l AND eliminado = FALSE"
+        );
+        $st->execute([':ip' => $idIngresoPago, ':l' => $idLinea]);
         return (int) $st->fetchColumn() > 0;
     }
 }

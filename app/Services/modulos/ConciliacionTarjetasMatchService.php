@@ -18,8 +18,15 @@ namespace App\Services\modulos;
  *   3. monto_fecha   — mismo valor y fecha cercana, si no hay ambigüedad
  *   4. monto         — mismo valor y candidato único en todo el archivo
  *
- * Un cobro se asigna a lo sumo a una línea: en cuanto se propone, sale del
- * conjunto de candidatos.
+ *   5. cobro_dividido — dos o tres líneas que suman exactamente un cobro (el cliente
+ *      pagó con más de una tarjeta y se registró un solo cobro). Siempre para revisar.
+ *
+ * El valor que se compara de cada cobro es su SALDO por conciliar, no su monto: un
+ * cobro con una parte ya cruzada (aquí o en la conciliación de otra tarjeta) se
+ * propone por lo que le falta.
+ *
+ * En los criterios 1 a 4 un cobro se asigna a lo sumo a una línea: en cuanto se
+ * propone, sale del conjunto de candidatos.
  */
 class ConciliacionTarjetasMatchService
 {
@@ -31,7 +38,11 @@ class ConciliacionTarjetasMatchService
         'referencia'   => 85.0,
         'monto_fecha'  => 70.0,
         'monto'        => 55.0,
+        'cobro_dividido' => 50.0,
     ];
+
+    /** Más líneas candidatas que esto y no se buscan tríos (crece al cubo). */
+    private const MAX_LINEAS_TRIOS = 40;
 
     /**
      * @param array $lineas Filas de conciliacion_tarjetas_lineas (sin cruzar)
@@ -42,6 +53,13 @@ class ConciliacionTarjetasMatchService
     {
         $disponibles = [];
         foreach ($cobros as $c) {
+            // Se trabaja con el saldo por conciliar: es lo que todavía puede cruzarse.
+            if (isset($c['saldo'])) {
+                $c['monto'] = (float) $c['saldo'];
+            }
+            if ((float) $c['monto'] <= 0) {
+                continue;
+            }
             $disponibles[(int) $c['id_ingreso_pago']] = $c;
         }
 
@@ -73,6 +91,33 @@ class ConciliacionTarjetasMatchService
                     ]],
                     'score'     => self::SCORE[$criterio],
                     'criterio'  => $criterio,
+                ];
+            }
+        }
+
+        // Cobro dividido: líneas que quedaron sin pareja y que, juntas, suman un cobro.
+        // Antes que los depósitos, para que un consolidado no se lleve ese cobro entero.
+        $sinPareja = array_filter($transacciones, static fn($l) => !isset($sugerencias[(int) $l['id']]));
+        foreach ($disponibles as $idPago => $cobro) {
+            $grupo = $this->buscarLineasParaCobro($cobro, $sinPareja);
+            if ($grupo === null) {
+                continue;
+            }
+            unset($disponibles[$idPago]);
+            foreach ($grupo as $linea) {
+                $idLinea = (int) $linea['id'];
+                unset($sinPareja[array_search($linea, $sinPareja, true)]);
+                $sugerencias[$idLinea] = [
+                    'id_linea' => $idLinea,
+                    'cobros'   => [[
+                        'id_ingreso_pago' => (int) $cobro['id_ingreso_pago'],
+                        'id_ingreso'      => (int) $cobro['id_ingreso'],
+                        // La parte del cobro que se cruza con esta línea.
+                        'monto'           => round((float) $linea['monto_bruto'], 2),
+                    ]],
+                    'score'    => self::SCORE['cobro_dividido'],
+                    'criterio' => 'cobro_dividido',
+                    'parcial'  => true,
                 ];
             }
         }
@@ -193,6 +238,69 @@ class ConciliacionTarjetasMatchService
         }
 
         return count($coincidencias) === 1 ? $coincidencias[0] : null;
+    }
+
+    /**
+     * Cobro dividido: dos o tres líneas del estado de cuenta, de fecha cercana a la del
+     * cobro, cuyos brutos suman exactamente lo que le falta conciliar. Solo se propone si
+     * hay UNA combinación posible: con dos, es ambiguo y lo arma el usuario.
+     *
+     * @param array $lineas Líneas de transacción todavía sin sugerencia
+     * @return array[]|null Las líneas del grupo
+     */
+    private function buscarLineasParaCobro(array $cobro, array $lineas): ?array
+    {
+        $objetivo = round((float) $cobro['monto'], 2);
+        $fecha    = (string) ($cobro['fecha_emision'] ?? '');
+        if ($objetivo <= 0 || $fecha === '') {
+            return null;
+        }
+
+        $candidatas = [];
+        foreach ($lineas as $l) {
+            $bruto = round((float) $l['monto_bruto'], 2);
+            if ($bruto <= 0 || $bruto >= $objetivo) {
+                continue;
+            }
+            if ($this->diasEntre($fecha, (string) ($l['fecha_movimiento'] ?? '')) <= self::DIAS_VENTANA) {
+                $candidatas[] = $l;
+            }
+        }
+        $n = count($candidatas);
+        if ($n < 2) {
+            return null;
+        }
+
+        // En centavos, para comparar sumas sin errores de coma flotante.
+        $cent = static fn($l): int => (int) round((float) $l['monto_bruto'] * 100);
+        $meta = (int) round($objetivo * 100);
+
+        $encontrado = null;
+        $buscarTrios = $n <= self::MAX_LINEAS_TRIOS;
+        for ($i = 0; $i < $n - 1; $i++) {
+            for ($j = $i + 1; $j < $n; $j++) {
+                $suma = $cent($candidatas[$i]) + $cent($candidatas[$j]);
+                if ($suma === $meta) {
+                    if ($encontrado !== null) {
+                        return null;   // segunda combinación: ambiguo
+                    }
+                    $encontrado = [$candidatas[$i], $candidatas[$j]];
+                }
+                if (!$buscarTrios || $suma >= $meta) {
+                    continue;
+                }
+                for ($k = $j + 1; $k < $n; $k++) {
+                    if ($suma + $cent($candidatas[$k]) === $meta) {
+                        if ($encontrado !== null) {
+                            return null;
+                        }
+                        $encontrado = [$candidatas[$i], $candidatas[$j], $candidatas[$k]];
+                    }
+                }
+            }
+        }
+
+        return $encontrado;
     }
 
     /**

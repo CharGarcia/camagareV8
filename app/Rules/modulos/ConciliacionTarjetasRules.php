@@ -90,7 +90,7 @@ class ConciliacionTarjetasRules
      * @param array $linea  Fila de conciliacion_tarjetas_lineas
      * @param array $cobro  Fila devuelta por getCobrosPendientes()
      */
-    public function validarCruce(?array $cabecera, ?array $linea, ?array $cobro, bool $yaCruzado): void
+    public function validarCruce(?array $cabecera, ?array $linea, ?array $cobro, bool $parYaCruzado): void
     {
         if ($cabecera === null) {
             throw new \Exception('La conciliación no existe.');
@@ -104,38 +104,56 @@ class ConciliacionTarjetasRules
         if ($cobro === null) {
             throw new \Exception('El cobro seleccionado no existe o ya no está disponible.');
         }
-        if ($yaCruzado) {
-            throw new \Exception('Ese cobro ya está conciliado en otra conciliación.');
+        if ($parYaCruzado) {
+            throw new \Exception('Ese cobro ya está cruzado con esta línea. Para cambiar el valor, deshaga el cruce y vuelva a cruzarlo.');
+        }
+        if (round((float) ($cobro['saldo'] ?? 0), 2) <= 0) {
+            throw new \Exception('Ese cobro ya está conciliado completo: no le queda saldo por cruzar.');
         }
     }
 
     /**
+     * Cuánto del cobro se cruza con la línea.
+     *
      * Lo cruzado en una línea no puede pasar de su bruto: la comisión y las retenciones
      * de la línea se calcularon sobre ese bruto, y al cerrar se descuentan de lo cruzado.
      * Si sobran cobros, la cuenta puente se acredita de más y el depósito se infla.
-     * Se admite la tolerancia de la procesadora (redondeos de centavos).
      *
+     *  • El saldo del cobro cabe en lo que falta de la línea (con la tolerancia de la
+     *    procesadora, por redondeos de centavos) → se cruza TODO el saldo.
+     *  • No cabe y se pidió cruce PARCIAL → se cruza solo lo que falta de la línea; el
+     *    resto del cobro sigue pendiente para otra línea (el cliente pagó con dos
+     *    tarjetas y se registró un solo cobro).
+     *  • No cabe y no se pidió parcial → se rechaza, como siempre.
+     *
+     * @param array $cobro     Fila de getCobrosPendientes()/getCobrosPorIds(); `saldo` es
+     *                         lo que le queda por conciliar (ya descontado lo cruzado antes).
      * @param float $yaCruzado Suma de los cobros ya cruzados en la línea
+     * @param bool  $parcial   El usuario aceptó cruzar solo una parte del cobro
      */
-    public function validarSaldoLinea(array $linea, array $cobro, float $yaCruzado, float $tolerancia): void
+    public function resolverMontoCruce(array $linea, array $cobro, float $yaCruzado, float $tolerancia, bool $parcial): float
     {
         $bruto = round((float) $linea['monto_bruto'], 2);
-        $monto = round((float) $cobro['monto'], 2);
+        $saldo = round((float) $cobro['saldo'], 2);
         $falta = round($bruto - $yaCruzado, 2);
 
-        if (round($yaCruzado + $monto, 2) <= round($bruto + $tolerancia, 2) + 0.0001) {
-            return;
+        if (round($yaCruzado + $saldo, 2) <= round($bruto + $tolerancia, 2) + 0.0001) {
+            return $saldo;
         }
 
         $fmt = static fn(float $v) => '$' . number_format($v, 2, ',', '.');
-        throw new \Exception(
-            $falta > 0
-                ? sprintf(
-                    'El valor del cobro (%s) es superior al que falta cruzar en la línea (%s de %s).',
-                    $fmt($monto), $fmt($falta), $fmt($bruto)
-                )
-                : sprintf('La línea de %s ya está cruzada completa: no admite más cobros.', $fmt($bruto))
-        );
+        if ($falta <= 0) {
+            throw new \Exception(sprintf('La línea de %s ya está cruzada completa: no admite más cobros.', $fmt($bruto)));
+        }
+        if (!$parcial) {
+            throw new \Exception(sprintf(
+                'El valor por cruzar del cobro (%s) es superior al que falta cruzar en la línea (%s de %s). '
+                . 'Si el cliente pagó con más de una tarjeta, crúcelo como pago parcial.',
+                $fmt($saldo), $fmt($falta), $fmt($bruto)
+            ));
+        }
+
+        return $falta;
     }
 
     /**

@@ -14,6 +14,7 @@
 let CTAR_detalle      = null;   // detalle completo de la conciliación abierta
 let CTAR_lineaSel     = null;   // id de la línea seleccionada para cruzar
 let CTAR_cobrosCache  = [];
+let CTAR_otrasTarjetas = false; // «Otras tarjetas»: ofrecer también cobros registrados con otra forma de tarjeta
 let CTAR_perfilesCache = [];
 
 // ─── Utilidades ─────────────────────────────────────────────────────────────
@@ -195,6 +196,9 @@ function CTAR_nueva() {
 
     CTAR_detalle = null;
     CTAR_lineaSel = null;
+    CTAR_otrasTarjetas = false;
+    const chkOtras = document.getElementById('ctar-m-otras-tarjetas');
+    if (chkOtras) { chkOtras.checked = false; chkOtras.disabled = true; }
     CTAR_limpiarFiltrosListas();
 
     document.getElementById('ctar-m-id').value = '';
@@ -225,7 +229,8 @@ function CTAR_nueva() {
 
 async function CTAR_abrir(id) {
     try {
-        CTAR_detalle = await CTAR_api(`detalleAjax?id=${id}`);
+        CTAR_otrasTarjetas = false;
+        CTAR_detalle = await CTAR_api(CTAR_urlDetalle(id));
         CTAR_lineaSel = null;
         CTAR_limpiarFiltrosListas();
         document.getElementById('ctar-m-archivo').value = '';
@@ -273,10 +278,25 @@ function CTAR_cargarAsiento() {
 /** ¿Está visible la pestaña del asiento? (para refrescarla tras cerrar o anular). */
 const CTAR_asientoVisible = () => !!document.querySelector('#ctar-pane-asiento.active');
 
+/** URL del detalle; con «Otras tarjetas» activado pide también los cobros de las demás formas de tarjeta. */
+function CTAR_urlDetalle(id) {
+    return `detalleAjax?id=${id}` + (CTAR_otrasTarjetas ? '&otras=1' : '');
+}
+
+/** Interruptor «Otras tarjetas» de la lista de cobros. */
+async function CTAR_alternarOtrasTarjetas(activo) {
+    CTAR_otrasTarjetas = !!activo;
+    try {
+        await CTAR_refrescarDetalle();
+    } catch (e) {
+        CTAR_aviso('error', 'No se pudieron cargar los cobros', e.message);
+    }
+}
+
 async function CTAR_refrescarDetalle() {
     const id = document.getElementById('ctar-m-id').value;
     if (!id) return;
-    CTAR_detalle = await CTAR_api(`detalleAjax?id=${id}`);
+    CTAR_detalle = await CTAR_api(CTAR_urlDetalle(id));
     // La línea seleccionada se conserva entre refrescos, salvo que ya no exista (eliminada).
     if (CTAR_lineaSel && !(CTAR_detalle.lineas || []).some((l) => String(l.id) === String(CTAR_lineaSel))) {
         CTAR_lineaSel = null;
@@ -434,6 +454,7 @@ function CTAR_pintarLineas() {
             <div class="small text-muted ps-3">
                 <i class="bi bi-arrow-return-right"></i>
                 ${CTAR_esc(cr.documentos || cr.numero_ingreso)} — ${CTAR_esc(cr.cliente_nombre || '')} · $${CTAR_num(cr.monto_cruzado)}
+                ${CTAR_etiquetasCruce(cr)}
                 ${editable ? `<button class="btn btn-link btn-sm text-danger py-0 px-1"
                         onclick="CTAR_descruzar(${cr.id})" title="Deshacer cruce"><i class="bi bi-x-lg"></i></button>` : ''}
             </div>`).join('');
@@ -463,6 +484,29 @@ function CTAR_pintarLineas() {
             </tr>
             ${cruzados ? `<tr class="${seleccionada ? 'table-primary' : ''}"><td colspan="8" class="py-0 pb-1">${cruzados}</td></tr>` : ''}`;
     }).join('');
+}
+
+/**
+ * Etiquetas de un cruce: «parcial» si solo cubre una parte del cobro (el cliente pagó con
+ * más de una tarjeta) y la forma de cobro con la que se registró, si es otra tarjeta.
+ */
+function CTAR_etiquetasCruce(cr) {
+    let html = '';
+    const total = CMG_r2(parseFloat(cr.cobro_monto) || 0);
+    if (total > 0 && CMG_r2(parseFloat(cr.monto_cruzado) || 0) < total) {
+        html += ` <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25"
+                    title="Parte de un cobro de $${CTAR_num(total)}">parcial de $${CTAR_num(total)}</span>`;
+    }
+    if (cr.cobro_id_forma && String(cr.cobro_id_forma) !== String(CTAR_detalle.cabecera.id_forma_cobro)) {
+        html += ` <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25"
+                    title="El cobro se registró con otra forma de cobro">${CTAR_esc(cr.cobro_forma_nombre || 'otra tarjeta')}</span>`;
+    }
+    return html;
+}
+
+/** Lo que le queda por conciliar a un cobro (su monto menos lo ya cruzado en cualquier conciliación). */
+function CTAR_saldoCobro(c) {
+    return CMG_r2(c.saldo !== undefined && c.saldo !== null ? (parseFloat(c.saldo) || 0) : (parseFloat(c.monto) || 0));
 }
 
 /** Bruto, suma ya cruzada y lo que falta de una línea del estado de cuenta. */
@@ -506,8 +550,15 @@ function CTAR_pintarCobros(filtro = null) {
     const editable = CTAR_detalle.cabecera.estado === 'borrador';
     const limite = CTAR_diasEsperados(CTAR_detalle.cabecera.id_forma_cobro);
 
-    // Solo los que aún no están cruzados en esta conciliación.
-    CTAR_cobrosCache = (CTAR_detalle.cobros || []).filter((c) => !c.id_cruce);
+    // Los que todavía tienen saldo por conciliar. Un cobro cruzado en parte (el cliente
+    // pagó con dos tarjetas) sigue en la lista por lo que le falta.
+    CTAR_cobrosCache = (CTAR_detalle.cobros || []).filter((c) => CTAR_saldoCobro(c) > 0);
+
+    const chkOtras = document.getElementById('ctar-m-otras-tarjetas');
+    if (chkOtras) {
+        chkOtras.checked = CTAR_otrasTarjetas;
+        chkOtras.disabled = !editable;
+    }
 
     // Filtro Desde/Hasta del encabezado de la tarjeta: fecha de la FACTURA (la columna
     // «Fecha fact.»). Si el cobro cubrió varias, basta con que una caiga en el rango.
@@ -544,17 +595,29 @@ function CTAR_pintarCobros(filtro = null) {
         const celdaFechas = docs.length
             ? docs.map((d) => `<div class="text-nowrap">${d.fecha ? CTAR_fecha(d.fecha) : '—'}</div>`).join('')
             : '—';
-        const noCabe = saldoSel && CMG_r2(parseFloat(c.monto) || 0) > CMG_r2(saldoSel.falta + tolerancia) + 0.0001;
+        const saldo = CTAR_saldoCobro(c);
+        const monto = CMG_r2(parseFloat(c.monto) || 0);
+        const noCabe = saldoSel && saldo > CMG_r2(saldoSel.falta + tolerancia) + 0.0001;
+        const lineaLlena = saldoSel && saldoSel.falta <= 0;
+        // Con una parte ya conciliada: se ve lo que falta y, debajo, el total del cobro.
+        const parcial = saldo < monto
+            ? `<div class="small text-warning fw-normal" title="Ya se conciliaron $${CTAR_num(monto - saldo)} de este cobro">saldo de $${CTAR_num(monto)}</div>`
+            : '';
+        const otra = c.otra_tarjeta
+            ? `<div><span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25"
+                    title="Cobro registrado con otra forma de cobro con tarjeta">${CTAR_esc(c.procesadora_nombre || 'otra tarjeta')}</span></div>`
+            : '';
         return `
-        <tr class="${noCabe ? 'opacity-50' : ''}" style="cursor:${puedeCruzar ? 'pointer' : 'default'};"
+        <tr class="${noCabe && lineaLlena ? 'opacity-50' : ''}" style="cursor:${puedeCruzar ? 'pointer' : 'default'};"
             ${puedeCruzar ? `onclick="CTAR_cruzarCon(${c.id_ingreso_pago})"` : ''}
             title="${!puedeCruzar ? 'Seleccione primero una línea del estado de cuenta'
-                : noCabe ? 'Su valor es superior al que falta cruzar en la línea seleccionada'
+                : lineaLlena ? 'La línea seleccionada ya está cruzada completa'
+                : noCabe ? 'Su valor es superior al que falta en la línea: se puede cruzar como pago parcial'
                 : 'Cruzar con la línea seleccionada'}">
-            <td class="ps-3 fw-medium">${celdaDocs}</td>
+            <td class="ps-3 fw-medium">${celdaDocs}${otra}</td>
             <td class="small" title="Cobro ${CTAR_esc(c.numero_ingreso || '')} del ${CTAR_fecha(c.fecha_emision)}">${celdaFechas}</td>
             <td class="small">${CTAR_esc(c.cliente_nombre || '—')}</td>
-            <td class="text-end fw-bold">$${CTAR_num(c.monto)}</td>
+            <td class="text-end fw-bold">$${CTAR_num(saldo)}${parcial}</td>
             <td class="text-center">${CTAR_badgeDias(c.dias_transcurridos, limite)}</td>
         </tr>`;
     }).join('');
@@ -625,10 +688,12 @@ function CTAR_textoBuscarCobro() {
 function CTAR_cobroCoincideTexto(c, q) {
     if (!q) return true;
     return (
-        `${c.documentos || ''} ${c.cliente_nombre || ''} ${c.numero_ingreso || ''} ${c.monto} `
+        `${c.documentos || ''} ${c.cliente_nombre || ''} ${c.numero_ingreso || ''} ${c.monto} ${c.saldo ?? ''} ${c.otra_tarjeta ? (c.procesadora_nombre || '') : ''} `
         + CTAR_documentosCobro(c).map((d) => CTAR_fecha(d.fecha)).join(' ')
     ).toLowerCase().includes(q);
 }
+
+let CTAR_cruzando = false;   // un cruce a la vez (doble clic sobre el cobro)
 
 async function CTAR_cruzarCon(idIngresoPago) {
     if (!CTAR_lineaSel) {
@@ -636,27 +701,38 @@ async function CTAR_cruzarCon(idIngresoPago) {
         return;
     }
 
-    // Aviso inmediato si el cobro no cabe en lo que falta de la línea. El servidor
-    // vuelve a validarlo (ConciliacionTarjetasRules::validarSaldoLinea).
-    const linea = CTAR_lineaSeleccionada();
-    const cobro = (CTAR_detalle.cobros || []).find((c) => String(c.id_ingreso_pago) === String(idIngresoPago));
-    if (linea && cobro) {
-        const s = CTAR_saldoLinea(linea);
-        const monto = CMG_r2(parseFloat(cobro.monto) || 0);
-        const tolerancia = parseFloat(CTAR_detalle.tolerancia ?? 0.05) || 0;
-        if (CMG_r2(s.cruzado + monto) > CMG_r2(s.bruto + tolerancia) + 0.0001) {
-            CTAR_aviso('warning', 'Valor superior',
-                s.falta > 0
-                    ? `El valor del cobro ($${CTAR_num(monto)}) es superior al que falta cruzar en la línea ($${CTAR_num(s.falta)} de $${CTAR_num(s.bruto)}).`
-                    : `La línea de $${CTAR_num(s.bruto)} ya está cruzada completa: no admite más cobros.`);
-            return;
-        }
-    }
-
+    // Si lo que le falta al cobro no cabe en la línea, se ofrece cruzarlo como pago
+    // PARCIAL (el cliente pagó con más de una tarjeta y se registró un solo cobro): se
+    // cruza solo lo que falta de la línea y el resto del cobro sigue pendiente. El
+    // servidor vuelve a calcularlo bajo candado (ConciliacionTarjetasRules::resolverMontoCruce).
+    if (CTAR_cruzando) return;
+    CTAR_cruzando = true;
     try {
+        const linea = CTAR_lineaSeleccionada();
+        const cobro = (CTAR_detalle.cobros || []).find((c) => String(c.id_ingreso_pago) === String(idIngresoPago));
+        let parcial = false;
+        if (linea && cobro) {
+            const s = CTAR_saldoLinea(linea);
+            const saldo = CTAR_saldoCobro(cobro);
+            const tolerancia = parseFloat(CTAR_detalle.tolerancia ?? 0.05) || 0;
+            if (CMG_r2(s.cruzado + saldo) > CMG_r2(s.bruto + tolerancia) + 0.0001) {
+                if (s.falta <= 0) {
+                    CTAR_aviso('warning', 'Línea completa',
+                        `La línea de $${CTAR_num(s.bruto)} ya está cruzada completa: no admite más cobros.`);
+                    return;
+                }
+                if (!await CTAR_confirmar('¿Cruzar como pago parcial?',
+                    `El cobro tiene $${CTAR_num(saldo)} por conciliar y a la línea le faltan $${CTAR_num(s.falta)}. `
+                    + `Se cruzarán $${CTAR_num(s.falta)} y quedarán $${CTAR_num(saldo - s.falta)} del cobro pendientes `
+                    + 'para cruzarlos con otra línea (de esta u otra tarjeta).',
+                    'Sí, cruzar parcial')) return;
+                parcial = true;
+            }
+        }
+
         const r = await CTAR_post('cruzarAjax', {
             id_cabecera: document.getElementById('ctar-m-id').value,
-            pares: [{ id_linea: CTAR_lineaSel, id_ingreso_pago: idIngresoPago, origen: 'manual' }],
+            pares: [{ id_linea: CTAR_lineaSel, id_ingreso_pago: idIngresoPago, origen: 'manual', parcial }],
         });
         if (r.omitidos && r.omitidos.length) {
             CTAR_aviso('warning', 'No se pudo cruzar', r.omitidos[0].motivo);
@@ -666,6 +742,8 @@ async function CTAR_cruzarCon(idIngresoPago) {
         await CTAR_refrescarDetalle();
     } catch (e) {
         CTAR_aviso('error', 'Error al cruzar', e.message);
+    } finally {
+        CTAR_cruzando = false;
     }
 }
 
@@ -689,6 +767,8 @@ const CTAR_CRITERIOS = {
     monto:        { texto: 'Solo monto — revisar', clase: 'bg-warning text-dark', marcado: false },
     // Depósito consolidado: varios cobros cuya suma da el bruto de la línea.
     deposito_suma: { texto: 'Suma del depósito',  clase: 'bg-info text-dark',    marcado: true },
+    // Cobro repartido entre varias líneas (pago con más de una tarjeta): siempre a revisar.
+    cobro_dividido: { texto: 'Cobro dividido — revisar', clase: 'bg-warning text-dark', marcado: false },
 };
 
 let CTAR_sugerencias = [];
@@ -723,6 +803,8 @@ async function CTAR_sugerir() {
             return `<div class="text-truncate" style="max-width:360px;">
                         <span class="fw-medium">${CTAR_esc(info.documentos || info.numero_ingreso || '—')}</span>
                         <span class="text-muted">· ${CTAR_esc(info.cliente_nombre || '')}</span>
+                        ${s.parcial ? `<span class="text-warning">· parte de $${CTAR_num(info.monto)}</span>` : ''}
+                        ${info.otra_tarjeta ? `<span class="text-info">· ${CTAR_esc(info.procesadora_nombre || 'otra tarjeta')}</span>` : ''}
                     </div>`;
         }).join('');
 
@@ -771,6 +853,7 @@ async function CTAR_aplicarSugerencias() {
             origen: 'auto',
             score: s.score,
             criterio: s.criterio,
+            parcial: !!s.parcial,
         }));
     });
     if (!pares.length) return;

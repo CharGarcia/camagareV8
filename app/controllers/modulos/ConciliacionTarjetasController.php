@@ -109,10 +109,13 @@ class ConciliacionTarjetasController extends BaseModuloController
     public function detalleAjax(): void
     {
         $this->requireLeer();
+        // otras=1: «Otras tarjetas» activado en la lista de cobros (pago con dos tarjetas
+        // de emisores distintos registrado como un solo cobro).
         $this->responder(fn() => $this->service->getDetalle(
             (int) ($_GET['id'] ?? 0),
             (int) $_SESSION['id_empresa'],
-            $this->idUsuarioFiltro()
+            $this->idUsuarioFiltro(),
+            !empty($_GET['otras'])
         ));
     }
 
