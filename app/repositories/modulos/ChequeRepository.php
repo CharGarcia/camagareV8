@@ -173,11 +173,12 @@ class ChequeRepository extends BaseRepository
      * (excluye egresos anulados) pero sin los JOIN de detalle: getChequePorPago()
      * trae los datos completos para el PDF de cada cheque individual.
      */
-    public function getParaDescargaMasiva(int $idEmpresa, ?string $fechaDesde, ?string $fechaHasta, ?int $numeroDesde, ?int $numeroHasta, ?int $idUsuarioFiltro): array
+    public function getParaDescargaMasiva(int $idEmpresa, ?string $fechaDesde, ?string $fechaHasta, ?int $numeroDesde, ?int $numeroHasta, ?int $idUsuarioFiltro, ?int $idTercero = null): array
     {
         $params = [':id_empresa' => $idEmpresa];
         $where = $this->whereBaseCheques()
             . ' ' . $this->condicionRangoDescargaMasiva('ep.', $fechaDesde, $fechaHasta, $numeroDesde, $numeroHasta, $params, 'fecha_cobro', 'numero_cheque');
+        $where .= $this->condicionTerceroDescargaMasiva('e.id_proveedor', $idTercero, $params);
         if ($idUsuarioFiltro !== null) {
             $where .= ' AND e.created_by = :id_usuario_filtro';
             $params[':id_usuario_filtro'] = $idUsuarioFiltro;

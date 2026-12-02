@@ -1,12 +1,12 @@
 ---
 titulo: Descargas Masivas
-resumen: Descarga el PDF y/o XML de varios documentos (facturas, notas de crédito, retenciones, egresos, ingresos, cheques, etc.) de un rango de fechas o de números, en un solo PDF o en un ZIP.
+resumen: Descarga el PDF y/o XML de varios documentos (facturas, notas de crédito, retenciones, egresos, ingresos, cheques, etc.) de un rango de fechas o de números, de todos o de un solo cliente o proveedor, en un solo PDF o en un ZIP.
 categoria: Documentos
 ruta_modulo: modulos/descargas-masivas
 tipo: modulo
 visibilidad: todos
-etiquetas: descarga masiva, descargas masivas, zip, exportar facturas, exportar xml, exportar pdf, backup de comprobantes, descargar todas las facturas, descargar notas de crédito, descargar retenciones, descargar guías de remisión, descargar compras, descargar egresos, descargar ingresos, descargar cheques, rango de número, rango numérico, desde número hasta número
-version: 2.1
+etiquetas: descarga masiva, descargas masivas, zip, exportar facturas, exportar xml, exportar pdf, backup de comprobantes, descargar todas las facturas, descargar notas de crédito, descargar retenciones, descargar guías de remisión, descargar compras, descargar egresos, descargar ingresos, descargar cheques, rango de número, rango numérico, desde número hasta número, por cliente, por proveedor, facturas de un cliente, compras de un proveedor, documentos de un cliente, retenciones de un proveedor
+version: 2.2
 orden: 0
 estado: activo
 ---
@@ -15,7 +15,9 @@ Descargas Masivas arma el PDF y/o XML de varios documentos electrónicos de un
 mismo tipo, elegidos por un rango de fechas **o** por un rango de número. Sirve
 para bajar de una sola vez, por ejemplo, todas las facturas de un mes para
 entregarlas al contador, o los egresos del 100 al 150, sin tener que abrir
-documento por documento.
+documento por documento. También se puede limitar a un solo **cliente** o
+**proveedor** (p. ej. todas las facturas de un cliente o las compras de un
+proveedor en el año).
 
 ## Qué es y para qué sirve
 
@@ -44,7 +46,10 @@ Cada descarga es un proceso de una sola vez — ver "Reglas de negocio".
 4. Presionar **Verificar cantidad**. El sistema cuenta cuántos documentos
    cumplen el filtro sin generar nada todavía, y adelanta si la descarga va a
    salir como **un solo PDF** o como **ZIP**.
-5. Si la cantidad está dentro del límite, aparece el botón de descarga con la
+5. Opcional: en **Cliente** / **Proveedor**, escribir parte del nombre o de la
+   identificación y elegirlo de la lista para traer solo sus documentos. Se
+   combina con el rango de fechas o de número. Dejarlo vacío trae los de todos.
+6. Si la cantidad está dentro del límite, aparece el botón de descarga con la
    etiqueta correspondiente ("Descargar PDF" o "Descargar ZIP"). Si supera el
    límite, hay que acortar el rango.
 
@@ -66,10 +71,33 @@ Cada descarga es un proceso de una sola vez — ver "Reglas de negocio".
 | Campo | Obligatorio | Qué significa |
 |-------|-------------|---------------|
 | Tipo de documento | Sí | Uno de los 11 tipos soportados; una descarga trae un solo tipo a la vez |
+| Cliente / Proveedor | No | Limita la descarga a un solo tercero; la etiqueta cambia según el tipo de documento (ver "Filtro por cliente o proveedor") |
 | Filtrar por | Sí | "Rango de fechas" o "Rango de número" (excluyentes) |
 | Desde / Hasta (fecha) | Sí, si el filtro es por fecha | Rango de fecha de emisión del documento |
 | Número desde / hasta | Sí, si el filtro es por número | Rango del secuencial del documento (o del número de cheque, en Cheques) |
 | Formato | Sí | PDF, XML, o ambos (deshabilitado XML/Ambos para Egresos, Ingresos y Cheques) |
+
+## Filtro por cliente o proveedor
+
+El campo es opcional y se adapta al tipo de documento elegido:
+
+| Busca en **Clientes** | Busca en **Proveedores** |
+|-----------------------|--------------------------|
+| Facturas de Venta, Notas de Crédito, Notas de Débito, Guías de Remisión, Retenciones de Venta, Ingresos | Compras, Retenciones de Compra, Liquidaciones de Compra, Egresos, Cheques |
+
+- Se busca por nombre (o razón social) o por identificación, con al menos 2
+  letras; solo aparecen los de la empresa activa.
+- Al cambiar a un tipo que usa el otro catálogo (de Facturas a Compras, por
+  ejemplo) el cliente/proveedor elegido se quita.
+- Con un cliente/proveedor elegido, **Retroceso** o **Supr** lo quitan de una
+  vez (o el botón ✕).
+- Si se escribe un texto pero no se elige nada de la lista, al verificar el
+  sistema avisa: hay que elegir uno o borrar el texto.
+- El nombre del archivo descargado lleva al final la identificación del
+  cliente/proveedor.
+- En **Cheques** e **Ingresos** se filtra por el proveedor del egreso y el
+  cliente del ingreso, respectivamente; un ingreso o egreso sin
+  cliente/proveedor no sale cuando se filtra por uno.
 
 ## Permisos
 
@@ -117,7 +145,8 @@ toda la empresa. El permiso se administra en `/config/permisos-modulos`.
   lectura: no registra nada en `cheques_impresos`, así que no afecta el
   control de reimpresión.
 - Cada descarga queda registrada en la auditoría (`log_sistema`): usuario,
-  tipo, rango (de fecha o de número), formato y cantidad de documentos.
+  tipo, rango (de fecha o de número), cliente/proveedor (si se eligió),
+  formato y cantidad de documentos.
 
 ## Integraciones con otros módulos
 
@@ -130,8 +159,8 @@ en ninguno de ellos.
 
 - **"Se encontraron X documentos y el máximo por descarga es Y"**: acortar el
   rango (de fecha o de número) y volver a verificar.
-- **"No se encontraron documentos con esos filtros"**: revisar que el tipo y
-  el rango sean correctos, y que existan documentos **autorizados/registrados**
+- **"No se encontraron documentos con esos filtros"**: revisar que el tipo,
+  el rango y el cliente/proveedor sean correctos, y que existan documentos **autorizados/registrados**
   (no borradores) en ese rango.
 - **"Este tipo de documento no tiene XML disponible"**: Egresos, Ingresos y
   Cheques solo admiten formato PDF; el formulario ya deshabilita XML/Ambos
@@ -151,6 +180,7 @@ en ninguno de ellos.
 
 ## Historial de cambios
 
+- **2.2** — Nuevo filtro opcional por **cliente** o **proveedor** (según el tipo de documento), combinable con el rango de fechas o de número.
 - **2.1** — Los PDF de facturas, notas de crédito y débito, guías, retenciones, liquidaciones, ingresos y egresos del paquete usan la configuración del **establecimiento de la serie** de cada documento (decimales, dirección, leyendas), no la del primer establecimiento de la empresa. El logo propio del punto de emisión sigue mandando.
 - **2.0** — Se agregan Egresos, Ingresos y Cheques (11 tipos en total). Nuevo
   filtro por rango de número (alternativo al de fechas). Si el formato es PDF

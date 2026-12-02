@@ -7,6 +7,7 @@ namespace App\Services\modulos;
 use App\models\Empresa;
 use App\repositories\modulos\ChequeRepository;
 use App\repositories\modulos\ComprasRepository;
+use App\repositories\modulos\DescargaMasivaRepository;
 use App\repositories\modulos\EgresoRepository;
 use App\repositories\modulos\FacturaVentaRepository;
 use App\repositories\modulos\GuiaRemisionRepository;
@@ -79,11 +80,70 @@ class DescargaMasivaService
     /** Tipos que no son documentos SRI: no tienen XML, solo admiten formato "pdf". */
     public const TIPOS_SIN_XML = ['egreso', 'ingreso', 'cheque'];
 
+    /**
+     * Tercero por el que se puede filtrar cada tipo (filtro opcional «Cliente» /
+     * «Proveedor»): la FK de la cabecera de cada repositorio apunta a esa tabla.
+     */
+    public const TERCERO_POR_TIPO = [
+        'factura_venta'      => 'cliente',
+        'notas_credito'      => 'cliente',
+        'nota_debito'        => 'cliente',
+        'guias_remision'     => 'cliente',
+        'retencion_venta'    => 'cliente',
+        'ingreso'            => 'cliente',
+        'retencion_compra'   => 'proveedor',
+        'liquidacion_compra' => 'proveedor',
+        'compras'            => 'proveedor',
+        'egreso'             => 'proveedor',
+        'cheque'             => 'proveedor',
+    ];
+
     private array $config;
 
     public function __construct(array $config = [])
     {
         $this->config = $config;
+    }
+
+    // ── Filtro opcional por cliente / proveedor ─────────────────────────────
+
+    /** Buscador del filtro: clientes o proveedores según el tipo de documento elegido. */
+    public function buscarTerceros(int $idEmpresa, string $tipo, string $q): array
+    {
+        $tipoTercero = self::TERCERO_POR_TIPO[$tipo] ?? null;
+        if ($tipoTercero === null || mb_strlen(trim($q)) < 2) {
+            return [];
+        }
+        return (new DescargaMasivaRepository())->buscarTerceros($idEmpresa, $tipoTercero, $q);
+    }
+
+    /**
+     * Completa $filtro con el tercero elegido (tipo, nombre e identificación) tras
+     * comprobar que pertenece a la empresa activa. Sin tercero lo deja como está.
+     *
+     * @throws \InvalidArgumentException si el cliente/proveedor no existe en la empresa.
+     */
+    public function resolverTercero(int $idEmpresa, string $tipo, array $filtro): array
+    {
+        $idTercero = (int) ($filtro['id_tercero'] ?? 0);
+        if ($idTercero <= 0) {
+            unset($filtro['id_tercero']);
+            return $filtro;
+        }
+        $tipoTercero = self::TERCERO_POR_TIPO[$tipo] ?? null;
+        $tercero = $tipoTercero !== null
+            ? (new DescargaMasivaRepository())->getTercero($idEmpresa, $tipoTercero, $idTercero)
+            : null;
+        if ($tercero === null) {
+            throw new \InvalidArgumentException(
+                $tipoTercero === 'proveedor' ? 'El proveedor elegido no es válido.' : 'El cliente elegido no es válido.'
+            );
+        }
+        $filtro['id_tercero']             = $tercero['id'];
+        $filtro['tipo_tercero']           = $tipoTercero;
+        $filtro['tercero_nombre']         = $tercero['nombre'];
+        $filtro['tercero_identificacion'] = preg_replace('/[^A-Za-z0-9]/', '', $tercero['identificacion']) ?? '';
+        return $filtro;
     }
 
     // ── Paso 1: contar (sin generar nada) ───────────────────────────────────
@@ -126,7 +186,8 @@ class DescargaMasivaService
             $filtro['hasta'] ?? null,
             $filtro['numero_desde'] ?? null,
             $filtro['numero_hasta'] ?? null,
-            $idUsuarioFiltro
+            $idUsuarioFiltro,
+            isset($filtro['id_tercero']) ? (int) $filtro['id_tercero'] : null
         );
 
         $estadosValidos = self::ESTADOS_VALIDOS[$tipo] ?? null;
@@ -273,6 +334,13 @@ class DescargaMasivaService
         $detalle = ($filtro['modo'] ?? 'fecha') === 'numero'
             ? ['numero_desde' => $filtro['numero_desde'] ?? null, 'numero_hasta' => $filtro['numero_hasta'] ?? null]
             : ['fecha_desde' => $filtro['desde'] ?? null, 'fecha_hasta' => $filtro['hasta'] ?? null];
+        if (!empty($filtro['id_tercero'])) {
+            $detalle[$filtro['tipo_tercero'] ?? 'tercero'] = [
+                'id'             => (int) $filtro['id_tercero'],
+                'identificacion' => $filtro['tercero_identificacion'] ?? null,
+                'nombre'         => $filtro['tercero_nombre'] ?? null,
+            ];
+        }
 
         (new LogSistemaService())->registrar(
             $idUsuario,
@@ -290,6 +358,9 @@ class DescargaMasivaService
         $sufijo = ($filtro['modo'] ?? 'fecha') === 'numero'
             ? 'num_' . ($filtro['numero_desde'] ?? '') . '_a_' . ($filtro['numero_hasta'] ?? '')
             : ($filtro['desde'] ?? '') . '_a_' . ($filtro['hasta'] ?? '');
+        if (!empty($filtro['tercero_identificacion'])) {
+            $sufijo .= '_' . $filtro['tercero_identificacion'];
+        }
         return preg_replace('/[^A-Za-z0-9\-_]/', '', $sufijo) ?: 'documentos';
     }
 

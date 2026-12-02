@@ -573,12 +573,13 @@ class ComprasRepository extends BaseRepository
      * como documento recibido (lo que la aprobación detiene es pagarla, procesar
      * su inventario y asentarla), así que también debe salir en la descarga.
      */
-    public function getParaDescargaMasiva(int $idEmpresa, ?string $fechaDesde, ?string $fechaHasta, ?int $numeroDesde, ?int $numeroHasta, ?int $idUsuarioFiltro): array
+    public function getParaDescargaMasiva(int $idEmpresa, ?string $fechaDesde, ?string $fechaHasta, ?int $numeroDesde, ?int $numeroHasta, ?int $idUsuarioFiltro, ?int $idTercero = null): array
     {
         $params = [':id_empresa' => $idEmpresa];
         $where = "WHERE c.id_empresa = :id_empresa AND c.eliminado = false
                    AND c.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :id_empresa)
                    " . $this->condicionRangoDescargaMasiva('c.', $fechaDesde, $fechaHasta, $numeroDesde, $numeroHasta, $params, 'fecha_emision', 'secuencial_prov');
+        $where .= $this->condicionTerceroDescargaMasiva('c.id_proveedor', $idTercero, $params);
         if ($idUsuarioFiltro !== null) {
             $where .= ' AND c.created_by = :id_usuario_filtro';
             $params[':id_usuario_filtro'] = $idUsuarioFiltro;

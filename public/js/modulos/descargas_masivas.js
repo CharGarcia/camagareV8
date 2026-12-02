@@ -45,10 +45,106 @@
         document.getElementById('dm-resultado').style.display = 'none';
     }
 
+    // ── Filtro opcional Cliente / Proveedor ─────────────────────────────────
+    // Selección tipo "chip": con un tercero elegido, Backspace/Supr limpia todo.
+    let TERCERO_POR_TIPO = {};
+    try { TERCERO_POR_TIPO = JSON.parse(app.dataset.terceroPorTipo || '{}'); } catch (e) { TERCERO_POR_TIPO = {}; }
+
+    const elTerTexto = document.getElementById('dm-tercero-texto');
+    const elTerId = document.getElementById('dm-tercero-id');
+    const elTerLista = document.getElementById('dm-tercero-lista');
+    const elTerLimpiar = document.getElementById('dm-tercero-limpiar');
+    const elTerEtiqueta = document.getElementById('dm-tercero-etiqueta');
+    let terTimer = null;
+    let terPeticion = 0;
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function cerrarListaTercero() {
+        elTerLista.style.display = 'none';
+        elTerLista.innerHTML = '';
+    }
+
+    function limpiarTercero() {
+        elTerId.value = '';
+        elTerTexto.value = '';
+        elTerLimpiar.style.display = 'none';
+        cerrarListaTercero();
+        document.getElementById('dm-resultado').style.display = 'none';
+    }
+
+    function seleccionarTercero(t) {
+        elTerId.value = String(t.id);
+        elTerTexto.value = (t.identificacion ? t.identificacion + ' - ' : '') + t.nombre;
+        elTerLimpiar.style.display = '';
+        cerrarListaTercero();
+        document.getElementById('dm-resultado').style.display = 'none';
+    }
+
+    function actualizarTipoTercero() {
+        const esProveedor = TERCERO_POR_TIPO[elTipo.value] === 'proveedor';
+        const nuevo = esProveedor ? 'Proveedor' : 'Cliente';
+        // Cambiar entre cliente y proveedor invalida la selección anterior.
+        if (elTerEtiqueta.textContent !== nuevo) {
+            limpiarTercero();
+        }
+        elTerEtiqueta.textContent = nuevo;
+    }
+
+    async function buscarTercero(q) {
+        const idPeticion = ++terPeticion;
+        try {
+            const params = new URLSearchParams({ tipo: elTipo.value, q });
+            const r = await fetch(`${URL('buscarTercerosAjax')}?${params.toString()}`);
+            const j = await r.json();
+            if (idPeticion !== terPeticion || elTerId.value) return;
+            const lista = (j && j.ok && Array.isArray(j.terceros)) ? j.terceros : [];
+            if (!lista.length) {
+                elTerLista.innerHTML = '<div class="list-group-item small text-muted">Sin resultados</div>';
+            } else {
+                elTerLista.innerHTML = lista.map((t, i) =>
+                    `<button type="button" class="list-group-item list-group-item-action small py-1" data-i="${i}">` +
+                    `<span class="fw-semibold">${esc(t.nombre)}</span>` +
+                    (t.identificacion ? ` <span class="text-muted">${esc(t.identificacion)}</span>` : '') +
+                    '</button>'
+                ).join('');
+                elTerLista.querySelectorAll('button[data-i]').forEach((b) => {
+                    b.addEventListener('mousedown', (ev) => {
+                        ev.preventDefault();
+                        seleccionarTercero(lista[parseInt(b.dataset.i, 10)]);
+                    });
+                });
+            }
+            elTerLista.style.display = '';
+        } catch (e) {
+            cerrarListaTercero();
+        }
+    }
+
+    elTerTexto.addEventListener('keydown', (ev) => {
+        if (elTerId.value && (ev.key === 'Backspace' || ev.key === 'Delete')) {
+            ev.preventDefault();
+            limpiarTercero();
+        } else if (ev.key === 'Escape') {
+            cerrarListaTercero();
+        }
+    });
+    elTerTexto.addEventListener('input', () => {
+        if (elTerId.value) return;
+        clearTimeout(terTimer);
+        const q = elTerTexto.value.trim();
+        if (q.length < 2) { cerrarListaTercero(); return; }
+        terTimer = setTimeout(() => buscarTercero(q), 250);
+    });
+    elTerTexto.addEventListener('blur', () => setTimeout(cerrarListaTercero, 150));
+    elTerLimpiar.addEventListener('click', () => { limpiarTercero(); elTerTexto.focus(); });
+
     document.querySelectorAll('input[name="dm-modo"]').forEach((r) => r.addEventListener('change', actualizarBloquesModo));
     elTipo.addEventListener('change', actualizarFormatoDisponible);
+    elTipo.addEventListener('change', actualizarTipoTercero);
     actualizarBloquesModo();
     actualizarFormatoDisponible();
+    actualizarTipoTercero();
 
     function filtros() {
         const f = {
@@ -63,6 +159,9 @@
             f.desde = document.getElementById('dm-desde').value;
             f.hasta = document.getElementById('dm-hasta').value;
         }
+        if (elTerId.value) {
+            f.id_tercero = elTerId.value;
+        }
         return f;
     }
 
@@ -76,6 +175,14 @@
 
     async function verificar() {
         const f = filtros();
+        if (elTerTexto.value.trim() !== '' && !elTerId.value) {
+            Swal.fire({
+                icon: 'info',
+                title: `${elTerEtiqueta.textContent} sin elegir`,
+                text: 'Elige uno de la lista o borra el texto para descargar todos.',
+            });
+            return;
+        }
         if (f.modo === 'numero') {
             if (!f.numero_desde || !f.numero_hasta) {
                 Swal.fire({ icon: 'info', title: 'Faltan números', text: 'Indica el número "desde" y "hasta".' });

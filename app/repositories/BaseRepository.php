@@ -117,6 +117,20 @@ abstract class BaseRepository
     }
 
     /**
+     * Filtro opcional por cliente/proveedor de Descargas Masivas: $columna es la
+     * FK del tercero en la cabecera (p. ej. 'v.id_cliente', 'c.id_proveedor').
+     * Sin tercero devuelve '' y no toca $params.
+     */
+    protected function condicionTerceroDescargaMasiva(string $columna, ?int $idTercero, array &$params): string
+    {
+        if ($idTercero === null || $idTercero <= 0) {
+            return '';
+        }
+        $params[':id_tercero'] = $idTercero;
+        return " AND {$columna} = :id_tercero";
+    }
+
+    /**
      * Expone la conexión PDO para uso directo en Services cuando sea necesario.
      */
     /**

@@ -385,11 +385,12 @@ class IngresoRepository extends BaseRepository
      * Ingresos del rango de fechas o de números para exportación masiva (Descargas Masivas).
      * Sin paginar; el llamador (DescargaMasivaService) valida el límite de cantidad.
      */
-    public function getParaDescargaMasiva(int $idEmpresa, ?string $fechaDesde, ?string $fechaHasta, ?int $numeroDesde, ?int $numeroHasta, ?int $idUsuarioFiltro): array
+    public function getParaDescargaMasiva(int $idEmpresa, ?string $fechaDesde, ?string $fechaHasta, ?int $numeroDesde, ?int $numeroHasta, ?int $idUsuarioFiltro, ?int $idTercero = null): array
     {
         $params = [':id_empresa' => $idEmpresa];
         $where = "WHERE i.id_empresa = :id_empresa AND i.eliminado = false
                    " . $this->condicionRangoDescargaMasiva('i.', $fechaDesde, $fechaHasta, $numeroDesde, $numeroHasta, $params);
+        $where .= $this->condicionTerceroDescargaMasiva('i.id_cliente', $idTercero, $params);
         if ($idUsuarioFiltro !== null) {
             $where .= ' AND i.id_usuario = :id_usuario_filtro';
             $params[':id_usuario_filtro'] = $idUsuarioFiltro;

@@ -10,6 +10,7 @@
  * @var string $rutaModulo
  * @var array  $tipos          [clave => etiqueta]
  * @var array  $tiposSinXml    claves de tipos sin XML disponible (solo admiten PDF)
+ * @var array  $terceroPorTipo [tipo => 'cliente'|'proveedor'] filtro opcional por tercero
  * @var int    $umbralPdfUnico cantidad máxima para entregar PDF único en vez de ZIP
  */
 $base = rtrim(BASE_URL ?? '', '/');
@@ -20,7 +21,8 @@ $hoy  = date('Y-m-d');
 <div class="container-fluid py-4" id="dm-app"
      data-base="<?= htmlspecialchars($base) ?>"
      data-ruta="<?= htmlspecialchars($rutaModulo) ?>"
-     data-tipos-sin-xml="<?= htmlspecialchars(json_encode(array_values($tiposSinXml))) ?>">
+     data-tipos-sin-xml="<?= htmlspecialchars(json_encode(array_values($tiposSinXml))) ?>"
+     data-tercero-por-tipo="<?= htmlspecialchars(json_encode($terceroPorTipo)) ?>">
 
     <h5 class="mb-3 fw-bold text-dark">
         <i class="bi bi-file-earmark-zip text-primary me-2"></i><?= htmlspecialchars($titulo) ?>
@@ -35,6 +37,7 @@ $hoy  = date('Y-m-d');
                         <strong><?= (int) $umbralPdfUnico ?></strong> documentos y el formato es PDF, se entrega
                         <strong>un solo PDF</strong>; si son más (o eliges XML/Ambos), se entrega un <strong>ZIP</strong>.
                         No hay límite de rango: se acota por la <strong>cantidad</strong> de documentos encontrados.
+                        Opcionalmente puedes limitarlo a un solo <strong>cliente</strong> o <strong>proveedor</strong>.
                         El archivo se genera al momento y no queda guardado en el sistema.
                     </p>
 
@@ -45,6 +48,23 @@ $hoy  = date('Y-m-d');
                                 <option value="<?= htmlspecialchars($clave) ?>"><?= htmlspecialchars($etiqueta) ?></option>
                             <?php endforeach; ?>
                         </select>
+                    </div>
+
+                    <div class="mb-3 position-relative">
+                        <label class="form-label small fw-bold text-muted mb-1" for="dm-tercero-texto">
+                            <span id="dm-tercero-etiqueta">Cliente</span>
+                            <span class="fw-normal">(opcional)</span>
+                        </label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text"><i class="bi bi-person"></i></span>
+                            <input type="text" id="dm-tercero-texto" class="form-control form-control-sm"
+                                   autocomplete="off" placeholder="Todos — escribe nombre o identificación">
+                            <button type="button" class="btn btn-outline-secondary" id="dm-tercero-limpiar"
+                                    title="Quitar filtro" style="display:none;"><i class="bi bi-x-lg"></i></button>
+                        </div>
+                        <input type="hidden" id="dm-tercero-id" value="">
+                        <div id="dm-tercero-lista" class="list-group position-absolute w-100 shadow-sm"
+                             style="display:none; z-index:1050; max-height:260px; overflow-y:auto;"></div>
                     </div>
 
                     <div class="mb-3">

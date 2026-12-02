@@ -385,11 +385,12 @@ class EgresoRepository extends BaseRepository
      * Egresos del rango de fechas o de números para exportación masiva (Descargas Masivas).
      * Sin paginar; el llamador (DescargaMasivaService) valida el límite de cantidad.
      */
-    public function getParaDescargaMasiva(int $idEmpresa, ?string $fechaDesde, ?string $fechaHasta, ?int $numeroDesde, ?int $numeroHasta, ?int $idUsuarioFiltro): array
+    public function getParaDescargaMasiva(int $idEmpresa, ?string $fechaDesde, ?string $fechaHasta, ?int $numeroDesde, ?int $numeroHasta, ?int $idUsuarioFiltro, ?int $idTercero = null): array
     {
         $params = [':id_empresa' => $idEmpresa];
         $where = "WHERE e.id_empresa = :id_empresa AND e.eliminado = false
                    " . $this->condicionRangoDescargaMasiva('e.', $fechaDesde, $fechaHasta, $numeroDesde, $numeroHasta, $params);
+        $where .= $this->condicionTerceroDescargaMasiva('e.id_proveedor', $idTercero, $params);
         if ($idUsuarioFiltro !== null) {
             $where .= ' AND e.created_by = :id_usuario_filtro';
             $params[':id_usuario_filtro'] = $idUsuarioFiltro;

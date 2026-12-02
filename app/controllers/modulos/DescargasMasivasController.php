@@ -30,6 +30,7 @@ class DescargasMasivasController extends BaseModuloController
             'rutaModulo' => $this->getRutaModulo(),
             'tipos'      => DescargaMasivaService::ETIQUETAS,
             'tiposSinXml' => DescargaMasivaService::TIPOS_SIN_XML,
+            'terceroPorTipo' => DescargaMasivaService::TERCERO_POR_TIPO,
             'umbralPdfUnico' => (int) ($this->configModulo()['umbral_pdf_unico'] ?? 20),
         ]);
     }
@@ -51,6 +52,7 @@ class DescargasMasivasController extends BaseModuloController
             $idUsuarioFiltro = $this->idUsuarioFiltro();
 
             $service = new DescargaMasivaService($this->configModulo());
+            $filtro = $service->resolverTercero($idEmpresa, $tipo, $filtro);
             $resultado = $service->contar($idEmpresa, $tipo, $filtro, $idUsuarioFiltro, $formato);
 
             echo json_encode(['ok' => true] + $resultado, JSON_UNESCAPED_UNICODE);
@@ -83,6 +85,7 @@ class DescargasMasivasController extends BaseModuloController
             set_time_limit(0);
 
             $service = new DescargaMasivaService($this->configModulo());
+            $filtro = $service->resolverTercero($idEmpresa, $tipo, $filtro);
             $resultado = $service->generarDescarga($idEmpresa, $idUsuario, $tipo, $filtro, $formato, $idUsuarioFiltro);
             $rutaArchivo = $resultado['ruta'];
 
@@ -111,6 +114,28 @@ class DescargasMasivasController extends BaseModuloController
         exit;
     }
 
+    /**
+     * Buscador del filtro opcional Cliente / Proveedor: según el tipo de documento
+     * busca en clientes o en proveedores de la empresa activa (nombre o identificación).
+     */
+    public function buscarTercerosAjax(): void
+    {
+        $this->requireLeer();
+        header('Content-Type: application/json');
+
+        try {
+            $tipo = trim((string) ($_GET['tipo'] ?? ''));
+            $q    = trim((string) ($_GET['q'] ?? ''));
+            $service = new DescargaMasivaService($this->configModulo());
+            $terceros = $service->buscarTerceros((int) $_SESSION['id_empresa'], $tipo, $q);
+            echo json_encode(['ok' => true, 'terceros' => $terceros], JSON_UNESCAPED_UNICODE);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            echo json_encode(['ok' => false, 'mensaje' => 'No se pudo buscar.']);
+        }
+        exit;
+    }
+
     // ── Helpers internos ──────────────────────────────────────────────────────
 
     /**
@@ -124,6 +149,11 @@ class DescargasMasivasController extends BaseModuloController
         $modo    = trim((string) ($_GET['modo'] ?? 'fecha')) ?: 'fecha';
 
         $filtro = ['modo' => $modo];
+        // Cliente/proveedor opcional: se valida contra la empresa en el Service (resolverTercero).
+        $idTercero = $_GET['id_tercero'] ?? '';
+        if (is_numeric($idTercero) && (int) $idTercero > 0) {
+            $filtro['id_tercero'] = (int) $idTercero;
+        }
         if ($modo === 'numero') {
             $numeroDesde = $_GET['numero_desde'] ?? '';
             $numeroHasta = $_GET['numero_hasta'] ?? '';
