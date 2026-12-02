@@ -1,8 +1,9 @@
 /* ============================================================================
  * Descargas Masivas
  * «Mostrar» cuenta cuántos documentos cumplen los filtros (contarAjax) y pinta
- * los indicadores del pie de la tarjeta de control; si está dentro del límite
- * se habilita «Descargar», que navega directo al endpoint (descargarAjax). El
+ * los indicadores del pie de la tarjeta de control y la tarjeta «Resumen de la
+ * descarga» (debajo de la ayuda); si está dentro del límite esa tarjeta trae
+ * «Descargar», que navega directo al endpoint (descargarAjax). El
  * servidor decide si entrega un solo PDF o un ZIP según la cantidad y la entrega.
  * ========================================================================== */
 (function () {
@@ -38,16 +39,61 @@
         $('dm-stat-limite').textContent = limite;
     }
 
+    const elResCard = $('dm-resultado-card');
+    const elResPie  = $('dm-res-pie');
+
+    /** Cualquier cambio de filtro invalida el resumen: hay que volver a «Mostrar». */
     function ocultarResultado() {
+        elResCard.style.display = 'none';
         elAlerta.style.display = 'none';
-        btnDescargar.disabled = true;
+        elResPie.style.display = 'none';
         pintarStats('—', '—', '—');
     }
 
     function mostrarAlerta(html, clase) {
-        elAlerta.className = 'alert py-2 small mb-3 ' + clase;
+        elAlerta.className = 'alert py-2 small mt-3 mb-0 ' + clase;
         elAlerta.innerHTML = html;
         elAlerta.style.display = '';
+    }
+
+    const textoSelect = (sel) => (sel.options[sel.selectedIndex] || {}).text || '';
+    const fechaDmy = (iso) => { const [a, m, d] = String(iso).split('-'); return `${d}-${m}-${a}`; };
+
+    /** Descripción legible de los filtros que se aplicaron (lo que se va a descargar). */
+    function describirFiltros(f) {
+        const modo = elModo.value;
+        let periodo;
+        if (modo === 'anio') {
+            periodo = `Año ${$('dm-anio').value}`;
+        } else if (modo === 'mes') {
+            periodo = `${textoSelect($('dm-mes'))} ${$('dm-anio').value}`;
+        } else if (modo === 'numero') {
+            periodo = `Número ${f.numero_desde} al ${f.numero_hasta}`;
+        } else {
+            periodo = `Del ${fechaDmy(f.desde)} al ${fechaDmy(f.hasta)}`;
+        }
+        const filas = [
+            ['Documento', textoSelect(elTipo)],
+            ['Período', periodo],
+            [elTerEtiqueta.textContent, elTerId.value ? elTerTexto.value : 'Todos'],
+            ['Formato', textoSelect(elFormato)],
+        ];
+        if (f.formato === 'pdf') {
+            filas.push(['Entrega', textoSelect(elEntrega)]);
+        }
+        return filas;
+    }
+
+    function pintarResumen(f, j) {
+        $('dm-res-cantidad').textContent = j.cantidad;
+        const filas = describirFiltros(f);
+        if (j.cantidad > 0) {
+            filas.push(['Se entrega como', j.salida === 'pdf' ? 'Un solo PDF' : 'ZIP']);
+        }
+        $('dm-res-detalle').innerHTML = filas.map(([k, v]) =>
+            `<tr><td class="text-muted py-0" style="width:150px;">${esc(k)}</td><td class="fw-semibold py-0">${esc(v)}</td></tr>`
+        ).join('');
+        elResCard.style.display = '';
     }
 
     // ── Período: Año / Mes / Fechas libres / Número ─────────────────────────
@@ -189,8 +235,13 @@
     elTipo.addEventListener('change', () => { actualizarFormatoDisponible(); actualizarTipoTercero(); });
     elFormato.addEventListener('change', actualizarEntrega);
     elEntrega.addEventListener('change', ocultarResultado);
+    // Cualquier cambio de filtro (incluso mientras se escribe un número o una fecha)
+    // oculta la tarjeta de resumen y su botón Descargar: hay que volver a «Mostrar».
     ['dm-anio', 'dm-mes', 'dm-desde', 'dm-hasta', 'dm-numero-desde', 'dm-numero-hasta']
-        .forEach((id) => $(id).addEventListener('change', ocultarResultado));
+        .forEach((id) => {
+            $(id).addEventListener('change', ocultarResultado);
+            $(id).addEventListener('input', ocultarResultado);
+        });
 
     actualizarBloquesModo();
     actualizarFormatoDisponible();
@@ -261,6 +312,7 @@
             const comoPdf = j.salida === 'pdf';
             const salida = j.cantidad === 0 ? '—' : (comoPdf ? 'Un solo PDF' : 'ZIP');
             pintarStats(j.cantidad, salida, j.limite);
+            pintarResumen(f, j);
 
             if (j.cantidad === 0) {
                 mostrarAlerta('No se encontraron documentos con esos filtros.', 'alert-secondary');
@@ -274,9 +326,13 @@
                 btnDescargar.innerHTML = comoPdf
                     ? '<i class="bi bi-download me-1"></i>Descargar PDF'
                     : '<i class="bi bi-download me-1"></i>Descargar ZIP';
-                btnDescargar.disabled = false;
+                elResPie.style.display = '';
+                elResCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }
         } catch (e) {
+            $('dm-res-cantidad').textContent = '—';
+            $('dm-res-detalle').innerHTML = '';
+            elResCard.style.display = '';
             mostrarAlerta(esc(e.message), 'alert-danger');
         } finally {
             verificando = false;
@@ -286,7 +342,7 @@
     }
 
     function descargar() {
-        if (btnDescargar.disabled) return;
+        if (elResPie.style.display === 'none') return;
         const params = new URLSearchParams(filtros());
         // Navegación directa: el navegador maneja la descarga (Content-Disposition:
         // attachment) sin salir de la pantalla actual.

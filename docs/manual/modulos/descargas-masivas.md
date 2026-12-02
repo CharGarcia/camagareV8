@@ -52,16 +52,21 @@ Cada descarga es un proceso de una sola vez — ver "Reglas de negocio".
    identificación y elegirlo de la lista para traer solo sus documentos. Se
    combina con el período elegido. Dejarlo vacío trae los de todos.
 5. Presionar **Mostrar**. El sistema cuenta cuántos documentos cumplen el
-   filtro sin generar nada todavía, y lo muestra en el pie de la tarjeta:
-   **Documentos** (cantidad encontrada), **Se entrega como** (un solo PDF o
-   ZIP) y **Máximo por descarga**.
-6. Si la cantidad está dentro del límite, se habilita el botón **Descargar
-   PDF** o **Descargar ZIP** (a la derecha del pie de la tarjeta). Si supera
-   el límite, hay que acortar el período. **Limpiar** deja los filtros como al
+   filtro sin generar nada todavía. Debajo de la tarjeta de ayuda aparece la
+   tarjeta **Resumen de la descarga**, con la cantidad de documentos
+   encontrados y los filtros aplicados (documento, período, cliente o
+   proveedor, formato, entrega y si sale como un solo PDF o ZIP). El pie de
+   la tarjeta de filtros también muestra la cantidad, la forma de entrega y
+   el **Máximo por descarga**.
+6. Si la cantidad está dentro del límite, la tarjeta de resumen trae el
+   botón **Descargar PDF** o **Descargar ZIP**. Si no hay documentos o se
+   supera el límite, la tarjeta lo avisa y no muestra el botón: hay que
+   cambiar o acortar el período. **Limpiar** deja los filtros como al
    entrar (mes actual, PDF, un solo PDF, sin cliente/proveedor).
 
 Cambiar cualquier filtro después de **Mostrar** borra el resultado y vuelve a
-deshabilitar **Descargar**: hay que volver a presionar **Mostrar**.
+esconde la tarjeta de resumen con su botón **Descargar**: hay que volver a
+presionar **Mostrar**.
 
 ## Un solo PDF o un ZIP, según la cantidad
 
@@ -195,7 +200,7 @@ en ninguno de ellos.
 
 ## Historial de cambios
 
-- **2.4** — Nuevo diseño con la **tarjeta de control** de los reportes: todos los filtros en una sola tarjeta fija arriba, el botón **Verificar cantidad** pasa a llamarse **Mostrar**, y la cantidad, la forma de entrega y el máximo se ven en el pie de la tarjeta junto al botón **Descargar**. Nuevo botón **Limpiar**.
+- **2.4** — Nuevo diseño con la **tarjeta de control** de los reportes: todos los filtros en una sola tarjeta fija arriba, el botón **Verificar cantidad** pasa a llamarse **Mostrar**, la cantidad, la forma de entrega y el máximo se ven en el pie de la tarjeta, y al presionar **Mostrar** aparece debajo la tarjeta **Resumen de la descarga** con los filtros aplicados y el botón **Descargar**. Nuevo botón **Limpiar**.
 - **2.3** — Filtro por **Año** y por **Mes** además de Fechas libres y Número. Nueva entrega **Documentos individuales**: un ZIP con un PDF por documento aunque sean pocos.
 - **2.2** — Nuevo filtro opcional por **cliente** o **proveedor** (según el tipo de documento), combinable con el rango de fechas o de número.
 - **2.1** — Los PDF de facturas, notas de crédito y débito, guías, retenciones, liquidaciones, ingresos y egresos del paquete usan la configuración del **establecimiento de la serie** de cada documento (decimales, dirección, leyendas), no la del primer establecimiento de la empresa. El logo propio del punto de emisión sigue mandando.

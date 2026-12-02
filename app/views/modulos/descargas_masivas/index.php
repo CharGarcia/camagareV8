@@ -196,16 +196,9 @@ $lbl        = 'form-label small fw-bold mb-1 d-block text-muted text-uppercase';
                         </div>
                     </div>
                 </div>
-                <button type="button" class="btn btn-primary btn-sm ms-auto px-3" id="dm-btn-descargar"
-                        onclick="DM.descargar()" disabled>
-                    <i class="bi bi-download me-1"></i>Descargar
-                </button>
             </div>
         </div>
     </div>
-
-    <!-- Resultado de la verificación -->
-    <div class="alert py-2 small mb-3" id="dm-resultado-alert" role="alert" style="display:none;"></div>
 
     <!-- Ayuda -->
     <div class="card border-0 shadow-sm rounded-3">
@@ -218,6 +211,32 @@ $lbl        = 'form-label small fw-bold mb-1 d-block text-muted text-uppercase';
             <strong>Documentos individuales</strong> entrega siempre un ZIP con un PDF por documento.
             Opcionalmente, limita la descarga a un solo <strong>cliente</strong> o <strong>proveedor</strong>.
             El archivo se genera al momento y no queda guardado en el sistema.
+        </div>
+    </div>
+
+    <!-- Resumen de la búsqueda: aparece al presionar «Mostrar» -->
+    <div class="card border-0 shadow-sm rounded-3 mt-3" id="dm-resultado-card" style="display:none;">
+        <div class="card-header bg-white border-bottom py-2 px-3">
+            <h6 class="mb-0 fw-bold"><i class="bi bi-clipboard-check me-2 text-success"></i>Resumen de la descarga</h6>
+        </div>
+        <div class="card-body p-3">
+            <div class="row g-3 align-items-center">
+                <div class="col-12 col-md-auto text-center px-md-4">
+                    <div class="display-6 fw-bold lh-1" id="dm-res-cantidad">0</div>
+                    <div class="small text-muted">documentos encontrados</div>
+                </div>
+                <div class="col">
+                    <table class="table table-sm table-borderless small mb-0">
+                        <tbody id="dm-res-detalle"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="alert py-2 small mt-3 mb-0" id="dm-resultado-alert" role="alert" style="display:none;"></div>
+        </div>
+        <div class="card-footer bg-white border-top py-2 px-3 text-end" id="dm-res-pie" style="display:none;">
+            <button type="button" class="btn btn-primary btn-sm px-3" id="dm-btn-descargar" onclick="DM.descargar()">
+                <i class="bi bi-download me-1"></i>Descargar
+            </button>
         </div>
     </div>
 </div>
