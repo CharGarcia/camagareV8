@@ -68,11 +68,12 @@ Cómo se reconoce y se corrige:
 
 Para no calcularlo a mano, el sistema propone el valor a cada empleado al que le faltan meses de rol:
 
-**Sugerido = sueldo base ÷ 30 × días laborados − ganado en roles**
+**Sugerido = sueldo base × meses sin rol**
+
+Los meses sin rol se cuentan en días: días laborados menos 30 por cada mes con rol, y el resultado por el sueldo base ÷ 30. Con 330 días laborados y 3 meses con rol son 240 días, es decir 8 sueldos. Lo ganado en los roles que sí están en el sistema (horas extra, comisiones) no se toca.
 
 - Junto a la casilla aparece una **varita**. Al pasar el ratón muestra el cálculo; con un clic el valor queda puesto y guardado.
-- Usa el **sueldo base actual** de la ficha del empleado. Si el sueldo cambió durante el período, o el empleado tuvo horas extra o comisiones, corrija el valor a mano.
-- Si lo ganado en roles ya supera ese cálculo, no se sugiere nada.
+- Usa el **sueldo base actual** de la ficha del empleado. Si el sueldo era otro en los meses que faltan, o en esos meses hubo horas extra o comisiones, corrija el valor a mano.
 - No aparece en quien tiene todos sus meses con rol.
 
 **Con la base *Solo lo que aporta IESS* el sistema lo pone solo.** Al calcular, a cada empleado con meses faltantes se le aplica el valor sugerido, y la casilla muestra un ícono de procesador para distinguirlo. Ese valor automático se vuelve a calcular cada vez que recalcula la declaración, así que si luego carga los roles que faltaban no se cuenta dos veces. Si usted escribe otro valor (incluso cero), queda el suyo.
@@ -162,7 +163,7 @@ Cada cambio de *Fuera del sistema* queda en el registro de auditoría con el val
 
 ## Historial de cambios
 
-- **1.3** — **Fuera del sistema** ahora trae un valor sugerido (sueldo base ÷ 30 × días laborados − ganado en roles) que se toma con un clic. Con la base *Solo lo que aporta IESS* el sistema lo aplica solo a quien le faltan meses de rol y lo vuelve a calcular en cada recálculo.
+- **1.3** — **Fuera del sistema** ahora trae un valor sugerido (sueldo base × meses sin rol) que se toma con un clic. Con la base *Solo lo que aporta IESS* el sistema lo aplica solo a quien le faltan meses de rol y lo vuelve a calcular en cada recálculo.
 - **1.2** — Nueva columna **Fuera del sistema** para los empleados que ya trabajaban antes de usar el sistema: se suma a lo ganado en roles y se conserva al volver a calcular. Nueva columna **Meses con rol** y aviso de los empleados a los que les faltan meses. El Total Ganado deja de escribirse a mano. Al cambiar un valor se actualiza también el total de la declaración. El listado estrena buscador con ventana de filtros, orden por columnas, columnas configurables, las columnas Período y Registrado, y descarga en PDF y Excel.
 - **1.1** — Se explican las dos bases de cálculo y qué suma cada una. El sueldo de los roles traídos del sistema anterior cuenta para la base *Solo lo que aporta IESS*, como en los roles generados aquí, y los roles anulados dejan de sumar al total ganado. Se corrige la explicación de volver a calcular: con pagos registrados se recalcula a los empleados sin pago (antes decía que no se podía recalcular).
 - **1.0** — Versión inicial.

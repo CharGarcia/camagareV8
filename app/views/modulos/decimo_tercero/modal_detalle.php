@@ -2,7 +2,7 @@
 /** @var array $perm */
 ?>
 <div class="modal fade" id="modalDetalleDt" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" style="z-index:1060;">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable" style="max-width:min(1700px, 97vw);">
         <div class="modal-content shadow-lg border-0">
             <div class="modal-header bg-light py-3">
                 <h5 class="modal-title fw-bold"><i class="bi bi-cash-coin me-2 text-primary"></i>Décimo Tercero <span id="dt_det_titulo" class="text-muted fw-normal"></span></h5>
@@ -41,13 +41,13 @@
 
                     <div class="tab-pane fade" id="dtTabEmpleados">
                         <div id="dt_aviso_meses" class="alert alert-warning small py-2 d-none"></div>
-                        <div class="table-responsive" style="max-height: 50vh;">
-                            <table class="table table-sm table-hover align-middle mb-0">
-                                <thead class="table-light" style="position: sticky; top: 0;">
+                        <div class="table-responsive" style="max-height: 60vh;">
+                            <table class="table table-sm table-hover align-middle mb-0 text-nowrap" id="dt_tabla_empleados">
+                                <thead class="table-light" style="position: sticky; top: 0; z-index: 1;">
                                     <tr>
                                         <th>Identificación</th>
-                                        <th>Nombres</th>
-                                        <th>Apellidos</th>
+                                        <th style="min-width:170px;">Nombres</th>
+                                        <th style="min-width:170px;">Apellidos</th>
                                         <th class="text-center">Días</th>
                                         <th class="text-center" title="Meses del período que tienen rol mensual en el sistema, frente a los meses laborados">Meses con rol</th>
                                         <th class="text-end" title="Lo que suman los roles mensuales del sistema">Ganado en roles</th>
@@ -56,15 +56,15 @@
                                         <th class="text-end">Valor</th>
                                         <th class="text-end">Pagado</th>
                                         <th class="text-center">Mensualiza</th>
-                                        <th>Tipo Pago</th>
+                                        <th style="min-width:170px;">Tipo Pago</th>
                                         <th class="text-center">Discap.</th>
-                                        <th class="text-end">Retención</th>
+                                        <th class="text-end" style="min-width:95px;">Retención</th>
                                     </tr>
                                 </thead>
                                 <tbody id="dt_tbody_empleados"></tbody>
                             </table>
                         </div>
-                        <div class="small text-muted mt-2">Los cambios en esta tabla se guardan automáticamente al salir del campo. <b>Total Ganado</b> = Ganado en roles + Fuera del sistema, y el Valor es ese total ÷ 12. Use <b>Fuera del sistema</b> para el empleado que ya trabajaba antes de usar el sistema: escriba lo que ganó en los meses que no tienen rol aquí, o use la varita <i class="bi bi-magic text-warning"></i> para tomar el valor sugerido (sueldo base ÷ 30 × días laborados − ganado en roles). Lo que usted escribe o acepta se conserva al recalcular. Con la base <b>Solo IESS</b> el sistema pone ese valor sugerido por sí solo <i class="bi bi-cpu text-info"></i> y lo vuelve a calcular en cada recálculo.</div>
+                        <div class="small text-muted mt-2">Los cambios en esta tabla se guardan automáticamente al salir del campo. <b>Total Ganado</b> = Ganado en roles + Fuera del sistema, y el Valor es ese total ÷ 12. Use <b>Fuera del sistema</b> para el empleado que ya trabajaba antes de usar el sistema: escriba lo que ganó en los meses que no tienen rol aquí, o use la varita <i class="bi bi-magic text-warning"></i> para tomar el valor sugerido (sueldo base × meses sin rol). Lo que usted escribe o acepta se conserva al recalcular. Con la base <b>Solo IESS</b> el sistema pone ese valor sugerido por sí solo <i class="bi bi-cpu text-info"></i> y lo vuelve a calcular en cada recálculo.</div>
                     </div>
                 </div>
             </div>

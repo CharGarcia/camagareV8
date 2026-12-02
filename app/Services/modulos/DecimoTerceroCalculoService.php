@@ -45,16 +45,26 @@ class DecimoTerceroCalculoService
     }
 
     /**
-     * Valor sugerido de "ingresos fuera del sistema": lo que el empleado debió
-     * ganar en el período según su sueldo base (sueldo ÷ 30 × días laborados)
-     * menos lo que ya suman sus roles. Solo aplica si le faltan meses de rol;
-     * con todos los meses en el sistema no hay nada que completar (0).
-     * $mesesConRol null = declaración anterior a la columna: no se sugiere.
+     * Días laborados del período que no tienen rol en el sistema: días laborados
+     * menos 30 por cada mes con rol. 0 si no falta ningún mes.
+     * $mesesConRol null = declaración anterior a la columna: no se sabe (0).
      */
-    public function sugeridoFueraSistema(float $sueldoBase, int $dias, float $ganadoRoles, ?int $mesesConRol): float
+    public function diasSinRol(int $dias, ?int $mesesConRol): int
     {
-        if ($mesesConRol === null || $sueldoBase <= 0 || $dias <= 0) return 0.0;
-        if ($mesesConRol >= $this->mesesLaborados($dias)) return 0.0;
-        return max(0.0, round($sueldoBase / 30 * $dias - $ganadoRoles, 2));
+        if ($mesesConRol === null || $dias <= 0) return 0;
+        if ($mesesConRol >= $this->mesesLaborados($dias)) return 0;
+        return max(0, $dias - $mesesConRol * 30);
+    }
+
+    /**
+     * Valor sugerido de "ingresos fuera del sistema": el sueldo base de los meses
+     * que no tienen rol (sueldo ÷ 30 × días sin rol). No depende de lo ganado en
+     * los roles que sí existen, así las horas extra o comisiones de esos meses no
+     * reducen la sugerencia.
+     */
+    public function sugeridoFueraSistema(float $sueldoBase, int $dias, ?int $mesesConRol): float
+    {
+        if ($sueldoBase <= 0) return 0.0;
+        return round($sueldoBase / 30 * $this->diasSinRol($dias, $mesesConRol), 2);
     }
 }

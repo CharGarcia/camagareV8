@@ -2,7 +2,8 @@
 -- Décimo Tercero: distinguir el "fuera del sistema" escrito a mano del sugerido
 -- ----------------------------------------------------------------------------
 -- El sistema sugiere el valor de "Fuera del sistema" de los empleados a los que
--- les faltan meses de rol:  sueldo base ÷ 30 × días laborados − ganado en roles.
+-- les faltan meses de rol:  sueldo base ÷ 30 × días sin rol (días laborados menos
+-- 30 por cada mes con rol).
 -- Con la base "Solo lo que aporta al IESS" ese valor se aplica solo al calcular.
 --
 --   fuera_sistema_manual   true  = el usuario escribió (o aceptó) el valor: se
