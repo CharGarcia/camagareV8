@@ -181,12 +181,12 @@ class CargaFacturasRepository extends BaseRepository
      * Productos vigentes cuyo NOMBRE coincide con alguna de las descripciones
      * dadas, con el mismo criterio que ProductoRepository::existeNombre() (sin
      * distinguir mayúsculas y sin contar espacios de más). Es la regla que
-     * aplica ProductoService al crear: si el archivo pide crear un código nuevo
-     * con un nombre ya ocupado, el alta fallaría recién al aplicar.
+     * aplica ProductoService al crear: si el archivo trae un código nuevo con un
+     * nombre ya ocupado, la carga factura ese producto en vez de crear otro.
      *
      * @param string[] $nombres Descripciones ya normalizadas (espacios colapsados).
-     * @return array<string,array{codigo:string,nombre:string}> descripción tal como
-     *         se pasó => producto que ya usa ese nombre.
+     * @return array<string,array> descripción tal como se pasó => producto que ya
+     *         usa ese nombre (id, codigo, nombre, tipo_produccion, inventariable, status).
      */
     public function getProductosPorNombre(int $idEmpresa, array $nombres): array
     {
@@ -205,7 +205,8 @@ class CargaFacturasRepository extends BaseRepository
             $params[':nom' . $i] = $nombre;
         }
 
-        $sql = "SELECT DISTINCT ON (v.n) v.n AS buscado, p.codigo, p.nombre
+        $sql = "SELECT DISTINCT ON (v.n) v.n AS buscado, p.id, p.codigo, p.nombre,
+                       p.tipo_produccion, p.inventariable, p.status
                 FROM (VALUES " . implode(', ', $valores) . ") AS v(n)
                 JOIN productos p
                   ON p.id_empresa = :id_empresa
@@ -219,8 +220,12 @@ class CargaFacturasRepository extends BaseRepository
         $mapa = [];
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $mapa[(string) $row['buscado']] = [
-                'codigo' => (string) $row['codigo'],
-                'nombre' => (string) $row['nombre'],
+                'id'              => (int) $row['id'],
+                'codigo'          => (string) $row['codigo'],
+                'nombre'          => (string) $row['nombre'],
+                'tipo_produccion' => trim((string) $row['tipo_produccion']),
+                'inventariable'   => (bool) $row['inventariable'],
+                'status'          => (bool) $row['status'],
             ];
         }
         return $mapa;

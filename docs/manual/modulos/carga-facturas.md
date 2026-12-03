@@ -132,6 +132,14 @@ Dos cosas que **no** hace, a propósito:
   stock en cero**. Un bien nuevo no trae existencias: se ingresan aparte, desde
   Cargas de Inventario. El producto toma como nombre la `DESCRIPCION` de la línea,
   completa: admite hasta 300 caracteres, lo mismo que el SRI.
+- **Una descripción repetida no crea otro producto.** Como no puede haber dos
+  productos con el mismo nombre (sin importar mayúsculas ni espacios), si un código
+  nuevo trae una `DESCRIPCION` que ya existe, la línea usa ese producto y su código:
+  primero el del catálogo y, si no hay, el primer código del archivo que lo crea.
+  Sirve cuando el Excel numera las líneas de forma consecutiva (29111, 29112…)
+  aunque sean el mismo servicio. La revisión lo avisa en cada línea. Si el producto
+  con ese nombre es de **otro tipo** (por ejemplo, el archivo dice Servicio y en el
+  catálogo es Producto con inventario), la línea se marca como error.
 - **Cada factura lleva una sola forma de pago**, por el total del documento, y no
   se escribe en el archivo: el sistema la elige igual que la pantalla de Factura
   de Venta — primero la configurada en la **ficha del cliente**, si no la del
@@ -236,13 +244,13 @@ Dos cosas que **no** hace, a propósito:
   su stock antes, o marque la línea como `TIPO = Servicio`.
 - **"El código X aparece como Servicio y como Producto"**: el mismo código nuevo
   tiene distinto `TIPO` en dos líneas del archivo. Debe ser siempre el mismo.
-- **"El código X no existe y se crearía como producto nuevo, pero el nombre … ya lo
-  usa el producto con código Y"**: Productos no permite dos artículos con el mismo
-  nombre (sin importar mayúsculas ni espacios). Si es el mismo artículo, ponga en el
-  Excel el código Y que ya tiene el catálogo; si es otro, cambie la `DESCRIPCION`.
-  La variante "en este mismo archivo el código Z también se crea con el nombre …"
-  significa que dos códigos nuevos del archivo traen la misma descripción: use un
-  solo código para ese artículo o cambie una de las descripciones.
+- **"El código X no existe y la descripción … ya la usa … con el código Y, pero
+  como Producto y esta línea dice Servicio"** (o al revés): ya hay un producto con
+  ese nombre y es de otro tipo, así que no se reutiliza. Corrija el `TIPO` de la
+  línea o cambie la `DESCRIPCION` si es otro artículo.
+- **Aviso "el código X no existe, pero … ya está … con el código Y. Se usará
+  ese"**: no es un error. La descripción ya existe y la línea se factura con ese
+  producto en lugar de crear otro igual.
 - **"X tiene N caracteres y el SRI admite como máximo M"**: acorte el texto. Es un
   límite del comprobante electrónico, no del sistema.
 - **"CANTIDAD/PRECIO_UNITARIO tiene N decimales"**: el comprobante solo admite 6.
@@ -268,11 +276,12 @@ Dos cosas que **no** hace, a propósito:
 
 ## Historial de cambios
 
-- **1.3** — La revisión previa detecta cuando un código nuevo trae una `DESCRIPCION`
-  que ya usa otro producto (del catálogo o de otro código nuevo del mismo archivo)
-  y lo marca como error, diciendo qué código la usa. Antes se veía recién al crear,
-  con "No se pudo crear el producto: ya existe un producto con el mismo nombre", y
-  esas facturas no se creaban.
+- **1.3** — Si un código nuevo trae una `DESCRIPCION` que ya usa otro producto
+  (del catálogo o de una línea anterior del archivo), la línea usa ese producto y
+  su código en vez de crear uno repetido, y la revisión lo avisa. Si el tipo no
+  coincide, se marca como error. Antes la carga fallaba al crear con "No se pudo
+  crear el producto: ya existe un producto con el mismo nombre" y esas facturas no
+  se creaban.
 - **1.2** — Con el IVA configurado **al subtotal**, los centavos de diferencia se reparten
   entre las líneas de cada tarifa (ninguna cambia más de un centavo), en lugar
   de cargarlos todos a la línea de mayor valor.

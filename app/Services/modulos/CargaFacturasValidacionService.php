@@ -690,17 +690,42 @@ class CargaFacturasValidacionService
                     $tipoProduccion = $tipoPedido;
                     $inventariable  = ($tipoPedido === CargaFacturasEsquema::TIPO_BIEN);
 
-                    $avisos[] = 'Fila ' . $nFila . ': el código "' . $codProducto . '" no existe: se creará como '
-                        . $this->nombreTipo($tipoPedido)
-                        . ($inventariable ? ' con inventario y stock en cero.' : '.');
-
                     $claveProd = mb_strtolower($codProducto);
-                    $choqueNombre = $this->choqueNombreProductoNuevo($codProducto, $descripcion);
-                    if ($choqueNombre !== null) {
-                        // Productos no admite dos artículos con el mismo nombre: el
-                        // alta fallaría al aplicar y la factura no se crearía.
-                        $errores[] = $choqueNombre;
+
+                    // Productos no admite dos artículos con el mismo nombre. Quien
+                    // llena el Excel suele numerar las líneas de forma consecutiva
+                    // y repetir la descripción con otro código: en vez de fallar al
+                    // crear, la línea usa el producto que ya tiene ese nombre.
+                    $porNombre = isset($this->productosNuevos[$claveProd])
+                        ? null
+                        : $this->productoPorNombre($codProducto, $descripcion);
+
+                    if ($porNombre !== null) {
+                        if ($porNombre['tipo_produccion'] !== $tipoPedido) {
+                            // Con otro tipo no se reutiliza: facturar un bien con
+                            // inventario donde el archivo dice servicio (o al revés)
+                            // descontaría stock que nadie espera.
+                            $errores[] = 'El código "' . $codProducto . '" no existe y la descripción "' . $descripcion
+                                . '" ya la usa ' . $porNombre['origen'] . ' con el código "' . $porNombre['codigo']
+                                . '", pero como ' . $this->nombreTipo($porNombre['tipo_produccion'])
+                                . ' y esta línea dice ' . $this->nombreTipo($tipoPedido)
+                                . '. Corrija el TIPO o cambie la DESCRIPCION.';
+                        } else {
+                            $avisos[] = 'Fila ' . $nFila . ': el código "' . $codProducto . '" no existe, pero "'
+                                . $descripcion . '" ya está ' . $porNombre['donde'] . ' con el código "'
+                                . $porNombre['codigo'] . '". Se usará ese; no se creará otro producto.';
+                            $codProducto    = $porNombre['codigo'];
+                            $idProducto     = $porNombre['id'];
+                            $tipoProduccion = $porNombre['tipo_produccion'];
+                            $inventariable  = $porNombre['inventariable'];
+                            if ($porNombre['id'] !== null && !$porNombre['status']) {
+                                $avisos[] = 'El producto "' . $codProducto . '" está inactivo pero se facturará igual.';
+                            }
+                        }
                     } elseif (!isset($this->productosNuevos[$claveProd])) {
+                        $avisos[] = 'Fila ' . $nFila . ': el código "' . $codProducto . '" no existe: se creará como '
+                            . $this->nombreTipo($tipoPedido)
+                            . ($inventariable ? ' con inventario y stock en cero.' : '.');
                         if ($descripcion !== '') {
                             $this->nombresNuevos[mb_strtolower($descripcion)] = $codProducto;
                         }
@@ -1349,11 +1374,15 @@ class CargaFacturasValidacionService
     }
 
     /**
-     * Si crear el código nuevo con esa descripción chocaría con el nombre de otro
-     * producto (del catálogo o de otro código nuevo del mismo archivo), devuelve
-     * el mensaje de error; si no, null.
+     * Producto que ya usa la descripción de una línea con código nuevo: primero
+     * el catálogo (mismo criterio de nombre que Productos) y, si no, otro código
+     * nuevo de este mismo archivo que ya lo va a crear. Null si el nombre está
+     * libre y el código se puede crear.
+     *
+     * @return array{id:?int,codigo:string,tipo_produccion:string,inventariable:bool,
+     *               status:bool,donde:string,origen:string}|null
      */
-    private function choqueNombreProductoNuevo(string $codigo, string $descripcion): ?string
+    private function productoPorNombre(string $codigo, string $descripcion): ?array
     {
         if ($descripcion === '') {
             return null;
@@ -1361,19 +1390,30 @@ class CargaFacturasValidacionService
 
         $existente = $this->nombresOcupados[$descripcion] ?? null;
         if ($existente !== null) {
-            return 'El código "' . $codigo . '" no existe y se crearía como producto nuevo, pero el nombre "'
-                . $descripcion . '" ya lo usa el producto con código "' . $existente['codigo'] . '" ("'
-                . $existente['nombre'] . '"), y no se permiten dos productos con el mismo nombre. '
-                . 'Si es el mismo artículo, ponga el código "' . $existente['codigo'] . '" en el Excel; '
-                . 'si es otro, cambie la DESCRIPCION.';
+            return [
+                'id'              => $existente['id'],
+                'codigo'          => $existente['codigo'],
+                'tipo_produccion' => $existente['tipo_produccion'],
+                'inventariable'   => $existente['inventariable'],
+                'status'          => $existente['status'],
+                'donde'           => 'registrado en el catálogo',
+                'origen'          => 'el producto del catálogo',
+            ];
         }
 
         $otroCodigo = $this->nombresNuevos[mb_strtolower($descripcion)] ?? null;
         if ($otroCodigo !== null && mb_strtolower($otroCodigo) !== mb_strtolower($codigo)) {
-            return 'El código "' . $codigo . '" no existe y se crearía como producto nuevo, pero en este mismo '
-                . 'archivo el código "' . $otroCodigo . '" también se crea con el nombre "' . $descripcion
-                . '", y no se permiten dos productos con el mismo nombre. Use un solo código para ese '
-                . 'artículo o cambie la DESCRIPCION de uno de ellos.';
+            $nuevo = $this->productosNuevos[mb_strtolower($otroCodigo)];
+            return [
+                // Aún no existe: se crea al aplicar y la línea lo toma por código.
+                'id'              => null,
+                'codigo'          => $nuevo['codigo'],
+                'tipo_produccion' => $nuevo['tipo_produccion'],
+                'inventariable'   => ($nuevo['tipo_produccion'] === CargaFacturasEsquema::TIPO_BIEN),
+                'status'          => true,
+                'donde'           => 'en una línea anterior de este archivo',
+                'origen'          => 'otra línea de este archivo',
+            ];
         }
 
         return null;
