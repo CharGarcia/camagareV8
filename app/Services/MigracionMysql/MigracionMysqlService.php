@@ -6247,7 +6247,7 @@ class MigracionMysqlService
                 $idTra = $this->getOrCreateTransportista($idEmpresa, $idUsuario, $tIdent, (($t['nombre'] ?? '') ?: $tIdent), (trim((string) $t['tipo_id']) ?: '04'), (string) ($ec['placa'] ?? ''));
                 $insCab->execute([
                     ':e' => $idEmpresa, ':est' => $idEst, ':pto' => $idPto, ':cli' => $idCliente, ':tra' => $idTra, ':u' => $idUsuario,
-                    ':fe' => $fe, ':estc' => $estab, ':ptoc' => $pto, ':sec' => $sec, ':clave' => self::claveAcceso($ec['aut_sri']),
+                    ':fe' => $fe, ':estc' => $estab, ':ptoc' => $pto, ':sec' => $sec, ':clave' => $this->claveLibre($pg, 'guias_remision_cabecera', $idEmpresa, self::claveAcceso($ec['aut_sri'])),
                     ':placa' => (string) ($ec['placa'] ?? ''), ':fini' => $fini, ':ffin' => $ffin,
                     ':dpart' => (string) ($ec['origen'] ?? ''), ':ddest' => (string) ($ec['destino'] ?? ''),
                     ':mot' => (string) ($ec['motivo'] ?: 'Venta'), ':nds' => self::nz($ec['factura_aplica']),
@@ -6402,7 +6402,7 @@ class MigracionMysqlService
                     $insCab->execute([
                         ':e' => $idEmpresa, ':est' => $idEst, ':pto' => $idPto, ':prov' => $idProv, ':u' => $idUsuario,
                         ':fe' => $fe, ':estc' => $estab, ':ptoc' => $pto, ':sec' => $sec,
-                        ':clave' => self::claveAcceso($ec['aut_sri']), ':aut' => self::numAutorizacion($ec['aut_sri']), ':tsi' => round($tsi, 2), ':tdes' => round($tdes, 2),
+                        ':clave' => $this->claveLibre($pg, 'liquidaciones_cabecera', $idEmpresa, self::claveAcceso($ec['aut_sri'])), ':aut' => self::numAutorizacion($ec['aut_sri']), ':tsi' => round($tsi, 2), ':tdes' => round($tdes, 2),
                         ':tot' => (float) $ec['total_liquidacion'], ':estado' => $estado, ':ecorreo' => $this->estadoCorreoSri($estado), ':sust' => $sust,
                         ':amb' => $this->ambienteEmpresa($pg, $idEmpresa), ':cb' => $idUsuario,
                     ]);
@@ -6701,7 +6701,7 @@ class MigracionMysqlService
                     'importe_total' => (float) $ef['total_factura'], 'propina' => (float) $ef['propina'],
                     'moneda' => 'DOLAR', 'estado' => $estado, 'estado_correo' => $this->estadoCorreoSri($estado),
                     'observaciones' => self::nz($ef['observaciones_factura']),
-                    'clave_acceso' => self::claveAcceso($ef['aut_sri']),
+                    'clave_acceso' => $this->claveLibre($pg, 'ventas_cabecera', $idEmpresa, self::claveAcceso($ef['aut_sri'])),
                     'dias_credito' => $diasDe($idCliente),
                     'id_vendedor' => $vendedorDe($old),
                     'tipo_ambiente' => $this->ambienteEmpresa($pg, $idEmpresa),
@@ -7502,7 +7502,7 @@ class MigracionMysqlService
                     ':fds' => $fds, ':mot' => (string) ($ec['motivo'] ?: 'Migración'), ':tsi' => round($tsi, 2), ':tdes' => round($tdes, 2),
                     ':tot' => (float) $ec['total_nc'], ':estado' => ($estadoNc = $this->estadoFacturaSri((string) $ec['estado_sri'])),
                     ':ecorreo' => $this->estadoCorreoSri($estadoNc),
-                    ':clave' => self::claveAcceso($ec['aut_sri']), ':amb' => $ambNc, ':cb' => $idUsuario,
+                    ':clave' => $this->claveLibre($pg, 'notas_credito_cabecera', $idEmpresa, self::claveAcceso($ec['aut_sri'])), ':amb' => $ambNc, ':cb' => $idUsuario,
                 ]);
                 $idNc = (int) $insCab->fetchColumn();
 
@@ -7635,7 +7635,7 @@ class MigracionMysqlService
                     $idPto = $this->getPuntoEmisionId($idEmpresa, $estab, $pto, $idUsuario);
                     $insCab->execute([
                         ':e' => $idEmpresa, ':prov' => $idProv, ':u' => $idUsuario, ':est' => $idEst, ':pto' => $idPto,
-                        ':fe' => $fe, ':estc' => $estab, ':ptoc' => $pto, ':sec' => $sec, ':clave' => self::claveAcceso($ec['aut_sri']),
+                        ':fe' => $fe, ':estc' => $estab, ':ptoc' => $pto, ':sec' => $sec, ':clave' => $this->claveLibre($pg, 'retencion_compra_cabecera', $idEmpresa, self::claveAcceso($ec['aut_sri'])),
                         ':aut' => self::numAutorizacion($ec['aut_sri']), ':amb' => $this->ambienteEmpresa($pg, $idEmpresa),
                         ':tds' => (string) ($ec['tipo_comprobante'] ?: '01'), ':nds' => self::nz($ec['numero_comprobante']),
                         ':fds' => $fds, ':tot' => (float) $ec['total_retencion'], ':per' => $per, ':estado' => $estado, ':ecorreo' => $this->estadoCorreoSri($estado), ':cb' => $idUsuario,
@@ -7982,7 +7982,7 @@ class MigracionMysqlService
                 } else {
                     $insCab->execute([
                         ':e' => $idEmpresa, ':cli' => $idCliente, ':fe' => $fe, ':est' => $estab, ':pto' => $pto, ':sec' => $sec,
-                        ':clave' => self::claveAcceso($ec['aut_sri']), ':per' => ($per ?: '01/1900'), ':isd' => round($tIsd, 2),
+                        ':clave' => $this->claveLibre($pg, 'retencion_venta_cabecera', $idEmpresa, self::claveAcceso($ec['aut_sri'])), ':per' => ($per ?: '01/1900'), ':isd' => round($tIsd, 2),
                         ':iva' => round($tIva, 2), ':renta' => round($tRenta, 2), ':amb' => $this->ambienteEmpresa($pg, $idEmpresa), ':cb' => $idUsuario,
                     ]);
                     $idRet = (int) $insCab->fetchColumn();
@@ -8965,8 +8965,33 @@ class MigracionMysqlService
      */
     private static function numAutorizacion($v): ?string
     {
-        $s = trim((string) $v);
-        return (strlen(preg_replace('/\D/', '', $s)) >= 10) ? $s : null;
+        // Solo dígitos: el viejo a veces trae espacios, guiones o texto pegado a la clave, y el valor
+        // crudo excedía el VARCHAR(49) de numero_autorizacion (SQLSTATE 22001). Si hay una clave de 49
+        // dígitos dentro del texto se toma esa; si no, 10-49 dígitos; más de 49 sin clave clara → NULL.
+        $s = (string) $v;
+        if (preg_match('/(?<!\d)\d{49}(?!\d)/', $s, $m)) { return $m[0]; }
+        $d = (string) preg_replace('/\D/', '', $s);
+        $n = strlen($d);
+        return ($n >= 10 && $n <= 49) ? $d : null;
+    }
+
+    /**
+     * Devuelve la clave de acceso solo si ninguna OTRA fila activa de la empresa ya la usa en esa tabla;
+     * si ya está tomada → NULL. El viejo a veces repite la MISMA clave en dos documentos distintos
+     * (copias o renumeraciones) y los índices únicos parciales (uq_ventas_clave_activo, uq_nc_clave_activo,
+     * etc.) rechazaban el 2.º con 23505. Mismo criterio que la dedup de compras: la 1.ª ocurrencia
+     * conserva la clave y las siguientes se migran sin ella.
+     */
+    private function claveLibre(PDO $pg, string $tabla, int $idEmpresa, ?string $clave): ?string
+    {
+        static $permitidas = [
+            'ventas_cabecera', 'notas_credito_cabecera', 'liquidaciones_cabecera', 'guias_remision_cabecera',
+            'retencion_compra_cabecera', 'retencion_venta_cabecera',
+        ];
+        if ($clave === null || !in_array($tabla, $permitidas, true)) { return $clave; }
+        $q = $pg->prepare("SELECT 1 FROM {$tabla} WHERE id_empresa = :e AND clave_acceso = :c AND eliminado = false LIMIT 1");
+        $q->execute([':e' => $idEmpresa, ':c' => $clave]);
+        return $q->fetchColumn() ? null : $clave;
     }
 
     /** Normaliza un nombre: mayúsculas, sin acentos, espacios colapsados. */
