@@ -832,6 +832,8 @@ function mcAplicarSoloLectura(d) {
         // Reasignar establecimiento sigue disponible: es justo el caso de compras migradas
         // (el servicio rechaza lo que no se pueda anular, p. ej. período cerrado).
         if (btn.id === 'mcBtnPdf' || btn.id === 'mcBtnExcel' || btn.id === 'mcBtnDescargarXml' || btn.id === 'mcBtnReasignarEst') return;
+        // Pestaña Asiento: el PDF del asiento y el «¿De dónde sale este valor?» solo leen.
+        if (btn.id === 'mc-asiento-pdf' || btn.classList.contains('btn-desglose-asiento-linea')) return;
         if (btn.hasAttribute('data-bs-toggle')) return; // pestañas
         bloquear(btn);
     });
