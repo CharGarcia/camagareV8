@@ -6,7 +6,7 @@ ruta_modulo: modulos/guias_remision
 tipo: modulo
 visibilidad: todos
 etiquetas: guia de remision, secuencial ya existe, secuencial repetido, guardada con otro numero, guias, traslado, transporte, envio, placa, transportista, sri, mercaderia en transito, ride, pdf, imprimir guia, guia desde transferencia, traslado entre bodegas, traslado entre establecimientos, buscar guia, buscador, filtros, filtrar guias, buscar por producto, filtro de fechas, chips, aparecen documentos que no busque, resultados que no corresponden, la busqueda trae otros documentos, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, guia eliminada, restaurar guia, recuperar guia eliminada, estado:eliminada, numero saltado, se salto un numero, error 45, secuencial registrado, sin documento de sustento, numero de documento de sustento, fecha invalida, fecha del documento de sustento, mensajes del sri, error 35, archivo no cumple estructura xml, codigointerno, linea sin codigo, historial de envios, informacion, quien creo, quien modifico, auditoria, falta completar un campo, campo obligatorio, campo vacio, texto gris, placeholder, ejemplo en el campo, cursor en el campo
-version: 1.21
+version: 1.22
 orden: 55
 estado: activo
 ---
@@ -389,6 +389,7 @@ cargados. Solo queda completar el **destinatario**, el **transportista** y la
 
 ## Historial de cambios
 
+- **1.22** — Al **enviar al SRI**, si en la misma serie hay números **anteriores sin autorizar** (borradores, devueltos o no autorizados) o números libres por debajo, aparece el aviso *Hay secuenciales anteriores sin autorizar* con la lista (los del mismo mes, resaltados). Solo avisa: se puede continuar o cancelar. Ver el artículo *Comprobantes eliminados y números del SRI*.
 - **1.21** — Al guardar con un **campo obligatorio vacío**, el aviso deja el cursor en ese campo y lo resalta en rojo (antes el texto de ejemplo del campo hacía creer que ya estaba lleno). La revisión se hace antes de enviar al servidor.
 
 - **1.20** — **Documento de sustento**: si se elige un tipo, el número y la fecha son obligatorios; con *Sin documento sustento* no se piden y no viajan al SRI (antes la guía se enviaba con el tipo y sin número, y el SRI la devolvía por fecha inválida). La **pestaña SRI** muestra ahora el detalle completo de cada error del SRI (código, mensaje e información adicional), el ambiente y la fecha y hora correctas (antes salía «Invalid Date»). Nueva **pestaña Información** (niveles 2 y 3). Las líneas **sin código** ya no hacen que el SRI devuelva la guía con el error 35 (*codigoInterno*): se usa el código del producto o se omite. Al cargar los productos desde una factura, las líneas sin producto del catálogo toman el código que tenía la factura.

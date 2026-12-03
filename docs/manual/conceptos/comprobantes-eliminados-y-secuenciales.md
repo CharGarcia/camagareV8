@@ -4,8 +4,8 @@ resumen: Qué pasa con el número de una factura, nota de crédito, retención u
 categoria: Ventas
 tipo: concepto
 visibilidad: todos
-etiquetas: secuencial, numero saltado, se salto un numero, falta un numero, no sigue el secuencial, secuencial no consecutivo, secuencial inicial, eliminada, eliminado, documento eliminado, ver eliminadas, estado:eliminada, restaurar, recuperar documento eliminado, revivir factura, deshacer eliminar, no autorizada, no autorizado, devuelta, error 45, secuencial registrado, reusar numero, volver a usar numero, factura, nota de credito, nota de debito, retencion, guia de remision, liquidacion de compra, factura de reembolso, sri
-version: 1.2
+etiquetas: secuencial, numero saltado, se salto un numero, falta un numero, no sigue el secuencial, secuencial no consecutivo, secuencial inicial, eliminada, eliminado, documento eliminado, ver eliminadas, estado:eliminada, restaurar, recuperar documento eliminado, revivir factura, deshacer eliminar, no autorizada, no autorizado, devuelta, error 45, secuencial registrado, reusar numero, volver a usar numero, factura, nota de credito, nota de debito, retencion, guia de remision, liquidacion de compra, factura de reembolso, sri, secuenciales anteriores sin autorizar, borrador anterior, autorizar fuera de orden, numeracion desordenada, saltar secuencial, factura anterior pendiente
+version: 1.3
 orden: 6
 estado: activo
 ---
@@ -42,6 +42,33 @@ Si nota que falta un número en la serie, el PDF **Secuenciales faltantes** de
 por qué (eliminado, retenido por el SRI o sin documento), quién eliminó cada
 documento y cuándo. El superadministrador también puede buscarlo en el listado
 del módulo con `estado:eliminada` (ver abajo).
+
+## Aviso al autorizar: números anteriores sin autorizar
+
+Al pulsar **Enviar al SRI** en cualquiera de estos siete comprobantes, el sistema
+revisa la serie (establecimiento y punto de emisión) antes de enviar. Si encuentra
+números **anteriores** que todavía no están autorizados, muestra el aviso
+*Hay secuenciales anteriores sin autorizar*:
+
+- Lista los comprobantes con número menor que siguen en **borrador**, **devueltos**,
+  **no autorizados** o **en procesamiento**, con su fecha y su estado. Los del
+  **mismo mes** que el comprobante que se va a autorizar salen resaltados.
+- Indica si hay **números libres** por debajo (de comprobantes eliminados o de una
+  migración): el sistema los dará a los próximos comprobantes, que saldrán con un
+  número menor que otros ya autorizados.
+
+Si se autoriza de todos modos, la numeración autorizada queda **fuera de orden**:
+los anteriores se autorizarán después, con una fecha posterior. El aviso **no
+impide** el envío: **Continuar de todos modos** sigue con el envío normal y
+**Cancelar** permite autorizar primero los anteriores, o eliminar los borradores que
+ya no sirven.
+
+Un usuario sin **acceso total** ve los números y estados, pero no el cliente o
+proveedor de los comprobantes que no son suyos.
+
+El aviso sale al enviar desde la ventana del comprobante. No sale en los envíos
+automáticos (reintentos programados), en la app móvil ni en el cobro del punto de
+venta. El **envío en lote** autoriza siempre en orden de número.
 
 ## Ver los comprobantes eliminados (superadministrador)
 

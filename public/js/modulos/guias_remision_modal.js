@@ -1189,6 +1189,8 @@
 
     window.GR_enviarSri = async function () {
         if (!idActual) return;
+        // Números anteriores de la serie sin autorizar: se avisa antes de enviar (app.js).
+        if (!(await CMG_confirmarSecuencialesAnteriores('modulos/guias_remision', idActual))) return;
         const conf = await Swal.fire({
             icon: 'question',
             title: 'Enviar al SRI',

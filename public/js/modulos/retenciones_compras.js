@@ -574,6 +574,8 @@
 
     window.RET_enviarSRI = async () => {
         if (!retIdActual) return;
+        // Números anteriores de la serie sin autorizar: se avisa antes de enviar (app.js).
+        if (!(await CMG_confirmarSecuencialesAnteriores('modulos/retenciones_compras', retIdActual))) return;
 
         // Confirmación (mismo mensaje que factura de venta)
         const confirmar = await Swal.fire({

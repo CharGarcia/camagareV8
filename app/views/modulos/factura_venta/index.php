@@ -3353,6 +3353,8 @@ $totalPages = $totalPagesOriginal;
     async function enviarAlSri() {
         const id = parseInt(FV_ID_ACTIVO) || 0;
         if (!id) return;
+        // Números anteriores de la serie sin autorizar: se avisa antes de enviar (app.js).
+        if (!(await CMG_confirmarSecuencialesAnteriores('modulos/factura-venta', id))) return;
 
         // Fecha de emisión distinta de hoy: el SRI solo recibe comprobantes del día, pero el
         // comprobante puede estar YA AUTORIZADO con esa fecha (enviado otro día, p. ej. desde

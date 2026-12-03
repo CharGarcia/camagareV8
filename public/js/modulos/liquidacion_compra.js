@@ -1577,6 +1577,9 @@
         // sin guardar.
         if (lcAvisarItemsIncompletos()) return;
 
+        // Números anteriores de la serie sin autorizar: se avisa antes de enviar (app.js).
+        if (!(await CMG_confirmarSecuencialesAnteriores('modulos/liquidacion-compra', id))) return;
+
         const confirmar = await Swal.fire({
             icon: 'question',
             title: 'Enviar al SRI',

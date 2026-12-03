@@ -1301,6 +1301,8 @@
     window.ND_enviarSRI = async () => {
         const id = document.getElementById('nd_id').value;
         if (!id) return;
+        // Números anteriores de la serie sin autorizar: se avisa antes de enviar (app.js).
+        if (!(await CMG_confirmarSecuencialesAnteriores('modulos/nota_debito', id))) return;
 
         Swal.fire({
             title: 'Enviar al SRI',

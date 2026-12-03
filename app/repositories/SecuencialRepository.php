@@ -1035,6 +1035,175 @@ class SecuencialRepository
     }
 
     // =====================================================================
+    // AVISO ANTES DE AUTORIZAR: secuenciales anteriores sin autorizar
+    // =====================================================================
+
+    /** Tipo de documento (clave de DOCUMENT_MAP) de un tipo_comprobante de sri_envio_log. */
+    public function tipoDocumentoDeTipoSri(string $tipoSri): ?string
+    {
+        $tabla = array_search($tipoSri, self::TABLA_A_TIPO_SRI_LOG, true);
+        if ($tabla === false) {
+            return null;
+        }
+        foreach (self::DOCUMENT_MAP as $tipo => $map) {
+            if ($map['tabla'] === $tabla) {
+                return $tipo;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Datos del comprobante electrónico que se va a autorizar: serie, número, ambiente,
+     * fecha y estado. null si no existe, es de otra empresa o está eliminado.
+     */
+    public function getComprobanteSerie(string $tipoSri, int $id, int $idEmpresa): ?array
+    {
+        $tipo = $this->tipoDocumentoDeTipoSri($tipoSri);
+        $map  = $tipo !== null ? self::DOCUMENT_MAP[$tipo] : null;
+        if (!$map || !$this->tableExists($map['tabla'])) {
+            return null;
+        }
+        $sql = "SELECT id, {$map['col_punto']} AS id_punto, TRIM({$map['col_sec']}) AS secuencial,
+                       COALESCE(tipo_ambiente, '1') AS tipo_ambiente, fecha_emision,
+                       LOWER(COALESCE(CAST(estado AS TEXT), '')) AS estado
+                  FROM {$map['tabla']}
+                 WHERE id = :id AND id_empresa = :emp AND eliminado = false";
+        $st = $this->db->prepare($sql);
+        $st->execute([':id' => $id, ':emp' => $idEmpresa]);
+        $row = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            return null;
+        }
+        $row['tipo_documento'] = $tipo;
+        return $row;
+    }
+
+    /**
+     * Comprobantes de la MISMA serie (punto + ambiente) con número MENOR que $secuencial que
+     * todavía no están autorizados: borradores, devueltos, no autorizados, en procesamiento.
+     * Los anulados y los eliminados no cuentan. Trae la última respuesta del SRI de cada uno
+     * para mostrarla en el aviso. Del más cercano al más lejano.
+     *
+     * @return array{total:int, filas:array<int, array<string, mixed>>}
+     */
+    public function getAnterioresSinAutorizar(
+        string $tipoSri,
+        int $idEmpresa,
+        int $idPunto,
+        string $tipoAmbiente,
+        int $secuencial,
+        int $limite = 15,
+        string $mes = ''
+    ): array {
+        $tipo = $this->tipoDocumentoDeTipoSri($tipoSri);
+        $map  = $tipo !== null ? self::DOCUMENT_MAP[$tipo] : null;
+        if (!$map || !$this->tableExists($map['tabla'])) {
+            return ['total' => 0, 'mismo_mes' => 0, 'filas' => []];
+        }
+        $tabla    = $map['tabla'];
+        $colSec   = $map['col_sec'];
+        $colPunto = $map['col_punto'];
+        $cols     = $this->columnasTabla($tabla);
+        $limite   = max(1, $limite);
+
+        $joinTercero = '';
+        $selTercero  = 'NULL';
+        if (in_array('id_cliente', $cols, true)) {
+            $joinTercero = 'LEFT JOIN clientes cli ON cli.id = d.id_cliente';
+            $selTercero  = 'cli.nombre';
+        } elseif (in_array('id_proveedor', $cols, true)) {
+            $joinTercero = 'LEFT JOIN proveedores prv ON prv.id = d.id_proveedor';
+            $selTercero  = 'prv.razon_social';
+        }
+
+        // El filtro por id_empresa va primero a propósito: los índices únicos de secuencial
+        // de estas tablas empiezan por id_empresa.
+        $where = "d.id_empresa = :emp
+                  AND d.{$colPunto} = :punto
+                  AND COALESCE(d.tipo_ambiente, '1') = :amb
+                  AND d.eliminado = false
+                  AND d.{$colSec} IS NOT NULL
+                  AND TRIM(d.{$colSec}) ~ '^[0-9]+\$'
+                  AND CAST(TRIM(d.{$colSec}) AS BIGINT) < :sec
+                  AND LOWER(COALESCE(CAST(d.estado AS TEXT), '')) NOT IN ('autorizado', 'autorizada', 'anulado', 'anulada')";
+        $params = [':emp' => $idEmpresa, ':punto' => $idPunto, ':amb' => $tipoAmbiente, ':sec' => $secuencial];
+
+        // Total y cuántos son del mismo mes (AAAA-MM) que el comprobante que se autoriza.
+        $st = $this->db->prepare("SELECT COUNT(*) AS total,
+                                           COUNT(*) FILTER (WHERE TO_CHAR(d.fecha_emision, 'YYYY-MM') = :mes) AS mismo_mes
+                                      FROM {$tabla} d WHERE {$where}");
+        $st->execute($params + [':mes' => $mes]);
+        $cnt   = $st->fetch(PDO::FETCH_ASSOC) ?: [];
+        $total = (int) ($cnt['total'] ?? 0);
+        if ($total === 0) {
+            return ['total' => 0, 'mismo_mes' => 0, 'filas' => []];
+        }
+
+        $joinSri = '';
+        $selSri  = 'NULL';
+        if ($this->tableExists('sri_envio_log')) {
+            $joinSri = "LEFT JOIN LATERAL (
+                            SELECT x.accion FROM sri_envio_log x
+                             WHERE x.tipo_comprobante = :sri_tipo
+                               AND x.id_comprobante   = d.id
+                               AND x.tipo_ambiente    = :sri_amb
+                               AND x.accion IN (" . self::ACCIONES_SRI_CONCLUYENTES . ")
+                             ORDER BY x.id DESC
+                             LIMIT 1
+                        ) sri ON true";
+            $selSri = 'sri.accion';
+            $params[':sri_tipo'] = $tipoSri;
+            $params[':sri_amb']  = $tipoAmbiente;
+        }
+
+        $sql = "SELECT d.id, TRIM(d.{$colSec}) AS secuencial, d.fecha_emision,
+                       LOWER(COALESCE(CAST(d.estado AS TEXT), '')) AS estado,
+                       {$selTercero} AS tercero, {$selSri} AS accion_sri
+                  FROM {$tabla} d
+                  {$joinTercero}
+                  {$joinSri}
+                 WHERE {$where}
+                 ORDER BY CAST(TRIM(d.{$colSec}) AS BIGINT) DESC
+                 LIMIT {$limite}";
+        $st = $this->db->prepare($sql);
+        $st->execute($params);
+
+        return ['total' => $total, 'mismo_mes' => (int) ($cnt['mismo_mes'] ?? 0), 'filas' => $st->fetchAll(PDO::FETCH_ASSOC)];
+    }
+
+    /**
+     * Números de la serie que el SRI retiene (documentos eliminados ya recibidos/autorizados)
+     * por debajo de $hasta: no son huecos reutilizables. Mismo criterio que el generador.
+     *
+     * @return int[]
+     */
+    public function getNumerosRetenidosSri(int $idPunto, string $tipoDocumento, string $tipoAmbiente, int $hasta): array
+    {
+        $map = self::DOCUMENT_MAP[$tipoDocumento] ?? null;
+        if (!$map || !$this->tableExists($map['tabla'])) {
+            return [];
+        }
+        $tipoSri = self::TABLA_A_TIPO_SRI_LOG[$map['tabla']] ?? null;
+        if ($tipoSri === null || !$this->tableExists('sri_envio_log')) {
+            return [];
+        }
+        $colSec   = $map['col_sec'];
+        $colPunto = $map['col_punto'];
+        $sql = "SELECT DISTINCT CAST(TRIM(d.{$colSec}) AS BIGINT)
+                  FROM {$map['tabla']} d
+                  " . $this->sqlJoinSriRetiene('d', 'h_') . "
+                 WHERE d.{$colPunto} = :punto
+                   AND d.eliminado = true
+                   AND d.{$colSec} IS NOT NULL
+                   AND TRIM(d.{$colSec}) ~ '^[0-9]+\$'
+                   AND CAST(TRIM(d.{$colSec}) AS BIGINT) < :hasta";
+        $st = $this->db->prepare($sql);
+        $st->execute([':punto' => $idPunto, ':hasta' => $hasta, ':h_tipo' => $tipoSri, ':h_amb' => $tipoAmbiente]);
+        return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    // =====================================================================
     // REPORTE DE SECUENCIALES FALTANTES (Empresa → Puntos de emisión y secuenciales)
     // =====================================================================
 
@@ -1065,7 +1234,8 @@ class SecuencialRepository
         int $inicial,
         int $largoPrefijo = 0,
         ?int $techo = null,
-        int $limite = 5000
+        int $limite = 5000,
+        ?int $hastaNumero = null
     ): array {
         $map = self::DOCUMENT_MAP[$tipoDocumento] ?? null;
         if (!$map || !$this->tableExists($map['tabla'])) {
@@ -1103,6 +1273,12 @@ class SecuencialRepository
             $params[':techo'] = $techo;
         }
         $grupo = $largo > 0 ? "LEFT(t, {$largo})" : "''";
+        // Tope opcional: solo los huecos por debajo de ese número (aviso antes de autorizar).
+        $filtroHasta = '';
+        if ($hastaNumero !== null) {
+            $filtroHasta = ' AND n <= :hasta_n';
+            $params[':hasta_n'] = $hastaNumero;
+        }
 
         $sql = "WITH base AS (
                     SELECT TRIM({$colSec}) AS t
@@ -1123,7 +1299,7 @@ class SecuencialRepository
                 w AS (
                     SELECT grupo, n, LAG(n) OVER (PARTITION BY grupo ORDER BY n) AS ant
                       FROM usados
-                     WHERE n >= :ini_a
+                     WHERE n >= :ini_a{$filtroHasta}
                 )
                 SELECT grupo,
                        COALESCE(ant + 1, :ini_b) AS desde,

@@ -66,6 +66,14 @@ class EnvioLoteSriService
             throw new \RuntimeException('No hay comprobantes válidos seleccionados para enviar.');
         }
 
+        // El worker procesa en el orden de inserción. La selección llega en el orden de la
+        // pantalla (fecha más reciente primero), así que el lote autorizaba el 12 antes que
+        // el 10. Se ordena por tipo y número ascendente ("001-001-000000010" ordena bien como
+        // texto: serie y secuencial van rellenados con ceros) para autorizar en orden.
+        usort($limpios, static function (array $a, array $b): int {
+            return [$a['tipo'], (string) $a['numero'], $a['id']] <=> [$b['tipo'], (string) $b['numero'], $b['id']];
+        });
+
         $db = Database::getConnection();
         $enTx = false;
         try {

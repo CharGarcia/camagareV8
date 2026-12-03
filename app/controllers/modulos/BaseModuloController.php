@@ -282,6 +282,38 @@ abstract class BaseModuloController extends Controller
      * quién creó/modificó el registro, sus acciones auditadas y sus movimientos de inventario.
      * Solo lectura; solo niveles 2 y 3. El módulo debe estar en InformacionRegistro::CATALOGO.
      */
+    /**
+     * Aviso antes de autorizar un comprobante electrónico: números anteriores de la misma
+     * serie sin autorizar y números libres por debajo. Solo responde en los módulos de
+     * comprobantes electrónicos (el tipo sale de la ruta del controlador). Solo informa: el
+     * envío al SRI no depende de esto. JS: CMG_confirmarSecuencialesAnteriores() (app.js).
+     */
+    public function getSecuencialesAnterioresAjax(): void
+    {
+        $this->requireLeer();
+        header('Content-Type: application/json');
+        try {
+            $data = (new \App\Services\SecuencialService())->anterioresSinAutorizar(
+                $this->getRutaModulo(),
+                (int) ($_GET['id'] ?? 0),
+                (int) ($_SESSION['id_empresa'] ?? 0)
+            );
+            // Registros propios (§6): sin acceso total se avisa del número, pero no se muestra
+            // el cliente/proveedor de comprobantes que podrían ser de otros usuarios.
+            if (empty($this->getPermisos()['todo']) && !empty($data['pendientes'])) {
+                foreach ($data['pendientes'] as &$p) {
+                    $p['tercero'] = '';
+                }
+                unset($p);
+            }
+            echo json_encode(['ok' => true] + $data);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            echo json_encode(['ok' => false, 'aplica' => false]);
+        }
+        exit;
+    }
+
     public function getInformacionRegistroAjax(): void
     {
         $this->requireLeer();

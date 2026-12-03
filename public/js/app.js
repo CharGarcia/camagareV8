@@ -699,6 +699,77 @@ window.CMG_Identificacion = (function () {
     });
 
     /**
+     * CMG_confirmarSecuencialesAnteriores(rutaModulo, id) → Promise<boolean>
+     *
+     * Antes de enviar un comprobante electrónico al SRI: si en la misma serie hay números
+     * ANTERIORES sin autorizar (borradores, devueltos, no autorizados) o números libres por
+     * debajo que el sistema dará a los próximos comprobantes, lo avisa y pregunta si seguir.
+     * Solo avisa: resuelve true para continuar y false si el usuario cancela. Si no hay nada
+     * que avisar, o la consulta falla, resuelve true sin mostrar nada (nunca frena el envío
+     * por un error propio).
+     *
+     * rutaModulo: la ruta MVC del módulo, p. ej. 'modulos/factura-venta' (el servidor decide
+     * el tipo de comprobante por esa ruta: BaseModuloController::getSecuencialesAnterioresAjax).
+     */
+    window.CMG_confirmarSecuencialesAnteriores = async function (rutaModulo, id) {
+        id = parseInt(id, 10) || 0;
+        if (!id || typeof Swal === 'undefined') return true;
+        var base = (window.BASE_URL || '').replace(/\/$/, '');
+        var d;
+        try {
+            var resp = await fetch(base + '/' + String(rutaModulo).replace(/^\//, '') +
+                '/getSecuencialesAnterioresAjax?id=' + encodeURIComponent(id),
+                { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+            d = await resp.json();
+        } catch (e) {
+            return true;
+        }
+        if (!d || !d.ok || !d.aplica) return true;
+
+        var filas = (d.pendientes || []).map(function (p) {
+            return '<tr' + (p.mismo_mes ? ' class="table-warning"' : '') + '>' +
+                '<td class="text-nowrap">' + escHtml(p.numero) + '</td>' +
+                '<td class="text-nowrap">' + escHtml(p.fecha) + '</td>' +
+                '<td>' + escHtml(p.estado) + (p.mismo_mes ? ' <span class="badge bg-warning text-dark">mismo mes</span>' : '') + '</td>' +
+                '<td>' + escHtml(p.tercero || '') + '</td></tr>';
+        }).join('');
+        var total = parseInt(d.total_pendientes, 10) || 0;
+        var html = '';
+        if (total > 0) {
+            html += '<p class="mb-2">En la serie <strong>' + escHtml(d.serie) + '</strong> hay <strong>' + total +
+                ' comprobante' + (total === 1 ? '' : 's') + ' anterior' + (total === 1 ? '' : 'es') +
+                ' sin autorizar</strong>' + (d.mismo_mes > 0 ? ', ' + d.mismo_mes + ' del mismo mes' : '') + '.</p>' +
+                '<div class="table-responsive" style="max-height:220px;overflow:auto;">' +
+                '<table class="table table-sm small text-start mb-2"><thead><tr><th>Número</th><th>Fecha</th><th>Estado</th><th>Cliente / proveedor</th></tr></thead>' +
+                '<tbody>' + filas + '</tbody></table></div>' +
+                (total > (d.pendientes || []).length ? '<div class="small text-muted mb-2">Se muestran los ' + d.pendientes.length + ' más cercanos.</div>' : '');
+        }
+        var libres = parseInt(d.libres, 10) || 0;
+        if (libres > 0) {
+            var muestra = (d.libres_muestra || []).map(escHtml).join(', ');
+            html += '<p class="small mb-2">Además hay <strong>' + libres + ' número' + (libres === 1 ? '' : 's') +
+                ' libre' + (libres === 1 ? '' : 's') + '</strong> por debajo (sin comprobante): el sistema ' +
+                (libres === 1 ? 'lo asignará al próximo comprobante' : 'los asignará a los próximos comprobantes') +
+                (muestra ? ' (' + muestra + (libres > (d.libres_muestra || []).length ? '…' : '') + ')' : '') + '.</p>';
+        }
+        html += '<p class="small text-muted mb-0">Si autoriza el <strong>' + escHtml(d.numero) +
+            '</strong> ahora, la numeración autorizada quedará fuera de orden: los anteriores saldrán después, con una fecha posterior.</p>';
+
+        var r = await Swal.fire({
+            icon: 'warning',
+            title: 'Hay secuenciales anteriores sin autorizar',
+            html: html,
+            width: 720,
+            showCancelButton: true,
+            confirmButtonText: 'Continuar de todos modos',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#f39c12',
+            focusCancel: true,
+        });
+        return !!r.isConfirmed;
+    };
+
+    /**
      * Aviso "Enviando al SRI…" con CUENTA REGRESIVA del tiempo máximo de espera
      * (window.CMG_SRI_TIEMPO_MAX = SriEnvioService::TIEMPO_MAXIMO_SEGUNDOS) y, pasados
      * unos segundos, el botón "Seguir en segundo plano": cierra el aviso sin cortar el

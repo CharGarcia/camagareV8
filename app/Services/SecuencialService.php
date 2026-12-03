@@ -292,6 +292,124 @@ class SecuencialService
         return $this->repository->soportaModoPeriodo();
     }
 
+    /**
+     * Ruta MVC de cada módulo de comprobante electrónico → tipo_comprobante de sri_envio_log.
+     * El aviso de secuenciales anteriores solo responde para estas rutas, y cada módulo solo
+     * puede consultar su propio tipo (lo decide la ruta del controlador, no el navegador).
+     */
+    private const RUTAS_COMPROBANTE_SRI = [
+        'modulos/factura-venta'        => 'factura_venta',
+        'modulos/factura-reembolso'    => 'factura_reembolso',
+        'modulos/notas_credito'        => 'nota_credito',
+        'modulos/nota_debito'          => 'nota_debito',
+        'modulos/retenciones_compras'  => 'retencion_compra',
+        'modulos/guias_remision'       => 'guia_remision',
+        'modulos/liquidacion-compra'   => 'liquidacion_compra',
+    ];
+
+    /** Etiquetas del estado/respuesta del SRI para el aviso. */
+    private const ETIQUETAS_ESTADO_SRI = [
+        'recibida'         => 'Recibida por el SRI',
+        'en_procesamiento' => 'En procesamiento en el SRI',
+        'no_autorizado'    => 'No autorizada por el SRI',
+        'no_autorizada'    => 'No autorizada por el SRI',
+        'devuelta'         => 'Devuelta por el SRI',
+    ];
+
+    /**
+     * Aviso antes de autorizar un comprobante electrónico: ¿hay números ANTERIORES de la misma
+     * serie que todavía no están autorizados? Si se autoriza éste, la numeración autorizada
+     * queda fuera de orden (el anterior saldrá después, con una fecha posterior).
+     *
+     * Devuelve dos cosas:
+     *   - pendientes: comprobantes con número menor sin autorizar (borrador, devuelto, no
+     *     autorizado, en procesamiento), marcando los del MISMO MES del que se autoriza.
+     *   - libres: números menores sin documento que el sistema le dará a los próximos
+     *     comprobantes (huecos de eliminados o migración), sin contar los que retiene el SRI.
+     *
+     * Solo informa: no bloquea el envío. El llamador decide si mostrar el aviso.
+     *
+     * @return array{aplica:bool, serie?:string, numero?:string, total_pendientes?:int, mismo_mes?:int,
+     *               pendientes?:array, libres?:int, libres_muestra?:string[]}
+     */
+    public function anterioresSinAutorizar(string $rutaModulo, int $idDocumento, int $idEmpresa): array
+    {
+        $tipoSri = self::RUTAS_COMPROBANTE_SRI[$rutaModulo] ?? null;
+        if ($tipoSri === null || $idDocumento <= 0) {
+            return ['aplica' => false];
+        }
+        $repo = $this->repository;
+
+        $doc = $repo->getComprobanteSerie($tipoSri, $idDocumento, $idEmpresa);
+        if ($doc === null
+            || !preg_match('/^[0-9]+$/', (string) $doc['secuencial'])
+            || in_array($doc['estado'], ['autorizado', 'autorizada', 'anulado', 'anulada'], true)) {
+            return ['aplica' => false];
+        }
+
+        $sec     = (int) $doc['secuencial'];
+        $idPunto = (int) $doc['id_punto'];
+        $amb     = (string) $doc['tipo_ambiente'];
+        $mesDoc  = substr((string) ($doc['fecha_emision'] ?? ''), 0, 7);
+        $p       = $repo->getPuntoEmisionSerie($idPunto, $idEmpresa);
+        $serie   = $p ? ($p['establecimiento'] . '-' . $p['punto']) : '';
+        $fmt     = static fn(int $n): string => ($serie !== '' ? $serie . '-' : '') . str_pad((string) $n, 9, '0', STR_PAD_LEFT);
+
+        // 1. Comprobantes anteriores sin autorizar.
+        $ant = $repo->getAnterioresSinAutorizar($tipoSri, $idEmpresa, $idPunto, $amb, $sec, 15, $mesDoc);
+        $pendientes = [];
+        $mismoMes   = (int) $ant['mismo_mes'];
+        foreach ($ant['filas'] as $r) {
+            $fecha = (string) ($r['fecha_emision'] ?? '');
+            $esMes = $fecha !== '' && substr($fecha, 0, 7) === $mesDoc;
+            $acc   = (string) ($r['accion_sri'] ?? '');
+            $pendientes[] = [
+                'id'        => (int) $r['id'],
+                'numero'    => $fmt((int) $r['secuencial']),
+                'fecha'     => $fecha !== '' ? date('d-m-Y', strtotime($fecha)) : '',
+                'estado'    => self::ETIQUETAS_ESTADO_SRI[$acc] ?? ($r['estado'] === 'borrador' ? 'Borrador (sin enviar)' : ucfirst((string) $r['estado'])),
+                'tercero'   => (string) ($r['tercero'] ?? ''),
+                'mismo_mes' => $esMes,
+            ];
+        }
+
+        // 2. Números libres por debajo, que el sistema asignará a los próximos comprobantes.
+        $cfg     = $repo->getConfigSecuencial($idPunto, (string) $doc['tipo_documento']);
+        $inicial = max(1, (int) $cfg['secuencial_inicial']);
+        $libres  = 0;
+        $muestra = [];
+        if ($sec > $inicial) {
+            $rangos    = $repo->getRangosFaltantes($idPunto, (string) $doc['tipo_documento'], $amb, $inicial, 0, null, 2000, $sec);
+            $retenidos = array_flip($repo->getNumerosRetenidosSri($idPunto, (string) $doc['tipo_documento'], $amb, $sec));
+            foreach ($rangos as $r) {
+                $hasta = min($r['hasta'], $sec - 1);
+                $ret   = 0;
+                foreach ($retenidos as $n => $_) {
+                    if ($n >= $r['desde'] && $n <= $hasta) {
+                        $ret++;
+                    }
+                }
+                $libres += max(0, $hasta - $r['desde'] + 1 - $ret);
+                for ($n = $r['desde']; $n <= $hasta && count($muestra) < 5; $n++) {
+                    if (!isset($retenidos[$n])) {
+                        $muestra[] = $fmt($n);
+                    }
+                }
+            }
+        }
+
+        return [
+            'aplica'           => $ant['total'] > 0 || $libres > 0,
+            'serie'            => $serie,
+            'numero'           => $fmt($sec),
+            'total_pendientes' => $ant['total'],
+            'mismo_mes'        => $mismoMes,
+            'pendientes'       => $pendientes,
+            'libres'           => $libres,
+            'libres_muestra'   => $muestra,
+        ];
+    }
+
     /** Tope de filas del reporte de faltantes, para que el PDF no se vuelva inmanejable. */
     public const MAX_FILAS_FALTANTES = 4000;
 

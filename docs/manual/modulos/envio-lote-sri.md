@@ -6,7 +6,7 @@ ruta_modulo: modulos/envio-lote-sri
 tipo: modulo
 visibilidad: todos
 etiquetas: envio en lote, enviar al sri, masivo, cola, pendientes, autorizar comprobantes, segundo plano, guias de remision, guia de remision, transporte, tiempo restante, cuanto falta, contador, cuenta regresiva, tarda mucho, en procesamiento, lote detenido
-version: 1.2
+version: 1.3
 orden: 60
 estado: activo
 ---
@@ -40,6 +40,10 @@ rango de fechas elegido.
 
 El proceso corre en el servidor, así que puede cerrar la pantalla sin
 interrumpirlo.
+
+Los comprobantes se envían **en orden**: por tipo y, dentro de cada serie, del
+número menor al mayor, sin importar el orden en que se marcaron. Así la
+numeración autorizada queda seguida.
 
 ## Tiempo del lote
 
@@ -95,6 +99,7 @@ enviar; el lote no los reintenta solo.
 
 ## Historial de cambios
 
+- **1.3** — Los comprobantes del lote se autorizan **en orden**: por tipo, serie y número de menor a mayor, sin importar el orden en que se marcaron (antes seguía el orden de la pantalla, de la fecha más reciente a la más antigua, y podía autorizar el 12 antes que el 10).
 - **1.2** — Reloj en el progreso del lote (transcurrido, restante estimado y
   máximo) y cuenta regresiva del comprobante en curso. Cada comprobante espera
   al SRI como máximo 90 s; los que el SRI no confirma a tiempo quedan *En
