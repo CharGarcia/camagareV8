@@ -51,6 +51,15 @@ class CargaFacturasValidacionService
     /** Productos que habrá que crear al vuelo, indexados por código en minúsculas. */
     private array $productosNuevos = [];
 
+    /**
+     * Productos del catálogo que ya usan el nombre de alguna línea cuyo código
+     * no existe: descripción normalizada => ['codigo', 'nombre'].
+     */
+    private array $nombresOcupados = [];
+
+    /** Nombre (minúsculas) de cada producto nuevo del archivo => código que lo crea. */
+    private array $nombresNuevos = [];
+
     public function __construct(
         CargaFacturasRepository $repository,
         CargaFacturasRules $rules,
@@ -375,6 +384,10 @@ class CargaFacturasValidacionService
         $this->mapaClientes   = $this->repository->getMapaClientes($idEmpresa, $identificaciones);
         $this->identsBorradas = $this->repository->getIdentificacionesEliminadas($idEmpresa, $identificaciones);
         $this->mapaProductos  = $this->repository->getMapaProductos($idEmpresa, $codigosProducto);
+        $this->nombresOcupados = $this->repository->getProductosPorNombre(
+            $idEmpresa,
+            $this->descripcionesDeCodigosNuevos($libro)
+        );
         $this->mapaIva        = $this->repository->getMapaTarifasIva();
         $this->mapaFormasPago      = $this->repository->getMapaFormasPago();
         $this->mapaFormasPagoPorId = $this->repository->getMapaFormasPagoPorId();
@@ -682,7 +695,15 @@ class CargaFacturasValidacionService
                         . ($inventariable ? ' con inventario y stock en cero.' : '.');
 
                     $claveProd = mb_strtolower($codProducto);
-                    if (!isset($this->productosNuevos[$claveProd])) {
+                    $choqueNombre = $this->choqueNombreProductoNuevo($codProducto, $descripcion);
+                    if ($choqueNombre !== null) {
+                        // Productos no admite dos artículos con el mismo nombre: el
+                        // alta fallaría al aplicar y la factura no se crearía.
+                        $errores[] = $choqueNombre;
+                    } elseif (!isset($this->productosNuevos[$claveProd])) {
+                        if ($descripcion !== '') {
+                            $this->nombresNuevos[mb_strtolower($descripcion)] = $codProducto;
+                        }
                         $this->productosNuevos[$claveProd] = [
                             'codigo'          => $codProducto,
                             'nombre'          => $descripcion,
@@ -1307,6 +1328,57 @@ class CargaFacturasValidacionService
      *                             buscarlos tal como el validador los leerá.
      * @return string[]
      */
+    /**
+     * Descripciones (normalizadas) de las líneas cuyo código de producto no está
+     * en el catálogo: son las únicas que pueden crear un producto.
+     */
+    private function descripcionesDeCodigosNuevos(Spreadsheet $libro): array
+    {
+        $valores = [];
+        foreach ($this->leerFilas($libro, CargaFacturasEsquema::HOJA_DETALLES) as $celdas) {
+            $codigo = $this->texto($celdas[1] ?? '');
+            if ($codigo === '' || isset($this->mapaProductos[mb_strtolower($codigo)])) {
+                continue;
+            }
+            $descripcion = $this->normalizarTexto($celdas[3] ?? '');
+            if ($descripcion !== '') {
+                $valores[$descripcion] = true;
+            }
+        }
+        return array_keys($valores);
+    }
+
+    /**
+     * Si crear el código nuevo con esa descripción chocaría con el nombre de otro
+     * producto (del catálogo o de otro código nuevo del mismo archivo), devuelve
+     * el mensaje de error; si no, null.
+     */
+    private function choqueNombreProductoNuevo(string $codigo, string $descripcion): ?string
+    {
+        if ($descripcion === '') {
+            return null;
+        }
+
+        $existente = $this->nombresOcupados[$descripcion] ?? null;
+        if ($existente !== null) {
+            return 'El código "' . $codigo . '" no existe y se crearía como producto nuevo, pero el nombre "'
+                . $descripcion . '" ya lo usa el producto con código "' . $existente['codigo'] . '" ("'
+                . $existente['nombre'] . '"), y no se permiten dos productos con el mismo nombre. '
+                . 'Si es el mismo artículo, ponga el código "' . $existente['codigo'] . '" en el Excel; '
+                . 'si es otro, cambie la DESCRIPCION.';
+        }
+
+        $otroCodigo = $this->nombresNuevos[mb_strtolower($descripcion)] ?? null;
+        if ($otroCodigo !== null && mb_strtolower($otroCodigo) !== mb_strtolower($codigo)) {
+            return 'El código "' . $codigo . '" no existe y se crearía como producto nuevo, pero en este mismo '
+                . 'archivo el código "' . $otroCodigo . '" también se crea con el nombre "' . $descripcion
+                . '", y no se permiten dos productos con el mismo nombre. Use un solo código para ese '
+                . 'artículo o cambie la DESCRIPCION de uno de ellos.';
+        }
+
+        return null;
+    }
+
     private function valoresDeColumna(Spreadsheet $libro, string $nombreHoja, int $indice, bool $quitarEspacios): array
     {
         $valores = [];

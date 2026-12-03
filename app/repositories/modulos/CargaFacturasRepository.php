@@ -178,6 +178,55 @@ class CargaFacturasRepository extends BaseRepository
     }
 
     /**
+     * Productos vigentes cuyo NOMBRE coincide con alguna de las descripciones
+     * dadas, con el mismo criterio que ProductoRepository::existeNombre() (sin
+     * distinguir mayúsculas y sin contar espacios de más). Es la regla que
+     * aplica ProductoService al crear: si el archivo pide crear un código nuevo
+     * con un nombre ya ocupado, el alta fallaría recién al aplicar.
+     *
+     * @param string[] $nombres Descripciones ya normalizadas (espacios colapsados).
+     * @return array<string,array{codigo:string,nombre:string}> descripción tal como
+     *         se pasó => producto que ya usa ese nombre.
+     */
+    public function getProductosPorNombre(int $idEmpresa, array $nombres): array
+    {
+        $nombres = array_values(array_unique(array_filter(
+            array_map(static fn($v) => trim((string) $v), $nombres),
+            static fn($v) => $v !== ''
+        )));
+        if (!$nombres) {
+            return [];
+        }
+
+        $params = [':id_empresa' => $idEmpresa];
+        $valores = [];
+        foreach ($nombres as $i => $nombre) {
+            $valores[] = '(CAST(:nom' . $i . ' AS text))';
+            $params[':nom' . $i] = $nombre;
+        }
+
+        $sql = "SELECT DISTINCT ON (v.n) v.n AS buscado, p.codigo, p.nombre
+                FROM (VALUES " . implode(', ', $valores) . ") AS v(n)
+                JOIN productos p
+                  ON p.id_empresa = :id_empresa
+                 AND p.eliminado = false
+                 AND lower(regexp_replace(btrim(p.nombre), '\\s+', ' ', 'g')) = lower(v.n)
+                ORDER BY v.n, p.id";
+
+        $st = $this->db->prepare($sql);
+        $st->execute($params);
+
+        $mapa = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $mapa[(string) $row['buscado']] = [
+                'codigo' => (string) $row['codigo'],
+                'nombre' => (string) $row['nombre'],
+            ];
+        }
+        return $mapa;
+    }
+
+    /**
      * Tarifas de IVA indexadas por su código (catálogo global).
      *
      * Por defecto incluye también las INACTIVAS: hay documentos históricos con

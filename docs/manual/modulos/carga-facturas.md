@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/carga-facturas
 tipo: modulo
 visibilidad: todos
-etiquetas: carga masiva facturas, importar facturas excel, subir facturas, facturar en lote, plantilla facturas, cargar ventas desde excel, migrar facturas, xlsx facturas, facturas iguales, mismo cliente mismo monto, factura repetida, factura duplicada
-version: 1.2
+etiquetas: carga masiva facturas, importar facturas excel, subir facturas, facturar en lote, plantilla facturas, cargar ventas desde excel, migrar facturas, xlsx facturas, facturas iguales, mismo cliente mismo monto, factura repetida, factura duplicada, producto mismo nombre, ya existe un producto con el mismo nombre, no se pudo crear el producto
+version: 1.3
 orden: 0
 estado: activo
 ---
@@ -236,6 +236,13 @@ Dos cosas que **no** hace, a propósito:
   su stock antes, o marque la línea como `TIPO = Servicio`.
 - **"El código X aparece como Servicio y como Producto"**: el mismo código nuevo
   tiene distinto `TIPO` en dos líneas del archivo. Debe ser siempre el mismo.
+- **"El código X no existe y se crearía como producto nuevo, pero el nombre … ya lo
+  usa el producto con código Y"**: Productos no permite dos artículos con el mismo
+  nombre (sin importar mayúsculas ni espacios). Si es el mismo artículo, ponga en el
+  Excel el código Y que ya tiene el catálogo; si es otro, cambie la `DESCRIPCION`.
+  La variante "en este mismo archivo el código Z también se crea con el nombre …"
+  significa que dos códigos nuevos del archivo traen la misma descripción: use un
+  solo código para ese artículo o cambie una de las descripciones.
 - **"X tiene N caracteres y el SRI admite como máximo M"**: acorte el texto. Es un
   límite del comprobante electrónico, no del sistema.
 - **"CANTIDAD/PRECIO_UNITARIO tiene N decimales"**: el comprobante solo admite 6.
@@ -261,6 +268,11 @@ Dos cosas que **no** hace, a propósito:
 
 ## Historial de cambios
 
+- **1.3** — La revisión previa detecta cuando un código nuevo trae una `DESCRIPCION`
+  que ya usa otro producto (del catálogo o de otro código nuevo del mismo archivo)
+  y lo marca como error, diciendo qué código la usa. Antes se veía recién al crear,
+  con "No se pudo crear el producto: ya existe un producto con el mismo nombre", y
+  esas facturas no se creaban.
 - **1.2** — Con el IVA configurado **al subtotal**, los centavos de diferencia se reparten
   entre las líneas de cada tarifa (ninguna cambia más de un centavo), en lugar
   de cargarlos todos a la línea de mayor valor.
