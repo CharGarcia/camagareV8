@@ -5,8 +5,8 @@ categoria: Configuración de empresa
 ruta_modulo: modulos/empresa
 tipo: modulo
 visibilidad: admin
-etiquetas: empresa, consignaciones, no veo la pestaña inventario, no veo la pestaña consignaciones, pestañas ocultas, columnas de la consignacion, columnas por cliente, personalizar pdf, personalizar comprobante, caducidad por cliente, ocultar columnas del pdf, sugerencias, productos similares, equivalencias, productos equivalentes, sin saldo, sin stock, ventana de sugerencias, datos de la empresa, ruc, suscripcion, suscripcion vencida, vigencia, vencimiento, pago pendiente, aviso de pago, ya pague, enviar comprobante, comprobante de pago, reportar pago, adjuntar pago, transferencia, pago en revision, renovacion, mensualidad, cuota del sistema, establecimiento, punto de emision, logo, logo por punto de emision, logo de la caja, logo por sucursal, otra marca, quitar logo, ambiente, pruebas, produccion, configuracion, correo, email, smtp, envio de correos, cuerpo del correo, asunto, plantilla de correo, remitente, documentos legales, acuerdo de uso de datos, contrato de uso del sistema, aceptacion de documentos, documentos firmados, documentos cargados, archivos de la empresa, secuenciales, numeracion, tipos de documento, codDoc, eliminar secuencial, crear secuenciales, agregar todos los faltantes, facturas de reembolso, punto unico por empresa, punto inactivo, eliminar punto de emision con documentos, puntos duplicados, secuencial inicial, numero inicial, hueco, huecos, rellenar hueco, salto de numeracion, siguiente numero, retomar numeracion, presentacion de los items, agrupar items, agrupar por nombre, agrupar por lote, agrupar por nup, agrupar por serie, juntar lineas repetidas, sumar items iguales, mostrar lote en la factura, mostrar caducidad, mostrar unidad de medida, mostrar nup, descripcion del item, tirilla, ticket, impresion termica, modo de numeracion, numeracion por fecha, secuencial por fecha, reiniciar numeracion, reinicio anual, reinicio mensual, numeracion anual, numeracion mensual, correlativo por año, correlativo por mes, empezar de cero cada año, prefijo del año, numero con el año, volver a empezar la numeracion, editar descripcion en la factura, cambiar descripcion del producto al facturar, modificar descripcion del item
-version: 1.46
+etiquetas: empresa, consignaciones, no veo la pestaña inventario, no veo la pestaña consignaciones, pestañas ocultas, columnas de la consignacion, columnas por cliente, personalizar pdf, personalizar comprobante, caducidad por cliente, ocultar columnas del pdf, sugerencias, productos similares, equivalencias, productos equivalentes, sin saldo, sin stock, ventana de sugerencias, datos de la empresa, ruc, suscripcion, suscripcion vencida, vigencia, vencimiento, pago pendiente, aviso de pago, ya pague, enviar comprobante, comprobante de pago, reportar pago, adjuntar pago, transferencia, pago en revision, renovacion, mensualidad, cuota del sistema, establecimiento, punto de emision, logo, logo por punto de emision, logo de la caja, logo por sucursal, otra marca, quitar logo, ambiente, pruebas, produccion, configuracion, correo, email, smtp, envio de correos, cuerpo del correo, asunto, plantilla de correo, remitente, documentos legales, acuerdo de uso de datos, contrato de uso del sistema, aceptacion de documentos, documentos firmados, documentos cargados, archivos de la empresa, secuenciales, numeracion, tipos de documento, codDoc, eliminar secuencial, crear secuenciales, agregar todos los faltantes, facturas de reembolso, punto unico por empresa, punto inactivo, eliminar punto de emision con documentos, puntos duplicados, secuencial inicial, numero inicial, hueco, huecos, rellenar hueco, salto de numeracion, siguiente numero, retomar numeracion, presentacion de los items, agrupar items, agrupar por nombre, agrupar por lote, agrupar por nup, agrupar por serie, juntar lineas repetidas, sumar items iguales, mostrar lote en la factura, mostrar caducidad, mostrar unidad de medida, mostrar nup, descripcion del item, tirilla, ticket, impresion termica, modo de numeracion, numeracion por fecha, secuencial por fecha, reiniciar numeracion, reinicio anual, reinicio mensual, numeracion anual, numeracion mensual, correlativo por año, correlativo por mes, empezar de cero cada año, prefijo del año, numero con el año, volver a empezar la numeracion, secuenciales faltantes, numeros faltantes, falta un numero, se salto un numero, quien elimino la factura, quien borro, reporte de huecos, pdf de secuenciales, numeros pendientes de usar, editar descripcion en la factura, cambiar descripcion del producto al facturar, modificar descripcion del item
+version: 1.47
 orden: 5
 estado: activo
 ---
@@ -545,6 +545,27 @@ siquiera aparece.
   de documento** además del que le dio origen, pero no podrá **emitir**
   documentos hasta activarlo desde su botón **editar** (lápiz).
 
+### PDF de secuenciales faltantes
+
+El botón **Secuenciales faltantes** (arriba a la derecha de los secuenciales del punto) genera un PDF con los números que **faltan** en cada serie y **por qué faltan**. Tiene dos opciones: **Del punto seleccionado** o **De todos los puntos**.
+
+Solo incluye documentos de **producción**. Revisa cada tipo de documento configurado en el punto, desde el **número inicial** hasta el **último usado**.
+
+**Resumen**: una fila por serie con el número inicial, el último usado, cuántos faltan, cuántos están **por usar**, cuántos se **eliminaron**, cuántos **retiene el SRI** y el **próximo** número que asignará el sistema.
+
+**Detalle**: cada número o rango que falta, con su motivo:
+
+| Motivo | Qué significa | ¿El sistema lo vuelve a usar? |
+|---|---|---|
+| **Eliminado: se vuelve a usar** | Había un documento con ese número y alguien lo eliminó. Se muestra la fecha, el cliente o proveedor, el total, quién lo creó, **quién lo eliminó** y **cuándo**. Si el número se eliminó varias veces, aparece cada documento | Sí: el próximo documento toma el menor de estos números |
+| **Eliminado tras no autorizado por el SRI** | Se eliminó después de que el SRI lo rechazara | Sí |
+| **Eliminado; el SRI ya lo tiene** | Se eliminó, pero el SRI ya lo había recibido o autorizado | No: el SRI lo rechazaría (*«ERROR 45 SECUENCIAL REGISTRADO»*), así que el sistema lo salta |
+| **Sin documento registrado** | Nunca hubo un documento con ese número: datos migrados del sistema anterior, un número escrito a mano o un cambio del número inicial. Se agrupa en rangos («del 31 al 499») | Sí |
+
+Si la empresa está en ambiente de **pruebas**, el PDF lo avisa: la columna **Próximo** corresponde a producción, no al número que el sistema asignará en ese momento. Una serie con muchísimos faltantes se corta y el PDF lo indica.
+
+Para que un rango de números **sin documento** deje de ofrecerse, se sube el **número inicial** por encima de ese rango.
+
 ## Operadoras de transporte comercial (placa en la factura)
 
 La marca **"Operadora de transporte comercial (excepto taxis)"** la define el
@@ -556,6 +577,7 @@ de taxis.
 
 ## Historial de cambios
 
+- **1.47** — Botón **Secuenciales faltantes** en la pestaña Puntos de Emisión y Secuenciales: PDF con los números que faltan en cada serie (del punto o de todos), el motivo (eliminado, retenido por el SRI o sin documento), quién lo eliminó y cuándo, y el próximo número que asignará el sistema. Además, un número que el SRI ya tiene de un documento eliminado ya no se da por disponible al escribirlo a mano.
 - **1.46** — Las pestañas **Inventario** y **Consignaciones** solo se muestran (y solo se pueden guardar) si el usuario tiene acceso al módulo de inventarios o al de Consignación venta, respectivamente.
 - **1.45** — Nueva pestaña **Consignaciones**: columnas del PDF y del Excel del comprobante de consignación, por defecto para toda la empresa y propias para los clientes que se elijan (por ejemplo, mostrar la fecha de caducidad solo a algunos clientes).
 - **1.44** — *¿Se puede editar la descripción de un producto o servicio en la factura?*: en Facturas y Recibos de Venta la descripción modificada ahora queda también en el catálogo de Productos, con el mismo código. En Proformas sigue quedando solo en la proforma.

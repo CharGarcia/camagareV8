@@ -5,7 +5,7 @@ categoria: Ventas
 tipo: concepto
 visibilidad: todos
 etiquetas: secuencial, numero saltado, se salto un numero, falta un numero, no sigue el secuencial, secuencial no consecutivo, secuencial inicial, eliminada, eliminado, documento eliminado, ver eliminadas, estado:eliminada, restaurar, recuperar documento eliminado, revivir factura, deshacer eliminar, no autorizada, no autorizado, devuelta, error 45, secuencial registrado, reusar numero, volver a usar numero, factura, nota de credito, nota de debito, retencion, guia de remision, liquidacion de compra, factura de reembolso, sri
-version: 1.1
+version: 1.2
 orden: 6
 estado: activo
 ---
@@ -37,9 +37,11 @@ la empresa: desde ahí se toma el primer número libre (un hueco que dejó un
 comprobante eliminado también cuenta como libre). Solo si no hay ninguno se usa
 "el último + 1".
 
-Si nota que falta un número en la serie, el superadministrador lo busca en el
-listado del módulo con `estado:eliminada` (ver abajo): ahí se ve si ese
-comprobante se eliminó y qué le respondió el SRI.
+Si nota que falta un número en la serie, el PDF **Secuenciales faltantes** de
+**Empresa → Puntos de Emisión y Secuenciales** lista todos los números que faltan,
+por qué (eliminado, retenido por el SRI o sin documento), quién eliminó cada
+documento y cuándo. El superadministrador también puede buscarlo en el listado
+del módulo con `estado:eliminada` (ver abajo).
 
 ## Ver los comprobantes eliminados (superadministrador)
 

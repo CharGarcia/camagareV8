@@ -1034,6 +1034,343 @@ class SecuencialRepository
         return ((int) $stmt->fetchColumn()) > 0;
     }
 
+    // =====================================================================
+    // REPORTE DE SECUENCIALES FALTANTES (Empresa → Puntos de emisión y secuenciales)
+    // =====================================================================
+
+    /**
+     * Rangos de números que faltan en una serie (punto + tipo + ambiente), desde el
+     * inicial configurado hasta el último número usado. Es la misma idea que usa
+     * getSiguienteDisponible() para elegir el próximo número, pero devuelve TODOS los
+     * huecos (agrupados en rangos) en vez de solo el primero.
+     *
+     * Se agrupa por rangos porque una serie migrada puede tener miles de números seguidos
+     * sin documento (p. ej. del 877 al 1294): listarlos uno por uno no sirve de nada.
+     *
+     * $largoPrefijo: 0 en modo consecutivo; 4 (anual) o 6 (mensual) en modo por fecha,
+     * donde los huecos se buscan sobre el correlativo DENTRO de cada periodo (el prefijo
+     * va en `grupo`). $techo: igual que en getSiguienteDisponible(), deja fuera los
+     * números con prefijo de periodo cuando el tipo volvió a numerar en consecutivo.
+     *
+     * Los números retenidos por el SRI (documentos eliminados que el SRI ya recibió o
+     * autorizó) SÍ salen como hueco aquí: el reporte los marca aparte con
+     * getEliminadosSerie(), porque justamente interesa ver por qué faltan.
+     *
+     * @return array<int, array{grupo:string,desde:int,hasta:int}>
+     */
+    public function getRangosFaltantes(
+        int $idPuntoEmision,
+        string $tipoDocumento,
+        string $tipoAmbiente,
+        int $inicial,
+        int $largoPrefijo = 0,
+        ?int $techo = null,
+        int $limite = 5000
+    ): array {
+        $map = self::DOCUMENT_MAP[$tipoDocumento] ?? null;
+        if (!$map || !$this->tableExists($map['tabla'])) {
+            return [];
+        }
+
+        $tabla    = $map['tabla'];
+        $colSec   = $map['col_sec'];
+        $colPunto = $map['col_punto'];
+        // Enteros calculados aquí (no vienen del usuario): se interpolan. Un parámetro de PDO
+        // llegaría como texto y SUBSTRING(x FROM '5') usaría la variante de expresión regular.
+        $largo    = max(0, $largoPrefijo);
+        $desdePos = $largo + 1;
+        $limite   = max(1, $limite);
+
+        $filtroPeriodo = '';
+        if ($largo >= 4) {
+            // Solo números que de verdad llevan un periodo delante (los consecutivos viejos
+            // van rellenados con ceros, '000000123', y quedan fuera).
+            $filtroPeriodo .= " AND LEFT(t, 4) BETWEEN '2000' AND '2099'";
+            if ($largo >= 6) {
+                $filtroPeriodo .= " AND SUBSTRING(t FROM 5 FOR 2) BETWEEN '01' AND '12'";
+            }
+        }
+        $params = [
+            ':id_punto' => $idPuntoEmision,
+            ':amb'      => $tipoAmbiente,
+            ':ini_a'    => max(1, $inicial),
+            ':ini_b'    => max(1, $inicial),
+            ':ini_c'    => max(1, $inicial),
+        ];
+        $filtroTecho = '';
+        if ($largo === 0 && $techo !== null) {
+            $filtroTecho = ' AND CAST(t AS BIGINT) <= :techo';
+            $params[':techo'] = $techo;
+        }
+        $grupo = $largo > 0 ? "LEFT(t, {$largo})" : "''";
+
+        $sql = "WITH base AS (
+                    SELECT TRIM({$colSec}) AS t
+                      FROM {$tabla}
+                     WHERE {$colPunto} = :id_punto
+                       AND tipo_ambiente = :amb
+                       AND eliminado = false
+                       AND {$colSec} IS NOT NULL
+                       AND TRIM({$colSec}) ~ '^[0-9]+\$'
+                       AND LENGTH(TRIM({$colSec})) > {$largo}
+                ),
+                usados AS (
+                    SELECT DISTINCT {$grupo} AS grupo,
+                           CAST(SUBSTRING(t FROM {$desdePos}) AS BIGINT) AS n
+                      FROM base
+                     WHERE true {$filtroPeriodo} {$filtroTecho}
+                ),
+                w AS (
+                    SELECT grupo, n, LAG(n) OVER (PARTITION BY grupo ORDER BY n) AS ant
+                      FROM usados
+                     WHERE n >= :ini_a
+                )
+                SELECT grupo,
+                       COALESCE(ant + 1, :ini_b) AS desde,
+                       n - 1 AS hasta
+                  FROM w
+                 WHERE (ant IS NULL AND n > :ini_c)
+                    OR (ant IS NOT NULL AND n > ant + 1)
+                 ORDER BY grupo, desde
+                 LIMIT {$limite}";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        $out = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $out[] = ['grupo' => (string) $r['grupo'], 'desde' => (int) $r['desde'], 'hasta' => (int) $r['hasta']];
+        }
+        return $out;
+    }
+
+    /**
+     * Último número usado (y cuántos) en una serie, con los mismos filtros de
+     * getRangosFaltantes(). Por grupo (periodo) cuando $largoPrefijo > 0.
+     *
+     * @return array<string, array{max:int,total:int}> grupo => datos
+     */
+    public function getResumenUsadosSerie(
+        int $idPuntoEmision,
+        string $tipoDocumento,
+        string $tipoAmbiente,
+        int $largoPrefijo = 0,
+        ?int $techo = null
+    ): array {
+        $map = self::DOCUMENT_MAP[$tipoDocumento] ?? null;
+        if (!$map || !$this->tableExists($map['tabla'])) {
+            return [];
+        }
+
+        $tabla    = $map['tabla'];
+        $colSec   = $map['col_sec'];
+        $colPunto = $map['col_punto'];
+        $largo    = max(0, $largoPrefijo);
+        $desdePos = $largo + 1;
+
+        $filtroPeriodo = '';
+        if ($largo >= 4) {
+            $filtroPeriodo .= " AND LEFT(t, 4) BETWEEN '2000' AND '2099'";
+            if ($largo >= 6) {
+                $filtroPeriodo .= " AND SUBSTRING(t FROM 5 FOR 2) BETWEEN '01' AND '12'";
+            }
+        }
+        $params = [':id_punto' => $idPuntoEmision, ':amb' => $tipoAmbiente];
+        $filtroTecho = '';
+        if ($largo === 0 && $techo !== null) {
+            $filtroTecho = ' AND CAST(t AS BIGINT) <= :techo';
+            $params[':techo'] = $techo;
+        }
+        $grupo = $largo > 0 ? "LEFT(t, {$largo})" : "''";
+
+        $sql = "WITH base AS (
+                    SELECT TRIM({$colSec}) AS t
+                      FROM {$tabla}
+                     WHERE {$colPunto} = :id_punto
+                       AND tipo_ambiente = :amb
+                       AND eliminado = false
+                       AND {$colSec} IS NOT NULL
+                       AND TRIM({$colSec}) ~ '^[0-9]+\$'
+                       AND LENGTH(TRIM({$colSec})) > {$largo}
+                )
+                SELECT {$grupo} AS grupo,
+                       MAX(CAST(SUBSTRING(t FROM {$desdePos}) AS BIGINT)) AS max_n,
+                       COUNT(DISTINCT CAST(SUBSTRING(t FROM {$desdePos}) AS BIGINT)) AS total
+                  FROM base
+                 WHERE true {$filtroPeriodo} {$filtroTecho}
+                 GROUP BY 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        $out = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $out[(string) $r['grupo']] = ['max' => (int) $r['max_n'], 'total' => (int) $r['total']];
+        }
+        return $out;
+    }
+
+    /**
+     * Documentos ELIMINADOS de una serie (punto + tipo + ambiente): con quién lo creó, quién
+     * lo eliminó y cuándo, y —en los electrónicos— la última respuesta concluyente del SRI,
+     * que decide si el número se puede volver a usar (ver ACCIONES_SRI_CONCLUYENTES).
+     *
+     * Devuelve todos los eliminados de la serie; el Service se queda solo con los que caen
+     * dentro de un hueco (los demás ya tienen otro documento vigente con ese número).
+     * Cliente/proveedor, fecha de emisión y total se agregan solo si la tabla tiene esas
+     * columnas: no todos los documentos las tienen.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getEliminadosSerie(int $idPuntoEmision, string $tipoDocumento, string $tipoAmbiente, int $limite = 20000): array
+    {
+        $map = self::DOCUMENT_MAP[$tipoDocumento] ?? null;
+        if (!$map || !$this->tableExists($map['tabla'])) {
+            return [];
+        }
+
+        $tabla    = $map['tabla'];
+        $colSec   = $map['col_sec'];
+        $colPunto = $map['col_punto'];
+        $cols     = $this->columnasTabla($tabla);
+        $limite   = max(1, $limite);
+
+        $selFecha = in_array('fecha_emision', $cols, true)
+            ? 'd.fecha_emision' : 'CAST(d.created_at AS DATE)';
+        $selTotal = in_array('importe_total', $cols, true) ? 'd.importe_total'
+            : (in_array('total', $cols, true) ? 'd.total' : 'NULL');
+        $selEstado = in_array('estado', $cols, true) ? 'CAST(d.estado AS TEXT)' : 'NULL';
+
+        $joinTercero = '';
+        $selTercero  = 'NULL';
+        if (in_array('id_cliente', $cols, true)) {
+            $joinTercero = 'LEFT JOIN clientes cli ON cli.id = d.id_cliente';
+            $selTercero  = 'cli.nombre';
+        } elseif (in_array('id_proveedor', $cols, true)) {
+            $joinTercero = 'LEFT JOIN proveedores prv ON prv.id = d.id_proveedor';
+            $selTercero  = 'prv.razon_social';
+        }
+
+        $params = [':id_punto' => $idPuntoEmision, ':amb' => $tipoAmbiente];
+
+        $joinSri = '';
+        $selSri  = 'NULL';
+        $tipoSriLog = self::TABLA_A_TIPO_SRI_LOG[$tabla] ?? null;
+        if ($tipoSriLog !== null && $this->tableExists('sri_envio_log')) {
+            $joinSri = "LEFT JOIN LATERAL (
+                            SELECT x.accion FROM sri_envio_log x
+                             WHERE x.tipo_comprobante = :sri_tipo
+                               AND x.id_comprobante   = d.id
+                               AND x.tipo_ambiente    = :sri_amb
+                               AND x.accion IN (" . self::ACCIONES_SRI_CONCLUYENTES . ")
+                             ORDER BY x.id DESC
+                             LIMIT 1
+                        ) sri ON true";
+            $selSri = 'sri.accion';
+            $params[':sri_tipo'] = $tipoSriLog;
+            $params[':sri_amb']  = $tipoAmbiente;
+        }
+
+        $sql = "SELECT d.id,
+                       TRIM(d.{$colSec})   AS secuencial,
+                       {$selFecha}         AS fecha_emision,
+                       {$selTotal}         AS total,
+                       {$selEstado}        AS estado,
+                       {$selTercero}       AS tercero,
+                       d.created_at,
+                       uc.nombre           AS creado_por,
+                       d.deleted_at,
+                       ud.nombre           AS eliminado_por,
+                       {$selSri}           AS accion_sri
+                  FROM {$tabla} d
+                  LEFT JOIN usuarios uc ON uc.id = d.created_by
+                  LEFT JOIN usuarios ud ON ud.id = d.deleted_by
+                  {$joinTercero}
+                  {$joinSri}
+                 WHERE d.{$colPunto} = :id_punto
+                   AND d.tipo_ambiente = :amb
+                   AND d.eliminado = true
+                   AND d.{$colSec} IS NOT NULL
+                   AND TRIM(d.{$colSec}) ~ '^[0-9]+\$'
+                 ORDER BY TRIM(d.{$colSec}), d.deleted_at DESC NULLS LAST, d.id DESC
+                 LIMIT {$limite}";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * ¿El número lo retiene el SRI? Es decir: hay un documento (eliminado, o de otro ambiente)
+     * con ese número cuya última respuesta concluyente del SRI en el ambiente actual lo
+     * retiene. Es el mismo criterio con el que getSiguienteDisponible() lo cuenta como usado;
+     * sin esto, validarSecuencial() daba por libre un número que el SRI rechaza con
+     * "ERROR 45 SECUENCIAL REGISTRADO".
+     */
+    public function secuencialRetenidoPorSri(int $idPuntoEmision, string $tipoDocumento, int $secuencial): bool
+    {
+        $map = self::DOCUMENT_MAP[$tipoDocumento] ?? null;
+        if (!$map || !$this->tableExists($map['tabla'])) {
+            return false;
+        }
+        $tabla      = $map['tabla'];
+        $tipoSriLog = self::TABLA_A_TIPO_SRI_LOG[$tabla] ?? null;
+        if ($tipoSriLog === null || !$this->tableExists('sri_envio_log')) {
+            return false;
+        }
+        $colSec   = $map['col_sec'];
+        $colPunto = $map['col_punto'];
+        $amb      = $this->getTipoAmbiente($idPuntoEmision);
+
+        $sql = "SELECT 1
+                  FROM {$tabla} d
+                  " . $this->sqlJoinSriRetiene('d', 'r_') . "
+                 WHERE d.{$colPunto} = :id_punto
+                   AND d.{$colSec} IN (:sec_num, :sec_str)
+                   AND (d.eliminado = TRUE OR COALESCE(d.tipo_ambiente, '1') <> :amb_no)
+                 LIMIT 1";
+        $st = $this->db->prepare($sql);
+        $st->execute([
+            ':id_punto' => $idPuntoEmision,
+            ':sec_num'  => (string) $secuencial,
+            ':sec_str'  => str_pad((string) $secuencial, self::LONGITUD_SECUENCIAL, '0', STR_PAD_LEFT),
+            ':amb_no'   => $amb,
+            ':r_tipo'   => $tipoSriLog,
+            ':r_amb'    => $amb,
+        ]);
+        return (bool) $st->fetchColumn();
+    }
+
+    /** ¿Esta respuesta del SRI retiene el número (no se puede volver a usar)? */
+    public function accionSriRetieneSecuencial(?string $accion): bool
+    {
+        if ($accion === null || $accion === '') {
+            return false;
+        }
+        return in_array($accion, ['recibida', 'en_procesamiento', 'autorizado', 'autorizada'], true);
+    }
+
+    /** Ambiente SRI actual de la empresa ('1' pruebas, '2' producción). */
+    public function getAmbienteEmpresa(int $idEmpresa): string
+    {
+        $st = $this->db->prepare("SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :id");
+        $st->execute([':id' => $idEmpresa]);
+        return (string) ($st->fetchColumn() ?: '1');
+    }
+
+    /** Columnas de una tabla (cacheadas por petición). */
+    private function columnasTabla(string $tabla): array
+    {
+        static $cache = [];
+        if (!isset($cache[$tabla])) {
+            $st = $this->db->prepare("SELECT column_name FROM information_schema.columns
+                                       WHERE table_schema = 'public' AND table_name = :t");
+            $st->execute([':t' => $tabla]);
+            $cache[$tabla] = $st->fetchAll(PDO::FETCH_COLUMN);
+        }
+        return $cache[$tabla];
+    }
+
     /**
      * Obtiene todos los secuenciales configurados para un punto de emisión.
      */

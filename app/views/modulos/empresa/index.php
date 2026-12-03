@@ -1267,6 +1267,20 @@ $warnIcon = '<i class="bi bi-exclamation-circle-fill text-warning ms-1" title="C
                             <form id="form-secuenciales" method="POST">
                                 <input type="hidden" name="section" value="secuenciales">
                                 <input type="hidden" name="id_punto_emision" id="sec-punto-id" value="<?= $puntosSec[0]['id'] ?? '' ?>">
+                                <?php if (!empty($puntosSec)): ?>
+                                <div class="d-flex justify-content-end mb-2">
+                                    <div class="btn-group">
+                                        <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3 dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+                                                title="PDF con los números que faltan en cada serie, por qué faltan y quién eliminó el documento (solo producción)">
+                                            <i class="bi bi-file-earmark-pdf me-1"></i>Secuenciales faltantes
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end small">
+                                            <li><a class="dropdown-item" href="#" onclick="event.preventDefault(); pdfSecuencialesFaltantes(false)"><i class="bi bi-shop me-2"></i>Del punto seleccionado</a></li>
+                                            <li><a class="dropdown-item" href="#" onclick="event.preventDefault(); pdfSecuencialesFaltantes(true)"><i class="bi bi-diagram-3 me-2"></i>De todos los puntos</a></li>
+                                        </ul>
+                                    </div>
+                                </div>
+                                <?php endif; ?>
                                 <div class="form-msg mb-3"></div>
                                 <div class="row g-3" id="secuenciales-fields">
                                     <div class="col-12 text-center py-4 text-muted small">
@@ -2474,6 +2488,17 @@ $warnIcon = '<i class="bi bi-exclamation-circle-fill text-warning ms-1" title="C
             swalError('Error de conexión');
             btn.disabled = false;
         }
+    }
+
+    // PDF de secuenciales faltantes: del punto elegido en la lista o de todos los puntos.
+    function pdfSecuencialesFaltantes(todos) {
+        const idPunto = todos ? 0 : parseInt(document.getElementById('sec-punto-id').value || '0', 10);
+        if (!todos && !idPunto) {
+            swalInfo('Seleccione un punto de emisión en la lista de la izquierda.', 'Falta el punto');
+            return;
+        }
+        CMG_descargar(`<?= $base ?>/modulos/empresa/pdfSecuencialesFaltantes?id_punto=${idPunto}`,
+            { nombre: 'PDF', archivo: 'Secuenciales_faltantes.pdf' });
     }
 
     async function cargarSecuenciales(el, id) {

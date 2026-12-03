@@ -456,6 +456,163 @@ class EmpresaController extends BaseModuloController
         exit;
     }
 
+    /**
+     * PDF de secuenciales faltantes (pestaña Puntos de Emisión y Secuenciales).
+     * GET id_punto: el punto elegido; 0 = todos los puntos de la empresa.
+     * Solo documentos de producción (regla de reportes). La lógica vive en
+     * SecuencialService::reporteFaltantes().
+     */
+    public function pdfSecuencialesFaltantes(): void
+    {
+        $this->requireLeer();
+        $idEmpresa = (int) ($_SESSION['id_empresa'] ?? 0);
+        $idPunto   = (int) ($_GET['id_punto'] ?? 0);
+
+        try {
+            $data = (new \App\Services\SecuencialService())->reporteFaltantes($idEmpresa, $idPunto > 0 ? $idPunto : null);
+            $empresa = (new \App\models\Empresa())->getPorId($idEmpresa) ?: [];
+            $nombreEmpresa = (string) ($empresa['nombre'] ?? $empresa['nombre_comercial'] ?? '');
+            $ruc = (string) ($empresa['ruc'] ?? '');
+            $h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+            $num = static fn($v) => number_format((int) $v, 0, ',', '.');
+
+            // Columnas del detalle (los % se repiten en cada td: Html2Pdf los exige).
+            $w = ['desde' => '10%', 'hasta' => '10%', 'cant' => '6%', 'motivo' => '23%', 'doc' => '25%', 'por' => '13%', 'fecha' => '13%'];
+            // Resumen
+            $ws = ['serie' => '9%', 'tipo' => '22%', 'inicial' => '8%', 'ultimo' => '11%', 'falt' => '10%', 'pend' => '10%', 'elim' => '9%', 'ret' => '9%', 'prox' => '12%'];
+            $colores = ['eliminado' => '#b45309', 'no_autorizado' => '#b45309', 'retenido_sri' => '#b91c1c', 'sin_rastro' => '#475569'];
+
+            $nivelOb = ob_get_level();
+            ob_start();
+?>
+            <style>
+                table { width: 100%; border-collapse: collapse; font-family: Arial, sans-serif; font-size: 7.5pt; }
+                th { background: #f2f2f2; border: 1px solid #ccc; padding: 3px; text-align: left; }
+                td { border: 1px solid #ccc; padding: 3px; vertical-align: top; }
+                .r { text-align: right; }
+                .c { text-align: center; }
+                tr.grp td { background: #e8eef7; font-weight: bold; font-size: 8pt; }
+                tr.sep td { border: none; font-size: 5pt; }
+                h1 { margin: 0; font-size: 13pt; color: #333; }
+                h2 { margin: 2px 0 0 0; color: #555; font-size: 10pt; }
+                .nota { font-size: 7.5pt; color: #555; }
+            </style>
+            <page backtop="8mm" backbottom="12mm" backleft="3mm" backright="3mm" footer="page">
+                <table style="border: none;">
+                    <tr>
+                        <td style="width: 100%; border: none; text-align: center;">
+                            <h1><?= $h($nombreEmpresa) ?></h1>
+                            <span class="nota">RUC <?= $h($ruc) ?></span>
+                            <h2>Secuenciales faltantes</h2>
+                            <span class="nota">Generado el <?= date('d-m-Y H:i:s') ?> · Solo documentos de producción · <?= $data['un_punto'] ? 'Punto de emisión seleccionado' : 'Todos los puntos de emisión' ?></span>
+                        </td>
+                    </tr>
+                </table>
+                <br>
+                <span class="nota">
+                    Se listan los números que faltan entre el secuencial inicial configurado y el último usado.
+                    «Se vuelve a usar»: el sistema asignará ese número al próximo documento (primero el menor).
+                    «El SRI ya lo tiene»: el documento eliminado ya fue recibido o autorizado por el SRI y ese número no se reutiliza.
+                    «Sin documento registrado»: no hay ningún documento con ese número (datos migrados, número escrito a mano o cambio del secuencial inicial).
+                    <?php if ($data['ambiente_empresa'] !== \App\Helpers\AmbienteReporte::PRODUCCION): ?>
+                        <br><b>La empresa está en ambiente de PRUEBAS:</b> la columna «Próximo» corresponde a producción, no al número que asignará ahora.
+                    <?php endif; ?>
+                </span>
+                <br><br>
+
+                <?php if (empty($data['series'])): ?>
+                    <p>No hay documentos de producción en <?= $data['un_punto'] ? 'este punto de emisión' : 'los puntos de emisión de la empresa' ?>.</p>
+                <?php else: ?>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width: <?= $ws['serie'] ?>">Serie</th>
+                                <th style="width: <?= $ws['tipo'] ?>">Tipo de documento</th>
+                                <th style="width: <?= $ws['inicial'] ?>" class="r">Inicial</th>
+                                <th style="width: <?= $ws['ultimo'] ?>" class="r">Último usado</th>
+                                <th style="width: <?= $ws['falt'] ?>" class="r">Faltantes</th>
+                                <th style="width: <?= $ws['pend'] ?>" class="r">Por usar</th>
+                                <th style="width: <?= $ws['elim'] ?>" class="r">Eliminados</th>
+                                <th style="width: <?= $ws['ret'] ?>" class="r">Ret. SRI</th>
+                                <th style="width: <?= $ws['prox'] ?>" class="r">Próximo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($data['series'] as $s): ?>
+                                <tr>
+                                    <td style="width: <?= $ws['serie'] ?>"><?= $h($s['serie']) ?></td>
+                                    <td style="width: <?= $ws['tipo'] ?>"><?= $h($s['tipo']) ?><?= $s['modo'] !== 'Consecutivo' ? ' (' . $h($s['modo']) . ')' : '' ?></td>
+                                    <td style="width: <?= $ws['inicial'] ?>" class="r"><?= $num($s['inicial']) ?></td>
+                                    <td style="width: <?= $ws['ultimo'] ?>" class="r"><?= $h($s['ultimo']) ?></td>
+                                    <td style="width: <?= $ws['falt'] ?>" class="r"><?= $num($s['faltantes']) ?></td>
+                                    <td style="width: <?= $ws['pend'] ?>" class="r"><?= $num($s['pendientes']) ?></td>
+                                    <td style="width: <?= $ws['elim'] ?>" class="r"><?= $num($s['eliminados']) ?></td>
+                                    <td style="width: <?= $ws['ret'] ?>" class="r"><?= $num($s['retenidos']) ?></td>
+                                    <td style="width: <?= $ws['prox'] ?>" class="r"><?= $h($s['proximo']) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                    <br>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width: <?= $w['desde'] ?>">Desde</th>
+                                <th style="width: <?= $w['hasta'] ?>">Hasta</th>
+                                <th style="width: <?= $w['cant'] ?>" class="r">Cant.</th>
+                                <th style="width: <?= $w['motivo'] ?>">Motivo</th>
+                                <th style="width: <?= $w['doc'] ?>">Documento eliminado</th>
+                                <th style="width: <?= $w['por'] ?>">Eliminado por</th>
+                                <th style="width: <?= $w['fecha'] ?>">Fecha eliminación</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($data['series'] as $s): ?>
+                                <tr class="grp">
+                                    <td colspan="7"><?= $h($s['serie']) ?> · <?= $h($s['tipo']) ?> · <?= $h($s['punto']) ?> · Faltantes: <?= $num($s['faltantes']) ?> · Próximo: <?= $h($s['proximo']) ?></td>
+                                </tr>
+                                <?php if (empty($s['filas'])): ?>
+                                    <tr><td colspan="7">Sin números faltantes.</td></tr>
+                                <?php endif; ?>
+                                <?php foreach ($s['filas'] as $f): ?>
+                                    <tr>
+                                        <td style="width: <?= $w['desde'] ?>"><?= $h($f['desde']) ?></td>
+                                        <td style="width: <?= $w['hasta'] ?>"><?= $h($f['hasta']) ?></td>
+                                        <td style="width: <?= $w['cant'] ?>" class="r"><?= $f['cantidad'] > 0 ? $num($f['cantidad']) : '' ?></td>
+                                        <td style="width: <?= $w['motivo'] ?>; color: <?= $colores[$f['clase']] ?? '#333' ?>"><?= $h($f['motivo']) ?></td>
+                                        <td style="width: <?= $w['doc'] ?>"><?= $h($f['documento']) ?><?= $f['creado_por'] !== '' ? '<br><span class="nota">Creado por ' . $h($f['creado_por']) . '</span>' : '' ?></td>
+                                        <td style="width: <?= $w['por'] ?>"><?= $h($f['eliminado_por']) ?></td>
+                                        <td style="width: <?= $w['fecha'] ?>"><?= $h($f['fecha_eliminacion']) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                <?php if ($s['truncado']): ?>
+                                    <tr><td colspan="7"><b>Listado cortado:</b> esta serie tiene más faltantes de los que caben en el PDF.</td></tr>
+                                <?php endif; ?>
+                                <tr class="sep"><td colspan="7">&nbsp;</td></tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                <?php endif; ?>
+            </page>
+<?php
+            $content = ob_get_clean();
+
+            $pdf = new \Spipu\Html2Pdf\Html2Pdf('L', 'A4', 'es');
+            $pdf->writeHTML($content);
+            $pdf->output('Secuenciales_faltantes_' . date('Ymd_His') . '.pdf', 'D');
+            exit;
+        } catch (\Throwable $e) {
+            while (isset($nivelOb) && ob_get_level() > $nivelOb) {
+                ob_end_clean();
+            }
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            header('Content-Type: application/json');
+            echo json_encode(['ok' => false, 'error' => $e instanceof \InvalidArgumentException ? $e->getMessage() : 'No se pudo generar el PDF de secuenciales faltantes.']);
+            exit;
+        }
+    }
+
     public function descargarFirma(): void
     {
         $this->requireLeer();

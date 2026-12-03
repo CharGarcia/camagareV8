@@ -207,6 +207,15 @@ class SecuencialService
             ];
         }
 
+        // Un documento eliminado que el SRI ya recibió o autorizó conserva su número en el SRI:
+        // el generador automático ya lo salta, y aquí tampoco puede darse por libre.
+        if ($this->repository->secuencialRetenidoPorSri($idPuntoEmision, $tipoDocumento, $secuencial)) {
+            return [
+                'disponible' => false,
+                'mensaje'    => "El secuencial {$secuencial} ya fue enviado al SRI con un documento que luego se eliminó; el SRI lo rechazaría.",
+            ];
+        }
+
         return [
             'disponible' => true,
             'mensaje'    => "Secuencial disponible.",
@@ -281,6 +290,237 @@ class SecuencialService
     public function soportaModoPeriodo(): bool
     {
         return $this->repository->soportaModoPeriodo();
+    }
+
+    /** Tope de filas del reporte de faltantes, para que el PDF no se vuelva inmanejable. */
+    public const MAX_FILAS_FALTANTES = 4000;
+
+    /**
+     * Reporte de secuenciales faltantes (Empresa → Puntos de emisión y secuenciales → PDF).
+     *
+     * Por cada serie (punto de emisión + tipo de documento configurado) lista los números que
+     * faltan entre el inicial configurado y el último usado, y por qué faltan:
+     *   - 'eliminado'      : hay un documento eliminado con ese número (quién y cuándo). El
+     *                        sistema lo vuelve a asignar en el próximo documento.
+     *   - 'no_autorizado'  : eliminado tras ser rechazado por el SRI; también se reutiliza.
+     *   - 'retenido_sri'   : eliminado, pero el SRI ya lo recibió/autorizó: no se reutiliza.
+     *   - 'sin_rastro'     : ningún documento con ese número (migración, número escrito a
+     *                        mano, cambio del inicial). Se agrupa en rangos.
+     *
+     * Solo documentos de PRODUCCIÓN (regla de reportes, CLAUDE.md §4). El "próximo" se calcula
+     * con la misma regla que el generador; solo coincide con lo que asignará el sistema si la
+     * empresa está en producción (se avisa en el PDF si no).
+     *
+     * @param int|null $idPunto null = todos los puntos de la empresa
+     */
+    public function reporteFaltantes(int $idEmpresa, ?int $idPunto = null): array
+    {
+        $repo = $this->repository;
+        $amb  = \App\Helpers\AmbienteReporte::PRODUCCION;
+
+        if ($idPunto !== null) {
+            $p = $repo->getPuntoEmisionSerie($idPunto, $idEmpresa);
+            if ($p === null) {
+                throw new \InvalidArgumentException('Punto de emisión no encontrado.');
+            }
+            $puntos = [$p];
+        } else {
+            $puntos = $repo->getPuntosEmisionSerie($idEmpresa);
+        }
+
+        $series    = [];
+        $filasUsadas = 0;
+        $truncado  = false;
+        $tot = ['faltantes' => 0, 'pendientes' => 0, 'retenidos' => 0, 'eliminados' => 0, 'sin_rastro' => 0];
+
+        foreach ($puntos as $p) {
+            $serie = $p['establecimiento'] . '-' . $p['punto'];
+            foreach ($repo->getAllConfigByPunto((int) $p['id']) as $cfgRow) {
+                $tipo = (string) $cfgRow['tipo_documento'];
+                if (!$repo->tipoDocumentoSoportado($tipo)) {
+                    continue;
+                }
+                $cfg     = $repo->getConfigSecuencial((int) $p['id'], $tipo);
+                $inicial = max(1, (int) $cfg['secuencial_inicial']);
+                $porFecha = ($cfg['modo_numeracion'] ?? '') === SecuencialRepository::MODO_POR_FECHA;
+                $periodo  = (string) ($cfg['periodo_reinicio'] ?? '');
+                $largo    = $porFecha ? ($periodo === SecuencialRepository::PERIODO_MENSUAL ? 6 : 4) : 0;
+                $techo    = (!$porFecha && $repo->tipoPermiteModoPeriodo($tipo)) ? $repo->getTechoConsecutivo() : null;
+
+                $resumen = $repo->getResumenUsadosSerie((int) $p['id'], $tipo, $amb, $largo, $techo);
+                $rangos  = $repo->getRangosFaltantes((int) $p['id'], $tipo, $amb, $inicial, $largo, $techo);
+                $elim    = $repo->getEliminadosSerie((int) $p['id'], $tipo, $amb);
+
+                if (empty($resumen) && empty($elim)) {
+                    continue; // serie sin movimiento en producción
+                }
+
+                $fmt = static function (string $grupo, int $n) use ($repo, $largo): string {
+                    return $largo > 0
+                        ? $repo->componerSecuencialPeriodo($grupo, $n)
+                        : str_pad((string) $n, 9, '0', STR_PAD_LEFT);
+                };
+
+                // Eliminados por (grupo, número), en el mismo esquema que los rangos.
+                $delDocs = [];   // "grupo|n" => [docs]
+                $delNums = [];   // grupo => [n, ...] ordenado
+                foreach ($elim as $d) {
+                    $t = (string) $d['secuencial'];
+                    if (strlen($t) <= $largo) {
+                        continue;
+                    }
+                    $g = $largo > 0 ? substr($t, 0, $largo) : '';
+                    $n = (int) substr($t, $largo);
+                    if ($techo !== null && $n > $techo) {
+                        continue;
+                    }
+                    $k = $g . '|' . $n;
+                    if (!isset($delDocs[$k])) {
+                        $delNums[$g][] = $n;
+                    }
+                    $delDocs[$k][] = $d;
+                }
+                foreach ($delNums as $g => $lista) {
+                    $lista = array_values(array_unique($lista));
+                    sort($lista);
+                    $delNums[$g] = $lista;
+                }
+                $ptr = array_fill_keys(array_keys($delNums), 0);
+
+                $filas = [];
+                $st = ['faltantes' => 0, 'pendientes' => 0, 'retenidos' => 0, 'eliminados' => 0, 'sin_rastro' => 0];
+                $primerLibre = []; // grupo => primer número reutilizable
+                $serieTruncada = false;
+
+                $agregarSinRastro = function (string $g, int $a, int $b) use (&$filas, &$st, &$primerLibre, $fmt) {
+                    $cant = $b - $a + 1;
+                    $st['faltantes']  += $cant;
+                    $st['pendientes'] += $cant;
+                    $st['sin_rastro'] += $cant;
+                    $primerLibre[$g] = $primerLibre[$g] ?? $a;
+                    $filas[] = [
+                        'desde' => $fmt($g, $a), 'hasta' => $b > $a ? $fmt($g, $b) : '',
+                        'cantidad' => $cant, 'clase' => 'sin_rastro',
+                        'motivo' => 'Sin documento registrado',
+                        'documento' => '', 'creado_por' => '', 'eliminado_por' => '', 'fecha_eliminacion' => '',
+                    ];
+                };
+
+                foreach ($rangos as $r) {
+                    if ($filasUsadas + count($filas) >= self::MAX_FILAS_FALTANTES) {
+                        $serieTruncada = true;
+                        break;
+                    }
+                    $g = $r['grupo'];
+                    $cursor = $r['desde'];
+                    $lista = $delNums[$g] ?? [];
+                    while (isset($lista[$ptr[$g] ?? 0]) && $lista[$ptr[$g]] <= $r['hasta']) {
+                        $n = $lista[$ptr[$g]];
+                        $ptr[$g]++;
+                        if ($n < $r['desde']) {
+                            continue;
+                        }
+                        if ($n > $cursor) {
+                            $agregarSinRastro($g, $cursor, $n - 1);
+                        }
+                        $docs = $delDocs[$g . '|' . $n];
+                        $retenido = false;
+                        foreach ($docs as $d) {
+                            if ($repo->accionSriRetieneSecuencial($d['accion_sri'] ?? null)) {
+                                $retenido = true;
+                            }
+                        }
+                        $st['faltantes']++;
+                        $st['eliminados']++;
+                        if ($retenido) {
+                            $st['retenidos']++;
+                        } else {
+                            $st['pendientes']++;
+                            $primerLibre[$g] = $primerLibre[$g] ?? $n;
+                        }
+                        foreach ($docs as $i => $d) {
+                            $acc = (string) ($d['accion_sri'] ?? '');
+                            if ($repo->accionSriRetieneSecuencial($acc)) {
+                                $clase = 'retenido_sri';
+                                $motivo = 'Eliminado; el SRI ya lo tiene (' . str_replace('_', ' ', $acc) . '): no se vuelve a usar';
+                            } elseif ($acc !== '') {
+                                $clase = 'no_autorizado';
+                                $motivo = 'Eliminado tras ' . str_replace('_', ' ', $acc) . ' por el SRI: se vuelve a usar';
+                            } else {
+                                $clase = 'eliminado';
+                                $motivo = 'Eliminado: se vuelve a usar';
+                            }
+                            $partes = [];
+                            if (!empty($d['fecha_emision'])) {
+                                $partes[] = date('d-m-Y', strtotime((string) $d['fecha_emision']));
+                            }
+                            if (!empty($d['tercero'])) {
+                                $partes[] = (string) $d['tercero'];
+                            }
+                            if ($d['total'] !== null && $d['total'] !== '') {
+                                $partes[] = '$ ' . number_format((float) $d['total'], 2, '.', ',');
+                            }
+                            $filas[] = [
+                                'desde' => $i === 0 ? $fmt($g, $n) : '', 'hasta' => '',
+                                'cantidad' => $i === 0 ? 1 : 0, 'clase' => $clase,
+                                'motivo' => $motivo,
+                                'documento' => implode(' · ', $partes),
+                                'creado_por' => (string) ($d['creado_por'] ?? ''),
+                                'eliminado_por' => (string) ($d['eliminado_por'] ?? '') ?: 'No registrado',
+                                'fecha_eliminacion' => !empty($d['deleted_at']) ? date('d-m-Y H:i:s', strtotime((string) $d['deleted_at'])) : '',
+                            ];
+                        }
+                        $cursor = $n + 1;
+                    }
+                    if ($cursor <= $r['hasta']) {
+                        $agregarSinRastro($g, $cursor, $r['hasta']);
+                    }
+                }
+
+                // Próximo número (misma regla que el generador), en el periodo de hoy si numera por fecha.
+                $gHoy = $largo > 0 ? $repo->getPrefijoPeriodo(date('Y-m-d'), $periodo) : '';
+                if (isset($primerLibre[$gHoy])) {
+                    $proxN = $primerLibre[$gHoy];
+                } else {
+                    $proxN = max($inicial, (int) ($resumen[$gHoy]['max'] ?? 0) + 1);
+                }
+
+                // Último usado: en por fecha, el del periodo más reciente.
+                $ultimo = '';
+                if (!empty($resumen)) {
+                    $gUlt = max(array_keys($resumen));
+                    $ultimo = $fmt((string) $gUlt, (int) $resumen[$gUlt]['max']);
+                }
+
+                $series[] = [
+                    'serie'       => $serie,
+                    'punto'       => (string) $p['nombre'],
+                    'tipo'        => $tipo,
+                    'modo'        => $porFecha ? ('Por fecha (' . ($periodo === SecuencialRepository::PERIODO_MENSUAL ? 'mensual' : 'anual') . ')') : 'Consecutivo',
+                    'inicial'     => $inicial,
+                    'ultimo'      => $ultimo,
+                    'proximo'     => $fmt($gHoy, $proxN),
+                    'filas'       => $filas,
+                    'truncado'    => $serieTruncada,
+                ] + $st;
+
+                foreach ($tot as $k => $v) {
+                    $tot[$k] += $st[$k];
+                }
+                $filasUsadas += count($filas);
+                if ($serieTruncada) {
+                    $truncado = true;
+                }
+            }
+        }
+
+        return [
+            'series'           => $series,
+            'totales'          => $tot,
+            'truncado'         => $truncado,
+            'ambiente_empresa' => $repo->getAmbienteEmpresa($idEmpresa),
+            'un_punto'         => $idPunto !== null,
+        ];
     }
 
     /**
