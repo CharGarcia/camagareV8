@@ -25,9 +25,11 @@ $puedeEditar = \App\Helpers\AsientoPestana::puedeEditar();
   <div class="d-none px-3 py-1 border-bottom bg-light small align-items-center gap-3 flex-wrap" id="<?= $p ?>-asiento-cab">
     <span><i class="bi bi-journal-text me-1 text-primary"></i>Asiento N.&deg; <strong id="<?= $p ?>-asiento-numero"></strong></span>
     <span class="text-muted" id="<?= $p ?>-asiento-fecha"></span>
-    <button type="button" class="btn btn-sm btn-outline-danger ms-auto py-0 px-2" id="<?= $p ?>-asiento-pdf" title="PDF del asiento contable">
+    <!-- Enlace y no <button>: los modales de solo lectura (compra migrada, período cerrado,
+         documento autorizado…) deshabilitan todos sus <button>, y el PDF solo lee. -->
+    <a href="#" role="button" class="btn btn-sm btn-outline-danger ms-auto py-0 px-2" id="<?= $p ?>-asiento-pdf" title="PDF del asiento contable">
       <i class="bi bi-file-earmark-pdf"></i>
-    </button>
+    </a>
   </div>
   <div class="table-responsive" style="max-height: 350px;">
     <table class="table table-sm table-detalle mb-0 text-nowrap asiento-sin-centro asiento-sin-proyecto" id="<?= $p ?>-asiento-table">

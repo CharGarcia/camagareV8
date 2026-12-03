@@ -386,7 +386,7 @@
             tr.innerHTML = `
                 <td class="ps-3 position-relative align-middle p-0">
                     <div class="d-flex align-items-center">
-                        ${cfg.desgloseUrl && idDocumento > 0 ? '<button type="button" class="btn btn-link btn-sm text-info p-0 ms-1 shadow-none border-0 btn-desglose-asiento-linea flex-shrink-0" title="¿De dónde sale este valor?"><i class="bi bi-info-circle"></i></button>' : ''}
+                        ${cfg.desgloseUrl && idDocumento > 0 ? '<a href="#" role="button" class="btn btn-link btn-sm text-info p-0 ms-1 shadow-none border-0 btn-desglose-asiento-linea flex-shrink-0" title="¿De dónde sale este valor?"><i class="bi bi-info-circle"></i></a>' : ''}
                         <input type="text" class="form-control border-0 bg-transparent input-cuenta-nombre" ${ro} placeholder="${editable ? 'Escriba código o cuenta contable...' : ''}" value="${nombre ? (codigo ? codigo + ' - ' + nombre : nombre) : ''}" style="padding:0 4px;height:20px;font-size:0.78rem;">
                     </div>
                     <input type="hidden" class="input-id-cuenta-contable" value="${idCuenta}">
@@ -401,7 +401,8 @@
                     ${editable ? '<button type="button" class="btn btn-link btn-sm text-danger p-0 shadow-none border-0 btn-del-asiento-linea" title="Eliminar línea"><i class="bi bi-trash3 fs-6"></i></button>' : ''}
                 </td>`;
             tbody.appendChild(tr);
-            tr.querySelector('.btn-desglose-asiento-linea')?.addEventListener('click', () => abrirDesglose(tr));
+            // Enlace (no <button>) para que siga activo en modales de solo lectura.
+            tr.querySelector('.btn-desglose-asiento-linea')?.addEventListener('click', (e) => { e.preventDefault(); abrirDesglose(tr); });
 
             const inpCuenta = tr.querySelector('.input-cuenta-nombre');
             const hiddenCuenta = tr.querySelector('.input-id-cuenta-contable');
@@ -1032,7 +1033,8 @@
         // PDF del asiento registrado (mismo PDF que el módulo Asientos Contables). El botón está
         // en la barra del número, que solo se ve cuando el documento ya tiene asiento.
         const btnPdf = $(ids.pdf);
-        if (btnPdf) btnPdf.addEventListener('click', () => {
+        if (btnPdf) btnPdf.addEventListener('click', (e) => {
+            e.preventDefault();   // es un <a href="#">: ver asiento_tab.php
             if (!cabecera || !cabecera.id) return;
             if (manual && guardable) {
                 Swal.fire('Cambios sin guardar', 'Guarde el asiento antes de generar el PDF: el PDF muestra el asiento registrado.', 'info');
