@@ -69,22 +69,26 @@ class CargaFacturasAplicacionService
             'detalle'           => [],
         ];
 
-        // ── Paso 0: separar lo aplicable de lo bloqueado ─────────────────────
-        $aplicables = [];
+        // ── Paso 0: todo o nada ──────────────────────────────────────────────
+        // Un archivo trae varias facturas. Crear solo las correctas dejaba al
+        // usuario sin saber cuáles entraron y cuáles no, y al corregir y volver a
+        // subir el archivo duplicaba las que ya se habían creado. Si una sola
+        // factura tiene errores, no se crea ninguna.
+        $bloqueadas = [];
         foreach ($informe['facturas'] ?? [] as $clave => $f) {
             if (!empty($f['errores'])) {
-                $resultado['omitidas']++;
-                $resultado['detalle'][] = [
-                    'clave'   => $clave,
-                    'estado'  => 'omitida',
-                    'numero'  => '',
-                    'mensaje' => 'Tiene errores de validación.',
-                ];
-                continue;
+                $bloqueadas[] = (string) $clave;
             }
-            $aplicables[$clave] = $f;
+        }
+        if ($bloqueadas) {
+            throw new \RuntimeException(
+                'No se creó ninguna factura: ' . count($bloqueadas) . ' factura(s) del archivo tienen errores ('
+                . implode(', ', array_slice($bloqueadas, 0, 20)) . (count($bloqueadas) > 20 ? ' …' : '')
+                . '). Corrija el archivo y vuelva a subirlo completo.'
+            );
         }
 
+        $aplicables = $informe['facturas'] ?? [];
         if (!$aplicables) {
             return $resultado;
         }
@@ -93,6 +97,22 @@ class CargaFacturasAplicacionService
         // Van primero, cada uno con su transacción, para que las facturas del
         // paso 2 puedan referenciarlos por id.
         $idsProductos = $this->crearProductosFaltantes($informe['productos_nuevos'] ?? [], $idEmpresa, $idUsuario, $resultado);
+
+        // Si un producto no se pudo crear, las facturas que lo usan fallarían y
+        // la carga quedaría a medias: tampoco se crea ninguna. Los productos que
+        // sí se crearon quedan en el catálogo y se reutilizan al reintentar.
+        $productosFallidos = array_filter($resultado['detalle'], static fn($d) => $d['estado'] === 'error');
+        if ($productosFallidos) {
+            $resultado['omitidas'] = count($aplicables);
+            $resultado['detalle'][] = [
+                'clave'   => 'Facturas',
+                'estado'  => 'error',
+                'numero'  => '',
+                'mensaje' => 'No se creó ninguna factura porque no se pudieron crear todos los productos. '
+                    . 'Corrija lo indicado y vuelva a subir el archivo completo.',
+            ];
+            return $resultado;
+        }
 
         // ── Paso 2: una factura por transacción ──────────────────────────────
         foreach ($aplicables as $clave => $f) {

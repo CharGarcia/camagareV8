@@ -11,6 +11,8 @@
 
     let archivoSeleccionado = null;
     let tokenCarga = null;
+    // Facturas que se crearán (para la confirmación); se fija al revisar.
+    let cantidadAplicable = 0;
 
     const $ = (id) => document.getElementById(id);
 
@@ -144,15 +146,31 @@
 
         panelResultado.classList.remove('d-none');
 
+        const aplicables = r.aplicables || 0;
+        const bloqueadas = r.bloqueadas || 0;
+
         // Errores que invalidan el archivo entero (hojas borradas, otra empresa...).
-        $('cfErroresGlobales').innerHTML = globales.length
-            ? '<div class="alert alert-danger py-2 px-3 cf-msg mb-3">'
+        // Todo o nada: con una sola factura bloqueada no se crea ninguna, y se
+        // dice cuáles son para que el usuario corrija el archivo completo.
+        let alertas = '';
+        if (globales.length) {
+            alertas = '<div class="alert alert-danger py-2 px-3 cf-msg mb-3">'
               + globales.map((e) => '<div><i class="bi bi-x-octagon-fill me-1"></i>' + esc(e) + '</div>').join('')
-              + '</div>'
-            : '';
+              + '</div>';
+        } else if (bloqueadas > 0) {
+            const claves = (informe.facturas || []).filter((f) => f.bloqueada).map((f) => f.clave);
+            const lista  = claves.slice(0, 30).join(', ') + (bloqueadas > claves.slice(0, 30).length ? ' …' : '');
+            alertas = '<div class="alert alert-danger py-2 px-3 cf-msg mb-3">'
+              + '<div class="fw-semibold"><i class="bi bi-x-octagon-fill me-1"></i>No se creará ninguna factura.</div>'
+              + `<div>${bloqueadas} de ${aplicables + bloqueadas} factura(s) tienen errores: <b>${esc(lista)}</b>.</div>`
+              + '<div>Corrija esas facturas en el Excel y vuelva a subir el archivo completo. '
+              + 'Mientras haya una con errores no se crea ninguna, para que la carga nunca quede a medias.</div>'
+              + '</div>';
+        }
+        $('cfErroresGlobales').innerHTML = alertas;
 
         const kpis = [
-            { n: r.aplicables || 0,        l: 'A crear',      c: 'success' },
+            { n: r.aplicables || 0,        l: (r.bloqueadas || 0) > 0 ? 'Correctas' : 'A crear', c: 'success' },
             { n: r.bloqueadas || 0,        l: 'Bloqueadas',   c: 'danger'  },
             { n: r.productos_nuevos || 0,  l: 'Ítems nuevos', c: 'info' },
             { n: r.con_aviso || 0,         l: 'Avisos',       c: 'warning' },
@@ -165,21 +183,20 @@
              </div>`
         ).join('');
 
-        const aplicables = r.aplicables || 0;
-        const bloqueadas = r.bloqueadas || 0;
+        cantidadAplicable = aplicables;
 
         let subtitulo;
         if (globales.length) {
             subtitulo = 'El archivo no se puede procesar. Corrija lo indicado y vuelva a subirlo.';
         } else if (bloqueadas > 0) {
-            subtitulo = `Se crearán ${aplicables} factura(s) en borrador. Las ${bloqueadas} con errores se omitirán.`;
+            subtitulo = `No se creará ninguna factura: ${bloqueadas} tienen errores. Corrija el archivo y vuelva a subirlo.`;
         } else {
             subtitulo = `Todo correcto: se crearán ${aplicables} factura(s) en borrador.`;
         }
         $('cfSubtituloResultado').textContent = subtitulo;
 
         // Solo se puede aplicar si hay token y algo que aplicar.
-        const puedeAplicar = hayToken && !globales.length && aplicables > 0;
+        const puedeAplicar = hayToken && !globales.length && aplicables > 0 && bloqueadas === 0;
         $('cfAcciones').classList.toggle('d-none', !hayToken || !!globales.length);
         btnAplicar.disabled = !puedeAplicar;
 
@@ -204,6 +221,8 @@
 
     function pintarFacturas(informe) {
         const facturas = informe.facturas || [];
+        // Con alguna bloqueada no se crea ninguna: las correctas no "se crearán".
+        const hayBloqueadas = ((informe.resumen || {}).bloqueadas || 0) > 0;
 
         $('cfFacturasBody').innerHTML = facturas.length
             ? facturas.map((f) => {
@@ -234,7 +253,7 @@
                     <td class="small">${pagoHtml(f)}</td>
                     <td>
                         <span class="badge bg-${f.bloqueada ? 'danger' : 'success'} bg-opacity-10 text-${f.bloqueada ? 'danger' : 'success'} border border-${f.bloqueada ? 'danger' : 'success'} border-opacity-25" style="font-size:.62rem;">
-                            ${f.bloqueada ? 'BLOQUEADA' : 'SE CREARÁ'}
+                            ${f.bloqueada ? 'CON ERRORES' : (hayBloqueadas ? 'CORRECTA' : 'SE CREARÁ')}
                         </span>
                     </td>
                 </tr>${motivos}`;
@@ -279,7 +298,7 @@
         const confirmar = typeof Swal !== 'undefined'
             ? (await Swal.fire({
                 title: '¿Crear las facturas?',
-                text: 'Se crearán en estado borrador, tomando el siguiente secuencial de cada punto de emisión. No se enviará nada al SRI.',
+                text: `Se crearán las ${cantidadAplicable} factura(s) del archivo en estado borrador, tomando el siguiente secuencial de cada punto de emisión. No se enviará nada al SRI.`,
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonText: 'Sí, crear',

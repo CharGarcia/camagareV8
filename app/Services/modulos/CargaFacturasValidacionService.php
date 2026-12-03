@@ -218,7 +218,8 @@ class CargaFacturasValidacionService
         $informe['productos_nuevos'] = $this->filtrarProductosNuevosUsados($facturas);
 
         $informe['resumen']['productos_nuevos'] = count($informe['productos_nuevos']);
-        $informe['ok'] = ($informe['resumen']['aplicables'] > 0);
+        // Todo o nada: con una sola factura bloqueada no se crea ninguna.
+        $informe['ok'] = ($informe['resumen']['aplicables'] > 0 && $informe['resumen']['bloqueadas'] === 0);
 
         return $informe;
     }

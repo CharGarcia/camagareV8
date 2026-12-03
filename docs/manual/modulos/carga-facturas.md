@@ -5,7 +5,7 @@ categoria: Ventas
 ruta_modulo: modulos/carga-facturas
 tipo: modulo
 visibilidad: todos
-etiquetas: carga masiva facturas, importar facturas excel, subir facturas, facturar en lote, plantilla facturas, cargar ventas desde excel, migrar facturas, xlsx facturas, facturas iguales, mismo cliente mismo monto, factura repetida, factura duplicada, producto mismo nombre, ya existe un producto con el mismo nombre, no se pudo crear el producto
+etiquetas: carga masiva facturas, importar facturas excel, subir facturas, facturar en lote, plantilla facturas, cargar ventas desde excel, migrar facturas, xlsx facturas, facturas iguales, mismo cliente mismo monto, factura repetida, factura duplicada, producto mismo nombre, ya existe un producto con el mismo nombre, no se pudo crear el producto, no se creó ninguna factura, facturas con errores, todo o nada
 version: 1.3
 orden: 0
 estado: activo
@@ -62,7 +62,9 @@ Dos cosas que **no** hace, a propósito:
    sistema revisa todo el archivo y le muestra qué facturas se van a crear, por
    cuánto, y qué filas tienen problemas.
 6. **Pulse "Crear facturas"** cuando el informe le cuadre. Al terminar verá el
-   número asignado a cada `ID_FACTURA`.
+   número asignado a cada `ID_FACTURA`. Si alguna factura tiene errores, el botón
+   queda desactivado y un aviso en rojo dice cuáles son: **no se crea ninguna**
+   hasta que el archivo completo esté correcto.
 
 ## Campos del formulario
 
@@ -174,9 +176,15 @@ Dos cosas que **no** hace, a propósito:
     su número gastado. El sistema lo estima antes: avisa a partir del 90% del
     límite y bloquea al superarlo. En la práctica caben unas **600 líneas** por
     factura; con descripciones más cortas, algunas más.
-- **Aplicación parcial**: las facturas con errores se omiten y las correctas se
-  crean igual. Si una falla al escribirse, se informa y la carga continúa con las
-  siguientes.
+- **Todo o nada.** Si una sola factura del archivo tiene errores, **no se crea
+  ninguna**: la revisión las marca como *CON ERRORES*, nombra sus `ID_FACTURA` y
+  desactiva "Crear facturas". Así la carga nunca queda a medias ni hay que
+  averiguar cuáles entraron. Corrija esas filas y suba el archivo completo otra
+  vez. Lo mismo si al crear no se puede dar de alta algún producto nuevo: no se
+  crea ninguna factura (los productos que sí se crearon quedan en el catálogo y se
+  reutilizan al reintentar). Solo un fallo al escribir una factura ya validada
+  (por ejemplo, un problema de la base de datos en ese momento) puede dejar alguna
+  sin crear; en ese caso el resultado lista cuáles fallaron.
 - **Controles contra cargas repetidas.** Hay dos:
   - Si sube **el mismo archivo** que ya aplicó, se rechaza entero, diciéndole
     cuándo se cargó y qué facturas creó.
@@ -276,7 +284,9 @@ Dos cosas que **no** hace, a propósito:
 
 ## Historial de cambios
 
-- **1.3** — Si un código nuevo trae una `DESCRIPCION` que ya usa otro producto
+- **1.3** — **Todo o nada:** si una factura del archivo tiene errores, no se crea
+  ninguna; la revisión dice cuáles son y desactiva "Crear facturas". Antes se
+  creaban solo las correctas y era fácil perder de vista las omitidas. Además, si un código nuevo trae una `DESCRIPCION` que ya usa otro producto
   (del catálogo o de una línea anterior del archivo), la línea usa ese producto y
   su código en vez de crear uno repetido, y la revisión lo avisa. Si el tipo no
   coincide, se marca como error. Antes la carga fallaba al crear con "No se pudo
