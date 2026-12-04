@@ -4,7 +4,7 @@
  * arma su propio <head>. No lleva partials/csrf.php: el controlador es público y usa
  * su propio token de formulario (_pc).
  *
- * $vista = identificar | elegir | codigo | listado | resultado
+ * $vista = identificar | elegir | codigo | enlace | listado | resultado
  */
 use App\Services\PortalComprobantesService as PCS;
 
@@ -283,6 +283,31 @@ $enlace = function (array $cambios) use ($f, $url, $e): string {
                         alert('Puede descargar hasta ' + MAX + ' comprobantes a la vez.');
                     }
                 });
+            })();
+            </script>
+
+        <?php elseif ($vista === 'enlace'): ?>
+            <form method="post" action="<?= $e($url('entrar')) ?>" id="form-enlace" onsubmit="this.querySelector('button').disabled=true">
+                <?= $csrfInput ?>
+                <input type="hidden" name="id" id="enlace-id">
+                <input type="hidden" name="codigo" id="enlace-codigo">
+                <p id="enlace-ok" style="margin:0 0 6px;font-size:15px;line-height:1.5;" hidden>Su código ya está listo. Toque el botón para ver sus comprobantes.</p>
+                <button type="submit" class="btn principal" id="btn-entrar" hidden>Ver mis comprobantes</button>
+                <div class="aviso info" id="enlace-mal" hidden>El enlace está incompleto. Abra otra vez el botón del correo o escriba el código en la página.</div>
+            </form>
+            <a class="enlace" href="<?= $e($url()) ?>">← Ingresar con mi cédula o RUC</a>
+            <script>
+            (function () {
+                // #id-codigo: el código no se envía al servidor hasta que la persona toca el botón.
+                const m = /^#(\d{1,18})-(\d{6})$/.exec(location.hash);
+                if (history.replaceState) history.replaceState(null, '', location.pathname);
+                if (!m) { document.getElementById('enlace-mal').hidden = false; return; }
+                document.getElementById('enlace-id').value = m[1];
+                document.getElementById('enlace-codigo').value = m[2];
+                document.getElementById('enlace-ok').hidden = false;
+                const b = document.getElementById('btn-entrar');
+                b.hidden = false;
+                b.focus();
             })();
             </script>
 

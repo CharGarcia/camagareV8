@@ -138,7 +138,7 @@ class PortalComprobantesService
             self::MINUTOS_CODIGO, $ip, mb_substr($userAgent, 0, 300));
 
         $nombre = (string) (reset($fichas)['nombre'] ?? '');
-        if (!$this->enviarCorreoCodigo($correo, $nombre, $codigo)) {
+        if (!$this->enviarCorreoCodigo($correo, $nombre, $codigo, $idCodigo)) {
             throw new Exception('No se pudo enviar el código a su correo. Intente más tarde.');
         }
         return $idCodigo;
@@ -169,6 +169,39 @@ class PortalComprobantesService
             throw new Exception($falla);
         }
         return (string) $c['correo'];
+    }
+
+    /**
+     * Botón «Ver mis comprobantes» del correo: el enlace trae el id del código y el
+     * código (en el #fragmento, que no llega al servidor ni a sus registros). La
+     * identificación y el correo salen del propio código, así que funciona aunque se
+     * abra en otro navegador o celular. Mismas reglas que escribir el código: una
+     * sola vez, 10 minutos, 5 intentos. Devuelve [identificacion, correo].
+     */
+    public function verificarEnlace(int $idCodigo, string $codigo): array
+    {
+        $this->exigirEsquema();
+        $c = $idCodigo > 0 ? $this->repo->getCodigo($idCodigo) : null;
+        if (!$c) {
+            throw new Exception('El enlace no es válido o ya venció. Pida un código nuevo.');
+        }
+        $ident = (string) $c['identificacion'];
+        try {
+            $correo = $this->verificarCodigo($idCodigo, $codigo, $ident, (string) $c['correo']);
+        } catch (Exception) {
+            throw new Exception('El enlace ya se usó o venció. Pida un código nuevo.');
+        }
+        return [$ident, $correo];
+    }
+
+    /** Enlace del botón del correo (vacío si el sistema no tiene una URL absoluta). */
+    public static function urlEnlaceCodigo(int $idCodigo, string $codigo): string
+    {
+        $url = url_absoluta('mis-comprobantes/enlace');
+        if ($idCodigo <= 0 || !preg_match('#^https?://#i', $url)) {
+            return '';
+        }
+        return $url . '#' . $idCodigo . '-' . $codigo;
     }
 
     // ── Sesión del portal ───────────────────────────────────────────────────
@@ -523,10 +556,11 @@ class PortalComprobantesService
         return (self::ARCHIVO[$doc['tipo']] ?? 'Comprobante') . '_' . self::numero($doc);
     }
 
-    protected function enviarCorreoCodigo(string $correo, string $nombre, string $codigo): bool
+    protected function enviarCorreoCodigo(string $correo, string $nombre, string $codigo, int $idCodigo = 0): bool
     {
         try {
-            $data = ['codigo' => $codigo, 'minutos' => self::MINUTOS_CODIGO, 'nombre' => $nombre];
+            $data = ['codigo' => $codigo, 'minutos' => self::MINUTOS_CODIGO, 'nombre' => $nombre,
+                'enlace' => self::urlEnlaceCodigo($idCodigo, $codigo)];
             ob_start();
             require MVC_APP . '/views/emails/portal_comprobantes_codigo.php';
             $cuerpo = (string) ob_get_clean();

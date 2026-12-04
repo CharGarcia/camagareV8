@@ -12,6 +12,8 @@ use App\Services\PortalComprobantesService;
  *   /mis-comprobantes/correos         (POST) cédula/RUC → correos registrados para elegir
  *   /mis-comprobantes/codigo          (POST) envía el código al correo elegido
  *   /mis-comprobantes/verificar       (POST) valida el código → listado
+ *   /mis-comprobantes/enlace          botón «Ver mis comprobantes» del correo (#id-codigo)
+ *   /mis-comprobantes/entrar          (POST) entra con el código de ese enlace
  *   /mis-comprobantes/otro-correo     elegir otro correo para sumar empresas
  *   /mis-comprobantes/pdf | xml       (GET t, id) descarga de un comprobante
  *   /mis-comprobantes/zip             (POST docs[]) PDF + XML de los marcados
@@ -137,6 +139,39 @@ class MisComprobantesController extends Controller
             $this->redirect($this->url());
         } catch (\Throwable $e) {
             $this->pagina('codigo', ['correo' => PortalComprobantesService::enmascararCorreo((string) $pend['correo']), 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Botón «Ver mis comprobantes» del correo. El código viaja en el #fragmento, así
+     * que esta página no lo recibe: la lee el navegador y la envía al tocar «Entrar».
+     * Se pide ese toque a propósito: los antivirus de correo abren los enlaces solos y,
+     * si entrara sin tocar, gastarían el código (o abrirían la sesión ellos).
+     */
+    public function enlace(): void
+    {
+        if (!$this->service->disponible()) {
+            $this->resultado('info', 'El portal de comprobantes no está disponible en este momento.');
+            return;
+        }
+        $this->pagina('enlace');
+    }
+
+    public function entrar(): void
+    {
+        if (!$this->postValido()) { $this->volver(); }
+        try {
+            [$ident, $correo] = $this->service->verificarEnlace((int) ($_POST['id'] ?? 0), (string) ($_POST['codigo'] ?? ''));
+            $token = $this->service->abrirSesion($this->token(), $ident, $correo, $this->ip(), (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
+            session_regenerate_id(true);
+            $_SESSION[self::S] = ['token' => $token, 'csrf' => bin2hex(random_bytes(16))];
+            $this->redirect($this->url());
+        } catch (\Throwable $e) {
+            // Si ya había entrado con este mismo enlace, que siga a su listado.
+            if ($this->service->sesion($this->token())) {
+                $this->redirect($this->url());
+            }
+            $this->resultado('info', $e->getMessage());
         }
     }
 
