@@ -1845,3 +1845,26 @@ th[data-det-col] .cmg-resizer {
         overflow-wrap: anywhere;
     }
 }
+
+/* ==========================================================================
+   Fila de documento ANULADO en los listados
+   La clase la pone sola public/js/app.js ("Marca global de documentos
+   ANULADOS") al detectar el estado «Anulado/Anulada» de la fila; ningún módulo
+   debe repetir este estilo. Las celdas de estado (data-col="estado…") y los
+   badges/botones conservan su aspecto para que el motivo siga legible.
+   ========================================================================== */
+tr.cmg-fila-anulada > td:first-child {
+  box-shadow: inset 3px 0 0 var(--bs-danger, #dc3545);
+}
+tr.cmg-fila-anulada > td:not([data-col^="estado"]),
+tr.cmg-fila-anulada > td:not([data-col^="estado"]) *:not(.badge):not(.btn):not(.btn *):not(.badge *) {
+  color: #9aa0a6 !important;
+}
+tr.cmg-fila-anulada > td:not([data-col^="estado"]) {
+  text-decoration: line-through;
+  text-decoration-color: rgba(220, 53, 69, .55);
+}
+tr.cmg-fila-anulada > td .badge,
+tr.cmg-fila-anulada > td .btn {
+  text-decoration: none;
+}

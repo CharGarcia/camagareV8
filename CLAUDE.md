@@ -227,6 +227,9 @@ eliminado (boolean), deleted_at, deleted_by
 - **Redimensionamiento de columnas**: los `<th>` usan `data-col`; el ancho se persiste por usuario con la clave `__columnas_anchos__` en preferencias.
 - **Formato de celdas personalizadas**: `text-overflow: ellipsis`, `white-space: nowrap` cuando la celda tenga un ancho acotado (`max-width`/`data-col`).
 
+**Fila de documento anulado (automático, no reinventar)**
+- Toda fila de un listado cuyo estado sea «Anulado/Anulada» se ve en gris, tachada y con franja roja: `public/js/app.js` (*Marca global de documentos ANULADOS*) le pone la clase `cmg-fila-anulada` (estilo en `app.css`) al detectar el badge de estado de la fila o el texto de su celda `data-col="estado"`, también tras repintar por AJAX. **El módulo no hace nada** ni define su propio tachado. Fila sin badge: `<tr data-anulado="1">`; impedirlo: `<tr data-anulado="0">` o `<table data-sin-marca-anulado>`. No aplica dentro de modales. Manual: `docs/manual/guias/documentos-anulados-en-listados.md`.
+
 **Layout a pantalla completa (borde a borde) — obligatorio en todo listado con tabla**
 - El listado ocupa **todo el ancho y alto disponibles**: la tarjeta de la tabla pega contra los filos izquierdo, derecho y el borde inferior de la ventana (justo sobre la barra de tareas). El título y el buscador/paginación quedan fijos; **solo hace scroll la tabla**.
 - Es **automático**: lo aplica el *app-shell* en `public/css/app.css`. Se activa en cualquier página que contenga una tarjeta con la clase **`cmg-table-card`** (vía la clase JS `body.cmg-has-table` y, como respaldo en CSS puro, `body:not(.cmg-no-app-shell) .cmg-main-content:has(.cmg-table-card)`). **El controlador NO necesita `fullWidth`** para esto.

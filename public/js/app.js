@@ -1208,3 +1208,67 @@ window.CMG_cabeceraFija = function (tabla, opciones) {
     new MutationObserver(programar).observe(tabla, { childList: true, subtree: true });
     programar();
 };
+
+/* ══════════════════════════════════════════════════════════════════════════
+ * Marca global de documentos ANULADOS en los listados
+ * --------------------------------------------------------------------------
+ * Toda fila de un listado cuyo estado sea «Anulado» / «Anulada» recibe la clase
+ * `cmg-fila-anulada` (estilo en app.css: franja roja, texto gris y tachado).
+ * Ningún módulo tiene que hacer nada: se detecta por el badge de estado que la
+ * fila ya pinta (o por el texto de su celda data-col="estado") y se vuelve a
+ * revisar sola cuando el listado se repinta por AJAX.
+ *   · Forzar la marca en una fila sin badge:  <tr data-anulado="1">
+ *   · Impedirla en una fila concreta:         <tr data-anulado="0">
+ *   · Impedirla en toda una tabla:            <table data-sin-marca-anulado>
+ * No aplica a las tablas dentro de modales.
+ * ══════════════════════════════════════════════════════════════════════════ */
+(function () {
+    if (window.__CMG_marcaAnulados) return;
+    window.__CMG_marcaAnulados = true;
+
+    var CLASE = 'cmg-fila-anulada';
+    var RE    = /^\s*anulad[oa]\s*$/i;
+    var raf   = 0;
+
+    function filaDe(el) {
+        var tr = el.closest('tr');
+        if (!tr || !tr.parentNode || tr.parentNode.tagName !== 'TBODY') return null;
+        if (tr.closest('.modal') || tr.closest('table[data-sin-marca-anulado]')) return null;
+        return tr;
+    }
+
+    function barrer() {
+        raf = 0;
+        var anuladas = new Set();
+
+        document.querySelectorAll('tbody td .badge, tbody td[data-col="estado"]').forEach(function (el) {
+            if (!RE.test(el.textContent || '')) return;
+            var tr = filaDe(el);
+            // El badge debe ser de una celda de ESA fila (no de una tabla anidada).
+            if (tr && el.closest('td').parentNode === tr) anuladas.add(tr);
+        });
+        document.querySelectorAll('tbody tr[data-anulado]').forEach(function (tr) {
+            if (tr.getAttribute('data-anulado') === '0') anuladas.delete(tr);
+            else if (filaDe(tr) === tr) anuladas.add(tr);
+        });
+
+        document.querySelectorAll('tr.' + CLASE).forEach(function (tr) {
+            if (!anuladas.has(tr)) tr.classList.remove(CLASE);
+        });
+        anuladas.forEach(function (tr) {
+            if (!tr.classList.contains(CLASE)) tr.classList.add(CLASE);
+        });
+    }
+    function programar() { if (!raf) raf = requestAnimationFrame(barrer); }
+
+    function iniciar() {
+        barrer();
+        // childList + characterData: filas repintadas por AJAX y badges cuyo texto cambia
+        // (p. ej. al anular desde el modal). Los cambios de clase propios no lo disparan.
+        new MutationObserver(programar).observe(document.body, { childList: true, subtree: true, characterData: true });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+    else iniciar();
+
+    window.CMG_marcarAnulados = programar;
+})();

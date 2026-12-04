@@ -1520,6 +1520,38 @@ class FacturaVentaController extends BaseModuloController
             . number_format($aFavor, 2) . '">Saldo a favor</span>';
     }
 
+    /**
+     * Ícono «i» junto al estado de pago cuando la factura tiene notas de crédito cruzadas
+     * (vacío si no tiene o si está anulada). El tooltip desglosa cómo se llega al saldo con
+     * los mismos valores que ya trae la fila del listado: no agrega consultas. Lo usan la
+     * vista y las filas AJAX, para que no se desalineen.
+     */
+    public static function iconoNotasCredito(array $r): string
+    {
+        $nc = (float) ($r['total_nc'] ?? 0);
+        if (($r['estado'] ?? '') === 'anulado' || round($nc, 2) <= 0) {
+            return '';
+        }
+        $total     = (float) ($r['importe_total'] ?? 0);
+        $nd        = (float) ($r['total_nd'] ?? 0);
+        $cobrado   = (float) ($r['total_cobrado'] ?? 0);
+        $retencion = (float) ($r['total_retencion'] ?? 0);
+        $aFavor    = self::saldoAFavorFila($r);
+        $saldo     = max(0, $total - $cobrado - $nc - $retencion);
+
+        $lineas = ['Cruzada con notas de crédito', 'Total factura: $' . number_format($total, 2)];
+        if (round($nd, 2) > 0)        $lineas[] = 'Notas de débito: $' . number_format($nd, 2);
+        $lineas[] = 'Notas de crédito: $' . number_format($nc, 2);
+        if (round($retencion, 2) > 0) $lineas[] = 'Retenciones: $' . number_format($retencion, 2);
+        $lineas[] = 'Cobros: $' . number_format($cobrado, 2);
+        $lineas[] = $aFavor > 0
+            ? 'Saldo a favor del cliente: $' . number_format($aFavor, 2)
+            : 'Saldo: $' . number_format($saldo, 2);
+
+        return ' <i class="bi bi-info-circle-fill text-info ms-1" style="cursor:help" title="'
+            . htmlspecialchars(implode("\n", $lineas), ENT_QUOTES, 'UTF-8') . '"></i>';
+    }
+
     /** Texto del estado de pago calculado (mismo criterio que el badge del listado). */
     private function estadoPagoTexto(array $r): string
     {
@@ -3698,6 +3730,7 @@ class FacturaVentaController extends BaseModuloController
         if ($estado !== 'anulado' && in_array($r['cheque_posfechado_pendiente'] ?? false, [true, 't', 'true', 1, '1'], true)) {
             $estadoPagoBadge .= self::ICONO_CHEQUE_POSFECHADO;
         }
+        $estadoPagoBadge .= self::iconoNotasCredito($r);
 
         return '<tr class="factura-row" role="button" tabindex="0" data-row=\'' . $rowData . '\' onclick="abrirModalFacturaVer(this)">
                 <td class="ps-3" data-col="numero"><code class="text-secondary">' . $numero . '</code></td>
