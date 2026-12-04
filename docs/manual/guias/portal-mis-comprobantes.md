@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/empresa
 tipo: guia
 visibilidad: todos
-etiquetas: mis comprobantes, portal de comprobantes, portal del cliente, consultar facturas, descargar factura, descargar xml, descargar pdf, ride, comprobantes electronicos, consulta de comprobantes, el cliente descarga su factura, el proveedor descarga su retencion, retenciones, notas de credito, notas de debito, guias de remision, liquidaciones de compra, cedula, ruc, codigo de verificacion, codigo al correo, perdi mi factura, reenviar factura, enlace para clientes, link de facturas, ver y descargar todos mis comprobantes, publicar comprobantes, portal publico
-version: 1.0
+etiquetas: mis comprobantes, copiar codigo, pegar codigo, portal de comprobantes, portal del cliente, consultar facturas, descargar factura, descargar xml, descargar pdf, ride, comprobantes electronicos, consulta de comprobantes, el cliente descarga su factura, el proveedor descarga su retencion, retenciones, notas de credito, notas de debito, guias de remision, liquidaciones de compra, cedula, ruc, codigo de verificacion, codigo al correo, perdi mi factura, reenviar factura, enlace para clientes, link de facturas, ver y descargar todos mis comprobantes, publicar comprobantes, portal publico
+version: 1.1
 orden: 0
 estado: activo
 ---
@@ -48,8 +48,11 @@ Si la misma persona es cliente y proveedor, ve las dos listas juntas.
 2. El sistema le muestra los **correos registrados** en sus fichas, con parte del
    texto oculto (por ejemplo `in***@gm***.com`). Elige el suyo y pulsa
    **Enviar código**.
-3. Le llega un **código de 6 dígitos** a ese correo. Lo escribe y pulsa **Ver mis
-   comprobantes**.
+3. Le llega un **código de 6 dígitos** a ese correo (el código va también al
+   inicio del asunto). Para copiarlo, mantiene presionado el código en el celular o
+   le hace doble clic en la computadora. En la página pulsa **Pegar código**: el
+   código se coloca solo y entra directo. También puede escribirlo; al completar
+   los 6 dígitos entra sin pulsar nada más.
 4. Ve su lista de comprobantes, del más reciente al más antiguo, con filtros por
    tipo, empresa emisora, fechas y número. En cada uno tiene **Ver**, **PDF** y
    **XML**, y puede marcar varios y bajarlos juntos en un **ZIP** (hasta 50).
@@ -113,6 +116,9 @@ llevan el botón.
 
 ## Historial de cambios
 
+- **1.1** — Código más fácil de usar: va al inicio del asunto del correo, se
+  selecciona entero con un toque y la página tiene el botón **Pegar código**
+  (entra solo al completar los 6 dígitos).
 - **1.0** — Versión inicial: portal único para todas las empresas, ingreso con
   cédula/RUC y código al correo registrado, filtros, descarga de PDF, XML y ZIP,
   y opción por empresa para publicar o no sus comprobantes.

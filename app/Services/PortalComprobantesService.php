@@ -150,7 +150,8 @@ class PortalComprobantesService
     public function verificarCodigo(int $idCodigo, string $codigo, string $ident, string $correo): string
     {
         $this->exigirEsquema();
-        $codigo = trim($codigo);
+        // Al copiar del correo pueden venir espacios o guiones: se queda solo con los dígitos.
+        $codigo = preg_replace("/\D+/", "", $codigo) ?? "";
         $this->rules->validarFormatoCodigo($codigo);
         $falla = 'El código es incorrecto o ya venció. Pida uno nuevo si es necesario.';
 
@@ -530,7 +531,7 @@ class PortalComprobantesService
             require MVC_APP . '/views/emails/portal_comprobantes_codigo.php';
             $cuerpo = (string) ob_get_clean();
             return (new EnvioDocumentosSRIService())->enviarCorreoSistema(
-                $correo, $nombre, 'Código para ver sus comprobantes: ' . $codigo, $cuerpo, 'Comprobantes electrónicos'
+                $correo, $nombre, $codigo . ' es su código para ver sus comprobantes', $cuerpo, 'Comprobantes electrónicos'
             );
         } catch (\Throwable $e) {
             if (ob_get_level() > 0) {

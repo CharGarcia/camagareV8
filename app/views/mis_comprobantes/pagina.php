@@ -48,6 +48,9 @@ $enlace = function (array $cambios) use ($f, $url, $e): string {
         }
         input:focus, select:focus { outline: none; border-color: #21496b; box-shadow: 0 0 0 3px rgba(33,73,107,.15); }
         .codigo { font-size: 26px; letter-spacing: 8px; text-align: center; font-weight: bold; }
+        .fila-codigo { display: flex; gap: 8px; align-items: stretch; }
+        .fila-codigo .codigo { flex: 1; min-width: 0; }
+        .fila-codigo .btn { white-space: nowrap; padding: 0 14px; font-size: 14px; }
         .ayuda { font-size: 12px; color: #6c757d; margin: 6px 0 0; line-height: 1.5; }
         .aviso { padding: 11px 14px; border-radius: 8px; font-size: 13px; line-height: 1.5; margin-bottom: 16px; }
         .aviso.error { background: #fdecea; border-left: 4px solid #dc3545; color: #842029; }
@@ -133,15 +136,49 @@ $enlace = function (array $cambios) use ($f, $url, $e): string {
             <a class="enlace" href="<?= $e($url()) ?>">← <?= !empty($agregando) ? 'Volver a mis comprobantes' : 'Usar otra identificación' ?></a>
 
         <?php elseif ($vista === 'codigo'): ?>
-            <form method="post" action="<?= $e($url('verificar')) ?>" onsubmit="this.querySelector('button').disabled=true">
+            <form method="post" action="<?= $e($url('verificar')) ?>" id="form-codigo" onsubmit="this.querySelector('button[type=submit]').disabled=true">
                 <?= $csrfInput ?>
                 <p style="margin:0 0 12px;font-size:14px;line-height:1.5;">Enviamos un código de 6 dígitos a <b><?= $e($correo ?? '') ?></b>. Revise también la carpeta de correo no deseado.</p>
                 <label for="codigo">Código</label>
-                <input type="text" id="codigo" name="codigo" class="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" required autofocus>
-                <p class="ayuda">Vence en 10 minutos.</p>
+                <div class="fila-codigo">
+                    <input type="text" id="codigo" name="codigo" class="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required autofocus>
+                    <button type="button" id="btn-pegar" class="btn sec" hidden>Pegar código</button>
+                </div>
+                <p class="ayuda">Copie el código del correo y pulse <b>Pegar código</b>, o escríbalo. Vence en 10 minutos.</p>
                 <button type="submit" class="btn principal">Ver mis comprobantes</button>
             </form>
             <a class="enlace" href="<?= $e($url()) ?>">← Pedir otro código</a>
+            <script>
+            (function () {
+                const form = document.getElementById('form-codigo');
+                const input = document.getElementById('codigo');
+                const pegar = document.getElementById('btn-pegar');
+                // Deja solo los dígitos (al copiar del correo pueden venir espacios) y envía al completar 6.
+                const fijar = (texto) => {
+                    const d = String(texto || '').replace(/\D+/g, '').slice(0, 6);
+                    input.value = d;
+                    if (d.length === 6 && !form.dataset.enviado) {
+                        form.dataset.enviado = '1';
+                        form.requestSubmit ? form.requestSubmit() : form.submit();
+                    }
+                };
+                input.addEventListener('input', () => fijar(input.value));
+                // El portapapeles solo se puede leer en https (o localhost) y si el navegador lo permite.
+                if (navigator.clipboard && navigator.clipboard.readText && window.isSecureContext) {
+                    pegar.hidden = false;
+                    pegar.addEventListener('click', async () => {
+                        try {
+                            const t = String(await navigator.clipboard.readText());
+                            if (t.replace(/\D+/g, '').length >= 6) { fijar(t); return; }
+                            alert('No hay un código de 6 dígitos copiado. Cópielo del correo e intente de nuevo.');
+                        } catch (e) {
+                            alert('Su navegador no permitió leer lo copiado. Mantenga presionado el campo y elija Pegar.');
+                        }
+                        input.focus();
+                    });
+                }
+            })();
+            </script>
 
         <?php elseif ($vista === 'listado'): ?>
             <p style="margin:0 0 12px;font-size:13px;color:#555;line-height:1.5;">

@@ -23,7 +23,10 @@ $nombre  = htmlspecialchars((string) ($data['nombre'] ?? ''), ENT_QUOTES, 'UTF-8
             Use este código para ver y descargar sus comprobantes electrónicos (facturas, notas de crédito, retenciones y otros):
           </p>
           <p style="margin:0 0 18px;text-align:center;">
-            <span style="display:inline-block;font-size:32px;letter-spacing:8px;font-weight:bold;background:#f1f5f9;border:1px solid #d5dee8;border-radius:8px;padding:12px 22px;color:#21496b;"><?= $codigo ?></span>
+            <span style="display:inline-block;font-size:32px;letter-spacing:8px;font-weight:bold;background:#f1f5f9;border:1px solid #d5dee8;border-radius:8px;padding:12px 22px;color:#21496b;-webkit-user-select:all;user-select:all;"><?= $codigo ?></span>
+          </p>
+          <p style="margin:0 0 18px;text-align:center;font-size:12px;line-height:1.5;color:#777;">
+            Para copiarlo, mantenga presionado el código (en el celular) o haga doble clic sobre él (en la computadora). En la página del portal, el botón <b>Pegar código</b> lo coloca solo.
           </p>
           <p style="margin:0 0 10px;font-size:13px;line-height:1.6;color:#555;">
             Vence en <?= $minutos ?> minutos.
