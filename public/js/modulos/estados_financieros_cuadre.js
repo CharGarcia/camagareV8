@@ -103,8 +103,8 @@
 
     /**
      * Tras pintar el Estado de Situación Financiera: compara cada módulo con sus cuentas
-     * contables y pone un botón en la fila de cada cuenta que no cuadra (al final o al inicio
-     * del período). El botón abre el detalle documento por documento. No bloquea el reporte.
+     * contables y agrega al final la columna «Cuadre», con un botón «Revisar» en la fila de cada
+     * cuenta que no cuadra (al final o al inicio del período). El botón abre el detalle documento por documento. No bloquea el reporte.
      */
     window.EF_cuadreMarcar = async function (desde, hasta) {
         const miTurno = ++turno;
@@ -119,21 +119,41 @@
             periodo = { desde, hasta };
 
             const filasBalance = [...document.querySelectorAll('#content-reporte tr[data-ef-cuenta]')];
+            // Botones por fila del balance (una cuenta puede descuadrar con más de un módulo).
+            const porFila = new Map();
             const puestos = new Set();
             filas.forEach((f, i) => {
                 if (f.sin_cuentas || !(descuadra(f.fin.diferencia) || descuadra(f.inicio.diferencia))) return;
                 (f.cuentas || []).forEach(c => {
                     const tr = filaDeCuenta(filasBalance, c.codigo);
-                    const celda = tr ? tr.querySelector('td.ef-td-nombre') : null;
                     const clave = `${i}:${filasBalance.indexOf(tr)}`;
-                    if (!celda || puestos.has(clave)) return;
+                    if (!tr || puestos.has(clave)) return;
                     puestos.add(clave);
-                    const alFinal = descuadra(f.fin.diferencia);
                     const ayuda = `No cuadra con ${f.nombre}. Según el módulo: ${dinero(f.fin.libros)} · según contabilidad: ${dinero(f.fin.contable)}`
                         + ` · diferencia: ${dinero(f.fin.diferencia)}${descuadra(f.inicio.diferencia) ? ` (al inicio del período: ${dinero(f.inicio.diferencia)})` : ''}. Clic para ver el detalle y corregir.`;
-                    celda.insertAdjacentHTML('beforeend',
-                        ` <button type="button" class="btn btn-outline-danger btn-sm py-0 px-1 ms-2 fw-normal ef-btn-cuadre" style="font-size:.7rem;"
-                            title="${esc(ayuda)}" onclick="event.stopPropagation(); EF_cuadreDetalle(${i})"><i class="bi bi-journal-check me-1"></i>No cuadra con ${esc(f.nombre)}: ${alFinal ? dinero(f.fin.diferencia) : 'al inicio ' + dinero(f.inicio.diferencia)}</button>`);
+                    const boton = `<button type="button" class="btn btn-warning btn-sm py-0 px-2 ef-btn-cuadre" style="font-size:.72rem;"
+                        title="${esc(ayuda)}" onclick="EF_cuadreDetalle(${i})"><i class="bi bi-exclamation-triangle-fill me-1"></i>Revisar</button>`;
+                    porFila.set(tr, (porFila.get(tr) || []).concat(boton));
+                });
+            });
+
+            // Columna «Cuadre» al final, solo en las tablas que tienen algo que revisar: si todo
+            // cuadra el balance queda igual. Las filas de grupo/espacio (una sola celda con
+            // colspan) se alargan; las de total reciben una celda vacía.
+            new Set([...porFila.keys()].map(tr => tr.closest('table'))).forEach(tabla => {
+                if (!tabla || tabla.dataset.efCuadre) return;
+                tabla.dataset.efCuadre = '1';
+                tabla.querySelector('thead tr')?.insertAdjacentHTML('beforeend',
+                    '<th class="text-center" style="width:1%; white-space:nowrap;" title="Cuentas que no cuadran con el saldo de su módulo">Cuadre</th>');
+                tabla.querySelectorAll('tbody tr').forEach(tr => {
+                    const botones = porFila.get(tr);
+                    if (botones) {
+                        tr.insertAdjacentHTML('beforeend', `<td class="text-center text-nowrap ef-td-cuadre"><div class="d-flex flex-column gap-1 align-items-center">${botones.join('')}</div></td>`);
+                    } else if (tr.cells.length === 1 && tr.cells[0].colSpan > 1) {
+                        tr.cells[0].colSpan += 1;
+                    } else {
+                        tr.insertAdjacentHTML('beforeend', '<td></td>');
+                    }
                 });
             });
         } catch (e) {

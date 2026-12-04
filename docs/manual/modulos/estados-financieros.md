@@ -429,11 +429,13 @@ Si la lista sale vacía, revise además:
 ## Cuadre con módulos: la contabilidad contra Bancos, Caja, Tarjetas, Cartera, Inventarios, Anticipos y Activos Fijos
 
 Al mostrar el **Estado de Situación Financiera**, el sistema compara las
-cuentas contables con el saldo que lleva cada módulo. En la fila de **cada
-cuenta del balance que no cuadra** con su módulo aparece un botón rojo
-**No cuadra con (módulo): (diferencia)**. Las cuentas que cuadran no muestran
-nada. La comparación no modifica nada y se hace después de pintar el reporte,
-así que los botones pueden tardar unos segundos en aparecer.
+cuentas contables con el saldo que lleva cada módulo. Si alguna no cuadra, al
+final de la tabla aparece la columna **Cuadre**, con un botón amarillo
+**Revisar** en la fila de **cada cuenta que no cuadra** con su módulo. Las
+cuentas que cuadran dejan la celda vacía, y si todo cuadra la columna no
+aparece. La comparación no modifica nada y se hace después de pintar el
+reporte, así que la columna puede tardar unos segundos en aparecer. No sale en
+el PDF ni en el Excel.
 
 | Módulo | Saldo del módulo | Contra qué cuentas |
 |------|------------------|--------------------|
@@ -450,9 +452,10 @@ así que los botones pueden tardar unos segundos en aparecer.
 
 - Se comparan los saldos a la fecha **Hasta** del reporte. El botón aparece si
   la cuenta no cuadra a esa fecha, o si cuadra pero ya venía descuadrada **al
-  inicio** del período (en ese caso el botón dice *al inicio*).
-- Al pasar el cursor sobre el botón se ve el saldo según el módulo, según la
-  contabilidad y la diferencia.
+  inicio** del período.
+- Al pasar el cursor sobre el botón se ve con qué módulo no cuadra, el saldo
+  según el módulo, según la contabilidad y la diferencia.
+- Una cuenta que no cuadra con dos módulos muestra dos botones **Revisar**.
 - El botón abre la comparación documento por documento del período, la misma
   que tiene cada módulo en su botón *Comprobar con Contabilidad*, y desde ahí
   se abre cada asiento para corregirlo. Cómo leerla:
@@ -505,7 +508,8 @@ los otros módulos.
   muestran si la empresa es una sociedad según su RUC.
 - **1.21** — El **cuadre con módulos** ya no es un botón general: en el Estado de Situación
   Financiera, cada cuenta que no cuadra con su módulo (al final o al inicio del período)
-  muestra su propio botón, que abre el detalle documento por documento.
+  muestra su propio botón **Revisar** en la columna **Cuadre**, al final de la tabla, que
+  abre el detalle documento por documento.
 - **1.20** — Las ventanas que se abren una sobre otra (Comprobación con
   Contabilidad → asiento contable; mayor de una cuenta → asiento, documento o cuenta) ya
   quedan siempre encima de la anterior. Antes el asiento podía abrirse por debajo y no se
