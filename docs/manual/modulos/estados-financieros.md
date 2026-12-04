@@ -490,6 +490,10 @@ los otros módulos.
 
 ## Historial de cambios
 
+- **1.20** — Las ventanas que se abren una sobre otra (Cuadre con módulos → Comprobación con
+  Contabilidad → asiento contable; mayor de una cuenta → asiento, documento o cuenta) ya
+  quedan siempre encima de la anterior. Antes el asiento podía abrirse por debajo y no se
+  podía editar.
 - **1.19** — El aviso que queda al terminar de generar asientos tiene el botón **Descargar PDF**:
   lista completa de lo que falta configurar, para no volver a generar solo para leerla.
 - **1.18** — Aviso sobre el reporte cuando sus fechas incluyen documentos sin asiento de

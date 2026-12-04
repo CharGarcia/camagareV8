@@ -1689,17 +1689,32 @@ require MVC_APP . '/views/partials/comprobacion_contable_modal.php';
 <script src="<?= $base ?>/js/modulos/documento_origen_modal.js?v=<?= asset_ver('/js/modulos/documento_origen_modal.js') ?>"></script>
 
 <script>
-    // Apilar el modal del Asiento y el del Documento por encima del modal del Mayor (z-index).
+    // Apilar cada modal que se abre encima de otro (Cuadre con módulos → Comprobación con
+    // Contabilidad → Asiento; Mayor → Asiento / Documento / Cuenta) por encima del anterior.
+    // app.css fija `.modal { z-index: 5060 !important }` y `.modal-backdrop { 5055 !important }`:
+    // un z-index inline normal no le gana, así que va con `important` y partiendo de 5060.
+    // Sin esto todos quedan en 5060 y manda el orden en el HTML (el asiento salía por debajo).
     document.addEventListener('show.bs.modal', function (e) {
-        const abiertos = document.querySelectorAll('.modal.show').length;
-        if (abiertos > 0) {
-            const z = 1056 + abiertos * 20;
-            e.target.style.zIndex = z;
-            setTimeout(() => {
-                const backs = document.querySelectorAll('.modal-backdrop:not(.modal-stack-fixed)');
-                const last = backs[backs.length - 1];
-                if (last) { last.style.zIndex = z - 1; last.classList.add('modal-stack-fixed'); }
-            }, 0);
-        }
+        const modalEl = e.target;
+        if (!modalEl.classList || !modalEl.classList.contains('modal')) return;
+        const abiertos = [...document.querySelectorAll('.modal.show')].filter(m => m !== modalEl);
+        if (!abiertos.length) { modalEl.style.removeProperty('z-index'); return; }
+        const tope = Math.max(...abiertos.map(m => parseInt(getComputedStyle(m).zIndex, 10) || 5060));
+        const z = tope + 20;
+        modalEl.style.setProperty('z-index', String(z), 'important');
+        setTimeout(() => {
+            const backs = document.querySelectorAll('.modal-backdrop:not(.modal-stack-fixed)');
+            const last = backs[backs.length - 1];
+            if (last) {
+                last.style.setProperty('z-index', String(z - 5), 'important');
+                last.classList.add('modal-stack-fixed');
+            }
+        }, 0);
+    });
+    document.addEventListener('hidden.bs.modal', function (e) {
+        if (e.target.classList && e.target.classList.contains('modal')) e.target.style.removeProperty('z-index');
+        // Bootstrap quita `modal-open` del body al cerrar cualquier modal: si queda otro abierto
+        // debajo, se perdería su scroll.
+        if (document.querySelector('.modal.show')) document.body.classList.add('modal-open');
     });
 </script>
