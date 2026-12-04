@@ -2,7 +2,7 @@
  * Estados Financieros — "Cuadre con módulos": la Comprobación con Contabilidad vista desde
  * la contabilidad. Una fila por cuenta bancaria y por cada módulo con saldo propio (Cuentas
  * por Cobrar, Cuentas por Pagar, Inventarios), con el saldo según el módulo y según sus
- * cuentas contables. "Ver detalle" abre la pantalla común documento por documento
+ * cuentas contables. "Ver detalle" (solo en las filas que no cuadran) abre la pantalla común documento por documento
  * (public/js/comprobacion_contable.js). Servidor: App\Services\modulos\CuadreModulosService.
  *
  * Usa `urlBase` (ruta de Estados Financieros) definida en la vista.
@@ -147,7 +147,7 @@
                 <td class="text-center">${ok
                     ? '<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25"><i class="bi bi-check-circle-fill"></i> Cuadra</span>'
                     : '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">No cuadra</span>'}</td>
-                <td class="text-end pe-3"><button type="button" class="btn btn-outline-primary btn-sm py-0" onclick="EF_cuadreDetalle(${i})">Ver detalle</button></td>
+                <td class="text-end pe-3">${ok && Math.abs(f.inicio.diferencia) < 0.005 ? '' : `<button type="button" class="btn btn-outline-primary btn-sm py-0" onclick="EF_cuadreDetalle(${i})">Ver detalle</button>`}</td>
             </tr>`;
         }).join('');
 
@@ -165,8 +165,8 @@
                 </table>
                 </div>
             </div>
-            <div class="form-text mt-2">Saldos al final del período (Hasta). "Ver detalle" muestra, documento por documento,
-                dónde se descuadra cada módulo dentro del período Desde–Hasta.</div>`;
+            <div class="form-text mt-2">Saldos al final del período (Hasta). "Ver detalle" aparece solo en las filas que no
+                cuadran (al final o al inicio del período) y muestra, documento por documento, dónde se descuadra el módulo dentro del período Desde–Hasta.</div>`;
     }
 
     window.EF_cuadreDetalle = function (i) {

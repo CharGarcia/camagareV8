@@ -450,9 +450,12 @@ sola tabla. No modifica nada.
 - Las cuentas bancarias que comparten la misma cuenta contable salen juntas en
   una sola fila, porque la contabilidad no las distingue.
 - Una fila **sin cuenta contable configurada** lo avisa y no compara nada.
-- **Ver detalle** abre la comparación documento por documento del período, la
-  misma que tiene cada módulo en su botón *Comprobar con Contabilidad*. Cómo
-  leerla: [Comprobar un módulo con la contabilidad](../conceptos/comprobacion-con-contabilidad.md).
+- **Ver detalle** aparece solo en las filas que **no cuadran**, o que cuadran
+  al final pero ya venían descuadradas **al inicio** del período. Abre la
+  comparación documento por documento del período, la misma que tiene cada
+  módulo en su botón *Comprobar con Contabilidad*, y desde ahí se abre cada
+  asiento para corregirlo. Cómo leerla:
+  [Comprobar un módulo con la contabilidad](../conceptos/comprobacion-con-contabilidad.md).
 
 Lo ve quien tiene acceso a Estados Financieros; no hace falta tener permiso en
 los otros módulos.
@@ -490,6 +493,8 @@ los otros módulos.
 
 ## Historial de cambios
 
+- **1.21** — En el Cuadre con módulos, el botón **Ver detalle** aparece solo en las filas
+  que no cuadran al final o que ya venían descuadradas al inicio del período.
 - **1.20** — Las ventanas que se abren una sobre otra (Cuadre con módulos → Comprobación con
   Contabilidad → asiento contable; mayor de una cuenta → asiento, documento o cuenta) ya
   quedan siempre encima de la anterior. Antes el asiento podía abrirse por debajo y no se
