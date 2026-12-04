@@ -99,7 +99,6 @@ class EnvioDocumentosSRIService
         }
 
         // 4. Preparar el contenido del correo (plantilla lib/mail/email_documento_sri.php)
-        $asunto              = $correoConfig['asunto_correo'] ?: 'Comprobante Electrónico Autorizado';
         $cuerpoPersonalizado = $correoConfig['cuerpo_correo'] ?? '';
 
         $nombreDocCorreo  = $this->nombreDocumentoCorreo($tipoDocumento);
@@ -129,6 +128,22 @@ class EnvioDocumentosSRIService
         $valorTotalFmt = ($totalRaw !== null && $totalRaw !== '')
             ? number_format((float)$totalRaw, 2, '.', '') . ' $'
             : '';
+
+        // Asunto: el que configuró la empresa, con sus etiquetas ({ruc}, {numero},
+        // {tipo_documento}…) reemplazadas por los datos de este comprobante.
+        $asunto = \App\Helpers\AsuntoCorreo::armar($correoConfig['asunto_correo'] ?? '', [
+            'tipo_documento' => $nombreDocArchivo,
+            'numero'         => $numComprobante,
+            'ruc'            => $datosEmpresa['ruc'],
+            'empresa'        => $datosEmpresa['nombre'],
+            'cliente'        => (string) $nombreDestino,
+            'ruc_cliente'    => (string) ($cabecera['cliente_ruc'] ?? $cabecera['cliente_identificacion']
+                                ?? $cabecera['proveedor_ruc'] ?? $cabecera['proveedor_identificacion']
+                                ?? $cabecera['identificacion'] ?? ''),
+            'fecha'          => $fechaEmisionFmt,
+            'total'          => ($totalRaw !== null && $totalRaw !== '') ? number_format((float) $totalRaw, 2, '.', '') : '',
+            'clave_acceso'   => (string) $claveAcceso,
+        ]);
 
         // Logo del emisor para la cabecera del correo
         $logoPath     = $this->resolverLogoEmpresa($idEmpresa, isset($cabecera['id_establecimiento']) ? (int)$cabecera['id_establecimiento'] : null, $cabecera['id_punto_emision'] ?? null);

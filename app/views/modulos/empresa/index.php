@@ -893,7 +893,56 @@ $warnIcon = '<i class="bi bi-exclamation-circle-fill text-warning ms-1" title="C
 
                             <div class="col-md-12 mt-2">
                                 <label class="form-label small fw-bold">Asunto predeterminado del correo</label>
-                                <input type="text" name="asunto_correo" class="form-control form-control-sm" value="<?= htmlspecialchars($correo['asunto_correo'] ?? '') ?>" placeholder="Envío de Comprobante Electrónico">
+                                <input type="text" name="asunto_correo" id="asunto_correo" class="form-control form-control-sm" maxlength="<?= \App\Helpers\AsuntoCorreo::LARGO_MAXIMO ?>" value="<?= htmlspecialchars($correo['asunto_correo'] ?? '') ?>" placeholder="Ej.: {ruc} {tipo_documento} {numero}">
+                                <div class="form-text small mb-1">
+                                    Puede escribir un texto fijo o armar el asunto con los datos de cada comprobante. Haga clic en una etiqueta para insertarla:
+                                </div>
+                                <div class="d-flex flex-wrap gap-1" id="asunto_correo_etiquetas">
+                                    <?php foreach (\App\Helpers\AsuntoCorreo::ETIQUETAS as $etq => [$etqDescripcion, $etqEjemplo]): ?>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:.72rem;"
+                                                data-etiqueta="<?= htmlspecialchars($etq) ?>"
+                                                title="<?= htmlspecialchars($etqDescripcion . ' — ej.: ' . $etqEjemplo) ?>">{<?= htmlspecialchars($etq) ?>}</button>
+                                    <?php endforeach; ?>
+                                </div>
+                                <div class="small text-muted mt-1">
+                                    <i class="bi bi-eye me-1"></i>Así llegaría: <strong id="asunto_correo_vista"></strong>
+                                </div>
+                                <script>
+                                (function () {
+                                    const input  = document.getElementById('asunto_correo');
+                                    const vista  = document.getElementById('asunto_correo_vista');
+                                    const chips  = document.getElementById('asunto_correo_etiquetas');
+                                    const EJEMPLOS   = <?= json_encode(\App\Helpers\AsuntoCorreo::ejemplos(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+                                    const POR_DEFECTO = <?= json_encode(\App\Helpers\AsuntoCorreo::POR_DEFECTO, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+                                    if (!input || !vista || !chips) return;
+
+                                    // Misma regla que AsuntoCorreo::armar(): etiqueta desconocida se deja como está.
+                                    function pintarVista() {
+                                        const texto = input.value.trim().replace(/\{\s*([a-zA-Z_]+)\s*\}/g, (m, clave) => {
+                                            clave = clave.toLowerCase();
+                                            return Object.prototype.hasOwnProperty.call(EJEMPLOS, clave) ? EJEMPLOS[clave] : m;
+                                        }).replace(/\s+/g, ' ').trim();
+                                        vista.textContent = texto || POR_DEFECTO;
+                                    }
+
+                                    chips.addEventListener('click', (e) => {
+                                        const btn = e.target.closest('[data-etiqueta]');
+                                        if (!btn) return;
+                                        const etiqueta = '{' + btn.dataset.etiqueta + '}';
+                                        const ini = input.selectionStart ?? input.value.length;
+                                        const fin = input.selectionEnd ?? input.value.length;
+                                        const antes = input.value.slice(0, ini);
+                                        const sep = antes !== '' && !/\s$/.test(antes) ? ' ' : '';
+                                        input.value = antes + sep + etiqueta + input.value.slice(fin);
+                                        const pos = (antes + sep + etiqueta).length;
+                                        input.focus();
+                                        input.setSelectionRange(pos, pos);
+                                        pintarVista();
+                                    });
+                                    input.addEventListener('input', pintarVista);
+                                    pintarVista();
+                                })();
+                                </script>
                             </div>
                             <div class="col-md-12 mt-2">
                                 <label class="form-label small fw-bold d-block">¿Cómo se envía el cuerpo del correo?</label>

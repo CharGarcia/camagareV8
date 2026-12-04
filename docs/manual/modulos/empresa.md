@@ -5,8 +5,8 @@ categoria: Configuración de empresa
 ruta_modulo: modulos/empresa
 tipo: modulo
 visibilidad: admin
-etiquetas: empresa, consignaciones, no veo la pestaña inventario, no veo la pestaña consignaciones, pestañas ocultas, columnas de la consignacion, columnas por cliente, personalizar pdf, personalizar comprobante, caducidad por cliente, ocultar columnas del pdf, sugerencias, productos similares, equivalencias, productos equivalentes, sin saldo, sin stock, ventana de sugerencias, datos de la empresa, ruc, suscripcion, suscripcion vencida, vigencia, vencimiento, pago pendiente, aviso de pago, ya pague, enviar comprobante, comprobante de pago, reportar pago, adjuntar pago, transferencia, pago en revision, renovacion, mensualidad, cuota del sistema, establecimiento, punto de emision, logo, logo por punto de emision, logo de la caja, logo por sucursal, otra marca, quitar logo, ambiente, pruebas, produccion, configuracion, correo, email, smtp, envio de correos, cuerpo del correo, asunto, plantilla de correo, remitente, documentos legales, acuerdo de uso de datos, contrato de uso del sistema, aceptacion de documentos, documentos firmados, documentos cargados, archivos de la empresa, secuenciales, numeracion, tipos de documento, codDoc, eliminar secuencial, crear secuenciales, agregar todos los faltantes, facturas de reembolso, punto unico por empresa, punto inactivo, eliminar punto de emision con documentos, puntos duplicados, secuencial inicial, numero inicial, hueco, huecos, rellenar hueco, salto de numeracion, siguiente numero, retomar numeracion, presentacion de los items, agrupar items, agrupar por nombre, agrupar por lote, agrupar por nup, agrupar por serie, juntar lineas repetidas, sumar items iguales, mostrar lote en la factura, mostrar caducidad, mostrar unidad de medida, mostrar nup, descripcion del item, tirilla, ticket, impresion termica, modo de numeracion, numeracion por fecha, secuencial por fecha, reiniciar numeracion, reinicio anual, reinicio mensual, numeracion anual, numeracion mensual, correlativo por año, correlativo por mes, empezar de cero cada año, prefijo del año, numero con el año, volver a empezar la numeracion, secuenciales faltantes, numeros faltantes, falta un numero, se salto un numero, quien elimino la factura, quien borro, reporte de huecos, pdf de secuenciales, numeros pendientes de usar, editar descripcion en la factura, cambiar descripcion del producto al facturar, modificar descripcion del item
-version: 1.47
+etiquetas: empresa, consignaciones, no veo la pestaña inventario, no veo la pestaña consignaciones, pestañas ocultas, columnas de la consignacion, columnas por cliente, personalizar pdf, personalizar comprobante, caducidad por cliente, ocultar columnas del pdf, sugerencias, productos similares, equivalencias, productos equivalentes, sin saldo, sin stock, ventana de sugerencias, datos de la empresa, ruc, suscripcion, suscripcion vencida, vigencia, vencimiento, pago pendiente, aviso de pago, ya pague, enviar comprobante, comprobante de pago, reportar pago, adjuntar pago, transferencia, pago en revision, renovacion, mensualidad, cuota del sistema, establecimiento, punto de emision, logo, logo por punto de emision, logo de la caja, logo por sucursal, otra marca, quitar logo, ambiente, pruebas, produccion, configuracion, correo, email, smtp, envio de correos, cuerpo del correo, asunto, personalizar asunto, asunto con ruc, asunto con numero de factura, asunto con tipo de documento, etiquetas del asunto, plantilla de correo, remitente, documentos legales, acuerdo de uso de datos, contrato de uso del sistema, aceptacion de documentos, documentos firmados, documentos cargados, archivos de la empresa, secuenciales, numeracion, tipos de documento, codDoc, eliminar secuencial, crear secuenciales, agregar todos los faltantes, facturas de reembolso, punto unico por empresa, punto inactivo, eliminar punto de emision con documentos, puntos duplicados, secuencial inicial, numero inicial, hueco, huecos, rellenar hueco, salto de numeracion, siguiente numero, retomar numeracion, presentacion de los items, agrupar items, agrupar por nombre, agrupar por lote, agrupar por nup, agrupar por serie, juntar lineas repetidas, sumar items iguales, mostrar lote en la factura, mostrar caducidad, mostrar unidad de medida, mostrar nup, descripcion del item, tirilla, ticket, impresion termica, modo de numeracion, numeracion por fecha, secuencial por fecha, reiniciar numeracion, reinicio anual, reinicio mensual, numeracion anual, numeracion mensual, correlativo por año, correlativo por mes, empezar de cero cada año, prefijo del año, numero con el año, volver a empezar la numeracion, secuenciales faltantes, numeros faltantes, falta un numero, se salto un numero, quien elimino la factura, quien borro, reporte de huecos, pdf de secuenciales, numeros pendientes de usar, editar descripcion en la factura, cambiar descripcion del producto al facturar, modificar descripcion del item
+version: 1.48
 orden: 5
 estado: activo
 ---
@@ -201,7 +201,8 @@ y débito, retenciones, guías de remisión y liquidaciones de compra).
 - **Enviar correos de forma automática**: si está apagado, el comprobante no se
   envía solo al autorizarse; igual se puede enviar a mano desde el documento.
 - **Asunto predeterminado del correo**: si se deja vacío, el sistema usa
-  "Comprobante Electrónico Autorizado".
+  "Comprobante Electrónico Autorizado". Puede ser un texto fijo o armarse con
+  los datos de cada comprobante (ver *Personalizar el asunto del correo*).
 - **¿Cómo se envía el cuerpo del correo?**:
   - *Usar el diseño del sistema* (opción por defecto): el correo sale con el
     logo de la empresa en la cabecera, el nombre del documento y su número, una
@@ -226,6 +227,46 @@ razón social si no tiene nombre comercial).
 
 En ambos modos el correo lleva adjuntos el **PDF** y el **XML** autorizado del
 comprobante.
+
+## Personalizar el asunto del correo
+
+El **Asunto predeterminado del correo** acepta **etiquetas** entre llaves que el
+sistema reemplaza con los datos de cada comprobante al enviarlo. Así el asunto
+puede llevar el RUC, el tipo de documento y el número, en el orden que usted
+prefiera.
+
+Bajo el campo están los botones de las etiquetas: haga clic en uno para
+insertarlo donde está el cursor. La línea **Así llegaría** muestra un ejemplo
+del resultado mientras escribe.
+
+| Etiqueta | Qué pone | Ejemplo |
+|---|---|---|
+| `{tipo_documento}` | Tipo de documento: Factura, Nota de Crédito, Nota de Débito, Comprobante de Retención, Guía de Remisión, Liquidación de Compra, Factura de Reembolso | Factura |
+| `{numero}` | Número del comprobante | 001-001-000000123 |
+| `{ruc}` | RUC de la empresa que emite | 1790012345001 |
+| `{empresa}` | Nombre comercial (o razón social) de la empresa que emite | Mi Empresa S.A. |
+| `{cliente}` | Nombre del cliente o proveedor que recibe el comprobante | Juan Pérez |
+| `{ruc_cliente}` | RUC o cédula del cliente o proveedor que recibe | 1712345678001 |
+| `{fecha}` | Fecha de emisión | 04-12-2026 |
+| `{total}` | Valor total (en retenciones, el total retenido) | 115.00 |
+| `{clave_acceso}` | Clave de acceso / número de autorización | 49 dígitos |
+
+Ejemplos:
+
+- `{ruc} {tipo_documento} {numero}` → *1790012345001 Factura 001-001-000000123*
+- `{tipo_documento} {numero} - {empresa}` → *Nota de Crédito 001-001-000000045 - Mi Empresa S.A.*
+
+Reglas:
+
+- Un asunto **sin etiquetas** se envía tal cual, igual para todos los comprobantes.
+- Las etiquetas no distinguen mayúsculas (`{RUC}` es lo mismo que `{ruc}`).
+- Una etiqueta mal escrita o que no existe **no se reemplaza**: llega al
+  destinatario tal como se escribió. Revise la línea *Así llegaría*.
+- Si un comprobante no tiene ese dato (por ejemplo `{total}` en una Guía de
+  Remisión), la etiqueta queda vacía y se quitan los separadores sobrantes.
+- El asunto personalizado aplica a los correos del comprobante autorizado
+  (automáticos o enviados a mano desde el documento). El aviso de comprobante
+  **anulado** y el correo de **Probar Envío** tienen su propio asunto fijo.
 
 ## Columna Adicional en el modal de factura
 
@@ -577,6 +618,7 @@ de taxis.
 
 ## Historial de cambios
 
+- **1.48** — El **Asunto predeterminado del correo** (pestaña Configuración Correo) acepta etiquetas que se reemplazan con los datos de cada comprobante: `{tipo_documento}`, `{numero}`, `{ruc}`, `{empresa}`, `{cliente}`, `{ruc_cliente}`, `{fecha}`, `{total}` y `{clave_acceso}`. Botones para insertarlas y vista previa del resultado. Un asunto sin etiquetas sigue saliendo igual.
 - **1.47** — Botón **Secuenciales faltantes** en la pestaña Puntos de Emisión y Secuenciales: PDF con los números que faltan en cada serie (del punto o de todos), el motivo (eliminado, retenido por el SRI o sin documento), quién lo eliminó y cuándo, y el próximo número que asignará el sistema. Además, un número que el SRI ya tiene de un documento eliminado ya no se da por disponible al escribirlo a mano.
 - **1.46** — Las pestañas **Inventario** y **Consignaciones** solo se muestran (y solo se pueden guardar) si el usuario tiene acceso al módulo de inventarios o al de Consignación venta, respectivamente.
 - **1.45** — Nueva pestaña **Consignaciones**: columnas del PDF y del Excel del comprobante de consignación, por defecto para toda la empresa y propias para los clientes que se elijan (por ejemplo, mostrar la fecha de caducidad solo a algunos clientes).
