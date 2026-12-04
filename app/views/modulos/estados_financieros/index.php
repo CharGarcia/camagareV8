@@ -163,6 +163,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                     <button type="button" class="btn btn-outline-primary btn-export-periodo-unico" title="Descargar Formato SRI" onclick="exportar('sri')">
                         <i class="bi bi-file-earmark-code"></i><span class="d-none d-md-inline"> Renta SRI</span>
                     </button>
+                    <?php if (!empty($esSociedad)): // Supercias: solo sociedades (según el RUC de la empresa) ?>
                     <button type="button" class="btn btn-outline-info btn-export-periodo-unico" title="Descargar Supercias ESF" onclick="exportar('supercias_esf')">
                         <i class="bi bi-bank"></i><span class="d-none d-md-inline"> Supercias ESF</span>
                     </button>
@@ -178,6 +179,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                     <button type="button" class="btn btn-outline-warning btn-export-periodo-unico" title="Revisar qué falta configurar para que los archivos Supercias salgan completos y cuadrados" onclick="revisarSupercias()">
                         <i class="bi bi-clipboard2-check"></i><span class="d-none d-md-inline"> Revisar Supercias</span>
                     </button>
+                    <?php endif; ?>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
                     <?php if (!empty($hayGrupoRuc)): ?>
@@ -185,10 +187,6 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                         <i class="bi bi-diagram-3 me-1"></i>Consolidado por RUC
                     </button>
                     <?php endif; ?>
-                    <button type="button" class="btn btn-outline-primary btn-sm" id="btnCuadreModulos" onclick="EF_cuadreModulos()"
-                            title="Cuadre con módulos: compara las cuentas contables con el saldo de Bancos, Caja, Cuentas por Cobrar, Cuentas por Pagar, Inventarios y Anticipos">
-                        <i class="bi bi-journal-check me-1"></i>Cuadre con Módulos
-                    </button>
                 </div>
             </div>
         </div>
@@ -207,48 +205,6 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         </div>
     </div>
 </div>
-
-<!-- Modal: Cuadre con módulos (la contabilidad contra el saldo de cada módulo) -->
-<div class="modal fade" id="modalCuadreModulos" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header bg-primary text-white py-2 px-3">
-                <h6 class="modal-title fw-bold"><i class="bi bi-journal-check me-2"></i>Cuadre con Módulos</h6>
-                <button type="button" class="btn-close btn-close-white btn-sm" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body p-3 position-relative">
-                <div id="ef-cuadre-loader" class="d-none position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center bg-white bg-opacity-75" style="z-index: 1055;">
-                    <div class="spinner-border text-primary mb-2" role="status"></div>
-                    <div class="small text-muted">Comparando con los módulos...</div>
-                </div>
-                <form id="form-filtros-cuadre" class="d-flex flex-wrap align-items-start gap-2 mb-3 pb-2 border-bottom"
-                      onsubmit="event.preventDefault(); EF_cuadreModulosCargar();">
-                    <div style="width:130px;">
-                        <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;" for="ef-cuadre-desde">Desde</label>
-                        <input type="date" class="form-control form-control-sm" id="ef-cuadre-desde">
-                    </div>
-                    <div style="width:130px;">
-                        <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;" for="ef-cuadre-hasta">Hasta</label>
-                        <input type="date" class="form-control form-control-sm" id="ef-cuadre-hasta">
-                    </div>
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-search me-1"></i>Mostrar</button>
-                    </div>
-                </form>
-                <div id="ef-cuadre-contenido"></div>
-            </div>
-            <div class="modal-footer py-2 px-3">
-                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
-            </div>
-        </div>
-    </div>
-</div>
-<style>
-    #form-filtros-cuadre .form-control, #form-filtros-cuadre .btn { height: 28px; font-size: .75rem; }
-    #modalCuadreModulos .ef-cuadre-card { overflow: clip; }
-    #modalCuadreModulos .ef-cuadre-card thead th { background: #f8f9fa; box-shadow: 0 1px 0 #dee2e6; white-space: nowrap; }
-</style>
 
 <!-- Modal: Consolidado por RUC -->
 <div class="modal fade" id="modalConsolidadoRuc" tabindex="-1" aria-hidden="true">
@@ -537,8 +493,6 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
             btn.disabled = est === 'todos';
             btn.title = est === 'todos' ? 'Elija un establecimiento para descargar o revisar' : (btn.dataset.titulo || btn.title);
         });
-        const cuadre = document.getElementById('btnCuadreModulos');
-        if (cuadre) cuadre.disabled = !propia;
         document.getElementById('content-reporte').innerHTML = '<p class="text-muted text-center py-5 small"><i class="bi bi-info-circle me-1"></i> Presione Mostrar para actualizar el reporte.</p>';
     }
     document.querySelectorAll('#ef-botones-archivos .btn').forEach(btn => { btn.dataset.titulo = btn.title; });
@@ -802,6 +756,12 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                 EF_empRender = EF_EMPRESA_ACTUAL;
                 document.getElementById('content-reporte').innerHTML = EF_avisoPeriodosCerrados(json.avisoPeriodosCerrados) + html;
                 EF_actualizarStats(tipoReporteActivo, json.data.totales || {});
+                // Cuadre con módulos: botón en cada cuenta del balance que no cuadra con su módulo.
+                // Sin filtro de centro de costo ni proyecto (los módulos no los distinguen).
+                if (tipoReporteActivo === 'situacion' && (est === '' || est === 'todos')
+                    && !(parseInt(centro) > 0) && !(parseInt(proyecto) > 0) && typeof EF_cuadreMarcar === 'function') {
+                    EF_cuadreMarcar(fInicio, fFin);
+                }
             } else {
                 Swal.fire({ icon: 'error', title: 'Error', text: json.error || 'Error al generar el reporte' });
             }
@@ -919,10 +879,13 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
             }
         }
 
-        return `<tr>
+        // data-ef-cuenta: el Cuadre con módulos (estados_financieros_cuadre.js) pone ahí su botón
+        // si la cuenta no cuadra. Solo en el establecimiento activo: el cuadre es de esa empresa.
+        const attrCuadre = EF_empRender === EF_EMPRESA_ACTUAL ? ` data-ef-cuenta="${EF_esc(item.codigo)}"` : '';
+        return `<tr${attrCuadre}>
             ${celdaCodigo(item, esPadre, fwClass)}
             ${celdaEntidadesControl(item)}
-            <td style="${paddingStyle}" class="${fwClass} ${cursorClass}" ${onclickAttr}>${item.nombre}</td>
+            <td style="${paddingStyle}" class="ef-td-nombre ${fwClass} ${cursorClass}" ${onclickAttr}>${item.nombre}</td>
             ${tdsNiveles}
         </tr>`;
     }
@@ -1645,7 +1608,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
 <?php include __DIR__ . '/../asientos_contables/modal_asiento.php'; ?>
 <script src="<?= $base ?>/js/modulos/asientos_contables_modal.js?v=<?= asset_ver('/js/modulos/asientos_contables_modal.js') ?>"></script>
 <?php
-// Modal común de la Comprobación con Contabilidad ("Ver detalle" del Cuadre con módulos).
+// Modal común de la Comprobación con Contabilidad (botón de cada cuenta que no cuadra con su módulo).
 // El modal de asiento ya está incluido arriba: el partial no debe repetirlo.
 $GLOBALS['__cmg_modal_asiento_incluido'] = true;
 require MVC_APP . '/views/partials/comprobacion_contable_modal.php';
@@ -1689,8 +1652,8 @@ require MVC_APP . '/views/partials/comprobacion_contable_modal.php';
 <script src="<?= $base ?>/js/modulos/documento_origen_modal.js?v=<?= asset_ver('/js/modulos/documento_origen_modal.js') ?>"></script>
 
 <script>
-    // Apilar cada modal que se abre encima de otro (Cuadre con módulos → Comprobación con
-    // Contabilidad → Asiento; Mayor → Asiento / Documento / Cuenta) por encima del anterior.
+    // Apilar cada modal que se abre encima de otro (Comprobación con Contabilidad → Asiento;
+    // Mayor → Asiento / Documento / Cuenta) por encima del anterior.
     // app.css fija `.modal { z-index: 5060 !important }` y `.modal-backdrop { 5055 !important }`:
     // un z-index inline normal no le gana, así que va con `important` y partiendo de 5060.
     // Sin esto todos quedan en 5060 y manda el orden en el HTML (el asiento salía por debajo).

@@ -51,7 +51,11 @@ class EstadosFinancierosController extends BaseModuloController
 
         $perm = $this->getPermisos();
 
-        $idsGrupoRuc = (new \App\repositories\modulos\EmpresaRepository())->getIdsGrupoRucAccesible($idEmpresa, $idUsuario);
+        $empresaRepo = new \App\repositories\modulos\EmpresaRepository();
+        $idsGrupoRuc = $empresaRepo->getIdsGrupoRucAccesible($idEmpresa, $idUsuario);
+        // Los archivos de la Superintendencia de Compañías solo aplican a sociedades (tercer
+        // dígito del RUC 9 o 6); una persona natural no los presenta y no ve esos botones.
+        $esSociedad = \App\Services\FirmaCaducidadAvisoService::esSociedad((string) $empresaRepo->getRucPorId($idEmpresa), null);
 
         // La generación de asientos pendientes NO se hace aquí (bloquearía la carga cuando hay
         // muchos por generar). La dispara la vista en segundo plano vía sincronizarAjax().
@@ -71,6 +75,7 @@ class EstadosFinancierosController extends BaseModuloController
             // Selector "Establecimiento": los del mismo RUC a los que el usuario tiene acceso.
             'establecimientosRuc' => count($idsGrupoRuc) > 1 ? $this->establecimientosAccesibles() : [],
             'idEmpresaActual' => $idEmpresa,
+            'esSociedad' => $esSociedad,
             'fullWidth' => true
         ]);
     }

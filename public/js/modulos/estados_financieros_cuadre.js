@@ -1,9 +1,10 @@
 /**
  * Estados Financieros — "Cuadre con módulos": la Comprobación con Contabilidad vista desde
- * la contabilidad. Una fila por cuenta bancaria y por cada módulo con saldo propio (Cuentas
- * por Cobrar, Cuentas por Pagar, Inventarios), con el saldo según el módulo y según sus
- * cuentas contables. "Ver detalle" (solo en las filas que no cuadran) abre la pantalla común documento por documento
- * (public/js/comprobacion_contable.js). Servidor: App\Services\modulos\CuadreModulosService.
+ * la contabilidad. Al generar el Estado de Situación Financiera se compara el saldo de cada
+ * módulo (cuentas bancarias, cajas, tarjetas, Cuentas por Cobrar, Cuentas por Pagar,
+ * Inventarios, Anticipos, Activos Fijos) con el de sus cuentas contables, y en la fila de cada
+ * cuenta del balance que no cuadra aparece un botón que abre la pantalla común documento por
+ * documento (public/js/comprobacion_contable.js). Servidor: App\Services\modulos\CuadreModulosService.
  *
  * Usa `urlBase` (ruta de Estados Financieros) definida en la vista.
  */
@@ -82,92 +83,63 @@
     };
 
     let filas = [];
+    let periodo = { desde: '', hasta: '' };
+    let turno = 0; // descarta la respuesta de un cuadre anterior si el reporte se volvió a generar
 
-    const el = id => document.getElementById(id);
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const dinero = v => '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const fecha = v => { const p = String(v || '').substring(0, 10).split('-'); return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : ''; };
-    const celdaDif = v => {
-        const n = Number(v || 0);
-        return `<span class="fw-bold ${Math.abs(n) < 0.005 ? 'text-success' : 'text-danger'}">${dinero(n)}</span>`;
-    };
+    const descuadra = v => Math.abs(Number(v || 0)) >= 0.005;
 
-    window.EF_cuadreModulos = function () {
-        el('ef-cuadre-desde').value = el('fecha_inicio')?.value || '';
-        el('ef-cuadre-hasta').value = el('fecha_fin')?.value || '';
-        el('ef-cuadre-contenido').innerHTML = '<div style="min-height:160px;"></div>';
-        bootstrap.Modal.getOrCreateInstance(el('modalCuadreModulos')).show();
-        EF_cuadreModulosCargar();
-    };
+    /** Fila del balance de una cuenta: la suya o, si el nivel elegido no la muestra, la de su cuenta padre más cercana. */
+    function filaDeCuenta(filasBalance, codigo) {
+        let mejor = null;
+        filasBalance.forEach(tr => {
+            const c = tr.dataset.efCuenta;
+            if (!c || !String(codigo).startsWith(c)) return;
+            if (!mejor || c.length > mejor.dataset.efCuenta.length) mejor = tr;
+        });
+        return mejor;
+    }
 
-    window.EF_cuadreModulosCargar = async function () {
-        const desde = el('ef-cuadre-desde').value;
-        const hasta = el('ef-cuadre-hasta').value;
-        const cont = el('ef-cuadre-contenido');
-        el('ef-cuadre-loader').classList.remove('d-none');
+    /**
+     * Tras pintar el Estado de Situación Financiera: compara cada módulo con sus cuentas
+     * contables y pone un botón en la fila de cada cuenta que no cuadra (al final o al inicio
+     * del período). El botón abre el detalle documento por documento. No bloquea el reporte.
+     */
+    window.EF_cuadreMarcar = async function (desde, hasta) {
+        const miTurno = ++turno;
+        filas = [];
         try {
             const resp = await fetch(`${urlBase}/cuadreModulosAjax?${new URLSearchParams({ fecha_inicio: desde, fecha_fin: hasta })}`,
                 { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
             if (!(resp.headers.get('content-type') || '').includes('application/json')) throw new Error(`HTTP ${resp.status}`);
             const json = await resp.json();
-            if (!json.ok) {
-                cont.innerHTML = `<div class="alert alert-danger small mb-0">${esc(json.error || 'No se pudo hacer el cuadre.')}</div>`;
-                return;
-            }
+            if (miTurno !== turno || !json.ok) return;
             filas = json.data.filas || [];
-            cont.innerHTML = render(json.data);
+            periodo = { desde, hasta };
+
+            const filasBalance = [...document.querySelectorAll('#content-reporte tr[data-ef-cuenta]')];
+            const puestos = new Set();
+            filas.forEach((f, i) => {
+                if (f.sin_cuentas || !(descuadra(f.fin.diferencia) || descuadra(f.inicio.diferencia))) return;
+                (f.cuentas || []).forEach(c => {
+                    const tr = filaDeCuenta(filasBalance, c.codigo);
+                    const celda = tr ? tr.querySelector('td.ef-td-nombre') : null;
+                    const clave = `${i}:${filasBalance.indexOf(tr)}`;
+                    if (!celda || puestos.has(clave)) return;
+                    puestos.add(clave);
+                    const alFinal = descuadra(f.fin.diferencia);
+                    const ayuda = `No cuadra con ${f.nombre}. Según el módulo: ${dinero(f.fin.libros)} · según contabilidad: ${dinero(f.fin.contable)}`
+                        + ` · diferencia: ${dinero(f.fin.diferencia)}${descuadra(f.inicio.diferencia) ? ` (al inicio del período: ${dinero(f.inicio.diferencia)})` : ''}. Clic para ver el detalle y corregir.`;
+                    celda.insertAdjacentHTML('beforeend',
+                        ` <button type="button" class="btn btn-outline-danger btn-sm py-0 px-1 ms-2 fw-normal ef-btn-cuadre" style="font-size:.7rem;"
+                            title="${esc(ayuda)}" onclick="event.stopPropagation(); EF_cuadreDetalle(${i})"><i class="bi bi-journal-check me-1"></i>No cuadra con ${esc(f.nombre)}: ${alFinal ? dinero(f.fin.diferencia) : 'al inicio ' + dinero(f.inicio.diferencia)}</button>`);
+                });
+            });
         } catch (e) {
-            console.error(e);
-            cont.innerHTML = '<div class="alert alert-danger small mb-0">Error de red o del servidor.</div>';
-        } finally {
-            el('ef-cuadre-loader').classList.add('d-none');
+            console.error(e); // el reporte sigue sirviendo sin los botones
         }
     };
-
-    function render(d) {
-        const cuadran = filas.filter(f => !f.sin_cuentas && Math.abs(f.fin.diferencia) < 0.005).length;
-        const conCuentas = filas.filter(f => !f.sin_cuentas).length;
-        const cuerpo = filas.map((f, i) => {
-            if (f.sin_cuentas) {
-                return `<tr>
-                    <td class="ps-3 fw-medium">${esc(f.nombre)}</td>
-                    <td colspan="5" class="text-muted small">Sin cuenta contable configurada: no hay contra qué comparar
-                        (${(MODULOS[f.modulo] || {}).sinCuenta || 'se asigna en Configuración Contable'}).</td>
-                    <td></td></tr>`;
-            }
-            const ok = Math.abs(f.fin.diferencia) < 0.005;
-            const cuentas = (f.cuentas || []).map(c => `${esc(c.codigo)} ${esc(c.nombre)}`).join('<br>');
-            return `<tr>
-                <td class="ps-3 fw-medium">${esc(f.nombre)}</td>
-                <td class="small text-muted">${cuentas}</td>
-                <td class="text-end text-nowrap">${dinero(f.fin.libros)}</td>
-                <td class="text-end text-nowrap">${dinero(f.fin.contable)}</td>
-                <td class="text-end text-nowrap">${celdaDif(f.fin.diferencia)}
-                    ${Math.abs(f.inicio.diferencia) >= 0.005 ? `<div class="text-muted" style="font-size:.7rem;" title="Diferencia que ya traía al inicio del período">al inicio ${dinero(f.inicio.diferencia)}</div>` : ''}</td>
-                <td class="text-center">${ok
-                    ? '<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25"><i class="bi bi-check-circle-fill"></i> Cuadra</span>'
-                    : '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">No cuadra</span>'}</td>
-                <td class="text-end pe-3">${ok && Math.abs(f.inicio.diferencia) < 0.005 ? '' : `<button type="button" class="btn btn-outline-primary btn-sm py-0" onclick="EF_cuadreDetalle(${i})">Ver detalle</button>`}</td>
-            </tr>`;
-        }).join('');
-
-        return `
-            <div class="p-2 border rounded-3 bg-light mb-2 small d-flex flex-wrap gap-3">
-                <div><span class="text-muted">Saldos al:</span> <span class="fw-bold">${fecha(d.fecha_fin)}</span></div>
-                <div><span class="text-muted">Cuadran:</span> <span class="fw-bold">${cuadran} de ${conCuentas}</span></div>
-            </div>
-            <div class="card ef-cuadre-card border-0 shadow-sm rounded-3">
-                <div class="table-responsive">
-                <table class="table table-hover table-sm small mb-0 align-middle">
-                    <thead><tr><th class="ps-3">Módulo</th><th>Cuentas contables</th><th class="text-end">Según el módulo</th>
-                        <th class="text-end">Según Contabilidad</th><th class="text-end">Diferencia</th><th class="text-center">Estado</th><th class="pe-3"></th></tr></thead>
-                    <tbody>${cuerpo || '<tr><td colspan="7" class="text-center text-muted py-3">No hay módulos para comparar.</td></tr>'}</tbody>
-                </table>
-                </div>
-            </div>
-            <div class="form-text mt-2">Saldos al final del período (Hasta). "Ver detalle" aparece solo en las filas que no
-                cuadran (al final o al inicio del período) y muestra, documento por documento, dónde se descuadra el módulo dentro del período Desde–Hasta.</div>`;
-    }
 
     window.EF_cuadreDetalle = function (i) {
         const f = filas[i];
@@ -182,8 +154,8 @@
             etiquetaCuenta: m.etiquetaCuenta,
             nota: m.nota,
             tipos: m.tipos,
-            desde: el('ef-cuadre-desde').value,
-            hasta: el('ef-cuadre-hasta').value,
+            desde: periodo.desde,
+            hasta: periodo.hasta,
         });
     };
 })();

@@ -94,7 +94,7 @@ indica que no los refleja.
   pérdida del ejercicio*. En los reportes por periodos, Situación muestra el
   último periodo y Resultados el total.
 - Debajo, el **reporte**, con las exportaciones (PDF, Excel, Renta SRI,
-  Supercias…), *Consolidado por RUC* y *Cuadre con Módulos* en su cabecera. La
+  Supercias…) y *Consolidado por RUC* en su cabecera. La
   página completa baja al recorrer el reporte.
 
 ### Formatos de exportación
@@ -128,7 +128,9 @@ indica que no los refleja.
 - **Formato SRI**: archivo XML para el formulario de renta. Agrupa las cuentas
   de nivel 5 por su **Código SRI** y suma sus saldos; el RUC va en el concepto
   80. Las cuentas sin Código SRI no se incluyen.
-- **Supercias ESF, ERI, ECP y EFE**: archivos de texto (`.txt`) para cargar en
+- **Supercias ESF, ERI, ECP y EFE**: solo aparecen (junto con **Revisar
+  Supercias**) si la empresa es una **sociedad** según su RUC (tercer dígito 9
+  o 6); una persona natural no los ve. Son archivos de texto (`.txt`) para cargar en
   el portal de la Superintendencia de Compañías. Cada línea es
   `casillero espacio valor` (en ECP, `fila espacio columna espacio valor`), con
   punto decimal y sin separador de miles. El archivo trae **todos** los
@@ -351,7 +353,7 @@ Al consultar un establecimiento distinto del activo:
 - **Centro de costo** y **Proyecto** se desactivan (son catálogos de cada
   establecimiento).
 - El código de la cuenta no abre la ficha para editarla, el número de asiento
-  del mayor no abre el asiento y **Cuadre con Módulos** queda desactivado: eso
+  del mayor no abre el asiento y no salen los botones de **cuadre con módulos**: eso
   se hace entrando a ese establecimiento. El documento de la columna
   *Documento Ref.* del mayor sí se puede ver.
 - Solo se listan los establecimientos asignados al usuario (nivel 3 ve todos).
@@ -426,11 +428,14 @@ Si la lista sale vacía, revise además:
 
 ## Cuadre con módulos: la contabilidad contra Bancos, Caja, Tarjetas, Cartera, Inventarios, Anticipos y Activos Fijos
 
-El botón **Cuadre con Módulos** (en la cabecera del reporte, a la derecha)
-compara las cuentas contables con el saldo que lleva cada módulo, todo en una
-sola tabla. No modifica nada.
+Al mostrar el **Estado de Situación Financiera**, el sistema compara las
+cuentas contables con el saldo que lleva cada módulo. En la fila de **cada
+cuenta del balance que no cuadra** con su módulo aparece un botón rojo
+**No cuadra con (módulo): (diferencia)**. Las cuentas que cuadran no muestran
+nada. La comparación no modifica nada y se hace después de pintar el reporte,
+así que los botones pueden tardar unos segundos en aparecer.
 
-| Fila | Saldo del módulo | Contra qué cuentas |
+| Módulo | Saldo del módulo | Contra qué cuentas |
 |------|------------------|--------------------|
 | Banco: (una por cuenta bancaria) | Según Ingresos/Egresos, como en [Conciliación bancaria](control-bancario.md) | La cuenta contable de la cuenta bancaria (o la de su regla en Configuración Contable) |
 | Cuentas por Cobrar | Según la cartera de [Cuentas por cobrar](cuentas-por-cobrar.md) | Las cuentas por cobrar de Facturas y Recibos de Venta |
@@ -443,19 +448,22 @@ sola tabla. No modifica nada.
 | Anticipos de Clientes | Saldo inicial + anticipos recibidos − aplicados a cobros: el total de la pestaña Anticipos de las fichas de cliente | Las cuentas de las opciones de anticipo de clientes y de la forma de pago Anticipo |
 | Anticipos a Proveedores | Saldo inicial + anticipos entregados − aplicados a pagos | Las cuentas de las opciones de anticipo de proveedores y de la forma de pago Anticipo |
 
-- Las fechas **Desde** y **Hasta** se toman del reporte; la tabla muestra los
-  saldos a la fecha Hasta. Cámbielas y presione **Mostrar**.
-- Cada fila dice si **cuadra** y, si ya venía descuadrada, la diferencia **al
-  inicio** del período.
-- Las cuentas bancarias que comparten la misma cuenta contable salen juntas en
-  una sola fila, porque la contabilidad no las distingue.
-- Una fila **sin cuenta contable configurada** lo avisa y no compara nada.
-- **Ver detalle** aparece solo en las filas que **no cuadran**, o que cuadran
-  al final pero ya venían descuadradas **al inicio** del período. Abre la
-  comparación documento por documento del período, la misma que tiene cada
-  módulo en su botón *Comprobar con Contabilidad*, y desde ahí se abre cada
-  asiento para corregirlo. Cómo leerla:
+- Se comparan los saldos a la fecha **Hasta** del reporte. El botón aparece si
+  la cuenta no cuadra a esa fecha, o si cuadra pero ya venía descuadrada **al
+  inicio** del período (en ese caso el botón dice *al inicio*).
+- Al pasar el cursor sobre el botón se ve el saldo según el módulo, según la
+  contabilidad y la diferencia.
+- El botón abre la comparación documento por documento del período, la misma
+  que tiene cada módulo en su botón *Comprobar con Contabilidad*, y desde ahí
+  se abre cada asiento para corregirlo. Cómo leerla:
   [Comprobar un módulo con la contabilidad](../conceptos/comprobacion-con-contabilidad.md).
+- Si el reporte se muestra en un **nivel** que no llega a la cuenta, el botón
+  sale en la cuenta superior más cercana que sí se ve.
+- Un módulo que compara contra varias cuentas pone el botón en cada una.
+- No hay botones con filtro de **centro de costo** o **proyecto** (los módulos
+  no los distinguen), en los reportes **por periodos**, ni al ver **otro
+  establecimiento**: el cuadre es del establecimiento activo.
+- Un módulo **sin cuenta contable configurada** no compara nada.
 
 Lo ve quien tiene acceso a Estados Financieros; no hace falta tener permiso en
 los otros módulos.
@@ -493,9 +501,12 @@ los otros módulos.
 
 ## Historial de cambios
 
-- **1.21** — En el Cuadre con módulos, el botón **Ver detalle** aparece solo en las filas
-  que no cuadran al final o que ya venían descuadradas al inicio del período.
-- **1.20** — Las ventanas que se abren una sobre otra (Cuadre con módulos → Comprobación con
+- **1.22** — Los botones **Supercias** (ESF, ERI, ECP, EFE y Revisar Supercias) solo se
+  muestran si la empresa es una sociedad según su RUC.
+- **1.21** — El **cuadre con módulos** ya no es un botón general: en el Estado de Situación
+  Financiera, cada cuenta que no cuadra con su módulo (al final o al inicio del período)
+  muestra su propio botón, que abre el detalle documento por documento.
+- **1.20** — Las ventanas que se abren una sobre otra (Comprobación con
   Contabilidad → asiento contable; mayor de una cuenta → asiento, documento o cuenta) ya
   quedan siempre encima de la anterior. Antes el asiento podía abrirse por debajo y no se
   podía editar.
