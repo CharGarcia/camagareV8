@@ -604,7 +604,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
 
     async function verConsolidadoRuc() {
         const modalEl = document.getElementById('modalConsolidadoRuc');
-        const modal = new bootstrap.Modal(modalEl);
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
         modal.show();
         document.getElementById('loader-consolidado').classList.remove('d-none');
         document.getElementById('content-consolidado').classList.add('d-none');
@@ -1218,7 +1218,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         const centro = document.getElementById('filtro_centro_costo').value;
         const proyecto = document.getElementById('filtro_proyecto').value;
 
-        const modal = new bootstrap.Modal(document.getElementById('modalEcp'));
+        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEcp'));
         document.getElementById('loader-ecp').classList.remove('d-none');
         document.getElementById('content-ecp').classList.add('d-none');
         modal.show();
@@ -1304,7 +1304,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         const centro = document.getElementById('filtro_centro_costo').value;
         const proyecto = document.getElementById('filtro_proyecto').value;
 
-        const modal = new bootstrap.Modal(document.getElementById('modalEfe'));
+        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEfe'));
         document.getElementById('loader-efe').classList.remove('d-none');
         document.getElementById('content-efe').classList.add('d-none');
         modal.show();
@@ -1548,7 +1548,9 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         const idEst = esPropia ? '' : String(idEmpresa);
         // El documento origen se lee del establecimiento del mayor (el servidor lo valida).
         window.DOCORIGEN_URL = `${urlBase}/getDocumentoOrigenAjax` + (idEst ? `?id_establecimiento=${idEst}` : '');
-        const modal = new bootstrap.Modal(document.getElementById('modalMayor'));
+        // Una sola instancia por modal: con `new` cada vez se acumulaban instancias sobre el mismo
+        // elemento, cada una con su propio fondo y sus propios manejadores de cierre.
+        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalMayor'));
         const etqEst = !esPropia && EF_ESTABLECIMIENTOS[idEmpresa] ? ` <span class="small text-muted fw-normal">(${EF_esc(EF_ESTABLECIMIENTOS[idEmpresa])})</span>` : '';
         document.getElementById('tituloModalMayor').innerHTML = `<i class="bi bi-journal-text text-primary me-2"></i> Mayor: ${codigoCuenta} - ${nombreCuenta}${etqEst}`;
         const tbody = document.getElementById('tbodyMayor');
@@ -1604,7 +1606,10 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
 </script>
 
 <!-- Modal del Asiento Contable reutilizado para ver/editar el asiento desde el Mayor -->
-<script>window.BASE_URL = '<?= $base ?>';</script>
+<script>
+    window.BASE_URL = '<?= $base ?>';
+    window.EF_PUEDE_CREAR_ASIENTO = <?= !empty($permAsientos['crear']) ? 'true' : 'false' ?>;
+</script>
 <?php include __DIR__ . '/../asientos_contables/modal_asiento.php'; ?>
 <script src="<?= $base ?>/js/modulos/asientos_contables_modal.js?v=<?= asset_ver('/js/modulos/asientos_contables_modal.js') ?>"></script>
 <?php
@@ -1666,18 +1671,31 @@ require MVC_APP . '/views/partials/comprobacion_contable_modal.php';
         const z = tope + 20;
         modalEl.style.setProperty('z-index', String(z), 'important');
         setTimeout(() => {
-            const backs = document.querySelectorAll('.modal-backdrop:not(.modal-stack-fixed)');
-            const last = backs[backs.length - 1];
-            if (last) {
-                last.style.setProperty('z-index', String(z - 5), 'important');
-                last.classList.add('modal-stack-fixed');
+            // El fondo oscuro de ESTE modal (el de su instancia), no "el último de la página":
+            // subir el fondo de otro modal lo dejaría tapando a su propio modal, sin poder usarlo.
+            const inst = bootstrap.Modal.getInstance(modalEl);
+            let fondo = inst && inst._backdrop && inst._backdrop._element;
+            if (!fondo || !fondo.isConnected) {
+                const todos = document.querySelectorAll('.modal-backdrop');
+                fondo = todos.length > abiertos.length ? todos[todos.length - 1] : null;
             }
+            if (fondo) fondo.style.setProperty('z-index', String(z - 5), 'important');
         }, 0);
     });
     document.addEventListener('hidden.bs.modal', function (e) {
-        if (e.target.classList && e.target.classList.contains('modal')) e.target.style.removeProperty('z-index');
+        if (!e.target.classList || !e.target.classList.contains('modal')) return;
+        e.target.style.removeProperty('z-index');
         // Bootstrap quita `modal-open` del body al cerrar cualquier modal: si queda otro abierto
         // debajo, se perdería su scroll.
-        if (document.querySelector('.modal.show')) document.body.classList.add('modal-open');
+        if (document.querySelector('.modal.show')) { document.body.classList.add('modal-open'); return; }
+        // Red de seguridad: ya no queda ningún modal abierto. Si sobró un fondo oscuro (o el
+        // bloqueo de scroll del body), la pantalla quedaría inutilizable hasta recargar: se limpia.
+        setTimeout(() => {
+            if (document.querySelector('.modal.show, .modal[style*="display: block"]')) return;
+            document.querySelectorAll('.modal-backdrop').forEach(b => b.remove());
+            document.body.classList.remove('modal-open');
+            document.body.style.removeProperty('overflow');
+            document.body.style.removeProperty('padding-right');
+        }, 400);
     });
 </script>

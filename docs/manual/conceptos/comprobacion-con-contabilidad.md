@@ -112,6 +112,39 @@ La diferencia viene de antes de la fecha Desde. Para encontrar la fila que la
 causa, ponga como fecha Desde el comienzo de las operaciones y vuelva a
 comprobar.
 
+## Generar un asiento de ajuste por la diferencia
+
+Disponible cuando la comprobación se abre desde
+[Estados financieros](../modulos/estados-financieros.md) (botón **Revisar** de
+la columna *Cuadre*) y el módulo **no cuadra a la fecha Hasta**. Sobre la lista
+de movimientos aparece un aviso amarillo con el botón **Generar asiento de
+ajuste**.
+
+1. Revise primero las filas con diferencia. Si falta o sobra el asiento de un
+   documento, lo correcto es corregir ese documento, no ajustar.
+2. Si el módulo compara contra varias cuentas, elija en la lista cuál recibe el
+   ajuste.
+3. Presione **Generar asiento de ajuste**. Se abre un asiento nuevo ya escrito:
+   fecha Hasta, concepto *Ajuste de cuadre con (módulo)*, una línea en la cuenta
+   del módulo por la diferencia (al Debe o al Haber, según haga falta) y una
+   segunda línea por el mismo valor al lado contrario, **sin cuenta**.
+4. Elija la **cuenta de contrapartida** de la segunda línea (un gasto, un
+   ingreso, resultados acumulados u otra, según la causa), revise y **Guarde**.
+
+Nada se guarda hasta que usted presiona Guardar. Al guardar, la comprobación y
+el balance se vuelven a calcular.
+
+- El ajuste **no corrige la causa**: iguala los saldos. Si después alguien
+  arregla el documento que causaba la diferencia, la cuenta volverá a
+  descuadrar por el valor del ajuste, al revés. Úselo para saldos antiguos o
+  migrados que no tienen otra corrección.
+- El asiento de ajuste se ve en la lista como **Solo en contabilidad**: no tiene
+  un documento del módulo detrás.
+- Requiere permiso de **crear** en Asientos Contables; sin él, el botón no
+  aparece. Un período contable cerrado no acepta el asiento.
+- No se ofrece si el módulo cuadra al final y solo venía descuadrado al inicio:
+  a la fecha Hasta no hay nada que ajustar.
+
 ## Quién puede usarla
 
 El botón aparece solo a quien tiene acceso a la **contabilidad**: permiso de
@@ -128,6 +161,7 @@ submódulo *Estados financieros*.
 
 ## Historial de cambios
 
+- **1.4** — Botón **Generar asiento de ajuste** (desde Estados financieros): propone un asiento por la diferencia para que el usuario elija la contrapartida y lo guarde.
 - **1.3** — Comparación de **tarjetas por liquidar** (en Estados financieros) y de **activos fijos** (costo y depreciación acumulada).
 - **1.2** — La situación *Sin asiento contable* se separa en **Documento sin asiento** (no tiene ninguno) y **Asiento sin cuenta de…** (tiene asiento, pero no toca las cuentas comparadas, como las facturas migradas sin costo de ventas), con enlace a ese asiento.
 - **1.1** — Comparación de **caja** y de **anticipos** de clientes y proveedores. El mismo cuadre desde la contabilidad: botón **Cuadre con Módulos** en

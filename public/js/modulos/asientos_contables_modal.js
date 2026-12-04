@@ -152,6 +152,31 @@
         if(modalInstance) modalInstance.show();
     };
 
+    /**
+     * Abre el modal como asiento NUEVO con una propuesta ya escrita, para que el usuario la
+     * revise, complete y guarde (nada se guarda solo). Lo usa el "asiento de ajuste" de la
+     * Comprobación con Contabilidad.
+     *   p = { fecha: 'Y-m-d', concepto, lineas: [{ id_cuenta_contable, codigo_cuenta, nombre_cuenta,
+     *         debe, haber, referencia_detalle }] }  — una línea sin cuenta queda para elegirla.
+     */
+    window.ASIENTO_abrirModalPropuesto = async function (p) {
+        p = p || {};
+        await window.ASIENTO_abrirModal(0);
+        if (p.fecha) document.getElementById('asiento_fecha').value = p.fecha;
+        document.getElementById('asiento_concepto').value = p.concepto || '';
+        document.getElementById('tbodyAsientoDetalles').innerHTML = '';
+        (p.lineas || []).forEach(l => window.ASIENTO_agregarFila({
+            id_cuenta_contable: l.id_cuenta_contable || '',
+            codigo_cuenta: l.codigo_cuenta || '',
+            nombre_cuenta: l.nombre_cuenta || '',
+            id_centro_costo: '', id_proyecto: '',
+            documento_referencia: '',
+            referencia_detalle: l.referencia_detalle || '',
+            debe: l.debe || 0, haber: l.haber || 0,
+        }));
+        calcularTotales();
+    };
+
     window.ASIENTO_abrirModalDesdeOrigen = async function (modulo, idRef) {
         if (!modalInstance) {
             const el = document.getElementById('modalAsientoContable');

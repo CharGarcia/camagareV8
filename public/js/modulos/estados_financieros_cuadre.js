@@ -161,6 +161,12 @@
         }
     };
 
+    // Al guardar un asiento desde esta pantalla (ajuste o edición) el balance cambia: se
+    // vuelve a generar, y con él la columna Cuadre.
+    document.addEventListener('asiento:guardado', () => {
+        if (typeof generarReporte === 'function' && document.querySelector('#content-reporte table')) generarReporte();
+    });
+
     window.EF_cuadreDetalle = function (i) {
         const f = filas[i];
         if (!f) return;
@@ -174,6 +180,9 @@
             etiquetaCuenta: m.etiquetaCuenta,
             nota: m.nota,
             tipos: m.tipos,
+            // Asiento de ajuste: solo con permiso de crear en Asientos Contables (el servidor
+            // lo vuelve a validar al guardar).
+            ajuste: !!window.EF_PUEDE_CREAR_ASIENTO,
             desde: periodo.desde,
             hasta: periodo.hasta,
         });

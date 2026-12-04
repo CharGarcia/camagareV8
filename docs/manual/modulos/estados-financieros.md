@@ -460,6 +460,10 @@ el PDF ni en el Excel.
   que tiene cada módulo en su botón *Comprobar con Contabilidad*, y desde ahí
   se abre cada asiento para corregirlo. Cómo leerla:
   [Comprobar un módulo con la contabilidad](../conceptos/comprobacion-con-contabilidad.md).
+- Dentro de esa ventana, si la diferencia no tiene otra corrección, el botón
+  **Generar asiento de ajuste** propone un asiento por la diferencia para
+  revisarlo y guardarlo (requiere permiso de crear en Asientos Contables). Ver
+  [Generar un asiento de ajuste](../conceptos/comprobacion-con-contabilidad.md).
 - Si el reporte se muestra en un **nivel** que no llega a la cuenta, el botón
   sale en la cuenta superior más cercana que sí se ve.
 - Un módulo que compara contra varias cuentas pone el botón en cada una.
@@ -504,6 +508,11 @@ los otros módulos.
 
 ## Historial de cambios
 
+- **1.24** — En la ventana que abre **Revisar**, botón **Generar asiento de ajuste**: propone
+  un asiento por la diferencia entre el módulo y la contabilidad; el usuario elige la
+  contrapartida y lo guarda. Al guardar un asiento, el balance se vuelve a generar.
+- **1.23** — Si al cerrar una ventana (mayor, comprobación o asiento) quedaba el fondo oscuro
+  bloqueando la pantalla, ahora se limpia solo, sin recargar la página.
 - **1.22** — Los botones **Supercias** (ESF, ERI, ECP, EFE y Revisar Supercias) solo se
   muestran si la empresa es una sociedad según su RUC.
 - **1.21** — El **cuadre con módulos** ya no es un botón general: en el Estado de Situación

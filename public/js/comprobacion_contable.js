@@ -14,7 +14,8 @@
  *       etiquetaLibros: 'Según Cartera',        // columna del lado documento
  *       nota: 'Texto que explica qué es el saldo del módulo',
  *       desde: '2026-01-01', hasta: '2026-12-31',
- *       tipos: { factura_venta: 'Factura', … }  // nombre de cada tipo de documento
+ *       tipos: { factura_venta: 'Factura', … }, // nombre de cada tipo de documento
+ *       ajuste: true                            // opcional: ofrece "Generar asiento de ajuste"
  *   });
  */
 (function () {
@@ -100,6 +101,62 @@
             el('cc-loader').classList.add('d-none');
         }
     }
+
+    // ── Asiento de ajuste (opciones.ajuste, hoy solo desde Estados Financieros) ─────────────
+    // Propone un asiento que lleva la contabilidad al saldo del módulo a la fecha Hasta: una
+    // línea en la cuenta del módulo por la diferencia y otra, sin cuenta, que el usuario elige.
+    // Nada se guarda solo: se abre el modal de asiento para revisarlo y guardarlo.
+    let ultimo = null;
+
+    function bloqueAjuste(d) {
+        ultimo = d;
+        const dif = Number(d.fin.diferencia || 0);
+        if (!opciones.ajuste || Math.abs(dif) < 0.005 || !(d.cuentas || []).length
+            || typeof window.ASIENTO_abrirModalPropuesto !== 'function') return '';
+        const cuentas = d.cuentas;
+        const selector = cuentas.length > 1
+            ? `<select id="cc-ajuste-cuenta" class="form-select form-select-sm d-inline-block w-auto" style="max-width:340px;" title="Cuenta del módulo que recibe el ajuste">
+                   ${cuentas.map(c => `<option value="${parseInt(c.id, 10)}">${esc(c.codigo)} — ${esc(c.nombre)}</option>`).join('')}</select>`
+            : '';
+        return `<div class="alert alert-warning py-2 px-3 small mb-2 d-flex flex-wrap align-items-center gap-2">
+                <div class="flex-grow-1" style="min-width:260px;"><i class="bi bi-exclamation-triangle me-1"></i>
+                    La contabilidad difiere del módulo en <strong>${dinero(dif)}</strong> al ${fecha(d.fecha_fin)}.
+                    Revise primero las filas con diferencia: si falta o sobra el asiento de un documento, corrija ese documento.
+                    El <strong>asiento de ajuste</strong> es para lo que no tiene otra corrección (saldos antiguos o migrados).</div>
+                ${selector}
+                <button type="button" class="btn btn-warning btn-sm text-nowrap" onclick="CMG_comprobacionContable.ajustar()">
+                    <i class="bi bi-journal-plus me-1"></i>Generar asiento de ajuste</button>
+            </div>`;
+    }
+
+    function ajustar() {
+        const d = ultimo;
+        if (!d || !opciones.ajuste) return;
+        const dif = Number(d.fin.diferencia || 0);
+        if (Math.abs(dif) < 0.005) return;
+        const idSel = parseInt(el('cc-ajuste-cuenta')?.value || 0, 10);
+        const cuenta = (d.cuentas || []).find(c => parseInt(c.id, 10) === idSel) || (d.cuentas || [])[0];
+        if (!cuenta) return;
+        // contable = signo × (debe − haber) y diferencia = módulo − contable: para igualarlos la
+        // cuenta del módulo necesita (debe − haber) = signo × diferencia.
+        const alDebe = (Number(d.signo) < 0 ? -1 : 1) * dif > 0;
+        const monto = Math.round(Math.abs(dif) * 100 + 1e-6) / 100;
+        const detalle = `Ajuste de cuadre con ${opciones.modulo || 'el módulo'}`;
+        window.ASIENTO_abrirModalPropuesto({
+            fecha: d.fecha_fin,
+            concepto: `${detalle} al ${fecha(d.fecha_fin)}`,
+            lineas: [
+                { id_cuenta_contable: cuenta.id, codigo_cuenta: cuenta.codigo, nombre_cuenta: cuenta.nombre,
+                  debe: alDebe ? monto : 0, haber: alDebe ? 0 : monto, referencia_detalle: detalle },
+                { debe: alDebe ? 0 : monto, haber: alDebe ? monto : 0, referencia_detalle: detalle },
+            ],
+        });
+    }
+
+    // Tras guardar cualquier asiento con la comprobación abierta, se vuelve a comparar.
+    document.addEventListener('asiento:guardado', () => {
+        if (el('modalComprobacionContable')?.classList.contains('show')) cargar();
+    });
 
     function render(d) {
         if (d.sin_cuentas) {
@@ -195,6 +252,7 @@
                 </table>
             </div>
             ${opciones.nota ? `<div class="form-text mb-2">${opciones.nota}</div>` : ''}
+            ${bloqueAjuste(d)}
             <div class="card cc-card border-0 shadow-sm rounded-3 mb-2">
                 <table class="table table-sm small mb-0">
                     <thead><tr><th class="ps-3">Cuentas contables comparadas</th><th class="text-end">Saldo al inicio</th><th class="text-end pe-3">Saldo al final</th></tr></thead>
@@ -267,5 +325,6 @@
             cargar();
         },
         mostrar: cargar,
+        ajustar,
     };
 })();

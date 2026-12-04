@@ -141,6 +141,9 @@ class ComprobacionContableService
             'cuentas' => $this->repository->getSaldosPorCuenta($def, $idEmpresa, $fechaInicio, $fechaFin),
             'fecha_inicio' => $fechaInicio,
             'fecha_fin' => $fechaFin,
+            // Naturaleza de las cuentas (1 deudora, −1 acreedora): la usa el asiento de ajuste
+            // para saber si la diferencia va al Debe o al Haber.
+            'signo' => ((int) ($def['signo'] ?? 1)) < 0 ? -1 : 1,
         ] + $saldos + [
             'resumen_clases' => $resumenClases,
             'partidas' => $partidas,

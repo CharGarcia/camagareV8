@@ -76,6 +76,8 @@ class EstadosFinancierosController extends BaseModuloController
             'establecimientosRuc' => count($idsGrupoRuc) > 1 ? $this->establecimientosAccesibles() : [],
             'idEmpresaActual' => $idEmpresa,
             'esSociedad' => $esSociedad,
+            // "Generar asiento de ajuste" del cuadre con módulos: solo con permiso de crear asientos.
+            'permAsientos' => \App\Helpers\Permisos::porRuta('modulos/asientos_contables'),
             'fullWidth' => true
         ]);
     }

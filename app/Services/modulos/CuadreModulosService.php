@@ -250,6 +250,7 @@ class CuadreModulosService
             return ['sin_cuentas' => true, 'conceptos' => 'la forma de pago ' . $r['forma']];
         }
         $r['sin_cuentas'] = false;
+        $r['signo'] = 1; // cuenta de banco: deudora
         $r['cuentas'] = $this->comprobacion->saldosPorCuentas(
             array_column($r['cuentas'], 'id'), 1, $idEmpresa, $fechaInicio, $fechaFin
         );
