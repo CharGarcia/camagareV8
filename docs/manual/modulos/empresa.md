@@ -243,6 +243,7 @@ del resultado mientras escribe.
 |---|---|---|
 | `{tipo_documento}` | Tipo de documento: Factura, Nota de Crédito, Nota de Débito, Comprobante de Retención, Guía de Remisión, Liquidación de Compra, Factura de Reembolso | Factura |
 | `{numero}` | Número del comprobante | 001-001-000000123 |
+| `{numero_sin_guiones}` | El mismo número, todo junto y sin guiones | 001001000000123 |
 | `{ruc}` | RUC de la empresa que emite | 1790012345001 |
 | `{empresa}` | Nombre comercial (o razón social) de la empresa que emite | Mi Empresa S.A. |
 | `{cliente}` | Nombre del cliente o proveedor que recibe el comprobante | Juan Pérez |
@@ -254,6 +255,7 @@ del resultado mientras escribe.
 Ejemplos:
 
 - `{ruc} {tipo_documento} {numero}` → *1790012345001 Factura 001-001-000000123*
+- `{ruc} {numero_sin_guiones}` → *1790012345001 001001000000123*
 - `{tipo_documento} {numero} - {empresa}` → *Nota de Crédito 001-001-000000045 - Mi Empresa S.A.*
 
 Reglas:
@@ -618,7 +620,7 @@ de taxis.
 
 ## Historial de cambios
 
-- **1.48** — El **Asunto predeterminado del correo** (pestaña Configuración Correo) acepta etiquetas que se reemplazan con los datos de cada comprobante: `{tipo_documento}`, `{numero}`, `{ruc}`, `{empresa}`, `{cliente}`, `{ruc_cliente}`, `{fecha}`, `{total}` y `{clave_acceso}`. Botones para insertarlas y vista previa del resultado. Un asunto sin etiquetas sigue saliendo igual.
+- **1.48** — El **Asunto predeterminado del correo** (pestaña Configuración Correo) acepta etiquetas que se reemplazan con los datos de cada comprobante: `{tipo_documento}`, `{numero}`, `{numero_sin_guiones}`, `{ruc}`, `{empresa}`, `{cliente}`, `{ruc_cliente}`, `{fecha}`, `{total}` y `{clave_acceso}`. Botones para insertarlas y vista previa del resultado. Un asunto sin etiquetas sigue saliendo igual.
 - **1.47** — Botón **Secuenciales faltantes** en la pestaña Puntos de Emisión y Secuenciales: PDF con los números que faltan en cada serie (del punto o de todos), el motivo (eliminado, retenido por el SRI o sin documento), quién lo eliminó y cuándo, y el próximo número que asignará el sistema. Además, un número que el SRI ya tiene de un documento eliminado ya no se da por disponible al escribirlo a mano.
 - **1.46** — Las pestañas **Inventario** y **Consignaciones** solo se muestran (y solo se pueden guardar) si el usuario tiene acceso al módulo de inventarios o al de Consignación venta, respectivamente.
 - **1.45** — Nueva pestaña **Consignaciones**: columnas del PDF y del Excel del comprobante de consignación, por defecto para toda la empresa y propias para los clientes que se elijan (por ejemplo, mostrar la fecha de caducidad solo a algunos clientes).

@@ -134,7 +134,8 @@ class EnvioDocumentosSRIService
         $asunto = \App\Helpers\AsuntoCorreo::armar($correoConfig['asunto_correo'] ?? '', [
             'tipo_documento' => $nombreDocArchivo,
             'numero'         => $numComprobante,
-            'ruc'            => $datosEmpresa['ruc'],
+            'numero_sin_guiones' => str_replace('-', '', $numComprobante),
+            'ruc'          => $datosEmpresa['ruc'],
             'empresa'        => $datosEmpresa['nombre'],
             'cliente'        => (string) $nombreDestino,
             'ruc_cliente'    => (string) ($cabecera['cliente_ruc'] ?? $cabecera['cliente_identificacion']

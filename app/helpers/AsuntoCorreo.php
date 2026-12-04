@@ -25,6 +25,7 @@ final class AsuntoCorreo
     public const ETIQUETAS = [
         'tipo_documento' => ['Tipo de documento', 'Factura'],
         'numero'         => ['Número del comprobante', '001-001-000000123'],
+        'numero_sin_guiones' => ['Número del comprobante, todo junto y sin guiones', '001001000000123'],
         'ruc'            => ['RUC de la empresa que emite', '1790012345001'],
         'empresa'        => ['Nombre de la empresa que emite', 'Mi Empresa S.A.'],
         'cliente'        => ['Nombre del cliente o proveedor que recibe', 'Juan Pérez'],
