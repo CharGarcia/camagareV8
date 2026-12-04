@@ -460,6 +460,16 @@ class DescargaMasivaService
 
     // ── PDF por tipo (misma composición de datos que cada Controller original) ─
 
+    /**
+     * PDF (RIDE) de UN documento, para otros módulos que necesitan el mismo PDF sin
+     * repetir cómo se arma (p. ej. el portal público «Mis comprobantes»). Quien llama
+     * ya validó que el documento le corresponde; aquí solo se exige que sea de la empresa.
+     */
+    public function pdfDocumento(string $tipo, int $idEmpresa, int $id): ?string
+    {
+        return $this->generarPdfBytes($tipo, $idEmpresa, $id);
+    }
+
     private function generarPdfBytes(string $tipo, int $idEmpresa, int $id): ?string
     {
         switch ($tipo) {

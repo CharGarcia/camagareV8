@@ -17,6 +17,7 @@
  *   empresa_ruc        string
  *   logo_cid           string  CID de la imagen embebida (vacío = sin logo)
  *   anulado            bool    Variante de aviso de anulación
+ *   url_portal         string  Enlace al portal público «Mis comprobantes» (vacío = sin botón)
  */
 $nombreDestino    = (string) ($data['nombre_destino'] ?? '');
 $nombreDocumento  = (string) ($data['nombre_documento'] ?? 'Comprobante electrónico');
@@ -29,6 +30,7 @@ $empresaNombre    = (string) ($data['empresa_nombre'] ?? '');
 $empresaRuc       = (string) ($data['empresa_ruc'] ?? '');
 $logoCid          = (string) ($data['logo_cid'] ?? '');
 $anulado          = !empty($data['anulado']);
+$urlPortal        = (string) ($data['url_portal'] ?? '');
 
 $AZUL   = '#21496b'; // cabecera
 $TEXTO  = '#333333';
@@ -129,6 +131,23 @@ $esc = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
                     </td>
                 </tr>
             </table>
+
+            <?php if ($urlPortal !== '' && !$anulado): ?>
+                <!-- Portal público «Mis comprobantes»: todos los comprobantes del cliente/proveedor -->
+                <table cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;margin:0 0 20px;">
+                    <tr>
+                        <td align="center">
+                            <a href="<?= $esc($urlPortal) ?>" target="_blank"
+                               style="display:inline-block;background:<?= $AZUL ?>;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 22px;border-radius:6px;">
+                                Ver y descargar todos mis comprobantes
+                            </a>
+                            <p style="margin:8px 0 0;font-size:11px;color:<?= $SUAVE ?>;line-height:1.5;">
+                                Consulte sus facturas, notas de crédito, retenciones y otros comprobantes en PDF y XML con su cédula o RUC.
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+            <?php endif; ?>
 
             <p style="margin:0 0 22px;font-size:12px;color:<?= $SUAVE ?>;line-height:1.6;">
                 Si tiene alguna duda, responda a este correo o comuníquese con nosotros.

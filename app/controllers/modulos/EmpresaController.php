@@ -113,6 +113,11 @@ class EmpresaController extends BaseModuloController
             'suscripcion_vigencia' => $data['suscripcion_vigencia'] ?? null,
             'suscripcion_regalia' => $data['suscripcion_regalia'] ?? null,
             'correo' => $data['correo'],
+            'portal_comprobantes' => [
+                'disponible' => ($portalSvc = new \App\Services\PortalComprobantesService())->disponible(),
+                'publicar'   => $portalSvc->publicaEmpresa($idEmpresa),
+                'url'        => \App\Services\PortalComprobantesService::urlPortal(),
+            ],
             'firmas' => $data['firmas'],
             'puntos' => $data['puntos'],
             'establecimientos' => $data['establecimientos'],
@@ -171,6 +176,11 @@ class EmpresaController extends BaseModuloController
                 case 'correo':
                     $this->requireActualizar();
                     $res = $this->service->saveCorreo($idEmpresa, $_POST);
+                    if ($res && isset($_POST['publicar_portal_comprobantes'])) {
+                        (new \App\Services\PortalComprobantesService())->guardarPublicacionEmpresa(
+                            $idEmpresa, $_POST['publicar_portal_comprobantes'] === '1', (int) $_SESSION['id_usuario']
+                        );
+                    }
                     echo json_encode(['ok' => $res]);
                     break;
                 case 'firma':

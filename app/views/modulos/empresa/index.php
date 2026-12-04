@@ -960,6 +960,21 @@ $warnIcon = '<i class="bi bi-exclamation-circle-fill text-warning ms-1" title="C
                                 </div>
                             </div>
 
+                            <?php if (!empty($portal_comprobantes['disponible'])): ?>
+                            <div class="col-md-12 mt-2">
+                                <input type="hidden" name="publicar_portal_comprobantes" value="0">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch" name="publicar_portal_comprobantes" id="publicar_portal_comprobantes" value="1" <?= !empty($portal_comprobantes['publicar']) ? 'checked' : '' ?>>
+                                    <label class="form-check-label small" for="publicar_portal_comprobantes">
+                                        <strong>Publicar mis comprobantes en el portal «Mis comprobantes»</strong> — el correo de cada comprobante autorizado lleva el botón <em>Ver y descargar todos mis comprobantes</em>. Sus clientes y proveedores entran con su cédula o RUC, verifican un código enviado al correo registrado en su ficha y descargan el PDF y el XML de lo que usted les emitió.
+                                        <?php if (!empty($portal_comprobantes['url'])): ?>
+                                            <a href="<?= htmlspecialchars($portal_comprobantes['url']) ?>" target="_blank" rel="noopener">Abrir el portal</a>
+                                        <?php endif; ?>
+                                    </label>
+                                </div>
+                            </div>
+                            <?php endif; ?>
+
                             <div class="col-md-12 mt-2">
                                 <label class="form-label small fw-bold">Cuerpo del correo (Diseño HTML)</label>
                                 <!-- Contenedor para Quill -->

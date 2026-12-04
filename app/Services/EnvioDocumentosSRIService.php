@@ -171,6 +171,7 @@ class EnvioDocumentosSRIService
                 'empresa_ruc'          => $datosEmpresa['ruc'],
                 'logo_cid'             => $logoCid,
                 'anulado'              => false,
+                'url_portal'           => $this->urlPortalComprobantes($idEmpresa),
             ]);
         }
 
@@ -753,6 +754,28 @@ class EnvioDocumentosSRIService
     }
 
     /**
+     * Envía un aviso HTML (sin adjuntos) con el correo GENERAL del sistema
+     * ('envio_documentos_sri'), sin pasar por la configuración de ninguna empresa.
+     * Para avisos que no pertenecen a una empresa concreta (p. ej. el código de
+     * verificación del portal «Mis comprobantes», que es de todas).
+     */
+    public function enviarCorreoSistema(string $emailDestino, string $nombreDestino, string $asunto, string $cuerpoHtml, string $remitente = ''): bool
+    {
+        if (!filter_var($emailDestino, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+        $smtpData = EmailConfigService::getPhpMailerConfig('envio_documentos_sri');
+        if (!$smtpData) {
+            error_log("[Correo sistema] Falta config 'envio_documentos_sri'.");
+            return false;
+        }
+        if ($remitente !== '') {
+            $smtpData['fromName'] = $remitente;
+        }
+        return $this->enviarPhpMailer($smtpData, [$emailDestino], $nombreDestino, $asunto, $cuerpoHtml, 'aviso', '', '');
+    }
+
+    /**
      * Envía un correo con SOLO un PDF adjunto (sin XML), usando la misma resolución de
      * credenciales SMTP que el envío de comprobantes. Útil para documentos no electrónicos
      * (p. ej. Consignaciones en Ventas).
@@ -916,6 +939,25 @@ class EnvioDocumentosSRIService
         }
 
         return '';
+    }
+
+    /**
+     * Enlace al portal público «Mis comprobantes» para el botón del correo, o '' si la
+     * empresa no publica en el portal, el portal aún no está instalado (falta el SQL)
+     * o no hay una URL absoluta (p. ej. un envío desde CLI sin APP_URL configurado).
+     */
+    private function urlPortalComprobantes(int $idEmpresa): string
+    {
+        try {
+            $portal = new PortalComprobantesService();
+            if (!$portal->disponible() || !$portal->publicaEmpresa($idEmpresa)) {
+                return '';
+            }
+            $url = PortalComprobantesService::urlPortal();
+            return preg_match('#^https?://#i', $url) ? $url : '';
+        } catch (\Throwable) {
+            return '';
+        }
     }
 
     /**
