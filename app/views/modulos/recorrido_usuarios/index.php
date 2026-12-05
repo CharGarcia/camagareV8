@@ -24,8 +24,16 @@ $unSoloUsuario = count($usuarios) <= 1;
     #form-filtros-recorrido .form-control,
     #form-filtros-recorrido .input-group-text,
     #form-filtros-recorrido .btn { height:28px; font-size:.75rem; }
-    #rec-mapa { height:420px; z-index:0; }
+    #rec-mapa { height:320px; z-index:0; }
     .recorrido-scroll { overflow-x:auto; }
+    /* Escritorio: mapa (50%) y tabla (50%) lado a lado, llenando el alto de la ventana.
+       El alto real lo calcula el JS (--rec-alto); el calc es solo el respaldo. */
+    @media (min-width: 992px) {
+        .rec-panel { height:var(--rec-alto, calc(100vh - 250px)); min-height:420px; }
+        .rec-panel #rec-mapa { flex:1 1 auto; height:auto; min-height:0; }
+        .rec-panel .recorrido-scroll { flex:1 1 auto; min-height:0; overflow:auto; }
+        .rec-panel .recorrido-scroll thead th { position:sticky; top:0; z-index:2; }
+    }
     .recorrido-scroll thead th { background:#f8f9fa; box-shadow:0 1px 0 #dee2e6; white-space:nowrap; }
     .recorrido-scroll td { vertical-align:middle; }
     .recorrido-scroll tbody tr { cursor:pointer; }
@@ -42,7 +50,6 @@ $unSoloUsuario = count($usuarios) <= 1;
     /* La tabla se extiende libremente hacia abajo; hace scroll la página, no un contenedor interno */
     @media (max-width: 767.98px) {
         #modulo-recorrido-usuarios .recorrido-scroll { max-height:none !important; height:auto !important; overflow-y:visible !important; }
-        #rec-mapa { height:320px; }
     }
 </style>
 
@@ -136,8 +143,10 @@ $unSoloUsuario = count($usuarios) <= 1;
         </div>
     </div>
 
-    <!-- ── Mapa ── -->
-    <div class="card border-0 shadow-sm rounded-3 mb-3">
+    <!-- ── Mapa (izquierda) y tabla (derecha), 50% cada uno; en el celular, uno debajo del otro ── -->
+    <div class="row g-3" id="rec-split">
+    <div class="col-12 col-lg-6">
+    <div class="card border-0 shadow-sm rounded-3 rec-panel d-flex flex-column">
         <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
             <span class="small fw-bold"><i class="bi bi-map me-1 text-primary"></i>Mapa</span>
             <span class="rec-leyenda text-muted d-flex flex-wrap gap-3">
@@ -151,9 +160,11 @@ $unSoloUsuario = count($usuarios) <= 1;
         </div>
         <div id="rec-mapa" class="rounded-bottom-3"></div>
     </div>
+    </div>
 
     <!-- ── Tabla de paradas ── -->
-    <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
+    <div class="col-12 col-lg-6">
+    <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3 rec-panel d-flex flex-column">
         <div class="card-header bg-white py-2 px-3 border-bottom">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-2">
@@ -175,7 +186,7 @@ $unSoloUsuario = count($usuarios) <= 1;
                 </div>
             </div>
         </div>
-        <div class="card-body p-0">
+        <div class="card-body p-0 d-flex flex-column flex-grow-1" style="min-height:0;">
             <div class="recorrido-scroll w-100">
                 <table class="table table-hover table-sm mb-0 align-middle small" id="tabla-recorrido">
                     <thead class="table-light" id="rec-thead"></thead>
@@ -185,6 +196,8 @@ $unSoloUsuario = count($usuarios) <= 1;
                 </table>
             </div>
         </div>
+    </div>
+    </div>
     </div>
 </div>
 

@@ -6,7 +6,7 @@ ruta_modulo: modulos/recorrido-usuarios
 tipo: modulo
 visibilidad: todos
 etiquetas: recorrido, ruta del vendedor, ruta, seguimiento, rastreo, ubicacion, ubicación, gps, mapa, donde estuvo, donde estaba el vendedor, visitas, control de vendedores, control de campo, geolocalizacion, app movil, celular, lejos del cliente, ubicacion falsa, gps falso
-version: 1.2
+version: 1.3
 orden: 0
 estado: activo
 ---
@@ -64,10 +64,11 @@ acciones solo si la empresa lo activa.
 2. Elija el **usuario**, el día (**Desde** y **Hasta**, máximo 7 días) y, si
    quiere, el **Tipo** de acción.
 3. Toque **Mostrar**.
-4. En el **mapa**, cada parada tiene un número en orden de hora y una línea las
+4. La pantalla ocupa todo el ancho: en la computadora el **mapa** va a la izquierda y la **lista** a la derecha, mitad y mitad, llenando el alto de la ventana (la lista tiene su propio desplazamiento). En el celular la lista va debajo del mapa.
+   En el **mapa**, cada parada tiene un número en orden de hora y una línea las
    une. Toque un número para ver la hora, el documento, el cliente, la precisión
    y el enlace a Google Maps.
-5. En la **lista**, toque una fila para centrar el mapa en esa parada (y al tocar un número del mapa se resalta su fila).
+5. En la **lista**, toque una fila para centrar el mapa en esa parada; al tocar un número del mapa, la lista baja hasta su fila y la resalta.
 6. Escriba en **Filtrar tabla...** para buscar dentro de la lista (documento, cliente, acción o alerta), sin volver a consultar.
 7. Use los botones **PDF** y **Excel** de la lista para descargarla.
 8. **Limpiar** vuelve los filtros a hoy y a todas las acciones.
@@ -156,6 +157,7 @@ Indicadores de la tarjeta:
 
 ## Historial de cambios
 
+- **1.3** (05-12-2026) — Pantalla completa: mapa y lista lado a lado (50% cada uno) llenando el alto de la ventana; al tocar una parada en el mapa, la lista baja hasta su fila.
 - **1.2** (05-12-2026) — Diseño de los demás reportes: tarjeta de filtros fija con botón **Limpiar**, botón **Personalizar** (columnas de pantalla, Excel y PDF y orientación del PDF), **Filtrar tabla** y botones PDF/Excel junto a la lista; al tocar una parada en el mapa se resalta su fila.
 - **1.1** — La pestaña de configuración solo aparece si algún usuario de la empresa tiene habilitada la app móvil.
 - **1.0** — Versión inicial: mapa y lista de paradas, alertas (sin ubicación,

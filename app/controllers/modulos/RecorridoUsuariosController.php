@@ -57,6 +57,8 @@ class RecorridoUsuariosController extends BaseModuloController
             'motivos'     => ActividadUbicacionService::MOTIVOS,
             // Columnas de la tabla (todas, con `visible` según la personalización de la empresa).
             'columnas'    => ReportePersonalizacionService::crear()->pantallaJs($idEmpresa, $this->getRutaModulo(), self::VISTA),
+            // Borde a borde, como los demás reportes (mapa y tabla lado a lado).
+            'fullWidth'   => true,
         ]);
     }
 

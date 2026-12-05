@@ -181,13 +181,35 @@
     function marcarFila(i, centrar) {
         document.querySelectorAll('#rec-filas tr.rec-activa').forEach((x) => x.classList.remove('rec-activa'));
         const tr = document.querySelector(`#rec-filas tr[data-i="${i}"]`);
-        if (tr) tr.classList.add('rec-activa');
+        if (tr) {
+            tr.classList.add('rec-activa');
+            // Desde el mapa: lleva la tabla (que tiene su propio scroll en escritorio) hasta la fila.
+            if (!centrar && ladoALado()) tr.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
         const m = marcadores[i];
         if (centrar && m && mapa) {
-            $('rec-mapa').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            // En el celular el mapa queda arriba de la tabla: hay que subir a verlo.
+            if (!ladoALado()) $('rec-mapa').scrollIntoView({ behavior: 'smooth', block: 'center' });
             mapa.setView(m.getLatLng(), Math.max(mapa.getZoom(), 16));
             m.openPopup();
         }
+    }
+
+    /** Escritorio (≥ 992 px): mapa y tabla van lado a lado. */
+    function ladoALado() {
+        return window.matchMedia('(min-width: 992px)').matches;
+    }
+
+    /**
+     * Alto de los dos paneles para que lleguen justo al borde inferior de la ventana
+     * (desde donde empiezan, con la página arriba del todo). Lo usa el CSS como --rec-alto.
+     */
+    function ajustarAlto() {
+        const split = $('rec-split');
+        if (!split) return;
+        const top = split.getBoundingClientRect().top + window.scrollY;
+        split.style.setProperty('--rec-alto', `${Math.max(420, window.innerHeight - top - 16)}px`);
+        if (mapa) mapa.invalidateSize();
     }
 
     function mensajeTabla(html) {
@@ -245,7 +267,12 @@
     });
 
     document.addEventListener('DOMContentLoaded', () => {
+        ajustarAlto();
         iniciarMapa();
+        let t = null;
+        window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(ajustarAlto, 120); });
+        // El menú lateral o el aviso de «no activa» pueden cambiar el alto al terminar de cargar.
+        window.addEventListener('load', ajustarAlto);
         // El «hasta» sigue al «desde» si quedaría antes.
         $('rec-desde').addEventListener('change', () => {
             if ($('rec-hasta').value < $('rec-desde').value) $('rec-hasta').value = $('rec-desde').value;
