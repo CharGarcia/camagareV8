@@ -6,7 +6,7 @@ ruta_modulo: modulos/empresa
 tipo: guia
 visibilidad: todos
 etiquetas: mis comprobantes, boton ver mis comprobantes, enlace del correo, copiar codigo, pegar codigo, portal de comprobantes, portal del cliente, consultar facturas, descargar factura, descargar xml, descargar pdf, ride, comprobantes electronicos, consulta de comprobantes, el cliente descarga su factura, el proveedor descarga su retencion, retenciones, notas de credito, notas de debito, guias de remision, liquidaciones de compra, cedula, ruc, codigo de verificacion, codigo al correo, perdi mi factura, reenviar factura, enlace para clientes, link de facturas, ver y descargar todos mis comprobantes, publicar comprobantes, portal publico
-version: 1.2
+version: 1.3
 orden: 0
 estado: activo
 ---
@@ -49,7 +49,9 @@ Si la misma persona es cliente y proveedor, ve las dos listas juntas.
    texto oculto (por ejemplo `in***@gm***.com`). Elige el suyo y pulsa
    **Enviar código**.
 3. Le llega un correo con el botón **Ver mis comprobantes** y un **código de 6
-   dígitos** (el código va también al inicio del asunto). Tiene dos caminos:
+   dígitos** (el asunto dice «Su código de verificación es …»; en Gmail suele
+   aparecer además el botón **Copiar código** que pone el propio Gmail). Tiene
+   dos caminos:
    - **Tocar el botón** del correo: se abre el portal con el código ya puesto y
      solo toca **Ver mis comprobantes**. Funciona aunque abra el correo en otro
      celular o computadora.
@@ -122,6 +124,8 @@ llevan el botón.
 
 ## Historial de cambios
 
+- **1.3** — Asunto «Su código de verificación es …» para que Gmail muestre su
+  botón **Copiar código**.
 - **1.2** — El correo del código trae el botón **Ver mis comprobantes**, que
   entra sin copiar ni escribir el código.
 - **1.1** — Código más fácil de usar: va al inicio del asunto del correo, se

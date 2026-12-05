@@ -17,7 +17,7 @@ $enlace  = htmlspecialchars((string) ($data['enlace'] ?? ''), ENT_QUOTES, 'UTF-8
     <tr><td align="center">
       <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:8px;overflow:hidden;">
         <tr><td style="background:#21496b;padding:20px 28px;color:#ffffff;">
-          <h2 style="margin:0;font-size:19px;">Código de verificación</h2>
+          <h2 style="margin:0;font-size:19px;">Su código de verificación es <?= $codigo ?></h2>
         </td></tr>
         <tr><td style="padding:26px 28px;">
           <p style="margin:0 0 14px;font-size:14px;">Hola<?= $nombre !== '' ? ' <b>' . $nombre . '</b>' : '' ?>,</p>
@@ -32,7 +32,7 @@ $enlace  = htmlspecialchars((string) ($data['enlace'] ?? ''), ENT_QUOTES, 'UTF-8
             </td></tr>
           </table>
           <p style="margin:0 0 10px;text-align:center;font-size:13px;line-height:1.5;color:#555;">
-            O escriba este código en la página del portal:
+            O escriba en la página del portal su código de verificación:
           </p>
 <?php else: ?>
           <p style="margin:0 0 18px;font-size:14px;line-height:1.6;">

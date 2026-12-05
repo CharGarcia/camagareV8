@@ -565,7 +565,7 @@ class PortalComprobantesService
             require MVC_APP . '/views/emails/portal_comprobantes_codigo.php';
             $cuerpo = (string) ob_get_clean();
             return (new EnvioDocumentosSRIService())->enviarCorreoSistema(
-                $correo, $nombre, $codigo . ' es su código para ver sus comprobantes', $cuerpo, 'Comprobantes electrónicos'
+                $correo, $nombre, 'Su código de verificación es ' . $codigo, $cuerpo, 'Comprobantes electrónicos'
             );
         } catch (\Throwable $e) {
             if (ob_get_level() > 0) {
