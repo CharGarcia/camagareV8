@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 namespace App\controllers\modulos;
 
+use App\Helpers\ColumnasReporte;
 use App\Services\ErrorLogService;
+use App\Services\modulos\ReportePersonalizacionService;
 use App\Services\modulos\ActividadUbicacionService;
 
 /**
@@ -13,12 +15,18 @@ use App\Services\modulos\ActividadUbicacionService;
  * Registros propios (CLAUDE.md §6): con acceso total se elige cualquier usuario
  * de la empresa; sin acceso total solo se ve el recorrido propio.
  *
+ * Columnas de pantalla, Excel y PDF: catálogo ColumnasReporte (botón «Personalizar»,
+ * vista PARADAS), resueltas por empresa con ReportePersonalizacionService.
+ *
  * Diseño: docs/diseno/recorrido-usuarios-app-movil.md
  * Manual: docs/manual/modulos/recorrido-usuarios.md
  */
 class RecorridoUsuariosController extends BaseModuloController
 {
     private ActividadUbicacionService $service;
+
+    /** Única vista del reporte en ColumnasReporte::CATALOGO. */
+    private const VISTA = 'PARADAS';
 
     protected function getRutaModulo(): string
     {
@@ -47,6 +55,8 @@ class RecorridoUsuariosController extends BaseModuloController
             'acciones'    => ActividadUbicacionService::ACCIONES,
             'alertas'     => ActividadUbicacionService::ALERTAS,
             'motivos'     => ActividadUbicacionService::MOTIVOS,
+            // Columnas de la tabla (todas, con `visible` según la personalización de la empresa).
+            'columnas'    => ReportePersonalizacionService::crear()->pantallaJs($idEmpresa, $this->getRutaModulo(), self::VISTA),
         ]);
     }
 
@@ -69,7 +79,16 @@ class RecorridoUsuariosController extends BaseModuloController
     {
         $this->requireLeer();
         try {
-            [$titulo, $encabezados, $filas] = $this->datosExportacion();
+            [$titulo, $filasDatos] = $this->datosExportacion();
+            $cols = $this->columnas()['excel'];
+            $encabezados = [];
+            foreach ($cols as $c) {
+                array_push($encabezados, ...$c['excel']);
+            }
+            $filas = array_map(static fn (array $r): array => array_map(
+                static fn (string $clave): string => (string) ($r[$clave] ?? ''),
+                array_keys($cols)
+            ), $filasDatos);
             (new \App\Services\ReportService())->exportToExcel(
                 'RecorridoUsuario_' . date('Ymd_His'),
                 $encabezados,
@@ -90,18 +109,22 @@ class RecorridoUsuariosController extends BaseModuloController
     {
         $this->requireLeer();
         try {
-            [$titulo, $encabezados, $filas, $resumen, $filtros] = $this->datosExportacion();
-            $idEmpresa = (int) $_SESSION['id_empresa'];
-            $empresa   = (new \App\models\Empresa())->getPorId($idEmpresa) ?? [];
-            $pt        = 7.5;
-            $anchos    = [11, 8, 21, 22, 13, 6, 7, 12]; // suman 100
+            [$titulo, $filas, $resumen, $filtros] = $this->datosExportacion();
+            $idEmpresa  = (int) $_SESSION['id_empresa'];
+            $empresa    = (new \App\models\Empresa())->getPorId($idEmpresa) ?? [];
+            $res        = $this->columnas();
+            $columnas   = $res['pdf'];
+            $horizontal = (bool) $res['horizontal'];
+            $pt         = ColumnasReporte::fuentePdf(count($columnas), $horizontal, 7.5);
+            // El width (%) se reparte entre las columnas visibles y va en cada th/td.
+            $anchos = ColumnasReporte::anchosPdf(array_map(static fn (array $c): float => (float) $c['ancho'], $columnas));
             $cols = [];
-            foreach ($encabezados as $i => $lbl) {
-                $w = $anchos[$i];
+            foreach ($columnas as $clave => $c) {
+                $w = $anchos[$clave];
                 $cols[] = [
-                    'lbl' => $lbl, 'w' => $w, 'cls' => in_array($i, [5, 6], true) ? 'text-end' : '',
+                    'lbl' => $c['corto'], 'w' => $w, 'cls' => ColumnasReporte::claseAlinear($c['alinear']),
                     'val' => static fn (array $r): string => \App\Helpers\ReportePdf::texto(
-                        (string) ($r[$i] ?? ''), \App\Helpers\ReportePdf::anchoPt($w, true), $pt
+                        (string) ($r[$clave] ?? ''), \App\Helpers\ReportePdf::anchoPt($w, $horizontal), $pt
                     ),
                 ];
             }
@@ -114,7 +137,7 @@ class RecorridoUsuariosController extends BaseModuloController
                     ['Distancia aprox.', number_format((float) $resumen['distancia_km'], 1) . ' km'],
                 ]);
 
-            $html2pdf = new \Spipu\Html2Pdf\Html2Pdf('L', 'A4', 'es');
+            $html2pdf = new \Spipu\Html2Pdf\Html2Pdf($horizontal ? 'L' : 'P', 'A4', 'es');
             \App\Helpers\ReportePdf::escribir($html2pdf, $pt, $cabecera, $cols, $filas,
                 'PARADAS (' . count($filas) . ')', 'Sin paradas en el periodo.');
             $html2pdf->output('RecorridoUsuario_' . date('Ymd_His') . '.pdf', 'D');
@@ -167,10 +190,17 @@ class RecorridoUsuariosController extends BaseModuloController
         return [$idUsuario, $desde, $hasta, $tipo];
     }
 
+    /** Columnas de la vista ya resueltas para la empresa (pantalla / excel / pdf + orientación). */
+    private function columnas(): array
+    {
+        return ReportePersonalizacionService::crear()->resolver((int) $_SESSION['id_empresa'], $this->getRutaModulo(), self::VISTA);
+    }
+
     /**
-     * Filas de la lista para PDF y Excel (mismas columnas en los dos).
+     * Filas de la lista para PDF y Excel, con una celda por clave del catálogo
+     * (ColumnasReporte, vista PARADAS); cada medio toma las columnas que le tocan.
      *
-     * @return array{0:string, 1:array, 2:array, 3:array, 4:array}
+     * @return array{0:string, 1:array, 2:array, 3:array}
      */
     private function datosExportacion(): array
     {
@@ -187,7 +217,6 @@ class RecorridoUsuariosController extends BaseModuloController
         $fmt = static fn (string $f): string => date('d-m-Y', strtotime($f));
         $periodo = $desde === $hasta ? $fmt($desde) : $fmt($desde) . ' al ' . $fmt($hasta);
 
-        $encabezados = ['Fecha y hora', 'Acción', 'Documento', 'Cliente / proveedor', 'Coordenadas', 'Precisión (m)', 'Dist. cliente (m)', 'Alertas'];
         $filas = [];
         foreach ($rec['paradas'] as $p) {
             $alertas = array_map(static fn ($a) => ActividadUbicacionService::ALERTAS[$a] ?? $a, $p['alertas']);
@@ -195,14 +224,15 @@ class RecorridoUsuariosController extends BaseModuloController
                 $alertas[] = ActividadUbicacionService::MOTIVOS[$p['motivo']] ?? $p['motivo'];
             }
             $filas[] = [
-                date('d-m-Y H:i:s', strtotime((string) $p['hora'])),
-                ActividadUbicacionService::ACCIONES[$p['accion']] ?? $p['accion'],
-                $p['referencia'],
-                (string) ($p['tercero'] ?? ''),
-                $p['latitud'] !== null ? number_format($p['latitud'], 6, '.', '') . ', ' . number_format($p['longitud'], 6, '.', '') : '',
-                $p['precision_m'] !== null ? (string) round($p['precision_m']) : '',
-                $p['distancia_m'] !== null ? (string) $p['distancia_m'] : '',
-                implode(' · ', array_unique($alertas)),
+                'num'         => (string) (count($filas) + 1),
+                'fecha'       => date('d-m-Y H:i:s', strtotime((string) $p['hora'])),
+                'accion'      => ActividadUbicacionService::ACCIONES[$p['accion']] ?? $p['accion'],
+                'documento'   => (string) $p['referencia'],
+                'tercero'     => (string) ($p['tercero'] ?? ''),
+                'coordenadas' => $p['latitud'] !== null ? number_format($p['latitud'], 6, '.', '') . ', ' . number_format($p['longitud'], 6, '.', '') : '',
+                'precision'   => $p['precision_m'] !== null ? (string) round($p['precision_m']) : '',
+                'distancia'   => $p['distancia_m'] !== null ? (string) $p['distancia_m'] : '',
+                'alertas'     => implode(' · ', array_unique($alertas)),
             ];
         }
 
@@ -212,6 +242,6 @@ class RecorridoUsuariosController extends BaseModuloController
             'Periodo' => $periodo,
             'Tipo'    => ActividadUbicacionService::TIPOS_FILTRO[$tipo] ?? ActividadUbicacionService::TIPOS_FILTRO[''],
         ];
-        return [$titulo, $encabezados, $filas, $rec['resumen'], $filtros];
+        return [$titulo, $filas, $rec['resumen'], $filtros];
     }
 }

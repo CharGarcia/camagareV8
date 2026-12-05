@@ -1,9 +1,15 @@
 <?php
 /**
  * Recorrido de usuarios de la app móvil: mapa + lista de paradas en orden de hora.
- * Variables: $rutaModulo, $usuarios, $idUsuario, $tipos, $activa, $acciones, $alertas, $motivos.
- * Diseño: docs/diseno/recorrido-usuarios-app-movil.md
+ * Variables: $rutaModulo, $usuarios, $idUsuario, $tipos, $activa, $acciones, $alertas,
+ * $motivos, $columnas (ReportePersonalizacionService::pantallaJs, vista PARADAS).
+ * Diseño de reporte estándar (CLAUDE.md §9): tarjeta de control fija (título + Personalizar,
+ * filtros, indicadores) y debajo el mapa y la tabla, que crecen con la página.
+ * Diseño funcional: docs/diseno/recorrido-usuarios-app-movil.md
  */
+use App\Helpers\ColumnasReporte;
+use App\Helpers\PreferenciasHelper;
+
 $base = rtrim(BASE_URL, '/');
 $h    = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 $hoy  = date('Y-m-d');
@@ -13,23 +19,27 @@ $unSoloUsuario = count($usuarios) <= 1;
 <link rel="stylesheet" href="<?= $base ?>/vendor/leaflet/leaflet.css">
 
 <style>
+    /* Altura idéntica y explícita para todos los controles de filtros. */
     #form-filtros-recorrido .form-select,
     #form-filtros-recorrido .form-control,
     #form-filtros-recorrido .input-group-text,
     #form-filtros-recorrido .btn { height:28px; font-size:.75rem; }
-    #rec-mapa { height:calc(100dvh - 330px); min-height:380px; border-radius:0 0 .5rem .5rem; z-index:0; }
+    #rec-mapa { height:420px; z-index:0; }
     .recorrido-scroll { overflow-x:auto; }
-    .recorrido-scroll thead th { background:#f8f9fa; box-shadow:0 1px 0 #dee2e6; white-space:nowrap; font-size:.72rem; }
-    .recorrido-scroll td { font-size:.75rem; vertical-align:middle; }
-    .recorrido-scroll tr.rec-activa > td { background:#e7f1ff; }
+    .recorrido-scroll thead th { background:#f8f9fa; box-shadow:0 1px 0 #dee2e6; white-space:nowrap; }
+    .recorrido-scroll td { vertical-align:middle; }
     .recorrido-scroll tbody tr { cursor:pointer; }
+    .recorrido-scroll tr.rec-activa > td { background:#e7f1ff; }
     .rec-num { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px;
                border-radius:50%; color:#fff; font-size:.68rem; font-weight:700; }
     .rec-marcador { background:transparent; border:0; }
     .rec-marcador span { display:flex; align-items:center; justify-content:center; width:26px; height:26px;
                          border-radius:50%; color:#fff; font-size:.72rem; font-weight:700;
                          border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.4); }
-    .rec-alerta { font-size:.65rem; }
+    .rec-alerta { font-size:.68rem; font-weight:600; }
+    .rec-leyenda { font-size:.72rem; }
+    .rec-leyenda i { font-size:.6rem; }
+    /* La tabla se extiende libremente hacia abajo; hace scroll la página, no un contenedor interno */
     @media (max-width: 767.98px) {
         #modulo-recorrido-usuarios .recorrido-scroll { max-height:none !important; height:auto !important; overflow-y:visible !important; }
         #rec-mapa { height:320px; }
@@ -38,9 +48,12 @@ $unSoloUsuario = count($usuarios) <= 1;
 
 <div class="container-fluid pt-0 pb-3 px-0 px-md-3" id="modulo-recorrido-usuarios">
 
+    <!-- ── Tarjeta de control fija (título + filtros + KPIs) ── -->
     <div class="card cmg-control-card border-0 shadow-sm rounded-3 mb-3">
-        <div class="card-header bg-white border-bottom py-2 px-3">
+        <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center gap-2">
             <h5 class="mb-0 fw-bold"><i class="bi bi-geo-alt me-2 text-primary"></i>Recorrido de usuarios</h5>
+            <?php // Botón «Personalizar» (columnas y orientación del PDF, por empresa): solo niveles 2 y 3. ?>
+            <?= ColumnasReporte::boton($rutaModulo) ?>
         </div>
         <div class="card-body p-3">
             <?php if (!$activa): ?>
@@ -60,29 +73,31 @@ $unSoloUsuario = count($usuarios) <= 1;
                     </select>
                 </div>
                 <div>
-                    <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Desde</label>
+                    <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Fecha Desde</label>
                     <input type="date" id="rec-desde" class="form-control form-control-sm shadow-none border" style="width:125px;" value="<?= $hoy ?>">
                 </div>
                 <div>
-                    <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Hasta</label>
+                    <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Fecha Hasta</label>
                     <input type="date" id="rec-hasta" class="form-control form-control-sm shadow-none border" style="width:125px;" value="<?= $hoy ?>">
                 </div>
                 <div>
-                    <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Tipo</label>
-                    <select id="rec-tipo" class="form-select form-select-sm shadow-none border" style="width:170px;">
+                    <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Tipo <?= PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rec-tipo', 'tipo') ?></label>
+                    <select id="rec-tipo" class="form-select form-select-sm shadow-none border" style="width:180px;">
                         <?php foreach ($tipos as $v => $txt): ?>
                             <option value="<?= $h($v) ?>"><?= $h($txt) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="d-flex flex-wrap align-items-start gap-2">
-                    <div>
-                        <label class="form-label small mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <div class="d-flex gap-1">
-                            <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-search me-1"></i>Mostrar</button>
-                            <button type="button" class="btn btn-sm btn-outline-danger" title="Exportar PDF" onclick="REC_exportar('exportarPdf')"><i class="bi bi-file-earmark-pdf"></i></button>
-                            <button type="button" class="btn btn-sm btn-outline-success" title="Exportar Excel" onclick="REC_exportar('exportarExcel')"><i class="bi bi-file-earmark-excel"></i></button>
-                        </div>
+                <!-- Botones -->
+                <div>
+                    <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
+                    <div class="d-flex gap-1">
+                        <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="REC_limpiarFiltros()" title="Limpiar filtros">
+                            <i class="bi bi-eraser me-1"></i>Limpiar
+                        </button>
+                        <button type="submit" class="btn btn-primary btn-sm px-2 shadow-sm" title="Mostrar">
+                            <i class="bi bi-search me-1"></i>Mostrar
+                        </button>
                     </div>
                 </div>
             </form>
@@ -121,45 +136,68 @@ $unSoloUsuario = count($usuarios) <= 1;
         </div>
     </div>
 
-    <div class="row g-3">
-        <div class="col-lg-7">
-            <div class="card border-0 shadow-sm rounded-3">
-                <div class="card-header bg-white py-2 px-3 small fw-bold"><i class="bi bi-map me-1"></i>Mapa</div>
-                <div id="rec-mapa"></div>
-            </div>
+    <!-- ── Mapa ── -->
+    <div class="card border-0 shadow-sm rounded-3 mb-3">
+        <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="small fw-bold"><i class="bi bi-map me-1 text-primary"></i>Mapa</span>
+            <span class="rec-leyenda text-muted d-flex flex-wrap gap-3">
+                <span><i class="bi bi-circle-fill" style="color:#0d6efd"></i> Registro</span>
+                <span><i class="bi bi-circle-fill" style="color:#198754"></i> Cobro</span>
+                <span><i class="bi bi-circle-fill" style="color:#6f42c1"></i> Compra / pago</span>
+                <span><i class="bi bi-circle-fill" style="color:#fd7e14"></i> Entrega</span>
+                <span><i class="bi bi-circle-fill" style="color:#20c997"></i> Asistencia</span>
+                <span><i class="bi bi-circle-fill" style="color:#dc3545"></i> Con alerta</span>
+            </span>
         </div>
-        <div class="col-lg-5">
-            <div class="card border-0 shadow-sm rounded-3">
-                <div class="card-header bg-white py-2 px-3 small fw-bold"><i class="bi bi-list-ol me-1"></i>Paradas en orden de hora</div>
-                <div class="card-body p-0">
-                    <div class="recorrido-scroll">
-                        <table class="table table-sm table-hover mb-0">
-                            <thead>
-                                <tr>
-                                    <th>#</th>
-                                    <th>Hora</th>
-                                    <th>Acción</th>
-                                    <th>Cliente / proveedor</th>
-                                    <th class="text-end">±m</th>
-                                </tr>
-                            </thead>
-                            <tbody id="rec-filas">
-                                <tr><td colspan="5" class="text-center text-muted py-4">Elige el usuario y el día y toca «Mostrar».</td></tr>
-                            </tbody>
-                        </table>
+        <div id="rec-mapa" class="rounded-bottom-3"></div>
+    </div>
+
+    <!-- ── Tabla de paradas ── -->
+    <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
+        <div class="card-header bg-white py-2 px-3 border-bottom">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <h5 class="mb-0 small fw-bold"><i class="bi bi-list-ol me-1 text-primary"></i>Paradas en orden de hora</h5>
+                    <!-- En el celular estos botones quedan solo con el ícono (el texto se ve desde md) -->
+                    <div class="btn-group btn-group-sm ms-1">
+                        <button type="button" class="btn btn-outline-danger" onclick="REC_exportar('pdf')" title="Exportar a PDF">
+                            <i class="bi bi-file-earmark-pdf"></i><span class="d-none d-md-inline"> PDF</span>
+                        </button>
+                        <button type="button" class="btn btn-outline-success" onclick="REC_exportar('excel')" title="Exportar a Excel">
+                            <i class="bi bi-file-earmark-spreadsheet"></i><span class="d-none d-md-inline"> Excel</span>
+                        </button>
                     </div>
                 </div>
+                <div class="d-flex align-items-center gap-2">
+                    <small class="text-muted fw-medium" id="rec-count-label"></small>
+                    <input type="search" class="form-control form-control-sm shadow-none border" style="width:200px;"
+                           id="rec-buscador" placeholder="Filtrar tabla..." oninput="REC_filtrarTabla(this.value)">
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="recorrido-scroll w-100">
+                <table class="table table-hover table-sm mb-0 align-middle small" id="tabla-recorrido">
+                    <thead class="table-light" id="rec-thead"></thead>
+                    <tbody id="rec-filas">
+                        <tr><td class="text-center text-muted py-5">Elige el usuario y las fechas y pulsa «Mostrar».</td></tr>
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
 </div>
 
+<?= ColumnasReporte::modal($rutaModulo) ?>
+
 <script>
     window.REC_CFG = {
         url: <?= json_encode($base . '/' . $rutaModulo) ?>,
+        hoy: <?= json_encode($hoy) ?>,
         acciones: <?= json_encode($acciones, JSON_UNESCAPED_UNICODE) ?>,
         alertas: <?= json_encode($alertas, JSON_UNESCAPED_UNICODE) ?>,
-        motivos: <?= json_encode($motivos, JSON_UNESCAPED_UNICODE) ?>
+        motivos: <?= json_encode($motivos, JSON_UNESCAPED_UNICODE) ?>,
+        columnas: <?= json_encode($columnas, JSON_UNESCAPED_UNICODE) ?>
     };
 </script>
 <script src="<?= $base ?>/vendor/leaflet/leaflet.js"></script>

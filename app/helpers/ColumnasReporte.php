@@ -433,6 +433,34 @@ final class ColumnasReporte
                 ],
             ],
         ],
+        // Recorrido de usuarios de la app móvil: lista de paradas en orden de hora. Los
+        // defaults reproducen el PDF y el Excel de siempre (8 columnas, PDF apaisado); en
+        // pantalla las coordenadas van apagadas (se ven en el mapa). El número de parada
+        // solo existe en pantalla: es el mismo número del marcador del mapa.
+        'modulos/recorrido-usuarios' => [
+            'titulo' => 'Recorrido de usuarios',
+            'icono'  => 'bi-geo-alt',
+            'vistas' => [
+                'PARADAS' => [
+                    'titulo'   => 'Paradas',
+                    'auto'     => 'L',
+                    // El Excel se elige aparte: por defecto lleva las 8 columnas de siempre
+                    // (con coordenadas), aunque en pantalla las coordenadas vayan apagadas.
+                    'excel_propio' => true,
+                    'columnas' => [
+                        'num'         => ['titulo' => '#', 'nombre' => 'N.º de parada (mapa)', 'alinear' => 'centro', 'px' => 44, 'fija' => true, 'no' => ['excel', 'pdf']],
+                        'fecha'       => ['titulo' => 'Fecha y hora', 'alinear' => 'centro', 'ancho' => 11, 'px' => 140, 'fija' => true],
+                        'accion'      => ['titulo' => 'Acción', 'ancho' => 8, 'px' => 120],
+                        'documento'   => ['titulo' => 'Documento', 'ancho' => 21, 'px' => 210],
+                        'tercero'     => ['titulo' => 'Cliente / proveedor', 'ancho' => 22],
+                        'coordenadas' => ['titulo' => 'Coordenadas', 'ancho' => 13, 'px' => 170, 'pantalla' => false],
+                        'precision'   => ['titulo' => 'Precisión (m)', 'corto' => 'Precisión (m)', 'alinear' => 'der', 'ancho' => 6, 'px' => 95, 'tip' => 'Margen de error del GPS del celular'],
+                        'distancia'   => ['titulo' => 'Dist. cliente (m)', 'alinear' => 'der', 'ancho' => 7, 'px' => 110, 'tip' => 'Distancia a la ubicación registrada en la ficha del cliente o proveedor'],
+                        'alertas'     => ['titulo' => 'Alertas', 'ancho' => 12, 'px' => 220],
+                    ],
+                ],
+            ],
+        ],
         // Reportes de producción: una vista por pestaña. Los defaults reproducen las columnas de
         // siempre (todas visibles en los tres medios); el PDF de «Órdenes cerradas» es apaisado.
         'modulos/produccion-reportes' => [
