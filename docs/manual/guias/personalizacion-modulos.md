@@ -5,7 +5,7 @@ categoria: Configuración de empresa
 tipo: guia
 visibilidad: todos
 etiquetas: personalizar, personalizacion, recorrido de usuarios, ubicacion de la app, personalizar modulo, opciones por cliente, configuracion por cliente, columnas por cliente, columnas del pdf, columnas del excel, ocultar columnas, mostrar caducidad, caducidad solo para algunos clientes, consignaciones, comprobante de consignacion, pestaña consignaciones, configuracion de empresa, valores por defecto
-version: 1.3
+version: 1.4
 orden: 38
 estado: activo
 ---
@@ -34,6 +34,10 @@ Hay dos niveles:
 | Consignaciones de Venta | Consignaciones | Columnas del detalle de productos en el PDF y el Excel del comprobante | Sí |
 | Recorrido de usuarios | Recorrido de usuarios | Registrar la ubicación de las acciones de la app móvil; exigirla para guardar; distancia de la alerta «Lejos del cliente» | No |
 
+La pestaña **Recorrido de usuarios** solo aparece si al menos un usuario asignado
+a la empresa tiene habilitada la **app móvil** (Usuarios del Sistema → App móvil):
+sin usuarios de la app, esas opciones no tendrían efecto.
+
 En Consignaciones, las columnas posibles son Código, Descripción, Bodega, Lote,
 NUP, Caducidad, Cantidad, Retorno, Facturados y Acon. Descripción y Cantidad
 salen siempre. Por defecto salen todas menos Caducidad, que además solo se
@@ -59,6 +63,8 @@ nuevo).
 
 ## Errores frecuentes
 
+- **No aparece la pestaña Recorrido de usuarios**: ningún usuario de la empresa
+  tiene habilitada la app móvil. Habilítela en Usuarios del Sistema → App móvil.
 - **«Falta ejecutar … config_modulos.sql»**: la base de datos todavía no tiene la
   tabla de personalización. Mientras tanto los módulos usan los valores por
   defecto. Avise al administrador del sistema.
@@ -69,6 +75,7 @@ nuevo).
 
 ## Historial de cambios
 
+- **1.4** — La pestaña **Recorrido de usuarios** solo se muestra si algún usuario de la empresa tiene habilitada la app móvil.
 - **1.3** — Nueva pestaña **Recorrido de usuarios**: registro de la ubicación de las acciones de la app móvil.
 - **1.2** — Se retiró la pestaña **Roles de Pago**: el asiento del rol se elige ahora en *Configuración Contable → Nómina → Configuración General*.
 - **1.1** — Nueva pestaña **Roles de Pago**: cómo se arma el asiento del rol mensual (automático, uno general o uno por empleado).

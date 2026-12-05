@@ -33,6 +33,10 @@ namespace App\Helpers;
  * 'por_cliente' => true: además del valor de la empresa, se pueden agregar
  * clientes con un valor propio (la pestaña muestra la tabla de clientes).
  *
+ * 'requiere_app_movil' => true: la pestaña solo aparece si algún usuario asignado a la
+ * empresa tiene habilitada la app móvil (Usuarios del Sistema → App móvil); sin eso la
+ * opción no tendría efecto (EmpresaController::modulosConfigPermitidos()).
+ *
  * Agregar una opción nueva: una entrada más en 'opciones' (sin SQL) y, en el
  * módulo, leerla con ConfigModuloService::crear()->valor($idEmpresa, $modulo,
  * $clave, $idCliente). Agregar un módulo nuevo: otra entrada en CATALOGO; su
@@ -79,6 +83,8 @@ final class ConfigModulo
         'modulos/recorrido-usuarios' => [
             'titulo'      => 'Recorrido de usuarios',
             'icono'       => 'bi-geo-alt',
+            // Solo tiene sentido si alguien de la empresa usa la app móvil.
+            'requiere_app_movil' => true,
             'descripcion' => 'Registra la ubicación GPS del celular cuando un usuario guarda pedidos, facturas, cobros, proformas, clientes, proveedores, órdenes de servicio, compras o pagos desde la app móvil. El recorrido se consulta en Recorrido de usuarios.',
             'opciones'    => [
                 'ubicacion_acciones' => [

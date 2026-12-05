@@ -163,6 +163,29 @@ class EmpresaRepository extends BaseModel
         return count($ids) > 1 ? array_values($ids) : [];
     }
 
+    /**
+     * ¿Algún usuario activo asignado a la empresa tiene habilitada la app móvil
+     * (usuarios.puede_app_movil)? Decide si se muestran las pestañas de Configuración de
+     * Empresa que solo afectan a la app (ConfigModulo, 'requiere_app_movil').
+     */
+    public function tieneUsuariosAppMovil(int $idEmpresa): bool
+    {
+        if ($idEmpresa <= 0) {
+            return false;
+        }
+        $r = $this->query(
+            "SELECT 1
+               FROM empresa_asignada ea
+               JOIN usuarios u ON u.id = ea.id_usuario
+              WHERE ea.id_empresa = " . (int) $idEmpresa . "
+                AND COALESCE(u.puede_app_movil, false) = true
+                AND u.estado = 1
+                AND u.eliminado = false
+              LIMIT 1"
+        );
+        return !empty($r);
+    }
+
     /** RUC de una empresa por id (para resolver la empresa facturada). */
     public function getRucPorId(int $id): ?string
     {

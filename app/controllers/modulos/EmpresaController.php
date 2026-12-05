@@ -45,19 +45,35 @@ class EmpresaController extends BaseModuloController
     /**
      * Pestañas de personalización (catálogo App\Helpers\ConfigModulo) que el usuario
      * puede ver: cada una solo si tiene acceso al módulo que personaliza
-     * (p. ej. «Consignaciones» → modulos/consignaciones-ventas).
+     * (p. ej. «Consignaciones» → modulos/consignaciones-ventas). Las marcadas con
+     * 'requiere_app_movil' (p. ej. «Recorrido de usuarios»), además, solo si algún usuario
+     * de la empresa tiene habilitada la app móvil: sin eso la opción no tendría efecto.
      *
      * @return string[] rutas de módulo permitidas
      */
+    private ?array $modulosConfigCache = null;
+
     private function modulosConfigPermitidos(): array
     {
-        $out = [];
-        foreach (array_keys(\App\Helpers\ConfigModulo::CATALOGO) as $modulo) {
-            if (\App\Helpers\Permisos::puedeVer($modulo)) {
-                $out[] = $modulo;
-            }
+        if ($this->modulosConfigCache !== null) {
+            return $this->modulosConfigCache;
         }
-        return $out;
+        $idEmpresa = (int) ($_SESSION['id_empresa'] ?? 0);
+        $hayAppMovil = null;
+        $out = [];
+        foreach (\App\Helpers\ConfigModulo::CATALOGO as $modulo => $def) {
+            if (!\App\Helpers\Permisos::puedeVer($modulo)) {
+                continue;
+            }
+            if (!empty($def['requiere_app_movil'])) {
+                $hayAppMovil ??= (new \App\repositories\modulos\EmpresaRepository())->tieneUsuariosAppMovil($idEmpresa);
+                if (!$hayAppMovil) {
+                    continue;
+                }
+            }
+            $out[] = $modulo;
+        }
+        return $this->modulosConfigCache = $out;
     }
 
     public function index(): void

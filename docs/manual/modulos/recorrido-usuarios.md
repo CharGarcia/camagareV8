@@ -6,7 +6,7 @@ ruta_modulo: modulos/recorrido-usuarios
 tipo: modulo
 visibilidad: todos
 etiquetas: recorrido, ruta del vendedor, ruta, seguimiento, rastreo, ubicacion, ubicación, gps, mapa, donde estuvo, donde estaba el vendedor, visitas, control de vendedores, control de campo, geolocalizacion, app movil, celular, lejos del cliente, ubicacion falsa, gps falso
-version: 1.0
+version: 1.1
 orden: 0
 estado: activo
 ---
@@ -45,7 +45,9 @@ acciones solo si la empresa lo activa.
 
 1. **Activar el registro de ubicación** en *Configuración de Empresa → pestaña
    Recorrido de usuarios → «Registrar la ubicación de las acciones de la app
-   móvil»*. Sin esto la pantalla solo muestra entregas y asistencia.
+   móvil»*. Sin esto la pantalla solo muestra entregas y asistencia. Esa
+   pestaña solo aparece si algún usuario de la empresa tiene habilitada la app
+   móvil (Usuarios del Sistema → App móvil).
 2. **Avisar al personal.** La ubicación del celular es un dato personal: el
    empleado debe saber que se registra. La app además le muestra un aviso la
    primera vez.
@@ -143,5 +145,6 @@ Indicadores de la tarjeta:
 
 ## Historial de cambios
 
+- **1.1** — La pestaña de configuración solo aparece si algún usuario de la empresa tiene habilitada la app móvil.
 - **1.0** — Versión inicial: mapa y lista de paradas, alertas (sin ubicación,
   lejos del cliente, GPS simulado, asistencia sospechosa), PDF y Excel.
