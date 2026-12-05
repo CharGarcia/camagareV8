@@ -99,7 +99,7 @@ export default function SeleccionSerieScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f5f6f8', paddingTop: 60, paddingHorizontal: 16 },
+  container: { flex: 1, backgroundColor: '#f5f6f8', paddingTop: 16, paddingHorizontal: 16 },
   centrado: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   titulo: { fontSize: 20, fontWeight: '700' },
   subtitulo: { fontSize: 13, color: '#777', marginTop: 4, marginBottom: 16 },

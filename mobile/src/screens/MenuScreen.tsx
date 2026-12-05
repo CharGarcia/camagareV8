@@ -27,6 +27,8 @@ const RUTAS_IMPLEMENTADAS = new Set([
   'modulos/reporte_compras',
   'modulos/servicio-externo',
   'modulos/proformas',
+  'modulos/cuentas_por_cobrar',
+  'modulos/cuentas_por_pagar',
 ]);
 
 function soloImplementados(modulos: ModuloMenu[]): ModuloMenu[] {
@@ -99,6 +101,10 @@ export default function MenuScreen() {
       navigation.navigate('ServicioExternoList');
     } else if (sub.ruta === 'modulos/proformas') {
       navigation.navigate('ProformasList');
+    } else if (sub.ruta === 'modulos/cuentas_por_cobrar') {
+      navigation.navigate('CuentasPorCobrar', { tipo: 'cobrar' });
+    } else if (sub.ruta === 'modulos/cuentas_por_pagar') {
+      navigation.navigate('CuentasPorPagar', { tipo: 'pagar' });
     }
   }
 

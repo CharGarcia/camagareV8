@@ -4,8 +4,8 @@ resumen: Cómo funcionan los listados, las facturas de venta y el registro de en
 categoria: Primeros pasos
 tipo: guia
 visibilidad: todos
-etiquetas: recorrido de usuarios, ubicacion al guardar, gps en la app, total no cuadra en la app, iva en la app, se duplico la factura, factura repetida, doble toque, permisos de la app, proformas en la app, cotizacion desde el celular, cotizar, enviar proforma, aprobar proforma, convertir proforma, app movil, app móvil, aplicacion, celular, telefono, iphone, android, ios, app store, play store, listado, solo veo 20, solo salen 20, ver mas filas, cargar mas, mas registros, factura desde el celular, editar precio en la app, descuento en la app, entregas en la app, observacion de entrega, comentario de entrega, repartidor
-version: 1.3
+etiquetas: cuentas por cobrar en la app, cuentas por pagar en la app, cartera en el celular, cuanto me deben, cuanto debo, boton regresar, no puedo regresar, volver al menu, boton atras, recorrido de usuarios, ubicacion al guardar, gps en la app, total no cuadra en la app, iva en la app, se duplico la factura, factura repetida, doble toque, permisos de la app, proformas en la app, cotizacion desde el celular, cotizar, enviar proforma, aprobar proforma, convertir proforma, app movil, app móvil, aplicacion, celular, telefono, iphone, android, ios, app store, play store, listado, solo veo 20, solo salen 20, ver mas filas, cargar mas, mas registros, factura desde el celular, editar precio en la app, descuento en la app, entregas en la app, observacion de entrega, comentario de entrega, repartidor
+version: 1.4
 orden: 40
 estado: activo
 ---
@@ -18,7 +18,8 @@ Esta guía explica lo que funciona distinto o merece aclararse en el celular.
 
 Permite consultar y registrar desde el celular clientes, proveedores,
 productos, compras, facturas de venta, proformas, pedidos, órdenes de servicio
-y entregas de consignaciones, con los mismos permisos que el usuario tiene en la web.
+y entregas de consignaciones, y consultar las cuentas por cobrar y por pagar, con
+los mismos permisos que el usuario tiene en la web.
 
 ## Requisitos previos
 
@@ -78,6 +79,33 @@ La app trabaja con las mismas proformas que la web ([Proformas](../modulos/profo
 
 Al editar desde la app se conservan las condiciones, la información adicional
 y las líneas de texto libre que se cargaron en la web.
+
+### Cuentas por cobrar y por pagar
+
+Arriba se ven el total por cobrar (o por pagar), lo **vencido** y lo **al día**.
+Debajo, cada cliente (o proveedor) con su saldo, de mayor a menor, y en rojo lo
+que tiene vencido. Los botones **Pendientes**, **Vencidas** y **Al día** filtran,
+y el buscador encuentra por nombre o identificación. Al tocar un cliente o
+proveedor se ven sus documentos con saldo: número, fechas, total, lo cobrado o
+pagado, notas de crédito, retenciones y los días vencidos.
+
+Es solo consulta: los cobros se registran desde la factura (botón *Cobrar*) y
+los pagos desde la compra. Las cifras son las mismas del módulo web, de la
+empresa activa y solo de documentos de producción. Ver
+[Cuentas por cobrar](../modulos/cuentas-por-cobrar.md) y
+[Cuentas por pagar](../modulos/cuentas-por-pagar.md).
+
+### Regresar y volver al menú
+
+Todas las pantallas tienen en la cabecera dos botones:
+
+- **Flecha** (izquierda): regresa a la pantalla anterior. También sirve el gesto
+  de deslizar desde el borde izquierdo en iPhone o el botón atrás en Android.
+- **Casa** (derecha): vuelve directo al menú de módulos, sin importar cuántas
+  pantallas haya abiertas.
+
+Al cambiar de empresa, la app empieza desde el menú de la empresa nueva: las
+pantallas que estaban abiertas de la empresa anterior se cierran.
 
 ### Entregas de consignaciones
 
@@ -153,6 +181,7 @@ el módulo **Recorrido de usuarios**.
   valor de la línea (cantidad × precio).
 
 ## Historial de cambios
+- **1.4** — Cuentas por cobrar y por pagar en la app (solo consulta). Corregido: el botón de regresar a veces no respondía al entrar a un módulo después de elegir la empresa; ahora todas las pantallas tienen la flecha de regresar y la casa para volver al menú, y la pantalla de elegir la serie de pedidos tiene botón de regresar.
 
 - **1.3** — Recorrido de usuarios: si la empresa lo activa, la app registra la
   ubicación al guardar pedidos, facturas, cobros, proformas, clientes,

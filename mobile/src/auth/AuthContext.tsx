@@ -97,19 +97,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const data = await authApi.login(cedula, password, dispositivoId, forceLogin);
       await setTokens(data.access_token, data.refresh_token);
-      setUsuario(data.usuario);
-      setAvisoSesionActiva(null);
-
       if (data.id_empresa) {
         await guardarIdEmpresa(data.id_empresa);
-        setIdEmpresaState(data.id_empresa);
-      } else {
-        setIdEmpresaState(null);
       }
+
+      // Todo el estado se actualiza junto, después de los await: si el usuario quedara
+      // puesto antes que la empresa, la app mostraría el menú un instante sin empresa y
+      // lo volvería a montar al llegar la empresa (dos cargas del menú, o un parpadeo del
+      // menú antes de la pantalla de elegir empresa).
+      setIdEmpresaState(data.id_empresa ?? null);
+      setAvisoSesionActiva(null);
       // El backend puede devolver un id_empresa (favorita) Y requiere_seleccion_empresa=true
       // a la vez, cuando el usuario tiene más de una empresa: entra directo con la favorita
       // pero igual se le da la opción de confirmar/cambiar antes de seguir.
       setRequiereSeleccionEmpresa(data.requiere_seleccion_empresa);
+      setUsuario(data.usuario);
     } catch (err: any) {
       const code = err?.response?.data?.error?.code;
       if (code === 'SESION_ACTIVA_OTRO_DISPOSITIVO') {

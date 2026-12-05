@@ -1,5 +1,6 @@
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../auth/AuthContext';
@@ -32,6 +33,9 @@ import ServicioExternoFormScreen from '../screens/ServicioExternoFormScreen';
 import ServicioExternoDetailScreen from '../screens/ServicioExternoDetailScreen';
 import ProformasListScreen from '../screens/ProformasListScreen';
 import ProformaFormScreen from '../screens/ProformaFormScreen';
+import CarteraScreen from '../screens/CarteraScreen';
+import CarteraDetalleScreen from '../screens/CarteraDetalleScreen';
+import type { EstadoCartera, TipoCartera } from '../api/cartera';
 
 export type RootStackParamList = {
   Login: undefined;
@@ -63,12 +67,15 @@ export type RootStackParamList = {
   ServicioExternoDetail: { id: number };
   ProformasList: undefined;
   ProformaForm: { id?: number } | undefined;
+  CuentasPorCobrar: { tipo: TipoCartera } | undefined;
+  CuentasPorPagar: { tipo: TipoCartera } | undefined;
+  CarteraDetalle: { tipo: TipoCartera; id: number; nombre: string; estado: EstadoCartera };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function RootNavigator() {
-  const { cargando: cargandoAuth, autenticado, requiereSeleccionEmpresa } = useAuth();
+  const { cargando: cargandoAuth, autenticado, requiereSeleccionEmpresa, idEmpresa } = useAuth();
 
   if (cargandoAuth) {
     return (
@@ -80,15 +87,57 @@ export default function RootNavigator() {
 
   return (
     <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerStyle: { backgroundColor: '#0d6efd' }, headerTintColor: '#fff' }}>
+      <Stack.Navigator
+        screenOptions={({ navigation }) => {
+          const enEmpresa = autenticado && !requiereSeleccionEmpresa;
+          return {
+            headerStyle: { backgroundColor: '#0d6efd' },
+            headerTintColor: '#fff',
+            // Flecha de regresar dibujada por la app en vez de la nativa: la nativa a veces no
+            // respondía al entrar a un módulo justo después de elegir la empresa. Si por algún
+            // motivo no hay pantalla anterior, lleva al menú en lugar de no hacer nada.
+            headerBackVisible: false,
+            headerLeft: () =>
+              navigation.canGoBack() || enEmpresa ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    if (navigation.canGoBack()) {
+                      navigation.goBack();
+                    } else {
+                      navigation.reset({ index: 0, routes: [{ name: 'Menu' }] });
+                    }
+                  }}
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  style={{ paddingRight: 16 }}
+                  accessibilityLabel="Regresar"
+                >
+                  <Ionicons name="arrow-back" size={24} color="#fff" />
+                </TouchableOpacity>
+              ) : null,
+            // Casa en todas las pantallas de la empresa: vuelve directo al menú, sin importar
+            // cuántas pantallas haya abiertas (reset deja el menú como única pantalla).
+            headerRight: () =>
+              enEmpresa ? (
+                <TouchableOpacity
+                  onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Menu' }] })}
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  accessibilityLabel="Volver al menú"
+                >
+                  <Ionicons name="home-outline" size={22} color="#fff" />
+                </TouchableOpacity>
+              ) : null,
+          };
+        }}
+      >
         {!autenticado ? (
           <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
         ) : requiereSeleccionEmpresa ? (
           <Stack.Screen name="SeleccionEmpresa" component={SeleccionEmpresaScreen} options={{ headerShown: false }} />
         ) : (
-          <>
-            <Stack.Screen name="Menu" component={MenuScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="SeleccionSerie" component={SeleccionSerieScreen} options={{ headerShown: false }} />
+          <Stack.Group navigationKey={`empresa-${idEmpresa ?? 0}`}>
+            <Stack.Screen name="Menu" component={MenuScreen} options={{ headerShown: false, title: 'Menú' }} />
+            {/* Con cabecera: antes no tenía y no había cómo regresar con un botón. */}
+            <Stack.Screen name="SeleccionSerie" component={SeleccionSerieScreen} options={{ title: 'Serie' }} />
             <Stack.Screen name="PedidosList" component={PedidosListScreen} options={{ title: 'Pedidos' }} />
             <Stack.Screen name="PedidoForm" component={PedidoFormScreen} options={{ title: 'Pedido' }} />
             <Stack.Screen name="EntregasList" component={EntregasListScreen} options={{ title: 'Entregas pendientes' }} />
@@ -113,7 +162,20 @@ export default function RootNavigator() {
             <Stack.Screen name="ServicioExternoDetail" component={ServicioExternoDetailScreen} options={{ title: 'Orden de servicio' }} />
             <Stack.Screen name="ProformasList" component={ProformasListScreen} options={{ title: 'Proformas' }} />
             <Stack.Screen name="ProformaForm" component={ProformaFormScreen} options={{ title: 'Proforma' }} />
-          </>
+            <Stack.Screen
+              name="CuentasPorCobrar"
+              component={CarteraScreen}
+              initialParams={{ tipo: 'cobrar' }}
+              options={{ title: 'Cuentas por cobrar' }}
+            />
+            <Stack.Screen
+              name="CuentasPorPagar"
+              component={CarteraScreen}
+              initialParams={{ tipo: 'pagar' }}
+              options={{ title: 'Cuentas por pagar' }}
+            />
+            <Stack.Screen name="CarteraDetalle" component={CarteraDetalleScreen} options={{ title: 'Documentos' }} />
+          </Stack.Group>
         )}
         {/* Fuera del bloqueo de login a propósito: quien marca asistencia (ej. guardias)
             no necesariamente tiene usuario del sistema. */}
