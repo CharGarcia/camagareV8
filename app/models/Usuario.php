@@ -246,7 +246,12 @@ class Usuario extends BaseModel
             $claveActualValida = (md5($claveActual) === $stored);
         }
 
-        if (!$claveActualValida) return false;
+        if (!$claveActualValida) {
+            // Reenvío del mismo cambio (doble clic, reintento tras perder la respuesta): la
+            // clave "actual" ya no vale porque el primer envío la cambió. Si la nueva ya es
+            // la vigente, el cambio está hecho; no es un error.
+            return str_starts_with($stored, '$2') && password_verify($nuevaClave, $stored);
+        }
 
         $hash = password_hash($nuevaClave, PASSWORD_DEFAULT);
         if ($hash === false) return false;

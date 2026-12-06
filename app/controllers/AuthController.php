@@ -216,7 +216,10 @@ class AuthController extends Controller
         $idUsuario = (int) $_SESSION['id_usuario'];
 
         $error = null;
-        $exito = false;
+        // Éxito por Post/Redirect/Get: recargar la página de éxito (F5) o volver atrás no
+        // reenvía el POST con la clave anterior como "actual" (que ya no lo es).
+        $exito = !empty($_SESSION['clave_cambiada']);
+        unset($_SESSION['clave_cambiada']);
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $claveActual = trim($_POST['clave_actual'] ?? '');
@@ -231,10 +234,11 @@ class AuthController extends Controller
             } else {
                 $model = new Usuario();
                 if ($model->cambiarPassword($idUsuario, $claveActual, $nuevaClave)) {
-                    $exito = true;
-                } else {
-                    $error = 'La contraseña actual no es correcta.';
+                    $_SESSION['clave_cambiada'] = true;
+                    $this->redirect(rtrim(BASE_URL, '/') . '/auth/cambiar-clave');
                 }
+                $error = 'La contraseña actual no es correcta. Pulse el ojo para revisar lo escrito: '
+                    . 'el navegador puede haber completado una contraseña guardada antigua.';
             }
         }
 
@@ -318,6 +322,17 @@ class AuthController extends Controller
         $email = trim($_GET['email'] ?? $_POST['email'] ?? '');
         $token = trim($_GET['token'] ?? $_POST['token'] ?? '');
 
+        // Éxito por Post/Redirect/Get: recargar la página de éxito no reenvía el POST con
+        // el token ya consumido (mostraría "Enlace inválido o expirado").
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' && !empty($_SESSION['clave_recuperada'])) {
+            unset($_SESSION['clave_recuperada']);
+            $this->view('auth.confirmUser', ['exito' => true, 'email' => $email]);
+            return;
+        }
+
         if ($email === '' || $token === '') {
             $this->view('auth.confirmUser', ['error' => 'Enlace inválido o expirado.', 'email' => '', 'token' => '']);
             return;
@@ -344,8 +359,8 @@ class AuthController extends Controller
                 return;
             }
             if ($model->actualizarPasswordPorRecuperacion((int) $usuario['id'], $token, $password)) {
-                $this->view('auth.confirmUser', ['exito' => true, 'email' => $email]);
-                return;
+                $_SESSION['clave_recuperada'] = true;
+                $this->redirect(rtrim(BASE_URL, '/') . '/auth/confirmUser');
             }
             $this->view('auth.confirmUser', ['error' => 'No se pudo actualizar la contraseña.', 'email' => $email, 'token' => $token]);
             return;

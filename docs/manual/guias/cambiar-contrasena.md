@@ -6,7 +6,7 @@ ruta_modulo: auth/cambiar-clave
 tipo: guia
 visibilidad: todos
 etiquetas: cambiar contraseña, contraseña segura, contraseña fuerte, nivel de seguridad, seguridad de la clave, iniciar sesión, login, ingreso, bloq mayús, mayúsculas, contraseña incorrecta, olvidé mi contraseña, restablecer contraseña, recuperar clave, cambiar clave, clave, password, contraseña nueva, no coinciden, ver contraseña, mostrar clave, perfil
-version: 1.5
+version: 1.6
 orden: 0
 estado: activo
 ---
@@ -102,11 +102,17 @@ el formulario para corregir, sin tener que volver a abrir el enlace del correo.
   contraseña guardada; los campos ahora le indican al navegador que es una
   contraseña nueva para que no lo haga.
 - **La contraseña actual no es correcta**: la contraseña actual escrita no es la
-  vigente. Revísela con el ojo; si no la recuerda, cierre sesión y use
-  *¿Olvidó su contraseña?* en la pantalla de ingreso.
+  vigente. Revísela con el ojo: si ya cambió la contraseña antes, el navegador
+  puede estar completando la contraseña antigua que tenía guardada. Bórrela y
+  escriba la vigente. Si no la recuerda, cierre sesión y use *¿Olvidó su
+  contraseña?* en la pantalla de ingreso. Recargar la página después de un
+  cambio exitoso ya no produce este error.
 
 ## Historial de cambios
 
+- **1.6** — Recargar la página de éxito (o pulsar dos veces Actualizar) ya no muestra
+  *La contraseña actual no es correcta*; lo mismo al restablecer, que ya no muestra
+  *Enlace inválido o expirado* al recargar.
 - **1.5** — Se exige el nivel *Fuerte* al crear una contraseña nueva (cambiar y
   restablecer); antes bastaban 4 caracteres. Las contraseñas actuales no cambian.
 - **1.4** — Nivel de seguridad de la contraseña nueva (barra y recomendaciones) al cambiarla y al restablecerla.
