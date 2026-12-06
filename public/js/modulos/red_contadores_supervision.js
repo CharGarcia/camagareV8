@@ -104,6 +104,7 @@
         txt('rcs-fecha', m.fecha);
         txt('rcs-verificado', m.verificado);
         txt('rcs-acuerdo', m.acuerdo);
+        txt('rcs-aprobadas', m.aprobadas);
         txt('rcs-cuenta', !m.tiene_cuenta
             ? (m.estado === 'postulante' ? 'Se crea o enlaza al aprobar' : 'Sin cuenta')
             : (m.cuenta_solo_red ? 'Cuenta solo de la Red' : 'Usuario del sistema'));

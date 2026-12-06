@@ -209,8 +209,8 @@ class RedContadoresSupervisionController extends BaseModuloController
         try {
             $vista  = self::vista((string) ($_GET['vista'] ?? 'postulaciones'));
             // Mismo orden que filaExport(): el ancho va por posición.
-            $anchos = ['Fecha' => 9, 'Cédula' => 7, 'RUC' => 9, 'Nombres' => 15, 'Correo' => 14, 'Teléfono' => 7, 'Ciudad' => 7,
-                       'Años exp.' => 4, 'Especialidades' => 10, 'Origen' => 5, 'Estado' => 5, 'Aspira a' => 4, 'Nivel' => 4];
+            $anchos = ['Fecha' => 9, 'Cédula' => 7, 'RUC' => 9, 'Nombres' => 13, 'Correo' => 14, 'Teléfono' => 7, 'Ciudad' => 7,
+                       'Años exp.' => 4, 'Especialidades' => 8, 'Origen' => 5, 'Estado' => 5, 'Aspira a' => 4, 'Nivel' => 4, 'Aprobadas' => 4];
             $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 
             $html = '<style>table{width:100%;border-collapse:collapse;font-family:Arial;font-size:7pt}'
@@ -759,6 +759,7 @@ class RedContadoresSupervisionController extends BaseModuloController
             'Estado'         => isset($r['estado']) ? RedContadores::etiquetaMiembro((string) $r['estado']) : '',
             'Aspira a'       => isset($r['nivel_solicitado']) ? RedContadores::etiquetaNivel($r['nivel_solicitado']) : '',
             'Nivel'          => isset($r['nivel']) && ($r['estado'] ?? '') !== 'postulante' ? RedContadores::etiquetaNivel($r['nivel']) : '',
+            'Aprobadas'      => (string) (int) ($r['aprobadas'] ?? 0),
         ];
     }
 
@@ -799,6 +800,7 @@ class RedContadoresSupervisionController extends BaseModuloController
             'fecha'                => $f($m['created_at']),
             'resuelto'             => !empty($m['resuelto_at']) ? $f($m['resuelto_at']) . ' · ' . ($m['resuelto_por_nombre'] ?? '') : '',
             'motivo'               => (string) ($m['motivo'] ?? ''),
+            'aprobadas'            => (int) ($m['aprobadas'] ?? 0),
         ];
     }
 
@@ -825,7 +827,8 @@ class RedContadoresSupervisionController extends BaseModuloController
             . '<td class="text-nowrap" data-col="origen">' . $origen . '</td>'
             . '<td class="text-nowrap" data-col="estado">' . RedContadores::badgeMiembro((string) $r['estado']) . '</td>'
             . '<td class="text-nowrap" data-col="solicitado">' . $e(RedContadores::etiquetaNivel($r['nivel_solicitado'] ?? '')) . '</td>'
-            . '<td class="pe-3 text-nowrap" data-col="nivel">' . ($r['estado'] === 'postulante' ? '<span class="text-muted small">—</span>' : $e(RedContadores::etiquetaNivel($r['nivel']))) . '</td>'
+            . '<td class="text-nowrap" data-col="nivel">' . ($r['estado'] === 'postulante' ? '<span class="text-muted small">—</span>' : $e(RedContadores::etiquetaNivel($r['nivel']))) . '</td>'
+            . '<td class="pe-3 text-center" data-col="aprobadas">' . ((int) ($r['aprobadas'] ?? 0) > 0 ? (int) $r['aprobadas'] : '<span class="text-muted small">—</span>') . '</td>'
             . '</tr>';
     }
 
@@ -837,7 +840,7 @@ class RedContadoresSupervisionController extends BaseModuloController
             'rechazados'    => 'No hay postulaciones rechazadas.',
             default         => 'Todavía no hay registros.',
         };
-        return '<tr><td colspan="12" class="text-center py-5 text-muted"><i class="bi bi-person-badge fs-3 d-block mb-2"></i>' . $txt . '</td></tr>';
+        return '<tr><td colspan="13" class="text-center py-5 text-muted"><i class="bi bi-person-badge fs-3 d-block mb-2"></i>' . $txt . '</td></tr>';
     }
 
     public static function paginacionHtml(int $page, int $pages, string $fn = 'RCS_pagina'): string

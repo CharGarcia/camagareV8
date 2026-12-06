@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/red-contadores-empresa
 tipo: modulo
 visibilidad: todos
-etiquetas: red contable, red de contadores, contador externo, delegar, tercerizar, outsourcing contable, ayuda contable, solicitar trabajo, registrar ingresos, registrar egresos, cobros, pagos, contador freelance
-version: 1.1
+etiquetas: red contable, red de contadores, contador externo, delegar, tercerizar, outsourcing contable, ayuda contable, solicitar trabajo, registrar ingresos, registrar egresos, cobros, pagos, contador freelance, en revisión, revisión de la red, aprobado, rechazado, avance
+version: 1.2
 orden: 0
 estado: activo
 ---
@@ -67,7 +67,23 @@ Haz clic en la fila para abrirla:
 - **Mensajes**: conversación con el supervisor de CMG.
 - **Información** (solo administradores): quién la creó y la modificó, y su historial.
 
-La columna **Avance** muestra cuántas transacciones registró la Red y cuántas ya están aprobadas.
+La columna **Avance** muestra cuántas transacciones registró la Red y cuántas ya están aprobadas
+(por ejemplo *3/5*).
+
+### Lo que registra la Red en Ingresos y Egresos
+
+Cada cobro o pago que registra la Red aparece en **Ingresos** o **Egresos** con la insignia
+**En revisión (Red)**. Mientras está así reserva el saldo de lo que cobra o paga, pero no tiene
+asiento ni cuenta en bancos, caja ni reportes, y nadie de la empresa lo puede modificar ni anular.
+
+Un contador de mayor nivel (o el supervisor de CMG) lo revisa:
+
+- **Aprobado**: pasa a *Registrado*, se genera su asiento y cuenta en bancos y reportes como
+  cualquier otro.
+- **Devuelto**: vuelve al contador para corregirlo; sigue *En revisión (Red)*.
+- **Rechazado**: queda *Anulado* y libera el saldo que reservaba.
+
+Cuando todo está revisado, la solicitud pasa a *Terminada*.
 
 ## Campos del formulario
 
@@ -114,8 +130,8 @@ Estados de una solicitud:
 
 ## Integraciones con otros módulos
 
-- **Ingresos y Egresos**: ahí aparece lo que registra la Red, marcado «En revisión» hasta que
-  se aprueba. *(Se habilita en una próxima versión.)*
+- **Ingresos y Egresos**: ahí aparece lo que registra la Red, marcado «En revisión (Red)» hasta
+  que se aprueba (pasa a *Registrado*) o se rechaza (queda *Anulado*).
 - **Contabilidad**: el asiento se genera recién cuando el revisor aprueba el registro.
 
 ## Errores frecuentes
@@ -128,5 +144,6 @@ Estados de una solicitud:
 
 ## Historial de cambios
 
+- **1.2** — Lo que registra la Red aparece en Ingresos y Egresos **En revisión (Red)** y, al revisarse, queda *Registrado* (aprobado) o *Anulado* (rechazado).
 - **1.1** — El servicio pasa a llamarse **Red Contable CaMaGaRe** (antes Red de Contadores).
 - **1.0** — Versión inicial: activar la Red, solicitudes con archivos y mensajes con el supervisor.

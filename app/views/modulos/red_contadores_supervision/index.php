@@ -42,6 +42,7 @@ $columnasTabla = [
     'estado'         => 'Estado',
     'solicitado'     => 'Aspira a',
     'nivel'          => 'Nivel',
+    'aprobadas'      => 'Aprobadas',
 ];
 $th = static function (string $col, string $txt, string $clase = '', bool $orden = true): string {
     $sort = $orden ? ' sortable-header" role="button" data-sort="' . $col : '';
@@ -157,7 +158,8 @@ $th = static function (string $col, string $txt, string $clase = '', bool $orden
                         <?= $th('origen', 'Origen') ?>
                         <?= $th('estado', 'Estado') ?>
                         <?= $th('solicitado', 'Aspira a') ?>
-                        <?= $th('nivel', 'Nivel', 'pe-3') ?>
+                        <?= $th('nivel', 'Nivel') ?>
+                        <?= $th('aprobadas', 'Aprobadas', 'pe-3 text-center') ?>
                     </tr>
                 </thead>
                 <tbody id="tbodyRcs">
@@ -207,6 +209,7 @@ $th = static function (string $col, string $txt, string $clase = '', bool $orden
                     <div class="col-md-4"><dt>Correo verificado</dt><dd id="rcs-verificado"></dd></div>
                     <div class="col-md-4"><dt>Acuerdo de confidencialidad</dt><dd id="rcs-acuerdo" class="small"></dd></div>
                     <div class="col-md-4"><dt>Cuenta para entrar</dt><dd id="rcs-cuenta"></dd></div>
+                    <div class="col-md-4"><dt>Transacciones aprobadas</dt><dd id="rcs-aprobadas" class="fw-semibold"></dd></div>
                     <div class="col-md-8 d-none" id="rcs-wrap-resuelto"><dt>Última decisión</dt><dd id="rcs-resuelto"></dd></div>
                 </dl>
                 <div class="alert alert-light border small mb-0 d-none" id="rcs-motivo"></div>

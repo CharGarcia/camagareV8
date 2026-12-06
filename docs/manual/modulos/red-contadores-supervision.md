@@ -5,7 +5,7 @@ categoria: Contabilidad
 ruta_modulo: modulos/red-contadores-supervision
 tipo: modulo
 visibilidad: todos
-etiquetas: red contable, red de contadores, supervisor, supervisión, postulaciones, solicitudes de trabajo, asignar trabajo, asignar contador, seudónimo, aprobar contador, rechazar contador, miembros, suspender, nivel, auxiliar contable, contador, auditor, revisor, contador externo, CMG, revisar registros, aprobar registros, devolver, rechazar, revisión de la red, en revisión, entregada
+etiquetas: red contable, red de contadores, supervisor, supervisión, postulaciones, solicitudes de trabajo, asignar trabajo, asignar contador, seudónimo, aprobar contador, rechazar contador, miembros, suspender, nivel, auxiliar contable, contador, auditor, revisor, contador externo, CMG, revisar registros, aprobar registros, devolver, rechazar, revisión de la red, en revisión, entregada, transacciones aprobadas, pago al contador
 version: 1.4
 orden: 0
 estado: activo
@@ -155,6 +155,7 @@ nivel, nivel al que aspira, origen y fechas. **PDF** y **Excel** exportan la pes
 | Acuerdo de confidencialidad | Versión, fecha e IP con que lo aceptó. |
 | Cuenta para entrar | Si usa su usuario del sistema o una cuenta solo de la Red. |
 | Última decisión / Motivo | Quién aprobó, rechazó o suspendió, cuándo y por qué. |
+| Transacciones aprobadas | Registros aprobados de los trabajos que hizo el miembro (también es la columna **Aprobadas** del listado, en PDF y Excel). Es la base de su pago. |
 
 ## Permisos
 
@@ -211,7 +212,7 @@ nivel, nivel al que aspira, origen y fechas. **PDF** y **Excel** exportan la pes
 
 ## Historial de cambios
 
-- **1.4** — **Revisar registros**: página de revisión con la empresa real; aprobar, devolver o rechazar cada registro de la Red, con la última palabra sobre lo devuelto. La ficha muestra los registros por estado.
+- **1.4** — **Revisar registros**: página de revisión con la empresa real; aprobar, devolver o rechazar cada registro de la Red, con la última palabra sobre lo devuelto. La ficha muestra los registros por estado. Columna **Aprobadas** por miembro (pantalla, PDF y Excel).
 - **1.3** — La ficha muestra el **RUC** (verificado o no en el SRI), la dirección y si está obligado a llevar contabilidad. Excel y PDF incluyen el RUC.
 - **1.2** — Bandeja **Solicitudes**: asignar quién hace el trabajo y quién lo revisa, acceso, instrucciones, mensajes con la empresa y con la Red, cancelar, PDF y Excel.
 - **1.1** — Nuevo nombre: **Red Contable CaMaGaRe** (antes Red de Contadores). Los roles Preparador/Revisor se reemplazan por tres niveles: Auxiliar contable, Contador y Auditor. Nuevas columnas *Aspira a* y *Nivel*.

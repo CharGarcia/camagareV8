@@ -429,7 +429,21 @@ blanca, permisos solo `ver`) y decide con los botones Aprobar / Devolver / Recha
    Probado: 47 casos de servicio, 6 de egresos y 9 de vistas (panel, revisión del miembro sin la
    empresa real, revisión del supervisor, ficha) y suites anteriores, sin dejar nada grabado. Sin
    SQL nuevo. Pendiente (fase 2): resumen de pagos por miembro en la supervisión.
-8. Manual en `docs/manual/modulos/` y pruebas.
+8. ~~Manual en `docs/manual/modulos/` y pruebas.~~ **Hecho (06-12-2026).** Manuales al día con
+   todo el flujo: `guias/red-contable` 1.6 (miembro: trabajar, entregar, revisar),
+   `modulos/red-contadores-supervision` 1.4 (revisar registros, columna **Aprobadas**),
+   `modulos/red-contadores-empresa` 1.2 (qué ve la empresa en Ingresos/Egresos), `ingresos` 3.32 y
+   `egresos` 1.59. Alcance §3 punto 8: **Aprobadas** por miembro en el listado de supervisión
+   (orden, PDF y Excel) y en su ficha (`RedContadorRepository::SQL_APROBADAS`). Prueba permanente
+   **`php tools/test_red_contable.php`** (debe terminar en `TODO OK`): de punta a punta con
+   Ingresos y Egresos (modo tarea, entregar, aprobar, devolver, corregir, rechazar, tarea
+   abandonada, Red pausada, aprobadas), busca solos sus datos, corre en una transacción que se
+   revierte, comprueba que la base queda igual y no corre con `app.env = production`. Correrla
+   después de tocar la Red, `RedRevisionService` o los estados de Ingresos/Egresos.
+
+**Fase 1 terminada en código.** Falta fuera del sistema: los textos legales revisados por un
+abogado (§12.5) antes de abrir el formulario público; y en producción, aplicar el SQL y crear los
+submódulos (§10).
 
 ## 14. Archivos existentes que se tocan
 

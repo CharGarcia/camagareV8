@@ -30,7 +30,17 @@ class RedContadorRepository extends BaseRepository
         'nivel'       => 'rc.nivel',
         'solicitado'  => 'rc.nivel_solicitado',
         'verificado'  => 'rc.correo_verificado_at',
+        'aprobadas'   => 'aprobadas',   // alias del SELECT (SQL_APROBADAS)
     ];
+
+    /**
+     * Transacciones aprobadas de los trabajos que hizo el miembro (paso 7: base del pago).
+     * Usa ux_red_tareas_items_registro (id_tarea primero) e idx_red_tareas_contador.
+     */
+    private const SQL_APROBADAS = "(SELECT COUNT(*) FROM red_tareas_items i
+                                     JOIN red_tareas t ON t.id = i.id_tarea AND t.eliminado = false
+                                    WHERE t.id_contador = rc.id AND i.eliminado = false
+                                      AND i.estado_revision = 'aprobado')";
 
     public function __construct()
     {
@@ -54,7 +64,8 @@ class RedContadorRepository extends BaseRepository
     public function getPorId(int $id): ?array
     {
         $st = $this->db->prepare(
-            "SELECT rc.*, u.nombre AS resuelto_por_nombre, us.mail AS usuario_mail, us.solo_red AS usuario_solo_red
+            "SELECT rc.*, u.nombre AS resuelto_por_nombre, us.mail AS usuario_mail, us.solo_red AS usuario_solo_red,
+                    " . self::SQL_APROBADAS . " AS aprobadas
                FROM red_contadores rc
                LEFT JOIN usuarios u  ON u.id = rc.resuelto_por
                LEFT JOIN usuarios us ON us.id = rc.id_usuario
@@ -258,7 +269,7 @@ class RedContadorRepository extends BaseRepository
         $st = $this->db->prepare(
             "SELECT rc.id, rc.id_usuario, rc.cedula, rc.ruc, rc.nombres, rc.correo, rc.telefono, rc.ciudad, rc.origen,
                     rc.estado, rc.nivel, rc.nivel_solicitado, rc.titulo, rc.anios_experiencia, rc.especialidades,
-                    rc.correo_verificado_at, rc.created_at, rc.resuelto_at
+                    rc.correo_verificado_at, rc.created_at, rc.resuelto_at, " . self::SQL_APROBADAS . " AS aprobadas
                FROM red_contadores rc
                {$where}
                {$orderBy}{$limit}"
