@@ -229,7 +229,7 @@ class ChequePosfechadoRepository extends BaseRepository
                   JOIN {$tDoc} d ON d.id = p.{$fkDoc} AND d.id_empresa = cbm.id_empresa
                  WHERE cbm.id_empresa = ? AND cbm.origen_tipo = '{$flujo}'
                    AND cbm.eliminado = false AND cbm.fecha_banco IS NOT NULL AND cbm.id_asiento_cobro IS NULL
-                   AND d.eliminado = false AND UPPER(TRIM(COALESCE(d.estado, ''))) <> 'ANULADO'{$vigente}
+                   AND d.eliminado = false AND UPPER(TRIM(COALESCE(d.estado, ''))) NOT IN ('ANULADO', 'EN_REVISION'){$vigente}
                    AND " . self::sqlVaACuentaPuente($flujo, 'p', 'd');
         }
         return implode("\nUNION ALL\n", $partes);

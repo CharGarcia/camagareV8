@@ -258,7 +258,7 @@ class ContadoresNavbarRepository
                         ON cbm.origen_tipo = 'ingreso' AND cbm.origen_id = ip.id AND cbm.eliminado = FALSE
                     WHERE ic.id_empresa = :e
                       AND ic.eliminado = FALSE
-                      AND COALESCE(ic.estado, 'registrado') <> 'anulado'
+                      AND COALESCE(ic.estado, 'registrado') NOT IN ('anulado', 'en_revision')
                       AND ic.tipo_ambiente = (SELECT t FROM amb)
                       AND ip.fecha_cobro IS NOT NULL
                       AND COALESCE(cbm.fecha_cheque, ip.fecha_cobro)
@@ -296,7 +296,7 @@ class ContadoresNavbarRepository
                     WHERE ec.id_empresa = :e
                       AND ec.eliminado = FALSE
                       AND COALESCE(ep.eliminado, FALSE) = FALSE
-                      AND COALESCE(ec.estado, 'registrado') <> 'anulado'
+                      AND COALESCE(ec.estado, 'registrado') NOT IN ('anulado', 'en_revision')
                       AND COALESCE(ep.estado_cheque, 'vigente') <> 'anulado'
                       AND ec.tipo_ambiente = (SELECT t FROM amb)
                       AND ep.fecha_cobro IS NOT NULL

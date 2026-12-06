@@ -50,6 +50,13 @@ class LogSistemaService
             ':ua'   => $_SERVER['HTTP_USER_AGENT'] ?? 'CLI'
         ]);
 
+        // Red Contable: en modo tarea, lo que se crea o modifica en la tabla del trabajo queda
+        // anotado en la tarea (red_tareas_items). Misma conexión y transacción: si falla, falla
+        // el guardado entero (sin seguimiento no hay revisión ni pago).
+        if (!empty($_SESSION['red_tarea'])) {
+            \App\Services\modulos\RedRevisionService::crear()->seguir($idUsuario, $idEmpresa, $accion, $tabla, $idRegistro);
+        }
+
         // Invalidar la caché de contadores del navbar si la tabla es relevante.
         // Envuelto en try/catch: la invalidación de caché JAMÁS debe afectar la auditoría.
         try {

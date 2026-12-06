@@ -234,6 +234,10 @@ class EgresoService
         // 4. Validar fecha de emisión vs fechas de los documentos que paga
         $this->validarFechaVsDocumentos($data);
 
+        // Estado: lo decide el servidor. En modo tarea de la Red Contable nace «en revisión»
+        // (reserva el saldo; sin asiento hasta que se apruebe). Ver RedRevisionService.
+        $data['estado'] = \App\Services\modulos\RedRevisionService::estadoAlCrear(isset($data['estado']) ? (string) $data['estado'] : null);
+
         $db = Database::getConnection();
         $inTrans = $db->inTransaction();
         if (!$inTrans) $db->beginTransaction();
@@ -304,6 +308,7 @@ class EgresoService
         $egreso = $this->repository->getPorId($id, $idEmpresa);
         if (!$egreso) throw new \Exception("Documento no encontrado.");
         if ($egreso['estado'] === 'anulado') throw new \Exception("El egreso ya está anulado.");
+        \App\Services\modulos\RedRevisionService::validarNoEnRevision($egreso, 'anular');
 
         // Validar Periodo Contable antes de anular
         $this->periodosService->validarFechaPermitida(
@@ -422,6 +427,8 @@ class EgresoService
         $egreso = $this->repository->getPorId($id, $idEmpresa);
         if (!$egreso) throw new \Exception("Egreso no encontrado.");
         if ($egreso['estado'] === 'anulado') throw new \Exception("No se puede editar un egreso anulado.");
+        // Red Contable: en modo tarea solo lo propio de la tarea; fuera, nada en revisión.
+        (new \App\Services\modulos\RedRevisionService())->validarEdicion($egreso, 'egresos_cabecera', $id, $idEmpresa, $idUsuario);
         // Las líneas de pago se reemplazan: un cheque posfechado ya cobrado (asiento de cobro) quedaría huérfano.
         (new ChequePosfechadoService(null, $this->logService))->validarSinCobrosContabilizados($idEmpresa, 'egreso', $id);
 
@@ -632,7 +639,8 @@ class EgresoService
         //    quincenas, anticipos o préstamos, el rol afectado se regenera con lo realmente
         //    pagado. Las consultas de sincronizarNominaMensual() no filtran `eliminado`, así
         //    que cubren tanto los documentos que se quitaron como los que se agregaron.
-        if (!$inTrans) {
+        // En revisión (Red Contable): sin asiento ni nómina hasta que se apruebe.
+        if (!$inTrans && !\App\Services\modulos\RedRevisionService::esEnRevision($egreso)) {
             $this->generarAsientoContableSeguro($id, [
                 'id_empresa' => $idEmpresa,
                 'usuario_id' => $idUsuario,
@@ -982,6 +990,10 @@ class EgresoService
      */
     public function tareasPostCommit(int $idEgreso, array $data): void
     {
+        // En revisión (Red Contable): sin asiento ni resincronización de nómina hasta que se apruebe.
+        if (($data['estado'] ?? null) === \App\Services\modulos\RedRevisionService::ESTADO) {
+            return;
+        }
         $this->generarAsientoContableSeguro($idEgreso, $data);
         $this->sincronizarNominaMensual($idEgreso, (int) $data['id_empresa'], (int) $data['usuario_id']);
     }
@@ -1013,7 +1025,9 @@ class EgresoService
         }
 
         $egreso = $this->repository->getPorId($idEgreso, $idEmpresa);
-        if (!$egreso) {
+        // En revisión de la Red Contable no hay asiento (se genera al aprobar). Esta guardia
+        // cubre también la regeneración y la sincronización masiva de asientos.
+        if (!$egreso || \App\Services\modulos\RedRevisionService::esEnRevision($egreso)) {
             return;
         }
 
@@ -1141,6 +1155,7 @@ class EgresoService
         if (!$egreso) {
             throw new \Exception('Egreso no encontrado.');
         }
+        \App\Services\modulos\RedRevisionService::validarNoEnRevision($egreso, 'contabilizar');
         return (new AsientoManualDocumentoService($this->logService))->registrar(
             $egreso,
             $this->cabeceraAsiento($egreso),

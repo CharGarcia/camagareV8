@@ -5066,7 +5066,8 @@ class AsientoBuilderService
                                                     AND ap.tipo_referencia = 'opcion_ingreso'
                                                     AND ap.id_empresa = :emp_ap
                                                     AND ap.eliminado = false
-                   WHERE i.id = :id AND i.id_empresa = :emp AND i.eliminado = false";
+                   WHERE i.id = :id AND i.id_empresa = :emp AND i.eliminado = false
+                     AND COALESCE(i.estado, '') <> 'en_revision'";
         $stCab = $db->prepare($sqlCab);
         $stCab->execute([':id' => $idIngreso, ':emp' => $idEmpresa, ':emp_ap' => $idEmpresa]);
         $ingreso = $stCab->fetch(\PDO::FETCH_ASSOC);
@@ -5344,7 +5345,8 @@ class AsientoBuilderService
                                                     AND ap.tipo_referencia = 'opcion_egreso'
                                                     AND ap.id_empresa = :emp_ap
                                                     AND ap.eliminado = false
-                   WHERE e.id = :id AND e.id_empresa = :emp AND e.eliminado = false";
+                   WHERE e.id = :id AND e.id_empresa = :emp AND e.eliminado = false
+                     AND COALESCE(e.estado, '') <> 'en_revision'";
         $stCab = $db->prepare($sqlCab);
         $stCab->execute([':id' => $idEgreso, ':emp' => $idEmpresa, ':emp_ap' => $idEmpresa]);
         $egreso = $stCab->fetch(\PDO::FETCH_ASSOC);

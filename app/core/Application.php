@@ -125,6 +125,9 @@ class Application
                 'agenteClavesPendientesAjax',
                 'agenteLoginPendienteAjax',
             ],
+            // Red Contable: formulario público de postulación y verificación del correo.
+            // Llevan su propia validación (token del formulario, campo trampa, límite por IP).
+            'RedContadores' => ['registro', 'registrar', 'verificar', 'consultarRuc'],
         ];
         $esAccionPublica = isset($publicActions[$controller])
             && in_array($action, $publicActions[$controller], true);
@@ -146,6 +149,24 @@ class Application
             exit;
         }
 
+        // ── Cuentas solo de la Red Contable (usuarios.solo_red) ─────────
+        // No tienen empresa ni menú: solo su panel (/red-contadores) y Auth (salir, clave).
+        // Lista blanca: cualquier otro controlador las devuelve al panel.
+        // En modo tarea manda RedTareaGuard (más abajo), que además deja entrar al módulo de la tarea.
+        if (!$isApi && !empty($_SESSION['solo_red']) && empty($_SESSION['red_tarea'])
+            && !in_array($controller, ['RedContadores', 'Auth'], true)) {
+            $esAjaxRed = (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+                      || (isset($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json'));
+            if ($esAjaxRed) {
+                http_response_code(403);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['ok' => false, 'error' => 'Tu cuenta solo tiene acceso a la Red Contable.']);
+                exit;
+            }
+            header('Location: ' . rtrim(defined('BASE_URL') ? BASE_URL : '', '/') . '/red-contadores');
+            exit;
+        }
+
         // ── Revalidación de la sesión web (AuthMiddleware) ────────────────────
         // Toda petición web con sesión, salvo controladores/acciones públicos (que sirven sin
         // login y no deben echar a nadie) y la API móvil (ApiAuthMiddleware). Comprueba, con
@@ -154,6 +175,12 @@ class Application
         $esWebConSesion = !$isApi && isset($_SESSION['id_usuario'])
             && !$esAccionPublica && !in_array($controller, $publicControllers, true);
         if ($esWebConSesion) {
+            // Modo tarea de la Red Contable: lista blanca y revalidación de la tarea. Va antes
+            // de AuthMiddleware para que una empresa que deja de valer saque de la tarea sin
+            // cerrar la sesión del miembro.
+            if (!empty($_SESSION['red_tarea'])) {
+                \App\middleware\RedTareaGuard::handle($controller, $action);
+            }
             \App\middleware\AuthMiddleware::handle();
 
             // Métricas del sistema: en qué empresa trabaja el usuario hoy (páginas y AJAX,

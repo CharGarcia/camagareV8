@@ -69,3 +69,16 @@ $nivelTexto = match ((int)($usuario['nivel'] ?? 1)) {
         </form>
     </div>
 </div>
+
+<?php // Red Contable CaMaGaRe: el panel decide si muestra «Unirme a la Red» o las tareas del miembro. ?>
+<div class="card shadow-sm mt-3" style="max-width: 520px;">
+    <div class="card-body d-flex justify-content-between align-items-center gap-3 flex-wrap">
+        <div>
+            <div class="fw-bold"><i class="bi bi-people text-primary me-1"></i>Red Contable CaMaGaRe</div>
+            <div class="text-muted small">Registra trabajo contable de otras empresas y gana por cada transacción aprobada.</div>
+        </div>
+        <a href="<?= $base ?>/red-contadores" class="btn btn-outline-primary btn-sm text-nowrap">
+            <i class="bi bi-box-arrow-in-right"></i> Ir a la Red
+        </a>
+    </div>
+</div>

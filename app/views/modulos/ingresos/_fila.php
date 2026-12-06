@@ -18,6 +18,7 @@ $tipoLabel = \App\Helpers\TipoDocumentoHelper::ingresoLabel(
 $estado = $r['estado'] ?? 'registrado';
 $estadoClass = match ($estado) {
     'anulado'  => 'bg-danger bg-opacity-10 text-danger border-danger',
+    'en_revision' => 'bg-warning bg-opacity-10 text-warning-emphasis border-warning',   // Red Contable
     'borrador' => 'bg-secondary bg-opacity-10 text-secondary border-secondary',
     default    => 'bg-success bg-opacity-10 text-success border-success',
 };
@@ -32,5 +33,5 @@ $estadoClass = match ($estado) {
     <td class="text-truncate" data-col="proyecto" style="max-width:180px"><?= htmlspecialchars($r['proyecto_nombre'] ?? '') ?></td>
     <?php endif; ?>
     <td class="text-end fw-bold" data-col="monto_total">$<?= number_format((float) ($r['monto_total'] ?? 0), 2) ?></td>
-    <td class="text-center pe-3" data-col="estado"><span class="badge <?= $estadoClass ?> border border-opacity-25"><?= ucfirst($estado) ?></span></td>
+    <td class="text-center pe-3" data-col="estado"><span class="badge <?= $estadoClass ?> border border-opacity-25"><?= htmlspecialchars(\App\Helpers\RedContadores::etiquetaEstadoDocumento((string) $estado)) ?></span></td>
 </tr>

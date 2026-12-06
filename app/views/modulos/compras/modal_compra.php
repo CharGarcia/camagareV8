@@ -82,6 +82,8 @@
             <?php endif; ?>
             <li class="nav-item"><a class="nav-link" id="tab_ats" data-bs-toggle="tab" data-bs-target="#tabAts" href="#tabAts" role="tab"><i class="bi bi-clipboard-data me-1"></i>ATS<span id="mcBadgePagoExterior" class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 ms-1 d-none">!</span></a></li>
             <li class="nav-item d-none" id="tab-relacionados-li"><a class="nav-link" id="tab-relacionados-tab" data-bs-toggle="tab" data-bs-target="#tabRelacionados" href="#tabRelacionados" role="tab"><i class="bi bi-link-45deg me-1"></i><span id="tab-relacionados-label">Documento Relacionado</span></a></li>
+            <?php // Foto o PDF del documento físico: solo compras sin XML del SRI (lo muestra/oculta compras_adjuntos.js). ?>
+            <li class="nav-item" id="tab-adjuntos-li"><a class="nav-link" id="tab-adjuntos-tab" data-bs-toggle="tab" data-bs-target="#tabAdjuntos" href="#tabAdjuntos" role="tab"><i class="bi bi-paperclip me-1"></i>Documento<span id="mc-adj-badge" class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 ms-1 d-none">0</span></a></li>
             <li class="nav-item d-none" id="tab-reembolso-li"><a class="nav-link" id="tab-reembolso-tab" data-bs-toggle="tab" data-bs-target="#tabReembolso" href="#tabReembolso" role="tab"><i class="bi bi-arrow-repeat me-1"></i>Detalle de Reembolso</a></li>
             <?php // Pestaña Información (pieza común, solo niveles 2 y 3): ver App\Helpers\InformacionRegistro. ?>
             <?= \App\Helpers\InformacionRegistro::boton('mc') ?>
@@ -94,6 +96,7 @@
               'tabRetenciones'  => 'Retenciones',
               'tabOrdenCompra'  => 'Orden de Compra',
               'tabAts'          => 'ATS',
+              'tabAdjuntos'     => 'Documento',
             ];
             // La pestaña del asiento solo es configurable si el usuario la ve.
             if (\App\Helpers\AsientoPestana::puedeVer()) {
@@ -1014,6 +1017,44 @@
                   </div>
                 </div>
 
+              </div>
+            </div>
+          </div>
+
+          <!-- ════════════════════════════════════════
+               TAB: DOCUMENTO FÍSICO (foto o PDF adjunto)
+               Compras registradas a mano: no traen XML ni RIDE del SRI, así que
+               se guarda aquí la foto o el escaneo del documento de respaldo.
+               Lógica en public/js/modulos/compras_adjuntos.js.
+          ════════════════════════════════════════ -->
+          <div class="tab-pane fade" id="tabAdjuntos" role="tabpanel">
+            <div class="p-2">
+              <div class="alert alert-light border py-2 px-3 mb-3 small">
+                <i class="bi bi-info-circle me-1 text-primary"></i>
+                Adjunte la <strong>foto</strong> o el <strong>PDF</strong> del documento físico de esta compra para tenerlo de respaldo en el sistema.
+                Se aceptan JPG, PNG, WEBP y PDF, hasta 10 MB por archivo y 10 archivos por compra.
+              </div>
+
+              <div class="d-flex gap-2 flex-wrap align-items-center mb-3" id="mc-adj-acciones">
+                <input type="file" id="mc-adj-input" class="d-none" multiple accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.jpg,.jpeg,.png,.webp">
+                <input type="file" id="mc-adj-camara" class="d-none" accept="image/*" capture="environment">
+                <button type="button" class="btn btn-sm btn-outline-primary" id="mc-adj-btn-subir" onclick="document.getElementById('mc-adj-input').click()">
+                  <i class="bi bi-upload me-1"></i>Subir foto o PDF
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary d-md-none" id="mc-adj-btn-camara" onclick="document.getElementById('mc-adj-camara').click()">
+                  <i class="bi bi-camera me-1"></i>Tomar foto
+                </button>
+                <span class="small text-muted d-none" id="mc-adj-subiendo"><span class="spinner-border spinner-border-sm me-1"></span>Subiendo...</span>
+              </div>
+
+              <div id="mc-adj-aviso-nueva" class="alert alert-warning py-2 px-3 small d-none">
+                <i class="bi bi-hourglass-split me-1"></i>
+                La compra aún no está guardada: los archivos elegidos se adjuntarán automáticamente al pulsar <strong>Guardar</strong>.
+              </div>
+
+              <div id="mc-adj-lista" class="row g-2"></div>
+              <div id="mc-adj-vacio" class="text-center text-muted py-4 small">
+                <i class="bi bi-paperclip d-block fs-3 mb-2"></i>Esta compra no tiene el documento adjunto.
               </div>
             </div>
           </div>

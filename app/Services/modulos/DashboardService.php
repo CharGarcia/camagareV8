@@ -291,7 +291,7 @@ class DashboardService
         $st = $this->db->prepare(
             "SELECT COALESCE(SUM(monto_total), 0)
              FROM ingresos_cabecera
-             WHERE id_empresa = ? AND eliminado = false AND estado != 'anulado'
+             WHERE id_empresa = ? AND eliminado = false AND estado NOT IN ('anulado', 'en_revision')
                AND tipo_ambiente = ?
                AND CAST(fecha_emision AS DATE) BETWEEN ? AND ?"
         );
@@ -304,7 +304,7 @@ class DashboardService
         $st = $this->db->prepare(
             "SELECT COALESCE(SUM(monto_total), 0)
              FROM egresos_cabecera
-             WHERE id_empresa = ? AND eliminado = false AND estado != 'anulado'
+             WHERE id_empresa = ? AND eliminado = false AND estado NOT IN ('anulado', 'en_revision')
                AND tipo_ambiente = ?
                AND CAST(fecha_emision AS DATE) BETWEEN ? AND ?"
         );
@@ -515,7 +515,7 @@ class DashboardService
                 INNER JOIN ingresos_cabecera ic ON ic.id = ip.id_ingreso
                 WHERE ic.id_empresa = :e
                   AND ic.eliminado  = FALSE
-                  AND ic.estado    <> 'anulado'
+                  AND ic.estado NOT IN ('anulado', 'en_revision')
                   AND ic.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)
                 GROUP BY ip.id_forma_cobro
             ) ing ON ing.id_forma = efp.id
@@ -525,7 +525,7 @@ class DashboardService
                 INNER JOIN egresos_cabecera ec ON ec.id = ep.id_egreso
                 WHERE ec.id_empresa = :e
                   AND ec.eliminado  = FALSE
-                  AND ec.estado    <> 'anulado'
+                  AND ec.estado NOT IN ('anulado', 'en_revision')
                   AND ep.eliminado  = FALSE
                   AND ec.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)
                 GROUP BY ep.id_forma_pago
@@ -593,7 +593,7 @@ class DashboardService
                 "SELECT COALESCE(SUM(ec.monto_total), 0)
                  FROM egresos_cabecera ec
                  INNER JOIN empresa_opciones_ingreso_egreso o ON o.id = ec.id_egreso_concepto
-                 WHERE ec.id_empresa = :e AND ec.eliminado = FALSE AND ec.estado <> 'anulado'
+                 WHERE ec.id_empresa = :e AND ec.eliminado = FALSE AND ec.estado NOT IN ('anulado', 'en_revision')
                    AND ec.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)
                    AND o.comportamiento = 'ANTICIPO_PROVEEDOR'"
             );
@@ -602,7 +602,7 @@ class DashboardService
                 "SELECT COALESCE(SUM(ic.monto_total), 0)
                  FROM ingresos_cabecera ic
                  INNER JOIN empresa_opciones_ingreso_egreso o ON o.id = ic.id_ingreso_concepto
-                 WHERE ic.id_empresa = :e AND ic.eliminado = FALSE AND ic.estado <> 'anulado'
+                 WHERE ic.id_empresa = :e AND ic.eliminado = FALSE AND ic.estado NOT IN ('anulado', 'en_revision')
                    AND ic.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)
                    AND o.comportamiento = 'ANTICIPO_CLIENTE'"
             );
@@ -616,7 +616,7 @@ class DashboardService
                  FROM egresos_pagos ep
                  INNER JOIN egresos_cabecera ec ON ec.id = ep.id_egreso
                  INNER JOIN empresa_formas_pago efp ON efp.id = ep.id_forma_pago
-                 WHERE ec.id_empresa = :e AND ec.eliminado = FALSE AND ec.estado <> 'anulado'
+                 WHERE ec.id_empresa = :e AND ec.eliminado = FALSE AND ec.estado NOT IN ('anulado', 'en_revision')
                    AND ec.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)
                    AND ep.eliminado = FALSE
                    AND efp.tipo = 'ANTICIPO' AND UPPER(efp.aplica_en) = 'EGRESO'"
@@ -627,7 +627,7 @@ class DashboardService
                  FROM ingresos_pagos ip
                  INNER JOIN ingresos_cabecera ic ON ic.id = ip.id_ingreso
                  INNER JOIN empresa_formas_pago efp ON efp.id = ip.id_forma_cobro
-                 WHERE ic.id_empresa = :e AND ic.eliminado = FALSE AND ic.estado <> 'anulado'
+                 WHERE ic.id_empresa = :e AND ic.eliminado = FALSE AND ic.estado NOT IN ('anulado', 'en_revision')
                    AND ic.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)
                    AND efp.tipo = 'ANTICIPO' AND UPPER(efp.aplica_en) = 'INGRESO'"
                  . \App\Helpers\AbonosVentaSql::sinTrasladoSaldoFavor('ic')
@@ -867,10 +867,10 @@ class DashboardService
         // así que la barra del mes no cuadraba con la tarjeta.
         foreach ([
             'ingresos' => "SELECT TO_CHAR(CAST(fecha_emision AS DATE),'YYYY-MM') k, SUM(monto_total) t
-                           FROM ingresos_cabecera WHERE id_empresa=? AND eliminado=false AND estado!='anulado'
+                           FROM ingresos_cabecera WHERE id_empresa=? AND eliminado=false AND estado NOT IN ('anulado', 'en_revision')
                              AND tipo_ambiente=? AND CAST(fecha_emision AS DATE)>=? GROUP BY k",
             'egresos'  => "SELECT TO_CHAR(CAST(fecha_emision AS DATE),'YYYY-MM') k, SUM(monto_total) t
-                           FROM egresos_cabecera WHERE id_empresa=? AND eliminado=false AND estado!='anulado'
+                           FROM egresos_cabecera WHERE id_empresa=? AND eliminado=false AND estado NOT IN ('anulado', 'en_revision')
                              AND tipo_ambiente=? AND CAST(fecha_emision AS DATE)>=? GROUP BY k",
         ] as $campo => $sql) {
             $st = $this->db->prepare($sql);
@@ -985,7 +985,7 @@ class DashboardService
                     SUM(eg.monto_total) AS total
              FROM egresos_cabecera eg
              LEFT JOIN empresa_opciones_ingreso_egreso op ON op.id = eg.id_egreso_concepto
-             WHERE eg.id_empresa = ? AND eg.eliminado = false AND eg.estado != 'anulado'
+             WHERE eg.id_empresa = ? AND eg.eliminado = false AND eg.estado NOT IN ('anulado', 'en_revision')
                AND eg.tipo_ambiente = ?
                AND CAST(eg.fecha_emision AS DATE) BETWEEN ? AND ?
              GROUP BY COALESCE(op.nombre, 'Sin concepto')

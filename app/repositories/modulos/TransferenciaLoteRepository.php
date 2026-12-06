@@ -195,7 +195,7 @@ class TransferenciaLoteRepository extends BaseRepository
     public function getPagosDisponibles(int $idEmpresa, string $tipo, string $buscar = ''): array
     {
         $where  = "WHERE ec.id_empresa = :e
-                    AND ec.eliminado = false AND ep.eliminado = false AND ec.estado <> 'anulado'
+                    AND ec.eliminado = false AND ep.eliminado = false AND ec.estado NOT IN ('anulado', 'en_revision')
                     AND ep.tipo_operacion_bancaria = 'TRANSFERENCIA'
                     AND b.id IS NOT NULL
                     AND TRIM(COALESCE(prov.numero_cta, emp.numero_cuenta, '')) <> ''
@@ -257,7 +257,8 @@ class TransferenciaLoteRepository extends BaseRepository
                 INNER JOIN egresos_cabecera ec ON ec.id = ep.id_egreso
                 LEFT JOIN proveedores prov ON prov.id = ec.id_proveedor
                 LEFT JOIN empleados emp ON emp.id = ec.id_empleado
-                WHERE ep.id = :id AND ec.id_empresa = :e AND ec.eliminado = false AND ep.eliminado = false";
+                WHERE ep.id = :id AND ec.id_empresa = :e AND ec.eliminado = false AND ep.eliminado = false
+                  AND COALESCE(ec.estado, '') <> 'en_revision'";
         $st = $this->db->prepare($sql);
         $st->execute([':id' => $idEgresoPago, ':e' => $idEmpresa]);
         return $st->fetch(PDO::FETCH_ASSOC) ?: null;

@@ -60,7 +60,9 @@ class AuthMiddleware
 
         // Empresa activa en sesión todavía habilitada. Nivel 3 (superadmin) no se restringe:
         // debe poder entrar a una empresa inactiva para reactivarla o administrarla.
-        if (!empty($_SESSION['id_empresa']) && (int) ($_SESSION['nivel'] ?? 0) !== 3) {
+        // En modo tarea de la Red Contable la empresa la revalida RedTareaGuard, que saca de
+        // la tarea en vez de cerrar la sesión del miembro.
+        if (!empty($_SESSION['id_empresa']) && (int) ($_SESSION['nivel'] ?? 0) !== 3 && empty($_SESSION['red_tarea'])) {
             if (time() - (int) ($_SESSION['_empresa_last_check'] ?? 0) > self::INTERVALO_EMPRESA) {
                 try {
                     $empresaModel = new Empresa();

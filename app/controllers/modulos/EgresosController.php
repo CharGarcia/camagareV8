@@ -378,7 +378,7 @@ class EgresosController extends BaseModuloController
                 'numero_egreso' => $r['numero_egreso'] ?? '',
                 'fecha'         => !empty($r['fecha_emision']) ? date('d-m-Y', strtotime($r['fecha_emision'])) : '',
                 'beneficiario'  => $r['beneficiario'] ?? '',
-                'estado'        => ucfirst((string) ($r['estado'] ?? 'registrado')),
+                'estado'        => \App\Helpers\RedContadores::etiquetaEstadoDocumento((string) ($r['estado'] ?? 'registrado')),
             ];
         }
         echo json_encode(['rows' => $rows], JSON_UNESCAPED_UNICODE);
@@ -872,6 +872,12 @@ class EgresosController extends BaseModuloController
         try {
             $egreso = $this->service->getPorId($id, $idEmpresa);
             if (!$egreso) { http_response_code(404); echo 'Egreso no encontrado'; exit; }
+            if (\App\Services\modulos\RedRevisionService::esEnRevision($egreso)) {
+                http_response_code(409);
+                header('Content-Type: application/json');
+                echo json_encode(['ok' => false, 'mensaje' => 'Este documento lo registró la Red Contable y espera revisión: el comprobante estará disponible cuando se apruebe.']);
+                exit;
+            }
 
             $empresa  = $this->cargarEmpresaParaPdf($idEmpresa, $egreso['id_punto_emision'] ?? null);
             $detalles = $egreso['detalles'] ?? [];
@@ -1212,6 +1218,7 @@ class EgresosController extends BaseModuloController
 
             $egreso = $this->service->getPorId($id, $idEmpresa);
             if (!$egreso) { echo json_encode(['ok' => false, 'mensaje' => 'Egreso no encontrado.']); exit; }
+            if (\App\Services\modulos\RedRevisionService::esEnRevision($egreso)) { echo json_encode(['ok' => false, 'mensaje' => 'Este documento lo registró la Red Contable y espera revisión: el comprobante estará disponible cuando se apruebe.']); exit; }
 
             // Destino: correo del POST o, si viene vacío, el del proveedor/empleado.
             $correo = trim($_POST['correo'] ?? '');

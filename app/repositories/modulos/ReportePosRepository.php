@@ -151,7 +151,7 @@ class ReportePosRepository extends BaseRepository
             LEFT JOIN ingresos_detalle idet
                    ON idet.tipo_documento = docs.tipo_documento AND idet.id_referencia_documento = docs.id
             LEFT JOIN ingresos_cabecera ic
-                   ON ic.id = idet.id_ingreso AND ic.estado != 'anulado' AND ic.eliminado = false
+                   ON ic.id = idet.id_ingreso AND ic.estado NOT IN ('anulado', 'en_revision') AND ic.eliminado = false
             LEFT JOIN ingresos_pagos ip ON ip.id_ingreso = ic.id
             LEFT JOIN empresa_formas_pago efp ON efp.id = ip.id_forma_cobro
             GROUP BY efp.nombre, efp.tipo

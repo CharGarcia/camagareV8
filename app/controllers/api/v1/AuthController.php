@@ -83,6 +83,12 @@ class AuthController extends ApiBaseController
         // Credenciales correctas: pone el contador de fallos a cero y deja auditoría.
         $rateLimit->registrarExito($cedula);
 
+        // Red Contable: las cuentas solo de la Red funcionan únicamente en la web
+        // (docs/diseno/red-contadores-fase1.md §5.3). Va antes de cualquier otra regla.
+        if (!empty($user['solo_red'])) {
+            $this->jsonError('SOLO_WEB', 'Esta cuenta solo funciona en la web.', 403);
+        }
+
         if (empty($user['puede_app_movil'])) {
             $this->jsonError('APP_MOVIL_NO_HABILITADA', 'Este usuario no tiene permiso para usar la app móvil. Contacte a su administrador.', 403);
         }

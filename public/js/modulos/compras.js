@@ -485,6 +485,10 @@ function CMG_poblarModal(d) {
     const btnExcel = document.getElementById('mcBtnExcel');
     if (btnExcel) btnExcel.classList.toggle('d-none', !(d.id > 0));
 
+    // Pestaña «Documento» (foto/PDF del documento físico): solo compras sin XML.
+    // Ver compras_adjuntos.js.
+    if (typeof window.mcAdjAlPoblar === 'function') window.mcAdjAlPoblar(d, tieneXml);
+
     // Reasignar a otro establecimiento del mismo RUC (botón + aviso)
     mcActualizarReasignarEst(d);
 
@@ -823,6 +827,8 @@ function mcAplicarSoloLectura(d) {
         if (permiteSustentoMigrado && el.id === 'mcSustento') return;
         if (permiteDeducible && el.id === 'mcDeducible') return;
         if (permiteRubro && el.id === 'mcRubroGasto') return;
+        // Adjuntar la foto/PDF del documento no cambia montos ni asiento: sigue permitido.
+        if (el.closest && el.closest('#tabAdjuntos')) return;
         el.disabled = true;
         el.classList.add('mc-lock-off');
     };
@@ -1071,6 +1077,9 @@ function CMG_resetModal() {
     // Ocultar botón Excel (compra nueva / sin guardar)
     const btnExcel = document.getElementById('mcBtnExcel');
     if (btnExcel) btnExcel.classList.add('d-none');
+
+    // Pestaña «Documento»: compra nueva, sin adjuntos ni pendientes (compras_adjuntos.js)
+    if (typeof window.mcAdjReset === 'function') window.mcAdjReset();
 
     // Ocultar botón y aviso de reasignar establecimiento (compra nueva)
     mcActualizarReasignarEst(null);
@@ -2664,14 +2673,22 @@ window.CMG_guardar = async function() {
         if (data.ok) {
             Swal.fire({ icon: 'success', title: 'Éxito', text: data.mensaje, timer: 1500, showConfirmButton: false });
             if (typeof mcLimpiarBorrador === 'function') mcLimpiarBorrador();
-            
+
+            // Foto/PDF del documento elegidos antes de guardar (compra nueva): se suben ahora.
+            if (typeof window.mcAdjSubirPendientes === 'function') await window.mcAdjSubirPendientes(data.id);
+
             // En lugar de cerrar, recargamos la compra para habilitar retenciones y otros procesos
             const compRes = await fetch(`${window.CMG_urlBase}/getCompraAjax?id=${data.id}`);
             const compData = await compRes.json();
             if (compData.ok) {
                 CMG_poblarModal(compData.data);
             }
-            
+
+            // Compra manual recién creada sin foto/PDF: sugerir adjuntarlo (opcional).
+            if (!id && compData.ok && typeof window.mcAdjSugerirTrasCrear === 'function') {
+                window.mcAdjSugerirTrasCrear(data.mensaje);
+            }
+
             CMG_fetchSearch(window.CMG_currentPage);
         } else {
             Swal.fire({ icon: 'error', title: 'Error', text: data.mensaje });

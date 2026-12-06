@@ -83,7 +83,7 @@ class ChequeRepository extends BaseRepository
               AND ep.eliminado = FALSE
               AND e.eliminado  = FALSE
               AND UPPER(COALESCE(ep.tipo_operacion_bancaria, '')) = 'CHEQUE'
-              AND UPPER(COALESCE(e.estado, '')) <> 'ANULADO'
+              AND UPPER(COALESCE(e.estado, '')) NOT IN ('ANULADO', 'EN_REVISION')
               AND COALESCE(ep.estado_cheque, 'vigente') <> 'anulado'
         ";
     }

@@ -85,7 +85,7 @@ class ChequePosfechadoService
         $vivo = !self::esVerdadero($m['movimiento_eliminado'])
             && !empty($m['fecha_banco'])
             && !self::esVerdadero($m['documento_eliminado'])
-            && strtolower(trim((string) $m['documento_estado'])) !== 'anulado'
+            && !in_array(strtolower(trim((string) $m['documento_estado'])), ['anulado', 'en_revision'], true)
             && !self::esVerdadero($m['pago_eliminado'])
             && strtolower(trim((string) ($m['estado_cheque'] ?? 'vigente'))) !== 'anulado'
             && self::aplicaPuente($puente, $m['tipo_operacion_bancaria'], $m['forma_tipo'], $m['fecha_cobro'], $m['fecha_emision']);
@@ -248,6 +248,9 @@ class ChequePosfechadoService
             }
             if (strtolower((string) $p['ingreso_estado']) === 'anulado') {
                 throw new \Exception('El ingreso de este cheque ya está anulado.');
+            }
+            if (strtolower((string) $p['ingreso_estado']) === 'en_revision') {
+                throw new \Exception('El ingreso de este cheque lo registró la Red Contable y espera revisión: no se puede protestar hasta que se apruebe.');
             }
             if (!empty($p['fecha_banco'])) {
                 throw new \Exception('El banco ya cobró este cheque (tiene Fecha Banco en Conciliación Bancaria): quite primero la Fecha Banco si en realidad fue devuelto.');

@@ -75,6 +75,13 @@ class Permisos
             'eliminar' => true, 'todo' => true,
         ];
 
+        // Modo tarea de la Red Contable: en la empresa de la tarea, el miembro solo tiene los
+        // permisos que da la tarea (nunca los de modulos_asignados, ni los de su nivel real).
+        if ($idU === (int) ($_SESSION['id_usuario'] ?? 0)
+            && ($pTarea = RedTarea::permisosRuta($pathMvc, $idE)) !== null) {
+            return self::$cache[$key] = $pTarea;
+        }
+
         // Nivel 3 (superadmin): acceso total incondicional. NO depende de modulos_asignados
         // — ni de que no exista fila, ni de lo que esa fila diga si existiera. Se resuelve
         // antes de tocar el modelo/BD para no quedar nunca sujeto a datos de permisos.

@@ -49,11 +49,17 @@ $base = BASE_URL;
                 <input type="hidden" name="force_login" id="force_login" value="">
                 <div class="mb-3">
                     <label for="cedula" class="form-label">Cédula</label>
-                    <input type="text" class="form-control" id="cedula" name="cedula" placeholder="Ingresa tu cédula" required autofocus>
+                    <input type="text" class="form-control" id="cedula" name="cedula" placeholder="Ingresa tu cédula" required autofocus autocomplete="username">
                 </div>
                 <div class="mb-3">
                     <label for="password" class="form-label">Contraseña</label>
-                    <input type="password" class="form-control" id="password" name="password" placeholder="Ingresa tu contraseña" required>
+                    <div class="input-group">
+                        <input type="password" class="form-control" id="password" name="password" placeholder="Ingresa tu contraseña" required autocomplete="current-password" autocapitalize="off" spellcheck="false">
+                        <button type="button" class="btn btn-outline-secondary" id="btn-ver-clave" title="Mostrar contraseña" tabindex="-1"><i class="bi bi-eye"></i></button>
+                    </div>
+                    <div id="aviso-mayus" class="form-text text-warning d-none">
+                        <i class="bi bi-exclamation-triangle"></i> Bloq Mayús está activado.
+                    </div>
                 </div>
                 <button type="submit" class="btn btn-primary w-100 mb-2" id="btn-login">
                     <i class="bi bi-box-arrow-in-right"></i> Iniciar sesión
@@ -96,6 +102,27 @@ $base = BASE_URL;
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+    // Ojo para ver/ocultar la contraseña y aviso de Bloq Mayús.
+    (function () {
+        var input = document.getElementById('password');
+        var btn   = document.getElementById('btn-ver-clave');
+        var aviso = document.getElementById('aviso-mayus');
+        btn.addEventListener('click', function () {
+            var ver = input.type === 'password';
+            input.type = ver ? 'text' : 'password';
+            btn.querySelector('i').className = ver ? 'bi bi-eye-slash' : 'bi bi-eye';
+            btn.title = ver ? 'Ocultar contraseña' : 'Mostrar contraseña';
+            input.focus();
+        });
+        function revisarMayus(e) {
+            if (e.getModifierState) aviso.classList.toggle('d-none', !e.getModifierState('CapsLock'));
+        }
+        input.addEventListener('keydown', revisarMayus);
+        input.addEventListener('keyup', revisarMayus);
+        input.addEventListener('blur', function () { aviso.classList.add('d-none'); });
+    })();
+    </script>
     <script>
     // Control de sesiones concurrentes
     (function() {

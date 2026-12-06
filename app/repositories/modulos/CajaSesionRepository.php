@@ -206,7 +206,7 @@ class CajaSesionRepository extends BaseRepository
                   FROM ingresos_detalle idet
                   JOIN ingresos_cabecera ic ON ic.id = idet.id_ingreso
                                            AND ic.eliminado = false
-                                           AND ic.estado <> 'anulado'
+                                           AND ic.estado NOT IN ('anulado', 'en_revision')
                   JOIN ingresos_pagos ip ON ip.id_ingreso = ic.id
                  WHERE idet.id_referencia_documento = t.id_doc
                    AND idet.tipo_documento = t.tipo_doc

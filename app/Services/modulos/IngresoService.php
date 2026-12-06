@@ -253,6 +253,11 @@ class IngresoService
         // 4. Validar fecha de emisión vs fechas de documentos
         $this->validarFechaVsDocumentos($data);
 
+        // Estado: lo decide el servidor. En modo tarea de la Red Contable nace «en revisión»
+        // (reserva el saldo; sin asiento hasta que se apruebe). Ver RedRevisionService.
+        $data['estado'] = \App\Services\modulos\RedRevisionService::estadoAlCrear(isset($data['estado']) ? (string) $data['estado'] : null);
+        $enRevision = $data['estado'] === \App\Services\modulos\RedRevisionService::ESTADO;
+
         $db = Database::getConnection();
         $managedTransaction = !$db->inTransaction();
         if ($managedTransaction) {
@@ -287,8 +292,11 @@ class IngresoService
                 }
             }
 
-            // Recibos que este cobro dejó pagados por completo: pasan a 'emitido'.
-            $this->emitirRecibosPagados($data, $idEmpresa, $idUsuario);
+            // Recibos que este cobro dejó pagados por completo: pasan a 'emitido'. En revisión
+            // todavía no: se emiten al aprobarlo.
+            if (!$enRevision) {
+                $this->emitirRecibosPagados($data, $idEmpresa, $idUsuario);
+            }
 
             // Insert Pagos (Formas de Cobro)
             if (!empty($data['pagos']) && is_array($data['pagos'])) {
@@ -375,6 +383,10 @@ class IngresoService
         foreach (['id_establecimiento', 'id_punto_emision', 'establecimiento', 'punto_emision', 'secuencial', 'numero_ingreso'] as $campo) {
             $data[$campo] = $original[$campo] ?? null;
         }
+        // Red Contable: en modo tarea solo lo propio de la tarea; fuera, nada en revisión.
+        (new \App\Services\modulos\RedRevisionService())->validarEdicion($original, 'ingresos_cabecera', $id, (int) $data['id_empresa'], (int) ($data['id_usuario'] ?? 0));
+        $enRevision = \App\Services\modulos\RedRevisionService::esEnRevision($original);
+        $data['estado'] = $original['estado'];
 
         // Traslado de saldo a favor de una factura al anticipo del cliente: su monto lo fija el
         // sistema (el saldo a favor, validado bajo candado). Editarlo a mano lo desligaría de
@@ -457,7 +469,9 @@ class IngresoService
 
             // Recibos que el cobro modificado dejó pagados por completo: pasan a 'emitido'.
             // Si la edición baja lo cobrado, el recibo ya emitido se queda emitido.
-            $this->emitirRecibosPagados($data, $idEmpresa, (int) ($data['id_usuario'] ?? $_SESSION['id_usuario'] ?? 0));
+            if (!$enRevision) {
+                $this->emitirRecibosPagados($data, $idEmpresa, (int) ($data['id_usuario'] ?? $_SESSION['id_usuario'] ?? 0));
+            }
 
             // Insert Payments
             if (!empty($data['pagos']) && is_array($data['pagos'])) {
@@ -489,8 +503,8 @@ class IngresoService
             throw $e;
         }
 
-        // Regenerar el asiento contable fuera de la transacción.
-        if ($managedTransaction) {
+        // Regenerar el asiento contable fuera de la transacción (en revisión no tiene).
+        if ($managedTransaction && !$enRevision) {
             $this->generarAsientoContableSeguro($id, $data);
             $this->generarAsientoRecibosEmitidos($data);
         }
@@ -512,6 +526,7 @@ class IngresoService
         if ($ingreso['estado'] === 'anulado') {
             throw new \Exception('El ingreso ya se encuentra anulado.');
         }
+        \App\Services\modulos\RedRevisionService::validarNoEnRevision($ingreso, 'anular');
 
         $idsSaldo = $this->repository->getSaldosInicialesReferenciados($id);
 
@@ -590,6 +605,7 @@ class IngresoService
         if (!$ingreso) {
             throw new \Exception('Ingreso no encontrado.');
         }
+        \App\Services\modulos\RedRevisionService::validarNoEnRevision($ingreso, 'eliminar');
 
         $idsSaldo = $this->repository->getSaldosInicialesReferenciados($id);
 
@@ -807,8 +823,11 @@ class IngresoService
      */
     public function tareasPostCommit(int $idIngreso, array $data): void
     {
-        $this->generarAsientoContableSeguro($idIngreso, $data);
-        $this->generarAsientoRecibosEmitidos($data);
+        // En revisión (Red Contable): sin asiento ni recibos emitidos hasta que se apruebe.
+        if (($data['estado'] ?? null) !== \App\Services\modulos\RedRevisionService::ESTADO) {
+            $this->generarAsientoContableSeguro($idIngreso, $data);
+            $this->generarAsientoRecibosEmitidos($data);
+        }
         $this->recalcularSaldosInicialesCxc($this->saldoIdsDesdeDetalles($data), (int) $data['id_empresa']);
     }
 
@@ -887,7 +906,9 @@ class IngresoService
         }
 
         $ingreso = $this->repository->getPorId($idIngreso, $idEmpresa);
-        if (!$ingreso) {
+        // En revisión de la Red Contable no hay asiento (se genera al aprobar). Esta guardia
+        // cubre también la regeneración y la sincronización masiva de asientos.
+        if (!$ingreso || \App\Services\modulos\RedRevisionService::esEnRevision($ingreso)) {
             return;
         }
 
@@ -1010,6 +1031,7 @@ class IngresoService
         if (!$ingreso) {
             throw new \Exception('Ingreso no encontrado.');
         }
+        \App\Services\modulos\RedRevisionService::validarNoEnRevision($ingreso, 'contabilizar');
         return (new AsientoManualDocumentoService($this->logService))->registrar(
             $ingreso,
             $this->cabeceraAsiento($ingreso),

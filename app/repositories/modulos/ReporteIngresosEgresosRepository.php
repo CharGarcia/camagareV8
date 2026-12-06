@@ -172,7 +172,7 @@ class ReporteIngresosEgresosRepository extends BaseRepository
         // Los anulados se ven únicamente pidiéndolos (estado = ANULADO).
         $w .= strtoupper($f['estado'] ?? '') === 'ANULADO'
             ? " AND LOWER(c.estado) = 'anulado'"
-            : " AND LOWER(COALESCE(c.estado, '')) <> 'anulado'";
+            : " AND LOWER(COALESCE(c.estado, '')) NOT IN ('anulado', 'en_revision')";
         if ($f['monto_min'] !== '' && $f['monto_min'] !== null) { $w .= " AND c.monto_total >= :montomin"; $params[':montomin'] = (float)$f['monto_min']; }
         if ($f['monto_max'] !== '' && $f['monto_max'] !== null) { $w .= " AND c.monto_total <= :montomax"; $params[':montomax'] = (float)$f['monto_max']; }
         if (!empty($f['id_concepto'])) {
@@ -896,7 +896,7 @@ class ReporteIngresosEgresosRepository extends BaseRepository
         foreach ($this->flujosAnticipos($f) as $flujo) {
             if ($flujo === 'INGRESO') {
                 $vig = "c.id_empresa = :id_empresa AND c.eliminado = false AND c.tipo_ambiente = " . self::AMB
-                     . " AND LOWER(COALESCE(c.estado, '')) <> 'anulado'";
+                     . " AND LOWER(COALESCE(c.estado, '')) NOT IN ('anulado', 'en_revision')";
                 $ramas[] = "SELECT 'INGRESO'::varchar AS tipo_flujo, a.id_cliente AS id_tercero, a.fecha_saldo::date AS fecha,
                                    'SALDO_INICIAL'::varchar AS origen, ''::varchar AS numero, COALESCE(fp.nombre, '')::varchar AS forma,
                                    COALESCE(a.observaciones, '')::text AS detalle, a.saldo_inicial AS monto, 0 AS id_doc
@@ -920,7 +920,7 @@ class ReporteIngresosEgresosRepository extends BaseRepository
                             WHERE $vig" . \App\Helpers\AbonosVentaSql::sinTrasladoSaldoFavor('c');
             } else {
                 $vig = "c.id_empresa = :id_empresa AND c.eliminado = false AND c.tipo_ambiente = " . self::AMB
-                     . " AND LOWER(COALESCE(c.estado, '')) <> 'anulado'";
+                     . " AND LOWER(COALESCE(c.estado, '')) NOT IN ('anulado', 'en_revision')";
                 $ramas[] = "SELECT 'EGRESO'::varchar, a.id_proveedor, a.fecha_saldo::date,
                                    'SALDO_INICIAL'::varchar, ''::varchar, COALESCE(fp.nombre, '')::varchar,
                                    COALESCE(a.observaciones, '')::text, a.saldo_inicial, 0

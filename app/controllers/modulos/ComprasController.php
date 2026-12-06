@@ -1593,6 +1593,158 @@ class ComprasController extends BaseModuloController
 
 
     // ─────────────────────────────────────────────────────────────────────────
+    // DOCUMENTO FÍSICO (foto o PDF adjunto) — pestaña «Documento» del modal
+    // Ver CompraAdjuntoService. Las compras con XML del SRI no lo necesitan.
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /** Lista de archivos adjuntos de la compra. */
+    public function getAdjuntosAjax(): void
+    {
+        $this->requireLeer();
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idCompra  = (int) ($_GET['id_compra'] ?? 0);
+
+        try {
+            $svc    = new \App\Services\modulos\CompraAdjuntoService();
+            $compra = $svc->getCompra($idCompra, $idEmpresa);
+            if ($compra === null) {
+                $this->json(['ok' => false, 'mensaje' => 'Compra no encontrada.'], 404);
+            }
+            $this->requireRegistroPropio($compra);
+
+            $this->json(['ok' => true, 'adjuntos' => $svc->listar($idCompra, $idEmpresa)]);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['ok' => false, 'mensaje' => 'No se pudieron cargar los archivos adjuntos.'], 500);
+        }
+    }
+
+    /**
+     * Sube la foto o el PDF del documento. Basta permiso de crear O de actualizar:
+     * quien solo puede crear compras también adjunta el documento de la que acaba de crear.
+     */
+    public function subirAdjuntoAjax(): void
+    {
+        $this->requireLeer();
+        $perm = $this->getPermisos();
+        if (empty($perm['crear']) && empty($perm['actualizar'])) {
+            $this->json(['ok' => false, 'mensaje' => 'No tiene permiso para adjuntar documentos a compras.'], 403);
+        }
+
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        $idCompra  = (int) ($_POST['id_compra'] ?? 0);
+
+        try {
+            $svc    = new \App\Services\modulos\CompraAdjuntoService();
+            $compra = $svc->getCompra($idCompra, $idEmpresa);
+            if ($compra === null) {
+                $this->json(['ok' => false, 'mensaje' => 'Compra no encontrada.'], 404);
+            }
+            $this->requireRegistroPropio($compra);
+
+            $ids = $svc->subir($idCompra, $idEmpresa, $idUsuario, self::normalizarArchivos($_FILES['archivos'] ?? null));
+
+            $this->json([
+                'ok'       => true,
+                'mensaje'  => count($ids) === 1 ? 'Archivo adjuntado.' : count($ids) . ' archivos adjuntados.',
+                'adjuntos' => $svc->listar($idCompra, $idEmpresa),
+            ]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'mensaje' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['ok' => false, 'mensaje' => 'No se pudo guardar el archivo. Intente nuevamente.'], 500);
+        }
+    }
+
+    /** Eliminación lógica de un adjunto (el archivo queda en el servidor). */
+    public function eliminarAdjuntoAjax(): void
+    {
+        $this->requireActualizar();
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        $id        = (int) ($_POST['id'] ?? 0);
+
+        try {
+            $svc = new \App\Services\modulos\CompraAdjuntoService();
+            $adj = $svc->getAdjunto($id, $idEmpresa);
+            if ($adj === null) {
+                $this->json(['ok' => false, 'mensaje' => 'El archivo no existe o ya fue eliminado.'], 404);
+            }
+            $this->requireRegistroPropio($adj, 'compra_created_by');
+
+            $svc->eliminar($id, $idEmpresa, $idUsuario);
+            $this->json(['ok' => true, 'adjuntos' => $svc->listar((int) $adj['id_compra'], $idEmpresa)]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'mensaje' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['ok' => false, 'mensaje' => 'No se pudo eliminar el archivo.'], 500);
+        }
+    }
+
+    /**
+     * Sirve el archivo con su tipo real (inline: la foto se ve en el visor del modal y
+     * el PDF lo abre CMG_pdfDocumento). ?descargar=1 lo fuerza como descarga.
+     */
+    public function verAdjunto(): void
+    {
+        $this->requireLeer();
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $id        = (int) ($_GET['id'] ?? 0);
+
+        $svc  = new \App\Services\modulos\CompraAdjuntoService();
+        $adj  = $svc->getAdjunto($id, $idEmpresa);
+        $this->requireRegistroPropio($adj, 'compra_created_by');
+        $ruta = $adj !== null ? $svc->rutaArchivo($adj) : null;
+
+        if ($ruta === null) {
+            http_response_code(404);
+            header('Content-Type: application/json');
+            echo json_encode(['ok' => false, 'mensaje' => 'El archivo no está disponible.']);
+            exit;
+        }
+
+        $mime   = (string) $adj['tipo_mime'];
+        $nombre = str_replace(['"', "\r", "\n"], '', (string) $adj['nombre_original']);
+        $modo   = !empty($_GET['descargar']) ? 'attachment' : 'inline';
+
+        header('Content-Type: ' . $mime);
+        header('Content-Disposition: ' . $modo . '; filename="' . $nombre . '"; filename*=UTF-8\'\'' . rawurlencode($nombre));
+        header('Content-Length: ' . filesize($ruta));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, max-age=0, no-store');
+        readfile($ruta);
+        exit;
+    }
+
+    /** $_FILES['archivos'] (múltiple o simple) → lista de archivos sueltos. */
+    private static function normalizarArchivos(?array $f): array
+    {
+        if ($f === null || !isset($f['name'])) {
+            return [];
+        }
+        if (!is_array($f['name'])) {
+            return ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE ? [] : [$f];
+        }
+        $lista = [];
+        foreach ($f['name'] as $i => $nombre) {
+            if (($f['error'][$i] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            $lista[] = [
+                'name'     => $nombre,
+                'type'     => $f['type'][$i] ?? '',
+                'tmp_name' => $f['tmp_name'][$i] ?? '',
+                'error'    => $f['error'][$i] ?? UPLOAD_ERR_NO_FILE,
+                'size'     => $f['size'][$i] ?? 0,
+            ];
+        }
+        return $lista;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
     // ELIMINAR AJAX
     // ─────────────────────────────────────────────────────────────────────────
 

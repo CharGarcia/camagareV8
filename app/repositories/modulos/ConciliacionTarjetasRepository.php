@@ -343,7 +343,7 @@ class ConciliacionTarjetasRepository extends BaseRepository
 
         $where = "WHERE ic.id_empresa = :e
                     AND ic.eliminado  = FALSE
-                    AND ic.estado    <> 'anulado'
+                    AND ic.estado NOT IN ('anulado', 'en_revision')
                     AND ic.tipo_ambiente = :amb
                     AND ip.monto > 0
                     AND {$condicion}";

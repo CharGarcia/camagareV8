@@ -1,5 +1,6 @@
 <?php $base = BASE_URL; ?>
-<?php $menuVertical = ($tipoMenu ?? 'horizontal') === 'vertical'; ?>
+<?php $modoTareaRed = \App\Helpers\RedTarea::activa(); ?>
+<?php $menuVertical = !$modoTareaRed && ($tipoMenu ?? 'horizontal') === 'vertical'; ?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -9,8 +10,13 @@
 <body class="bg-light<?= $menuVertical ? ' cmg-menu-vertical' : '' ?><?= $menuVertical && !empty($sidebarColapsado) ? ' cmg-sidebar-colapsado' : '' ?>">
     <div id="cmg-dropdown-portal"></div>
     <header class="cmg-sticky-header">
-        <?php require MVC_APP . '/views/partials/navbar.php'; ?>
-        <?php if (!$menuVertical): ?>
+        <?php if ($modoTareaRed): ?>
+            <?php /* Modo tarea de la Red Contable: sin navbar ni menú (nombre real de la empresa, otros módulos). */ ?>
+            <?php require MVC_APP . '/views/partials/red_tarea_barra.php'; ?>
+        <?php else: ?>
+            <?php require MVC_APP . '/views/partials/navbar.php'; ?>
+        <?php endif; ?>
+        <?php if (!$menuVertical && !$modoTareaRed): ?>
         <div class="cmg-menu-wrapper">
             <?php require MVC_APP . '/views/partials/menu-modulos.php'; ?>
         </div>
@@ -41,8 +47,10 @@
         </div>
     </main>
     <?php require MVC_APP . '/views/partials/scripts.php'; ?>
+    <?php if (!$modoTareaRed): ?>
     <?php require MVC_APP . '/views/partials/contabilidad_auto.php'; ?>
     <?php require MVC_APP . '/views/partials/soporte_widget.php'; ?>
     <?php require MVC_APP . '/views/partials/novedades_modal.php'; ?>
+    <?php endif; ?>
 </body>
 </html>

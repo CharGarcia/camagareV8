@@ -12,7 +12,9 @@
  */
 
 $idUsuarioAgente = (int) ($_SESSION['id_usuario'] ?? 0);
-if ($idUsuarioAgente > 0):
+// En modo tarea de la Red Contable la sesión está en la empresa de un cliente: la
+// extensión no se conecta ahí.
+if ($idUsuarioAgente > 0 && empty($_SESSION['red_tarea'])):
     $agenteTokenGlobal = (new \App\models\Usuario())->asegurarAgenteToken($idUsuarioAgente);
     $agenteBaseGlobal  = rtrim(BASE_URL ?? '', '/');
 ?>

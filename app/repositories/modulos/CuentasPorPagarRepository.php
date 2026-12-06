@@ -1498,7 +1498,7 @@ class CuentasPorPagarRepository extends BaseRepository
                  SELECT 'egreso', ec.id, ec.fecha_emision, -ed.monto_pagado
                  FROM egresos_detalle ed
                  JOIN egresos_cabecera ec ON ec.id = ed.id_egreso
-                 WHERE ec.id_empresa = :e AND ec.estado != 'anulado' AND ec.eliminado = FALSE AND ed.eliminado = FALSE
+                 WHERE ec.id_empresa = :e AND ec.estado NOT IN ('anulado', 'en_revision') AND ec.eliminado = FALSE AND ed.eliminado = FALSE
                    AND (   (ed.tipo_documento = 'COMPRA'        AND ed.id_referencia_documento IN (SELECT id FROM com))
                         OR (ed.tipo_documento = 'LIQUIDACION'   AND ed.id_referencia_documento IN (SELECT id FROM liq))
                         OR (ed.tipo_documento = 'IMPORTACION'   AND ed.id_referencia_documento IN (SELECT id FROM imp))

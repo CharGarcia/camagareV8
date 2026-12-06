@@ -75,7 +75,7 @@ class ReporteRestauranteRepository extends BaseRepository
                         FROM ingresos_detalle idet
                         JOIN ingresos_cabecera ic ON ic.id = idet.id_ingreso
                                                  AND ic.eliminado = false
-                                                 AND ic.estado <> 'anulado'
+                                                 AND ic.estado NOT IN ('anulado', 'en_revision')
                         JOIN ingresos_pagos ip ON ip.id_ingreso = ic.id
                        WHERE idet.id_referencia_documento = g.id_documento
                          AND idet.tipo_documento = g.tipo_documento
@@ -447,7 +447,7 @@ class ReporteRestauranteRepository extends BaseRepository
                   JOIN ingresos_cabecera ic ON ic.id = idet.id_ingreso
                                            AND ic.id_empresa = :ei
                                            AND ic.eliminado = false
-                                           AND ic.estado <> 'anulado'
+                                           AND ic.estado NOT IN ('anulado', 'en_revision')
                   JOIN ingresos_pagos ip ON ip.id_ingreso = ic.id
                  WHERE idet.id_referencia_documento = d.id
                    AND idet.tipo_documento = d.tipo

@@ -5,8 +5,8 @@ categoria: Compras
 ruta_modulo: modulos/compras
 tipo: modulo
 visibilidad: todos
-etiquetas: compras, compra, eliminar nota de credito de compra, nota de credito anulada, eliminar compra, eliminar factura electronica, se vuelve a descargar, no volver a descargar, claves a no registrar, documentos para no descargar, factura anulada en el sri, emitida por error, mover a otro establecimiento, reasignar establecimiento, cambiar sucursal de la compra, compra en otro establecimiento, mismo ruc varios establecimientos, factura de compra, detalle de items, descripcion completa, descripcion cortada, no se ve el codigo, buscar compra, buscador, aparecen compras que no busque, resultados que no corresponden, la busqueda trae otras compras, buscar por numero de autorizacion, filtros, filtrar compras, buscar por producto comprado, filtro de fechas, saldo pendiente, estado de pago, chips, ordenar por dos columnas, ordenar por proveedor y fecha, asiento contable, editar asiento, pestaña asiento, proveedor, xml, sri, entrada de mercaderia, vincular producto, retencion, orden de compra, vincular orden, pedido a proveedor, comparar pedido vs facturado, entrega parcial, recibido parcial, cerrar orden, sustento tributario, codigo de sustento, autorizacion, fecha de caducidad, ats, persona natural, obligada a llevar contabilidad, tipo de contribuyente, registro manual, compra fisica, pagar la compra, pestaña pagos, pagar todas las compras del proveedor, pagar varias facturas, compras pendientes de pago, misma forma de pago, pago masivo, saldo pendiente, valores de terceros, otros conceptos, valores adicionales, bomberos, tasa de basura, recoleccion de basura, planilla de luz, planilla de agua, servicios basicos, informacion adicional, info adicional, nombre muy largo, limite de caracteres, value too long, no se pudo guardar la compra, imprimir, impresora, retencion antes de la factura, enlazar retencion, pdf en dos hojas, segunda hoja casi vacia, totales en otra pagina, el pdf corta la pagina, hoja de mas, asiento no cuadra, el asiento no se genera, asiento manual, registrar asiento a mano, importe total no es subtotal mas iva, supera el maximo de ajuste, xml inconsistente, iva de cabecera distinto al de las lineas, seguro campesino, generar contabilidad, centro de costo, proyecto, centro de costo por factura, proyecto por factura, dos facturas mismo proveedor distinto proyecto, otros rubros de terceros, tasa de pernoctacion, tasa turistica, hotel, hospedaje, rubro dentro del total, iva inflado en el listado, nota de credito de compra, devolucion al proveedor, restar inventario, salida de inventario por nota de credito, procesar salidas, adicional, columna adicional, detalle adicional, det. adicional, informacion adicional del item, detallesAdicionales, dato extra por linea, conceptos de retencion sugeridos, retencion predeterminada del proveedor, datos del proveedor, direccion del proveedor, telefono del proveedor, correo del proveedor, editar proveedor desde la compra, corregir proveedor, abrir ficha del proveedor, direccion cortada, correo cortado, de donde sale el valor del asiento, desglose del asiento, a que corresponde cada valor, que lineas forman la cuenta, detalle de la cuenta por pagar
-version: 2.56
+etiquetas: compras, compra, eliminar nota de credito de compra, nota de credito anulada, eliminar compra, eliminar factura electronica, se vuelve a descargar, no volver a descargar, claves a no registrar, documentos para no descargar, factura anulada en el sri, emitida por error, mover a otro establecimiento, reasignar establecimiento, cambiar sucursal de la compra, compra en otro establecimiento, mismo ruc varios establecimientos, factura de compra, detalle de items, descripcion completa, descripcion cortada, no se ve el codigo, buscar compra, buscador, aparecen compras que no busque, resultados que no corresponden, la busqueda trae otras compras, buscar por numero de autorizacion, filtros, filtrar compras, buscar por producto comprado, filtro de fechas, saldo pendiente, estado de pago, chips, ordenar por dos columnas, ordenar por proveedor y fecha, asiento contable, editar asiento, pestaña asiento, proveedor, xml, sri, entrada de mercaderia, vincular producto, retencion, orden de compra, vincular orden, pedido a proveedor, comparar pedido vs facturado, entrega parcial, recibido parcial, cerrar orden, sustento tributario, codigo de sustento, autorizacion, fecha de caducidad, ats, persona natural, obligada a llevar contabilidad, tipo de contribuyente, registro manual, compra fisica, pagar la compra, pestaña pagos, pagar todas las compras del proveedor, pagar varias facturas, compras pendientes de pago, misma forma de pago, pago masivo, saldo pendiente, valores de terceros, otros conceptos, valores adicionales, bomberos, tasa de basura, recoleccion de basura, planilla de luz, planilla de agua, servicios basicos, informacion adicional, info adicional, nombre muy largo, limite de caracteres, value too long, no se pudo guardar la compra, imprimir, impresora, retencion antes de la factura, enlazar retencion, pdf en dos hojas, segunda hoja casi vacia, totales en otra pagina, el pdf corta la pagina, hoja de mas, asiento no cuadra, el asiento no se genera, asiento manual, registrar asiento a mano, importe total no es subtotal mas iva, supera el maximo de ajuste, xml inconsistente, iva de cabecera distinto al de las lineas, seguro campesino, generar contabilidad, centro de costo, proyecto, centro de costo por factura, proyecto por factura, dos facturas mismo proveedor distinto proyecto, otros rubros de terceros, tasa de pernoctacion, tasa turistica, hotel, hospedaje, rubro dentro del total, iva inflado en el listado, nota de credito de compra, devolucion al proveedor, restar inventario, salida de inventario por nota de credito, procesar salidas, adicional, columna adicional, detalle adicional, det. adicional, informacion adicional del item, detallesAdicionales, dato extra por linea, conceptos de retencion sugeridos, retencion predeterminada del proveedor, datos del proveedor, direccion del proveedor, telefono del proveedor, correo del proveedor, editar proveedor desde la compra, corregir proveedor, abrir ficha del proveedor, direccion cortada, correo cortado, de donde sale el valor del asiento, desglose del asiento, a que corresponde cada valor, que lineas forman la cuenta, detalle de la cuenta por pagar, foto del documento, adjuntar documento, adjuntar foto, subir pdf, escanear factura, factura fisica, respaldo del documento, documento escaneado, foto de la factura, tomar foto, archivo adjunto, pestaña documento
+version: 2.57
 orden: 20
 estado: activo
 ---
@@ -55,6 +55,42 @@ de crédito/débito (04 / 05) entran por su vía propia — la carga del **XML d
 SRI** — y no se capturan a mano desde este selector. Una compra ya registrada con uno de esos
 códigos **conserva su tipo**: al abrirla, el modal agrega su opción y la
 muestra normalmente.
+
+## Adjuntar la foto o el PDF del documento físico
+
+Una compra registrada a mano no tiene XML ni PDF del SRI. Para tener el
+documento de respaldo en el sistema, la ventana de la compra tiene la pestaña
+**Documento**, donde se adjunta la **foto** o el **PDF escaneado** del
+comprobante (por ejemplo, el frente y el reverso de una factura física o de una
+nota de venta).
+
+- **Subir foto o PDF**: elija uno o varios archivos. Se aceptan **JPG, PNG,
+  WEBP y PDF**, hasta **10 MB por archivo** y **10 archivos por compra**.
+- **Tomar foto** (en el celular): abre la cámara para fotografiar el documento.
+  Las fotos grandes se reducen solas antes de subir, sin perder legibilidad.
+- **Compra nueva**: puede elegir los archivos antes de guardar; quedan como
+  *pendiente de guardar* y se adjuntan automáticamente al pulsar **Guardar**.
+- **Compra ya guardada**: cada archivo se adjunta al elegirlo.
+- Clic sobre una foto la muestra en grande (con opción de descargarla); clic
+  sobre un PDF ofrece **Imprimir / Descargar / Ver**.
+- El número junto al nombre de la pestaña indica cuántos archivos tiene la
+  compra. Si una compra guardada no tiene ninguno, la pestaña muestra un
+  **«!» amarillo** como recordatorio.
+
+Adjuntar el documento es **opcional, pero recomendado**: al registrar una compra
+manual sin haber elegido archivos, el sistema pregunta *¿Desea adjuntar la foto
+o el PDF del documento físico?* — **Adjuntar ahora** abre la pestaña Documento y
+el selector de archivos; **Ahora no** deja la compra guardada igual. La pregunta
+sale solo al crear la compra, no cada vez que se modifica.
+
+La pestaña **no aparece** en las compras cargadas desde el XML del SRI: esas ya
+tienen su comprobante electrónico (botones XML y PDF de la barra superior).
+
+Adjuntar el documento **no cambia** montos, IVA ni el asiento, por eso se
+permite también en compras de un período contable cerrado o migradas. Cada
+archivo adjuntado o quitado queda en la pestaña **Información** de la compra.
+Quitar un archivo lo retira de la compra, pero el sistema conserva la copia
+(nada se borra físicamente).
 
 ## Deducible y rubro del gasto personal
 
@@ -837,6 +873,10 @@ ve solo las que registró.
 La pestaña **Asiento contable** no se rige por los permisos de Compras sino por
 los de *Contabilidad → Asientos Contables* (ver la sección anterior).
 
+Pestaña **Documento** (foto o PDF): verla requiere el permiso de **ver**;
+adjuntar, el de **crear** o **modificar**; quitar un archivo, el de
+**modificar**. Sin acceso total, solo en las compras que registró el usuario.
+
 ## Registrar un pago desde la compra (pestaña Pagos)
 
 En la pestaña **Pagos** de la compra se registran pagos totales o parciales
@@ -918,6 +958,11 @@ registrado a mano) no hay desglose automático.
   proveedor"**: está duplicando. Búsquela en el listado.
 - **"El ítem debe estar vinculado a un producto del catálogo"**: falta vincular
   esa línea antes de procesar la entrada al inventario.
+- **"… solo se aceptan fotos (JPG, PNG, WEBP) o PDF"** / **"… no es un PDF
+  válido"** (pestaña Documento): el archivo no es una foto ni un PDF real (por
+  ejemplo, un Word renombrado). Expórtelo a PDF o tome una foto.
+- **"… supera el máximo de 10 MB"**: escanee el PDF con menor resolución o
+  divídalo en partes.
 - **"No se puede eliminar la compra porque tiene una retención asociada"**:
   elimine primero la retención.
 - **"El comprobante no tiene XML"** o **"El XML no tiene un formato válido del
@@ -1015,6 +1060,7 @@ aprobaciones pasa, así que no se paga dos veces.
 
 ## Historial de cambios
 
+- **2.57** — Nueva pestaña **Documento** en la compra: adjuntar la **foto** o el **PDF** del documento físico de las compras registradas a mano (también con la cámara del celular y antes de guardar una compra nueva). Es opcional pero sugerido: al crear una compra manual sin documento el sistema ofrece adjuntarlo y la pestaña muestra «!». Ver *Adjuntar la foto o el PDF del documento físico*. Requiere `database/2026-12-06_compras_adjuntos.sql`.
 - **2.56** — Una **nota de crédito de compra atada a la factura que modifica** ya no se puede pasar a otro establecimiento (ni desde su ventana ni en *Documentos › Reasignar establecimientos*). Ver *Reasignar la compra a otro establecimiento del mismo RUC*.
 - **2.55** — Ventana de la compra: si el RUC tiene varios establecimientos, un **aviso** lo indica (y remite a *Documentos › Reasignar establecimientos* para las reasignaciones masivas) y el botón **Reasignar establecimiento** mueve la compra abierta a otro establecimiento del mismo RUC. Ver *Reasignar la compra a otro establecimiento del mismo RUC*.
 - **2.54** — Pestaña **Pagos**: después de registrar un pago, si el proveedor tiene más compras con saldo, el sistema ofrece **pagarlas con la misma forma de pago** (un egreso por compra). Ver *Pagar las demás compras del proveedor con la misma forma de pago*. Además, botones **Hoy / Documento** para elegir la fecha del egreso, recordados por usuario.

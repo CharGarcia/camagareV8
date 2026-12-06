@@ -75,7 +75,7 @@ class Usuario extends BaseModel
         // Bcrypt (password_hash): $2y$ o $2a$
         if (str_starts_with($stored, '$2y$') || str_starts_with($stored, '$2a$') || str_starts_with($stored, '$2b$')) {
             if (password_verify($password, $stored)) {
-                return ['id' => (int) $user['id'], 'nombre' => $user['nombre'], 'cedula' => $user['cedula'], 'nivel' => (int) $user['nivel'], 'id_empresa_favorita' => $user['id_empresa_favorita'] ? (int)$user['id_empresa_favorita'] : null, 'puede_app_movil' => self::pgBool($user['puede_app_movil'])];
+                return ['id' => (int) $user['id'], 'nombre' => $user['nombre'], 'cedula' => $user['cedula'], 'nivel' => (int) $user['nivel'], 'id_empresa_favorita' => $user['id_empresa_favorita'] ? (int)$user['id_empresa_favorita'] : null, 'puede_app_movil' => self::pgBool($user['puede_app_movil']), 'solo_red' => $this->esSoloRed((int) $user['id'])];
             }
             return false;
         }
@@ -90,10 +90,26 @@ class Usuario extends BaseModel
                     $upd->execute([$newHash, $id]);
                 }
             }
-            return ['id' => (int) $user['id'], 'nombre' => $user['nombre'], 'cedula' => $user['cedula'], 'nivel' => (int) $user['nivel'], 'id_empresa_favorita' => $user['id_empresa_favorita'] ? (int)$user['id_empresa_favorita'] : null, 'puede_app_movil' => self::pgBool($user['puede_app_movil'])];
+            return ['id' => (int) $user['id'], 'nombre' => $user['nombre'], 'cedula' => $user['cedula'], 'nivel' => (int) $user['nivel'], 'id_empresa_favorita' => $user['id_empresa_favorita'] ? (int)$user['id_empresa_favorita'] : null, 'puede_app_movil' => self::pgBool($user['puede_app_movil']), 'solo_red' => $this->esSoloRed((int) $user['id'])];
         }
 
         return false;
+    }
+
+    /**
+     * Cuenta solo de la Red Contable (usuarios.solo_red): entra únicamente al panel
+     * /red-contadores. Consulta aparte y tolerante: si la columna aún no existe (SQL de la
+     * Red sin aplicar) devuelve false y el login sigue funcionando como siempre.
+     */
+    public function esSoloRed(int $id): bool
+    {
+        try {
+            $st = $this->db->prepare('SELECT solo_red FROM usuarios WHERE id = ?');
+            $st->execute([$id]);
+            return self::pgBool($st->fetchColumn());
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /**

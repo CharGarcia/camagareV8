@@ -2060,7 +2060,7 @@ class CuentasPorCobrarRepository extends BaseRepository
                  SELECT 'ingreso', ic.id, ic.fecha_emision, -id2.monto_cobrado
                  FROM ingresos_detalle id2
                  JOIN ingresos_cabecera ic ON ic.id = id2.id_ingreso
-                 WHERE ic.id_empresa = :e AND ic.estado != 'anulado' AND ic.eliminado = FALSE
+                 WHERE ic.id_empresa = :e AND ic.estado NOT IN ('anulado', 'en_revision') AND ic.eliminado = FALSE
                    AND (   (id2.tipo_documento = 'FACTURA'       AND id2.id_referencia_documento IN (SELECT id FROM fac))
                         OR (id2.tipo_documento = 'RECIBO'        AND id2.id_referencia_documento IN (SELECT id FROM rec))
                         OR (id2.tipo_documento = 'SALDO_INICIAL' AND id2.id_referencia_documento IN (SELECT id FROM si)))

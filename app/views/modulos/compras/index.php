@@ -483,6 +483,7 @@ $to         = $to         ?? 0;
 <script src="<?= $base ?>/js/components/detalle_columnas.js?v=<?= asset_ver('/js/components/detalle_columnas.js') ?>"></script>
 <script src="<?= $base ?>/js/components/reasignar_establecimiento_doc.js?v=<?= asset_ver('/js/components/reasignar_establecimiento_doc.js') ?>"></script>
 <script src="<?= $base ?>/js/modulos/compras.js?v=<?= asset_ver('/js/modulos/compras.js') ?>"></script>
+<script src="<?= $base ?>/js/modulos/compras_adjuntos.js?v=<?= asset_ver('/js/modulos/compras_adjuntos.js') ?>"></script>
 <script src="<?= $base ?>/js/modulos/retenciones_compras.js?v=<?= asset_ver('/js/modulos/retenciones_compras.js') ?>"></script>
 
 <script>

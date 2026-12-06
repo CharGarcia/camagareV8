@@ -474,7 +474,7 @@ class FormaPagoRepository extends BaseRepository
                 INNER JOIN ingresos_cabecera ic ON ic.id = ip.id_ingreso
                 WHERE ic.id_empresa = :id_empresa
                   AND ic.eliminado  = FALSE
-                  AND ic.estado    <> 'anulado'
+                  AND ic.estado NOT IN ('anulado', 'en_revision')
                   AND ic.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :id_empresa)
                 GROUP BY ip.id_forma_cobro
             ) ing ON ing.id_forma = efp.id
@@ -484,7 +484,7 @@ class FormaPagoRepository extends BaseRepository
                 INNER JOIN egresos_cabecera ec ON ec.id = ep.id_egreso
                 WHERE ec.id_empresa = :id_empresa
                   AND ec.eliminado  = FALSE
-                  AND ec.estado    <> 'anulado'
+                  AND ec.estado NOT IN ('anulado', 'en_revision')
                   AND ep.eliminado  = FALSE
                   AND ec.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :id_empresa)
                 GROUP BY ep.id_forma_pago
@@ -555,13 +555,14 @@ class FormaPagoRepository extends BaseRepository
 
         // Generado: anticipos registrados vía una OPCIÓN de ingreso/egreso con
         // comportamiento ANTICIPO_CLIENTE (ingresos) / ANTICIPO_PROVEEDOR (egresos)
-        // para ese tercero. Es la fuente principal del saldo a favor.
+        // para ese tercero. Es la fuente principal del saldo a favor. Un anticipo en revisión
+        // (Red Contable) no da saldo hasta aprobarse; lo APLICADO en revisión sí lo reserva.
         if ($esEgreso) {
             $stG = $this->db->prepare(
                 "SELECT COALESCE(SUM(ec.monto_total), 0)
                  FROM egresos_cabecera ec
                  INNER JOIN empresa_opciones_ingreso_egreso o ON o.id = ec.id_egreso_concepto
-                 WHERE ec.id_empresa = :e AND ec.eliminado = FALSE AND ec.estado <> 'anulado'
+                 WHERE ec.id_empresa = :e AND ec.eliminado = FALSE AND ec.estado NOT IN ('anulado', 'en_revision')
                    AND ec.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)
                    AND o.comportamiento = 'ANTICIPO_PROVEEDOR'
                    AND ec.id_proveedor = :t"
@@ -571,7 +572,7 @@ class FormaPagoRepository extends BaseRepository
                 "SELECT COALESCE(SUM(ic.monto_total), 0)
                  FROM ingresos_cabecera ic
                  INNER JOIN empresa_opciones_ingreso_egreso o ON o.id = ic.id_ingreso_concepto
-                 WHERE ic.id_empresa = :e AND ic.eliminado = FALSE AND ic.estado <> 'anulado'
+                 WHERE ic.id_empresa = :e AND ic.eliminado = FALSE AND ic.estado NOT IN ('anulado', 'en_revision')
                    AND ic.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)
                    AND o.comportamiento = 'ANTICIPO_CLIENTE'
                    AND COALESCE(ic.id_cliente, ic.id_recibo_cliente) = :t"
@@ -654,7 +655,7 @@ class FormaPagoRepository extends BaseRepository
                        COALESCE(ec.observaciones, '')::text, ec.monto_total, 1, ec.id
                 FROM egresos_cabecera ec
                 INNER JOIN empresa_opciones_ingreso_egreso o ON o.id = ec.id_egreso_concepto
-                WHERE ec.id_empresa = :e AND ec.eliminado = FALSE AND ec.estado <> 'anulado' AND ec.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)
+                WHERE ec.id_empresa = :e AND ec.eliminado = FALSE AND ec.estado NOT IN ('anulado', 'en_revision') AND ec.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)
                   AND o.comportamiento = 'ANTICIPO_PROVEEDOR' AND ec.id_proveedor = :t
                 UNION ALL
                 SELECT ec.fecha_emision::date, 'APLICADO'::text, 'Aplicado a un pago'::text,
@@ -681,7 +682,7 @@ class FormaPagoRepository extends BaseRepository
                    COALESCE(ic.observaciones, '')::text, ic.monto_total, 1, ic.id
             FROM ingresos_cabecera ic
             INNER JOIN empresa_opciones_ingreso_egreso o ON o.id = ic.id_ingreso_concepto
-            WHERE ic.id_empresa = :e AND ic.eliminado = FALSE AND ic.estado <> 'anulado' AND ic.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)
+            WHERE ic.id_empresa = :e AND ic.eliminado = FALSE AND ic.estado NOT IN ('anulado', 'en_revision') AND ic.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)
               AND o.comportamiento = 'ANTICIPO_CLIENTE'
               AND COALESCE(ic.id_cliente, ic.id_recibo_cliente) = :t
             UNION ALL
@@ -953,13 +954,13 @@ class FormaPagoRepository extends BaseRepository
                  SELECT 'ingreso', ic.id, ic.fecha_emision, ip.monto
                  FROM ingresos_pagos ip
                  JOIN ingresos_cabecera ic ON ic.id = ip.id_ingreso
-                 WHERE ic.id_empresa = :e AND ic.eliminado = FALSE AND ic.estado <> 'anulado'
+                 WHERE ic.id_empresa = :e AND ic.eliminado = FALSE AND ic.estado NOT IN ('anulado', 'en_revision')
                    AND ic.tipo_ambiente = {$amb} AND ip.id_forma_cobro IN ({$cobro})
                  UNION ALL
                  SELECT 'egreso', ec.id, ec.fecha_emision, -ep.monto
                  FROM egresos_pagos ep
                  JOIN egresos_cabecera ec ON ec.id = ep.id_egreso
-                 WHERE ec.id_empresa = :e AND ec.eliminado = FALSE AND ec.estado <> 'anulado' AND ep.eliminado = FALSE
+                 WHERE ec.id_empresa = :e AND ec.eliminado = FALSE AND ec.estado NOT IN ('anulado', 'en_revision') AND ep.eliminado = FALSE
                    AND ec.tipo_ambiente = {$amb} AND ep.id_forma_pago IN ({$pago})
                  UNION ALL
                  SELECT 'traspaso', tc.id, tc.fecha_emision, tc.monto
@@ -1063,14 +1064,14 @@ class FormaPagoRepository extends BaseRepository
                      SELECT 'egreso', ec.id, ec.fecha_emision, ec.monto_total
                      FROM egresos_cabecera ec
                      JOIN empresa_opciones_ingreso_egreso o ON o.id = ec.id_egreso_concepto
-                     WHERE ec.id_empresa = :e AND ec.eliminado = FALSE AND ec.estado <> 'anulado' AND ec.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)
+                     WHERE ec.id_empresa = :e AND ec.eliminado = FALSE AND ec.estado NOT IN ('anulado', 'en_revision') AND ec.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)
                        AND o.comportamiento = 'ANTICIPO_PROVEEDOR'
                      UNION ALL
                      SELECT 'egreso', ec.id, ec.fecha_emision, -ep.monto
                      FROM egresos_pagos ep
                      JOIN egresos_cabecera ec ON ec.id = ep.id_egreso
                      JOIN {$this->table} fp ON fp.id = ep.id_forma_pago AND fp.tipo = 'ANTICIPO'
-                     WHERE ec.id_empresa = :e AND ec.eliminado = FALSE AND ec.estado <> 'anulado' AND ec.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e) AND ep.eliminado = FALSE";
+                     WHERE ec.id_empresa = :e AND ec.eliminado = FALSE AND ec.estado NOT IN ('anulado', 'en_revision') AND ec.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e) AND ep.eliminado = FALSE";
             $tipo = 'egreso';
             $tabla = 'egresos_cabecera';
             $numero = 'x.numero_egreso';
@@ -1082,14 +1083,14 @@ class FormaPagoRepository extends BaseRepository
                      SELECT 'ingreso', ic.id, ic.fecha_emision, ic.monto_total
                      FROM ingresos_cabecera ic
                      JOIN empresa_opciones_ingreso_egreso o ON o.id = ic.id_ingreso_concepto
-                     WHERE ic.id_empresa = :e AND ic.eliminado = FALSE AND ic.estado <> 'anulado' AND ic.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)
+                     WHERE ic.id_empresa = :e AND ic.eliminado = FALSE AND ic.estado NOT IN ('anulado', 'en_revision') AND ic.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)
                        AND o.comportamiento = 'ANTICIPO_CLIENTE'
                      UNION ALL
                      SELECT 'ingreso', ic.id, ic.fecha_emision, -ip.monto
                      FROM ingresos_pagos ip
                      JOIN ingresos_cabecera ic ON ic.id = ip.id_ingreso
                      JOIN {$this->table} fp ON fp.id = ip.id_forma_cobro AND fp.tipo = 'ANTICIPO'
-                     WHERE ic.id_empresa = :e AND ic.eliminado = FALSE AND ic.estado <> 'anulado' AND ic.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)"
+                     WHERE ic.id_empresa = :e AND ic.eliminado = FALSE AND ic.estado NOT IN ('anulado', 'en_revision') AND ic.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e)"
                      . \App\Helpers\AbonosVentaSql::sinTrasladoSaldoFavor('ic');
             $tipo = 'ingreso';
             $tabla = 'ingresos_cabecera';

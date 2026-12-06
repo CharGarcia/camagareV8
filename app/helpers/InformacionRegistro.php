@@ -182,6 +182,19 @@ class InformacionRegistro
                 'ELIMINAR_FORMULA' => 'Fórmula eliminada',
             ],
         ],
+        // Red Contable — pantalla de la empresa: el modal es el de la solicitud de trabajo.
+        'modulos/red-contadores-empresa' => [
+            'tabla'     => 'red_tareas',
+            'nombre'    => 'la solicitud',
+            'etiquetas' => [
+                'RED_SOLICITUD_CREAR'    => 'Solicitud creada',
+                'RED_SOLICITUD_EDITAR'   => 'Solicitud modificada',
+                'RED_SOLICITUD_CANCELAR' => 'Solicitud cancelada',
+                'RED_ADJUNTO_AGREGAR'    => 'Archivo agregado',
+                'RED_ADJUNTO_QUITAR'     => 'Archivo quitado',
+                'RED_MENSAJE'            => 'Mensaje enviado',
+            ],
+        ],
         // Administración del condominio: el modal con pestaña Información es el de la cuota
         // extraordinaria (condominios_aportes).
         'modulos/condominios-config' => [

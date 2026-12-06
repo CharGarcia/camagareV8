@@ -9,6 +9,7 @@ namespace App\controllers;
 
 use App\core\Controller;
 use App\models\Usuario;
+use App\Rules\ClaveSeguraRules;
 use App\Services\LoginRateLimitService;
 use App\Services\SesionActivaService;
 
@@ -101,11 +102,27 @@ class AuthController extends Controller
         }
 
         // Si force_login o no había sesión activa: proceder con el login normal
+        // Un modo tarea de la Red Contable que quedó en esta sesión no pasa a la cuenta que entra.
+        unset($_SESSION['red_tarea'], $_SESSION['red_previo'], $_SESSION['solo_red']);
         $_SESSION['nivel']      = $user['nivel'];
         $_SESSION['nombre']     = $user['nombre'];
         $_SESSION['id_usuario'] = $user['id'];
 
         $nivelUsuario = (int) $user['nivel'];
+
+        // Red Contable: una cuenta solo de la Red no tiene empresas (nunca va a
+        // empresa_asignada, ver docs/diseno/red-contadores-fase1.md §5.2). Entra sin empresa
+        // y directo a su panel; Application::run() la mantiene dentro de /red-contadores.
+        if (!empty($user['solo_red'])) {
+            unset($_SESSION['id_empresa'], $_SESSION['ruc_empresa']);
+            $_SESSION['solo_red'] = true;
+            session_regenerate_id(true);
+            $_SESSION['session_token'] = $sesionSvc->iniciarSesion((int) $user['id']);
+            $redirectUrl = BASE_URL . '/red-contadores';
+            if ($isAjax) { header('Content-Type: application/json'); echo json_encode(['ok' => true, 'redirect' => $redirectUrl]); exit; }
+            $this->redirect($redirectUrl);
+        }
+        unset($_SESSION['solo_red']);
 
         // Nivel 3 (superadmin): acceso total, no depende de empresa_asignada.
         if ($nivelUsuario >= 3) {
@@ -206,8 +223,9 @@ class AuthController extends Controller
             $nuevaClave = trim($_POST['nueva_clave'] ?? '');
             $repetirClave = trim($_POST['repetir_clave'] ?? '');
 
-            if (strlen($nuevaClave) < 4) {
-                $error = 'La nueva contraseña debe tener al menos 4 caracteres.';
+            $errorSeguridad = (new ClaveSeguraRules())->validar($nuevaClave);
+            if ($errorSeguridad !== null) {
+                $error = $errorSeguridad;
             } elseif ($nuevaClave !== $repetirClave) {
                 $error = 'Las contraseñas nuevas no coinciden.';
             } else {
@@ -316,12 +334,13 @@ class AuthController extends Controller
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $password = trim($_POST['password'] ?? '');
             $confirmar = trim($_POST['confirmar_password'] ?? '');
-            if (strlen($password) < 4) {
-                $this->view('auth.confirmUser', ['error' => 'La contraseña debe tener al menos 4 caracteres.', 'email' => $email, 'token' => $token]);
+            $errorSeguridad = (new ClaveSeguraRules())->validar($password);
+            if ($errorSeguridad !== null) {
+                $this->view('auth.confirmUser', ['error' => $errorSeguridad, 'email' => $email, 'token' => $token, 'reintentar' => true]);
                 return;
             }
             if ($password !== $confirmar) {
-                $this->view('auth.confirmUser', ['error' => 'Las contraseñas no coinciden.', 'email' => $email, 'token' => $token]);
+                $this->view('auth.confirmUser', ['error' => 'Las contraseñas no coinciden.', 'email' => $email, 'token' => $token, 'reintentar' => true]);
                 return;
             }
             if ($model->actualizarPasswordPorRecuperacion((int) $usuario['id'], $token, $password)) {

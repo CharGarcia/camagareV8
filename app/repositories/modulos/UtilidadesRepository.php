@@ -401,7 +401,7 @@ class UtilidadesRepository extends BaseRepository
                 INNER JOIN egresos_cabecera e ON e.id = d.id_egreso
                 INNER JOIN utilidades_detalle ud ON ud.id = d.id_referencia_documento
                 WHERE d.tipo_documento = :tipo AND ud.id_empresa = :e
-                  AND e.estado != 'anulado' AND e.eliminado = FALSE AND d.eliminado = FALSE
+                  AND e.estado NOT IN ('anulado', 'en_revision') AND e.eliminado = FALSE AND d.eliminado = FALSE
                   AND EXTRACT(YEAR FROM e.fecha_emision) = :anio
                 GROUP BY ud.id_empleado";
         $st = $this->db->prepare($sql);

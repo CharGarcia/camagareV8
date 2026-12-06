@@ -401,7 +401,7 @@ class ReciboVentaRepository extends BaseRepository
                          JOIN ingresos_cabecera inc ON inc.id = ind.id_ingreso
                         WHERE ind.id_referencia_documento = v.id
                           AND ind.tipo_documento = 'RECIBO'
-                          AND inc.estado != 'anulado'
+                          AND inc.estado NOT IN ('anulado', 'en_revision')
                           AND inc.eliminado = false
                    ) <= 0.005
             RETURNING v.id

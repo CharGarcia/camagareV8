@@ -246,7 +246,7 @@ class ReporteResumenDiarioRepository extends BaseRepository
     {
         $p = [];
         $w = $this->base('c', $idEmpresa, $fecha, $idUsuarioFiltro, 'COALESCE(c.created_by, c.id_usuario)', $p)
-           . " AND LOWER(c.estado) <> 'anulado'";
+           . " AND LOWER(c.estado) NOT IN ('anulado', 'en_revision')";
         return $this->filas("
             WITH cab AS (
                 SELECT c.id, c.numero_ingreso, c.monto_total, c.id_ingreso_concepto, c.observaciones,
@@ -301,7 +301,7 @@ class ReporteResumenDiarioRepository extends BaseRepository
     {
         $p = [];
         $w = $this->base('c', $idEmpresa, $fecha, $idUsuarioFiltro, 'c.created_by', $p)
-           . " AND LOWER(c.estado) <> 'anulado'";
+           . " AND LOWER(c.estado) NOT IN ('anulado', 'en_revision')";
         return $this->filas("
             SELECT c.id, c.numero_egreso AS numero,
                    COALESCE(NULLIF(TRIM(c.beneficiario_nombre), ''), pr.razon_social, emp.nombres_apellidos, '') AS tercero,
@@ -366,13 +366,13 @@ class ReporteResumenDiarioRepository extends BaseRepository
                 SELECT pg.id_forma_cobro AS id_forma, c.fecha_emision AS fecha, pg.monto AS valor
                   FROM ingresos_pagos pg
                   JOIN ingresos_cabecera c ON c.id = pg.id_ingreso
-                 WHERE c.id_empresa = :id_empresa AND c.eliminado = false AND LOWER(c.estado) <> 'anulado'
+                 WHERE c.id_empresa = :id_empresa AND c.eliminado = false AND LOWER(c.estado) NOT IN ('anulado', 'en_revision')
                    AND c.tipo_ambiente = {$amb} AND c.fecha_emision < :fecha
                 UNION ALL
                 SELECT pg.id_forma_pago, c.fecha_emision, -pg.monto
                   FROM egresos_pagos pg
                   JOIN egresos_cabecera c ON c.id = pg.id_egreso
-                 WHERE c.id_empresa = :id_empresa AND c.eliminado = false AND LOWER(c.estado) <> 'anulado'
+                 WHERE c.id_empresa = :id_empresa AND c.eliminado = false AND LOWER(c.estado) NOT IN ('anulado', 'en_revision')
                    AND c.tipo_ambiente = {$amb} AND c.fecha_emision < :fecha
                    AND pg.eliminado = false AND COALESCE(pg.estado_cheque, 'vigente') <> 'anulado'{$traslados}
             ),

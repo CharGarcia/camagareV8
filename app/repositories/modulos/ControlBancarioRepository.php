@@ -208,7 +208,7 @@ class ControlBancarioRepository extends BaseRepository
                     FROM ingresos_pagos ip
                     JOIN ingresos_cabecera ic ON ic.id = ip.id_ingreso
                     WHERE ic.id_empresa = :e AND ic.eliminado = FALSE
-                      AND COALESCE(ic.estado, 'registrado') <> 'anulado'
+                      AND COALESCE(ic.estado, 'registrado') NOT IN ('anulado', 'en_revision')
                       AND ic.tipo_ambiente = (SELECT t FROM amb)
                       AND ip.id_forma_cobro IN ({$marcasCobro})
                       -- Cheque posfechado con cuenta puente: no toca el banco en la fecha del
@@ -221,7 +221,7 @@ class ControlBancarioRepository extends BaseRepository
                     JOIN egresos_cabecera ec ON ec.id = ep.id_egreso
                     WHERE ec.id_empresa = :e AND ec.eliminado = FALSE
                       AND COALESCE(ep.eliminado, FALSE) = FALSE
-                      AND COALESCE(ec.estado, 'registrado') <> 'anulado'
+                      AND COALESCE(ec.estado, 'registrado') NOT IN ('anulado', 'en_revision')
                       AND COALESCE(ep.estado_cheque, 'vigente') <> 'anulado'
                       AND ec.tipo_ambiente = (SELECT t FROM amb)
                       AND ep.id_forma_pago IN ({$marcasPago})
@@ -260,7 +260,7 @@ class ControlBancarioRepository extends BaseRepository
                     JOIN ingresos_cabecera ic ON ic.id = ip.id_ingreso
                     WHERE cbm.id_empresa = :e AND cbm.origen_tipo = 'ingreso' AND cbm.eliminado = FALSE
                       AND cbm.fecha_banco IS NOT NULL
-                      AND ic.eliminado = FALSE AND COALESCE(ic.estado, 'registrado') <> 'anulado'
+                      AND ic.eliminado = FALSE AND COALESCE(ic.estado, 'registrado') NOT IN ('anulado', 'en_revision')
                       AND ic.tipo_ambiente = (SELECT t FROM amb)
                       AND ip.id_forma_cobro IN ({$marcasCobro})
                       AND {$puenteIng}
@@ -271,7 +271,7 @@ class ControlBancarioRepository extends BaseRepository
                     JOIN egresos_cabecera ec ON ec.id = ep.id_egreso
                     WHERE cbm.id_empresa = :e AND cbm.origen_tipo = 'egreso' AND cbm.eliminado = FALSE
                       AND cbm.fecha_banco IS NOT NULL
-                      AND ec.eliminado = FALSE AND COALESCE(ec.estado, 'registrado') <> 'anulado'
+                      AND ec.eliminado = FALSE AND COALESCE(ec.estado, 'registrado') NOT IN ('anulado', 'en_revision')
                       AND COALESCE(ep.eliminado, FALSE) = FALSE AND COALESCE(ep.estado_cheque, 'vigente') <> 'anulado'
                       AND ec.tipo_ambiente = (SELECT t FROM amb)
                       AND ep.id_forma_pago IN ({$marcasPago})
@@ -598,7 +598,7 @@ class ControlBancarioRepository extends BaseRepository
             WHERE ic.id_empresa = :id_empresa_i
               AND ip.id_forma_cobro = :id_forma_i
               AND ic.eliminado = FALSE
-              AND COALESCE(ic.estado, 'registrado') <> 'anulado'
+              AND COALESCE(ic.estado, 'registrado') NOT IN ('anulado', 'en_revision')
               AND ic.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :amb_i)
 
             UNION ALL
@@ -651,7 +651,7 @@ class ControlBancarioRepository extends BaseRepository
               AND ep.id_forma_pago = :id_forma_e
               AND ec.eliminado = FALSE
               AND COALESCE(ep.eliminado, FALSE) = FALSE
-              AND COALESCE(ec.estado, 'registrado') <> 'anulado'
+              AND COALESCE(ec.estado, 'registrado') NOT IN ('anulado', 'en_revision')
               AND COALESCE(ep.estado_cheque, 'vigente') <> 'anulado'
               AND ec.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :amb_e)
 
@@ -1543,7 +1543,8 @@ class ControlBancarioRepository extends BaseRepository
                     FROM ingresos_pagos ip
                     INNER JOIN ingresos_cabecera ic ON ic.id = ip.id_ingreso
                     WHERE ip.id = :id AND ic.id_empresa = :id_empresa
-                      AND ip.id_forma_cobro = :id_forma_pago AND ic.eliminado = FALSE";
+                      AND ip.id_forma_cobro = :id_forma_pago AND ic.eliminado = FALSE
+                      AND COALESCE(ic.estado, '') <> 'en_revision'";
         } elseif ($origenTipo === 'liq_tarj') {
             // Liquidación de tarjetas cerrada depositada en esta cuenta bancaria.
             $sql = "SELECT ct.fecha_conciliacion
@@ -1572,7 +1573,7 @@ class ControlBancarioRepository extends BaseRepository
                     INNER JOIN egresos_cabecera ec ON ec.id = ep.id_egreso
                     WHERE ep.id = :id AND ec.id_empresa = :id_empresa
                       AND ep.id_forma_pago = :id_forma_pago AND ec.eliminado = FALSE
-                      AND COALESCE(ep.eliminado, FALSE) = FALSE";
+                      AND COALESCE(ep.eliminado, FALSE) = FALSE AND COALESCE(ec.estado, '') <> 'en_revision'";
         }
         $st = $this->db->prepare($sql);
         $st->execute([':id' => $origenId, ':id_empresa' => $idEmpresa, ':id_forma_pago' => $idFormaPago]);
