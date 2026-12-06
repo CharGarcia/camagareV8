@@ -986,6 +986,20 @@ class IngresoRepository extends BaseRepository
     }
 
     /**
+     * Red Contable: el revisor aprobó el documento «en revisión» → «registrado». Solo cambia
+     * si sigue en revisión (devuelve false si otro ya lo resolvió).
+     */
+    public function aprobarRevision(int $id, int $idEmpresa, int $idUsuario): bool
+    {
+        $st = $this->db->prepare(
+            "UPDATE ingresos_cabecera SET estado = 'registrado', updated_at = CURRENT_TIMESTAMP, updated_by = :usr
+              WHERE id = :id AND id_empresa = :emp AND eliminado = FALSE AND estado = 'en_revision'"
+        );
+        $st->execute([':usr' => $idUsuario, ':id' => $id, ':emp' => $idEmpresa]);
+        return $st->rowCount() > 0;
+    }
+
+    /**
      * Devuelve los ingresos ACTIVOS (no anulados, no eliminados) que cobran la factura indicada,
      * incluyendo cuántos documentos distintos cobra cada ingreso (para detectar cobros multi-factura).
      *

@@ -4,8 +4,8 @@ resumen: Cómo postular a la Red Contable CaMaGaRe (desde la web o con tu usuari
 categoria: Contabilidad
 tipo: guia
 visibilidad: todos
-etiquetas: red contable, red de contadores, unirme, postular, postulación, trabajar como contador, contador freelance, ganar dinero extra, registro de contadores, panel del contador, auxiliar contable, auditor, niveles, modo tarea, trabajar en la empresa, entrar a la empresa del cliente, salir de la tarea, seudónimo, ruc, registro con ruc, datos del sri, pago al contador
-version: 1.5
+etiquetas: red contable, red de contadores, unirme, postular, postulación, trabajar como contador, contador freelance, ganar dinero extra, registro de contadores, panel del contador, auxiliar contable, auditor, niveles, modo tarea, trabajar en la empresa, entrar a la empresa del cliente, salir de la tarea, seudónimo, ruc, registro con ruc, datos del sri, pago al contador, entregar tarea, entregar a revisión, revisar trabajo, aprobar, devolver, rechazar, corregir, transacciones aprobadas, revisor
+version: 1.6
 orden: 0
 estado: activo
 ---
@@ -86,6 +86,11 @@ uno con:
   nombre de la empresa: es parte del acuerdo de confidencialidad.
 - Si te toca **hacerlo** o **revisarlo**, la fecha límite y hasta cuándo tienes acceso.
 - Las **instrucciones** y mensajes del supervisor.
+- Cuántos **registros** lleva la tarea y en qué van (*Por revisar*, *Aprobado*, *Devuelto*,
+  *Rechazado*). Lo devuelto o rechazado aparece con la observación de quien revisó.
+
+Arriba, junto a tu nivel, ves **Transacciones aprobadas**: los registros de tus trabajos que ya se
+aprobaron. Es la base de tu pago.
 
 ## Trabajar una tarea (modo tarea)
 
@@ -112,6 +117,36 @@ sistema, a la empresa que tenías abierta antes. Si la tarea se cierra, tu acces
 empresa pausa la Red mientras trabajas, el sistema te saca de la tarea solo (en menos de un
 minuto) y te avisa en el panel. Todo lo que haces en modo tarea queda registrado.
 
+## Entregar la tarea a revisión
+
+Cuando terminas, pulsa **Entregar a revisión** junto a la tarea en tu panel. El botón aparece si
+tienes al menos un registro *Por revisar* y ninguno *Devuelto* sin corregir. Al entregar sales de
+la tarea (si estabas dentro) y quien revisa recibe un correo. Mientras la revisan no puedes
+modificar sus registros.
+
+Si te **devuelven** algo, te llega un correo y la tarea queda *En corrección*. En tu panel ves qué
+hay que corregir. Pulsa **Trabajar**, corrige el documento (al guardarlo vuelve a *Por revisar*) y
+vuelve a **Entregar a revisión**. Si no estás de acuerdo con la observación, escribe al supervisor
+de CMG: él tiene la última palabra.
+
+## Revisar el trabajo de otro miembro
+
+Si te toca **revisar** un trabajo, cuando se entrega aparece el botón **Revisar** en tu panel. Se
+abre la página de revisión con cada registro completo: número, fecha, a quién se cobró o pagó,
+las líneas con su cuenta y las formas de cobro o pago. Solo ves el código del cliente.
+
+En cada registro decides:
+
+- **Aprobar**: el documento queda *Registrado* en la empresa, genera su asiento y cuenta en bancos
+  y reportes.
+- **Devolver para corregir**: escribe qué hay que corregir. El documento sigue *En revisión (Red)*
+  y vuelve a quien lo hizo.
+- **Rechazar**: escribe el motivo. El documento se **anula** y libera el saldo que reservaba.
+
+Para devolver o rechazar la observación es obligatoria. Cuando no queda nada por revisar la tarea
+se cierra sola: **Terminada** si no devolviste nada, o *En corrección* si devolviste algo. Quien
+hizo el trabajo recibe un correo en ambos casos.
+
 ## Errores frecuentes
 
 - **«El RUC debe tener 13 dígitos y terminar en 001»**: escribe tu cédula seguida de 001, sin guiones.
@@ -124,10 +159,16 @@ minuto) y te avisa en el panel. Todo lo que haces en modo tarea queda registrado
 - **«Esta tarea no está disponible para trabajar»**: la tarea se cerró, venció tu acceso o la empresa pausó la Red. Escribe al supervisor de CMG.
 - **«Durante una tarea de la Red Contable solo puedes usar el módulo de esa tarea»**: sal de la tarea para volver al resto del sistema.
 - **«En la tarea solo puedes modificar lo que registraste en ella y aún no se revisa»**: ese documento ya se revisó, es de otra tarea o no lo registraste tú.
+- **«Tienes N registro(s) devuelto(s): corrígelos en la tarea antes de entregar»**: entra con **Trabajar**, corrige y vuelve a entregar.
+- **«No hay registros nuevos para revisar»**: registra al menos un documento o, si no había nada que hacer, escribe al supervisor.
+- **«Escribe qué hay que corregir…» / «Escribe por qué se rechaza…»**: para devolver o rechazar hace falta la observación.
+- **«Este registro ya fue revisado o la tarea no está en revisión»**: otra persona ya lo decidió; recarga la página.
+- **«Esta revisión no está disponible»**: no te toca revisar esa tarea, o la empresa pausó la Red.
 - **«Esta cuenta solo funciona en la web»** (app móvil): la Red no está en la app; entra desde el navegador.
 
 ## Historial de cambios
 
+- **1.6** — **Entregar a revisión** y **Revisar**: el revisor aprueba (queda registrado con su asiento), devuelve para corregir o rechaza (se anula) cada registro; la tarea se cierra sola. **Transacciones aprobadas** en el panel.
 - **1.5** — En modo tarea ya se **registra**: lo registrado queda **En revisión (Red)** (reserva el saldo, sin asiento ni efecto en bancos o reportes) y se puede corregir mientras no se revise.
 - **1.4** — La postulación se hace **con RUC** de persona natural: se consulta al SRI, llena el nombre y la ciudad, y guarda los datos para registrarte como proveedor.
 - **1.3** — **Modo tarea**: botón **Trabajar** para entrar a la empresa del cliente con su código, solo al módulo del trabajo y, por ahora, solo de consulta; **Salir de la tarea**.

@@ -303,12 +303,59 @@ class EgresoService
         return $idEgreso;
     }
 
-    public function anular(int $id, int $idEmpresa, int $idUsuario): bool
+
+    /**
+     * Red Contable (paso 7): el revisor aprueba un egreso «en revisión» → «registrado». Va dentro
+     * de la transacción del llamador (RedRevisionService); devuelve el $data para que el
+     * llamador corra tareasPostCommit() (asiento) DESPUÉS del commit. Aprobado = contabilizado,
+     * así que el período de la fecha del documento debe estar abierto.
+     */
+    public function aprobarRevision(int $id, int $idEmpresa, int $idUsuario): array
+    {
+        $egreso = $this->getPorId($id, $idEmpresa);
+        if (!$egreso || !\App\Services\modulos\RedRevisionService::esEnRevision($egreso)) {
+            throw new \InvalidArgumentException('Este documento ya no está en revisión.');
+        }
+        try {
+            $this->periodosService->validarFechaPermitida((string) $egreso['fecha_emision'], $idEmpresa,
+                'No se puede aprobar ' . $egreso['numero_egreso'] . ': el período contable de su fecha está cerrado.');
+        } catch (\InvalidArgumentException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            throw new \InvalidArgumentException($e->getMessage(), 0, $e);
+        }
+        if (!$this->repository->aprobarRevision($id, $idEmpresa, $idUsuario)) {
+            throw new \InvalidArgumentException('Este documento ya no está en revisión.');
+        }
+        $data = [
+            'id_empresa'    => $idEmpresa,
+            'usuario_id' => $idUsuario,
+            'estado'        => 'registrado',
+            'fecha_emision' => $egreso['fecha_emision'],
+            'detalles'      => $egreso['detalles'] ?? [],
+        ];
+        $this->logService->registrar($idUsuario, $idEmpresa, 'APROBAR_REVISION_RED', 'egresos_cabecera', $id,
+            ['estado' => 'en_revision'], ['estado' => 'registrado']);
+        return $data;
+    }
+
+    /**
+     * @param bool $rechazoRed true solo desde RedRevisionService::resolver(): el revisor de la
+     *                         Red rechaza un egreso «en revisión» y se anula por este mismo
+     *                         camino (libera el saldo). Sin él, un documento en revisión no se anula.
+     */
+    public function anular(int $id, int $idEmpresa, int $idUsuario, bool $rechazoRed = false): bool
     {
         $egreso = $this->repository->getPorId($id, $idEmpresa);
         if (!$egreso) throw new \Exception("Documento no encontrado.");
         if ($egreso['estado'] === 'anulado') throw new \Exception("El egreso ya está anulado.");
-        \App\Services\modulos\RedRevisionService::validarNoEnRevision($egreso, 'anular');
+        if ($rechazoRed) {
+            if (!\App\Services\modulos\RedRevisionService::esEnRevision($egreso)) {
+                throw new \InvalidArgumentException('Este documento ya no está en revisión.');
+            }
+        } else {
+            \App\Services\modulos\RedRevisionService::validarNoEnRevision($egreso, 'anular');
+        }
 
         // Validar Periodo Contable antes de anular
         $this->periodosService->validarFechaPermitida(

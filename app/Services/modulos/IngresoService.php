@@ -517,7 +517,50 @@ class IngresoService
         $this->recalcularSaldosInicialesCxc($idsSaldo, (int) $data['id_empresa']);
     }
 
-    public function anular(int $id, int $idEmpresa, int $idUsuario): void
+
+    /**
+     * Red Contable (paso 7): el revisor aprueba un ingreso «en revisión» → «registrado». Va dentro
+     * de la transacción del llamador (RedRevisionService); devuelve el $data para que el
+     * llamador corra tareasPostCommit() (asiento) DESPUÉS del commit. Aprobado = contabilizado,
+     * así que el período de la fecha del documento debe estar abierto.
+     */
+    public function aprobarRevision(int $id, int $idEmpresa, int $idUsuario): array
+    {
+        $ingreso = $this->getPorId($id, $idEmpresa);
+        if (!$ingreso || !\App\Services\modulos\RedRevisionService::esEnRevision($ingreso)) {
+            throw new \InvalidArgumentException('Este documento ya no está en revisión.');
+        }
+        try {
+            $this->periodosService->validarFechaPermitida((string) $ingreso['fecha_emision'], $idEmpresa,
+                'No se puede aprobar ' . $ingreso['numero_ingreso'] . ': el período contable de su fecha está cerrado.');
+        } catch (\InvalidArgumentException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            throw new \InvalidArgumentException($e->getMessage(), 0, $e);
+        }
+        if (!$this->repository->aprobarRevision($id, $idEmpresa, $idUsuario)) {
+            throw new \InvalidArgumentException('Este documento ya no está en revisión.');
+        }
+        $data = [
+            'id_empresa'    => $idEmpresa,
+            'id_usuario' => $idUsuario,
+            'estado'        => 'registrado',
+            'fecha_emision' => $ingreso['fecha_emision'],
+            'detalles'      => $ingreso['detalles'] ?? [],
+        ];
+        // Los recibos que este cobro deja pagados se emiten ahora (al crear se omitió).
+        $this->emitirRecibosPagados($data, $idEmpresa, $idUsuario);
+        $this->logService->registrar($idUsuario, $idEmpresa, 'APROBAR_REVISION_RED', 'ingresos_cabecera', $id,
+            ['estado' => 'en_revision'], ['estado' => 'registrado']);
+        return $data;
+    }
+
+    /**
+     * @param bool $rechazoRed true solo desde RedRevisionService::resolver(): el revisor de la
+     *                         Red rechaza un ingreso «en revisión» y se anula por este mismo
+     *                         camino (libera el saldo). Sin él, un documento en revisión no se anula.
+     */
+    public function anular(int $id, int $idEmpresa, int $idUsuario, bool $rechazoRed = false): void
     {
         $ingreso = $this->repository->getPorId($id, $idEmpresa);
         if (!$ingreso) {
@@ -526,7 +569,13 @@ class IngresoService
         if ($ingreso['estado'] === 'anulado') {
             throw new \Exception('El ingreso ya se encuentra anulado.');
         }
-        \App\Services\modulos\RedRevisionService::validarNoEnRevision($ingreso, 'anular');
+        if ($rechazoRed) {
+            if (!\App\Services\modulos\RedRevisionService::esEnRevision($ingreso)) {
+                throw new \InvalidArgumentException('Este documento ya no está en revisión.');
+            }
+        } else {
+            \App\Services\modulos\RedRevisionService::validarNoEnRevision($ingreso, 'anular');
+        }
 
         $idsSaldo = $this->repository->getSaldosInicialesReferenciados($id);
 

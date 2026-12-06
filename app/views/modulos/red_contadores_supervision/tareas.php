@@ -197,6 +197,8 @@ $th = static function (string $col, string $txt, string $clase = ''): string {
                             <div class="col-md-6"><dt>Solicitó</dt><dd id="rct-solicitante"></dd></div>
                             <div class="col-md-6"><dt>Fecha</dt><dd id="rct-fecha"></dd></div>
                             <div class="col-12"><dt>Archivos de la empresa</dt><dd id="rct-adjuntos"></dd></div>
+                            <div class="col-12"><dt>Registros de la Red</dt><dd class="d-flex flex-wrap align-items-center gap-2"><span id="rct-registros"></span>
+                                <a class="btn btn-sm btn-outline-primary d-none" id="rct-revisar" href="#"><i class="bi bi-clipboard-check me-1"></i>Revisar registros</a></dd></div>
                             <div class="col-12 d-none" id="rct-wrap-motivo"><dt>Motivo de la cancelación</dt><dd id="rct-motivo"></dd></div>
                         </dl>
                         <div class="small text-muted"><i class="bi bi-shield-lock me-1"></i>La Red ve solo el seudónimo y tus instrucciones; no ve el título, la descripción ni el nombre de la empresa.</div>

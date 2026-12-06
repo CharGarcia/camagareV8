@@ -10,6 +10,7 @@ use App\Helpers\RedTarea;
 use App\Services\ErrorLogService;
 use App\Services\modulos\RedContadorService;
 use App\Services\modulos\RedModoTareaService;
+use App\Services\modulos\RedRevisionService;
 
 /**
  * Red Contable — área del contador (solo web).
@@ -22,6 +23,10 @@ use App\Services\modulos\RedModoTareaService;
  * Con sesión:
  *   GET  /red-contadores            panel del contador; «Unirme a la Red» si aún no es miembro
  *   POST /red-contadores/unirme     postulación de un usuario del sistema
+ *   POST /red-contadores/trabajar   entra al modo tarea   · /salir-tarea sale de él
+ *   POST /red-contadores/entregar   pasa la tarea a revisión (paso 7)
+ *   GET  /red-contadores/revisar    ?id= registros de una tarea que le toca revisar
+ *   POST /red-contadores/resolver-item  aprobar / devolver / rechazar un registro
  *
  * Las cuentas solo de la Red (usuarios.solo_red) no pueden salir de este controlador
  * (lista blanca en Application::run()).
@@ -185,6 +190,104 @@ class RedContadoresController extends Controller
         $this->redirect(rtrim(BASE_URL, '/') . '/red-contadores');
     }
 
+    /**
+     * POST /red-contadores/entregar — quien hizo el trabajo lo pasa a revisión. Si estaba
+     * dentro de esa tarea, sale de ella (ya no hay nada más que hacer hasta que la revisen).
+     */
+    public function entregar(): void
+    {
+        $panel = rtrim(BASE_URL, '/') . '/red-contadores';
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->redirect($panel);
+        }
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        $idTarea = (int) ($_POST['id'] ?? 0);
+        try {
+            RedRevisionService::crear()->entregar($idUsuario, $idTarea);
+            $activa = RedTarea::datos();
+            if ($activa !== null && (int) $activa['id'] === $idTarea) {
+                try {
+                    RedModoTareaService::crear()->registrarSalida($idUsuario, $activa, 'entregada');
+                } catch (\Throwable $e) {
+                    ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+                }
+                RedTarea::terminar();
+            }
+            $_SESSION['red_aviso'] = ['tipo' => 'success', 'msg' => 'Entregaste la tarea #' . $idTarea . ' a revisión. Te avisaremos por correo cuando la revisen.'];
+        } catch (\InvalidArgumentException $e) {
+            $_SESSION['red_aviso'] = ['tipo' => 'danger', 'msg' => $e->getMessage()];
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $_SESSION['red_aviso'] = ['tipo' => 'danger', 'msg' => 'No se pudo entregar la tarea. Intenta de nuevo en unos minutos.'];
+        }
+        $this->redirect($panel);
+    }
+
+    /** GET /red-contadores/revisar?id=N — los registros de una tarea que te toca revisar. */
+    public function revisar(): void
+    {
+        $idTarea = (int) ($_GET['id'] ?? 0);
+        try {
+            $rev = RedRevisionService::crear()->getRevision((int) $_SESSION['id_usuario'], $idTarea, false);
+        } catch (\InvalidArgumentException $e) {
+            $_SESSION['red_aviso'] = ['tipo' => 'danger', 'msg' => $e->getMessage()];
+            $this->redirect(rtrim(BASE_URL, '/') . '/red-contadores');
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $_SESSION['red_aviso'] = ['tipo' => 'danger', 'msg' => 'No se pudo abrir la revisión. Intenta de nuevo en unos minutos.'];
+            $this->redirect(rtrim(BASE_URL, '/') . '/red-contadores');
+        }
+        $aviso = $_SESSION['red_aviso'] ?? null;
+        unset($_SESSION['red_aviso']);
+        $urlResolver = rtrim(BASE_URL, '/') . '/red-contadores/resolver-item';
+        $urlVolver   = rtrim(BASE_URL, '/') . '/red-contadores';
+        $esSupervisor = false;
+        require MVC_APP . '/views/red_contadores/revisar.php';
+    }
+
+    /** POST /red-contadores/resolver-item — aprobar, devolver o rechazar un registro. */
+    public function resolverItem(): void
+    {
+        $idTarea = (int) ($_POST['id_tarea'] ?? 0);
+        $volver = rtrim(BASE_URL, '/') . '/red-contadores/revisar?id=' . $idTarea;
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->redirect($volver);
+        }
+        $r = self::resolverDesdePost((int) $_SESSION['id_usuario'], false);
+        $_SESSION['red_aviso'] = $r['aviso'];
+        // Tarea cerrada (aprobada o devuelta): al revisor ya no le queda nada en esa página.
+        $this->redirect($r['cerrada'] ? rtrim(BASE_URL, '/') . '/red-contadores' : $volver);
+    }
+
+    /**
+     * Decide un registro con lo que llega por POST (id_item, decision, observacion). Lo
+     * comparte la pantalla del supervisor.
+     *
+     * @return array{aviso: array{tipo:string,msg:string}, cerrada: bool}
+     */
+    public static function resolverDesdePost(int $idUsuario, bool $esSupervisor): array
+    {
+        $decision = (string) ($_POST['decision'] ?? '');
+        try {
+            $r = RedRevisionService::crear()->resolver($idUsuario, (int) ($_POST['id_item'] ?? 0), $decision,
+                is_string($_POST['observacion'] ?? null) ? $_POST['observacion'] : '', $esSupervisor);
+            $msg = ['aprobar' => 'Registro aprobado.', 'devolver' => 'Registro devuelto para corregir.',
+                    'rechazar' => 'Registro rechazado: el documento quedó anulado.'][$decision] ?? 'Listo.';
+            if ($r['cambio'] && $r['estado_tarea'] === 'aprobada') {
+                $msg .= ' Revisión terminada: la tarea quedó aprobada.';
+            } elseif ($r['cambio'] && $r['estado_tarea'] === 'devuelta') {
+                $msg .= ' Revisión terminada: la tarea volvió a quien la hizo para corregir.';
+            }
+            return ['aviso' => ['tipo' => 'success', 'msg' => $msg],
+                    'cerrada' => in_array($r['estado_tarea'], ['aprobada', 'devuelta'], true)];
+        } catch (\InvalidArgumentException $e) {
+            return ['aviso' => ['tipo' => 'danger', 'msg' => $e->getMessage()], 'cerrada' => false];
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            return ['aviso' => ['tipo' => 'danger', 'msg' => 'No se pudo guardar la decisión. Intenta de nuevo en unos minutos.'], 'cerrada' => false];
+        }
+    }
+
     // ─── Apoyo ──────────────────────────────────────────────────────────────────
 
     private function panel(?string $exito, ?string $error, array $form): void
@@ -200,12 +303,19 @@ class RedContadoresController extends Controller
             }
         }
         $miembro = $this->service->getPorUsuario($idUsuario);
+        $activo = ($miembro['estado'] ?? '') === 'aprobado';
+        // Solo un miembro activo ve sus trabajos (con seudónimo, nunca la empresa real).
+        $tareas = $activo ? \App\Services\modulos\RedSupervisionService::crear()->getTareasDeMiembro((int) $miembro['id']) : [];
+        $revision = RedRevisionService::crear();
+        $items = $revision->getItemsDeTareas(array_column($tareas, 'id'));
+        foreach ($tareas as &$t) {
+            $t['items'] = $items[(int) $t['id']] ?? [];
+        }
+        unset($t);
         $datos = [
             'miembro'  => $miembro,
-            // Solo un miembro activo ve sus trabajos (con seudónimo, nunca la empresa real).
-            'tareas'   => ($miembro['estado'] ?? '') === 'aprobado'
-                ? \App\Services\modulos\RedSupervisionService::crear()->getTareasDeMiembro((int) $miembro['id'])
-                : [],
+            'tareas'   => $tareas,
+            'aprobadas' => $activo ? $revision->contarAprobadosDeMiembro((int) $miembro['id']) : 0,
             'cuenta'   => $this->service->getCuenta($idUsuario) ?? [],
             'soloRed'  => !empty($_SESSION['solo_red']),
             'exito'    => $exito,

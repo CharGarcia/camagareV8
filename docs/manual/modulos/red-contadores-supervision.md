@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/red-contadores-supervision
 tipo: modulo
 visibilidad: todos
-etiquetas: red contable, red de contadores, supervisor, supervisión, postulaciones, solicitudes de trabajo, asignar trabajo, asignar contador, seudónimo, aprobar contador, rechazar contador, miembros, suspender, nivel, auxiliar contable, contador, auditor, revisor, contador externo, CMG
-version: 1.3
+etiquetas: red contable, red de contadores, supervisor, supervisión, postulaciones, solicitudes de trabajo, asignar trabajo, asignar contador, seudónimo, aprobar contador, rechazar contador, miembros, suspender, nivel, auxiliar contable, contador, auditor, revisor, contador externo, CMG, revisar registros, aprobar registros, devolver, rechazar, revisión de la red, en revisión, entregada
+version: 1.4
 orden: 0
 estado: activo
 ---
@@ -93,6 +93,27 @@ indica el nivel al que aspira; el nivel con el que entra lo decide el supervisor
 Mientras nadie empieza a trabajar puedes cambiar a quien lo hace. Después solo se cambian el
 revisor y la fecha de acceso.
 
+### Revisar los registros de la Red
+
+Cuando el miembro entrega el trabajo, la solicitud pasa a *Entregada* (pestaña **Por revisar**) y
+el revisor recibe un correo. En la ficha, **Registros de la Red** muestra cuántos hay por revisar,
+aprobados, devueltos y rechazados; **Revisar registros** abre la página de revisión, con la empresa
+real y cada documento completo (líneas, cuentas y formas de cobro o pago).
+
+En cada registro puedes **Aprobar** (el documento queda *Registrado* y genera su asiento),
+**Devolver para corregir** o **Rechazar** (el documento se anula). Para devolver o rechazar la
+observación es obligatoria; la ve quien hizo el trabajo.
+
+Normalmente revisa el miembro asignado como revisor; tú revisas cuando lo dejaste en *Supervisor
+de CMG*. En cualquier caso puedes decidir tú, y además tienes la **última palabra** sobre lo
+devuelto: si el miembro no está de acuerdo con una devolución, puedes aprobarlo o rechazarlo aunque
+la tarea esté *En corrección*. Si un miembro **abandona** una tarea sin entregarla (*En proceso*),
+también puedes decidir sus registros para destrabarla: en ese caso la tarea no se cierra sola y
+luego puedes cancelarla.
+
+Cuando no queda nada por revisar, la solicitud se cierra sola: **Terminada** si no hubo
+devoluciones, o *En corrección* si las hubo (vuelve al miembro, que corrige y entrega otra vez).
+
 ### Mensajes con la empresa y con la Red
 
 La ficha tiene dos conversaciones separadas:
@@ -139,7 +160,7 @@ nivel, nivel al que aspira, origen y fechas. **PDF** y **Excel** exportan la pes
 
 - **Ver**: el listado, las fichas y las exportaciones.
 - **Modificar**: aprobar, rechazar, suspender, reactivar y cambiar el nivel; asignar, escribir
-  mensajes y cancelar solicitudes.
+  mensajes y cancelar solicitudes; aprobar, devolver o rechazar los registros de la Red.
 - Solo funciona en la empresa administradora de CaMaGaRe; el nivel 3 entra siempre.
 
 ## Reglas de negocio
@@ -161,14 +182,21 @@ nivel, nivel al que aspira, origen y fechas. **PDF** y **Excel** exportan la pes
   de CMG. Nadie revisa su propio trabajo.
 - Si la empresa **desactiva la Red**, sus solicitudes abiertas quedan en pausa (ícono rojo en la
   bandeja) y no se pueden asignar hasta que la reactive.
+- **Ciclo de una solicitud**: *Solicitada* → *Asignada* → *En proceso* → *Entregada* → *En
+  revisión* → *Terminada*, o *En corrección* si se devolvió algo (y vuelve a *Entregada*).
+- Solo se entrega con al menos un registro por revisar y ninguno devuelto sin corregir.
+- Aprobar o rechazar valida el período contable de la fecha del documento.
+- Lo que la Red registra no cuenta en bancos, asientos ni reportes hasta que se aprueba.
 - Todo queda en la auditoría del sistema (acciones `RED_…`).
 
 ## Integraciones con otros módulos
 
 - **Red Contable (empresa)**: las empresas activan la Red y envían solicitudes; aquí se asignan
   y la empresa ve el estado y tus mensajes.
-- **Panel del miembro** (`/red-contadores`): el miembro ve sus trabajos y tus instrucciones.
-  Entrar a la empresa para registrar llega en la próxima versión.
+- **Panel del miembro** (`/red-contadores`): el miembro ve sus trabajos y tus instrucciones,
+  entra a la empresa en modo tarea, entrega a revisión y, si es revisor, revisa desde ahí.
+- **Ingresos y Egresos**: lo que registra la Red queda *En revisión (Red)*; al aprobarlo pasa a
+  *Registrado* con su asiento, y al rechazarlo se anula.
 - **Usuarios**: aprobar a un externo crea su usuario automáticamente; no hace falta crearlo en
   Usuarios del sistema.
 
@@ -177,10 +205,13 @@ nivel, nivel al que aspira, origen y fechas. **PDF** y **Excel** exportan la pes
 - **«La supervisión de la Red Contable solo funciona en la empresa administradora»**: cambia a la empresa de CMG en el selector de empresas.
 - **«El postulante todavía no verificó su correo»**: pídele que abra el enlace del correo o que vuelva a enviar el formulario.
 - **«El correo del postulante ya pertenece a otro usuario del sistema»**: pídele otro correo o revisa ese usuario en Usuarios del sistema.
+- **«Este registro ya fue revisado o la tarea no está en revisión»**: el revisor ya lo decidió, o la tarea está cerrada; recarga la página.
+- **«La fecha … corresponde a un periodo contable cerrado»** al aprobar o rechazar: abre el período o pide a la empresa que lo haga.
 - **Aprobé y no le llegó el correo**: el mensaje de la aprobación lo avisa. Puede usar *¿Olvidaste tu contraseña?* en la pantalla de ingreso con el mismo correo.
 
 ## Historial de cambios
 
+- **1.4** — **Revisar registros**: página de revisión con la empresa real; aprobar, devolver o rechazar cada registro de la Red, con la última palabra sobre lo devuelto. La ficha muestra los registros por estado.
 - **1.3** — La ficha muestra el **RUC** (verificado o no en el SRI), la dirección y si está obligado a llevar contabilidad. Excel y PDF incluyen el RUC.
 - **1.2** — Bandeja **Solicitudes**: asignar quién hace el trabajo y quién lo revisa, acceso, instrucciones, mensajes con la empresa y con la Red, cancelar, PDF y Excel.
 - **1.1** — Nuevo nombre: **Red Contable CaMaGaRe** (antes Red de Contadores). Los roles Preparador/Revisor se reemplazan por tres niveles: Auxiliar contable, Contador y Auditor. Nuevas columnas *Aspira a* y *Nivel*.

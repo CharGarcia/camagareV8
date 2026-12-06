@@ -24,7 +24,8 @@
 --  Ingresos y Egresos no necesitan cambio de tabla: su columna `estado` es
 --  VARCHAR(20) sin CHECK y acepta el valor nuevo 'en_revision'.
 --
---  Ejecutar en pgAdmin ANTES de desplegar el código. Idempotente.
+--  Ejecutar en pgAdmin ANTES de desplegar el código. Idempotente: se puede volver a
+--  correr completo; repara las tablas creadas con una versión anterior del script.
 --  Toca datos: no. Reversible: sí (DROP de las seis tablas y de usuarios.solo_red).
 -- ============================================================================
 
@@ -86,23 +87,8 @@ CREATE TABLE IF NOT EXISTS red_contadores (
 COMMENT ON TABLE red_contadores IS
     'Red Contable CaMaGaRe: miembros y postulantes (tabla global). Una persona por cédula.';
 
-CREATE UNIQUE INDEX IF NOT EXISTS ux_red_contadores_cedula
-    ON red_contadores (cedula) WHERE eliminado = false;
--- Si la tabla ya existía de una versión anterior de este script (solo en desarrollo):
-ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS ruc                   VARCHAR(13)  NULL;
 ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS razon_social          VARCHAR(200) NULL;
 ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS direccion             VARCHAR(150) NULL;
-ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS cod_provincia         VARCHAR(5)   NULL;
-ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS cod_ciudad            VARCHAR(10)  NULL;
-ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS obligado_contabilidad VARCHAR(2)   NULL;
-ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS ruc_verificado_at     TIMESTAMP    NULL;
-
-CREATE UNIQUE INDEX IF NOT EXISTS ux_red_contadores_usuario
-    ON red_contadores (id_usuario) WHERE eliminado = false AND id_usuario IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS ux_red_contadores_ruc
-    ON red_contadores (ruc) WHERE eliminado = false AND ruc IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_red_contadores_estado
-    ON red_contadores (estado) WHERE eliminado = false;
 
 -- ── empresas_red (OPERATIVA) ─────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS empresas_red (
@@ -125,12 +111,6 @@ CREATE TABLE IF NOT EXISTS empresas_red (
 );
 COMMENT ON TABLE empresas_red IS
     'La empresa activó la Red Contable: términos aceptados, seudónimo y trabajos que delega.';
-
-CREATE UNIQUE INDEX IF NOT EXISTS ux_empresas_red_empresa
-    ON empresas_red (id_empresa) WHERE eliminado = false;
--- El seudónimo no se reutiliza nunca, ni siquiera de filas eliminadas.
-CREATE UNIQUE INDEX IF NOT EXISTS ux_empresas_red_seudonimo
-    ON empresas_red (seudonimo);
 
 -- ── red_tareas (OPERATIVA) ───────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS red_tareas (
@@ -162,11 +142,6 @@ CREATE TABLE IF NOT EXISTS red_tareas (
 COMMENT ON TABLE red_tareas IS
     'Trabajo solicitado por una empresa a la Red Contable (asignado por el supervisor CMG).';
 
-CREATE INDEX IF NOT EXISTS idx_red_tareas_empresa  ON red_tareas (id_empresa, estado) WHERE eliminado = false;
-CREATE INDEX IF NOT EXISTS idx_red_tareas_contador ON red_tareas (id_contador, estado) WHERE eliminado = false;
-CREATE INDEX IF NOT EXISTS idx_red_tareas_revisor  ON red_tareas (id_revisor, estado)  WHERE eliminado = false;
-CREATE INDEX IF NOT EXISTS idx_red_tareas_estado   ON red_tareas (estado, created_at)  WHERE eliminado = false;
-
 -- ── red_tareas_adjuntos (OPERATIVA) ──────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS red_tareas_adjuntos (
     id          SERIAL PRIMARY KEY,
@@ -183,7 +158,6 @@ CREATE TABLE IF NOT EXISTS red_tareas_adjuntos (
     deleted_at  TIMESTAMP    NULL,
     deleted_by  INT          NULL
 );
-CREATE INDEX IF NOT EXISTS idx_red_tareas_adjuntos_tarea ON red_tareas_adjuntos (id_tarea) WHERE eliminado = false;
 
 -- ── red_tareas_items (OPERATIVA) ─────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS red_tareas_items (
@@ -207,12 +181,6 @@ CREATE TABLE IF NOT EXISTS red_tareas_items (
 );
 COMMENT ON TABLE red_tareas_items IS
     'Registros hechos por la Red en una tarea y su revisión. Lo aprobado es la transacción que se paga.';
-
-CREATE UNIQUE INDEX IF NOT EXISTS ux_red_tareas_items_registro
-    ON red_tareas_items (id_tarea, tabla, id_registro) WHERE eliminado = false;
--- Desde el documento: ¿lo hizo la red y en qué estado de revisión está?
-CREATE INDEX IF NOT EXISTS idx_red_tareas_items_doc
-    ON red_tareas_items (tabla, id_registro) WHERE eliminado = false;
 
 -- ── red_tareas_mensajes (OPERATIVA) ──────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS red_tareas_mensajes (
@@ -240,6 +208,176 @@ CREATE TABLE IF NOT EXISTS red_tareas_mensajes (
         (autor = 'supervisor')
     )
 );
+
+-- ── Reparación: tablas creadas con una versión anterior de este script ─────────
+-- CREATE TABLE IF NOT EXISTS no toca una tabla que ya existe, así que las columnas y
+-- reglas que se agregaron después (p. ej. nivel / nivel_solicitado) no llegaban.
+-- Cada ALTER no hace nada si la columna ya está. Las columnas NOT NULL sin valor por
+-- defecto se agregan como NULL (las filas viejas no tienen valor; el código siempre lo
+-- llena) y los CHECK se rehacen NOT VALID (rigen para lo nuevo sin revalidar lo viejo).
+-- red_contadores
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS id_usuario            INT NULL REFERENCES usuarios (id);
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS cedula                VARCHAR(13) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS ruc                   VARCHAR(13) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS nombres               VARCHAR(150) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS razon_social          VARCHAR(200) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS direccion             VARCHAR(150) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS cod_provincia         VARCHAR(5) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS cod_ciudad            VARCHAR(10) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS obligado_contabilidad VARCHAR(2) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS ruc_verificado_at     TIMESTAMP NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS correo                VARCHAR(150) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS telefono              VARCHAR(20) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS ciudad                VARCHAR(80) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS origen                VARCHAR(10) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS estado                VARCHAR(15) NOT NULL DEFAULT 'postulante';
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS nivel                 VARCHAR(15) NOT NULL DEFAULT 'auxiliar';
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS nivel_solicitado      VARCHAR(15) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS titulo                VARCHAR(150) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS registro_profesional  VARCHAR(50) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS anios_experiencia     SMALLINT NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS especialidades        JSONB NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS experiencia           TEXT NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS conoce_camagare       BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS acuerdo_version       VARCHAR(10) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS acuerdo_aceptado_at   TIMESTAMP NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS acuerdo_ip            VARCHAR(45) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS correo_token_hash     VARCHAR(255) NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS correo_token_expira   TIMESTAMP NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS correo_verificado_at  TIMESTAMP NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS resuelto_por          INT NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS resuelto_at           TIMESTAMP NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS motivo                TEXT NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS created_at            TIMESTAMP NOT NULL DEFAULT now();
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS updated_at            TIMESTAMP NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS created_by            INT NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS updated_by            INT NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS eliminado             BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS deleted_at            TIMESTAMP NULL;
+ALTER TABLE red_contadores ADD COLUMN IF NOT EXISTS deleted_by            INT NULL;
+ALTER TABLE red_contadores DROP CONSTRAINT IF EXISTS ck_red_contadores_origen;
+ALTER TABLE red_contadores ADD CONSTRAINT ck_red_contadores_origen CHECK (origen IN ('sistema', 'web')) NOT VALID;
+ALTER TABLE red_contadores DROP CONSTRAINT IF EXISTS ck_red_contadores_estado;
+ALTER TABLE red_contadores ADD CONSTRAINT ck_red_contadores_estado CHECK (estado IN ('postulante', 'aprobado', 'rechazado', 'suspendido')) NOT VALID;
+ALTER TABLE red_contadores DROP CONSTRAINT IF EXISTS ck_red_contadores_nivel;
+ALTER TABLE red_contadores ADD CONSTRAINT ck_red_contadores_nivel CHECK (nivel IN ('auxiliar', 'contador', 'auditor')) NOT VALID;
+ALTER TABLE red_contadores DROP CONSTRAINT IF EXISTS ck_red_contadores_nivel_solicitado;
+ALTER TABLE red_contadores ADD CONSTRAINT ck_red_contadores_nivel_solicitado CHECK (nivel_solicitado IS NULL OR nivel_solicitado IN ('auxiliar', 'contador', 'auditor')) NOT VALID;
+-- empresas_red
+ALTER TABLE empresas_red ADD COLUMN IF NOT EXISTS id_empresa            INT NULL REFERENCES empresas (id);
+ALTER TABLE empresas_red ADD COLUMN IF NOT EXISTS activo                BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE empresas_red ADD COLUMN IF NOT EXISTS seudonimo             VARCHAR(10) NULL;
+ALTER TABLE empresas_red ADD COLUMN IF NOT EXISTS trabajos              JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE empresas_red ADD COLUMN IF NOT EXISTS terminos_version      VARCHAR(10) NULL;
+ALTER TABLE empresas_red ADD COLUMN IF NOT EXISTS aceptado_por          INT NULL;
+ALTER TABLE empresas_red ADD COLUMN IF NOT EXISTS aceptado_at           TIMESTAMP NULL;
+ALTER TABLE empresas_red ADD COLUMN IF NOT EXISTS aceptado_ip           VARCHAR(45) NULL;
+ALTER TABLE empresas_red ADD COLUMN IF NOT EXISTS created_at            TIMESTAMP NOT NULL DEFAULT now();
+ALTER TABLE empresas_red ADD COLUMN IF NOT EXISTS updated_at            TIMESTAMP NULL;
+ALTER TABLE empresas_red ADD COLUMN IF NOT EXISTS created_by            INT NULL;
+ALTER TABLE empresas_red ADD COLUMN IF NOT EXISTS updated_by            INT NULL;
+ALTER TABLE empresas_red ADD COLUMN IF NOT EXISTS eliminado             BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE empresas_red ADD COLUMN IF NOT EXISTS deleted_at            TIMESTAMP NULL;
+ALTER TABLE empresas_red ADD COLUMN IF NOT EXISTS deleted_by            INT NULL;
+-- red_tareas
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS id_empresa            INT NULL REFERENCES empresas (id);
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS tipo                  VARCHAR(20) NULL;
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS titulo                VARCHAR(200) NULL;
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS descripcion           TEXT NULL;
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS estado                VARCHAR(15) NOT NULL DEFAULT 'solicitada';
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS id_contador           INT NULL REFERENCES red_contadores (id);
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS id_revisor            INT NULL REFERENCES red_contadores (id);
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS fecha_limite          DATE NULL;
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS acceso_hasta          TIMESTAMP NULL;
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS solicitada_por        INT NULL;
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS motivo                TEXT NULL;
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS created_at            TIMESTAMP NOT NULL DEFAULT now();
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS updated_at            TIMESTAMP NULL;
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS created_by            INT NULL;
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS updated_by            INT NULL;
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS eliminado             BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS deleted_at            TIMESTAMP NULL;
+ALTER TABLE red_tareas ADD COLUMN IF NOT EXISTS deleted_by            INT NULL;
+ALTER TABLE red_tareas DROP CONSTRAINT IF EXISTS ck_red_tareas_tipo;
+ALTER TABLE red_tareas ADD CONSTRAINT ck_red_tareas_tipo CHECK (tipo IN ('ingresos', 'egresos')) NOT VALID;
+ALTER TABLE red_tareas DROP CONSTRAINT IF EXISTS ck_red_tareas_estado;
+ALTER TABLE red_tareas ADD CONSTRAINT ck_red_tareas_estado CHECK (estado IN ('solicitada', 'asignada', 'en_progreso', 'entregada', 'en_revision', 'devuelta', 'aprobada', 'cancelada')) NOT VALID;
+ALTER TABLE red_tareas DROP CONSTRAINT IF EXISTS ck_red_tareas_revisor;
+ALTER TABLE red_tareas ADD CONSTRAINT ck_red_tareas_revisor CHECK (id_revisor IS NULL OR id_contador IS NULL OR id_revisor <> id_contador) NOT VALID;
+-- red_tareas_adjuntos
+ALTER TABLE red_tareas_adjuntos ADD COLUMN IF NOT EXISTS id_tarea              INT NULL REFERENCES red_tareas (id);
+ALTER TABLE red_tareas_adjuntos ADD COLUMN IF NOT EXISTS id_empresa            INT NULL;
+ALTER TABLE red_tareas_adjuntos ADD COLUMN IF NOT EXISTS ruta                  VARCHAR(300) NULL;
+ALTER TABLE red_tareas_adjuntos ADD COLUMN IF NOT EXISTS nombre                VARCHAR(200) NULL;
+ALTER TABLE red_tareas_adjuntos ADD COLUMN IF NOT EXISTS tamano                INT NULL;
+ALTER TABLE red_tareas_adjuntos ADD COLUMN IF NOT EXISTS created_at            TIMESTAMP NOT NULL DEFAULT now();
+ALTER TABLE red_tareas_adjuntos ADD COLUMN IF NOT EXISTS updated_at            TIMESTAMP NULL;
+ALTER TABLE red_tareas_adjuntos ADD COLUMN IF NOT EXISTS created_by            INT NULL;
+ALTER TABLE red_tareas_adjuntos ADD COLUMN IF NOT EXISTS updated_by            INT NULL;
+ALTER TABLE red_tareas_adjuntos ADD COLUMN IF NOT EXISTS eliminado             BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE red_tareas_adjuntos ADD COLUMN IF NOT EXISTS deleted_at            TIMESTAMP NULL;
+ALTER TABLE red_tareas_adjuntos ADD COLUMN IF NOT EXISTS deleted_by            INT NULL;
+-- red_tareas_items
+ALTER TABLE red_tareas_items ADD COLUMN IF NOT EXISTS id_tarea              INT NULL REFERENCES red_tareas (id);
+ALTER TABLE red_tareas_items ADD COLUMN IF NOT EXISTS id_empresa            INT NULL;
+ALTER TABLE red_tareas_items ADD COLUMN IF NOT EXISTS tabla                 VARCHAR(60) NULL;
+ALTER TABLE red_tareas_items ADD COLUMN IF NOT EXISTS id_registro           INT NULL;
+ALTER TABLE red_tareas_items ADD COLUMN IF NOT EXISTS estado_revision       VARCHAR(12) NOT NULL DEFAULT 'pendiente';
+ALTER TABLE red_tareas_items ADD COLUMN IF NOT EXISTS observacion           TEXT NULL;
+ALTER TABLE red_tareas_items ADD COLUMN IF NOT EXISTS revisado_por          INT NULL;
+ALTER TABLE red_tareas_items ADD COLUMN IF NOT EXISTS revisado_at           TIMESTAMP NULL;
+ALTER TABLE red_tareas_items ADD COLUMN IF NOT EXISTS created_at            TIMESTAMP NOT NULL DEFAULT now();
+ALTER TABLE red_tareas_items ADD COLUMN IF NOT EXISTS updated_at            TIMESTAMP NULL;
+ALTER TABLE red_tareas_items ADD COLUMN IF NOT EXISTS created_by            INT NULL;
+ALTER TABLE red_tareas_items ADD COLUMN IF NOT EXISTS updated_by            INT NULL;
+ALTER TABLE red_tareas_items ADD COLUMN IF NOT EXISTS eliminado             BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE red_tareas_items ADD COLUMN IF NOT EXISTS deleted_at            TIMESTAMP NULL;
+ALTER TABLE red_tareas_items ADD COLUMN IF NOT EXISTS deleted_by            INT NULL;
+ALTER TABLE red_tareas_items DROP CONSTRAINT IF EXISTS ck_red_tareas_items_estado;
+ALTER TABLE red_tareas_items ADD CONSTRAINT ck_red_tareas_items_estado CHECK (estado_revision IN ('pendiente', 'aprobado', 'devuelto', 'rechazado')) NOT VALID;
+-- red_tareas_mensajes
+ALTER TABLE red_tareas_mensajes ADD COLUMN IF NOT EXISTS id_tarea              INT NULL REFERENCES red_tareas (id);
+ALTER TABLE red_tareas_mensajes ADD COLUMN IF NOT EXISTS id_empresa            INT NULL;
+ALTER TABLE red_tareas_mensajes ADD COLUMN IF NOT EXISTS id_usuario            INT NULL;
+ALTER TABLE red_tareas_mensajes ADD COLUMN IF NOT EXISTS canal                 VARCHAR(10) NULL;
+ALTER TABLE red_tareas_mensajes ADD COLUMN IF NOT EXISTS autor                 VARCHAR(12) NULL;
+ALTER TABLE red_tareas_mensajes ADD COLUMN IF NOT EXISTS mensaje               TEXT NULL;
+ALTER TABLE red_tareas_mensajes ADD COLUMN IF NOT EXISTS created_at            TIMESTAMP NOT NULL DEFAULT now();
+ALTER TABLE red_tareas_mensajes ADD COLUMN IF NOT EXISTS updated_at            TIMESTAMP NULL;
+ALTER TABLE red_tareas_mensajes ADD COLUMN IF NOT EXISTS created_by            INT NULL;
+ALTER TABLE red_tareas_mensajes ADD COLUMN IF NOT EXISTS updated_by            INT NULL;
+ALTER TABLE red_tareas_mensajes ADD COLUMN IF NOT EXISTS eliminado             BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE red_tareas_mensajes ADD COLUMN IF NOT EXISTS deleted_at            TIMESTAMP NULL;
+ALTER TABLE red_tareas_mensajes ADD COLUMN IF NOT EXISTS deleted_by            INT NULL;
+ALTER TABLE red_tareas_mensajes DROP CONSTRAINT IF EXISTS ck_red_tareas_mensajes_canal;
+ALTER TABLE red_tareas_mensajes ADD CONSTRAINT ck_red_tareas_mensajes_canal CHECK (canal IN ('red', 'empresa')) NOT VALID;
+ALTER TABLE red_tareas_mensajes DROP CONSTRAINT IF EXISTS ck_red_tareas_mensajes_autor;
+ALTER TABLE red_tareas_mensajes ADD CONSTRAINT ck_red_tareas_mensajes_autor CHECK ( (autor = 'empresa' AND canal = 'empresa') OR (autor = 'contador' AND canal = 'red') OR (autor = 'supervisor') ) NOT VALID;
+
+-- ── Índices (al final: usan columnas que la reparación pudo haber agregado) ──
+CREATE UNIQUE INDEX IF NOT EXISTS ux_red_contadores_cedula
+    ON red_contadores (cedula) WHERE eliminado = false;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_red_contadores_usuario
+    ON red_contadores (id_usuario) WHERE eliminado = false AND id_usuario IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_red_contadores_ruc
+    ON red_contadores (ruc) WHERE eliminado = false AND ruc IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_red_contadores_estado
+    ON red_contadores (estado) WHERE eliminado = false;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_empresas_red_empresa
+    ON empresas_red (id_empresa) WHERE eliminado = false;
+-- El seudónimo no se reutiliza nunca, ni siquiera de filas eliminadas.
+CREATE UNIQUE INDEX IF NOT EXISTS ux_empresas_red_seudonimo
+    ON empresas_red (seudonimo);
+CREATE INDEX IF NOT EXISTS idx_red_tareas_empresa  ON red_tareas (id_empresa, estado) WHERE eliminado = false;
+CREATE INDEX IF NOT EXISTS idx_red_tareas_contador ON red_tareas (id_contador, estado) WHERE eliminado = false;
+CREATE INDEX IF NOT EXISTS idx_red_tareas_revisor  ON red_tareas (id_revisor, estado)  WHERE eliminado = false;
+CREATE INDEX IF NOT EXISTS idx_red_tareas_estado   ON red_tareas (estado, created_at)  WHERE eliminado = false;
+CREATE INDEX IF NOT EXISTS idx_red_tareas_adjuntos_tarea ON red_tareas_adjuntos (id_tarea) WHERE eliminado = false;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_red_tareas_items_registro
+    ON red_tareas_items (id_tarea, tabla, id_registro) WHERE eliminado = false;
+-- Desde el documento: ¿lo hizo la red y en qué estado de revisión está?
+CREATE INDEX IF NOT EXISTS idx_red_tareas_items_doc
+    ON red_tareas_items (tabla, id_registro) WHERE eliminado = false;
 CREATE INDEX IF NOT EXISTS idx_red_tareas_mensajes_tarea
     ON red_tareas_mensajes (id_tarea, canal, created_at) WHERE eliminado = false;
 

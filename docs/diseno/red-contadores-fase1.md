@@ -317,6 +317,15 @@ la respuesta es la misma que para una nueva (no revela si existe).
 **Revisión**: el revisor abre el ítem en modo tarea **de solo lectura** (mismo seudónimo y lista
 blanca, permisos solo `ver`) y decide con los botones Aprobar / Devolver / Rechazar.
 
+> **Cambio al construirlo (paso 7, 06-12-2026)**: el revisor **no** entra en modo tarea. Revisa
+> desde una página de su panel, `/red-contadores/revisar?id=N` (`RedContadoresController::revisar`,
+> vista `red_contadores/revisar.php`), que muestra cada documento completo (líneas con cuenta y
+> formas de cobro/pago) con el seudónimo y decide con un POST a `/red-contadores/resolver-item`.
+> Motivo: no hace falta abrir la empresa ni cambiar la sesión para leer un documento ya armado, y
+> así el revisor nunca toca el módulo (ni por error) ni ve más que esos registros. El supervisor
+> tiene su propia página con la empresa real, `…/red-contadores-supervision/revisar?id=N`, con la
+> misma pieza (`red_contadores/_revision.php`).
+
 ## 11. Seguridad y auditoría
 
 - Todo pasa por `LogSistemaService`, incluido entrar y salir del modo tarea.
@@ -400,7 +409,26 @@ blanca, permisos solo `ver`) y decide con los botones Aprobar / Devolver / Recha
    elige lo que existe. Probado: 26 casos (crear en revisión sin asiento ni saldo de anticipo,
    ítem, edición por autor/tarea/estado, bloqueos fuera de la tarea) + suites anteriores. Sin SQL
    nuevo (usa `red_tareas_items` del script del paso 1).
-7. Revisión y cierre de tareas; resumen de transacciones aprobadas.
+7. ~~Revisión y cierre de tareas; resumen de transacciones aprobadas.~~ **Hecho (06-12-2026).**
+   `RedRevisionService::entregar()` (dueño aprobado, estado `en_progreso`/`devuelta`, ≥1 ítem
+   pendiente y ninguno devuelto → `entregada`, correo al revisor; si estaba dentro de esa tarea sale
+   del modo tarea). `resolver()` bloquea tarea → ítem (`FOR UPDATE`, orden fijo) y decide:
+   **aprobar** → `IngresoService`/`EgresoService::aprobarRevision()` (`en_revision` → `registrado`,
+   valida el período; Ingresos emite los recibos pagados) y, tras el COMMIT, `tareasPostCommit()`
+   (asiento, saldos); **devolver** → el documento no cambia; **rechazar** → `anular(..., true)`
+   (solo un `en_revision`). Observación obligatoria (5–1000) para devolver/rechazar. La tarea pasa
+   `entregada` → `en_revision` con la primera decisión y, sin pendientes, a `aprobada` (nada
+   devuelto) o `devuelta`, con correo a quien la hizo. Revisor: miembro aprobado asignado, distinto
+   del que la hizo, con la empresa y su Red activas; decide en `entregada`/`en_revision` lo
+   pendiente. Supervisor: además lo devuelto y con la tarea `devuelta` (última palabra), aun con la
+   Red pausada, y en `en_progreso` para destrabar una tarea abandonada (con ítems por revisar no se
+   cancela); en ese estado la tarea no se cierra sola. Auditoría `RED_TAREA_ENTREGAR`, `RED_ITEM_APROBAR|DEVOLVER|RECHAZAR`,
+   `RED_TAREA_REVISION`, `APROBAR_REVISION_RED`. Panel: registros por estado, observaciones de lo
+   devuelto/rechazado, **Entregar a revisión**, **Revisar**, **Transacciones aprobadas** (ítems
+   aprobados de sus trabajos, base del pago). Ficha del supervisor: conteo y **Revisar registros**.
+   Probado: 47 casos de servicio, 6 de egresos y 9 de vistas (panel, revisión del miembro sin la
+   empresa real, revisión del supervisor, ficha) y suites anteriores, sin dejar nada grabado. Sin
+   SQL nuevo. Pendiente (fase 2): resumen de pagos por miembro en la supervisión.
 8. Manual en `docs/manual/modulos/` y pruebas.
 
 ## 14. Archivos existentes que se tocan

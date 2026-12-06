@@ -12,6 +12,6 @@
     <div class="card-body text-center py-5 text-muted">
         <i class="bi bi-shield-lock fs-2 d-block mb-2"></i>
         <div class="fw-medium"><?= htmlspecialchars($mensaje) ?></div>
-        <div class="small mt-1">Cambia a esa empresa desde el selector de empresas para supervisar la Red.</div>
+        <?php if (empty($sinPista)): ?><div class="small mt-1">Cambia a esa empresa desde el selector de empresas para supervisar la Red.</div><?php endif; ?>
     </div>
 </div>

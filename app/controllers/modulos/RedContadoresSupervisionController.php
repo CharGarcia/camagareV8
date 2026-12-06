@@ -7,7 +7,9 @@ use App\Helpers\OrdenListado;
 use App\Helpers\PreferenciasHelper;
 use App\Helpers\RedContadores;
 use App\Services\ErrorLogService;
+use App\controllers\RedContadoresController;
 use App\Services\modulos\RedContadorService;
+use App\Services\modulos\RedRevisionService;
 use App\Services\modulos\RedSupervisionService;
 
 /**
@@ -18,6 +20,8 @@ use App\Services\modulos\RedSupervisionService;
  *    cambiar el nivel) — paso 3 del diseño.
  *  - tareas(): solicitudes de trabajo de las empresas (asignar miembro y revisor, acceso,
  *    mensajes con la empresa y con la Red, cancelar) — paso 4.
+ *  - revisar(): registros de una tarea; el supervisor aprueba, devuelve o rechaza (tenga o
+ *    no revisor, y con la última palabra sobre lo devuelto) — paso 7.
  *
  * Quién entra: permiso del submódulo EN la empresa administradora (CMG,
  * empresas.es_administradora_suscripciones). El nivel 3 entra siempre. Así, un usuario con
@@ -335,7 +339,52 @@ class RedContadoresSupervisionController extends BaseModuloController
         if ($t === null) {
             $this->json(['ok' => false, 'mensaje' => 'La solicitud no existe.']);
         }
+        $t['conteo'] = RedRevisionService::crear()->contarItems((int) $t['id']);
         $this->json(['ok' => true, 'tarea' => self::tareaJs($t)]);
+    }
+
+    /** GET …/revisar?id=N — registros de la tarea, con la empresa real (solo el supervisor). */
+    public function revisar(): void
+    {
+        $this->requireSupervisor();
+        $idTarea = (int) ($_GET['id'] ?? 0);
+        $t = RedSupervisionService::crear()->getTarea($idTarea);
+        try {
+            $rev = $t !== null ? RedRevisionService::crear()->getRevision((int) $_SESSION['id_usuario'], $idTarea, true) : null;
+        } catch (\InvalidArgumentException $e) {
+            $rev = null;
+        }
+        if ($rev === null) {
+            http_response_code(404);
+            $this->viewWithLayout('layouts.main', 'modulos/red_contadores_supervision/sin_acceso', [
+                'titulo' => 'Revisión de la Red Contable', 'mensaje' => 'La solicitud no existe.', 'sinPista' => true,
+            ]);
+            return;
+        }
+        $aviso = $_SESSION['red_aviso'] ?? null;
+        unset($_SESSION['red_aviso']);
+        $this->viewWithLayout('layouts.main', 'modulos/red_contadores_supervision/revisar', [
+            'titulo'       => 'Revisión #' . $idTarea,
+            'perm'         => $this->getPermisos(),
+            'rev'          => $rev,
+            'empresa'      => (string) $t['empresa'],
+            'aviso'        => $aviso,
+            'urlResolver'  => rtrim(BASE_URL, '/') . '/' . RedContadores::RUTA_SUPERVISION . '/resolver-item',
+            'urlVolver'    => rtrim(BASE_URL, '/') . '/' . RedContadores::RUTA_SUPERVISION . '/tareas?vista=por_revisar',
+            'esSupervisor' => true,
+        ]);
+    }
+
+    /** POST …/resolver-item — la decisión del supervisor sobre un registro. */
+    public function resolverItem(): void
+    {
+        $this->requireSupervisor();
+        $this->requireActualizar();
+        $idTarea = (int) ($_POST['id_tarea'] ?? 0);
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            $_SESSION['red_aviso'] = RedContadoresController::resolverDesdePost((int) $_SESSION['id_usuario'], true)['aviso'];
+        }
+        $this->redirect(rtrim(BASE_URL, '/') . '/' . RedContadores::RUTA_SUPERVISION . '/revisar?id=' . $idTarea);
     }
 
     public function asignarTareaAjax(): void
@@ -558,6 +607,8 @@ class RedContadoresSupervisionController extends BaseModuloController
             'acceso_hasta_txt'  => $f($t['acceso_hasta']),
             'motivo'            => (string) ($t['motivo'] ?? ''),
             'avance'            => self::avance($t),
+            'conteo'            => $t['conteo'] ?? null,
+            'url_revisar'       => $base . '/revisar?id=' . (int) $t['id'],
             'miembros'          => $t['miembros'] ?? [],
             'adjuntos'          => array_map(static fn (array $a): array => [
                 'nombre' => (string) $a['nombre'],

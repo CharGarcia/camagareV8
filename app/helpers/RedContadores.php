@@ -69,6 +69,44 @@ final class RedContadores
     /** Cada cuántos segundos el guard vuelve a comprobar que la tarea sigue valiendo. */
     public const MODO_TAREA_REVALIDAR_SEG = 60;
 
+    // ─── Revisión (paso 7) ──────────────────────────────────────────────────
+
+    /** Quien hace el trabajo puede entregarlo a revisión desde estos estados. */
+    public const ESTADOS_ENTREGABLES = ['en_progreso', 'devuelta'];
+
+    /** El revisor de la Red decide los registros en estos estados de la tarea. */
+    public const ESTADOS_REVISABLES = ['entregada', 'en_revision'];
+
+    /**
+     * El supervisor además puede resolver una tarea devuelta (p. ej. si quien la hizo no
+     * puede corregir): tiene la última palabra. Y una «en proceso» sin entregar, para destrabar
+     * una tarea abandonada (con registros por revisar no se puede cancelar); en ese estado la
+     * tarea no se cierra sola al decidir.
+     */
+    public const ESTADOS_REVISABLES_SUPERVISOR = ['en_progreso', 'entregada', 'en_revision', 'devuelta'];
+
+    /** Estado de revisión de cada registro (red_tareas_items): etiqueta y color. */
+    public const ESTADOS_ITEM = [
+        'pendiente' => ['Por revisar', 'warning'],
+        'aprobado'  => ['Aprobado',    'success'],
+        'devuelto'  => ['Devuelto',    'danger'],
+        'rechazado' => ['Rechazado',   'dark'],
+    ];
+
+    /** Decisiones del revisor sobre un registro → estado del registro. */
+    public const DECISIONES = [
+        'aprobar'  => 'aprobado',
+        'devolver' => 'devuelto',
+        'rechazar' => 'rechazado',
+    ];
+
+    public static function badgeItem(string $estado): string
+    {
+        [$txt, $color] = self::ESTADOS_ITEM[$estado] ?? [ucfirst($estado), 'secondary'];
+        return '<span class="badge bg-' . $color . ' bg-opacity-10 text-' . $color
+            . ' border border-' . $color . ' border-opacity-25">' . htmlspecialchars($txt, ENT_QUOTES, 'UTF-8') . '</span>';
+    }
+
     /**
      * ¿Se puede GUARDAR en modo tarea? Desde el paso 6: lo que la Red registra nace
      * «en revisión» (RedRevisionService), sin asiento ni efecto en bancos o reportes hasta que

@@ -941,6 +941,20 @@ class EgresoRepository extends BaseRepository
         return $st->rowCount() > 0;
     }
 
+    /**
+     * Red Contable: el revisor aprobó el documento «en revisión» → «registrado». Solo cambia
+     * si sigue en revisión (devuelve false si otro ya lo resolvió).
+     */
+    public function aprobarRevision(int $id, int $idEmpresa, int $idUsuario): bool
+    {
+        $st = $this->db->prepare(
+            "UPDATE egresos_cabecera SET estado = 'registrado', updated_at = CURRENT_TIMESTAMP, updated_by = :usr
+              WHERE id = :id AND id_empresa = :emp AND eliminado = FALSE AND estado = 'en_revision'"
+        );
+        $st->execute([':usr' => $idUsuario, ':id' => $id, ':emp' => $idEmpresa]);
+        return $st->rowCount() > 0;
+    }
+
     /** ¿Ya existe la columna id_proyecto (database/2026-10-30_ingresos_egresos_proyecto.sql)? */
     public function usaProyecto(): bool
     {

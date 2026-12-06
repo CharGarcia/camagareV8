@@ -140,6 +140,14 @@
             ? t.adjuntos.map(a => `<a href="${esc(a.url)}" class="d-block small text-truncate"><i class="bi bi-paperclip me-1"></i>${esc(a.nombre)}</a>`).join('')
             : '<span class="text-muted small">Sin archivos.</span>';
         txt('rct-motivo', t.motivo);
+        // Registros de la Red (paso 7): conteo por estado y enlace a la pantalla de revisión.
+        const c = t.conteo || {};
+        const totalReg = (c.pendiente || 0) + (c.aprobado || 0) + (c.devuelto || 0) + (c.rechazado || 0);
+        txt('rct-registros', totalReg
+            ? `Por revisar ${c.pendiente || 0} · Aprobados ${c.aprobado || 0} · Devueltos ${c.devuelto || 0} · Rechazados ${c.rechazado || 0}`
+            : 'Todavía no hay registros.');
+        $('rct-revisar').href = t.url_revisar;
+        mostrar('rct-revisar', totalReg > 0);
         mostrar('rct-wrap-motivo', !!t.motivo);
         mostrar('rct-aviso-pausa', t.abierta && !t.red_activa);
 

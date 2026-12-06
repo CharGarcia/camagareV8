@@ -5,6 +5,7 @@
  *
  * @var array|null  $miembro  registro en red_contadores (null = nunca postuló)
  * @var array       $tareas   trabajos y revisiones del miembro (seudónimo, sin la empresa real)
+ * @var int         $aprobadas transacciones aprobadas de los trabajos que hizo (base del pago)
  * @var array       $cuenta   usuario de la sesión (nombre, cedula, mail)
  * @var bool        $soloRed
  * @var string|null $exito
@@ -88,6 +89,7 @@ require MVC_APP . '/views/publica/red-contadores/_cabecera.php';
                     <div class="small text-secondary">
                         Nivel: <strong><?= $e(RedContadores::etiquetaNivel($miembro['nivel'])) ?></strong>
                         · desde el <?= $e(date('d-m-Y', strtotime((string) ($miembro['resuelto_at'] ?? $miembro['created_at'])))) ?>
+                        · Transacciones aprobadas: <strong><?= (int) $aprobadas ?></strong>
                     </div>
                 </div>
                 <?= RedContadores::badgeMiembro('aprobado') ?>
@@ -130,6 +132,29 @@ require MVC_APP . '/views/publica/red-contadores/_cabecera.php';
                                         && isset(RedContadores::MODO_TAREA[$t['tipo']])
                                         && !empty($t['acceso_hasta']) && strtotime((string) $t['acceso_hasta']) > $ahora;
                                     ?>
+                                    <?php
+                                    $n = ['pendiente' => 0, 'aprobado' => 0, 'devuelto' => 0, 'rechazado' => 0];
+                                    foreach ($t['items'] as $it) { $n[$it['estado_revision']] = ($n[$it['estado_revision']] ?? 0) + 1; }
+                                    // «Entregar»: con algo por revisar y nada devuelto sin corregir (el servidor lo revalida).
+                                    $puedeEntregar = $t['papel'] === 'trabajo'
+                                        && in_array($t['estado'], RedContadores::ESTADOS_ENTREGABLES, true)
+                                        && $n['pendiente'] > 0 && $n['devuelto'] === 0;
+                                    $puedeRevisar = $t['papel'] === 'revision' && in_array($t['estado'], RedContadores::ESTADOS_REVISABLES, true);
+                                    ?>
+                                    <?php if ($puedeRevisar): ?>
+                                        <a class="btn btn-sm btn-primary" href="<?= $e($b . '/red-contadores/revisar?id=' . (int) $t['id']) ?>">
+                                            <i class="bi bi-clipboard-check me-1"></i>Revisar
+                                        </a>
+                                    <?php elseif ($t['papel'] === 'revision' && $t['items'] !== []): ?>
+                                        <a class="btn btn-sm btn-outline-secondary" href="<?= $e($b . '/red-contadores/revisar?id=' . (int) $t['id']) ?>">Ver</a>
+                                    <?php endif; ?>
+                                    <?php if ($puedeEntregar): ?>
+                                        <form method="post" action="<?= $e($b . '/red-contadores/entregar') ?>" class="m-0"
+                                              onsubmit="return confirm('¿Entregar la tarea #<?= (int) $t['id'] ?> a revisión? Mientras la revisan no podrás modificar sus registros.');">
+                                            <input type="hidden" name="id" value="<?= (int) $t['id'] ?>">
+                                            <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-send-check me-1"></i>Entregar a revisión</button>
+                                        </form>
+                                    <?php endif; ?>
                                     <?php if ($puedeTrabajar): ?>
                                         <form method="post" action="<?= $e($b . '/red-contadores/trabajar') ?>" class="m-0">
                                             <input type="hidden" name="id" value="<?= (int) $t['id'] ?>">
@@ -140,6 +165,24 @@ require MVC_APP . '/views/publica/red-contadores/_cabecera.php';
                                     <?php endif; ?>
                                 </div>
                             </div>
+                            <?php if ($t['items'] !== []): ?>
+                                <div class="mt-2 small text-secondary">
+                                    Registros: <?php
+                                    $partes = [];
+                                    foreach (RedContadores::ESTADOS_ITEM as $k => [$txt]) {
+                                        if ($n[$k] > 0) { $partes[] = $e($txt) . ' ' . $n[$k]; }
+                                    }
+                                    echo implode(' · ', $partes);
+                                    ?>
+                                </div>
+                                <?php if ($t['papel'] === 'trabajo'): foreach ($t['items'] as $it): if ($it['estado_revision'] !== 'devuelto' && $it['estado_revision'] !== 'rechazado') { continue; } ?>
+                                    <div class="border border-<?= $it['estado_revision'] === 'devuelto' ? 'danger' : 'secondary' ?> border-opacity-25 rounded-3 px-2 py-1 mt-1 small" style="white-space:pre-line">
+                                        <?= RedContadores::badgeItem((string) $it['estado_revision']) ?>
+                                        <strong><?= $it['tabla'] === 'ingresos_cabecera' ? 'Ingreso' : 'Egreso' ?> <?= $e($it['numero'] ?? '') ?></strong>
+                                        <?= $e($it['contraparte'] ?? '') ?>: <?= $e($it['observacion'] ?? '') ?>
+                                    </div>
+                                <?php endforeach; endif; ?>
+                            <?php endif; ?>
                             <?php if ($t['mensajes'] !== []): ?>
                                 <div class="mt-2 small">
                                     <?php foreach ($t['mensajes'] as $m): ?>
