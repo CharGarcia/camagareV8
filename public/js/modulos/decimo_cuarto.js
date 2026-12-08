@@ -68,19 +68,22 @@
 
         try {
             let avisoRecalculo = '';
-            try {
-                const fdCalc = new FormData();
-                fdCalc.append('anio', rowData.anio);
-                fdCalc.append('region_grupo', rowData.region_grupo);
-                const respCalc = await fetch(`${urlModulo}/calcularAjax`, { method: 'POST', body: fdCalc });
-                const jsonCalc = await respCalc.json();
-                if (jsonCalc.ok) {
-                    window.dispatchEvent(new CustomEvent('decimoCuartoActualizado'));
-                } else {
-                    avisoRecalculo = jsonCalc.error || 'No se pudo actualizar automáticamente.';
+            // Solo quien puede calcular (permiso Crear); los demás ven lo guardado.
+            if (window.DC_PUEDE_CALCULAR && rowData.anio && rowData.region_grupo) {
+                try {
+                    const fdCalc = new FormData();
+                    fdCalc.append('anio', rowData.anio);
+                    fdCalc.append('region_grupo', rowData.region_grupo);
+                    const respCalc = await fetch(`${urlModulo}/calcularAjax`, { method: 'POST', body: fdCalc });
+                    const jsonCalc = await respCalc.json();
+                    if (jsonCalc.ok) {
+                        window.dispatchEvent(new CustomEvent('decimoCuartoActualizado'));
+                    } else {
+                        avisoRecalculo = jsonCalc.error || 'No se pudo actualizar automáticamente.';
+                    }
+                } catch (e) {
+                    avisoRecalculo = 'No se pudo actualizar automáticamente (sin conexión).';
                 }
-            } catch (e) {
-                avisoRecalculo = 'No se pudo actualizar automáticamente (sin conexión).';
             }
 
             try {

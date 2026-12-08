@@ -5,8 +5,8 @@ categoria: Nómina
 ruta_modulo: modulos/decimo-cuarto
 tipo: modulo
 visibilidad: todos
-etiquetas: decimo cuarto, bono escolar, declaracion, ministerio de trabajo, region, sierra, costa, acumulado, filtros, buscar declaracion, ordenar, columnas, exportar pdf, exportar excel
-version: 1.1
+etiquetas: decimo cuarto, bono escolar, recalcular, volver a calcular, actualizar al abrir, recalculo automatico, declaracion, ministerio de trabajo, region, sierra, costa, acumulado, filtros, buscar declaracion, ordenar, columnas, exportar pdf, exportar excel
+version: 1.2
 orden: 60
 estado: activo
 ---
@@ -48,16 +48,29 @@ No se puede exportar sin haber calculado antes.
 | RP | Reingreso pagado |
 | RA | Reingreso acumulado |
 
-## Una vez pagado, no se recalcula
+## Volver a calcular una declaración
 
-Igual que en el décimo tercero: **con egresos ya registrados sobre la
-declaración, no se puede recalcular ni anular**. Para corregir hay que anular
-antes esos pagos.
+**Al abrir una declaración ya generada, el sistema la vuelve a calcular sola**
+(mismo año y misma región) antes de mostrarla, así refleja los cambios recientes
+en empleados y períodos sin pulsar nada. Esto solo ocurre si el usuario tiene
+permiso de **Crear**; si no lo tiene, ve la declaración tal como quedó guardada.
+Si la actualización automática falla, se avisa en el *Resumen* y se muestra lo
+último guardado.
+
+También se puede usar el botón **Calcular** del listado con el mismo año y región:
+actualiza la declaración existente, no crea otra.
+
+- Se recalculan los días y el valor de cada empleado **sin pago registrado**.
+- Se conservan el tipo de pago, la discapacidad, la fecha de jubilación, la retención y los nombres editados en la grilla.
+- Los empleados **con pago registrado** (egreso) no se tocan.
+
+Lo que sí queda bloqueado con pagos es **anular** la declaración: primero hay que
+anular los egresos.
 
 ## Errores frecuentes
 
 - **"La región no es válida"**: elija una de las regiones admitidas.
-- **"Ya se registraron pagos (Egresos) sobre esta declaración"**: anule primero
+- **"No se puede anular: ya hay pagos (Egresos) registrados"**: anule primero
   los egresos.
 - **"Calcule la declaración antes de exportar el archivo"**: falta calcular.
 - **Los valores no cuadran con lo esperado**: verifique que la región elegida sea
@@ -65,5 +78,6 @@ antes esos pagos.
 
 ## Historial de cambios
 
+- **1.2** — Se documenta que al abrir una declaración ya generada se vuelve a calcular sola (ahora solo para usuarios con permiso de Crear; los demás ven lo guardado sin aviso de error). Se corrige la explicación: con pagos registrados se recalcula a los empleados sin pago; lo que se bloquea es anular.
 - **1.1** — El listado estrena buscador con ventana de filtros, orden por columnas (hasta tres con Shift + clic), columnas configurables, las columnas Período y Registrado, y descarga en PDF y Excel.
 - **1.0** — Versión inicial.

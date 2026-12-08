@@ -5,8 +5,8 @@ categoria: Nómina
 ruta_modulo: modulos/decimo-tercero
 tipo: modulo
 visibilidad: todos
-etiquetas: decimo tercero, decimo, bono navideno, declaracion, ministerio de trabajo, acumulado, mensualizado, base de calculo, solo lo que aporta iess, todos los ingresos, aporta iess, total ganado, recalcular, volver a calcular, decimo bajo, decimo incompleto, roles migrados, sistema anterior, roles anulados, fuera del sistema, ingresos fuera del sistema, ingresos anteriores, empleado migrado, empleado nuevo en el sistema, meses sin rol, meses con rol, faltan roles, periodo completo
-version: 1.3
+etiquetas: decimo tercero, decimo, bono navideno, declaracion, ministerio de trabajo, acumulado, mensualizado, base de calculo, solo lo que aporta iess, todos los ingresos, aporta iess, total ganado, recalcular, volver a calcular, actualizar al abrir, recalculo automatico, decimo bajo, decimo incompleto, roles migrados, sistema anterior, roles anulados, fuera del sistema, ingresos fuera del sistema, ingresos anteriores, empleado migrado, empleado nuevo en el sistema, meses sin rol, meses con rol, faltan roles, periodo completo
+version: 1.4
 orden: 50
 estado: activo
 ---
@@ -105,7 +105,14 @@ En las dos bases:
 
 ## Volver a calcular una declaración
 
-Calcular de nuevo el mismo año **actualiza** la declaración existente; no crea
+**Al abrir una declaración ya generada, el sistema la vuelve a calcular sola** (mismo
+año y misma base) antes de mostrarla, así refleja los roles nuevos o corregidos
+sin pulsar nada. Esto solo ocurre si el usuario tiene permiso de **Crear**; si no lo
+tiene, ve la declaración tal como quedó guardada. Si la actualización automática
+falla, se avisa en la pestaña *Resumen* y se muestra lo último guardado.
+
+También se puede usar el botón **Calcular** del listado: calcular de nuevo el mismo
+año **actualiza** la declaración existente; no crea
 otra. Se puede cambiar la base de cálculo.
 
 - Se recalculan los días, los meses con rol, lo ganado en roles y el valor de cada empleado **sin pago registrado**.
@@ -143,7 +150,7 @@ sube y la diferencia queda como saldo pendiente para pagarla en Egresos.
 ## Permisos
 
 - **Ver**: abrir las declaraciones y exportar el archivo.
-- **Crear**: calcular o volver a calcular.
+- **Crear**: calcular o volver a calcular (también la actualización automática al abrir una declaración).
 - **Modificar**: editar la grilla de empleados, incluido *Fuera del sistema*.
 - **Eliminar**: anular la declaración.
 
@@ -163,6 +170,7 @@ Cada cambio de *Fuera del sistema* queda en el registro de auditoría con el val
 
 ## Historial de cambios
 
+- **1.4** — Al abrir una declaración ya generada se vuelve a calcular automáticamente (mismo año y base), como en Décimo cuarto: ya no hace falta pulsar *Calcular* para ver los cambios de los roles. Solo para usuarios con permiso de Crear; conserva lo editado a mano y no toca a los empleados con pago.
 - **1.3** — **Fuera del sistema** ahora trae un valor sugerido (sueldo base × meses sin rol) que se toma con un clic. Con la base *Solo lo que aporta IESS* el sistema lo aplica solo a quien le faltan meses de rol y lo vuelve a calcular en cada recálculo.
 - **1.2** — Nueva columna **Fuera del sistema** para los empleados que ya trabajaban antes de usar el sistema: se suma a lo ganado en roles y se conserva al volver a calcular. Nueva columna **Meses con rol** y aviso de los empleados a los que les faltan meses. El Total Ganado deja de escribirse a mano. Al cambiar un valor se actualiza también el total de la declaración. El listado estrena buscador con ventana de filtros, orden por columnas, columnas configurables, las columnas Período y Registrado, y descarga en PDF y Excel.
 - **1.1** — Se explican las dos bases de cálculo y qué suma cada una. El sueldo de los roles traídos del sistema anterior cuenta para la base *Solo lo que aporta IESS*, como en los roles generados aquí, y los roles anulados dejan de sumar al total ganado. Se corrige la explicación de volver a calcular: con pagos registrados se recalcula a los empleados sin pago (antes decía que no se podía recalcular).

@@ -51,6 +51,10 @@
     }
 
     // ─── Ver / detalle ───────────────────────────────────────────────────────
+    // Al abrir un décimo ya generado se recalcula automáticamente (mismo año y base)
+    // para reflejar roles nuevos o corregidos antes de mostrar el detalle, igual que
+    // Décimo Cuarto. El recálculo conserva lo editado a mano y no toca a los empleados
+    // con pago registrado (DecimoTerceroService::calcular). Solo si el usuario puede crear.
     window.abrirModalVer = async function (tr) {
         const rowData = (tr instanceof HTMLElement) ? JSON.parse(tr.dataset.row) : tr;
         const id = rowData.id;
@@ -60,11 +64,29 @@
         document.getElementById('dt-modal-loader')?.classList.remove('d-none');
 
         try {
+            let avisoRecalculo = '';
+            if (window.DT_PUEDE_CALCULAR && rowData.anio && rowData.base_calculo) {
+                try {
+                    const fdCalc = new FormData();
+                    fdCalc.append('anio', rowData.anio);
+                    fdCalc.append('base_calculo', rowData.base_calculo);
+                    const respCalc = await fetch(`${urlModulo}/calcularAjax`, { method: 'POST', body: fdCalc });
+                    const jsonCalc = await respCalc.json();
+                    if (jsonCalc.ok) {
+                        window.dispatchEvent(new CustomEvent('decimoTerceroActualizado'));
+                    } else {
+                        avisoRecalculo = jsonCalc.error || 'No se pudo actualizar automáticamente.';
+                    }
+                } catch (e) {
+                    avisoRecalculo = 'No se pudo actualizar automáticamente (sin conexión).';
+                }
+            }
+
             const resp = await fetch(`${urlModulo}/getDetalleAjax?id=${id}`);
             const res = await resp.json();
             if (!res.ok) return;
             const totalPagado = (res.detalle || []).reduce((s, f) => s + (parseFloat(f.monto_pagado) || 0), 0);
-            pintarResumen(res.cabecera, totalPagado);
+            pintarResumen(res.cabecera, totalPagado, avisoRecalculo);
             pintarEmpleados(res.detalle);
         } catch (e) {
         } finally {
@@ -72,7 +94,7 @@
         }
     };
 
-    function pintarResumen(c, totalPagado) {
+    function pintarResumen(c, totalPagado, avisoRecalculo) {
         $('dt_det_titulo').textContent = `${c.anio}`;
         $('dt_r_anio').textContent = c.anio;
         $('dt_r_base').textContent = c.base_calculo === 'todos' ? 'Todos los ingresos' : 'Solo IESS';
@@ -85,6 +107,12 @@
         const tienePagos = totalPagado > 0;
         const btnAnular = $('btnAnularDt');
         if (btnAnular) btnAnular.classList.toggle('d-none', tienePagos);
+
+        const avisoEl = $('dt_aviso_recalculo');
+        if (avisoEl) {
+            avisoEl.textContent = avisoRecalculo || '';
+            avisoEl.classList.toggle('d-none', !avisoRecalculo);
+        }
     }
 
     function tipoPagoSelect(valorActual, idDetalle) {

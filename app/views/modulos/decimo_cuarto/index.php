@@ -197,6 +197,7 @@ $anioActual = (int) date('Y');
 </script>
 <?php include __DIR__ . '/modal_calcular.php'; ?>
 <?php include __DIR__ . '/modal_detalle.php'; ?>
+<script>window.DC_PUEDE_CALCULAR = <?= !empty($perm['crear']) ? 'true' : 'false' ?>;</script>
 <script src="<?= $base ?>/js/modulos/decimo_cuarto.js?v=<?= asset_ver('/js/modulos/decimo_cuarto.js') ?>"></script>
 
 <script>

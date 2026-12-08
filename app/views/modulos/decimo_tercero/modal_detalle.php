@@ -22,6 +22,7 @@
 
                 <div class="tab-content p-3">
                     <div class="tab-pane fade show active" id="dtTabResumen">
+                        <div class="alert alert-warning small py-2 px-3 mb-3 d-none" id="dt_aviso_recalculo"></div>
                         <div class="row g-2 small">
                             <div class="col-md-3"><span class="text-muted d-block">Año</span><b id="dt_r_anio">—</b></div>
                             <div class="col-md-3"><span class="text-muted d-block">Base de cálculo</span><b id="dt_r_base">—</b></div>
