@@ -611,6 +611,16 @@ class DeclaracionRentaService
         $totalGastos = round($gastosActividad + $aj['otras_deducciones'], 2);
         $L[] = $this->linea('total_gastos', 'Total costos y gastos deducibles', $totalGastos, '=', ['nivel' => 0]);
 
+        // ── Relación de dependencia (formulario 107 de cada empleador) ──
+        // El aporte personal al IESS solo se resta de estos ingresos; los exentos
+        // (indemnización legal, desahucio, décimos, fondos de reserva) son informativos.
+        $L[] = $this->seccion('INGRESOS EN RELACIÓN DE DEPENDENCIA (formulario 107)');
+        $L[] = $this->linea('dep_ingresos_gravados', 'Ingresos gravados (sueldos, horas extra, comisiones, vacaciones pagadas)', $aj['dep_ingresos_gravados'], '+', ['editable' => true]);
+        $L[] = $this->linea('dep_aporte_iess', 'Aporte personal al IESS', $aj['dep_aporte_iess'], '-', ['editable' => true]);
+        $netaDependencia = round($aj['dep_ingresos_gravados'] - $aj['dep_aporte_iess'], 2);
+        $L[] = $this->linea('dep_renta_neta', 'Renta neta en relación de dependencia', $netaDependencia, '=', ['nivel' => 0]);
+        $L[] = $this->linea('dep_ingresos_exentos', 'Ingresos exentos (indemnización y desahucio legales, décimos, fondos de reserva)', $aj['dep_ingresos_exentos'], '', ['editable' => true, 'nota' => 'informativo, no suma a la base']);
+
         // ── Base imponible ──
         $L[] = $this->seccion('BASE IMPONIBLE');
         $utilidad = round($totalIngresos - $totalGastos, 2);
@@ -622,6 +632,15 @@ class DeclaracionRentaService
         }
         $perdida = $utilidad < 0 ? abs($utilidad) : 0.0;
         $base = max(0.0, $utilidad);
+        if ($netaDependencia > 0) {
+            // La pérdida de la actividad no se compensa con el sueldo: cada renta por separado.
+            $L[] = $this->linea('utilidad_actividad', 'Utilidad de la actividad empresarial', $base, '+');
+            $L[] = $this->linea('dep_renta_neta_base', 'Renta neta en relación de dependencia', $netaDependencia, '+');
+            $base = round($base + $netaDependencia, 2);
+            if ($perdida > 0) {
+                $avisos[] = ['tipo' => 'info', 'texto' => 'La pérdida de la actividad empresarial (' . number_format($perdida, 2) . ') no se resta de los ingresos en relación de dependencia: la base imponible toma solo la renta neta del trabajo. Verifique con su contador si corresponde amortizarla en ejercicios siguientes.'];
+            }
+        }
         $L[] = $this->linea('base_imponible', 'Base imponible gravada', $base, '=', ['nivel' => 0]);
         if ($perdida > 0) {
             $L[] = $this->linea('perdida', 'Pérdida del ejercicio (los gastos superan a los ingresos)', $perdida, '', ['nota' => 'informativo']);
@@ -655,11 +674,12 @@ class DeclaracionRentaService
         $L[] = $this->linea('impuesto_neto', 'Impuesto causado después de la rebaja', $impuestoNeto, '=');
 
         $L[] = $this->linea('retenciones', 'Retenciones en la fuente que le realizaron en el ejercicio', $doc['retenciones']['total'], '-', ['nota' => $doc['retenciones']['cantidad'] . ' comprobante(s)']);
+        $L[] = $this->linea('dep_retencion', 'Retenciones del empleador (relación de dependencia, formulario 107)', $aj['dep_retencion'], '-', ['editable' => true]);
         $L[] = $this->linea('anticipo_pagado', 'Anticipo de impuesto a la renta pagado', $aj['anticipo_pagado'], '-', ['editable' => true]);
         $L[] = $this->linea('credito_anterior', 'Crédito tributario de años anteriores', $aj['credito_anios_anteriores'], '-', ['editable' => true]);
         $L[] = $this->linea('otros_creditos', 'Otros créditos y rebajas', $aj['otros_creditos'], '-', ['editable' => true]);
 
-        $saldo = round($impuestoNeto - $doc['retenciones']['total'] - $aj['anticipo_pagado'] - $aj['credito_anios_anteriores'] - $aj['otros_creditos'], 2);
+        $saldo = round($impuestoNeto - $doc['retenciones']['total'] - $aj['dep_retencion'] - $aj['anticipo_pagado'] - $aj['credito_anios_anteriores'] - $aj['otros_creditos'], 2);
         $pagar = max(0.0, $saldo);
         $favor = $saldo < 0 ? abs($saldo) : 0.0;
         $L[] = $this->linea('impuesto_pagar', 'IMPUESTO A LA RENTA A PAGAR', $pagar, '=', ['nivel' => 0, 'casillero' => '']);
@@ -676,13 +696,20 @@ class DeclaracionRentaService
         return [
             'lineas'  => $L,
             'resumen' => [
-                'total_ingresos'   => $totalIngresos,
+                'total_ingresos'   => round($totalIngresos + $aj['dep_ingresos_gravados'], 2),
                 'total_gastos'     => $totalGastos,
+                'dependencia'      => [
+                    'ingresos_gravados' => $aj['dep_ingresos_gravados'],
+                    'aporte_iess'       => $aj['dep_aporte_iess'],
+                    'renta_neta'        => $netaDependencia,
+                    'ingresos_exentos'  => $aj['dep_ingresos_exentos'],
+                    'retencion'         => $aj['dep_retencion'],
+                ],
                 'base_imponible'   => $base,
                 'exoneraciones'    => round($baseAntesExo - $base, 2),
                 'impuesto_causado' => $causado,
                 'rebaja'           => $rebaja,
-                'retenciones'      => $doc['retenciones']['total'],
+                'retenciones'      => round($doc['retenciones']['total'] + $aj['dep_retencion'], 2),
                 'impuesto_pagar'   => $pagar,
                 'saldo_favor'      => $favor,
             ],

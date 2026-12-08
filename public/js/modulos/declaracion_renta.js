@@ -34,6 +34,10 @@
         anticipo_pagado: 'anticipo_pagado',
         credito_anterior: 'credito_anios_anteriores',
         otros_creditos: 'otros_creditos',
+        dep_ingresos_gravados: 'dep_ingresos_gravados',
+        dep_aporte_iess: 'dep_aporte_iess',
+        dep_ingresos_exentos: 'dep_ingresos_exentos',
+        dep_retencion: 'dep_retencion',
         participacion: 'participacion_trabajadores_pct',
         impuesto_causado: 'tarifa_pct'
     };

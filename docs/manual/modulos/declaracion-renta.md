@@ -5,8 +5,8 @@ categoria: Impuestos
 ruta_modulo: modulos/declaracion-renta
 tipo: modulo
 visibilidad: todos
-etiquetas: impuesto a la renta, renta, declaracion de renta, formulario 101, formulario 102, sociedades, persona natural, obligado a llevar contabilidad, no obligado, ingresos, gastos, gastos deducibles, gastos personales, rebaja gastos personales, cargas familiares, canasta basica, tabla progresiva, tramos, fraccion basica, impuesto causado, retenciones que me hicieron, credito tributario, anticipo, saldo a favor, impuesto a pagar, conciliacion tributaria, participacion trabajadores, 15%, utilidad gravable, tarifa 25%, casillero, codigo sri, renta sri, xml sri, pdf, excel, deducible, declaracion de iva, gasto personal, notas de credito, liquidaciones de compra, anual, ejercicio fiscal, marzo, abril, discapacidad, persona con discapacidad, sustituto, carne conadis, grado de discapacidad, exoneracion, tercera edad, adulto mayor, 65 anos
-version: 1.4
+etiquetas: impuesto a la renta, renta, declaracion de renta, formulario 101, formulario 102, sociedades, persona natural, obligado a llevar contabilidad, no obligado, ingresos, gastos, gastos deducibles, gastos personales, rebaja gastos personales, cargas familiares, canasta basica, tabla progresiva, tramos, fraccion basica, impuesto causado, retenciones que me hicieron, credito tributario, anticipo, saldo a favor, impuesto a pagar, conciliacion tributaria, participacion trabajadores, 15%, utilidad gravable, tarifa 25%, casillero, codigo sri, renta sri, xml sri, pdf, excel, deducible, declaracion de iva, gasto personal, notas de credito, liquidaciones de compra, anual, ejercicio fiscal, marzo, abril, discapacidad, persona con discapacidad, sustituto, carne conadis, grado de discapacidad, exoneracion, tercera edad, adulto mayor, 65 anos, relacion de dependencia, sueldo, empleado, formulario 107, aporte iess, aporte personal, liquidacion por despido, indemnizacion, desahucio, despido intempestivo, ingresos exentos, retencion del empleador
+version: 1.5
 orden: 12
 estado: activo
 ---
@@ -77,7 +77,11 @@ de tipo de empresa y el campo *Obligado a llevar contabilidad*):
 6. En la pestaña **Liquidación del impuesto** escriba los valores que el sistema
    no conoce en los campos amarillos (anticipo pagado, crédito tributario de
    años anteriores, gastos no deducibles, otros ingresos, etc.) y vuelva a
-   presionar **Mostrar** (o Enter dentro del campo) para recalcular.
+   presionar **Mostrar** (o Enter dentro del campo) para recalcular. Si la
+   persona natural además trabajó en **relación de dependencia**, copie del
+   formulario 107 los ingresos gravados, el aporte personal al IESS, los ingresos
+   exentos y la retención del empleador en la sección *Ingresos en relación de
+   dependencia* y en la línea *Retenciones del empleador*.
 7. Descargue el **PDF** o el **Excel** de apoyo. Si la empresa lleva
    contabilidad, el botón **Renta SRI** descarga el XML de casilleros para
    cargarlo en el portal del SRI (mismo formato que el botón del mismo nombre en
@@ -130,6 +134,10 @@ de tipo de empresa y el campo *Obligado a llevar contabilidad*):
 | Anticipo pagado | No | Anticipo de impuesto a la renta pagado en el ejercicio |
 | Crédito tributario de años anteriores | No | Saldo a favor arrastrado de declaraciones anteriores |
 | Otros créditos y rebajas | No | Cualquier otro crédito, exoneración o rebaja aplicable |
+| Ingresos gravados (relación de dependencia) | No | Personas naturales: sueldos, horas extra, comisiones y vacaciones pagadas del año, según el formulario 107 de cada empleador (sumados si fueron varios) |
+| Aporte personal al IESS | No | Aporte personal (9,45 %) descontado por los empleadores; se resta solo de los ingresos en relación de dependencia |
+| Ingresos exentos (relación de dependencia) | No | Indemnización por despido y desahucio hasta lo que fija el Código del Trabajo, décimos y fondos de reserva. Informativo: no suma a la base |
+| Retenciones del empleador | No | Impuesto a la renta que le retuvieron los empleadores (formulario 107) |
 
 ## Permisos
 
@@ -179,6 +187,20 @@ pérdida). Sobre la base se aplica la tabla progresiva del año: impuesto de la
 fracción básica + (base − fracción básica) × porcentaje del excedente. Si la base
 supera el último tramo cargado, aparece un aviso y el impuesto queda en 0 hasta
 completar la tabla.
+
+**Ingresos en relación de dependencia (personas naturales).** Se escriben a
+mano, tomados del formulario 107 que entrega cada empleador. La *renta neta en
+relación de dependencia* = ingresos gravados − aporte personal al IESS, y se
+suma a la utilidad de la actividad para formar la base imponible. Si la
+actividad dio **pérdida**, esa pérdida no se resta del sueldo: la base toma solo
+la renta neta del trabajo y aparece un aviso. Los **ingresos exentos**
+(indemnización por despido intempestivo y bonificación por desahucio hasta lo
+que fija el Código del Trabajo, décimo tercero, décimo cuarto y fondos de
+reserva) se muestran solo como información. Lo que exceda el mínimo legal, las
+vacaciones no gozadas y el sueldo pendiente de una liquidación **sí** van en
+ingresos gravados. La retención del empleador se resta del impuesto en su propia
+línea y se suma al indicador *Retenciones que le hicieron*. Si el 107 del
+empleador ya incluye la liquidación, no la sume aparte.
 
 **Exoneración por discapacidad y por tercera edad (personas naturales).** Se
 restan de la **base imponible**, antes de aplicar la tabla progresiva (no del
@@ -277,6 +299,7 @@ con la tabla RIMPE vigente.
 
 ## Historial de cambios
 
+- **1.5** — Sección **Ingresos en relación de dependencia** (formulario 107): ingresos gravados, aporte personal al IESS, ingresos exentos informativos (liquidación por despido) y retención del empleador.
 - **1.4** — Exoneración por **discapacidad** (titular o sustituto, según el grado) y por **tercera edad** en la base imponible de personas naturales, con la misma regla del Anexo RDEP.
 - **1.3** — El reporte muestra solo documentos de **producción**, aunque la empresa esté configurada en pruebas (ver el artículo *Los reportes solo muestran documentos de producción*).
 - **1.2** — Pestaña *Clasificar gastos personales* (rubro por compra y por

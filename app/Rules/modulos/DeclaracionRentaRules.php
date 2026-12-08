@@ -16,6 +16,14 @@ class DeclaracionRentaRules
     /** Condición de discapacidad del contribuyente: no aplica, titular o sustituto. */
     public const DISCAPACIDAD = ['no', 'titular', 'sustituto'];
 
+    /** Montos de relación de dependencia (clave => nombre para los mensajes). */
+    public const DEPENDENCIA = [
+        'dep_ingresos_gravados' => 'ingresos gravados en relación de dependencia',
+        'dep_aporte_iess'       => 'aporte personal al IESS',
+        'dep_ingresos_exentos'  => 'ingresos exentos en relación de dependencia',
+        'dep_retencion'         => 'retención del empleador',
+    ];
+
     /** Año fiscal válido (entre 2000 y el año en curso + 1). */
     public function validarAnio($anio): int
     {
@@ -34,6 +42,8 @@ class DeclaracionRentaRules
      *  - otros_ingresos, otras_deducciones, gastos_no_deducibles, rentas_exentas,
      *    deducciones_adicionales, amortizacion_perdidas, anticipo_pagado,
      *    credito_anios_anteriores, otros_creditos  (montos >= 0)
+     *  - dep_ingresos_gravados, dep_aporte_iess, dep_ingresos_exentos, dep_retencion
+     *    (relación de dependencia, montos >= 0; el aporte no puede superar los ingresos)
      *  - participacion_trabajadores_pct, tarifa_pct (0..100)
      *  - fuente ('documentos' | 'contabilidad')
      */
@@ -66,6 +76,14 @@ class DeclaracionRentaRules
                   'deducciones_adicionales', 'amortizacion_perdidas', 'anticipo_pagado',
                   'credito_anios_anteriores', 'otros_creditos'] as $k) {
             $out[$k] = $this->monto($in[$k] ?? 0, $k);
+        }
+
+        // Relación de dependencia (formulario 107 de cada empleador, personas naturales).
+        foreach (self::DEPENDENCIA as $k => $nombre) {
+            $out[$k] = $this->monto($in[$k] ?? 0, $nombre);
+        }
+        if ($out['dep_aporte_iess'] > $out['dep_ingresos_gravados']) {
+            throw new \InvalidArgumentException('El aporte personal al IESS no puede ser mayor que los ingresos gravados en relación de dependencia.');
         }
 
         $out['participacion_trabajadores_pct'] = $this->porcentaje($in['participacion_trabajadores_pct'] ?? 15, 'participación a trabajadores', 15.0);

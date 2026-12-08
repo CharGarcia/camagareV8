@@ -40,7 +40,8 @@ class DeclaracionRentaController extends BaseModuloController
     private function ajustes(): array
     {
         $src = $_SERVER['REQUEST_METHOD'] === 'POST' ? $_POST : $_GET;
-        $claves = ['cargas_familiares', 'caso_especial', 'discapacidad', 'grado_discapacidad', 'tercera_edad', 'otros_ingresos', 'otras_deducciones', 'gastos_no_deducibles',
+        $claves = ['cargas_familiares', 'caso_especial', 'discapacidad', 'grado_discapacidad', 'tercera_edad',
+                   'dep_ingresos_gravados', 'dep_aporte_iess', 'dep_ingresos_exentos', 'dep_retencion', 'otros_ingresos', 'otras_deducciones', 'gastos_no_deducibles',
                    'rentas_exentas', 'deducciones_adicionales', 'amortizacion_perdidas', 'anticipo_pagado',
                    'credito_anios_anteriores', 'otros_creditos', 'participacion_trabajadores_pct', 'tarifa_pct', 'fuente'];
         $out = [];
