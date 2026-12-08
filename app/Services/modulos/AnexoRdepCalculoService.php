@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\modulos;
 
-use App\Helpers\CatalogoRdep;
+use App\Helpers\ExoneracionRenta;
 
 /**
  * Resumen impositivo de una fila del Anexo RDEP, con las fórmulas que el SRI
@@ -44,28 +44,18 @@ class AnexoRdepCalculoService
 
         // Base antes de exoneraciones: lo gravado (este y otros empleadores) menos aportes.
         $baseSinExo = round($ingGrav + $n('int_grab_gen') - $n('apo_per_iess') - $n('apor_per_iess_otros'), 2);
-        $topeExo = max(0.0, $baseSinExo);
 
-        $exoTer = 0.0;
-        if (!empty($f['tercera_edad']) && $this->esVerdadero($f['tercera_edad'])) {
-            $exoTer = min($fb, $topeExo);
-        }
-        $exoDis = 0.0;
-        $tipoDiscap = (string) ($f['tipo_discap'] ?? '01');
-        if (in_array($tipoDiscap, ['02', '03'], true)) {
-            $pct = CatalogoRdep::porcentajeExoneracionDiscapacidad((int) ($f['porcentaje_discap'] ?? 0));
-            if ($pct > 0) {
-                $exoDis = min(round(2 * $fb * $pct / 100, 2), $topeExo);
-            }
-        }
-        // No se aplican a la vez: se toma la más beneficiosa para el trabajador.
-        if ($exoDis > 0 && $exoTer > 0) {
-            if ($exoDis >= $exoTer) $exoTer = 0.0; else $exoDis = 0.0;
-        }
-        $exoDis = round($exoDis, 2);
-        $exoTer = round($exoTer, 2);
-
-        $basImp = round(max(0.0, $baseSinExo - $exoDis - $exoTer), 2);
+        // Exoneraciones (regla común con la Declaración de Renta): App\Helpers\ExoneracionRenta.
+        $exo = ExoneracionRenta::calcular(
+            $baseSinExo,
+            $fb,
+            in_array((string) ($f['tipo_discap'] ?? '01'), ['02', '03'], true),
+            (int) ($f['porcentaje_discap'] ?? 0),
+            !empty($f['tercera_edad']) && $this->esVerdadero($f['tercera_edad'])
+        );
+        $exoDis = $exo['discapacidad'];
+        $exoTer = $exo['tercera_edad'];
+        $basImp = $exo['base'];
         $causado = ImpuestoRentaEmpleadoService::impuestoCausado($basImp, (array) ($p['tramos'] ?? []));
 
         $rebaja = $this->rebajaGastosPersonales($f, $p);

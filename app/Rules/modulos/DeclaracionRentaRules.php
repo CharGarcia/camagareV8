@@ -13,6 +13,9 @@ class DeclaracionRentaRules
 {
     public const CARGAS_MAX = 5;
 
+    /** Condición de discapacidad del contribuyente: no aplica, titular o sustituto. */
+    public const DISCAPACIDAD = ['no', 'titular', 'sustituto'];
+
     /** Año fiscal válido (entre 2000 y el año en curso + 1). */
     public function validarAnio($anio): int
     {
@@ -27,6 +30,7 @@ class DeclaracionRentaRules
     /**
      * Ajustes manuales. Claves admitidas (todas opcionales):
      *  - cargas_familiares (0..5), caso_especial (0/1)
+     *  - discapacidad ('no' | 'titular' | 'sustituto'), grado_discapacidad (0..100), tercera_edad (0/1)
      *  - otros_ingresos, otras_deducciones, gastos_no_deducibles, rentas_exentas,
      *    deducciones_adicionales, amortizacion_perdidas, anticipo_pagado,
      *    credito_anios_anteriores, otros_creditos  (montos >= 0)
@@ -43,6 +47,20 @@ class DeclaracionRentaRules
         }
         $out['cargas_familiares'] = $cargas;
         $out['caso_especial'] = !empty($in['caso_especial']) && (string) $in['caso_especial'] !== '0';
+
+        // Exoneraciones de la base imponible (personas naturales): discapacidad y tercera edad.
+        $discap = (string) ($in['discapacidad'] ?? 'no');
+        $out['discapacidad'] = in_array($discap, self::DISCAPACIDAD, true) ? $discap : 'no';
+        $grado = $in['grado_discapacidad'] ?? 0;
+        if ($grado !== '' && $grado !== null && !is_numeric($grado)) {
+            throw new \InvalidArgumentException('El grado de discapacidad no es numérico.');
+        }
+        $grado = (int) round((float) ($grado === '' || $grado === null ? 0 : $grado));
+        if ($grado < 0 || $grado > 100) {
+            throw new \InvalidArgumentException('El grado de discapacidad debe estar entre 0 y 100.');
+        }
+        $out['grado_discapacidad'] = $out['discapacidad'] === 'no' ? 0 : $grado;
+        $out['tercera_edad'] = !empty($in['tercera_edad']) && (string) $in['tercera_edad'] !== '0';
 
         foreach (['otros_ingresos', 'otras_deducciones', 'gastos_no_deducibles', 'rentas_exentas',
                   'deducciones_adicionales', 'amortizacion_perdidas', 'anticipo_pagado',

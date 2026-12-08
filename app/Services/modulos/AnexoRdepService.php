@@ -127,15 +127,9 @@ class AnexoRdepService
     private function parametrosDelAnio(int $anio): array
     {
         $tramos = $this->renta->getTramosAnio($anio);
-        $fb = 0.0;
-        foreach ($tramos as $t) {
-            if ((float) $t['porcentaje_excedente'] == 0.0 && (float) $t['impuesto_fraccion_basica'] == 0.0 && $t['exceso_hasta'] !== null) {
-                $fb = max($fb, (float) $t['exceso_hasta']);
-            }
-        }
         $p = $this->renta->getParametrosAnio($anio);
         return [
-            'fraccion_basica'   => round($fb, 2),
+            'fraccion_basica'   => \App\Helpers\ExoneracionRenta::fraccionBasica($tramos),
             'canasta_basica'    => (float) $p['canasta_basica'],
             'porcentaje_rebaja' => (float) $p['porcentaje_rebaja'],
             'factores'          => $p['factores'],

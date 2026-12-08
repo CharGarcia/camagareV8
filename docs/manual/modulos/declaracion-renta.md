@@ -5,8 +5,8 @@ categoria: Impuestos
 ruta_modulo: modulos/declaracion-renta
 tipo: modulo
 visibilidad: todos
-etiquetas: impuesto a la renta, renta, declaracion de renta, formulario 101, formulario 102, sociedades, persona natural, obligado a llevar contabilidad, no obligado, ingresos, gastos, gastos deducibles, gastos personales, rebaja gastos personales, cargas familiares, canasta basica, tabla progresiva, tramos, fraccion basica, impuesto causado, retenciones que me hicieron, credito tributario, anticipo, saldo a favor, impuesto a pagar, conciliacion tributaria, participacion trabajadores, 15%, utilidad gravable, tarifa 25%, casillero, codigo sri, renta sri, xml sri, pdf, excel, deducible, declaracion de iva, gasto personal, notas de credito, liquidaciones de compra, anual, ejercicio fiscal, marzo, abril
-version: 1.3
+etiquetas: impuesto a la renta, renta, declaracion de renta, formulario 101, formulario 102, sociedades, persona natural, obligado a llevar contabilidad, no obligado, ingresos, gastos, gastos deducibles, gastos personales, rebaja gastos personales, cargas familiares, canasta basica, tabla progresiva, tramos, fraccion basica, impuesto causado, retenciones que me hicieron, credito tributario, anticipo, saldo a favor, impuesto a pagar, conciliacion tributaria, participacion trabajadores, 15%, utilidad gravable, tarifa 25%, casillero, codigo sri, renta sri, xml sri, pdf, excel, deducible, declaracion de iva, gasto personal, notas de credito, liquidaciones de compra, anual, ejercicio fiscal, marzo, abril, discapacidad, persona con discapacidad, sustituto, carne conadis, grado de discapacidad, exoneracion, tercera edad, adulto mayor, 65 anos
+version: 1.4
 orden: 12
 estado: activo
 ---
@@ -64,7 +64,10 @@ de tipo de empresa y el campo *Obligado a llevar contabilidad*):
 2. Personas naturales: indique las **cargas familiares** (0 a 5 o más) y si
    aplica el **caso especial** (discapacidad o enfermedad catastrófica). Con eso
    se calcula el tope de gastos personales (canasta básica × número de
-   canastas).
+   canastas). Si el contribuyente tiene **discapacidad** (o es sustituto de una
+   persona con discapacidad), elija *Titular* o *Sustituto* y escriba el **grado %**
+   del carné; si tenía 65 años o más al 31 de diciembre, marque **Tercera edad**.
+   Esas exoneraciones se restan de la base imponible (ver *Reglas de negocio*).
 3. Obligados a llevar contabilidad: elija la **base de cálculo**. *Documentos*
    usa las ventas y compras registradas; *Contabilidad* usa los saldos de las
    cuentas de ingreso, costo y gasto del ejercicio.
@@ -112,6 +115,9 @@ de tipo de empresa y el campo *Obligado a llevar contabilidad*):
 | Ejercicio | Sí | Año fiscal que se declara (enero a diciembre) |
 | Cargas familiares | No | Número de cargas para el tope de gastos personales (0 a 5 o más) |
 | Caso especial | No | Discapacidad o enfermedad catastrófica: tope de gastos personales ampliado |
+| Discapacidad | No | Personas naturales: *Titular* (el contribuyente tiene discapacidad) o *Sustituto*. Activa la exoneración en la base imponible |
+| Grado % | Con discapacidad | Grado de discapacidad del carné o certificado (mínimo 30 % para la exoneración) |
+| Tercera edad | No | 65 años o más al 31 de diciembre: exoneración de hasta 1 fracción básica |
 | Base de cálculo | No | Solo obligados a llevar contabilidad: documentos o contabilidad |
 | Part. trabajadores % | No | Porcentaje de participación a trabajadores (15 % por ley) |
 | Tarifa IR % | No | Tarifa del impuesto de sociedades (25 % general) |
@@ -173,6 +179,27 @@ pérdida). Sobre la base se aplica la tabla progresiva del año: impuesto de la
 fracción básica + (base − fracción básica) × porcentaje del excedente. Si la base
 supera el último tramo cargado, aparece un aviso y el impuesto queda en 0 hasta
 completar la tabla.
+
+**Exoneración por discapacidad y por tercera edad (personas naturales).** Se
+restan de la **base imponible**, antes de aplicar la tabla progresiva (no del
+impuesto). En la liquidación aparecen como líneas propias y luego la *Base
+imponible después de exoneraciones*, que es la que paga impuesto.
+
+| Grado de discapacidad | Exoneración |
+|---|---|
+| Menos de 30 % | No aplica |
+| 30 % a 49 % | 60 % de 2 fracciones básicas desgravadas |
+| 50 % a 74 % | 70 % de 2 fracciones básicas |
+| 75 % a 84 % | 80 % de 2 fracciones básicas |
+| 85 % a 100 % | 2 fracciones básicas completas |
+
+Aplica igual al titular y al sustituto. La de **tercera edad** es de hasta 1
+fracción básica. Las dos **no se suman**: si se marcan ambas, el sistema aplica
+solo la más beneficiosa y lo indica. Ninguna deja la base en negativo. La
+fracción básica sale de la tabla de Impuesto a la Renta del año; sin tabla no se
+aplica y aparece un aviso. Es la misma regla que usa el Anexo RDEP para los
+empleados. No confundir con el **caso especial**, que solo amplía el tope de
+gastos personales.
 
 **Obligados a llevar contabilidad con base «Contabilidad».** Ingresos = cuentas
 de ingreso; costos y gastos = cuentas de costo y gasto menos los gastos no
@@ -244,9 +271,13 @@ con la tabla RIMPE vigente.
   tipo de contribuyente en la ficha de la empresa.
 - **No sale el botón Renta SRI**: el XML de casilleros solo aplica a empresas
   con contabilidad (sociedades y personas naturales obligadas).
+- **La exoneración por discapacidad sale en 0**: el grado es menor a 30 %, falta
+  la tabla de Impuesto a la Renta del año, o también marcó *Tercera edad* y esa
+  resultó más beneficiosa (la nota de la línea lo indica).
 
 ## Historial de cambios
 
+- **1.4** — Exoneración por **discapacidad** (titular o sustituto, según el grado) y por **tercera edad** en la base imponible de personas naturales, con la misma regla del Anexo RDEP.
 - **1.3** — El reporte muestra solo documentos de **producción**, aunque la empresa esté configurada en pruebas (ver el artículo *Los reportes solo muestran documentos de producción*).
 - **1.2** — Pestaña *Clasificar gastos personales* (rubro por compra y por
   proveedor desde el reporte) y código SRI editable en la pestaña Casilleros.

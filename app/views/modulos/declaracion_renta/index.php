@@ -85,6 +85,34 @@ $esSoc = $ctx['tipo'] === 'soc';
                         <option value="1">Sí</option>
                     </select>
                 </div>
+                <div>
+                    <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" title="Exoneración por discapacidad: se resta de la base imponible (titular o sustituto, grado de 30 % o más)">Discapacidad</label>
+                    <select id="renta-discapacidad" name="discapacidad" class="form-select form-select-sm shadow-none border" style="width:120px;">
+                        <option value="no">No</option>
+                        <option value="titular">Titular</option>
+                        <option value="sustituto">Sustituto</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" title="Grado de discapacidad del carné o certificado (30-49 % → 60 %, 50-74 % → 70 %, 75-84 % → 80 %, 85-100 % → 100 % de 2 fracciones básicas)">Grado %</label>
+                    <input type="number" id="renta-grado-discapacidad" name="grado_discapacidad" class="form-control form-control-sm shadow-none border" style="width:80px;" value="" min="0" max="100" step="1" disabled>
+                </div>
+                <div>
+                    <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" title="65 años o más al 31 de diciembre: exoneración de hasta 1 fracción básica (no se suma a la de discapacidad)">Tercera edad</label>
+                    <select id="renta-tercera-edad" name="tercera_edad" class="form-select form-select-sm shadow-none border" style="width:90px;">
+                        <option value="0">No</option>
+                        <option value="1">Sí</option>
+                    </select>
+                </div>
+                <script>
+                    (function () {
+                        const sel = document.getElementById('renta-discapacidad');
+                        const grado = document.getElementById('renta-grado-discapacidad');
+                        const sync = () => { grado.disabled = sel.value === 'no'; if (grado.disabled) grado.value = ''; };
+                        sel.addEventListener('change', () => { sync(); if (!grado.disabled) grado.focus(); });
+                        sync();
+                    })();
+                </script>
                 <?php endif; ?>
 
                 <?php if ($esPnoc): ?>

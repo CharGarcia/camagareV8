@@ -8,6 +8,8 @@ use App\repositories\modulos\ConsolidacionGruposRepository;
 use App\repositories\modulos\DeclaracionRentaRepository;
 use App\repositories\modulos\EmpresaRepository;
 use App\repositories\modulos\EstadosFinancierosRepository;
+use App\Helpers\CatalogoRdep;
+use App\Helpers\ExoneracionRenta;
 use App\Helpers\RubrosGastoPersonal;
 use App\Rules\modulos\DeclaracionRentaRules;
 use App\Services\ReportService;
@@ -492,7 +494,56 @@ class DeclaracionRentaService
             'porcentaje_rebaja' => (float) $p['porcentaje_rebaja'],
             'factor_canastas'   => ImpuestoRentaEmpleadoService::factorCanastas($p['factores'], $ajustes['cargas_familiares'], $ajustes['caso_especial']),
             'tope_gastos'       => $tope,
+            'fraccion_basica'   => ExoneracionRenta::fraccionBasica($tramos),
         ];
+    }
+
+    /**
+     * Exoneraciones por discapacidad y tercera edad: se restan de la base imponible
+     * (regla común con el RDEP, App\Helpers\ExoneracionRenta). Agrega sus líneas a $L y
+     * devuelve la base después de exoneraciones.
+     */
+    private function aplicarExoneraciones(array &$L, float $base, array $aj, array $param, array &$avisos): float
+    {
+        $conDiscap = $aj['discapacidad'] !== 'no';
+        if (!$conDiscap && !$aj['tercera_edad']) {
+            return $base;
+        }
+        $fb = (float) ($param['fraccion_basica'] ?? 0);
+        if ($fb <= 0) {
+            $avisos[] = ['tipo' => 'warning', 'texto' => 'No se pudo aplicar la exoneración por discapacidad o tercera edad: falta la tabla de Impuesto a la Renta del año (de ella sale la fracción básica desgravada).'];
+            return $base;
+        }
+        $grado = (int) $aj['grado_discapacidad'];
+        if ($conDiscap && $grado < CatalogoRdep::DISCAP_MINIMO) {
+            $avisos[] = ['tipo' => 'warning', 'texto' => 'La exoneración por discapacidad exige un grado de al menos ' . CatalogoRdep::DISCAP_MINIMO . ' % (carné o certificado del MSP/CONADIS). Con ' . $grado . ' % no se aplica.'];
+        }
+
+        $exo = ExoneracionRenta::calcular($base, $fb, $conDiscap, $grado, $aj['tercera_edad']);
+
+        if ($conDiscap) {
+            $quien = $aj['discapacidad'] === 'sustituto' ? 'sustituto de persona con discapacidad' : 'persona con discapacidad';
+            $nota = $exo['pct_discapacidad'] > 0
+                ? 'grado ' . $grado . ' % → ' . $exo['pct_discapacidad'] . ' % de 2 fracciones básicas (' . number_format($fb, 2) . ')'
+                : 'grado ' . $grado . ' %: no alcanza el mínimo';
+            if ($exo['discapacidad'] == 0.0 && $exo['tercera_edad'] > 0) {
+                $nota = 'no se aplica: es más beneficiosa la de tercera edad';
+            }
+            $L[] = $this->linea('exoneracion_discapacidad', 'Exoneración por discapacidad (' . $quien . ')', $exo['discapacidad'], '-', ['nota' => $nota]);
+        }
+        if ($aj['tercera_edad']) {
+            $nota = 'hasta 1 fracción básica (' . number_format($fb, 2) . ')';
+            if ($exo['tercera_edad'] == 0.0 && $exo['discapacidad'] > 0) {
+                $nota = 'no se aplica: es más beneficiosa la de discapacidad';
+            }
+            $L[] = $this->linea('exoneracion_tercera_edad', 'Exoneración por tercera edad (65 años o más)', $exo['tercera_edad'], '-', ['nota' => $nota]);
+        }
+        if ($conDiscap && $aj['tercera_edad'] && $exo['discapacidad'] + $exo['tercera_edad'] > 0) {
+            $avisos[] = ['tipo' => 'info', 'texto' => 'Las exoneraciones por discapacidad y por tercera edad no se suman: se aplicó solo la más beneficiosa.'];
+        }
+        $L[] = $this->linea('base_imponible_exonerada', 'Base imponible después de exoneraciones', $exo['base'], '=', ['nivel' => 0]);
+
+        return $exo['base'];
     }
 
     /** Línea de la liquidación. $signo: '+', '-', '=' o '' (informativa). */
@@ -575,6 +626,8 @@ class DeclaracionRentaService
         if ($perdida > 0) {
             $L[] = $this->linea('perdida', 'Pérdida del ejercicio (los gastos superan a los ingresos)', $perdida, '', ['nota' => 'informativo']);
         }
+        $baseAntesExo = $base;
+        $base = $this->aplicarExoneraciones($L, $base, $aj, $param, $avisos);
 
         // ── Impuesto ──
         $L[] = $this->seccion('IMPUESTO A LA RENTA');
@@ -626,6 +679,7 @@ class DeclaracionRentaService
                 'total_ingresos'   => $totalIngresos,
                 'total_gastos'     => $totalGastos,
                 'base_imponible'   => $base,
+                'exoneraciones'    => round($baseAntesExo - $base, 2),
                 'impuesto_causado' => $causado,
                 'rebaja'           => $rebaja,
                 'retenciones'      => $doc['retenciones']['total'],
