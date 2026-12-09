@@ -92,7 +92,7 @@
                     </select>
                 </div>
 
-                <!-- Forma de pago + Botones: agrupados para que nunca se separen al hacer wrap -->
+                <!-- Forma de pago (los botones Limpiar / Mostrar están en el pie de la tarjeta) -->
                 <div class="d-flex flex-wrap align-items-start gap-2">
                     <div>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Forma de pago</label>
@@ -103,23 +103,12 @@
                             <?php endforeach; ?>
                         </select>
                     </div>
-
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-outline-secondary btn-sm px-2" id="rresBtnLimpiar"
-                                    title="Limpiar filtros" aria-label="Limpiar filtros">
-                                <i class="bi bi-eraser"></i>
-                            </button>
-                            <button type="button" class="btn btn-primary btn-sm px-3 shadow-sm" id="rresBtnGenerar">
-                                <i class="bi bi-funnel me-1"></i>Generar
-                            </button>
-                        </div>
-                    </div>
                 </div>
             </form>
         </div>
+        <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros). -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-journal-text bg-primary bg-opacity-10 text-primary"></i>
@@ -160,6 +149,16 @@
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-2" id="rresBtnLimpiar"
+                        title="Limpiar filtros" aria-label="Limpiar filtros">
+                    <i class="bi bi-eraser"></i>
+                </button>
+                <button type="button" class="btn btn-primary btn-sm px-3 shadow-sm" id="rresBtnGenerar">
+                    <i class="bi bi-search me-1"></i>Mostrar
+                </button>
+            </div>
+          </div>
         </div>
     </div>
 
@@ -201,7 +200,7 @@
                         </tr>
                     </thead>
                     <tbody id="rres-tbody">
-                        <tr><td colspan="5" class="text-center py-5 text-muted"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Ajuste los filtros y presione <strong>Generar</strong>.</td></tr>
+                        <tr><td colspan="5" class="text-center py-5 text-muted"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Ajuste los filtros y presione <strong>Mostrar</strong>.</td></tr>
                     </tbody>
                 </table>
             </div>

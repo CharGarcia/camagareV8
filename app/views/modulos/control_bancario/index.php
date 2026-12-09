@@ -153,7 +153,7 @@ $urlBase = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <!-- Fechas + botón juntos: si no caben, saltan de línea los tres a la vez. -->
+                <!-- Fechas juntas: si no caben, saltan de línea las dos a la vez. -->
                 <div class="d-flex flex-wrap align-items-start gap-2">
                     <div style="width:125px;">
                         <label class="form-label cb-lbl fw-bold text-muted text-uppercase mb-1 d-block">Fecha Inicio</label>
@@ -163,16 +163,15 @@ $urlBase = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
                         <label class="form-label cb-lbl fw-bold text-muted text-uppercase mb-1 d-block">Fecha Fin</label>
                         <input type="date" class="form-control form-control-sm shadow-none" id="cb-fecha-fin" value="<?= htmlspecialchars($fechaFin) ?>">
                     </div>
-                    <div>
-                        <label class="form-label cb-lbl mb-1 d-block">&nbsp;</label>
-                        <button type="submit" class="btn btn-primary btn-sm shadow-sm px-3"><i class="bi bi-search"></i> Mostrar</button>
-                    </div>
                 </div>
             </form>
             <!-- Aviso de origen de los datos cuando la cuenta no tiene cuenta contable (ver JS). -->
             <div id="cb-aviso-fuente" class="mt-2"></div>
         </div>
+        <!-- Pie: indicadores a la izquierda y botón a la derecha (el cuerpo lleva solo los filtros).
+             «Mostrar» envía el formulario de filtros con form="…" aunque esté fuera de él. -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-wallet2 bg-secondary bg-opacity-10 text-secondary"></i>
@@ -203,6 +202,10 @@ $urlBase = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="submit" form="cb-form-filtros" class="btn btn-primary btn-sm shadow-sm px-3"><i class="bi bi-search"></i> Mostrar</button>
+            </div>
+          </div>
         </div>
     </div>
 

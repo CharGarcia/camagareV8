@@ -6,7 +6,7 @@ ruta_modulo: modulos/reporte_ingresos_egresos
 tipo: modulo
 visibilidad: todos
 etiquetas: reporte de ingresos y egresos, proyecto, por proyecto, ingresos y egresos de un proyecto, obra, anulados, ingresos anulados, egresos anulados, vigentes, movimiento de dinero, cobros y pagos, por tercero, forma de pago, formas de pago, forma de cobro, con qué pagó, efectivo o transferencia, concepto, vendedor, asesor, cobros por vendedor, comisiones, asesor del cliente, otros conceptos, saldo inicial, saldos iniciales, exportar, excel detallado, pdf, imprimir, logo en el pdf, totales en el pdf, reporte de ingresos por vendedor, reporte de egresos, pdf por vendedor, anticipo, anticipos, anticipo aplicado, cruce de anticipo, ingresos repetidos, ingreso duplicado, doble conteo, saldo de anticipos, anticipos por cliente, anticipos de proveedores, anticipos recibidos, anticipos entregados, entrada de dinero, salida de dinero, flujo de caja, monetario, no monetario, solo monetarios, cruces, compensaciones, favoritos, filtro favorito, detalle del ingreso, ver comprobante, clic en la fila, agrupado, por comprobante, una fila por ingreso, sin detallar facturas, como en el ingreso
-version: 1.14
+version: 1.15
 orden: 30
 estado: activo
 ---
@@ -15,8 +15,9 @@ Este reporte junta **ingresos y egresos en un mismo listado**, al nivel de cada
 línea de detalle. Es la vista completa del movimiento de dinero: qué entró, qué
 salió, de quién y por qué concepto.
 
-Al entrar, el reporte **no carga datos**: elija los filtros y presione **Buscar**
-(o Enter en el cuadro de búsqueda). **Limpiar** devuelve los filtros a los valores
+Al entrar, el reporte **no carga datos**: elija los filtros y presione **Mostrar**
+(o Enter en el cuadro de búsqueda). Los botones **Limpiar** y **Mostrar** están en
+el pie de la tarjeta de filtros, a la derecha. **Limpiar** devuelve los filtros a los valores
 iniciales y deja la tabla en blanco hasta la siguiente búsqueda.
 
 ## Filtros combinables
@@ -41,7 +42,7 @@ Movimientos, Tipo de tercero, Vendedor, Forma de cobro/pago, Operación bancaria
 Concepto, Proyecto, Tipo de documento) guarda ese valor como su favorito: al entrar al
 reporte, y al presionar **Limpiar**, el filtro toma su valor favorito. Cada usuario
 tiene los suyos. Con un favorito puesto, el reporte igual no carga datos hasta
-presionar **Buscar**.
+presionar **Mostrar**.
 
 Todos se combinan entre sí. La consulta típica —*todo lo que le pagué a este
 proveedor por transferencia este trimestre*— sale con tres filtros.
@@ -333,6 +334,7 @@ cobró cada vendedor, qué movimientos hubo por encima de cierto monto.
 
 ## Historial de cambios
 
+- **1.15** — Los botones **Limpiar** y **Mostrar** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros. El botón «Buscar» pasa a llamarse «Mostrar».
 - **1.14** — Columna **Forma de cobro/pago** en las vistas Documento (agrupado y detalle), en pantalla y en el PDF; en la primera hoja del Excel van detalladas (una por renglón, con operación bancaria, cheque y referencia).
 - **1.13** — El PDF sale siempre en hoja **vertical**, también en las vistas Documento (agrupado y detalle) y en los movimientos de anticipos, que antes salían en horizontal.
 - **1.12** — El panel lateral del detalle muestra completas las descripciones de los documentos, ítems y formas de cobro/pago, en lugar de cortarlas con «…».

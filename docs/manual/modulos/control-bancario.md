@@ -6,7 +6,7 @@ ruta_modulo: modulos/control-bancario
 tipo: modulo
 visibilidad: todos
 etiquetas: control bancario, liquidacion de tarjetas, cobros con tarjeta en el banco, traspaso, traspasos en el banco, deposito de caja al banco, traspaso no aparece en el banco, conciliacion bancaria, estado de cuenta, banco, cheques, movimientos, cuadrar banco, buscar movimiento, buscador, filtros, filtrar movimientos bancarios, buscar cheque, chips, cheques posfechados, cheque por cobrar, cheque por depositar, aviso de cheques, alerta, notificacion, vencimiento de cheques, comprobar con contabilidad, cuadrar con contabilidad, saldo contable vs banco, diferencia contable, asiento faltante, sin asiento
-version: 1.22
+version: 1.23
 orden: 60
 estado: activo
 ---
@@ -250,11 +250,12 @@ mientras se baja por la tabla:
   botones **Cheques Posfechados**, **Comprobar con Contabilidad**, **Historial** de
   conciliaciones y **Conciliar Período**. En pantallas medianas los tres primeros
   se ven solo con su ícono; al pasar el mouse se lee su nombre.
-- **Filtros**: cuenta bancaria, flujo, tipo, cheques, año, mes y fechas, con el
-  botón **Mostrar**. Al abrir la pantalla viene seleccionado el **mes actual**;
-  para ver el año completo, elija *Todos* en Mes.
-- **Resumen del período**, en una línea: saldo inicial, créditos (entradas),
-  débitos (salidas) y saldo final.
+- **Filtros**: cuenta bancaria, flujo, tipo, cheques, año, mes y fechas. Al
+  abrir la pantalla viene seleccionado el **mes actual**; para ver el año
+  completo, elija *Todos* en Mes.
+- **Resumen del período**, en una línea en el pie de la tarjeta: saldo inicial,
+  créditos (entradas), débitos (salidas) y saldo final. A su derecha está el
+  botón **Mostrar**, que aplica los filtros.
 
 Debajo, la tabla de movimientos muestra **todos** los movimientos del período,
 sin páginas ni alto máximo: se lee hacia abajo y se recorre con el scroll de la
@@ -457,6 +458,7 @@ los dos casos.
 
 ## Historial de cambios
 
+- **1.23** — El botón **Mostrar** pasa al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros.
 - **1.22** — Botón **Cobrado** en cada cheque de la ventana *Cheques Posfechados*
   (recibidos, emitidos y a empleados): registra la Fecha Banco sin tener que buscar
   el cheque en el listado.

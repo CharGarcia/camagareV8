@@ -269,7 +269,7 @@ window.RC_cambiarMesAnio = function () {
     RC_filtrosCambiaron();
 };
 
-// El reporte solo se consulta al presionar «Generar» (o Enter en el formulario). Al cambiar
+// El reporte solo se consulta al presionar «Mostrar» (o Enter en el formulario). Al cambiar
 // cualquier filtro se retira lo que había en pantalla —ya no corresponde a los filtros, y los
 // botones PDF / Excel / Correo de cada tarjeta exportan con los filtros actuales— y se
 // invita a generar de nuevo.
@@ -279,8 +279,8 @@ function RC_filtrosCambiaron() {
     const esProveedor = document.getElementById('rc_tipo').value === 'PROVEEDOR';
     const habia = !!cont.querySelector('table');
     cont.innerHTML = '<div class="text-center text-muted py-5"><i class="bi bi-filter-circle fs-3 d-block mb-2"></i>'
-        + (habia ? 'Los filtros cambiaron. Haz clic en Generar para actualizar ' + (RC_vista() === 'PUNTUALIDAD' ? 'el comportamiento de pago.' : 'el estado de cuenta.')
-                 : 'Selecciona uno o varios ' + (esProveedor ? 'proveedores' : 'clientes') + ' y haz clic en Generar para ver '
+        + (habia ? 'Los filtros cambiaron. Haz clic en Mostrar para actualizar ' + (RC_vista() === 'PUNTUALIDAD' ? 'el comportamiento de pago.' : 'el estado de cuenta.')
+                 : 'Selecciona uno o varios ' + (esProveedor ? 'proveedores' : 'clientes') + ' y haz clic en Mostrar para ver '
                    + (RC_vista() === 'PUNTUALIDAD' ? 'su comportamiento de pago.' : 'el estado de cuenta.'))
         + '</div>';
     document.getElementById('stat-entidades').textContent = '0';

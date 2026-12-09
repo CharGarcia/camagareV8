@@ -123,27 +123,13 @@
                         <input type="hidden" name="documento" id="rc-documento" value="">
                         <div id="rc-dropdown-documento" class="list-group shadow dropdown-predictivo position-absolute d-none" style="z-index:1050;width:100%;max-height:250px;overflow-y:auto;margin-top:2px;"></div>
                     </div>
-
-                    <div class="d-flex gap-2">
-                        <div>
-                            <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                            <!-- Borra todos los filtros sin salir de la pestaña actual -->
-                            <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm text-nowrap" id="btn-limpiar-filtros" onclick="window.RC_limpiarFiltros()" title="Quitar clientes, documento y «Todos», y volver al mes actual">
-                                <i class="bi bi-eraser me-1"></i> Limpiar
-                            </button>
-                        </div>
-                        <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <button type="submit" class="btn btn-primary btn-sm shadow-sm text-nowrap" id="btn-generar-reporte">
-                            <i class="bi bi-search me-1"></i> Generar
-                        </button>
-                        </div>
-                    </div>
                 </div>
                 <div id="rc-chips-entidad" class="d-flex flex-column gap-1 mt-2"></div>
             </form>
         </div>
+        <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros). -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats" id="rc-stats-estado">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-people bg-primary bg-opacity-10 text-primary"></i>
@@ -219,6 +205,16 @@
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <!-- Borra todos los filtros sin salir de la pestaña actual -->
+                <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" id="btn-limpiar-filtros" onclick="window.RC_limpiarFiltros()" title="Quitar clientes, documento y «Todos», y volver al mes actual">
+                    <i class="bi bi-eraser me-1"></i> Limpiar
+                </button>
+                <button type="submit" form="form-filtros-reporte" class="btn btn-primary btn-sm shadow-sm" id="btn-generar-reporte">
+                    <i class="bi bi-search me-1"></i> Mostrar
+                </button>
+            </div>
+          </div>
         </div>
     </div>
 
@@ -227,7 +223,7 @@
 
     <!-- ── Resultados: un estado de cuenta por entidad seleccionada ── -->
     <div id="rc-resultados">
-        <div class="text-center text-muted py-5"><i class="bi bi-filter-circle fs-3 d-block mb-2"></i>Selecciona uno o varios clientes y haz clic en Generar para ver el estado de cuenta.</div>
+        <div class="text-center text-muted py-5"><i class="bi bi-filter-circle fs-3 d-block mb-2"></i>Selecciona uno o varios clientes y haz clic en Mostrar para ver el estado de cuenta.</div>
     </div>
 </div>
 

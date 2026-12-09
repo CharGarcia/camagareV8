@@ -6,7 +6,7 @@ ruta_modulo: modulos/reporte_retenciones_pendientes
 tipo: modulo
 visibilidad: todos
 etiquetas: retenciones pendientes, facturas sin retencion, retencion de venta faltante, cliente no envio retencion, comprobante de retencion, aviso por correo, reclamar retencion, agente de retencion, credito tributario
-version: 1.1
+version: 1.11
 orden: 51
 estado: activo
 ---
@@ -52,7 +52,8 @@ Cobrar ya muestra un valor en la columna Retención **nunca** aparece aquí.
 3. Opcionalmente filtre por **Aviso por correo** (sin aviso / con aviso) y por
    **Cliente** (buscador por nombre o RUC; Backspace o Suprimir quita la
    selección de una vez).
-4. Presione **Buscar**. La tabla muestra una fila por factura con fecha, días
+4. Presione **Mostrar** (en el pie de la tarjeta de filtros, a la derecha). La
+   tabla muestra una fila por factura con fecha, días
    transcurridos, cliente, correo, subtotal, impuestos, total y los avisos ya
    enviados.
 
@@ -157,7 +158,7 @@ aviso.
   credenciales fallan. Revíselo en Configuración de la empresa → Correo.
 - **"La factura no está disponible… ya registra un comprobante de
   retención"**: alguien registró la retención después de cargar el reporte.
-  Presione Buscar para actualizar.
+  Presione **Mostrar** para actualizar.
 - **Aparecen facturas que no deberían llevar retención** (consumidor final,
   personas naturales no obligadas a retener): es normal, el reporte lista toda
   factura autorizada sin retención. Use el buscador de **Cliente** o el filtro
@@ -171,6 +172,7 @@ aviso.
 
 ## Historial de cambios
 
+- **1.11** — Los botones **Limpiar** y **Mostrar** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros. El botón «Buscar» pasa a llamarse «Mostrar».
 - **1.1** — El reporte muestra solo documentos de **producción**, aunque la empresa esté configurada en pruebas (ver el artículo *Los reportes solo muestran documentos de producción*).
 - **1.0** — Versión inicial: listado de facturas sin retención por año, mes
   o rango de fechas; vistas por factura, por cliente y por mes; aviso

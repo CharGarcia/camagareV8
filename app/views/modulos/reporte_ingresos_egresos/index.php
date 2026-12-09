@@ -161,17 +161,12 @@
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Búsqueda libre</label>
                         <input type="text" id="rie-buscar" class="form-control form-control-sm shadow-none border" placeholder="Número, documento, descripción, observaciones, tercero…">
                     </div>
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-outline-secondary btn-sm" id="rieBtnLimpiar" title="Limpiar filtros"><i class="bi bi-eraser me-1"></i>Limpiar</button>
-                            <button type="button" class="btn btn-primary btn-sm shadow-sm" id="rieBtnGenerar"><i class="bi bi-search me-1"></i>Buscar</button>
-                        </div>
-                    </div>
                 </div>
             </form>
         </div>
+        <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros). -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat" title="Todo lo cobrado, incluido lo pagado con anticipo (como en el módulo de Ingresos)">
                     <i class="bi bi-arrow-down-circle bg-success bg-opacity-10 text-success"></i>
@@ -209,6 +204,11 @@
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="rieBtnLimpiar" title="Limpiar filtros"><i class="bi bi-eraser me-1"></i>Limpiar</button>
+                <button type="button" class="btn btn-primary btn-sm shadow-sm" id="rieBtnGenerar"><i class="bi bi-search me-1"></i>Mostrar</button>
+            </div>
+          </div>
         </div>
     </div>
 
@@ -269,7 +269,7 @@
                         </tr>
                     </thead>
                     <tbody id="rie-tbody">
-                        <tr><td colspan="10" class="text-center py-5 text-muted"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Ajuste los filtros y presione <strong>Buscar</strong>.</td></tr>
+                        <tr><td colspan="10" class="text-center py-5 text-muted"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Ajuste los filtros y presione <strong>Mostrar</strong>.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -420,13 +420,13 @@
         });
     });
 
-    // Sin carga automática: el reporte se consulta solo al presionar Buscar (o Enter
+    // Sin carga automática: el reporte se consulta solo al presionar Mostrar (o Enter
     // en el buscador). Limpiar deja la tabla y los indicadores en blanco.
     function vaciar() {
         ['rie-head-detalle', 'rie-head-tercero', 'rie-head-forma', 'rie-head-periodo', 'rie-head-anticipos', 'rie-head-anticipos-mov', 'rie-nota-anticipos']
             .forEach(id => $(id).classList.add('d-none'));
         $('rie-head-comprobante').classList.remove('d-none');
-        $('rie-tbody').innerHTML = '<tr><td colspan="10" class="text-center py-5 text-muted"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Ajuste los filtros y presione <strong>Buscar</strong>.</td></tr>';
+        $('rie-tbody').innerHTML = '<tr><td colspan="10" class="text-center py-5 text-muted"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Ajuste los filtros y presione <strong>Mostrar</strong>.</td></tr>';
         ['rie-kpi-ing', 'rie-kpi-egr', 'rie-kpi-ant', 'rie-kpi-dinero', 'rie-kpi-neto'].forEach(id => $(id).textContent = money(0));
         $('rie-kpi-neto').classList.add('text-primary'); $('rie-kpi-neto').classList.remove('text-danger');
         $('rie-n-ing').textContent = ''; $('rie-n-egr').textContent = ''; $('rie-kpi-ant-det').textContent = '';

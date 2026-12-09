@@ -6,7 +6,7 @@ ruta_modulo: modulos/reporte_ventas_vendedor
 tipo: modulo
 visibilidad: todos
 etiquetas: reporte de ventas por vendedor, reporte por asesor, comisiones, ventas netas, ventas por marca, ventas por categoría, rendimiento de vendedores, subtotal ventas menos notas de credito, subtotal sin impuestos, subtotal nc, total documentos por asesor, cuantas facturas hizo cada vendedor, saldo pendiente por vendedor, cartera por asesor, cuanto le deben a cada vendedor, facturas por cobrar por vendedor, solo mis ventas, cada asesor ve lo suyo, el vendedor no debe ver las ventas de otros, mis comisiones, acceso total, permiso de ver todos, registros propios, cartera del vendedor, mis clientes, clientes asignados, vendedor vinculado, usuario del sistema, nivel de usuario, administrador ve todo, el asesor ve las ventas de todos, filtro vendedor fijo, no ver ventas de otros vendedores, vendedores que puede ver, supervisor de ventas, jefe de ventas, ver ventas de su equipo, ver ventas de otros asesores, boton configurar, configurar vendedores visibles
-version: 2.1
+version: 2.2
 orden: 0
 estado: activo
 ---
@@ -53,7 +53,7 @@ incluye Recibos de Venta.
    acotan: no cambian qué ventas puede ver cada usuario. A un asesor sin
    *Acceso total* el filtro Vendedor le aparece fijo en su propio nombre (ver
    *Quién ve qué*).
-5. Hacer clic en **Aplicar y Generar**.
+5. Hacer clic en **Mostrar** (abajo a la derecha de la tarjeta de filtros).
 6. Exportar a **PDF** o **Excel**, o usar **Correo** para enviar el PDF del
    reporte (con los filtros actuales) a un destinatario.
 7. En la vista Por Vendedor, hacer clic sobre una fila abre un panel a la
@@ -289,6 +289,7 @@ En el filtro *Vendedor* puede elegir uno de ellos o *Todos* (todos los suyos).
 
 ## Historial de cambios
 
+- **2.2** — El botón **Mostrar** pasa al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros. El botón «Buscar» pasa a llamarse «Mostrar».
 - **2.1** — El reporte muestra solo documentos de **producción**, aunque la empresa esté configurada en pruebas (ver el artículo *Los reportes solo muestran documentos de producción*).
 - **2.0** — **Vendedores que puede ver**: el administrador puede habilitar a un
   usuario de nivel 1 las ventas de vendedores concretos (además del suyo), sin

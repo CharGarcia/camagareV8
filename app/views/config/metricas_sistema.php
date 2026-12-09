@@ -68,22 +68,14 @@ $base = BASE_URL;
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Hasta</label>
                     <input type="date" id="met-hasta" class="form-control form-control-sm shadow-none border" value="<?= htmlspecialchars($hasta) ?>" onchange="document.getElementById('met-periodo').value='otro'">
                 </div>
-                <div class="d-flex flex-wrap align-items-start gap-2">
-                    <div>
-                        <label class="form-label small mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="MET_limpiar()"><i class="bi bi-eraser me-1"></i>Limpiar</button>
-                            <button type="submit" class="btn btn-primary btn-sm px-3"><i class="bi bi-search me-1"></i>Mostrar</button>
-                            <button type="button" class="btn btn-outline-primary btn-sm px-2" title="Recalcular sin usar la caché" onclick="MET_mostrar(true)"><i class="bi bi-arrow-clockwise"></i></button>
-                        </div>
-                    </div>
-                </div>
                 <div class="ms-auto align-self-end small text-muted" style="font-size:.7rem;">
                     Solo documentos de producción · <span id="met-generado">—</span>
                 </div>
             </form>
         </div>
+        <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros). -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-broadcast bg-success bg-opacity-10 text-success"></i>
@@ -135,6 +127,12 @@ $base = BASE_URL;
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="MET_limpiar()"><i class="bi bi-eraser me-1"></i>Limpiar</button>
+                <button type="button" class="btn btn-outline-primary btn-sm px-2" title="Recalcular sin usar la caché" onclick="MET_mostrar(true)"><i class="bi bi-arrow-clockwise"></i></button>
+                <button type="submit" form="form-filtros-metricas" class="btn btn-primary btn-sm px-3"><i class="bi bi-search me-1"></i>Mostrar</button>
+            </div>
+          </div>
         </div>
     </div>
 

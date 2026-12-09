@@ -95,21 +95,11 @@ $unSoloUsuario = count($usuarios) <= 1;
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <!-- Botones -->
-                <div>
-                    <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                    <div class="d-flex gap-1">
-                        <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="REC_limpiarFiltros()" title="Limpiar filtros">
-                            <i class="bi bi-eraser me-1"></i>Limpiar
-                        </button>
-                        <button type="submit" class="btn btn-primary btn-sm px-2 shadow-sm" title="Mostrar">
-                            <i class="bi bi-search me-1"></i>Mostrar
-                        </button>
-                    </div>
-                </div>
             </form>
         </div>
+        <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros). -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-pin-map bg-primary bg-opacity-10 text-primary"></i>
@@ -140,6 +130,15 @@ $unSoloUsuario = count($usuarios) <= 1;
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="REC_limpiarFiltros()" title="Limpiar filtros">
+                    <i class="bi bi-eraser me-1"></i>Limpiar
+                </button>
+                <button type="submit" form="form-filtros-recorrido" class="btn btn-primary btn-sm px-2 shadow-sm" title="Mostrar">
+                    <i class="bi bi-search me-1"></i>Mostrar
+                </button>
+            </div>
+          </div>
         </div>
     </div>
 

@@ -23,9 +23,6 @@
     #formDeclaracion .form-select,
     #formDeclaracion .btn { height: 28px; }
     .cmg-control-card .card-footer .nav-tabs { margin-bottom: -1px; }
-    /* Mientras no se ha generado nada las pestañas están ocultas: el pie de la tarjeta se
-       esconde con ellas para no dejar una franja vacía. */
-    .cmg-control-card .card-footer:has(> .nav-tabs.d-none) { display: none; }
     /* El panel de las pestañas arranca pegado a la barra de control. */
     #myTabContent { border: 1px solid #dee2e6; border-top: 0; }
 
@@ -107,37 +104,17 @@
                         <label class="form-check-label fw-bold small text-muted ms-2" for="checkSoloValores" style="font-size: 0.7rem;">Solo valores</label>
                     </div>
                 </div>
-                <div>
-                    <?php // Label invisible con d-block: iguala la altura de las etiquetas para que
-                          // los botones arranquen a la misma altura que los selects (CLAUDE.md §9). ?>
-                    <label class="form-label d-block fw-bold small text-uppercase text-muted mb-1" style="font-size: 0.6rem;">&nbsp;</label>
-                    <div class="d-flex flex-wrap align-items-start gap-2">
-                    <button type="submit" class="btn btn-primary btn-sm fw-bold py-1 px-3">GENERAR</button>
-                    <button type="button" id="btnExportarExcel" class="btn btn-success btn-sm fw-bold py-1 px-3 d-none" onclick="exportarExcel()">
-                        <i class="bi bi-file-earmark-excel"></i> EXCEL
-                    </button>
-                    <?php if (!empty($perm['crear']) || !empty($perm['actualizar'])): ?>
-                    <button type="button" id="btnGuardarDeclaracion" class="btn btn-outline-primary btn-sm fw-bold py-1 px-3 d-none">
-                        <i class="bi bi-save"></i> GUARDAR DECLARACIÓN
-                    </button>
-                    <button type="button" id="btnGenerarAsiento" class="btn btn-outline-dark btn-sm fw-bold py-1 px-3 d-none">
-                        <i class="bi bi-journal-text"></i> GENERAR ASIENTO
-                    </button>
-                    <button type="button" id="btnGenerarEgreso" class="btn btn-outline-danger btn-sm fw-bold py-1 px-3 d-none">
-                        <i class="bi bi-cash-coin"></i> GENERAR EGRESO
-                    </button>
-                    <?php endif; ?>
-                    </div>
-                </div>
             </form>
 
             <div id="avisoDeclarado" class="alert alert-warning py-2 px-3 mt-2 mb-0 d-none text-start small"></div>
         </div>
 
-        <!-- Las pestañas viven en el pie de la barra de control para que sigan visibles
-             mientras se recorre el formulario. -->
+        <!-- Pie de la barra de control: las pestañas a la izquierda (siguen visibles mientras se
+             recorre el formulario) y los botones a la derecha (el cuerpo lleva solo los filtros).
+             GENERAR envía el formulario con form="…" aunque esté fuera de él. -->
         <div class="card-footer bg-white border-top p-0">
-            <ul class="nav nav-tabs border-bottom-0 flex-grow-1 tab-pestaña d-none px-2 pt-1" id="myTab" role="tablist">
+          <div class="cmg-control-card__pie px-2">
+            <ul class="nav nav-tabs border-bottom-0 flex-grow-1 align-self-end tab-pestaña d-none pt-1" id="myTab" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link active" id="resumen-tab" data-bs-toggle="tab" data-bs-target="#resumen" type="button" role="tab">Resumen 104</button>
                 </li>
@@ -145,6 +122,24 @@
                     <button class="nav-link" id="detalle-tab" data-bs-toggle="tab" data-bs-target="#detalle" type="button" role="tab">Detalle de Casilleros</button>
                 </li>
             </ul>
+            <div class="cmg-control-card__acciones py-1">
+                <button type="button" id="btnExportarExcel" class="btn btn-success btn-sm fw-bold py-1 px-3 d-none" onclick="exportarExcel()">
+                    <i class="bi bi-file-earmark-excel"></i> EXCEL
+                </button>
+                <?php if (!empty($perm['crear']) || !empty($perm['actualizar'])): ?>
+                <button type="button" id="btnGuardarDeclaracion" class="btn btn-outline-primary btn-sm fw-bold py-1 px-3 d-none">
+                    <i class="bi bi-save"></i> GUARDAR DECLARACIÓN
+                </button>
+                <button type="button" id="btnGenerarAsiento" class="btn btn-outline-dark btn-sm fw-bold py-1 px-3 d-none">
+                    <i class="bi bi-journal-text"></i> GENERAR ASIENTO
+                </button>
+                <button type="button" id="btnGenerarEgreso" class="btn btn-outline-danger btn-sm fw-bold py-1 px-3 d-none">
+                    <i class="bi bi-cash-coin"></i> GENERAR EGRESO
+                </button>
+                <?php endif; ?>
+                <button type="submit" form="formDeclaracion" class="btn btn-primary btn-sm fw-bold py-1 px-3">GENERAR</button>
+            </div>
+          </div>
         </div>
     </div>
 

@@ -107,8 +107,8 @@ document.addEventListener('DOMContentLoaded', function () {
 /* ════════════════════════════════════════════════════
    LOS FILTROS NO CONSULTAN SOLOS
    Cambiar cualquier filtro (selects, fechas, chips de cliente, buscadores, botones
-   de limpiar) solo deja marcado que hay cambios sin aplicar: el botón Buscar pasa a
-   ámbar. El reporte se genera únicamente al pulsar Buscar (o Enter en el formulario).
+   de limpiar) solo deja marcado que hay cambios sin aplicar: el botón Mostrar pasa a
+   ámbar. El reporte se genera únicamente al pulsar Mostrar (o Enter en el formulario).
    Ordenar por una columna sí regenera, pero solo si no hay filtros pendientes.
 ════════════════════════════════════════════════════ */
 window.rv_filtros_pendientes = true;   // al abrir, todavía no se ha buscado nada
@@ -118,7 +118,7 @@ window.RV_filtrosCambiados = function () {
     if (!btn) return;
     btn.classList.remove('btn-primary');
     btn.classList.add('btn-warning');
-    btn.title = 'Hay filtros sin aplicar: pulsa Buscar';
+    btn.title = 'Hay filtros sin aplicar: pulsa Mostrar';
 };
 function RV_filtrosAplicados() {
     window.rv_filtros_pendientes = false;
@@ -246,14 +246,14 @@ window.RV_cambiarMesAnio = function() {
     window.RV_filtrosCambiados();
 };
 
-// Función principal para pedir los datos via AJAX (solo desde Buscar / orden de columnas)
+// Función principal para pedir los datos via AJAX (solo desde Mostrar / orden de columnas)
 window.RV_generarReporte = function () {
     RV_filtrosAplicados();
     const form = document.getElementById('form-filtros-reporte');
     const formData = new FormData(form);
     const params = new URLSearchParams(formData).toString();
     // Filtros con que se generó la tabla: el detalle de una fila de rentabilidad los repite
-    // tal cual, aunque después se toquen los filtros sin pulsar Buscar.
+    // tal cual, aunque después se toquen los filtros sin pulsar Mostrar.
     window.rv_last_params = params;
 
     const agruparPor = document.getElementById('rv_agrupar_por').value;
@@ -789,7 +789,7 @@ function RV_engancharOrden(modo) {
             if (typeof window.CMG_guardarVista === 'function') {
                 window.CMG_guardarVista(RUTA_MODULO, { '__ordenCol__': th.dataset.sort, '__ordenDir__': nuevaDir }, { reload: false });
             }
-            // Con filtros sin aplicar no se consulta: el orden queda guardado y se usa al pulsar Buscar.
+            // Con filtros sin aplicar no se consulta: el orden queda guardado y se usa al pulsar Mostrar.
             if (!window.rv_filtros_pendientes) window.RV_generarReporte();
         });
     });

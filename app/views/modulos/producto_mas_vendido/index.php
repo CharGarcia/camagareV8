@@ -111,17 +111,13 @@
                         <div id="pmv-chips-producto" class="d-flex flex-column gap-1 mt-2"></div>
                         <div id="pmv-dropdown-productos" class="list-group shadow dropdown-predictivo position-absolute d-none" style="z-index:1050;width:100%;max-height:250px;overflow-y:auto;margin-top:2px;"></div>
                     </div>
-
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <button type="submit" class="btn btn-primary btn-sm shadow-sm" style="width:90px;" id="btn-generar-reporte">
-                            <i class="bi bi-search me-1"></i> Mostrar
-                        </button>
-                    </div>
                 </div>
             </form>
         </div>
+        <!-- Pie: indicadores a la izquierda y botón a la derecha (el cuerpo lleva solo los filtros).
+             «Mostrar» envía el formulario de filtros con form="…" aunque esté fuera de él. -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-box-seam bg-primary bg-opacity-10 text-primary"></i>
@@ -152,6 +148,12 @@
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="submit" form="form-filtros-reporte" class="btn btn-primary btn-sm shadow-sm" style="width:90px;" id="btn-generar-reporte">
+                    <i class="bi bi-search me-1"></i> Mostrar
+                </button>
+            </div>
+          </div>
         </div>
     </div>
 
@@ -222,7 +224,7 @@
                         </tr>
                     </thead>
                     <tbody id="pmv_tbody">
-                        <tr><td colspan="5" class="text-center py-5 text-muted"><i class="bi bi-filter-circle fs-3 d-block mb-2"></i>Aplica los filtros y haz clic en Generar para ver los resultados.</td></tr>
+                        <tr><td colspan="5" class="text-center py-5 text-muted"><i class="bi bi-filter-circle fs-3 d-block mb-2"></i>Aplica los filtros y haz clic en Mostrar para ver los resultados.</td></tr>
                     </tbody>
                 </table>
             </div>

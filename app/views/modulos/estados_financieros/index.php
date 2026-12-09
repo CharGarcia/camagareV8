@@ -114,7 +114,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <!-- Fechas y botón juntos: si no caben en la fila, saltan juntos a la siguiente. -->
+                <!-- Fechas juntas: si no caben en la fila, saltan juntas a la siguiente. -->
                 <div class="d-flex flex-wrap align-items-start gap-2">
                     <div style="width:120px;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Fecha Inicio</label>
@@ -124,17 +124,13 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Fecha Fin</label>
                         <input type="date" class="form-control form-control-sm shadow-none border" id="fecha_fin" name="fecha_fin" value="<?= htmlspecialchars($fechaFin) ?>" required>
                     </div>
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <button type="submit" class="btn btn-primary btn-sm px-3 shadow-sm" id="btnGenerar" style="width:110px;">
-                            <i class="bi bi-search me-1"></i>Mostrar
-                        </button>
-                    </div>
                 </div>
             </form>
         </div>
-        <!-- Indicadores del reporte mostrado: los llena EF_actualizarStats() al generar. -->
+        <!-- Pie: indicadores del reporte mostrado a la izquierda (los llena EF_actualizarStats() al
+             generar) y el botón a la derecha. «Mostrar» envía el formulario con form="…". -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats" id="ef-stats-row">
                 <?php foreach ([['bi-graph-up', 'primary'], ['bi-graph-down', 'danger'], ['bi-bank', 'info'], ['bi-check2-circle', 'success']] as $i => [$icono, $color]): ?>
                 <div class="cmg-control-card__stat">
@@ -146,6 +142,12 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                 </div>
                 <?php endforeach; ?>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="submit" form="formFiltros" class="btn btn-primary btn-sm px-3 shadow-sm" id="btnGenerar" style="width:110px;">
+                    <i class="bi bi-search me-1"></i>Mostrar
+                </button>
+            </div>
+          </div>
         </div>
     </div>
 

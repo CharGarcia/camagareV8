@@ -40,7 +40,7 @@ $lbl = static fn(string $t): string => '<label class="form-label small fw-bold m
             <?= ColumnasReporte::boton($rutaModulo) ?>
         </div>
         <div class="card-body p-3">
-            <!-- Todos los filtros y los botones en una sola fila (en pantallas chicas bajan a la siguiente). -->
+            <!-- Todos los filtros en una sola fila (en pantallas chicas bajan a la siguiente); los botones van en el pie. -->
             <form id="form-filtros-prep" onsubmit="event.preventDefault(); window.PREP_cargar();" class="d-flex flex-wrap flex-xl-nowrap align-items-start gap-2" autocomplete="off">
                 <div style="flex:0 0 115px;">
                     <?= $lbl('Cierre desde') ?>
@@ -101,16 +101,12 @@ $lbl = static fn(string $t): string => '<label class="form-label small fw-bold m
                     </div>
                     <div id="prep-insumo-lista" class="list-group shadow-sm position-absolute w-100 d-none prep-lista" style="z-index:1060;max-height:260px;overflow:auto;top:100%;"></div>
                 </div>
-                <div style="flex:0 0 auto;">
-                    <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                    <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="window.PREP_limpiar()"><i class="bi bi-eraser me-1"></i>Limpiar</button>
-                        <button type="submit" class="btn btn-primary btn-sm px-3"><i class="bi bi-search me-1"></i>Mostrar</button>
-                    </div>
-                </div>
             </form>
         </div>
+        <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros).
+             «Mostrar» envía el formulario de filtros con form="…" aunque esté fuera de él. -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <?= $stat('prep-stat-ordenes', 'bi-file-earmark-text', 'primary', 'Órdenes cerradas') ?>
                 <?= $stat('prep-stat-materiales', 'bi-box-arrow-up', 'secondary', 'Materiales') ?>
@@ -118,6 +114,11 @@ $lbl = static fn(string $t): string => '<label class="form-label small fw-bold m
                 <?= $stat('prep-stat-costo', 'bi-cash-stack', 'success', 'Costo producido') ?>
                 <?= $stat('prep-stat-merma', 'bi-exclamation-octagon', 'danger', 'Merma anormal') ?>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="window.PREP_limpiar()"><i class="bi bi-eraser me-1"></i>Limpiar</button>
+                <button type="submit" form="form-filtros-prep" class="btn btn-primary btn-sm px-3"><i class="bi bi-search me-1"></i>Mostrar</button>
+            </div>
+          </div>
         </div>
     </div>
 

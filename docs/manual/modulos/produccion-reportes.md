@@ -6,7 +6,7 @@ ruta_modulo: modulos/produccion-reportes
 tipo: modulo
 visibilidad: todos
 etiquetas: filtros de produccion, personalizar reporte de produccion, pdf de produccion, reporte de produccion, cuanto se produjo, produccion por producto, consumo de materia prima, consumo teorico vs real, desperdicio, merma, rendimiento, costo de produccion, costo unitario, desvio de consumo, eficiencia, ordenes cerradas, excel de produccion, pdf de produccion, costo por mes, costo mensual, costos mensuales, costo de produccion mensual, comparativo mensual, mes a mes, tendencia de costos
-version: 1.6
+version: 1.61
 orden: 3
 estado: activo
 ---
@@ -27,7 +27,7 @@ Tiene cuatro pestañas, cada una con PDF y Excel:
 ## Cómo se usa
 
 1. Elija el rango de fechas de cierre y los filtros que necesite (ver la tabla de abajo).
-2. Pulse **Mostrar**. **Limpiar** quita todos los filtros menos el período.
+2. Pulse **Mostrar** (en el pie de la tarjeta de filtros, a la derecha). **Limpiar**, a su lado, quita todos los filtros menos el período.
 3. Cambie de pestaña o descargue el PDF o el Excel: ambos respetan los filtros y las columnas elegidas.
 
 | Filtro | Qué hace |
@@ -82,3 +82,4 @@ meses sin órdenes cerradas no aparecen.
 - **1.4** — Se quitó el filtro Tipo (ya no existe la producción rápida); la Fórmula se elige con un buscador y todos los filtros y botones caben en una sola fila.
 - **1.5** — El filtro Producto fabricado también se elige de una lista con buscador.
 - **1.6** — El filtro Insumo también se elige de una lista con buscador.
+- **1.61** — Los botones **Limpiar** y **Mostrar** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros.

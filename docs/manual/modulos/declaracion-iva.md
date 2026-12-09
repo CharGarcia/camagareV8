@@ -6,7 +6,7 @@ ruta_modulo: modulos/declaracion_iva
 tipo: modulo
 visibilidad: todos
 etiquetas: iva, valor a pagar, iva a pagar sale en cero, casillero 902, casillero 499, casillero 484, casillero 564, factor de proporcionalidad, casillero 563, casillero 419, saldo credito tributario proximo mes, casillero 615, casillero 617, credito del mes anterior, casillero 605, casillero 606, declaracion de iva, notas de credito, aviso nota de credito, tarifa distinta, no objeto de iva, casillero 441, casillero 413, casillero negativo, nota de credito no resta, devoluciones en ventas, casillero 411, casillero 421, valor neto, formulario 104, selector de año, no aparece el año, año anterior, impuesto, credito tributario, saldo a favor, pagar iva, casilleros, detalle de casilleros, excel, exportar, filtrar, sumas, cuadrar, casillero 609, retenciones de iva, retenciones que me hicieron, retenciones emitidas, retenciones en compras, agente de retencion, casilleros 721 a 731, codigo de retencion, formula, suma de casilleros, casillero en blanco, no calcula, no genera la declaracion, error al generar, value too long, invalid byte sequence, nombre de producto largo, tildes, acentos, caracteres raros, notas de venta, nota de venta, rise, rimpe, negocio popular, casillero 508, casillero 518, casillero 509, total adquisiciones
-version: 1.14
+version: 1.15
 orden: 10
 estado: activo
 ---
@@ -118,7 +118,9 @@ scroll.
 
 Para que no se pierdan de vista, el **título, los filtros del periodo, los
 botones (GENERAR, EXCEL, GUARDAR…) y las pestañas quedan fijos** en la parte
-superior mientras se recorre el formulario. El interruptor **Solo valores** sigue
+superior mientras se recorre el formulario. Los botones están en el pie de esa
+tarjeta, a la derecha (GENERAR es el último), junto a las pestañas; arriba quedan
+solo los filtros. El interruptor **Solo valores** sigue
 disponible ahí para esconder las filas en cero.
 
 ## Detalle de casilleros: filtrar y ver sumas
@@ -367,6 +369,7 @@ Es la misma lógica de los décimos: no se cambia lo que ya se pagó.
 
 ## Historial de cambios
 
+- **1.15** — Los botones **GENERAR**, **EXCEL**, **GUARDAR DECLARACIÓN**, **GENERAR ASIENTO** y **GENERAR EGRESO** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros.
 - **1.14** — Las **notas de venta** recibidas (compras tipo 02) se declaran completas en los casilleros 508/518, con cualquier tarifa en sus líneas. Antes solo entraban las líneas registradas como *Exento*: las de 0 %, 15 % o sin impuesto no llegaban a ningún casillero. El total 509/519 suma ahora también el 507/517 y el 508/518.
 - **1.13** — Reabrir revisa primero que ni el egreso de pago ni el asiento estén en un período cerrado. Antes podía anular el egreso y fallar en el asiento, dejando la declaración a medio reabrir.
 - **1.12** — **Corrección del valor a pagar.** El casillero 484 queda igual al

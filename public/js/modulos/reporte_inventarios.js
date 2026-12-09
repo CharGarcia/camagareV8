@@ -237,8 +237,10 @@ const RI_CARGA_ESPERA_DEFECTO = 4000;   // ms de referencia hasta tener una medi
 const RI_Cargando = {
     _tabs: {},
 
+    /** «Mostrar» vive en el pie de la tarjeta de filtros, fuera del <form>,
+     *  y lo envía con el atributo form="{prefijo}-form". */
     _btnMostrar(prefijo) {
-        return document.querySelector('#' + prefijo + '-form button[type="submit"]');
+        return document.querySelector('button[type="submit"][form="' + prefijo + '-form"]');
     },
 
     /** Las demás acciones de la pestaña que tampoco deben poder dispararse mientras

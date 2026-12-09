@@ -134,17 +134,12 @@
                                     onclick="document.getElementById('rp-buscar').value=''; window.RP_generarReporte();"><i class="bi bi-x-lg"></i></button>
                         </div>
                     </div>
-
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <button type="submit" class="btn btn-primary btn-sm shadow-sm" style="width:110px;" id="btn-generar-reporte">
-                            <i class="bi bi-search me-1"></i> Buscar
-                        </button>
-                    </div>
                 </div>
             </form>
         </div>
+        <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros). -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-cart-check bg-primary bg-opacity-10 text-primary"></i>
@@ -179,6 +174,12 @@
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="submit" form="form-filtros-reporte" class="btn btn-primary btn-sm shadow-sm" id="btn-generar-reporte">
+                    <i class="bi bi-search me-1"></i> Mostrar
+                </button>
+            </div>
+          </div>
         </div>
     </div>
 
@@ -229,7 +230,7 @@
                         <!-- Contenido dinámico desde JS -->
                     </thead>
                     <tbody id="rp_tbody">
-                        <tr><td colspan="7" class="text-center py-5 text-muted"><i class="bi bi-filter-circle fs-3 d-block mb-2"></i>Aplica los filtros y haz clic en Generar para ver los resultados.</td></tr>
+                        <tr><td colspan="7" class="text-center py-5 text-muted"><i class="bi bi-filter-circle fs-3 d-block mb-2"></i>Aplica los filtros y haz clic en Mostrar para ver los resultados.</td></tr>
                     </tbody>
                 </table>
             </div>

@@ -162,23 +162,13 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
                         <div id="dropdown_tercero" class="list-group position-absolute shadow-sm"
                              style="z-index:1050; max-height:220px; overflow:auto; display:none; width:100%; min-width:320px; margin-top:2px;"></div>
                     </div>
-
-                    <!-- Botones -->
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <div class="d-flex gap-1">
-                            <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="limpiarFiltros()" title="Limpiar filtros">
-                                <i class="bi bi-eraser me-1"></i>Limpiar
-                            </button>
-                            <button type="submit" class="btn btn-primary btn-sm px-2 shadow-sm" id="btnGenerar" title="Generar el mayor">
-                                <i class="bi bi-search me-1"></i> Generar
-                            </button>
-                        </div>
-                    </div>
                 </div>
             </form>
         </div>
+        <!-- Pie: resumen a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros).
+             «Mostrar» envía el formulario de filtros con form="…" aunque esté fuera de él. -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-journal-text bg-primary bg-opacity-10 text-primary"></i>
@@ -209,6 +199,15 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="limpiarFiltros()" title="Limpiar filtros">
+                    <i class="bi bi-eraser me-1"></i>Limpiar
+                </button>
+                <button type="submit" form="formFiltros" class="btn btn-primary btn-sm px-2 shadow-sm" id="btnGenerar" title="Mostrar el mayor">
+                    <i class="bi bi-search me-1"></i> Mostrar
+                </button>
+            </div>
+          </div>
         </div>
     </div>
 
@@ -244,7 +243,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
                 <p class="text-muted mt-2 small">Generando reporte...</p>
             </div>
             <div id="content-reporte" class="mayores-scroll w-100">
-                <p class="text-muted text-center py-5 small"><i class="bi bi-info-circle me-1"></i> Seleccione el rango de fechas y presione Generar.</p>
+                <p class="text-muted text-center py-5 small"><i class="bi bi-info-circle me-1"></i> Seleccione el rango de fechas y presione Mostrar.</p>
             </div>
         </div>
     </div>
@@ -431,7 +430,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
         } finally {
             document.getElementById('loader-reporte').classList.add('d-none');
             btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-search me-1"></i> Generar';
+            btn.innerHTML = '<i class="bi bi-search me-1"></i> Mostrar';
         }
     }
 
@@ -466,7 +465,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
         document.getElementById('buscadorMayorTexto').value = '';
         document.getElementById('btnExpandirTodo').classList.add('d-none');
         document.getElementById('content-reporte').innerHTML =
-            '<p class="text-muted text-center py-5 small"><i class="bi bi-info-circle me-1"></i> Seleccione el rango de fechas y presione Generar.</p>';
+            '<p class="text-muted text-center py-5 small"><i class="bi bi-info-circle me-1"></i> Seleccione el rango de fechas y presione Mostrar.</p>';
         actualizarStats(null);
     }
 

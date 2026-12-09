@@ -213,15 +213,18 @@ $riSubtitulo = count($riNombres) > 1
                                 <div id="ri-ex-dropdown-producto" class="list-group shadow dropdown-predictivo position-absolute d-none" style="z-index:1050;width:100%;max-height:250px;overflow-y:auto;margin-top:2px;"></div>
                                 <small class="text-muted fst-italic" id="ri-ex-producto-seleccionado"></small>
                             </div>
-                            <div>
-                                <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                                <div class="d-flex gap-1">
-                                    <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" title="Limpiar todos los filtros" onclick="window.RI_Existencias.limpiarFiltros();"><i class="bi bi-eraser"></i></button>
-                                    <button type="submit" class="btn btn-primary btn-sm shadow-sm" style="width:110px;"><i class="bi bi-search me-1"></i>Mostrar</button>
-                                </div>
-                            </div>
                         </div>
                     </form>
+                </div>
+                <!-- Pie: botones a la derecha (el cuerpo lleva solo los filtros).
+                     «Mostrar» envía el formulario de filtros con form="…" aunque esté fuera de él. -->
+                <div class="card-footer bg-white border-top py-2 px-3">
+                    <div class="cmg-control-card__pie">
+                        <div class="cmg-control-card__acciones">
+                            <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" title="Limpiar todos los filtros" onclick="window.RI_Existencias.limpiarFiltros();"><i class="bi bi-eraser"></i></button>
+                            <button type="submit" form="ri-ex-form" class="btn btn-primary btn-sm shadow-sm" style="width:110px;"><i class="bi bi-search me-1"></i>Mostrar</button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -380,15 +383,17 @@ $riSubtitulo = count($riNombres) > 1
                                 <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Observaciones</label>
                                 <input type="text" id="ri-mv-observaciones" class="form-control form-control-sm shadow-none border" placeholder="Observaciones">
                             </div>
-                            <div>
-                                <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                                <div class="d-flex gap-1">
-                                    <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" title="Limpiar todos los filtros" onclick="window.RI_Movimientos.limpiarFiltros();"><i class="bi bi-eraser"></i></button>
-                                    <button type="submit" class="btn btn-primary btn-sm shadow-sm" style="width:110px;"><i class="bi bi-search me-1"></i>Mostrar</button>
-                                </div>
-                            </div>
                         </div>
                     </form>
+                </div>
+                <!-- Pie: botones a la derecha (el cuerpo lleva solo los filtros). -->
+                <div class="card-footer bg-white border-top py-2 px-3">
+                    <div class="cmg-control-card__pie">
+                        <div class="cmg-control-card__acciones">
+                            <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" title="Limpiar todos los filtros" onclick="window.RI_Movimientos.limpiarFiltros();"><i class="bi bi-eraser"></i></button>
+                            <button type="submit" form="ri-mv-form" class="btn btn-primary btn-sm shadow-sm" style="width:110px;"><i class="bi bi-search me-1"></i>Mostrar</button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -469,15 +474,17 @@ $riSubtitulo = count($riNombres) > 1
                                 <div id="ri-va-dropdown-producto" class="list-group shadow dropdown-predictivo position-absolute d-none" style="z-index:1050;width:100%;max-height:250px;overflow-y:auto;margin-top:2px;"></div>
                                 <small class="text-muted fst-italic" id="ri-va-producto-seleccionado"></small>
                             </div>
-                            <div>
-                                <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                                <div class="d-flex gap-1">
-                                    <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" title="Limpiar todos los filtros" onclick="window.RI_Valorizacion.limpiarFiltros();"><i class="bi bi-eraser"></i></button>
-                                    <button type="submit" class="btn btn-primary btn-sm shadow-sm" style="width:110px;"><i class="bi bi-search me-1"></i>Mostrar</button>
-                                </div>
-                            </div>
                         </div>
                     </form>
+                </div>
+                <!-- Pie: botones a la derecha (el cuerpo lleva solo los filtros). -->
+                <div class="card-footer bg-white border-top py-2 px-3">
+                    <div class="cmg-control-card__pie">
+                        <div class="cmg-control-card__acciones">
+                            <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" title="Limpiar todos los filtros" onclick="window.RI_Valorizacion.limpiarFiltros();"><i class="bi bi-eraser"></i></button>
+                            <button type="submit" form="ri-va-form" class="btn btn-primary btn-sm shadow-sm" style="width:110px;"><i class="bi bi-search me-1"></i>Mostrar</button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -614,15 +621,17 @@ $riSubtitulo = count($riNombres) > 1
                                     <option value="PRODUCTO">Por Producto</option>
                                 </select>
                             </div>
-                            <div>
-                                <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                                <div class="d-flex gap-1">
-                                    <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" title="Limpiar todos los filtros" onclick="window.RI_Consignaciones.limpiarFiltros();"><i class="bi bi-eraser"></i></button>
-                                    <button type="submit" class="btn btn-primary btn-sm shadow-sm" style="width:110px;"><i class="bi bi-search me-1"></i>Mostrar</button>
-                                </div>
-                            </div>
                         </div>
                     </form>
+                </div>
+                <!-- Pie: botones a la derecha (el cuerpo lleva solo los filtros). -->
+                <div class="card-footer bg-white border-top py-2 px-3">
+                    <div class="cmg-control-card__pie">
+                        <div class="cmg-control-card__acciones">
+                            <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" title="Limpiar todos los filtros" onclick="window.RI_Consignaciones.limpiarFiltros();"><i class="bi bi-eraser"></i></button>
+                            <button type="submit" form="ri-cv-form" class="btn btn-primary btn-sm shadow-sm" style="width:110px;"><i class="bi bi-search me-1"></i>Mostrar</button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -686,15 +695,17 @@ $riSubtitulo = count($riNombres) > 1
                                 <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Buscar</label>
                                 <input type="text" id="ri-au-buscar" class="form-control form-control-sm shadow-none border" placeholder="Nombre o código...">
                             </div>
-                            <div>
-                                <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                                <div class="d-flex gap-1">
-                                    <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" title="Limpiar todos los filtros" onclick="window.RI_Auditoria.limpiarFiltros();"><i class="bi bi-eraser"></i></button>
-                                    <button type="submit" class="btn btn-primary btn-sm shadow-sm" style="width:110px;"><i class="bi bi-search me-1"></i>Mostrar</button>
-                                </div>
-                            </div>
                         </div>
                     </form>
+                </div>
+                <!-- Pie: botones a la derecha (el cuerpo lleva solo los filtros). -->
+                <div class="card-footer bg-white border-top py-2 px-3">
+                    <div class="cmg-control-card__pie">
+                        <div class="cmg-control-card__acciones">
+                            <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" title="Limpiar todos los filtros" onclick="window.RI_Auditoria.limpiarFiltros();"><i class="bi bi-eraser"></i></button>
+                            <button type="submit" form="ri-au-form" class="btn btn-primary btn-sm shadow-sm" style="width:110px;"><i class="bi bi-search me-1"></i>Mostrar</button>
+                        </div>
+                    </div>
                 </div>
             </div>
 

@@ -110,17 +110,12 @@
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Búsqueda libre</label>
                         <input type="text" id="rr-buscar" class="form-control form-control-sm shadow-none border" placeholder="Número, concepto, clave de acceso, sujeto…">
                     </div>
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-outline-secondary btn-sm" id="rrBtnLimpiar" title="Limpiar filtros"><i class="bi bi-eraser me-1"></i>Limpiar</button>
-                            <button type="button" class="btn btn-primary btn-sm shadow-sm" id="rrBtnGenerar"><i class="bi bi-search me-1"></i>Buscar</button>
-                        </div>
-                    </div>
                 </div>
             </form>
         </div>
+        <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros). -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-receipt bg-secondary bg-opacity-10 text-secondary"></i>
@@ -151,6 +146,11 @@
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="rrBtnLimpiar" title="Limpiar filtros"><i class="bi bi-eraser me-1"></i>Limpiar</button>
+                <button type="button" class="btn btn-primary btn-sm shadow-sm" id="rrBtnGenerar"><i class="bi bi-search me-1"></i>Mostrar</button>
+            </div>
+          </div>
         </div>
     </div>
 
@@ -185,7 +185,7 @@
                         </tr>
                     </thead>
                     <tbody id="rr-tbody">
-                        <tr><td colspan="11" class="text-center py-5 text-muted"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Ajuste los filtros y presione <strong>Buscar</strong>.</td></tr>
+                        <tr><td colspan="11" class="text-center py-5 text-muted"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Ajuste los filtros y presione <strong>Mostrar</strong>.</td></tr>
                     </tbody>
                 </table>
             </div>

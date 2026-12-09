@@ -64,16 +64,11 @@ $puedeReabrir  = !empty($perm['actualizar']) && !empty($perm['todo']); ?>
                     </select>
                 </div>
                 <?php endif; ?>
-                <div>
-                    <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                    <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-outline-secondary btn-sm" id="rrdBtnLimpiar" title="Volver a hoy"><i class="bi bi-eraser me-1"></i>Limpiar</button>
-                        <button type="button" class="btn btn-primary btn-sm shadow-sm" id="rrdBtnMostrar"><i class="bi bi-search me-1"></i>Mostrar</button>
-                    </div>
-                </div>
             </form>
         </div>
+        <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros). -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-receipt bg-success bg-opacity-10 text-success"></i>
@@ -132,6 +127,11 @@ $puedeReabrir  = !empty($perm['actualizar']) && !empty($perm['todo']); ?>
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="rrdBtnLimpiar" title="Volver a hoy"><i class="bi bi-eraser me-1"></i>Limpiar</button>
+                <button type="button" class="btn btn-primary btn-sm shadow-sm" id="rrdBtnMostrar"><i class="bi bi-search me-1"></i>Mostrar</button>
+            </div>
+          </div>
         </div>
     </div>
 

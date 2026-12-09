@@ -128,7 +128,7 @@
                            value="<?php echo date('Y-m-d'); ?>">
                 </div>
 
-                <!-- Proveedor + Botones: agrupados para que nunca se separen al hacer wrap -->
+                <!-- Proveedor (los botones Limpiar/Mostrar están en el pie de la tarjeta) -->
                 <div class="d-flex flex-wrap align-items-start gap-2">
                     <!-- Buscador proveedor -->
                     <div class="position-relative" style="width:440px;">
@@ -142,19 +142,6 @@
                         <div id="cxp-dropdown-proveedores" class="list-group shadow position-absolute d-none"
                              style="z-index:1050;width:100%;max-height:220px;overflow-y:auto;margin-top:2px;"></div>
                     </div>
-
-                    <!-- Botones -->
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="CXP_limpiarFiltros()">
-                                <i class="bi bi-eraser me-1"></i>Limpiar filtros
-                            </button>
-                            <button type="submit" class="btn btn-primary btn-sm px-3 shadow-sm">
-                                <i class="bi bi-search me-1"></i>Mostrar
-                            </button>
-                        </div>
-                    </div>
                 </div>
 
                 <!-- Orden de la tabla: lo fijan las cabeceras (clic) y viaja en las consultas
@@ -164,7 +151,10 @@
                 <input type="hidden" name="orden_dir" id="cxp-orden-dir" value="<?= htmlspecialchars($ordenDir ?? 'ASC') ?>">
             </form>
         </div>
+        <!-- Pie: resumen a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros).
+             «Mostrar» envía el formulario de filtros con form="…" aunque esté fuera de él. -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats" id="cxp-stats-row">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-receipt bg-primary bg-opacity-10 text-primary"></i>
@@ -203,6 +193,15 @@
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="CXP_limpiarFiltros()">
+                    <i class="bi bi-eraser me-1"></i>Limpiar filtros
+                </button>
+                <button type="submit" form="form-filtros-cxp" class="btn btn-primary btn-sm px-3 shadow-sm">
+                    <i class="bi bi-search me-1"></i>Mostrar
+                </button>
+            </div>
+          </div>
         </div>
     </div>
 

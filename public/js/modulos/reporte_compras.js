@@ -88,8 +88,8 @@ document.addEventListener('DOMContentLoaded', function () {
 /* ════════════════════════════════════════════════════
    LOS FILTROS NO CONSULTAN SOLOS
    Cambiar cualquier filtro (selects, fechas, chips de proveedor, buscadores, botones
-   de limpiar) solo deja marcado que hay cambios sin aplicar: el botón Buscar pasa a
-   ámbar. El reporte se genera únicamente al pulsar Buscar (o Enter en el formulario).
+   de limpiar) solo deja marcado que hay cambios sin aplicar: el botón Mostrar pasa a
+   ámbar. El reporte se genera únicamente al pulsar Mostrar (o Enter en el formulario).
 ════════════════════════════════════════════════════ */
 window.rc_filtros_pendientes = true;   // al abrir, todavía no se ha buscado nada
 window.RC_filtrosCambiados = function () {
@@ -98,7 +98,7 @@ window.RC_filtrosCambiados = function () {
     if (!btn) return;
     btn.classList.remove('btn-primary');
     btn.classList.add('btn-warning');
-    btn.title = 'Hay filtros sin aplicar: pulsa Buscar';
+    btn.title = 'Hay filtros sin aplicar: pulsa Mostrar';
 };
 function RC_filtrosAplicados() {
     window.rc_filtros_pendientes = false;
@@ -219,7 +219,7 @@ window.RC_cambiarMesAnio = function () {
     window.RC_filtrosCambiados();
 };
 
-// ── Generar reporte (AJAX) — solo desde el botón Buscar ─────────────────────
+// ── Generar reporte (AJAX) — solo desde el botón Mostrar ─────────────────────
 window.RC_generarReporte = function () {
     RC_filtrosAplicados();
     const form      = document.getElementById('form-filtros-reporte');

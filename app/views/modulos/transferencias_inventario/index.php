@@ -111,7 +111,7 @@ $urlBase  = rtrim(BASE_URL, '/') . '/' . $rutaModulo;
                     </div>
                 <?php endif; ?>
 
-                <!-- Buscador + botones: agrupados para que nunca se separen al hacer wrap -->
+                <!-- Buscador (Limpiar/Mostrar van en el pie de la tarjeta) -->
                 <div class="d-flex flex-wrap align-items-start gap-2">
                     <div class="position-relative" style="width:440px;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Buscar</label>
@@ -122,22 +122,13 @@ $urlBase  = rtrim(BASE_URL, '/') . '/' . $rutaModulo;
                                    value="<?= htmlspecialchars($buscar) ?>">
                         </div>
                     </div>
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="window.TRI_limpiarFiltros()">
-                                <i class="bi bi-eraser me-1"></i>Limpiar
-                            </button>
-                            <button type="submit" class="btn btn-primary btn-sm px-3 shadow-sm">
-                                <i class="bi bi-search me-1"></i>Aplicar
-                            </button>
-                        </div>
-                    </div>
                 </div>
             </form>
         </div>
 
+        <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros). -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-file-earmark-text bg-primary bg-opacity-10 text-primary"></i>
@@ -168,6 +159,15 @@ $urlBase  = rtrim(BASE_URL, '/') . '/' . $rutaModulo;
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="window.TRI_limpiarFiltros()">
+                    <i class="bi bi-eraser me-1"></i>Limpiar
+                </button>
+                <button type="submit" form="form-filtros-tri" class="btn btn-primary btn-sm px-3 shadow-sm">
+                    <i class="bi bi-search me-1"></i>Mostrar
+                </button>
+            </div>
+          </div>
         </div>
     </div>
 

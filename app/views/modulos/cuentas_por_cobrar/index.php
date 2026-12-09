@@ -164,19 +164,6 @@
                         <div id="cxc-dropdown-productos" class="list-group shadow position-absolute d-none"
                              style="z-index:1050;width:100%;min-width:320px;max-height:220px;overflow-y:auto;margin-top:2px;"></div>
                     </div>
-
-                    <!-- Botones -->
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <div class="d-flex gap-1">
-                            <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="CXC_limpiarFiltros()" title="Limpiar filtros">
-                                <i class="bi bi-eraser me-1"></i>Limpiar
-                            </button>
-                            <button type="submit" class="btn btn-success btn-sm px-2 shadow-sm" title="Mostrar">
-                                <i class="bi bi-search me-1"></i>Mostrar
-                            </button>
-                        </div>
-                    </div>
                 </div>
 
                 <!-- Orden de la tabla: lo fijan las cabeceras (clic) y viaja en las consultas
@@ -186,7 +173,10 @@
                 <input type="hidden" name="orden_dir" id="cxc-orden-dir" value="<?= htmlspecialchars($ordenDir ?? 'ASC') ?>">
             </form>
         </div>
+        <!-- Pie: resumen a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros).
+             «Mostrar» envía el formulario de filtros con form="…" aunque esté fuera de él. -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats" id="cxc-stats-row">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-receipt bg-success bg-opacity-10 text-success"></i>
@@ -225,6 +215,15 @@
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="CXC_limpiarFiltros()" title="Limpiar filtros">
+                    <i class="bi bi-eraser me-1"></i>Limpiar
+                </button>
+                <button type="submit" form="form-filtros-cxc" class="btn btn-success btn-sm px-2 shadow-sm" title="Mostrar">
+                    <i class="bi bi-search me-1"></i>Mostrar
+                </button>
+            </div>
+          </div>
         </div>
     </div>
 

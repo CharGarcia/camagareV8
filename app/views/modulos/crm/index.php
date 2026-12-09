@@ -115,7 +115,7 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Cierre hasta</label>
                     <input type="date" id="crm-f-cierre-hasta" class="form-control form-control-sm shadow-none border" style="width:115px;">
                 </div>
-                <!-- Buscador + botones: un solo ítem, para que salten juntos de línea. -->
+                <!-- Buscador (Limpiar/Mostrar van en el pie de la tarjeta). -->
                 <div class="d-flex flex-wrap align-items-start gap-2">
                     <div style="width:440px;max-width:100%;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Buscar</label>
@@ -126,21 +126,12 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
                                    title="Texto libre o filtros clave:valor — titulo, contacto, etapa, embudo, origen, responsable, vendedor, estado, numero, cierre, creado, cerrada, valor, probabilidad">
                         </div>
                     </div>
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <div class="d-flex gap-1">
-                            <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="CRM.limpiarFiltros()" title="Limpiar filtros">
-                                <i class="bi bi-eraser me-1"></i>Limpiar
-                            </button>
-                            <button type="submit" class="btn btn-primary btn-sm px-2 shadow-sm" title="Mostrar">
-                                <i class="bi bi-search me-1"></i>Mostrar
-                            </button>
-                        </div>
-                    </div>
                 </div>
             </form>
         </div>
+        <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros). -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-kanban bg-primary bg-opacity-10 text-primary"></i>
@@ -178,6 +169,15 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="CRM.limpiarFiltros()" title="Limpiar filtros">
+                    <i class="bi bi-eraser me-1"></i>Limpiar
+                </button>
+                <button type="submit" form="form-filtros-crm" class="btn btn-primary btn-sm px-2 shadow-sm" title="Mostrar">
+                    <i class="bi bi-search me-1"></i>Mostrar
+                </button>
+            </div>
+          </div>
         </div>
     </div>
 

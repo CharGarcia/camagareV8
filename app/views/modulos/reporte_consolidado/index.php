@@ -95,17 +95,12 @@
                             <label class="form-check-label small" for="rcon-incluir-anulados">Incluir anulados</label>
                         </div>
                     </div>
-
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <button type="submit" class="btn btn-primary btn-sm shadow-sm" style="width:130px;">
-                            <i class="bi bi-search me-1"></i> Mostrar
-                        </button>
-                    </div>
                 </div>
             </form>
         </div>
+        <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros). -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-receipt bg-primary bg-opacity-10 text-primary"></i>
@@ -136,6 +131,12 @@
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="submit" form="form-filtros-consolidado" class="btn btn-primary btn-sm shadow-sm">
+                    <i class="bi bi-search me-1"></i> Mostrar
+                </button>
+            </div>
+          </div>
         </div>
     </div>
 

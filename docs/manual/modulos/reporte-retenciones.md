@@ -6,7 +6,7 @@ ruta_modulo: modulos/reporte_retenciones
 tipo: modulo
 visibilidad: todos
 etiquetas: reporte de retenciones, retenciones practicadas, retenciones recibidas, iva, renta, declaracion, cuadrar 103
-version: 1.4
+version: 1.41
 orden: 50
 estado: activo
 ---
@@ -25,6 +25,10 @@ comprobante.
 ## Filtros
 
 Por periodo, por tipo de retención (IVA o renta) y por tercero.
+
+Los botones **Limpiar** y **Mostrar** están en el pie de la tarjeta de filtros, a
+la derecha: **Mostrar** carga el listado con los filtros elegidos y **Limpiar**
+vuelve a los valores iniciales.
 
 El selector **Mostrar** (Retenciones de compras / de ventas) tiene una estrella de
 favorito: al marcarla, ese valor queda precargado la próxima vez que se abre el
@@ -60,6 +64,7 @@ Disponible en **PDF** y **Excel**.
 
 ## Historial de cambios
 
+- **1.41** — Los botones **Limpiar** y **Mostrar** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros. El botón «Buscar» pasa a llamarse «Mostrar».
 - **1.4** — El reporte muestra solo documentos de **producción**, aunque la empresa esté configurada en pruebas (ver el artículo *Los reportes solo muestran documentos de producción*).
 - **1.3** — Corregido: una línea cuyo código aparece más de una vez en el catálogo del SRI
   salía **duplicada** (y sumaba de más). El concepto de las retenciones de renta se toma por

@@ -6,7 +6,7 @@ ruta_modulo: modulos/estados_financieros
 tipo: modulo
 visibilidad: todos
 etiquetas: estados financieros, cuadre con modulos, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto
-version: 1.19
+version: 1.25
 orden: 50
 estado: activo
 ---
@@ -87,7 +87,8 @@ indica que no los refleja.
 ### Cómo está organizada la pantalla
 
 - Arriba, una **tarjeta fija** (no se esconde al bajar por el reporte) con el
-  título, los filtros y el botón **Mostrar**. Su pie muestra los **totales del
+  título y los filtros. Su pie muestra, a la derecha, el botón **Mostrar** y,
+  a la izquierda, los **totales del
   reporte mostrado**: en Situación Financiera, *Activos*, *Pasivos*,
   *Patrimonio* y si **cuadra** (o la diferencia entre Activo y Pasivo +
   Patrimonio); en Resultados, *Ingresos*, *Costos*, *Gastos* y la *utilidad o
@@ -508,6 +509,7 @@ los otros módulos.
 
 ## Historial de cambios
 
+- **1.25** — El botón **Mostrar** pasa al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros.
 - **1.24** — En la ventana que abre **Revisar**, botón **Generar asiento de ajuste**: propone
   un asiento por la diferencia entre el módulo y la contabilidad; el usuario elige la
   contrapartida y lo guarda. Al guardar un asiento, el balance se vuelve a generar.

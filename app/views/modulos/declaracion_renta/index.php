@@ -137,24 +137,13 @@ $esSoc = $ctx['tipo'] === 'soc';
                     <input type="number" id="renta-tarifa" name="tarifa_pct" class="form-control form-control-sm shadow-none border" style="width:90px;" value="25" min="0" max="100" step="0.01">
                 </div>
                 <?php endif; ?>
-
-                <div class="d-flex flex-wrap align-items-start gap-2">
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block">&nbsp;</label>
-                        <div class="d-flex gap-1 flex-wrap">
-                            <button type="submit" class="btn btn-primary btn-sm px-3" id="renta-btn-mostrar"><i class="bi bi-search me-1"></i>Mostrar</button>
-                            <button type="button" class="btn btn-outline-danger btn-sm" title="Descargar PDF" onclick="RENTA_exportar('pdf')"><i class="bi bi-file-earmark-pdf"></i><span class="d-none d-md-inline"> PDF</span></button>
-                            <button type="button" class="btn btn-outline-success btn-sm" title="Descargar Excel" onclick="RENTA_exportar('excel')"><i class="bi bi-file-earmark-spreadsheet"></i><span class="d-none d-md-inline"> Excel</span></button>
-                            <?php if (!$esPn): ?>
-                            <button type="button" class="btn btn-outline-primary btn-sm" title="Descargar el XML de casilleros para cargar en el portal del SRI" onclick="RENTA_exportar('xml')"><i class="bi bi-file-earmark-code"></i><span class="d-none d-md-inline"> Renta SRI</span></button>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
             </form>
             <div id="renta-avisos" class="mt-2"></div>
         </div>
+        <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros).
+             «Mostrar» envía el formulario de filtros con form="…" aunque esté fuera de él. -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat">
                     <span class="rounded-circle d-inline-flex align-items-center justify-content-center bg-success bg-opacity-10 text-success" style="width:28px;height:28px;"><i class="bi bi-arrow-down-left-circle"></i></span>
@@ -181,6 +170,15 @@ $esSoc = $ctx['tipo'] === 'soc';
                     <div><div class="cmg-control-card__stat-value renta-kpi" id="kpi-pagar">0.00</div><div class="cmg-control-card__stat-label" id="kpi-pagar-label">Impuesto a pagar</div></div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-outline-danger btn-sm" title="Descargar PDF" onclick="RENTA_exportar('pdf')"><i class="bi bi-file-earmark-pdf"></i><span class="d-none d-md-inline"> PDF</span></button>
+                <button type="button" class="btn btn-outline-success btn-sm" title="Descargar Excel" onclick="RENTA_exportar('excel')"><i class="bi bi-file-earmark-spreadsheet"></i><span class="d-none d-md-inline"> Excel</span></button>
+                <?php if (!$esPn): ?>
+                <button type="button" class="btn btn-outline-primary btn-sm" title="Descargar el XML de casilleros para cargar en el portal del SRI" onclick="RENTA_exportar('xml')"><i class="bi bi-file-earmark-code"></i><span class="d-none d-md-inline"> Renta SRI</span></button>
+                <?php endif; ?>
+                <button type="submit" form="form-filtros-renta" class="btn btn-primary btn-sm px-3" id="renta-btn-mostrar"><i class="bi bi-search me-1"></i>Mostrar</button>
+            </div>
+          </div>
         </div>
     </div>
 

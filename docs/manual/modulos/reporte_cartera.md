@@ -6,7 +6,7 @@ ruta_modulo: modulos/reporte_cartera
 tipo: modulo
 visibilidad: todos
 etiquetas: cartera, estado de cuenta, filtro por documento, numero de factura, kardex de cliente, kardex de proveedor, saldo, cuentas por cobrar, cuentas por pagar, historial de pagos, historial de cobros, deuda, adeudado, cedula y ruc, cliente duplicado, proveedor duplicado, identificacion repetida, ruc es la cedula mas 001, mismo tercero dos fichas, estado de cuenta partido, acceso total, permiso de ver todos, registros propios, solo mis clientes, solo mis documentos, no veo un cliente, no aparece el proveedor en el buscador, imprimir, impresora, pdf cortado, columnas cortadas en el pdf, no sale el saldo en el pdf, falta el abono en el pdf, pdf se sale de la hoja, numero de documento montado, documento se pasa a la otra columna, recibos en borrador, no salen los recibos, recibos no aparecen, historial de una factura, buscar factura sin cliente, buscar por numero de factura, no se de que cliente es la factura, historial del documento, cobros de una factura, pagos de una compra, notas de credito de una factura, ver todo lo de una factura, seguimiento de factura, reporte lento, se demora, tarda mucho, todos los clientes tarda, personalizar reporte, ocultar columnas, columnas del estado de cuenta, pdf horizontal, logo en el pdf, pdf con logo, estado de cuenta con logo, comportamiento de pago, puntualidad, paga a tiempo, pago a tiempo, dias de atraso, dias de credito, dias en pagar, cuanto se demora en pagar, cliente moroso, morosidad, mal pagador, buen pagador, fecha de pago, fecha de cancelacion, vencimiento, plazo del cliente, pago tardio, historial de pago del cliente, limpiar filtros, borrar filtros, quitar filtros, empezar de nuevo, pago a proveedores, pagamos a tiempo, puntualidad con proveedores, plazo del proveedor, dias de credito compra
-version: 1.20
+version: 1.21
 orden: 0
 estado: activo
 ---
@@ -45,11 +45,11 @@ qué quedó su saldo.
    los abonos que lo cancelan (cobros o pagos, retenciones, notas de
    crédito/débito). Con un documento fijado, **Backspace o Delete** limpia
    el filtro de una vez.
-5. Hacer clic en **Generar**. Aparece una tarjeta por cada entidad
+5. Hacer clic en **Mostrar** (abajo a la derecha de la tarjeta de filtros, junto a **Limpiar**). Aparece una tarjeta por cada entidad
    incluida, con su tabla de movimientos y saldo final. El reporte **solo se
-   consulta al presionar Generar**: si después se cambia cualquier filtro
+   consulta al presionar Mostrar**: si después se cambia cualquier filtro
    (tipo, cliente, fechas, *Todos* o documento), lo que estaba en pantalla se
-   retira y hay que volver a presionar **Generar**. Para empezar de cero,
+   retira y hay que volver a presionar **Mostrar**. Para empezar de cero,
    **Limpiar** borra todos los filtros (clientes o proveedores, documento,
    *Todos*) y vuelve al mes actual.
 6. En el **encabezado de cada tarjeta**, a la derecha, están los botones
@@ -63,7 +63,7 @@ qué quedó su saldo.
 
 Para saber qué pasó con una factura, un recibo, una compra o un saldo inicial
 —cuándo se emitió, todos sus cobros o pagos, sus retenciones y sus notas de
-crédito o débito— busque el número en **Documento** y pulse **Generar**.
+crédito o débito— busque el número en **Documento** y pulse **Mostrar**.
 
 **No hace falta elegir antes el cliente o proveedor.** Con el buscador de
 clientes vacío, escriba al menos 3 caracteres del número y el sistema busca en
@@ -102,7 +102,7 @@ crédito o con atraso**. Sirve para decidir a quién dar más crédito, a quién
 cobrarle de contado o a quién llamar primero.
 
 Se usa con los mismos filtros (cliente o *Todos*, Año/Mes, fechas, documento) y
-el botón **Generar**. Los filtros se arman y se cambian desde la misma pestaña,
+el botón **Mostrar**. Los filtros se arman y se cambian desde la misma pestaña,
 sin volver a *Estado de cuenta*; el botón **Limpiar** los borra todos para
 empezar de nuevo. Las fechas eligen **qué facturas se analizan** (por su
 fecha de emisión); sus cobros cuentan aunque sean de fechas posteriores. Con
@@ -351,6 +351,7 @@ que los tres deben coincidir.
 
 ## Historial de cambios
 
+- **1.21** — Los botones **Limpiar** y **Mostrar** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros. El botón «Generar» pasa a llamarse «Mostrar».
 - **1.20** — **Comportamiento de pago** también para **proveedores** (Tipo: Proveedor): por cada compra, liquidación, factura del exterior o saldo inicial muestra cuándo se terminó de pagar, en cuántos días y si fue dentro del plazo de la forma de pago, del plazo del proveedor o desde la emisión. El nombre del cliente o proveedor elegido se muestra en un recuadro claro (antes se veía azul y oscuro). Nueva sección *Comportamiento de pago de proveedores*.
 - **1.19** — Botón **Limpiar** junto a **Generar**: borra de una vez los clientes o proveedores elegidos, el documento y *Todos*, vuelve al mes actual y, en *Comportamiento de pago*, deja *Vencimiento según* en los días de crédito de la factura. Funciona en las dos pestañas sin cambiar de pestaña.
 - **1.18** — Nueva pestaña **Comportamiento de pago**: por cada factura, recibo o saldo inicial del cliente muestra la fecha en que quedó pagado, los días que tardó en pagarse desde la emisión y los días de atraso respecto a su vencimiento, con el selector **Vencimiento según** (días de crédito de la factura, plazo del cliente o fecha de emisión). Resumen por cliente (% pagado a tiempo, promedios, atraso máximo, vencido pendiente), PDF y Excel. Nueva sección *Comportamiento de pago*.

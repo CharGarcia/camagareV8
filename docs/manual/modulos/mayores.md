@@ -6,7 +6,7 @@ ruta_modulo: modulos/mayores
 tipo: modulo
 visibilidad: todos
 etiquetas: mayor, mayores, libro mayor, movimientos de cuenta, saldo de cuenta, auxiliar, cuadre, pdf mayor, imprimir mayor, mayor detallado, detalle del asiento, desglose, lineas agrupadas, expandir detalle
-version: 1.6
+version: 1.7
 orden: 40
 estado: activo
 ---
@@ -22,7 +22,8 @@ Los filtros están en la tarjeta de arriba, que queda fija al bajar por el infor
 1. Elija el **año** y el **mes** (o escriba el rango de **fechas**).
 2. Si quiere, elija la **cuenta** en el buscador y el **tercero** (primero su tipo:
    cliente, proveedor o empleado).
-3. Pulse **Generar**. **Limpiar** devuelve todos los filtros a su valor inicial.
+3. Pulse **Mostrar**. **Limpiar** devuelve todos los filtros a su valor inicial.
+   Ambos botones están en el pie de la tarjeta, a la derecha.
 
 Los filtros **C. Costo** y **Proyecto** solo aparecen si la empresa tiene centros
 de costo o proyectos activos.
@@ -102,7 +103,7 @@ mayor calculado con asientos pendientes muestra saldos incompletos.
 Si prefiere revisar primero y generar después, puede continuar sin generarlos.
 
 Mientras el sistema verifica si hay asientos pendientes, y hasta que usted
-responda el aviso (o termine la generación), el botón **Generar** y las
+responda el aviso (o termine la generación), el botón **Mostrar** y las
 exportaciones quedan bloqueados.
 
 ## Errores frecuentes
@@ -115,6 +116,7 @@ exportaciones quedan bloqueados.
 
 ## Historial de cambios
 
+- **1.7** — Los botones **Limpiar** y **Mostrar** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros. El botón «Generar» pasa a llamarse «Mostrar».
 - **1.6** — Botón **Descargar PDF** en el aviso que queda al terminar de generar asientos pendientes: lista completa de lo que falta configurar.
 - **1.5** — Flecha **▸** para ver, debajo de la fila, las líneas del ingreso o
   egreso que el asiento agrupó en una sola cuenta, y botón **Expandir detalle**

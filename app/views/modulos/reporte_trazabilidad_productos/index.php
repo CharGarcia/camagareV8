@@ -44,18 +44,16 @@
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Fecha Hasta</label>
                         <input type="date" class="form-control form-control-sm shadow-none border" style="width:115px;" id="tzp-fecha-hasta">
                     </div>
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <button type="button" class="btn btn-primary btn-sm shadow-sm" style="width:110px;" id="tzp-btn-buscar" disabled title="Actualizar">
-                            <i class="bi bi-search me-1"></i>Mostrar
-                        </button>
-                    </div>
                 </div>
                 <div id="tzp-producto-seleccionado" class="mt-2 small text-muted fst-italic">Seleccione un producto para ver su trazabilidad.</div>
             </form>
         </div>
-        <div class="card-footer bg-white border-top py-2 px-3" id="tzp-kpis" style="display:none;">
-            <div class="cmg-control-card__stats">
+        <!-- Pie: indicadores a la izquierda y botón a la derecha (el cuerpo lleva solo los filtros).
+             El pie queda siempre visible para que «Mostrar» esté a mano; lo que se oculta hasta
+             cargar un producto son solo los indicadores (#tzp-kpis). -->
+        <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
+            <div class="cmg-control-card__stats" id="tzp-kpis" style="display:none;">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-boxes bg-primary bg-opacity-10 text-primary"></i>
                     <div>
@@ -99,6 +97,12 @@
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-primary btn-sm shadow-sm" style="width:110px;" id="tzp-btn-buscar" disabled title="Actualizar">
+                    <i class="bi bi-search me-1"></i>Mostrar
+                </button>
+            </div>
+          </div>
         </div>
     </div>
 

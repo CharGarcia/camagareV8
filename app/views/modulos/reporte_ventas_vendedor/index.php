@@ -142,17 +142,12 @@
                         </div>
                         <div id="rvv-dropdown-productos" class="list-group shadow dropdown-predictivo position-absolute d-none" style="z-index:1050;width:100%;max-height:250px;overflow-y:auto;margin-top:2px;"></div>
                     </div>
-
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <button type="submit" class="btn btn-primary btn-sm shadow-sm" style="width:110px;" id="btn-generar-reporte-rvv">
-                            <i class="bi bi-search me-1"></i> Buscar
-                        </button>
-                    </div>
                 </div>
             </form>
         </div>
+        <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros). -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-receipt bg-primary bg-opacity-10 text-primary"></i>
@@ -194,6 +189,12 @@
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="submit" form="form-filtros-rvv" class="btn btn-primary btn-sm shadow-sm" id="btn-generar-reporte-rvv">
+                    <i class="bi bi-search me-1"></i> Mostrar
+                </button>
+            </div>
+          </div>
         </div>
     </div>
 
@@ -222,7 +223,7 @@
                 <table class="table table-hover table-sm mb-0 align-middle" id="tabla-rvv">
                     <thead class="table-light" id="rvv_thead"></thead>
                     <tbody id="rvv_tbody">
-                        <tr><td colspan="6" class="text-center py-5 text-muted"><i class="bi bi-filter-circle fs-3 d-block mb-2"></i>Aplica los filtros y haz clic en Generar para ver los resultados.</td></tr>
+                        <tr><td colspan="6" class="text-center py-5 text-muted"><i class="bi bi-filter-circle fs-3 d-block mb-2"></i>Aplica los filtros y haz clic en Mostrar para ver los resultados.</td></tr>
                     </tbody>
                 </table>
             </div>

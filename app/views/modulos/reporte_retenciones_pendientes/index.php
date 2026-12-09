@@ -87,7 +87,7 @@ $columnasTabla = [
                     </select>
                 </div>
 
-                <!-- Cliente + Botones: agrupados para que nunca se separen al hacer wrap -->
+                <!-- Cliente (los botones Limpiar/Mostrar están en el pie de la tarjeta) -->
                 <div class="d-flex flex-wrap align-items-start gap-2">
                     <div class="position-relative" style="width:440px;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Cliente</label>
@@ -101,21 +101,13 @@ $columnasTabla = [
                         <div id="rrp-dropdown-clientes" class="list-group shadow position-absolute d-none"
                              style="z-index:1050;width:100%;max-height:220px;overflow-y:auto;margin-top:2px;"></div>
                     </div>
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="RRP_limpiarFiltros()">
-                                <i class="bi bi-eraser me-1"></i>Limpiar
-                            </button>
-                            <button type="submit" class="btn btn-warning btn-sm px-3 shadow-sm">
-                                <i class="bi bi-search me-1"></i>Buscar
-                            </button>
-                        </div>
-                    </div>
                 </div>
             </form>
         </div>
+        <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros).
+             «Mostrar» envía el formulario de filtros con form="…" aunque esté fuera de él. -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-receipt bg-warning bg-opacity-10 text-warning"></i>
@@ -160,6 +152,15 @@ $columnasTabla = [
                     </div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="RRP_limpiarFiltros()">
+                    <i class="bi bi-eraser me-1"></i>Limpiar
+                </button>
+                <button type="submit" form="form-filtros-rrp" class="btn btn-warning btn-sm px-3 shadow-sm">
+                    <i class="bi bi-search me-1"></i>Mostrar
+                </button>
+            </div>
+          </div>
         </div>
     </div>
 

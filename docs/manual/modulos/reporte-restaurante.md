@@ -6,7 +6,7 @@ ruta_modulo: modulos/reporte-restaurante
 tipo: modulo
 visibilidad: todos
 etiquetas: reporte restaurante, comandas, mesas, platos mas vendidos, anulaciones, consumo, rotacion de mesas, forma de pago, filtro forma de pago, tirilla, imprimir tirilla, enviar por correo, pdf, excel, resumen por forma de pago, cuanto entro en efectivo, cuadrar caja, cierre de turno, sin forma de pago registrada, impuestos, iva, detalle de impuestos, desglose de iva, subtotal 15%, subtotal 0%, base imponible, no objeto de iva, exento de iva, total con impuestos, servicio, total no cuadra con el cierre de caja, total vendido, total cobrado, sin impuestos, con impuestos, factura anulada
-version: 1.5
+version: 1.6
 orden: 70
 estado: activo
 ---
@@ -153,6 +153,7 @@ si el filtro abarca exactamente los mismos cobros (por ejemplo, un día con un
 
 ## Historial de cambios
 
+- **1.6** — Los botones **Limpiar** y **Mostrar** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros. El botón «Generar» pasa a llamarse «Mostrar».
 - **1.5** — La vista **Resumen por forma de pago** muestra lo cobrado **con impuestos** —IVA y servicio incluidos, igual que el correo del cierre de caja— en pantalla, PDF, Excel, correo y tirilla. Nuevo indicador **Total cobrado (con imp.)** junto al **Total vendido**, que ahora dice que va sin impuestos, con un aviso si hay cobros con la factura o el recibo anulado. La **tirilla** imprime además el **Detalle de impuestos**: subtotal por tarifa, subtotal sin impuestos, IVA por tarifa, ICE, servicio y total con impuestos.
 - **1.4** — La **tirilla** imprime, en cualquier vista, el bloque **Resumen por
   forma de pago** igual al del correo del cierre de caja: cobros y total por

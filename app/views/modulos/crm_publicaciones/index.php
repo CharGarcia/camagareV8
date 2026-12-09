@@ -118,17 +118,12 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
                                    title="Texto libre o filtros clave:valor — titulo, responsable, estado, programada, publicada, creada">
                         </div>
                     </div>
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <div class="d-flex gap-1">
-                            <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="PUB.limpiarFiltros()"><i class="bi bi-eraser me-1"></i>Limpiar</button>
-                            <button type="submit" class="btn btn-primary btn-sm px-2 shadow-sm"><i class="bi bi-search me-1"></i>Mostrar</button>
-                        </div>
-                    </div>
                 </div>
             </form>
         </div>
+        <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros). -->
         <div class="card-footer bg-white border-top py-2 px-3">
+          <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-calendar-event bg-primary bg-opacity-10 text-primary"></i>
@@ -147,6 +142,11 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
                     <div><div class="cmg-control-card__stat-value text-danger" id="pub-k-error">0</div><div class="cmg-control-card__stat-label">Con error</div></div>
                 </div>
             </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="PUB.limpiarFiltros()"><i class="bi bi-eraser me-1"></i>Limpiar</button>
+                <button type="submit" form="form-filtros-pub" class="btn btn-primary btn-sm px-2 shadow-sm"><i class="bi bi-search me-1"></i>Mostrar</button>
+            </div>
+          </div>
         </div>
     </div>
 
