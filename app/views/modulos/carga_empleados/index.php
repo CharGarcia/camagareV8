@@ -2,7 +2,6 @@
 
 /** @var array $perm */
 /** @var string $rutaModulo */
-/** @var string $regionDefecto */
 /** @var bool $soloPropios */
 
 $urlCarga = rtrim(BASE_URL, '/') . '/' . ltrim($rutaModulo, '/');

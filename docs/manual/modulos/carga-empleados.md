@@ -52,26 +52,26 @@ cada empleado, en el módulo **Empleados**.
 1. Consiga el archivo:
    - **Desde el IESS**: en el portal del empleador, consulte el **rol de
      empleados** y descárguelo en Excel (normalmente se llama `iessXls.xls`). No
-     lo abra para modificarlo: súbalo tal cual.
+     cambie sus columnas; solo **agréguele al final dos columnas**:
+     **FECHA INGRESO** y **REGION** (ver *Fecha de ingreso y región de cada
+     empleado*).
    - **Con la plantilla**: pulse **Descargar plantilla**, llene una fila por
      empleado (la hoja *Referencia* explica cada columna) y guárdela.
-2. Opcional: elija una **fecha por defecto** y una **región por defecto**. Solo
-   sirven para proponerlas en cada empleado nuevo; luego las cambia fila por fila.
-3. Arrastre el archivo al recuadro (o haga clic para buscarlo) y pulse **Revisar
+2. Arrastre el archivo al recuadro (o haga clic para buscarlo) y pulse **Revisar
    archivo**.
-4. Revise el resultado. Cada fila sale como:
+3. Revise el resultado. Cada fila sale como:
    - **Nuevo**: no existe en el sistema; se creará. Sale **marcada**.
    - **Diferencias**: ya existe y algún dato es distinto. Se muestra el valor
      actual tachado en rojo y el nuevo en verde. Sale **sin marcar**: márquela si
      quiere actualizarla.
    - **Sin cambios**: ya existe y todo coincide.
    - **Error**: no se puede procesar; se explica el motivo.
-5. En cada empleado nuevo escriba su **fecha de ingreso** y elija su **región**
-   (columnas *Fecha ingreso* y *Región*). Las fechas vacías se ven en amarillo; con
+4. Revise la **fecha de ingreso** y la **región** de cada empleado nuevo (vienen
+   del archivo; puede corregirlas en las columnas *Fecha ingreso* y *Región*). Las fechas vacías se ven en amarillo; con
    el selector de la derecha, **Sin fecha de ingreso**, ve solo esas filas.
-6. Use **Marcar nuevos**, **Marcar actualizaciones** o **Desmarcar todo**, y el
+5. Use **Marcar nuevos**, **Marcar actualizaciones** o **Desmarcar todo**, y el
    selector de la derecha para ver solo un tipo de fila.
-7. Pulse **Aplicar marcados** y confirme.
+6. Pulse **Aplicar marcados** y confirme.
 
 ## Qué se toma del archivo del IESS
 
@@ -101,13 +101,21 @@ empresa (normalmente la del aviso de entrada al IESS). Con ella se crea su
 reserva, las vacaciones y las utilidades. La **región** (Costa, Sierra, Oriente,
 Insular) define las fechas del décimo cuarto.
 
-El archivo del IESS **no trae ninguna de las dos**. Por eso, en la revisión, cada
-empleado nuevo tiene su propia fecha y su propia región:
+Las dos vienen **en el archivo, una por empleado**:
 
-- Se proponen la **fecha por defecto** y la **región por defecto** que elija antes
-  de revisar (la región propuesta es la que más usan sus empleados). En la
-  plantilla se proponen las columnas **FECHA_INGRESO** y **REGION** de cada fila.
-- Cámbielas en cada fila antes de aplicar.
+- **Plantilla**: columnas **FECHA_INGRESO** y **REGION**.
+- **Archivo del IESS**: el IESS no las trae; agréguelas usted al final, con los
+  títulos **FECHA INGRESO** y **REGION** en la misma fila de títulos (la de
+  *Cédula*, *Nombre*…).
+- La fecha puede escribirse como 15/03/2024, 2024-03-15 o como fecha de Excel.
+  La región: *costa*, *sierra*, *oriente* o *insular*.
+- Una fecha o una región mal escrita deja esa fila en **Error**, con el valor
+  que no se entendió.
+- Si la región está vacía se propone la que más usan sus empleados.
+- En la revisión puede corregir la fecha y la región de cada fila antes de
+  aplicar.
+- Si la columna REGION trae una región distinta a la de un empleado que ya
+  existe, sale como diferencia para que decida si la actualiza.
 - Un empleado nuevo **sin fecha** se crea sin periodo laboral y no entra en
   roles, décimos ni vacaciones hasta que se la ponga. Al confirmar se le avisa
   cuántos quedarían así.
@@ -180,5 +188,5 @@ empleado nuevo tiene su propia fecha y su propia región:
 
 - **1.0** — Versión inicial: carga desde el rol de empleados del IESS y desde la
   plantilla, con comparación de diferencias, selección, fecha de ingreso y región
-  por empleado. Es la misma carga que el botón Importar del módulo Empleados y la
+  por empleado, leídas de las columnas FECHA INGRESO y REGION del archivo. Es la misma carga que el botón Importar del módulo Empleados y la
   entidad Empleados del Importador desde Excel (cuya plantilla también acepta).

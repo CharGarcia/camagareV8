@@ -34,9 +34,7 @@ trait CargaEmpleadosTrait
     /** Variables que necesita el partial _panel.php. */
     protected function datosPanelCargaEmpleados(): array
     {
-        $idEmpresa = (int) ($_SESSION['id_empresa'] ?? 0);
         return [
-            'regionDefecto' => $idEmpresa > 0 ? ($this->cargaEmpRepositorio()->regionMasUsada($idEmpresa) ?? 'costa') : 'costa',
             'soloPropios'   => $this->cargaEmpIdUsuarioFiltro() !== null,
         ];
     }
@@ -69,14 +67,8 @@ trait CargaEmpleadosTrait
                 throw new \RuntimeException('No hay una empresa activa.');
             }
 
-            $rules = new CargaEmpleadosRules();
-            $opciones = [
-                'fecha_ingreso' => $rules->fecha((string) ($_POST['fecha_ingreso'] ?? '')),
-                'region'        => $rules->region((string) ($_POST['region'] ?? '')),
-            ];
-
             $rutaTemporal = $this->cargaEmpRecibirArchivo($idEmpresa);
-            $informe = $this->cargaEmpServicio()->validar($rutaTemporal, $idEmpresa, $idUsuario, $opciones, $this->cargaEmpContexto());
+            $informe = $this->cargaEmpServicio()->validar($rutaTemporal, $idEmpresa, $idUsuario, $this->cargaEmpContexto());
 
             if ($informe['errores_globales']) {
                 @unlink($rutaTemporal);
@@ -89,8 +81,6 @@ trait CargaEmpleadosTrait
                 'ruta'       => $rutaTemporal,
                 'id_empresa' => $idEmpresa,
                 'creado'     => time(),
-                // Las opciones se fijan al revisar: al aplicar se usan estas.
-                'opciones'   => $opciones,
             ];
 
             echo json_encode([
@@ -144,7 +134,7 @@ trait CargaEmpleadosTrait
             // Se revalida siempre: el informe no viaja por el navegador, así que
             // el cliente no puede alterar lo que se va a escribir.
             $servicio = $this->cargaEmpServicio();
-            $informe  = $servicio->validar($pendiente['ruta'], $idEmpresa, $idUsuario, $pendiente['opciones'], $this->cargaEmpContexto());
+            $informe  = $servicio->validar($pendiente['ruta'], $idEmpresa, $idUsuario, $this->cargaEmpContexto());
             if ($informe['errores_globales']) {
                 throw new \RuntimeException(implode(' ', $informe['errores_globales']));
             }

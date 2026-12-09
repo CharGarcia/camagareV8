@@ -132,10 +132,12 @@ class CargaEmpleadosService
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * @param array $opciones fecha_ingreso (Y-m-d|''), region (para los nuevos del IESS)
+     * La fecha de ingreso y la región salen del archivo: columnas FECHA_INGRESO y
+     * REGION de la plantilla, o FECHA INGRESO y REGION agregadas al archivo del IESS.
+     *
      * @param array $contexto puede_crear, puede_actualizar, id_usuario_filtro
      */
-    public function validar(string $ruta, int $idEmpresa, int $idUsuario, array $opciones, array $contexto): array
+    public function validar(string $ruta, int $idEmpresa, int $idUsuario, array $contexto): array
     {
         $informe = [
             'formato'          => null,
@@ -170,7 +172,7 @@ class CargaEmpleadosService
         $vistas       = [];
 
         $filas = $formato === self::FORMATO_IESS
-            ? $this->filasIess($hoja, $filaEncabezado, $columnas, $idEmpresa, $idUsuario, $opciones, $iess, $conRelacion)
+            ? $this->filasIess($hoja, $filaEncabezado, $columnas, $idEmpresa, $idUsuario, $iess, $conRelacion)
             : $this->filasPlantilla($hoja, $filaEncabezado, $idEmpresa, $idUsuario);
 
         foreach ($filas as $f) {
@@ -274,7 +276,7 @@ class CargaEmpleadosService
 
         if (empty($actual['ultimo_ingreso']) && ($actual['estado'] ?? '') === 'activo' && !empty($contexto['puede_actualizar'])) {
             $f['sin_periodo'] = true;
-            // Si el archivo trae la fecha (plantilla) o se eligió una para todos, se propone.
+            // Si el archivo trae la fecha (columna FECHA_INGRESO / FECHA INGRESO), se propone.
             $f['fecha_ingreso'] = (string) ($f['nuevo']['periodos'][0]['fecha_ingreso'] ?? '');
             $f['avisos'][] = 'No tiene fecha de ingreso en el sistema: escríbala para registrar su periodo laboral.';
         }
@@ -442,12 +444,15 @@ class CargaEmpleadosService
         return preg_replace('/[^a-z0-9]/', '', $s) ?? '';
     }
 
-    private function filasIess(array $hoja, int $enc, array $c, int $idEmpresa, int $idUsuario, array $opc, array $iess, bool $conRelacion): array
+    private function filasIess(array $hoja, int $enc, array $c, int $idEmpresa, int $idUsuario, array $iess, bool $conRelacion): array
     {
         $celda = static fn(array $r, string $k) => isset($c[$k]) ? ($r[$c[$k]] ?? null) : null;
         $aporteDefecto = round((float) ($iess['aporte_personal'] ?? 9.45) + (float) ($iess['aporte_patronal'] ?? 11.15), 2);
-        $fechaIngreso  = $this->rules->fecha((string) ($opc['fecha_ingreso'] ?? ''));
-        $region        = $this->rules->region((string) ($opc['region'] ?? ''));
+        // Columnas que el usuario agrega al archivo del IESS (el IESS no las trae).
+        $colFecha  = $c['fechaingreso'] ?? $c['fechadeingreso'] ?? null;
+        $colRegion = $c['region'] ?? null;
+        // Sin región en la fila: la que más usan los empleados de la empresa (editable en la revisión).
+        $regionEmpresa = $this->rules->region((string) ($this->repo->regionMasUsada($idEmpresa) ?? ''));
 
         $out = [];
         for ($i = $enc + 1, $n = count($hoja); $i < $n; $i++) {
@@ -485,6 +490,29 @@ class CargaEmpleadosService
 
             if ($valores['sueldo_base'] === null) {
                 $f['error'] = 'El sueldo no es un número.';
+            }
+
+            $fechaIngreso = '';
+            $fechaRaw = $colFecha !== null ? trim((string) ($r[$colFecha] ?? '')) : '';
+            if ($fechaRaw !== '') {
+                try {
+                    $fechaIngreso = $this->rules->fecha(EmpleadoImportService::normalizarFecha($r[$colFecha]));
+                    if ($fechaIngreso === '') {
+                        throw new \RuntimeException('La fecha de ingreso no es válida.');
+                    }
+                } catch (\Throwable $e) {
+                    $f['error'] = trim($f['error'] . ' ' . $e->getMessage() . " ({$fechaRaw})");
+                }
+            }
+            $region = $regionEmpresa;
+            $regionRaw = $colRegion !== null ? trim((string) ($r[$colRegion] ?? '')) : '';
+            if ($regionRaw !== '') {
+                try {
+                    $region = $this->rules->regionEstricta($regionRaw);
+                    $f['valores']['region'] = $region; // también se compara en los existentes
+                } catch (\Throwable $e) {
+                    $f['error'] = trim($f['error'] . ' ' . $e->getMessage() . " ({$regionRaw})");
+                }
             }
 
             $pct = $celda($r, 'aportacion');

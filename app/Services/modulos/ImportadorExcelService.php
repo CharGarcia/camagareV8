@@ -1480,7 +1480,6 @@ class ImportadorExcelService
             $archivoTmp,
             $idEmpresa,
             $idUsuario,
-            ['fecha_ingreso' => '', 'region' => ''],
             ['puede_crear' => true, 'puede_actualizar' => false, 'id_usuario_filtro' => null]
         );
         if ($informe['errores_globales']) {

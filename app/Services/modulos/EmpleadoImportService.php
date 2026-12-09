@@ -186,7 +186,7 @@ class EmpleadoImportService
         return (int) $id;
     }
 
-    private function normalizarFecha($valor): string
+    public static function normalizarFecha($valor): string
     {
         if (is_numeric($valor) && $valor > 30000) {
             try { return ExcelDate::excelToDateTimeObject((float) $valor)->format('Y-m-d'); } catch (\Throwable $e) {}
@@ -194,6 +194,10 @@ class EmpleadoImportService
         $s = trim((string) $valor);
         if ($s === '') return '';
         if (preg_match('/^\d{4}-\d{2}-\d{2}/', $s)) return substr($s, 0, 10);
+        // dd/mm/aaaa o dd-mm-aaaa: una fecha imposible (31/02) queda vacía, no se corre al mes siguiente.
+        if (preg_match('/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/', $s, $m)) {
+            return checkdate((int) $m[2], (int) $m[1], (int) $m[3]) ? sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]) : '';
+        }
         $ts = strtotime(str_replace('/', '-', $s));
         return $ts ? date('Y-m-d', $ts) : '';
     }

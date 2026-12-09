@@ -102,15 +102,6 @@
         descartarToken();
     }
 
-    // Cambiar la fecha o la región invalida una revisión ya hecha con otras.
-    ['ceFechaIngreso', 'ceRegion'].forEach((id) => {
-        $(id).addEventListener('change', () => {
-            if (tokenCarga || !panelResultado.classList.contains('d-none')) {
-                ocultarPaneles();
-                descartarToken();
-            }
-        });
-    });
 
     btnLimpiar.addEventListener('click', limpiar);
     btnCancelar.addEventListener('click', limpiar);
@@ -156,8 +147,6 @@
         try {
             const fd = new FormData();
             fd.append('archivo', archivoSeleccionado);
-            fd.append('fecha_ingreso', $('ceFechaIngreso').value || '');
-            fd.append('region', $('ceRegion').value || '');
 
             const resp = await fetch(`${URL_BASE}/validarAjax`, { method: 'POST', body: fd });
             const json = await resp.json();

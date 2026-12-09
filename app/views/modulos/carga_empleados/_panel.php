@@ -7,12 +7,10 @@
  *
  * @var array  $perm          permisos del módulo que lo muestra
  * @var string $urlCarga      URL base del controlador (…/modulos/empleados o …/modulos/carga-empleados)
- * @var string $regionDefecto región propuesta a los empleados nuevos
  * @var bool   $soloPropios   sin acceso total: solo sus empleados
  */
 
 $cePuedeEscribir = !empty($perm['crear']) || !empty($perm['actualizar']);
-$ceRegiones = ['costa' => 'Costa', 'sierra' => 'Sierra', 'oriente' => 'Oriente', 'insular' => 'Insular'];
 ?>
 <style>
     .ce-paso-num {
@@ -118,7 +116,9 @@ $ceRegiones = ['costa' => 'Costa', 'sierra' => 'Sierra', 'oriente' => 'Oriente',
                             <div class="fw-bold">Consiga el archivo</div>
                             <div class="text-muted small">
                                 <strong>Desde el IESS:</strong> en el portal del empleador, consulte el rol de
-                                empleados y descárguelo en Excel. Súbalo tal cual.<br>
+                                empleados y descárguelo en Excel. Para los empleados nuevos, agréguele dos
+                                columnas: <strong>FECHA INGRESO</strong> y <strong>REGION</strong>
+                                (costa, sierra, oriente o insular).<br>
                                 <strong>Con la plantilla:</strong> descárguela, llene una fila por empleado y súbala.
                                 Las celdas que deje vacías no borran lo que ya está en la ficha.
                             </div>
@@ -154,31 +154,6 @@ $ceRegiones = ['costa' => 'Costa', 'sierra' => 'Sierra', 'oriente' => 'Oriente',
                     </div>
 
                     <?php if ($cePuedeEscribir): ?>
-                        <div class="d-flex flex-wrap gap-2 mb-3">
-                            <div style="width: 170px;">
-                                <label class="form-label d-block mb-1 small fw-bold text-muted" for="ceFechaIngreso"
-                                    title="Se propone a los empleados nuevos que no traen fecha. Después la cambia en cada fila.">
-                                    Fecha por defecto <i class="bi bi-question-circle"></i>
-                                </label>
-                                <input type="date" class="form-control form-control-sm shadow-none" id="ceFechaIngreso">
-                            </div>
-                            <div style="width: 150px;">
-                                <label class="form-label d-block mb-1 small fw-bold text-muted" for="ceRegion"
-                                    title="Define las fechas del décimo cuarto. Se propone a los empleados nuevos; después la cambia en cada fila.">
-                                    Región por defecto <i class="bi bi-question-circle"></i>
-                                </label>
-                                <select class="form-select form-select-sm shadow-none" id="ceRegion">
-                                    <?php foreach ($ceRegiones as $ceV => $ceT): ?>
-                                        <option value="<?= $ceV ?>" <?= $ceV === $regionDefecto ? 'selected' : '' ?>><?= $ceT ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                            <div class="text-muted ce-msg align-self-end" style="max-width: 260px;">
-                                Opcional. Al revisar, <strong>cada empleado</strong> tiene su propia fecha de
-                                ingreso y región, que puede cambiar antes de aplicar.
-                            </div>
-                        </div>
-
                         <div class="ce-dropzone" id="ceDropzone">
                             <i class="bi bi-cloud-arrow-up fs-3 text-secondary d-block mb-1"></i>
                             <div class="small fw-semibold" id="ceNombreArchivo">
