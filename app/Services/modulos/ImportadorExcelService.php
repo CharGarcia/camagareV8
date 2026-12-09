@@ -132,7 +132,9 @@ class ImportadorExcelService
                 'nombre' => 'Empleados',
                 'global' => false,
                 'col_numericas' => [7, 8], // SUELDO_BASE, CARGAS_FAMILIARES
-                'columnas' => ['TIPO_IDENTIFICACION', 'IDENTIFICACION', 'NOMBRES_APELLIDOS', 'EMAIL', 'TELEFONO', 'DIRECCION', 'CARGO', 'SUELDO_BASE', 'CARGAS_FAMILIARES (opcional)']
+                // Se guarda con la misma carga de Carga de Empleados (procesarEmpleados).
+                // REGION y FECHA_INGRESO van al final: los archivos de 9 columnas siguen sirviendo.
+                'columnas' => ['TIPO_IDENTIFICACION', 'IDENTIFICACION', 'NOMBRES_APELLIDOS', 'EMAIL', 'TELEFONO', 'DIRECCION', 'CARGO', 'SUELDO_BASE', 'CARGAS_FAMILIARES (opcional)', 'REGION (costa / sierra / oriente / insular, opcional)', 'FECHA_INGRESO (AAAA-MM-DD, opcional)']
             ],
             // Una sola entidad para las dos tablas: la plantilla trae la hoja
             // "Tipos_Medida" y la hoja "Unidades" en el mismo archivo.
@@ -180,6 +182,12 @@ class ImportadorExcelService
         // Validar que el archivo corresponda al establecimiento destino (solo entidades operativas)
         if (!$esGlobal) {
             $this->validarEmpresaPlantilla($spreadsheet, $idEmpresa, $entidadId);
+        }
+
+        // Empleados: la misma carga de Carga de Empleados y de «Importar» en Empleados.
+        if ($entidadId === 'empleados') {
+            $spreadsheet->disconnectWorksheets();
+            return $this->procesarEmpleados($archivoTmp, (int) $idEmpresa, $idUsuario);
         }
 
         // Entidades cuya plantilla trae varias hojas de datos relacionadas entre sí
@@ -427,8 +435,6 @@ class ImportadorExcelService
                 return $this->insertarVehiculo($fila, $numeroFila, $idEmpresa, $idUsuario);
             case 'proveedores':
                 return $this->insertarProveedor($fila, $numeroFila, $idEmpresa, $idUsuario);
-            case 'empleados':
-                return $this->insertarEmpleado($fila, $numeroFila, $idEmpresa, $idUsuario);
             case 'plan_cuentas':
                 return $this->insertarPlanCuenta($fila, $numeroFila, $idEmpresa, $idUsuario);
             case 'retenciones_sri':
@@ -1458,33 +1464,59 @@ class ImportadorExcelService
         return (int)$id;
     }
 
-    private function insertarEmpleado(array $fila, int $numeroFila, int $idEmpresa, int $idUsuario): int
+    /**
+     * Empleados: se validan y guardan con CargaEmpleadosService, la misma carga del
+     * módulo Carga de Empleados y del botón «Importar» de Empleados (cédula válida,
+     * periodo laboral, aportes IESS, auditoría por empleado).
+     *
+     * Este importador solo CREA y conserva su regla de todo o nada: si una fila tiene
+     * error o la cédula ya existe, no se guarda ninguna. Para actualizar empleados
+     * existentes se usa Carga de Empleados, que muestra las diferencias.
+     */
+    private function procesarEmpleados(string $archivoTmp, int $idEmpresa, int $idUsuario): int
     {
-        $tipoId = $this->campoTexto($fila, 0, 'TIPO_IDENTIFICACION', 20, $numeroFila);
-        $identificacion = $this->campoTexto($fila, 1, 'IDENTIFICACION', 25, $numeroFila);
-        $nombres = $this->campoTexto($fila, 2, 'NOMBRES_APELLIDOS', 255, $numeroFila);
-        $email = $this->campoTexto($fila, 3, 'EMAIL', 100, $numeroFila);
-        $telefono = $this->campoTexto($fila, 4, 'TELEFONO', 50, $numeroFila);
-        $direccion = trim((string)($fila[5] ?? ''));
-        $cargo = $this->campoTexto($fila, 6, 'CARGO', 100, $numeroFila);
-        $sueldo = floatval($fila[7] ?? 0);
-        // Opcional; las plantillas antiguas (8 columnas) siguen funcionando.
-        $cargasRaw = trim((string)($fila[8] ?? ''));
-        if ($cargasRaw !== '' && (!is_numeric($cargasRaw) || (int)$cargasRaw < 0 || (float)$cargasRaw != (int)$cargasRaw)) {
-            throw new Exception("Fila {$numeroFila}: CARGAS_FAMILIARES debe ser un número entero mayor o igual a 0 (valor recibido: \"{$cargasRaw}\").");
+        $carga   = \App\Services\modulos\CargaEmpleadosService::crear();
+        $informe = $carga->validar(
+            $archivoTmp,
+            $idEmpresa,
+            $idUsuario,
+            ['fecha_ingreso' => '', 'region' => ''],
+            ['puede_crear' => true, 'puede_actualizar' => false, 'id_usuario_filtro' => null]
+        );
+        if ($informe['errores_globales']) {
+            throw new Exception(implode(' ', $informe['errores_globales']));
         }
-        $cargas = $cargasRaw === '' ? 0 : (int)$cargasRaw;
 
-        if (empty($identificacion) || empty($nombres)) throw new Exception("Fila {$numeroFila}: Identificación y Nombres son obligatorios.");
+        $problemas = [];
+        $nuevos    = [];
+        foreach ($informe['filas'] as $f) {
+            if ($f['id_empleado'] !== null) {
+                $problemas[] = "Fila {$f['fila']}: El empleado {$f['identificacion']} ya existe (para actualizarlo use Carga de Empleados).";
+            } elseif ($f['accion'] === 'error' || $f['error'] !== '') {
+                $problemas[] = "Fila {$f['fila']}: {$f['error']}";
+            } elseif ($f['accion'] === 'nuevo') {
+                $nuevos[] = $f['identificacion'];
+            }
+        }
+        if ($problemas) {
+            $total = count($problemas);
+            $lista = implode(' ', array_slice($problemas, 0, 10));
+            throw new Exception("No se importó ningún empleado. {$lista}" . ($total > 10 ? ' … y ' . ($total - 10) . ' más.' : ''));
+        }
+        if (!$nuevos) {
+            throw new Exception('El archivo no trae empleados para crear.');
+        }
 
-        $stCheck = $this->db->prepare("SELECT id FROM empleados WHERE id_empresa = ? AND identificacion = ? AND eliminado = false");
-        $stCheck->execute([$idEmpresa, $identificacion]);
-        if ($stCheck->fetchColumn()) throw new Exception("Fila {$numeroFila}: El empleado {$identificacion} ya existe.");
+        $r = $carga->aplicar($informe, $nuevos, [], [], $idEmpresa, $idUsuario);
 
-        $sql = "INSERT INTO empleados (id_empresa, tipo_id, identificacion, nombres_apellidos, email, telefono, direccion, cargo, sueldo_base, cargas_familiares, created_by, updated_by, eliminado, estado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, false, 'activo') RETURNING id";
-        $st = $this->db->prepare($sql);
-        $st->execute([$idEmpresa, $tipoId, $identificacion, $nombres, $email, $telefono, $direccion, $cargo, $sueldo, $cargas, $idUsuario, $idUsuario]);
-        return (int) $st->fetchColumn();
+        $this->resumenExtra = [];
+        if (!empty($r['sin_fecha'])) {
+            $this->resumenExtra[] = "{$r['sin_fecha']} empleado(s) quedaron sin fecha de ingreso: póngala en la pestaña Periodos de su ficha para que entren en roles y décimos.";
+        }
+        foreach ($r['errores'] ?? [] as $e) {
+            $this->resumenExtra[] = 'No se creó ' . ($e['identificacion'] ?? '') . ': ' . ($e['error'] ?? '') . '.';
+        }
+        return (int) $r['creados'];
     }
 
     // ─────────────────────────────────────────────────────────────────

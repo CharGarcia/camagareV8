@@ -77,6 +77,17 @@ class CargaEmpleadosService
         22 => 'cargas_familiares', 23 => 'participa_utilidades', 24 => 'porcentaje_discapacidad',
     ];
 
+    /**
+     * Plantilla del Importador general (Configuración → Importador desde Excel,
+     * entidad Empleados): columna de ese archivo → columna de la plantilla de
+     * Empleados. Se convierte y sigue el mismo camino que la plantilla.
+     */
+    private const IMPORTADOR_A_PLANTILLA = [
+        0 => 0, 1 => 1, 2 => 2, 3 => 3, 4 => 4, 5 => 5, 6 => 8, 7 => 10, 8 => 22,
+        9 => 13,  // REGION
+        10 => 21, // FECHA_INGRESO
+    ];
+
     /** Fila de ejemplo que trae la plantilla: si quedó, no se crea. */
     private const EJEMPLO_PLANTILLA = '1717136574';
     private const EJEMPLO_NOMBRE    = 'JUAN PEREZ';
@@ -86,6 +97,21 @@ class CargaEmpleadosService
     private EmpleadoService $empleados;
     private EmpleadoImportService $importador;
     private LogSistemaService $log;
+
+    /** Instancia con sus dependencias reales (controladores e Importador general). */
+    public static function crear(): self
+    {
+        $log       = new LogSistemaService();
+        $empleados = new EmpleadoService(new \App\repositories\modulos\EmpleadoRepository(), new \App\Rules\modulos\EmpleadoRules(), $log);
+
+        return new self(
+            new CargaEmpleadosRepository(),
+            new CargaEmpleadosRules(),
+            $empleados,
+            new EmpleadoImportService($empleados, \App\core\Database::getConnection()),
+            $log
+        );
+    }
 
     public function __construct(
         CargaEmpleadosRepository $repo,
@@ -134,6 +160,9 @@ class CargaEmpleadosService
         }
         [$formato, $filaEncabezado, $columnas] = $deteccion;
         $informe['formato'] = $formato;
+        if (!empty($columnas['__importador'])) {
+            $hoja = self::importadorAPlantilla($hoja, $filaEncabezado);
+        }
 
         $existentes   = $this->repo->getEmpleadosPorIdentificacion($idEmpresa, $contexto['id_usuario_filtro'] ?? null);
         $conRelacion  = $this->repo->tieneRelacionTrabajo();
@@ -213,9 +242,8 @@ class CargaEmpleadosService
             return;
         }
         $f['accion'] = 'nuevo';
-        if (empty($f['nuevo']['periodos'])) {
-            $f['avisos'][] = 'Sin fecha de ingreso: se crea sin periodo laboral (complétela en la ficha).';
-        }
+        $f['fecha_ingreso'] = (string) ($f['nuevo']['periodos'][0]['fecha_ingreso'] ?? '');
+        $f['region'] = (string) ($f['nuevo']['region'] ?? 'costa');
     }
 
     /** Fila con empleado en el sistema: se comparan solo los campos que trae el archivo. */
@@ -244,6 +272,13 @@ class CargaEmpleadosService
             $f['avisos'][] = "En el sistema está INACTIVO{$salida}. Si volvió a trabajar, regístrele un periodo nuevo en la ficha.";
         }
 
+        if (empty($actual['ultimo_ingreso']) && ($actual['estado'] ?? '') === 'activo' && !empty($contexto['puede_actualizar'])) {
+            $f['sin_periodo'] = true;
+            // Si el archivo trae la fecha (plantilla) o se eligió una para todos, se propone.
+            $f['fecha_ingreso'] = (string) ($f['nuevo']['periodos'][0]['fecha_ingreso'] ?? '');
+            $f['avisos'][] = 'No tiene fecha de ingreso en el sistema: escríbala para registrar su periodo laboral.';
+        }
+
         if (!$f['cambios']) {
             $f['accion'] = 'igual';
             return;
@@ -264,29 +299,54 @@ class CargaEmpleadosService
      * (la de EmpleadoService): un error en uno no revierte a los demás y se informa.
      *
      * @param string[] $seleccion identificaciones marcadas por el usuario
+     * @param array<string,string> $fechas fecha de ingreso (Y-m-d o '') por identificación, escrita en la revisión
+     * @param array<string,string> $regiones región de cada empleado NUEVO por identificación, elegida en la revisión
      */
-    public function aplicar(array $informe, array $seleccion, int $idEmpresa, int $idUsuario): array
+    public function aplicar(array $informe, array $seleccion, array $fechas, array $regiones, int $idEmpresa, int $idUsuario): array
     {
         $marcadas = array_flip(array_map('strval', $seleccion));
-        $res = ['creados' => 0, 'actualizados' => 0, 'omitidos' => 0, 'errores' => [], 'roles_regenerados' => []];
+        $res = ['creados' => 0, 'actualizados' => 0, 'omitidos' => 0, 'sin_fecha' => 0, 'errores' => [], 'roles_regenerados' => []];
         $conRelacion = $this->repo->tieneRelacionTrabajo();
         // Una sola lectura: cada fila toca un empleado distinto (la cédula no se repite).
         $existentes  = $this->repo->getEmpleadosPorIdentificacion($idEmpresa);
 
         foreach ($informe['filas'] as $f) {
-            if (!in_array($f['accion'], ['nuevo', 'actualizar'], true)) {
+            $ced = $f['identificacion'];
+            // «Sin cambios» solo se procesa si le falta el periodo y se le escribió la fecha.
+            $soloFecha = $f['accion'] === 'igual' && $f['sin_periodo'];
+            if (!in_array($f['accion'], ['nuevo', 'actualizar'], true) && !$soloFecha) {
                 continue;
             }
-            if (!isset($marcadas[$f['identificacion']])) {
+            if (!isset($marcadas[$ced])) {
                 $res['omitidos']++;
                 continue;
             }
 
             try {
+                // La fecha de la pantalla manda sobre la del archivo o la elegida para todos.
+                $fecha = array_key_exists($ced, $fechas)
+                    ? $this->rules->fecha((string) $fechas[$ced])
+                    : $f['fecha_ingreso'];
+                $periodos = $fecha !== ''
+                    ? [['fecha_ingreso' => $fecha, 'fecha_salida' => null, 'motivo_salida' => null]]
+                    : [];
+
                 if ($f['accion'] === 'nuevo') {
-                    $this->empleados->crear($f['nuevo']);
+                    $nuevo = $f['nuevo'];
+                    $nuevo['periodos'] = $periodos;
+                    if (array_key_exists($ced, $regiones)) {
+                        $nuevo['region'] = $this->rules->regionEstricta((string) $regiones[$ced]);
+                    }
+                    $this->empleados->crear($nuevo);
                     $res['creados']++;
+                    if (!$periodos) {
+                        $res['sin_fecha']++;
+                    }
                 } else {
+                    if ($soloFecha && !$periodos) {
+                        $res['omitidos']++;
+                        continue;
+                    }
                     $actual = $existentes[$f['identificacion']] ?? null;
                     if (!$actual) {
                         throw new \RuntimeException('El empleado ya no existe.');
@@ -297,6 +357,9 @@ class CargaEmpleadosService
                     }
                     if (array_key_exists('porcentaje_discapacidad', $f['cambios'])) {
                         $data['discapacidad'] = ((int) $data['porcentaje_discapacidad']) > 0 ? 'si' : 'no';
+                    }
+                    if ($f['sin_periodo'] && $periodos) {
+                        $data['periodos'] = $periodos;
                     }
                     $data['id_usuario'] = $idUsuario;
                     // El usuario ya confirmó la diferencia: si hay roles abiertos, se regeneran.
@@ -362,6 +425,10 @@ class CargaEmpleadosService
             }
             if (isset($cols['identificacion'], $cols['nombresapellidos'], $cols['tipoid'])) {
                 return [self::FORMATO_PLANTILLA, $i, $cols];
+            }
+            // Plantilla del Importador general: se pasa a la de Empleados en validar().
+            if (isset($cols['identificacion'], $cols['nombresapellidos'], $cols['tipoidentificacion'])) {
+                return [self::FORMATO_PLANTILLA, $i, $cols + ['__importador' => true]];
             }
         }
         return null;
@@ -490,6 +557,27 @@ class CargaEmpleadosService
         return $out;
     }
 
+    /**
+     * Filas de la plantilla del Importador general → columnas de la plantilla de
+     * Empleados. Conserva los índices (los números de fila del informe no cambian)
+     * y vacía la fila de instrucciones que trae esa plantilla.
+     */
+    private static function importadorAPlantilla(array $hoja, int $enc): array
+    {
+        for ($i = $enc + 1, $n = count($hoja); $i < $n; $i++) {
+            $r = array_values((array) $hoja[$i]);
+            $nueva = array_fill(0, 25, null);
+            foreach (self::IMPORTADOR_A_PLANTILLA as $desde => $hasta) {
+                $nueva[$hasta] = $r[$desde] ?? null;
+            }
+            if (str_starts_with(trim((string) ($r[0] ?? '')), 'Llenar datos desde esta fila')) {
+                $nueva = array_fill(0, 25, null);
+            }
+            $hoja[$i] = $nueva;
+        }
+        return $hoja;
+    }
+
     private function filaBase(int $fila, string $ced, string $nombre, string $formato): array
     {
         return [
@@ -504,6 +592,12 @@ class CargaEmpleadosService
             'avisos'         => [],
             'error'          => '',
             'nuevo'          => [],
+            // Fecha de ingreso propuesta (editable por fila en la revisión).
+            'fecha_ingreso'  => '',
+            // Región (décimo cuarto) propuesta para un empleado nuevo, editable por fila.
+            'region'         => '',
+            // Existe en el sistema pero no tiene ningún periodo laboral.
+            'sin_periodo'    => false,
         ];
     }
 

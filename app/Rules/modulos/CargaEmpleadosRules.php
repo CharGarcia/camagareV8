@@ -53,6 +53,16 @@ class CargaEmpleadosRules
         return $v;
     }
 
+    /** Región elegida para un empleado en la revisión: debe ser una de las válidas. */
+    public function regionEstricta(string $v): string
+    {
+        $v = strtolower(trim($v));
+        if (!in_array($v, self::REGIONES, true)) {
+            throw new RuntimeException('La región no es válida.');
+        }
+        return $v;
+    }
+
     public function region(string $v): string
     {
         $v = strtolower(trim($v));

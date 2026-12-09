@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace App\Services\modulos;
 
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PDO;
 use Exception;
 
 /**
- * Importa empleados desde un Excel reutilizando EmpleadoService::crear
- * (validaciones, defaults, sincronización y auditoría). Fila por fila, con
- * reporte de errores por número de fila.
+ * Plantilla de Excel de empleados y lectura de sus filas. La carga en sí (revisar,
+ * comparar y guardar) es CargaEmpleadosService, la misma desde el módulo Carga de
+ * Empleados y desde «Importar» en Empleados; cada fila se guarda con EmpleadoService.
  *
  * Columnas (orden): TIPO_ID, IDENTIFICACION, NOMBRES_APELLIDOS, EMAIL, TELEFONO,
  * DIRECCION, FECHA_NACIMIENTO, SEXO, CARGO, DEPARTAMENTO, SUELDO_BASE,
@@ -86,32 +85,6 @@ class EmpleadoImportService
 
 
         return $ss;
-    }
-
-    public function procesar(string $archivoTmp, int $idEmpresa, int $idUsuario): array
-    {
-        $spreadsheet = IOFactory::load($archivoTmp);
-        $filas = $spreadsheet->getActiveSheet()->toArray();
-        if (count($filas) <= 1) {
-            throw new Exception('El archivo está vacío o solo contiene los encabezados.');
-        }
-
-        $creadas = 0;
-        $errores = [];
-        for ($i = 1; $i < count($filas); $i++) {
-            $fila = $filas[$i];
-            if (empty(array_filter($fila, fn($v) => trim((string) $v) !== ''))) {
-                continue;
-            }
-            $nf = $i + 1;
-            try {
-                $this->svc->crear($this->mapearFila($fila, $idEmpresa, $idUsuario));
-                $creadas++;
-            } catch (\Throwable $e) {
-                $errores[] = ['fila' => $nf, 'error' => $e->getMessage()];
-            }
-        }
-        return ['creadas' => $creadas, 'errores' => $errores, 'total' => $creadas + count($errores)];
     }
 
     /** Fila de la plantilla → datos para EmpleadoService::crear (también lo usa Carga de Empleados). */

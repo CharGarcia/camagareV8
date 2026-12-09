@@ -10,7 +10,6 @@ use App\Rules\modulos\EmpleadoRules;
 use App\Services\LogSistemaService;
 use App\Services\modulos\EmpleadoService;
 use App\Services\modulos\BiometriaService;
-use App\Services\modulos\EmpleadoImportService;
 use App\Services\modulos\ImpuestoRentaEmpleadoService;
 use App\Services\SriIdentificationService;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -19,9 +18,15 @@ use App\Services\modulos\EmpleadoPdfService;
 use App\models\BancoEcuador;
 use App\models\Empresa;
 use App\models\Usuario;
+use App\Traits\CargaEmpleadosTrait;
 
 class EmpleadosController extends BaseModuloController
 {
+    // «Importar»: la misma carga del módulo Carga de Empleados (IESS o plantilla),
+    // con los permisos de este módulo. Acciones: descargarPlantilla, validarAjax,
+    // aplicarAjax, cancelarAjax.
+    use CargaEmpleadosTrait;
+
     private EmpleadoService $service;
     private BiometriaService $biometriaService;
     private const RUTA_MODULO = 'modulos/empleados';
@@ -301,7 +306,7 @@ class EmpleadosController extends BaseModuloController
             'idEmpresa'  => $idEmpresa,
             // Selects del modal de filtros: solo valores que la empresa usa en sus empleados.
             'opcionesFiltro' => $this->service->getOpcionesFiltroListado($idEmpresa),
-        ]);
+        ] + $this->datosPanelCargaEmpleados());
     }
 
     public function searchAjax(): void
@@ -978,42 +983,6 @@ class EmpleadosController extends BaseModuloController
             $empresa['logo_ruta'] = $establecimientos[0]['logo_ruta'];
         }
         return $empresa;
-    }
-
-    /** Descarga la plantilla Excel para importar empleados. */
-    public function plantillaExcel(): void
-    {
-        $this->requireCrear();
-        $ss = EmpleadoImportService::plantilla();
-
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="plantilla_empleados.xlsx"');
-        header('Cache-Control: max-age=0');
-        (new Xlsx($ss))->save('php://output');
-        exit;
-    }
-
-    /** Procesa la carga masiva de empleados desde Excel. */
-    public function importarExcel(): void
-    {
-        $this->requireCrear();
-        header('Content-Type: application/json');
-        try {
-            if (empty($_FILES['archivo']['tmp_name']) || !is_uploaded_file($_FILES['archivo']['tmp_name'])) {
-                throw new \Exception('No se recibió ningún archivo.');
-            }
-            $ext = strtolower(pathinfo($_FILES['archivo']['name'] ?? '', PATHINFO_EXTENSION));
-            if (!in_array($ext, ['xlsx', 'xls'], true)) {
-                throw new \Exception('El archivo debe ser Excel (.xlsx o .xls).');
-            }
-            $import = new EmpleadoImportService($this->service, \App\core\Database::getConnection());
-            $res = $import->procesar($_FILES['archivo']['tmp_name'], (int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario']);
-            echo json_encode(['ok' => true] + $res);
-        } catch (\Throwable $e) {
-            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
-            echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
-        }
-        exit;
     }
 
     private function recogerDatosFormulario(): array

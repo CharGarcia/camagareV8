@@ -37,6 +37,8 @@
     const TEXTO_DROPZONE = 'Arrastre el archivo aquí o haga clic para seleccionarlo';
     const BTN_APLICAR = '<i class="bi bi-check2-circle me-1"></i> Aplicar marcados (<span id="ceContador">0</span>)';
 
+    const REGIONES = { costa: 'Costa', sierra: 'Sierra', oriente: 'Oriente', insular: 'Insular' };
+
     const ACCIONES = {
         nuevo:      { t: 'NUEVO',        c: 'success' },
         actualizar: { t: 'DIFERENCIAS',  c: 'primary' },
@@ -118,6 +120,9 @@
         ocultarPaneles();
         descartarToken();
     }
+
+    // La ventana «Importar» de Empleados reinicia el panel cada vez que se abre.
+    window.CE_reiniciar = limpiar;
 
     function limpiarSeleccion() {
         archivoSeleccionado = null;
@@ -226,22 +231,8 @@
 
         const filas = informe.filas || [];
         $('ceTablaWrap').classList.toggle('d-none', !filas.length);
-        cuerpo.innerHTML = filas.map((f) => {
-            const a = ACCIONES[f.accion] || ACCIONES.error;
-            const marcable = f.accion === 'nuevo' || f.accion === 'actualizar';
-            const check = marcable
-                ? `<input type="checkbox" class="form-check-input ce-sel" value="${esc(f.identificacion)}" data-accion="${f.accion}" ${f.accion === 'nuevo' ? 'checked' : ''}>`
-                : '';
-            return `
-                <tr data-accion="${f.accion}">
-                    <td class="text-center">${check}</td>
-                    <td class="small">${esc(f.fila)}</td>
-                    <td class="small fw-semibold">${esc(f.identificacion)}</td>
-                    <td class="small text-truncate" style="max-width:260px;" title="${esc(f.nombre)}">${esc(f.nombre)}</td>
-                    <td><span class="badge bg-${a.c} bg-opacity-10 text-${a.c} border border-${a.c} border-opacity-25" style="font-size:.62rem;">${a.t}</span></td>
-                    <td>${detalleFila(f)}</td>
-                </tr>`;
-        }).join('');
+        cuerpo.innerHTML = filas.map(filaHtml).join('');
+        cuerpo.querySelectorAll('.ce-fecha').forEach(marcarSinFecha);
         $('ceRecortado').classList.toggle('d-none', !informe.recortado);
 
         const noEn = informe.no_en_archivo || [];
@@ -254,6 +245,58 @@
         filtro.value = '';
         actualizarContador();
     }
+
+    /**
+     * Cada empleado nuevo lleva su fecha de ingreso y su región; a uno que ya existe
+     * sin periodo laboral se le puede escribir la fecha (y se marca solo al hacerlo).
+     */
+    function filaHtml(f) {
+        const a = ACCIONES[f.accion] || ACCIONES.error;
+        const esNuevo = f.accion === 'nuevo';
+        const pideFecha = esNuevo || !!f.sin_periodo;
+        // «Sin cambios» con fecha pendiente se marca recién cuando se escribe la fecha.
+        const tipo = esNuevo ? 'nuevo' : (f.accion === 'actualizar' ? 'actualizar' : (f.sin_periodo ? 'fecha' : ''));
+        const marcadoInicial = esNuevo || (tipo === 'fecha' && !!f.fecha_ingreso);
+        const check = tipo
+            ? `<input type="checkbox" class="form-check-input ce-sel" value="${esc(f.identificacion)}" data-accion="${tipo}" ${marcadoInicial ? 'checked' : ''}>`
+            : '';
+        const fecha = pideFecha
+            ? `<input type="date" class="form-control shadow-none ce-fecha" data-ced="${esc(f.identificacion)}" value="${esc(f.fecha_ingreso || '')}">`
+            : '<span class="small text-muted">—</span>';
+        const region = esNuevo
+            ? `<select class="form-select shadow-none ce-region" data-ced="${esc(f.identificacion)}">`
+              + Object.keys(REGIONES).map((k) => `<option value="${k}" ${k === f.region ? 'selected' : ''}>${REGIONES[k]}</option>`).join('')
+              + '</select>'
+            : '<span class="small text-muted">—</span>';
+        return `
+            <tr data-accion="${f.accion}">
+                <td class="text-center">${check}</td>
+                <td class="small">${esc(f.fila)}</td>
+                <td class="small fw-semibold">${esc(f.identificacion)}</td>
+                <td class="small text-truncate" style="max-width:260px;" title="${esc(f.nombre)}">${esc(f.nombre)}</td>
+                <td><span class="badge bg-${a.c} bg-opacity-10 text-${a.c} border border-${a.c} border-opacity-25" style="font-size:.62rem;">${a.t}</span></td>
+                <td>${fecha}</td>
+                <td>${region}</td>
+                <td>${detalleFila(f)}</td>
+            </tr>`;
+    }
+
+    /** Fecha vacía en amarillo: ese empleado quedaría sin periodo laboral. */
+    function marcarSinFecha(input) {
+        input.classList.toggle('ce-sin-fecha', !input.value);
+        input.closest('tr').dataset.sinFecha = input.value ? '0' : '1';
+    }
+
+    cuerpo.addEventListener('input', (e) => {
+        if (!e.target.classList.contains('ce-fecha')) return;
+        marcarSinFecha(e.target);
+        // A un existente sin periodo, escribirle la fecha lo marca (y borrarla lo desmarca).
+        const chk = e.target.closest('tr').querySelector('.ce-sel[data-accion="fecha"]');
+        if (chk) {
+            chk.checked = !!e.target.value;
+            actualizarContador();
+        }
+    });
 
     // ── Marcar / filtrar ────────────────────────────────────────────────────
     function seleccionadas() {
@@ -277,6 +320,9 @@
             cuerpo.querySelectorAll('.ce-sel').forEach((c) => {
                 if (que === 'ninguno') c.checked = false;
                 else if (c.dataset.accion === que) c.checked = true;
+                else if (que === 'actualizar' && c.dataset.accion === 'fecha') {
+                    c.checked = !!c.closest('tr').querySelector('.ce-fecha').value;
+                }
             });
             actualizarContador();
         });
@@ -285,7 +331,9 @@
     filtro.addEventListener('change', () => {
         const v = filtro.value;
         cuerpo.querySelectorAll('tr').forEach((tr) => {
-            tr.classList.toggle('d-none', v !== '' && tr.dataset.accion !== v);
+            const visible = v === ''
+                || (v === 'sin_fecha' ? tr.dataset.sinFecha === '1' : tr.dataset.accion === v);
+            tr.classList.toggle('d-none', !visible);
         });
     });
 
@@ -300,9 +348,13 @@
         enCurso = true;
 
         try {
-            const nuevos = cuerpo.querySelectorAll('.ce-sel[data-accion="nuevo"]:checked').length;
-            const actualizar = seleccion.length - nuevos;
+            const marcados = Array.from(cuerpo.querySelectorAll('.ce-sel:checked'));
+            const nuevos = marcados.filter((c) => c.dataset.accion === 'nuevo').length;
+            const actualizar = marcados.length - nuevos;
+            const sinFecha = marcados.filter((c) => c.dataset.accion === 'nuevo'
+                && !c.closest('tr').querySelector('.ce-fecha').value).length;
             const texto = `Se crearán ${nuevos} empleado(s) y se actualizarán ${actualizar} en la empresa activa.`
+                + (sinFecha > 0 ? ` ${sinFecha} nuevo(s) quedarán SIN fecha de ingreso: no entrarán al rol hasta que se la ponga en la ficha.` : '')
                 + (actualizar > 0 ? ' Si alguno tiene roles abiertos sin pagar, se regenerarán con los datos nuevos.' : '');
 
             const confirmar = typeof Swal !== 'undefined'
@@ -324,6 +376,8 @@
             const fd = new FormData();
             fd.append('token', tokenCarga);
             seleccion.forEach((s) => fd.append('seleccion[]', s));
+            cuerpo.querySelectorAll('.ce-fecha').forEach((i) => fd.append(`fechas[${i.dataset.ced}]`, i.value || ''));
+            cuerpo.querySelectorAll('.ce-region').forEach((i) => fd.append(`regiones[${i.dataset.ced}]`, i.value));
             // El servidor invalida el token al recibirlo: no se reutiliza.
             tokenCarga = null;
 
@@ -335,6 +389,8 @@
                 return;
             }
             pintarAplicado(json.resultado || {});
+            // Empleados refresca su listado al recibirlo.
+            document.dispatchEvent(new CustomEvent('empleadosCargados', { detail: json.resultado || {} }));
         } catch (e) {
             aviso('Se perdió la conexión al aplicar la carga. Revise el listado de Empleados antes de volver a subir el archivo: puede que ya se haya aplicado.', 'error');
         } finally {
@@ -364,6 +420,12 @@
             html += '<div class="alert alert-danger py-2 px-3 ce-msg mb-2">'
                 + '<div class="fw-semibold mb-1">Empleados que no se pudieron guardar:</div>'
                 + errores.map((d) => `<div>Fila ${esc(d.fila)} — ${esc(d.identificacion)} ${esc(d.nombre)}: ${esc(d.error)}</div>`).join('')
+                + '</div>';
+        }
+        if (res.sin_fecha > 0) {
+            html += '<div class="alert alert-warning py-2 px-3 ce-msg mb-2">'
+                + `<i class="bi bi-exclamation-triangle me-1"></i>${res.sin_fecha} empleado(s) se crearon sin fecha de ingreso. `
+                + 'Póngasela en la pestaña Periodos de su ficha (o vuelva a subir el archivo y escríbala aquí).'
                 + '</div>';
         }
         const roles = res.roles_regenerados || [];

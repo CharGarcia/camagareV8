@@ -4,8 +4,8 @@ resumen: Cargar clientes, vendedores, productos, proveedores, unidades de medida
 categoria: Primeros pasos
 tipo: guia
 visibilidad: todos
-etiquetas: importar, excel, xlsx, carga masiva, plantilla, subir datos, migrar, cargar clientes, cargar vendedores, asignar vendedor a clientes, cargar productos, unidades de medida, tipos de medida, importador, varios precios, lista de precios, precios por producto, mayorista
-version: 1.3
+etiquetas: importar, excel, xlsx, carga masiva, plantilla, subir datos, migrar, cargar clientes, cargar vendedores, asignar vendedor a clientes, cargar productos, unidades de medida, tipos de medida, importador, varios precios, lista de precios, precios por producto, mayorista, cargar empleados, importar empleados, fecha de ingreso, region del empleado
+version: 1.4
 orden: 20
 estado: activo
 ---
@@ -124,6 +124,40 @@ llamada **Precios**.
 > homologaciones) existe el módulo *Carga de Productos por Excel*, que trae una
 > plantilla pre-poblada con todo lo que la empresa ya tiene.
 
+## Empleados
+
+La entidad *Empleados* guarda con **la misma carga** del módulo **Carga de
+Empleados** y del botón **Importar** de Empleados: valida la cédula, crea el
+periodo laboral con la fecha de ingreso, pone los porcentajes de aporte al IESS
+vigentes y deja el alta en el historial de cada empleado.
+
+### Columnas de la plantilla Empleados
+
+| Columna | Qué poner |
+|---|---|
+| TIPO_IDENTIFICACION | *cedula* o *pasaporte* |
+| IDENTIFICACION | Cédula de 10 dígitos (se valida el dígito verificador) |
+| NOMBRES_APELLIDOS | Obligatorio |
+| EMAIL, TELEFONO, DIRECCION | Opcionales |
+| CARGO | Cargo del empleado |
+| SUELDO_BASE | Sueldo mensual |
+| CARGAS_FAMILIARES | Número entero; vacío = 0 |
+| REGION | *costa*, *sierra*, *oriente* o *insular*; vacío = costa |
+| FECHA_INGRESO | AAAA-MM-DD. Vacía: el empleado se crea **sin periodo laboral** y no entra en roles ni décimos hasta que se la ponga |
+
+Las plantillas antiguas de 9 columnas (sin REGION ni FECHA_INGRESO) siguen
+sirviendo.
+
+### A diferencia de Carga de Empleados
+
+- Aquí solo se **crean** empleados. Si una cédula ya existe, no se importa
+  nada: para actualizar empleados existentes (o cargar el archivo del IESS) use
+  **Carga de Empleados**, que muestra las diferencias y deja elegir.
+- Es todo o nada: si una fila tiene un error, no se crea ningún empleado y el
+  mensaje indica las filas con problema.
+- El mismo archivo también se puede subir en Carga de Empleados, si prefiere
+  revisar fila por fila y escribir ahí la fecha y la región.
+
 ## Unidades y tipos de medida
 
 Esta entidad carga las dos tablas del catálogo de medidas **en un solo archivo**,
@@ -199,6 +233,9 @@ nombres, abreviaturas o factores del catálogo actual.
 
 ## Historial de cambios
 
+- **1.4** — *Empleados* se guarda con la misma carga de Carga de Empleados
+  (cédula validada, periodo laboral, aportes IESS). Nuevas columnas opcionales
+  REGION y FECHA_INGRESO.
 - **1.3** — La plantilla de *Empleados* incorpora la columna opcional
   CARGAS_FAMILIARES (número entero).
 - **1.2** — La plantilla de *Productos* incorpora la hoja de datos *Precios*

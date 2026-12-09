@@ -5,7 +5,7 @@ categoria: Nómina
 ruta_modulo: modulos/carga-empleados
 tipo: modulo
 visibilidad: todos
-etiquetas: carga de empleados, importar empleados, subir empleados, carga masiva, empleados desde el iess, archivo del iess, rol de empleados iess, consulta rol empleados, ConsultaRolEmpleados, iessXls, planilla iess, afiliados, afiliados activos, codigo sectorial, actividad sectorial, relacion de trabajo, jornada parcial, codigo del trabajo, plantilla de empleados, excel de empleados, migrar empleados, actualizar sueldos, comparar con el iess, aviso de entrada
+etiquetas: fecha de ingreso, fecha de ingreso por empleado, region por empleado, empleados sin periodo, importar en empleados, carga de empleados, importar empleados, subir empleados, carga masiva, empleados desde el iess, archivo del iess, rol de empleados iess, consulta rol empleados, ConsultaRolEmpleados, iessXls, planilla iess, afiliados, afiliados activos, codigo sectorial, actividad sectorial, relacion de trabajo, jornada parcial, codigo del trabajo, plantilla de empleados, excel de empleados, migrar empleados, actualizar sueldos, comparar con el iess, aviso de entrada
 version: 1.0
 orden: 11
 estado: activo
@@ -17,6 +17,13 @@ y la **plantilla de Excel** de empleados. Las cédulas que no existen en el sist
 se **crean**. En las que ya existen, el sistema le muestra qué datos son
 distintos y usted elige qué empleados actualizar. Nada se guarda hasta que usted
 lo confirma, y desde aquí no se elimina ningún empleado.
+
+Es **la misma carga** que abre el botón **Importar** del módulo **Empleados**:
+desde cualquiera de los dos lados se ve la misma pantalla y se guarda igual.
+Use la que tenga a mano (cada una respeta los permisos de su módulo). La entidad
+*Empleados* del **Importador desde Excel** (Configuración) también guarda con
+esta carga, aunque allí solo crea y sin pantalla de revisión; su plantilla se
+puede subir aquí.
 
 ## Qué es y para qué sirve
 
@@ -48,8 +55,8 @@ cada empleado, en el módulo **Empleados**.
      lo abra para modificarlo: súbalo tal cual.
    - **Con la plantilla**: pulse **Descargar plantilla**, llene una fila por
      empleado (la hoja *Referencia* explica cada columna) y guárdela.
-2. Si sube el archivo del IESS y hay empleados nuevos, elija la **fecha de
-   ingreso** y la **región**: se aplican a todos los nuevos de esa carga.
+2. Opcional: elija una **fecha por defecto** y una **región por defecto**. Solo
+   sirven para proponerlas en cada empleado nuevo; luego las cambia fila por fila.
 3. Arrastre el archivo al recuadro (o haga clic para buscarlo) y pulse **Revisar
    archivo**.
 4. Revise el resultado. Cada fila sale como:
@@ -59,9 +66,12 @@ cada empleado, en el módulo **Empleados**.
      quiere actualizarla.
    - **Sin cambios**: ya existe y todo coincide.
    - **Error**: no se puede procesar; se explica el motivo.
-5. Use **Marcar nuevos**, **Marcar actualizaciones** o **Desmarcar todo**, y el
+5. En cada empleado nuevo escriba su **fecha de ingreso** y elija su **región**
+   (columnas *Fecha ingreso* y *Región*). Las fechas vacías se ven en amarillo; con
+   el selector de la derecha, **Sin fecha de ingreso**, ve solo esas filas.
+6. Use **Marcar nuevos**, **Marcar actualizaciones** o **Desmarcar todo**, y el
    selector de la derecha para ver solo un tipo de fila.
-6. Pulse **Aplicar marcados** y confirme.
+7. Pulse **Aplicar marcados** y confirme.
 
 ## Qué se toma del archivo del IESS
 
@@ -83,18 +93,30 @@ acumulados, fondos de reserva *no se paga* (lo normal el primer año) y los
 porcentajes de aporte vigentes. Revise esas opciones en la ficha si alguno es
 distinto. El **sexo** queda vacío porque el IESS no lo entrega.
 
-## Fecha de ingreso
+## Fecha de ingreso y región de cada empleado
 
-El archivo del IESS **no trae la fecha de ingreso**. Para los empleados nuevos:
+La **fecha de ingreso** es el día en que la persona empezó a trabajar en la
+empresa (normalmente la del aviso de entrada al IESS). Con ella se crea su
+**periodo laboral**, del que dependen el rol de pago, los décimos, los fondos de
+reserva, las vacaciones y las utilidades. La **región** (Costa, Sierra, Oriente,
+Insular) define las fechas del décimo cuarto.
 
-- Si elige una **fecha de ingreso** antes de revisar, se crea el periodo laboral
-  con esa fecha para todos los nuevos.
-- Si la deja vacía, se crean **sin periodo laboral**: la fila lo avisa y usted
-  pone la fecha en la pestaña *Periodos* de cada ficha. Sin periodo el empleado no
-  entra en roles, décimos ni vacaciones.
+El archivo del IESS **no trae ninguna de las dos**. Por eso, en la revisión, cada
+empleado nuevo tiene su propia fecha y su propia región:
 
-En la plantilla manda la columna **FECHA_INGRESO** de cada fila. Para empleados
-que ya existen, la carga **no cambia** sus periodos.
+- Se proponen la **fecha por defecto** y la **región por defecto** que elija antes
+  de revisar (la región propuesta es la que más usan sus empleados). En la
+  plantilla se proponen las columnas **FECHA_INGRESO** y **REGION** de cada fila.
+- Cámbielas en cada fila antes de aplicar.
+- Un empleado nuevo **sin fecha** se crea sin periodo laboral y no entra en
+  roles, décimos ni vacaciones hasta que se la ponga. Al confirmar se le avisa
+  cuántos quedarían así.
+- Si un empleado **ya existe pero no tiene periodo laboral** (por ejemplo, se
+  creó sin fecha en una carga anterior), al volver a subir el archivo su fila
+  muestra la fecha para escribirla: al escribirla se marca y, al aplicar, se le
+  registra el periodo.
+- A los empleados que ya tienen periodo, la carga **no les cambia** ni la fecha
+  ni los periodos.
 
 ## Reglas de negocio
 
@@ -131,8 +153,9 @@ que ya existen, la carga **no cambia** sus periodos.
 
 ## Integraciones con otros módulos
 
-- **Empleados**: los empleados creados o actualizados aparecen allí al momento. La
-  *Relación de trabajo IESS* se ve y se edita en la pestaña *Puesto* de la ficha.
+- **Empleados**: los empleados creados o actualizados aparecen allí al momento. El
+  botón **Importar** de Empleados abre esta misma carga. La *Relación de trabajo
+  IESS* se ve y se edita en la pestaña *Puesto* de la ficha.
 - **Roles de Pago**: usan el sueldo, la región y el periodo laboral de la ficha.
 
 ## Errores frecuentes
@@ -145,7 +168,10 @@ que ya existen, la carga **no cambia** sus periodos.
   otro usuario"**: no tiene acceso total y ese empleado lo creó otra persona.
   Pida que lo actualice alguien con acceso total.
 - **Los nuevos no aparecen en el rol de pago**: les falta la fecha de ingreso.
-  Póngala en la pestaña *Periodos* de la ficha.
+  Póngala en la pestaña *Periodos* de la ficha, o vuelva a subir el archivo y
+  escríbala en su fila.
+- **"La fecha de ingreso no es válida"** o **"La región no es válida"** al
+  aplicar: corrija ese empleado en la revisión; los demás se guardaron.
 - **"La carga ya se aplicó, expiró o no existe"**: pasaron más de dos horas desde
   que revisó el archivo o ya pulsó Aplicar. Vuelva a subirlo: los que ya se crearon
   saldrán como *Sin cambios*.
@@ -153,4 +179,6 @@ que ya existen, la carga **no cambia** sus periodos.
 ## Historial de cambios
 
 - **1.0** — Versión inicial: carga desde el rol de empleados del IESS y desde la
-  plantilla, con comparación de diferencias y selección por empleado.
+  plantilla, con comparación de diferencias, selección, fecha de ingreso y región
+  por empleado. Es la misma carga que el botón Importar del módulo Empleados y la
+  entidad Empleados del Importador desde Excel (cuya plantilla también acepta).

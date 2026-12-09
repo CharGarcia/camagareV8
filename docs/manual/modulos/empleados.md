@@ -109,10 +109,9 @@ familiares** del empleado (0 si no tiene). Es
 un dato general de la ficha y sale en el PDF y el Excel del empleado.
 
 También se puede cargar por Excel: la plantilla del botón *Importar* del módulo
-trae la columna **CARGAS_FAMILIARES** al final, y la entidad *Empleados* del
-Importador desde Excel (Configuración) tiene la misma columna. En ambos casos es
-opcional: las plantillas antiguas sin esa columna siguen funcionando y dejan el
-valor en 0.
+trae la columna **CARGAS_FAMILIARES**, y la entidad *Empleados* del Importador
+desde Excel (Configuración) tiene la misma columna. En ambos casos es opcional:
+vacía deja el valor en 0.
 
 > No confundir con las cargas que se declaran **por año** en la pestaña de
 > gastos personales (formulario SRI-GP): esas son las que determinan la rebaja
@@ -146,6 +145,11 @@ Ambos campos salen en el PDF de la ficha y se pueden cargar con la plantilla del
 botón *Importar* del módulo (columnas **PARTICIPA_UTILIDADES** y
 **PORCENTAJE_DISCAPACIDAD** al final, opcionales). El Importador desde Excel de
 Configuración crea los empleados con *Participa = Sí* y sin discapacidad.
+
+Las tres formas de cargar empleados por Excel (botón *Importar*, módulo
+**Carga de Empleados** y entidad *Empleados* del Importador desde Excel) guardan
+con la misma carga: misma validación de cédula, mismo periodo laboral y mismos
+aportes al IESS.
 
 ## Cómo se pagan fondos de reserva y décimos
 
@@ -383,8 +387,14 @@ la muestra el IESS (por ejemplo *06-CODIGO DEL TRABAJO - CT* o *16-CTTO TIEMPO
 Y/O JORNADA PARCIAL*). Lo llena el módulo **Carga de Empleados** al subir el rol
 de empleados del IESS, y también se puede escribir a mano.
 
-Para crear o actualizar muchos empleados a la vez desde el archivo del IESS o
-desde la plantilla de Excel, use el módulo **Carga de Empleados**.
+## Importar empleados (IESS o plantilla)
+
+El botón **Importar** del listado abre la carga de empleados: la **misma** del
+módulo **Carga de Empleados**. Acepta el rol de empleados del IESS tal como se
+descarga y la plantilla de Excel; crea los nuevos (cada uno con su fecha de
+ingreso y su región) y, de los que ya existen, muestra las diferencias para que
+usted elija cuáles actualizar. Al terminar, el listado se actualiza solo. Detalle
+completo en el artículo *Carga de Empleados*.
 
 ## Un catálogo por empresa
 
@@ -417,7 +427,7 @@ producción**: es un catálogo maestro, siempre el mismo.
 
 ## Historial de cambios
 
-- **1.20** — Nuevo campo **Relación de Trabajo IESS** en la pestaña Puesto. Los empleados se pueden crear y comparar en bloque desde el rol de empleados del IESS con el módulo **Carga de Empleados**.
+- **1.20** — Nuevo campo **Relación de Trabajo IESS** en la pestaña Puesto. El botón **Importar** abre ahora la misma carga del módulo **Carga de Empleados**: acepta el rol de empleados del IESS además de la plantilla, pide fecha de ingreso y región por empleado y compara con los que ya existen (antes solo creaba).
 - **1.19** — El empleado con cuentas personalizadas siempre tiene su propio asiento del rol. Para los que usan la General, la opción un solo asiento / uno por empleado pasa de Configuración de Empresa a Configuración Contable → Nómina.
 - **1.18** — En la pestaña **Contable**, con el asiento en *General*, las cuentas se pueden cambiar ahí mismo: se cambia la cuenta General de la empresa (todos los empleados), con aviso y confirmación.
 - **1.17** — Nueva pestaña **Contable**: cuentas del asiento del rol del empleado, con el selector *General / Personalizado* y solo los conceptos que corresponden a su forma de pago de fondos de reserva, décimos y aporte al IESS. Cambiar esas opciones en la pestaña Laboral ya no altera los roles generados antes.
