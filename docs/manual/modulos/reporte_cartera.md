@@ -1,12 +1,12 @@
 ---
 titulo: Reporte de Cartera
-resumen: Estado de cuenta cronológico de un cliente o proveedor, con saldo corriendo, exportable a PDF/Excel y por correo.
+resumen: Estado de cuenta cronológico de un cliente o proveedor, con saldo corriendo, exportable a PDF/Excel y por correo; y comportamiento de pago de los clientes (si pagan dentro del crédito y en cuántos días).
 categoria: Reportes
 ruta_modulo: modulos/reporte_cartera
 tipo: modulo
 visibilidad: todos
-etiquetas: cartera, estado de cuenta, filtro por documento, numero de factura, kardex de cliente, kardex de proveedor, saldo, cuentas por cobrar, cuentas por pagar, historial de pagos, historial de cobros, deuda, adeudado, cedula y ruc, cliente duplicado, proveedor duplicado, identificacion repetida, ruc es la cedula mas 001, mismo tercero dos fichas, estado de cuenta partido, acceso total, permiso de ver todos, registros propios, solo mis clientes, solo mis documentos, no veo un cliente, no aparece el proveedor en el buscador, imprimir, impresora, pdf cortado, columnas cortadas en el pdf, no sale el saldo en el pdf, falta el abono en el pdf, pdf se sale de la hoja, numero de documento montado, documento se pasa a la otra columna, recibos en borrador, no salen los recibos, recibos no aparecen, historial de una factura, buscar factura sin cliente, buscar por numero de factura, no se de que cliente es la factura, historial del documento, cobros de una factura, pagos de una compra, notas de credito de una factura, ver todo lo de una factura, seguimiento de factura, reporte lento, se demora, tarda mucho, todos los clientes tarda, personalizar reporte, ocultar columnas, columnas del estado de cuenta, pdf horizontal, logo en el pdf, pdf con logo, estado de cuenta con logo
-version: 1.17
+etiquetas: cartera, estado de cuenta, filtro por documento, numero de factura, kardex de cliente, kardex de proveedor, saldo, cuentas por cobrar, cuentas por pagar, historial de pagos, historial de cobros, deuda, adeudado, cedula y ruc, cliente duplicado, proveedor duplicado, identificacion repetida, ruc es la cedula mas 001, mismo tercero dos fichas, estado de cuenta partido, acceso total, permiso de ver todos, registros propios, solo mis clientes, solo mis documentos, no veo un cliente, no aparece el proveedor en el buscador, imprimir, impresora, pdf cortado, columnas cortadas en el pdf, no sale el saldo en el pdf, falta el abono en el pdf, pdf se sale de la hoja, numero de documento montado, documento se pasa a la otra columna, recibos en borrador, no salen los recibos, recibos no aparecen, historial de una factura, buscar factura sin cliente, buscar por numero de factura, no se de que cliente es la factura, historial del documento, cobros de una factura, pagos de una compra, notas de credito de una factura, ver todo lo de una factura, seguimiento de factura, reporte lento, se demora, tarda mucho, todos los clientes tarda, personalizar reporte, ocultar columnas, columnas del estado de cuenta, pdf horizontal, logo en el pdf, pdf con logo, estado de cuenta con logo, comportamiento de pago, puntualidad, paga a tiempo, pago a tiempo, dias de atraso, dias de credito, dias en pagar, cuanto se demora en pagar, cliente moroso, morosidad, mal pagador, buen pagador, fecha de pago, fecha de cancelacion, vencimiento, plazo del cliente, pago tardio, historial de pago del cliente
+version: 1.18
 orden: 0
 estado: activo
 ---
@@ -90,6 +90,76 @@ búsqueda se limita a los documentos de ellos.
 | Mes / Año | No | Atajo que llena Fecha Desde/Hasta con el mes o año elegido. |
 | Fecha Desde / Fecha Hasta | No | Rango del estado de cuenta. Vacío en ambos = todo el historial. Si se llena Fecha Desde, el saldo antes de esa fecha se muestra como "Saldo Anterior". |
 | Documento | No | Número de un documento del cliente/proveedor seleccionado; sin ninguno elegido (o con "Todos") busca en toda la empresa y, al elegirlo, selecciona a su dueño. Limita el estado de cuenta a ese documento y a los abonos que lo cancelan, **sin importar las fechas** (historial completo). El número se compara normalizado: `001-001-13`, `001001000000013` y `001-001-000000013` son el mismo documento. |
+
+## Comportamiento de pago: ¿el cliente paga a tiempo?
+
+La pestaña **Comportamiento de pago** (junto a *Estado de cuenta*) muestra, por
+cada factura, recibo o saldo inicial de un cliente, **cuándo quedó pagado**, en
+**cuántos días** se pagó desde la fecha de la factura y si fue **dentro del
+crédito o con atraso**. Sirve para decidir a quién dar más crédito, a quién
+cobrarle de contado o a quién llamar primero.
+
+Se usa con los mismos filtros (cliente o *Todos*, Año/Mes, fechas, documento) y
+el botón **Generar**. Las fechas eligen **qué facturas se analizan** (por su
+fecha de emisión); sus cobros cuentan aunque sean de fechas posteriores. Con
+*Todos* entran todos los clientes que tienen facturas en el período, deban o no.
+Solo aplica a **clientes**: mientras la pestaña está abierta, el tipo queda en
+Cliente.
+
+### Vencimiento según
+
+Elige desde qué fecha se mide el atraso (son las mismas tres bases que tiene
+Cuentas por Cobrar):
+
+| Opción | La factura vence | Para qué sirve |
+|--------|------------------|----------------|
+| **Días de crédito de la factura** (por defecto) | Fecha de emisión + los días de crédito guardados en esa factura. El saldo inicial vence en su propia fecha de vencimiento | Medir contra lo que se pactó en cada venta |
+| **Plazo del cliente** | Fecha de emisión + el plazo que tiene hoy la ficha del cliente | Medir contra la política de crédito del cliente |
+| **Fecha de emisión** | El mismo día de la factura (sin crédito) | Ver los días reales que tardó en pagar desde que se facturó |
+
+### Columnas
+
+| Columna | Qué significa |
+|---------|----------------|
+| Documento / Tipo | Factura, recibo o saldo inicial |
+| Emisión | Fecha de la factura |
+| Días crédito factura | Días de crédito guardados en el documento |
+| Plazo cliente | Plazo configurado en la ficha del cliente |
+| Vence | Fecha de vencimiento según la opción elegida |
+| Valor / Saldo | Valor del documento y lo que todavía se debe |
+| Fecha de cancelación | Fecha del pago con el que la factura quedó en cero |
+| Días en pagar | Días entre la emisión y la fecha de cancelación (no depende de *Vencimiento según*) |
+| Días prom. por monto | Promedio de días de todos los pagos, pesando cada uno por su valor. Si pagó el 90% al día 5 y el resto al día 60, aquí sale cerca de 10, mientras *Días en pagar* dice 60 |
+| Días de atraso | Fecha de cancelación − vencimiento. **Positivo (rojo)** = pagó tarde; **cero o negativo (verde)** = pagó a tiempo (−5 = cinco días antes de vencer). En una factura pendiente ya vencida, los días que lleva vencida a hoy |
+| Estado | **Pagó a tiempo**, **Pagó con atraso**, **Pendiente al día** o **Pendiente vencida** |
+
+### Resumen del cliente
+
+En el encabezado de cada cliente (y en la banda del PDF):
+
+- **A tiempo**: porcentaje de las facturas ya pagadas que se pagaron dentro del
+  crédito (entre paréntesis, cuántas de cuántas).
+- **Prom. días en pagar** y **Prom. atraso**: promedios sobre las facturas ya
+  pagadas. Un atraso promedio negativo significa que en promedio paga antes de
+  vencer.
+- **Atraso máx.**: el mayor atraso con que pagó una factura.
+- **Vencido pendiente**: lo que debe de facturas ya vencidas.
+
+La tarjeta de filtros muestra los mismos indicadores para todos los clientes
+generados. Cada cliente tiene botones **PDF** y **Excel**; el botón
+**Personalizar** también permite elegir las columnas de esta pestaña (estando en
+ella).
+
+### Cómo se calcula
+
+- Cuenta como pago todo lo que rebaja la factura en el estado de cuenta:
+  **cobros**, **retenciones** y **notas de crédito**, cada uno con su fecha.
+- La **fecha de cancelación** es la del pago con el que lo abonado llega al
+  valor de la factura. Si se pagó por partes, cuenta el último pago.
+- Una factura que se anuló con una nota de crédito por el total cuenta como
+  pagada en la fecha de la nota.
+- Las notas de débito no se suman a la factura en esta pestaña.
+- Igual que el resto del reporte, solo entran documentos de **producción**.
 
 ## Personalizar las columnas del estado de cuenta
 
@@ -254,6 +324,7 @@ que los tres deben coincidir.
 
 ## Historial de cambios
 
+- **1.18** — Nueva pestaña **Comportamiento de pago**: por cada factura, recibo o saldo inicial del cliente muestra la fecha en que quedó pagado, los días que tardó en pagarse desde la emisión y los días de atraso respecto a su vencimiento, con el selector **Vencimiento según** (días de crédito de la factura, plazo del cliente o fecha de emisión). Resumen por cliente (% pagado a tiempo, promedios, atraso máximo, vencido pendiente), PDF y Excel. Nueva sección *Comportamiento de pago*.
 - **1.17** — El **Documento** se puede buscar **sin elegir antes el cliente o proveedor**: con al menos 3 caracteres del número busca en toda la empresa y, al elegirlo, deja seleccionado a su dueño (si estaba marcado *Todos*, se desmarca). Quien no tiene acceso total solo encuentra documentos de los clientes o proveedores con los que trabajó.
 - **1.16** — Con un **Documento** elegido se muestra su **historial completo**: el documento y todos sus cobros o pagos, retenciones y notas de crédito/débito, sin importar el rango de fechas (antes las fechas recortaban el historial). Los filtros de fecha se bloquean mientras hay un documento fijado. Aplica también al PDF, el Excel y el correo. Nueva sección *Ver el historial completo de un documento*.
 - **1.15** — **El reporte es mucho más rápido**, sobre todo con varios clientes o proveedores y con la opción *Todos*. Antes se hacían dos consultas completas por cada cliente o proveedor (movimientos y saldo anterior); ahora una sola consulta trae los movimientos y el saldo anterior de todos los seleccionados. Los resultados no cambian. También se generan más rápido el PDF, el Excel y el correo.

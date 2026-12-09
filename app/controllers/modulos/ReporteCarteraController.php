@@ -62,7 +62,15 @@ class ReporteCarteraController extends BaseModuloController
         // para que valga igual en el PDF, el Excel y el correo.
         $conDocumento = $documento !== '';
 
+        // Pestaña: estado de cuenta (por defecto) o comportamiento de pago (solo clientes).
+        $vista = strtoupper(trim((string) ($_REQUEST['vista'] ?? ''))) === self::VISTA_PUNTUALIDAD ? self::VISTA_PUNTUALIDAD : self::VISTA;
+        if ($vista === self::VISTA_PUNTUALIDAD) {
+            $tipo = 'CLIENTE';
+        }
+
         return [
+            'vista'       => $vista,
+            'vencimiento' => \App\Services\modulos\PuntualidadPagoService::modo((string) ($_REQUEST['vencimiento'] ?? '')),
             'tipo'        => $tipo === 'PROVEEDOR' ? 'PROVEEDOR' : 'CLIENTE',
             'ids'         => $ids,
             'todos'       => !empty($_REQUEST['todos']),
@@ -211,15 +219,16 @@ class ReporteCarteraController extends BaseModuloController
     // Pantalla, Excel y PDF se pintan recorriendo las columnas visibles de cada medio.
     // ────────────────────────────────────────────────────────────────
     private const VISTA = 'ESTADO';
+    private const VISTA_PUNTUALIDAD = 'PUNTUALIDAD';
 
     /**
      * Columnas visibles en cada medio ('pantalla', 'excel', 'pdf': clave => definición) y
      * orientación del PDF ('horizontal'), según la personalización de la empresa.
      */
-    private function columnasReporte(int $idEmpresa): array
+    private function columnasReporte(int $idEmpresa, string $vista = self::VISTA): array
     {
         return \App\Services\modulos\ReportePersonalizacionService::crear()
-            ->resolver($idEmpresa, self::RUTA_MODULO, self::VISTA);
+            ->resolver($idEmpresa, self::RUTA_MODULO, $vista);
     }
 
     /** Valor de cada columna de un movimiento, por clave del catálogo (importes: float o null). */
@@ -439,6 +448,11 @@ class ReporteCarteraController extends BaseModuloController
             $idEmpresa = (int) $_SESSION['id_empresa'];
             $filtros = $this->getFiltrosDesdeRequest();
 
+            if ($filtros['vista'] === self::VISTA_PUNTUALIDAD) {
+                echo json_encode($this->respuestaPuntualidad($idEmpresa, $filtros));
+                exit;
+            }
+
             if (empty($filtros['ids']) && !$filtros['todos']) {
                 echo json_encode([
                     'ok'    => true,
@@ -572,6 +586,444 @@ class ReporteCarteraController extends BaseModuloController
         </div>
         <?php
         return (string) ob_get_clean();
+    }
+
+    // ────────────────────────────────────────────────────────────────
+    // COMPORTAMIENTO DE PAGO (pestaña: puntualidad de los clientes)
+    // Cálculo: App\Services\modulos\PuntualidadPagoService. Columnas: vista PUNTUALIDAD del
+    // catálogo ColumnasReporte. Siempre CLIENTE.
+    // ────────────────────────────────────────────────────────────────
+
+    /**
+     * Un bloque por cliente con sus documentos analizados y su resumen.
+     *
+     * Selección manual: los clientes elegidos (una ficha por tercero, registros propios).
+     * "Todos": todo cliente con documentos emitidos en el período (no solo los que deben).
+     * Como en el estado de cuenta, las dos fichas del mismo contribuyente (cédula y RUC)
+     * salen juntas, bajo la ficha elegida (o la primera que aparezca con "Todos").
+     */
+    private function construirPuntualidad(int $idEmpresa, array $filtros): array
+    {
+        $fd  = $filtros['fecha_desde'] !== '' ? $filtros['fecha_desde'] : null;
+        $fh  = $filtros['fecha_hasta'] !== '' ? $filtros['fecha_hasta'] : null;
+        $doc = ($filtros['documento'] ?? '') !== '' ? $filtros['documento'] : null;
+
+        if ($filtros['todos']) {
+            $docs = $this->repository->getDocumentosPuntualidad($idEmpresa, null, $fd, $fh, $doc);
+            $candidatos = array_values(array_unique(array_map(static fn (array $d): int => (int) $d['id_cliente'], $docs)));
+            $candidatos = $this->soloEntidadesPropias($idEmpresa, 'CLIENTE', $candidatos);
+            $grupos = $this->repository->gruposDeEntidades($idEmpresa, 'CLIENTE', $candidatos);
+        } else {
+            $candidatos = $this->resolverIds($idEmpresa, $filtros);
+            if (!$candidatos) {
+                return [];
+            }
+            $grupos = $this->repository->gruposDeEntidades($idEmpresa, 'CLIENTE', $candidatos);
+            $fichas = $grupos ? array_merge(...array_values($grupos)) : $candidatos;
+            $docs   = $this->repository->getDocumentosPuntualidad($idEmpresa, $fichas, $fd, $fh, $doc);
+        }
+
+        // Ficha → cliente bajo el que se muestra.
+        $ids = [];
+        $rep = [];
+        foreach ($candidatos as $id) {
+            if (isset($rep[$id])) {
+                continue;
+            }
+            $ids[] = $id;
+            foreach ($grupos[$id] ?? [$id] as $ficha) {
+                $rep[(int) $ficha] ??= $id;
+            }
+        }
+        if (!$ids) {
+            return [];
+        }
+
+        $porCliente = [];
+        foreach ($docs as $d) {
+            $id = $rep[(int) $d['id_cliente']] ?? null;
+            if ($id !== null) {
+                $porCliente[$id][] = $d;
+            }
+        }
+
+        $entidades = $this->repository->getEntidadesPorIds($idEmpresa, 'CLIENTE', $ids);
+        $servicio  = new \App\Services\modulos\PuntualidadPagoService();
+        $bloques   = [];
+        foreach ($ids as $id) {
+            if (!isset($entidades[$id]) || ($filtros['todos'] && empty($porCliente[$id]))) {
+                continue;
+            }
+            $bloques[] = ['entidad' => $entidades[$id]] + $servicio->analizar($porCliente[$id] ?? [], $filtros['vencimiento']);
+        }
+        if ($filtros['todos']) {
+            usort($bloques, static fn (array $a, array $b): int
+                => strcasecmp((string) ($a['entidad']['nombre'] ?? ''), (string) ($b['entidad']['nombre'] ?? '')));
+        }
+        return $bloques;
+    }
+
+    /** Respuesta de generarAjax para la pestaña Comportamiento de pago. */
+    private function respuestaPuntualidad(int $idEmpresa, array $filtros): array
+    {
+        $servicio = new \App\Services\modulos\PuntualidadPagoService();
+        if (empty($filtros['ids']) && !$filtros['todos']) {
+            return [
+                'ok'    => true,
+                'html'  => '<div class="text-center text-muted py-5"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Seleccione al menos un Cliente, o marque "Todos", para ver su comportamiento de pago.</div>',
+                'stats' => $servicio->resumenGeneral([]),
+            ];
+        }
+
+        $bloques = $this->construirPuntualidad($idEmpresa, $filtros);
+        $stats   = $servicio->resumenGeneral(array_column($bloques, 'resumen'));
+
+        if (!$bloques) {
+            $html = '<div class="text-center text-muted py-5"><i class="bi bi-inbox fs-3 d-block mb-2"></i>'
+                  . ($filtros['todos'] ? 'No hay clientes con documentos en el período seleccionado.' : 'No se encontraron datos para la selección actual.')
+                  . '</div>';
+        } else {
+            $columnas = $this->columnasReporte($idEmpresa, self::VISTA_PUNTUALIDAD)['pantalla'];
+            $html = '';
+            foreach ($bloques as $b) {
+                $html .= $this->renderPuntualidadScreen($b, $filtros, $columnas);
+            }
+        }
+        return ['ok' => true, 'html' => $html, 'stats' => $stats];
+    }
+
+    private const TIPOS_DOC_PUNTUALIDAD = ['FACTURA' => 'Factura', 'RECIBO' => 'Recibo', 'SALDO_INICIAL' => 'Saldo inicial'];
+
+    /** Valor de cada columna de un documento analizado, por clave del catálogo. */
+    private function valoresPuntualidad(array $d): array
+    {
+        $f = static fn (?string $x): string => $x ? date('d-m-Y', strtotime($x)) : '';
+        return [
+            'documento'      => $d['numero'],
+            'tipo'           => self::TIPOS_DOC_PUNTUALIDAD[$d['tipo']] ?? $d['tipo'],
+            'emision'        => $f($d['fecha_emision']),
+            'dias_documento' => $d['dias_documento'],
+            'plazo_cliente'  => $d['plazo_cliente'],
+            'vence'          => $f($d['vence']),
+            'valor'          => $d['monto'],
+            'saldo'          => $d['saldo'],
+            'cancelacion'    => $f($d['fecha_cancelacion']),
+            'dias_pago'      => $d['dias_pago'] ?? '',
+            'dias_promedio'  => $d['dias_promedio'] ?? '',
+            'dias_atraso'    => $d['dias_atraso'] ?? '',
+            'estado'         => \App\Services\modulos\PuntualidadPagoService::ESTADOS[$d['estado']] ?? $d['estado'],
+        ];
+    }
+
+    /** Texto corto del resumen de un cliente (encabezado de la tarjeta, PDF). */
+    private static function numeroResumen(?float $v, string $sufijo = ''): string
+    {
+        return $v === null ? '—' : rtrim(rtrim(number_format($v, 1, '.', ''), '0'), '.') . $sufijo;
+    }
+
+    private function renderPuntualidadScreen(array $b, array $filtros, array $columnas): string
+    {
+        $e  = $b['entidad'];
+        $r  = $b['resumen'];
+        $id = (int) ($e['id'] ?? 0);
+        $h  = static fn ($v): string => htmlspecialchars((string) $v);
+        $nCols  = count($columnas);
+        $nLider = count(self::clavesDescriptivas($columnas));
+        $colorEstado = ['A_TIEMPO' => 'success', 'CON_ATRASO' => 'danger', 'AL_DIA' => 'secondary', 'VENCIDA' => 'warning'];
+
+        $chip = static fn (string $txt, string $color): string
+            => "<span class=\"badge bg-{$color} bg-opacity-10 text-{$color} border border-{$color} fw-normal\">{$txt}</span>";
+
+        ob_start();
+        ?>
+        <div class="card border-0 shadow-sm rounded-3 mb-3">
+            <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <span class="fw-bold"><?= $h($e['nombre'] ?? '') ?></span>
+                    <small class="text-muted d-block">
+                        Cliente · <?= $h($e['identificacion'] ?? '') ?>
+                        · Vencimiento según: <?= $h(\App\Services\modulos\PuntualidadPagoService::ETIQUETA_MODO[$filtros['vencimiento']]) ?>
+                    </small>
+                </div>
+                <div class="d-flex align-items-center gap-1 flex-wrap">
+                    <?= $chip('Documentos: <b>' . (int) $r['documentos'] . '</b>', 'primary') ?>
+                    <?= $chip('A tiempo: <b>' . self::numeroResumen($r['pct_a_tiempo'], '%') . '</b> (' . (int) $r['a_tiempo'] . '/' . (int) $r['canceladas'] . ')', 'success') ?>
+                    <?= $chip('Prom. días en pagar: <b>' . self::numeroResumen($r['prom_dias_pago']) . '</b>', 'info') ?>
+                    <?= $chip('Prom. atraso: <b>' . self::numeroResumen($r['prom_atraso']) . '</b>', ($r['prom_atraso'] ?? 0) > 0 ? 'danger' : 'success') ?>
+                    <?= $chip('Atraso máx.: <b>' . self::numeroResumen($r['max_atraso'] === null ? null : (float) $r['max_atraso']) . '</b>', 'danger') ?>
+                    <?php if ($r['vencidas'] > 0): ?>
+                        <?= $chip('Vencido pendiente: <b>$' . number_format($r['saldo_vencido'], 2) . '</b> (' . (int) $r['vencidas'] . ')', 'warning') ?>
+                    <?php endif; ?>
+                    <div class="btn-group btn-group-sm ms-1" role="group" aria-label="Acciones">
+                        <button type="button" class="btn btn-outline-danger" onclick="window.RC_exportarPDF(<?= $id ?>)" title="Descargar PDF">
+                            <i class="bi bi-file-earmark-pdf"></i> PDF
+                        </button>
+                        <button type="button" class="btn btn-outline-success" onclick="window.RC_exportarExcel(<?= $id ?>)" title="Descargar Excel">
+                            <i class="bi bi-file-earmark-spreadsheet"></i> Excel
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover mb-0 align-middle" data-sin-marca-anulado>
+                        <thead class="table-light">
+                            <tr class="text-secondary small">
+                                <?php foreach ($columnas as $col): ?>
+                                    <th class="text-nowrap <?= \App\Helpers\ColumnasReporte::claseAlinear($col['alinear']) ?>"><?= $h($col['titulo']) ?></th>
+                                <?php endforeach; ?>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (empty($b['documentos'])): ?>
+                                <tr><td colspan="<?= $nCols ?>" class="text-center text-muted py-3">Sin documentos emitidos en el período seleccionado.</td></tr>
+                            <?php else: foreach ($b['documentos'] as $d): $v = $this->valoresPuntualidad($d); ?>
+                                <tr>
+                                    <?php foreach ($columnas as $clave => $col):
+                                        $cls = 'small ' . \App\Helpers\ColumnasReporte::claseAlinear($col['alinear']);
+                                        if ($clave === 'estado') {
+                                            $c = $colorEstado[$d['estado']] ?? 'secondary';
+                                            echo '<td class="' . $cls . '"><span class="badge bg-' . $c . ' bg-opacity-10 text-' . $c . ' border border-' . $c . '">' . $h($v['estado']) . '</span></td>';
+                                            continue;
+                                        }
+                                        if ($clave === 'dias_atraso' && $d['dias_atraso'] !== null) {
+                                            $cls .= $d['dias_atraso'] > 0 ? ' text-danger fw-bold' : ' text-success';
+                                        }
+                                        $txt = $col['suma'] !== null ? number_format((float) $v[$clave], 2) : $h($v[$clave]);
+                                    ?>
+                                        <td class="<?= $cls ?> text-nowrap"><?= $txt ?></td>
+                                    <?php endforeach; ?>
+                                </tr>
+                            <?php endforeach; endif; ?>
+                        </tbody>
+                        <?php if ($nLider < $nCols && !empty($b['documentos'])): ?>
+                        <tfoot>
+                            <tr class="table-secondary">
+                                <?php $lider = false; foreach ($columnas as $clave => $col):
+                                    if ($col['suma'] !== null): ?>
+                                        <th class="text-end small"><?= number_format((float) $r[$col['suma']], 2) ?></th>
+                                    <?php elseif (!$lider): $lider = true;
+                                        // TOTALES ocupa las descriptivas que preceden al primer importe
+                                        $antes = 0; foreach ($columnas as $c2) { if ($c2['suma'] !== null) break; $antes++; } ?>
+                                        <th colspan="<?= max(1, $antes) ?>" class="text-end small">TOTALES:</th>
+                                    <?php elseif ($this->despuesDePrimerImporte($columnas, $clave)): ?>
+                                        <th></th>
+                                    <?php endif; ?>
+                                <?php endforeach; ?>
+                            </tr>
+                        </tfoot>
+                        <?php endif; ?>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <?php
+        return (string) ob_get_clean();
+    }
+
+    /** ¿La columna $clave va después del primer importe? (celdas vacías de la fila de totales) */
+    private function despuesDePrimerImporte(array $columnas, string $clave): bool
+    {
+        $visto = false;
+        foreach ($columnas as $k => $c) {
+            if ($c['suma'] !== null) {
+                $visto = true;
+            }
+            if ($k === $clave) {
+                return $visto;
+            }
+        }
+        return false;
+    }
+
+    /** Datos comunes a PDF y Excel; termina con error si no hay nada que exportar. */
+    private function bloquesPuntualidadExport(int $idEmpresa, array $filtros, string $medio): array
+    {
+        if (empty($filtros['ids']) && !$filtros['todos']) {
+            $this->errorExport('Seleccione al menos un Cliente, o marque "Todos", para exportar.');
+        }
+        try {
+            $bloques = $this->construirPuntualidad($idEmpresa, $filtros);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->errorExport('Error al generar ' . $medio . ': ' . $e->getMessage());
+        }
+        if (!$bloques) {
+            $this->errorExport('No hay documentos para exportar con los filtros actuales.');
+        }
+        return $bloques;
+    }
+
+    private function exportarPuntualidadExcel(int $idEmpresa, array $filtros): never
+    {
+        $bloques = $this->bloquesPuntualidadExport($idEmpresa, $filtros, 'Excel');
+        try {
+            $columnas = $this->columnasReporte($idEmpresa, self::VISTA_PUNTUALIDAD)['excel'];
+            $headers  = [];
+            foreach ($columnas as $col) {
+                foreach ($col['excel'] as $rotulo) {
+                    $headers[] = $rotulo;
+                }
+            }
+            // "TOTALES" va en la última columna descriptiva antes del primer importe.
+            $descriptivas = self::clavesDescriptivas($columnas);
+            $conImportes  = count($descriptivas) < count($columnas);
+            $colTotales   = null;
+            foreach ($columnas as $clave => $col) {
+                if ($col['suma'] !== null) {
+                    break;
+                }
+                $colTotales = $clave;
+            }
+            $modo         = \App\Services\modulos\PuntualidadPagoService::ETIQUETA_MODO[$filtros['vencimiento']];
+
+            $secciones = [];
+            foreach ($bloques as $b) {
+                $e = $b['entidad'];
+                $r = $b['resumen'];
+                $filas = [];
+                foreach ($b['documentos'] as $d) {
+                    $v = $this->valoresPuntualidad($d);
+                    $fila = [];
+                    foreach ($columnas as $clave => $col) {
+                        $fila[] = $col['suma'] !== null ? round((float) $v[$clave], 2) : $v[$clave];
+                    }
+                    $filas[] = $fila;
+                }
+                $seccion = [
+                    'titulo' => trim(($e['nombre'] ?? '') . ' - ' . ($e['identificacion'] ?? ''))
+                        . ' | Vencimiento según: ' . $modo
+                        . ' | A tiempo: ' . self::numeroResumen($r['pct_a_tiempo'], '%')
+                        . ' | Prom. días en pagar: ' . self::numeroResumen($r['prom_dias_pago'])
+                        . ' | Prom. atraso: ' . self::numeroResumen($r['prom_atraso'])
+                        . ' | Atraso máx.: ' . self::numeroResumen($r['max_atraso'] === null ? null : (float) $r['max_atraso']),
+                    'filas'  => $filas,
+                ];
+                if ($conImportes) {
+                    $resumen = [];
+                    foreach ($columnas as $clave => $col) {
+                        $resumen[] = match (true) {
+                            $col['suma'] !== null  => round((float) $r[$col['suma']], 2),
+                            $clave === $colTotales => 'TOTALES',
+                            default                => '',
+                        };
+                    }
+                    $seccion['resumen'] = $resumen;
+                }
+                $secciones[] = $seccion;
+            }
+
+            $empresa = (new Empresa())->getPorId($idEmpresa) ?? [];
+            (new \App\Services\ReportService())->exportToExcelSeccionado('Comportamiento de pago', $headers, $secciones, 'Comportamiento de pago de clientes', $empresa['nombre'] ?? '');
+            exit;
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->errorExport('Error al generar Excel: ' . $e->getMessage());
+        }
+    }
+
+    private function exportarPuntualidadPdf(int $idEmpresa, array $filtros): never
+    {
+        $bloques = $this->bloquesPuntualidadExport($idEmpresa, $filtros, 'PDF');
+        try {
+            $autoload = MVC_ROOT . '/vendor/autoload.php';
+            if (file_exists($autoload)) require_once $autoload;
+
+            $empresa  = (new Empresa())->getPorId($idEmpresa) ?? [];
+            $cfg      = $this->columnasReporte($idEmpresa, self::VISTA_PUNTUALIDAD);
+            $columnas = $cfg['pdf'];
+            $horizontal = (bool) $cfg['horizontal'];
+            $html2pdf = new \Spipu\Html2Pdf\Html2Pdf($horizontal ? 'L' : 'P', 'A4', 'es');
+            $h  = static fn ($v): string => htmlspecialchars((string) $v);
+            $w  = \App\Helpers\ColumnasReporte::anchosPdf(array_map(static fn (array $c): float => (float) $c['ancho'], $columnas));
+            $pt = \App\Helpers\ColumnasReporte::fuentePdf(count($columnas), $horizontal);
+            $txt = static fn (string $t, string $clave): string
+                => \App\Helpers\ReportePdf::texto($t, \App\Helpers\ReportePdf::anchoPt($w[$clave], $horizontal), $pt);
+
+            $thead = '<tr>';
+            foreach ($columnas as $clave => $col) {
+                $thead .= "<th style='width:{$w[$clave]}%;'>" . $h($col['corto']) . '</th>';
+            }
+            $thead .= '</tr>';
+
+            $marca      = '@@TERCERO@@';
+            $encabezado = \App\Helpers\ReportePdf::encabezado($idEmpresa, $empresa['nombre'] ?? '', 'Comportamiento de pago - Cliente', $marca);
+            $modo       = \App\Services\modulos\PuntualidadPagoService::ETIQUETA_MODO[$filtros['vencimiento']];
+
+            foreach (array_values($bloques) as $i => $b) {
+                $e = $b['entidad'];
+                $r = $b['resumen'];
+                $datos = [
+                    'Identificación'    => (string) ($e['identificacion'] ?? ''),
+                    'Período'           => $this->formatearRango($filtros),
+                    'Vencimiento según' => $modo,
+                ];
+                if (($filtros['documento'] ?? '') !== '') {
+                    $datos['Documento'] = (string) $filtros['documento'];
+                }
+                $cabecera = str_replace($marca, $h($e['nombre'] ?? ''), $encabezado)
+                    . \App\Helpers\ReportePdf::filtros($datos)
+                    . \App\Helpers\ReportePdf::indicadores([
+                        ['Documentos', (string) (int) $r['documentos']],
+                        ['Pagadas a tiempo', self::numeroResumen($r['pct_a_tiempo'], '%') . ' (' . (int) $r['a_tiempo'] . '/' . (int) $r['canceladas'] . ')'],
+                        ['Prom. días en pagar', self::numeroResumen($r['prom_dias_pago'])],
+                        ['Prom. atraso', self::numeroResumen($r['prom_atraso']), false, ($r['prom_atraso'] ?? 0) > 0 ? '#b02a37' : '#146c43'],
+                        ['Atraso máx.', self::numeroResumen($r['max_atraso'] === null ? null : (float) $r['max_atraso'])],
+                        ['Vencido pendiente', '$' . number_format($r['saldo_vencido'], 2)],
+                    ]);
+                $inicio = \App\Helpers\ReportePdf::inicio($pt, $cabecera);
+                if ($i > 0) {
+                    $inicio = substr($inicio, (int) strpos($inicio, '<page'));
+                }
+
+                $filas = [];
+                $n = 0;
+                foreach ($b['documentos'] as $d) {
+                    $v     = $this->valoresPuntualidad($d);
+                    $zebra = (++$n % 2 === 0) ? 'background:#f6f8fa;' : '';
+                    $tds   = '';
+                    foreach ($columnas as $clave => $col) {
+                        $valor = match (true) {
+                            $col['suma'] !== null  => number_format((float) $v[$clave], 2),
+                            $clave === 'documento' => $txt((string) $v[$clave], $clave),
+                            default                => $h($v[$clave]),
+                        };
+                        $color = ($clave === 'dias_atraso' && $d['dias_atraso'] !== null && $d['dias_atraso'] > 0) ? 'color:#b02a37;font-weight:bold;' : '';
+                        $cls   = \App\Helpers\ColumnasReporte::claseAlinear($col['alinear']);
+                        $tds  .= '<td' . ($cls !== '' ? " class='{$cls}'" : '') . " style='width:{$w[$clave]}%;{$zebra}{$color}'>{$valor}</td>";
+                    }
+                    $filas[] = "<tr>{$tds}</tr>";
+                }
+                if (!$filas) {
+                    $filas[] = "<tr><td style='width:100%;'>Sin documentos emitidos en el período seleccionado.</td></tr>";
+                }
+
+                $celdas = '';
+                $wLider = 0.0;
+                $vistoImporte = false;
+                foreach ($columnas as $clave => $col) {
+                    if ($col['suma'] !== null) {
+                        $vistoImporte = true;
+                        $celdas .= "<td class='text-end' style='width:{$w[$clave]}%;'>" . number_format((float) $r[$col['suma']], 2) . '</td>';
+                    } elseif ($vistoImporte) {
+                        $celdas .= "<td style='width:{$w[$clave]}%;'></td>";
+                    } else {
+                        $wLider += $w[$clave];
+                    }
+                }
+                $final = $vistoImporte
+                    ? "<table class='tot'><tr><td class='text-end' style='width:" . round($wLider, 2) . "%;'>TOTALES:</td>{$celdas}</tr></table>"
+                    : '';
+
+                \App\Helpers\PdfPorBloques::escribir($html2pdf, $inicio, $thead, $filas, $final);
+            }
+
+            $html2pdf->output('ComportamientoPago_' . date('Ymd_His') . '.pdf', 'D');
+            exit;
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->errorExport('Error al generar PDF: ' . $e->getMessage());
+        }
     }
 
     // ────────────────────────────────────────────────────────────────
@@ -830,6 +1282,10 @@ class ReporteCarteraController extends BaseModuloController
         $idEmpresa = (int) $_SESSION['id_empresa'];
         $filtros = $this->getFiltrosDesdeRequest();
 
+        if ($filtros['vista'] === self::VISTA_PUNTUALIDAD) {
+            $this->exportarPuntualidadExcel($idEmpresa, $filtros);
+        }
+
         if (empty($filtros['ids']) && !$filtros['todos']) {
             $this->errorExport('Seleccione al menos un ' . $this->etiquetaEntidad($filtros['tipo']) . ', o marque "Todos", para exportar.');
         }
@@ -887,6 +1343,10 @@ class ReporteCarteraController extends BaseModuloController
         $this->requireLeer();
         $idEmpresa = (int) $_SESSION['id_empresa'];
         $filtros = $this->getFiltrosDesdeRequest();
+
+        if ($filtros['vista'] === self::VISTA_PUNTUALIDAD) {
+            $this->exportarPuntualidadPdf($idEmpresa, $filtros);
+        }
 
         if (empty($filtros['ids']) && !$filtros['todos']) {
             $this->errorExport('Seleccione al menos un ' . $this->etiquetaEntidad($filtros['tipo']) . ', o marque "Todos", para exportar.');

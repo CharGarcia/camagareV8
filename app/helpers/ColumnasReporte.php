@@ -374,6 +374,27 @@ final class ColumnasReporte
                         'saldo'     => ['titulo' => 'Saldo', 'alinear' => 'der', 'ancho' => 12, 'suma' => 'saldo_final'],
                     ],
                 ],
+                // Pestaña «Comportamiento de pago»: un documento por fila con su fecha de
+                // cancelación, días en pagar y días de atraso (PuntualidadPagoService).
+                // `suma` es la clave del total en el resumen del cliente.
+                'PUNTUALIDAD' => [
+                    'titulo' => 'Comportamiento de pago', 'auto' => 'L', 'excel_propio' => true,
+                    'columnas' => [
+                        'documento'     => ['titulo' => 'Documento', 'ancho' => 14, 'fija' => true],
+                        'tipo'          => ['titulo' => 'Tipo', 'alinear' => 'centro', 'ancho' => 8],
+                        'emision'       => ['titulo' => 'Emisión', 'alinear' => 'centro', 'ancho' => 8],
+                        'dias_documento' => ['titulo' => 'Días crédito factura', 'corto' => 'Créd. doc.', 'alinear' => 'centro', 'ancho' => 6],
+                        'plazo_cliente' => ['titulo' => 'Plazo cliente', 'corto' => 'Plazo cli.', 'alinear' => 'centro', 'ancho' => 6],
+                        'vence'         => ['titulo' => 'Vence', 'alinear' => 'centro', 'ancho' => 8],
+                        'valor'         => ['titulo' => 'Valor', 'alinear' => 'der', 'ancho' => 8, 'suma' => 'total_valor'],
+                        'saldo'         => ['titulo' => 'Saldo', 'alinear' => 'der', 'ancho' => 8, 'suma' => 'total_saldo'],
+                        'cancelacion'   => ['titulo' => 'Fecha de cancelación', 'corto' => 'Cancelada', 'excel' => 'Cancelada', 'alinear' => 'centro', 'ancho' => 8],
+                        'dias_pago'     => ['titulo' => 'Días en pagar', 'corto' => 'Días pago', 'alinear' => 'centro', 'ancho' => 6],
+                        'dias_promedio' => ['titulo' => 'Días prom. por monto', 'corto' => 'Prom. monto', 'alinear' => 'centro', 'ancho' => 6, 'pdf' => false],
+                        'dias_atraso'   => ['titulo' => 'Días de atraso', 'corto' => 'Atraso', 'alinear' => 'centro', 'ancho' => 6],
+                        'estado'        => ['titulo' => 'Estado', 'alinear' => 'centro', 'ancho' => 10],
+                    ],
+                ],
             ],
         ],
         // Reporte Consolidado: la personalización rige la pantalla y el PDF (resumen por

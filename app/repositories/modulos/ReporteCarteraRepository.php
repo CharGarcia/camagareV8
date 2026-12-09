@@ -543,6 +543,168 @@ class ReporteCarteraRepository extends BaseRepository
     }
 
     // ─────────────────────────────────────────────────────────────────────
+    // COMPORTAMIENTO DE PAGO (puntualidad de los clientes)
+    // ─────────────────────────────────────────────────────────────────────
+
+    /**
+     * Documentos que generan deuda de los clientes (facturas, recibos y saldos iniciales
+     * de CxC) emitidos en el rango, cada uno con la lista de sus abonos fechados, para
+     * medir cuándo se canceló y si fue dentro del crédito (ver PuntualidadPagoService).
+     *
+     * Abonos de cada documento (mismo enlace que el estado de cuenta y Cuentas por Cobrar):
+     *  - cobros: `ingresos_detalle` que apuntan al documento (FACTURA / RECIBO / SALDO_INICIAL);
+     *  - retenciones (solo facturas): lo retenido en las líneas cuyo `num_doc_sustento` es la
+     *    factura; si la retención se registró desde la factura (`id_venta`) y ninguna línea
+     *    enlaza una factura por número, el total de la cabecera (regla de AbonosVentaSql);
+     *  - notas de crédito (solo facturas): por `num_doc_modificado` normalizado.
+     * Los abonos cuentan con su propia fecha, sin importar el rango: el rango elige qué
+     * documentos se analizan (por su emisión), no hasta cuándo se les pudo pagar.
+     *
+     * Por qué abonos agregados en un CTE y no una subconsulta por documento: una correlacionada
+     * sobre un CTE lo recorre entero por cada fila (costo documentos × abonos).
+     *
+     * @param  int[]|null $idsFichas fichas de cliente a incluir; null = todos los clientes
+     * @return array<int, array<string, mixed>> filas con `abonos` ya decodificado: [[fecha, monto], …]
+     */
+    public function getDocumentosPuntualidad(int $idEmpresa, ?array $idsFichas, ?string $fechaDesde, ?string $fechaHasta, ?string $documento = null): array
+    {
+        $amb    = $this->ambienteEmpresa($idEmpresa);
+        $params = [];
+
+        $fV  = $this->fechaWhere('v.fecha_emision', 'pv', $fechaDesde, $fechaHasta, $params);
+        $fR  = $this->fechaWhere('v.fecha_emision', 'pr', $fechaDesde, $fechaHasta, $params);
+        $fS  = $this->fechaWhere('s.fecha_emision', 'ps', $fechaDesde, $fechaHasta, $params);
+        $wV  = $this->entidadWhere('v.id_cliente', 'pv', $idsFichas, $params);
+        $wR  = $this->entidadWhere('v.id_cliente', 'pr', $idsFichas, $params);
+        $wS  = $this->entidadWhere('s.id_cliente', 'ps', $idsFichas, $params);
+        $numV = "v.establecimiento || '-' || v.punto_emision || '-' || v.secuencial";
+        $dV  = $this->documentoWhere([$numV], 'pv', $documento, $params);
+        $dR  = $this->documentoWhere([$numV], 'pr', $documento, $params);
+        $dS  = $this->documentoWhere(['s.nro_documento'], 'ps', $documento, $params);
+
+        $numFactV = AbonosVentaSql::numFactura('v');
+        $numFactX = AbonosVentaSql::numFactura('vx');
+        $numSus   = AbonosVentaSql::normalizar('rd.num_doc_sustento');
+        $numSusX  = AbonosVentaSql::normalizar('rdx.num_doc_sustento');
+        $numNc    = AbonosVentaSql::normalizar('nc.num_doc_modificado');
+
+        foreach (['pe1', 'pe2', 'pe3', 'pe4', 'pe5', 'pe6', 'pe7'] as $k) {
+            $params[":{$k}"] = $idEmpresa;
+        }
+
+        $sql = "WITH docs AS MATERIALIZED (
+                    -- FACTURAS DE VENTA autorizadas (mismo criterio que el estado de cuenta)
+                    SELECT 'FACTURA'::text AS tipo, v.id, v.id_cliente,
+                           CONCAT(v.establecimiento,'-',v.punto_emision,'-',v.secuencial) AS numero,
+                           {$numFactV} AS num_norm,
+                           v.fecha_emision::date AS fecha_emision,
+                           COALESCE(v.dias_credito, 0) AS dias_documento,
+                           NULL::date AS vence_documento,
+                           v.importe_total AS monto
+                    FROM ventas_cabecera v
+                    WHERE v.id_empresa = :pe1 AND v.eliminado = false
+                      AND v.estado IN ('autorizado','autorizada')
+                      AND v.tipo_ambiente = '{$amb}' {$wV} {$fV} {$dV}
+
+                    UNION ALL
+
+                    -- RECIBOS DE VENTA vigentes (el borrador también es deuda; ver estado de cuenta)
+                    SELECT 'RECIBO', v.id, v.id_cliente,
+                           CONCAT(v.establecimiento,'-',v.punto_emision,'-',v.secuencial),
+                           NULL::text,
+                           v.fecha_emision::date,
+                           COALESCE(v.dias_credito, 0),
+                           NULL::date,
+                           v.importe_total
+                    FROM recibos_venta_cabecera v
+                    WHERE v.id_empresa = :pe2 AND v.eliminado = false
+                      AND v.estado NOT IN ('anulado','facturado')
+                      AND (v.tipo_ambiente IS NULL OR v.tipo_ambiente = '{$amb}') {$wR} {$fR} {$dR}
+
+                    UNION ALL
+
+                    -- SALDOS INICIALES CxC: su crédito es su propia fecha de vencimiento
+                    SELECT 'SALDO_INICIAL', s.id, s.id_cliente, s.nro_documento, NULL::text,
+                           s.fecha_emision::date,
+                           COALESCE(s.fecha_vencimiento - s.fecha_emision::date, 0),
+                           s.fecha_vencimiento,
+                           s.saldo_inicial
+                    FROM saldos_iniciales_cxc s
+                    WHERE s.id_empresa = :pe3 AND s.eliminado = false {$wS} {$fS} {$dS}
+                ),
+                abonos AS (
+                    -- COBROS
+                    SELECT d.tipo, d.id, ic.fecha_emision::date AS fecha, idet.monto_cobrado AS monto
+                    FROM docs d
+                    JOIN ingresos_detalle idet ON idet.tipo_documento = d.tipo AND idet.id_referencia_documento = d.id
+                    JOIN ingresos_cabecera ic  ON ic.id = idet.id_ingreso
+                    WHERE ic.id_empresa = :pe4 AND ic.eliminado = false AND ic.estado != 'anulado'
+                      AND COALESCE(idet.monto_cobrado, 0) <> 0
+
+                    UNION ALL
+
+                    -- RETENCIONES: líneas cuyo documento sustento es la factura
+                    SELECT d.tipo, d.id, r.fecha_emision::date, SUM(rd.valor_retenido)
+                    FROM docs d
+                    JOIN retencion_venta_detalle rd ON {$numSus} = d.num_norm
+                    JOIN retencion_venta_cabecera r ON r.id = rd.id_retencion
+                    WHERE d.tipo = 'FACTURA' AND r.id_empresa = :pe5 AND r.eliminado = false
+                      AND COALESCE(rd.num_doc_sustento, '') <> ''
+                      AND (r.tipo_ambiente IS NULL OR r.tipo_ambiente = '{$amb}')
+                    GROUP BY d.tipo, d.id, r.id, r.fecha_emision
+
+                    UNION ALL
+
+                    -- RETENCIONES registradas desde la factura sin líneas enlazadas por número
+                    SELECT d.tipo, d.id, r.fecha_emision::date,
+                           COALESCE(r.total_renta,0) + COALESCE(r.total_iva,0) + COALESCE(r.total_isd,0)
+                    FROM docs d
+                    JOIN retencion_venta_cabecera r ON r.id_venta = d.id
+                    WHERE d.tipo = 'FACTURA' AND r.id_empresa = :pe6 AND r.eliminado = false
+                      AND (r.tipo_ambiente IS NULL OR r.tipo_ambiente = '{$amb}')
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM retencion_venta_detalle rdx
+                          JOIN ventas_cabecera vx
+                               ON vx.id_empresa = r.id_empresa AND vx.eliminado = false
+                              AND {$numFactX} = {$numSusX}
+                          WHERE rdx.id_retencion = r.id AND COALESCE(rdx.num_doc_sustento, '') <> ''
+                      )
+
+                    UNION ALL
+
+                    -- NOTAS DE CRÉDITO a la factura
+                    SELECT d.tipo, d.id, nc.fecha_emision::date, nc.importe_total
+                    FROM docs d
+                    JOIN notas_credito_cabecera nc ON {$numNc} = d.num_norm
+                    WHERE d.tipo = 'FACTURA' AND nc.id_empresa = :pe7 AND nc.eliminado = false
+                      AND nc.estado != 'anulado'
+                      AND (nc.tipo_ambiente IS NULL OR nc.tipo_ambiente = '{$amb}')
+                ),
+                abonos_doc AS (
+                    SELECT tipo, id, json_agg(json_build_array(fecha, monto) ORDER BY fecha) AS abonos
+                    FROM abonos
+                    GROUP BY tipo, id
+                )
+                SELECT d.tipo, d.id, d.id_cliente, d.numero, d.fecha_emision, d.dias_documento,
+                       d.vence_documento, d.monto, COALESCE(cl.plazo, 0) AS plazo_cliente,
+                       COALESCE(ad.abonos, '[]'::json) AS abonos
+                FROM docs d
+                LEFT JOIN clientes cl ON cl.id = d.id_cliente
+                LEFT JOIN abonos_doc ad ON ad.tipo = d.tipo AND ad.id = d.id
+                ORDER BY d.fecha_emision ASC, d.numero ASC, d.id ASC";
+
+        $st = $this->db->prepare($sql);
+        $st->execute($params);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as &$r) {
+            $r['abonos'] = json_decode((string) $r['abonos'], true) ?: [];
+        }
+        unset($r);
+        return $rows;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
     // PROVEEDOR (CxP)
     // ─────────────────────────────────────────────────────────────────────
 

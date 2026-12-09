@@ -229,9 +229,7 @@ window.RC_cambiarTipo = function () {
     document.getElementById('rc-label-entidad').textContent = esProveedor ? 'Proveedor(es)' : 'Cliente(s)';
     document.getElementById('rc-search-entidad').placeholder = esProveedor ? 'Buscar proveedores...' : 'Buscar clientes...';
     document.getElementById('rc-label-stat-entidades').textContent = esProveedor ? 'Proveedores' : 'Clientes';
-    document.getElementById('rc-label-todos').textContent = esProveedor
-        ? 'Todos los proveedores con saldo pendiente'
-        : 'Todos los clientes con saldo pendiente';
+    RC_rotuloTodos();
 
     // Al cambiar de tipo, la selección previa (clientes u proveedores) ya no aplica
     document.getElementById('rc-chips-entidad').innerHTML = '';
@@ -279,11 +277,13 @@ function RC_filtrosCambiaron() {
     const esProveedor = document.getElementById('rc_tipo').value === 'PROVEEDOR';
     const habia = !!cont.querySelector('table');
     cont.innerHTML = '<div class="text-center text-muted py-5"><i class="bi bi-filter-circle fs-3 d-block mb-2"></i>'
-        + (habia ? 'Los filtros cambiaron. Haz clic en Generar para actualizar el estado de cuenta.'
-                 : 'Selecciona uno o varios ' + (esProveedor ? 'proveedores' : 'clientes') + ' y haz clic en Generar para ver el estado de cuenta.')
+        + (habia ? 'Los filtros cambiaron. Haz clic en Generar para actualizar ' + (RC_vista() === 'PUNTUALIDAD' ? 'el comportamiento de pago.' : 'el estado de cuenta.')
+                 : 'Selecciona uno o varios ' + (esProveedor ? 'proveedores' : 'clientes') + ' y haz clic en Generar para ver '
+                   + (RC_vista() === 'PUNTUALIDAD' ? 'su comportamiento de pago.' : 'el estado de cuenta.'))
         + '</div>';
     document.getElementById('stat-entidades').textContent = '0';
     ['stat-cargos', 'stat-abonos', 'stat-saldo'].forEach(id => { document.getElementById(id).textContent = '0.00'; });
+    RC_pintarStatsPuntualidad(null);
 }
 window.RC_filtrosCambiaron = RC_filtrosCambiaron;
 
@@ -292,7 +292,7 @@ window.RC_generarReporte = function () {
     const params = new URLSearchParams(new FormData(form)).toString();
 
     const cont = document.getElementById('rc-resultados');
-    cont.innerHTML = `<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div><br><span class="text-muted small mt-2 d-inline-block">Generando estado de cuenta...</span></div>`;
+    cont.innerHTML = `<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div><br><span class="text-muted small mt-2 d-inline-block">${RC_vista() === 'PUNTUALIDAD' ? 'Analizando el comportamiento de pago...' : 'Generando estado de cuenta...'}</span></div>`;
 
     fetch(BASE_URL + '/' + RUTA_MODULO + '/generarAjax', {
         method: 'POST',
@@ -310,7 +310,9 @@ window.RC_generarReporte = function () {
     .then(res => {
         if (res.ok) {
             cont.innerHTML = res.html;
-            if (res.stats) {
+            if (res.stats && RC_vista() === 'PUNTUALIDAD') {
+                RC_pintarStatsPuntualidad(res.stats);
+            } else if (res.stats) {
                 document.getElementById('stat-entidades').textContent = res.stats.entidades;
                 document.getElementById('stat-cargos').textContent = parseFloat(res.stats.total_cargos).toFixed(2);
                 document.getElementById('stat-abonos').textContent = parseFloat(res.stats.total_abonos).toFixed(2);
@@ -392,3 +394,56 @@ window.RC_enviarCorreo = function () {
         Swal.fire('Error del Servidor', 'Detalle: ' + err.message, 'error');
     });
 };
+
+// ── Pestaña «Comportamiento de pago» ─────────────────────────────────────
+// Usa la misma tarjeta de filtros; el formulario lleva vista=PUNTUALIDAD y el selector
+// «Vencimiento según». Solo clientes: el tipo queda fijo en Cliente mientras tanto.
+function RC_vista() {
+    const el = document.getElementById('rc-vista');
+    return el ? el.value : 'ESTADO';
+}
+
+// Vista activa para la ventana «Personalizar» (abre la configuración de esa pestaña).
+window.CMG_vistaReporteActual = RC_vista;
+
+function RC_rotuloTodos() {
+    const esProveedor = document.getElementById('rc_tipo').value === 'PROVEEDOR';
+    document.getElementById('rc-label-todos').textContent = RC_vista() === 'PUNTUALIDAD'
+        ? 'Todos los clientes con documentos en el período'
+        : (esProveedor ? 'Todos los proveedores con saldo pendiente' : 'Todos los clientes con saldo pendiente');
+}
+
+window.RC_cambiarVista = function (vista) {
+    vista = vista === 'PUNTUALIDAD' ? 'PUNTUALIDAD' : 'ESTADO';
+    if (vista === RC_vista()) return;
+    document.getElementById('rc-vista').value = vista;
+    document.querySelectorAll('#rc-pestanas .nav-link').forEach(b => b.classList.toggle('active', b.dataset.vista === vista));
+
+    const punt = vista === 'PUNTUALIDAD';
+    document.getElementById('rc-campo-vencimiento').classList.toggle('d-none', !punt);
+    document.getElementById('rc-stats-estado').classList.toggle('d-none', punt);
+    document.getElementById('rc-stats-puntualidad').classList.toggle('d-none', !punt);
+
+    // Solo clientes: si venía de Proveedor se cambia a Cliente (limpia la selección).
+    const tipo = document.getElementById('rc_tipo');
+    if (punt && tipo.value !== 'CLIENTE') {
+        tipo.value = 'CLIENTE';
+        window.RC_cambiarTipo();
+    }
+    tipo.querySelector('option[value="PROVEEDOR"]').disabled = punt;
+    tipo.title = punt ? 'El comportamiento de pago se analiza solo para clientes' : '';
+
+    RC_rotuloTodos();
+    RC_filtrosCambiaron();
+};
+
+function RC_pintarStatsPuntualidad(st) {
+    const num = v => (v === null || v === undefined) ? '—' : String(Math.round(parseFloat(v) * 10) / 10);
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('pt-entidades', st ? st.entidades : 0);
+    set('pt-documentos', st ? st.documentos : 0);
+    set('pt-a-tiempo', st && st.pct_a_tiempo !== null ? num(st.pct_a_tiempo) + '%' : '—');
+    set('pt-dias-pago', st ? num(st.prom_dias_pago) : '—');
+    set('pt-atraso', st ? num(st.prom_atraso) : '—');
+    set('pt-vencido', st ? parseFloat(st.saldo_vencido || 0).toFixed(2) : '0.00');
+}

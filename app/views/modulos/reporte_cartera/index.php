@@ -20,7 +20,17 @@
             <?= \App\Helpers\ColumnasReporte::boton($rutaModulo) ?>
         </div>
         <div class="card-body p-3">
+            <!-- Pestañas: estado de cuenta o comportamiento de pago (puntualidad de los clientes) -->
+            <ul class="nav nav-tabs small mb-3" id="rc-pestanas" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button type="button" class="nav-link active py-1" data-vista="ESTADO" onclick="window.RC_cambiarVista('ESTADO')"><i class="bi bi-journal-text me-1"></i>Estado de cuenta</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button type="button" class="nav-link py-1" data-vista="PUNTUALIDAD" onclick="window.RC_cambiarVista('PUNTUALIDAD')"><i class="bi bi-stopwatch me-1"></i>Comportamiento de pago</button>
+                </li>
+            </ul>
             <form id="form-filtros-reporte" onsubmit="event.preventDefault(); window.RC_generarReporte();">
+                <input type="hidden" name="vista" id="rc-vista" value="ESTADO">
 
                 <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
                     <div>
@@ -28,6 +38,16 @@
                         <select name="tipo" id="rc_tipo" class="form-select form-select-sm shadow-none border" style="width:130px;" onchange="window.RC_cambiarTipo()">
                             <option value="CLIENTE" selected>Cliente</option>
                             <option value="PROVEEDOR">Proveedor</option>
+                        </select>
+                    </div>
+
+                    <!-- Solo en Comportamiento de pago: desde cuándo cuenta el vencimiento (mismas bases que Cuentas por Cobrar) -->
+                    <div class="d-none" id="rc-campo-vencimiento">
+                        <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Vencimiento según</label>
+                        <select name="vencimiento" id="rc-vencimiento" class="form-select form-select-sm shadow-none border" style="width:200px;" onchange="window.RC_filtrosCambiaron()" title="Fecha desde la que se mide el atraso">
+                            <option value="DOCUMENTO" selected>Días de crédito de la factura</option>
+                            <option value="CLIENTE">Plazo del cliente</option>
+                            <option value="EMISION">Fecha de emisión (sin crédito)</option>
                         </select>
                     </div>
 
@@ -115,7 +135,7 @@
             </form>
         </div>
         <div class="card-footer bg-white border-top py-2 px-3">
-            <div class="cmg-control-card__stats">
+            <div class="cmg-control-card__stats" id="rc-stats-estado">
                 <div class="cmg-control-card__stat">
                     <i class="bi bi-people bg-primary bg-opacity-10 text-primary"></i>
                     <div>
@@ -142,6 +162,51 @@
                     <div>
                         <div class="cmg-control-card__stat-value">$<span id="stat-saldo">0.00</span></div>
                         <div class="cmg-control-card__stat-label">Saldo Total</div>
+                    </div>
+                </div>
+            </div>
+            <!-- Indicadores de Comportamiento de pago -->
+            <div class="cmg-control-card__stats d-none" id="rc-stats-puntualidad">
+                <div class="cmg-control-card__stat">
+                    <i class="bi bi-people bg-primary bg-opacity-10 text-primary"></i>
+                    <div>
+                        <div class="cmg-control-card__stat-value"><span id="pt-entidades">0</span></div>
+                        <div class="cmg-control-card__stat-label">Clientes</div>
+                    </div>
+                </div>
+                <div class="cmg-control-card__stat">
+                    <i class="bi bi-file-earmark-text bg-secondary bg-opacity-10 text-secondary"></i>
+                    <div>
+                        <div class="cmg-control-card__stat-value"><span id="pt-documentos">0</span></div>
+                        <div class="cmg-control-card__stat-label">Documentos</div>
+                    </div>
+                </div>
+                <div class="cmg-control-card__stat">
+                    <i class="bi bi-check2-circle bg-success bg-opacity-10 text-success"></i>
+                    <div>
+                        <div class="cmg-control-card__stat-value"><span id="pt-a-tiempo">0</span></div>
+                        <div class="cmg-control-card__stat-label">Pagadas a tiempo</div>
+                    </div>
+                </div>
+                <div class="cmg-control-card__stat">
+                    <i class="bi bi-calendar-check bg-info bg-opacity-10 text-info"></i>
+                    <div>
+                        <div class="cmg-control-card__stat-value"><span id="pt-dias-pago">0</span></div>
+                        <div class="cmg-control-card__stat-label">Prom. días en pagar</div>
+                    </div>
+                </div>
+                <div class="cmg-control-card__stat">
+                    <i class="bi bi-hourglass-split bg-danger bg-opacity-10 text-danger"></i>
+                    <div>
+                        <div class="cmg-control-card__stat-value"><span id="pt-atraso">0</span></div>
+                        <div class="cmg-control-card__stat-label">Prom. días de atraso</div>
+                    </div>
+                </div>
+                <div class="cmg-control-card__stat">
+                    <i class="bi bi-exclamation-triangle bg-warning bg-opacity-10 text-warning"></i>
+                    <div>
+                        <div class="cmg-control-card__stat-value">$<span id="pt-vencido">0</span></div>
+                        <div class="cmg-control-card__stat-label">Vencido pendiente</div>
                     </div>
                 </div>
             </div>

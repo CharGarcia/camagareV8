@@ -5,7 +5,7 @@ categoria: Reportes
 tipo: guia
 visibilidad: todos
 etiquetas: personalizar reporte, reportes de produccion, personalizar, columnas del reporte, ocultar columnas, mostrar columnas, quitar columna, no quiero ver una columna, columnas del pdf, columnas del excel, orientación del pdf, pdf horizontal, pdf vertical, hoja horizontal, hoja vertical, apaisado, retrato, configurar reporte, reporte por empresa, botón personalizar, no veo el botón personalizar, restablecer reporte, solo administradores, nivel 2, nivel 3, reporte de compras, reporte de ventas, cuentas por cobrar, cuentas por pagar, cartera, agregar columna, columna ruc, columna vendedor, raya, columna no disponible, reporte de cartera, estado de cuenta, reporte consolidado
-version: 1.6
+version: 1.7
 orden: 37
 estado: activo
 ---
@@ -33,7 +33,7 @@ tal como lo dejó el administrador.
 | Cuentas por Cobrar | Sí | La vista Detallado |
 | Cuentas por Pagar | Sí | La vista Detallado |
 | Reporte de Ventas | Sí | Todas sus agrupaciones; se eligen las columnas a ocultar |
-| Reporte de Cartera | Sí | El estado de cuenta de cada cliente o proveedor (también lo que se envía por correo) |
+| Reporte de Cartera | Sí | El estado de cuenta de cada cliente o proveedor (también lo que se envía por correo) y la pestaña Comportamiento de pago (se personaliza estando en esa pestaña) |
 | Reporte Consolidado de Transacciones | Sí | La tabla y el PDF (resumen por documento). El Excel, que es el detalle por hoja, no se personaliza |
 | Reportes de producción | Sí | Las cuatro pestañas (producción por producto, consumo de insumos, órdenes cerradas y costo por mes) |
 | Recorrido de usuarios | Sí | La lista de paradas (pantalla, Excel y PDF por separado). El mapa no cambia |
@@ -127,6 +127,7 @@ confirmación antes de hacerlo.
 
 ## Historial de cambios
 
+- **1.7** (09-12-2026) — Disponible en la pestaña **Comportamiento de pago** del Reporte de Cartera (la columna *Días prom. por monto* viene apagada en el PDF).
 - **1.6** (05-12-2026) — Disponible en **Recorrido de usuarios** (lista de paradas; las coordenadas vienen apagadas en pantalla y encendidas en Excel y PDF).
 - **1.5** (19-11-2026) — Disponible en **Reportes de producción** (sus cuatro pestañas; en *Órdenes cerradas*, columnas opcionales Fórmula, Responsable y Bodega).
 - **1.4** (16-11-2026) — Disponible en el **Reporte Consolidado de Transacciones** (pantalla y PDF).
