@@ -225,6 +225,13 @@ class ReporteVentasController extends BaseModuloController
                 'SOLO'    => 'SOLO',
                 default   => 'EXCLUIR',
             },
+            // Selector "Anuladas", mismo esquema: EXCLUIR (por defecto) | INCLUIR (válidos +
+            // anuladas) | SOLO (solo anuladas). Lo aplica el repositorio (condEstado).
+            'anuladas'       => match (strtoupper(trim((string) ($_REQUEST['anuladas'] ?? '')))) {
+                'INCLUIR' => 'INCLUIR',
+                'SOLO'    => 'SOLO',
+                default   => 'EXCLUIR',
+            },
             // El alcance del usuario (§6: `id_vendedor_filtro` / `id_usuario_filtro`)
             // lo agrega resolverAlcance(), que ya conoce las empresas del reporte.
         ];
@@ -284,6 +291,23 @@ class ReporteVentasController extends BaseModuloController
             'SOLO'    => 'Solo documentos en borrador',
             default   => '',
         };
+    }
+
+    /** Texto de los selectores "Borradores" y "Anuladas" para la cabecera del Excel. */
+    private function describirEstados(array $filtros): string
+    {
+        $anul = match ($filtros['anuladas'] ?? 'EXCLUIR') {
+            'INCLUIR' => 'Incluye documentos anulados',
+            'SOLO'    => 'Solo documentos anulados',
+            default   => '',
+        };
+        return implode(' · ', array_filter([$this->describirBorradores((string) ($filtros['borradores'] ?? 'EXCLUIR')), $anul]));
+    }
+
+    /** ¿El reporte trae documentos que no son ventas válidas (borradores o anulados)? */
+    private static function conOtrosEstados(array $filtros): bool
+    {
+        return ($filtros['borradores'] ?? 'EXCLUIR') !== 'EXCLUIR' || ($filtros['anuladas'] ?? 'EXCLUIR') !== 'EXCLUIR';
     }
 
     /**
@@ -887,6 +911,7 @@ class ReporteVentasController extends BaseModuloController
                 'rentabilidad' => self::esRentabilidad((string) $filtros['agrupar_por']) ? self::totalesRentabilidad($rows) : null,
                 'consolidado' => $consolidado,
                 'borradores'  => $filtros['borradores'],
+                'anuladas'    => $filtros['anuladas'],
                 // Columnas ocultas en pantalla con que se pintaron las filas: la cabecera usa las mismas.
                 'ocultas'     => array_keys($ocultas),
             ]);
@@ -1045,7 +1070,7 @@ class ReporteVentasController extends BaseModuloController
             $badgeColor = match($estado) {
                 'autorizado', 'autorizada' => 'bg-success bg-opacity-10 text-success border-success',
                 'borrador' => 'bg-secondary bg-opacity-10 text-secondary border-secondary',
-                'anulado' => 'bg-danger bg-opacity-10 text-danger border-danger',
+                'anulado', 'anulada' => 'bg-danger bg-opacity-10 text-danger border-danger',
                 default => 'bg-primary bg-opacity-10 text-primary border-primary'
             };
             $retenciones = number_format((float)($r['retenciones'] ?? 0), 2);
@@ -1330,8 +1355,8 @@ class ReporteVentasController extends BaseModuloController
                 }
             } else {
                 // Consolidado: columna "Estab." al inicio con el establecimiento dueño del documento.
-                // Con borradores: columna "Estado" para distinguirlos de los documentos válidos.
-                $conEstado = $filtros['borradores'] !== 'EXCLUIR';
+                // Con borradores o anuladas: columna "Estado" para distinguirlos de los documentos válidos.
+                $conEstado = self::conOtrosEstados($filtros);
                 // Notas de crédito: columna "Motivo" tras el cliente, como en la pantalla.
                 $conMotivo = self::conMotivo($filtros);
                 $headers = array_merge($consolidado ? ['Estab.'] : [], ['Fecha', 'Factura', 'Cliente', 'RUC/Cédula'], $conMotivo ? ['Motivo'] : [], $conEstado ? ['Estado'] : [], ['Vendedor', 'Usuario', 'Clave Acceso', 'Base 0%', 'Base IVA', 'IVA', 'Total', 'Retenciones']);
@@ -1375,7 +1400,7 @@ class ReporteVentasController extends BaseModuloController
                     $consolidado ? [null] : [],
                     ['fecha_emision', 'numero_factura', 'cliente_nombre', 'cliente_ruc'],
                     self::conMotivo($filtros) ? [null] : [],
-                    $filtros['borradores'] !== 'EXCLUIR' ? ['estado'] : [],
+                    self::conOtrosEstados($filtros) ? ['estado'] : [],
                     ['vendedor_nombre', 'usuario_nombre', 'clave_acceso'],
                     $montos,
                     ['retenciones']
@@ -1394,7 +1419,7 @@ class ReporteVentasController extends BaseModuloController
                 $exportData = array_map($sinOcultas, $exportData);
             }
 
-            $borradoresTxt = $this->describirBorradores($filtros['borradores']);
+            $borradoresTxt = $this->describirEstados($filtros);
             $reportService = new \App\Services\ReportService();
             $reportService->exportToExcel('Ventas', $headers, $exportData, 'Reporte_Ventas', $nombreEmpresa,
                 $borradoresTxt !== '' ? ['Estados' => $borradoresTxt] : []);
@@ -2323,6 +2348,11 @@ class ReporteVentasController extends BaseModuloController
                 'INCLUIR' => 'Incluidos (válidos + borradores)',
                 'SOLO'    => 'Solo documentos en borrador',
                 default   => 'Excluidos (solo documentos válidos)',
+            },
+            'Anuladas'          => match ($filtros['anuladas'] ?? 'EXCLUIR') {
+                'INCLUIR' => 'Incluidas (válidos + anulados)',
+                'SOLO'    => 'Solo documentos anulados',
+                default   => 'Excluidas',
             },
             'Vendedor'          => $vendedorTxt,
             'Cajero'            => $this->describirCajero($filtros),

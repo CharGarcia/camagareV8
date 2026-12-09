@@ -172,23 +172,33 @@ class ReporteVentasRepository extends BaseRepository
     }
 
     /**
-     * Condición de estado según el selector "Borradores" del reporte:
+     * Condición de estado según los selectores "Borradores" y "Anuladas" del reporte
+     * (cada uno EXCLUIR | INCLUIR | SOLO):
      *  - EXCLUIR (por defecto, y también cuando no llega, como en la API móvil o en
-     *    Índices Financieros): solo `$validos`, los documentos que cuentan como venta.
-     *  - INCLUIR: `$validos` + los borradores.
-     *  - SOLO:    únicamente los borradores.
-     * El borrador se reconoce igual que en getResumenEstados() (LOWER(estado)), así el
-     * modo SOLO coincide con el contador "Borr." de la pantalla.
+     *    Índices Financieros): ese grupo no entra; los `$validos` (los documentos que
+     *    cuentan como venta) sí.
+     *  - INCLUIR: `$validos` + ese grupo.
+     *  - SOLO:    deja fuera a los `$validos`; entra ese grupo (y el otro si está en
+     *    INCLUIR o SOLO). P. ej. "Solo anuladas" = únicamente los documentos anulados.
+     * Borrador y anulado se reconocen igual que en getResumenEstados() (LOWER(estado)),
+     * así el modo SOLO coincide con los contadores "Borr." y "Anul." de la pantalla.
      */
     private function condEstado(string $validos, array $filtros): string
     {
-        $esBorrador = "LOWER({alias}.estado) = 'borrador'";
-        return match (strtoupper((string) ($filtros['borradores'] ?? ''))) {
-            'INCLUIR' => "({$validos} OR {$esBorrador})",
-            'SOLO'    => $esBorrador,
-            default   => $validos,
-        };
+        $borr = strtoupper((string) ($filtros['borradores'] ?? ''));
+        $anul = strtoupper((string) ($filtros['anuladas'] ?? ''));
+        $partes = ($borr === 'SOLO' || $anul === 'SOLO') ? [] : [$validos];
+        if (in_array($borr, ['INCLUIR', 'SOLO'], true)) {
+            $partes[] = "LOWER({alias}.estado) = 'borrador'";
+        }
+        if (in_array($anul, ['INCLUIR', 'SOLO'], true)) {
+            $partes[] = self::COND_ANULADO;
+        }
+        return count($partes) === 1 ? $partes[0] : '(' . implode(' OR ', $partes) . ')';
     }
+
+    /** Documento anulado (mismo criterio que el contador "Anul." de getResumenEstados()). */
+    private const COND_ANULADO = "LOWER({alias}.estado) IN ('anulado', 'anulada')";
 
     /**
      * Estados que cuentan como venta en un RECIBO: todo lo que no esté anulado ni
@@ -199,13 +209,24 @@ class ReporteVentasRepository extends BaseRepository
      * `facturado` ya está en la factura que generó: contarlo duplicaría la venta.
      *
      * Por eso el selector "Borradores" no aplica a los recibos: con "Solo borradores" no
-     * sale ninguno (su borrador no es un documento pendiente de autorizar).
+     * sale ninguno (su borrador no es un documento pendiente de autorizar). El selector
+     * "Anuladas" sí aplica, igual que en condEstado().
      */
     private function condEstadoRecibo(array $filtros): string
     {
-        return strtoupper((string) ($filtros['borradores'] ?? '')) === 'SOLO'
-            ? 'false'
-            : "{alias}.estado NOT IN ('anulado', 'facturado')";
+        $borr = strtoupper((string) ($filtros['borradores'] ?? ''));
+        $anul = strtoupper((string) ($filtros['anuladas'] ?? ''));
+        $partes = ($borr === 'SOLO' || $anul === 'SOLO')
+            ? []
+            : ["{alias}.estado NOT IN ('anulado', 'facturado')"];
+        if (in_array($anul, ['INCLUIR', 'SOLO'], true)) {
+            $partes[] = self::COND_ANULADO;
+        }
+        return match (count($partes)) {
+            0       => 'false',
+            1       => $partes[0],
+            default => '(' . implode(' OR ', $partes) . ')',
+        };
     }
 
     /** ¿El reporte es el neto "Facturas − Notas de crédito"? */

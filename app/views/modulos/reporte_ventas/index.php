@@ -192,6 +192,19 @@
                         </select>
                     </div>
 
+                    <div>
+                        <label class="form-label small fw-bold mb-1 text-muted text-uppercase d-flex align-items-center" style="font-size:.65rem;">
+                            <i class="bi bi-x-octagon me-1"></i>Anuladas
+                            <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rv_anuladas', 'anuladas') ?>
+                        </label>
+                        <select name="anuladas" id="rv_anuladas" class="form-select form-select-sm shadow-none border" style="width:150px;" onchange="window.RV_filtrosCambiados()"
+                                title="Por defecto el reporte no muestra documentos anulados. Con «Solo anuladas» y un cliente ves las facturas que se le anularon.">
+                            <option value="EXCLUIR" selected>Sin anuladas</option>
+                            <option value="INCLUIR">Con anuladas</option>
+                            <option value="SOLO">Solo anuladas</option>
+                        </select>
+                    </div>
+
                     <div style="flex:1 1 150px;min-width:0;">
                         <label class="form-label small fw-bold mb-1 text-muted text-uppercase d-flex align-items-center" style="font-size:.65rem;">
                             <i class="bi bi-person-badge me-1"></i>Vendedor

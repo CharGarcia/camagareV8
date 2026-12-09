@@ -1,12 +1,12 @@
 ---
 titulo: Reporte de ventas
-resumen: Ventas del periodo con filtros por cliente, vendedor, cajero, producto y borradores, agrupables, ordenables y exportables.
+resumen: Ventas del periodo con filtros por cliente, vendedor, cajero, producto, borradores y anuladas, agrupables, ordenables y exportables.
 categoria: Reportes
 ruta_modulo: modulos/reporte_ventas
 tipo: modulo
 visibilidad: todos
-etiquetas: personalizar, personalizar columnas, ocultar columnas, columnas del pdf, columnas del excel, pdf horizontal, pdf vertical, orientacion del pdf, reporte de ventas, ventas, cuanto vendi, por cliente, por vendedor, por producto, estadisticas, exportar, pdf, excel, establecimientos, sucursales, matriz, mismo ruc, consolidado por ruc, borradores, borrador, facturas en borrador, incluir borradores, documentos sin autorizar, pendientes de enviar al sri, ordenar, ordenamiento, ordenar por columna, de mayor a menor, quien compro mas, saldo por cobrar, saldo x cobrar, cuanto me debe el cliente, nro facturas, numero de documentos, cartera en el reporte de ventas, acceso total, permiso de ver todos, registros propios, solo mis ventas, no veo las ventas de otro, cada usuario ve lo suyo, documentos migrados no aparecen, cartera del vendedor, mis clientes, clientes asignados, vendedor vinculado, usuario del sistema, el vendedor no ve nada, asesor solo ve sus clientes, nivel de usuario, administrador ve todo, el asesor ve las ventas de todos, imprimir el reporte, logo en el pdf, el pdf sale angosto, el pdf no ocupa la hoja, nombre del producto cortado, filtros aplicados en el pdf, encabezado del pdf, totales repetidos en el pdf, pdf horizontal, numero de pagina, boton buscar, no se actualiza, no cambia al elegir, hay que pulsar buscar, boton amarillo, filtros sin aplicar, unidades vendidas, unidades por mes, cantidades por mes, cuantas unidades vendi, ventas por producto y mes, producto por mes, rotacion mensual, tabla por meses, una columna por mes, marca, categoria, filtrar por marca, filtrar por categoria, total de una categoria, solo lo de la categoria, la factura completa, el total no cuadra con el filtro, filtrar por producto, filtrar por variante, fila de totales, total al final de la tabla, no sale el total en pantalla, suma de la tabla, ventas de una marca, ventas de una categoria, linea de productos, participacion por producto, porcentaje de ventas, porcentaje de unidades, % venta, % unidades, unidad de medida, total venta sin iva, producto mas vendido, cajero, por cajero, por usuario, ventas por usuario, ventas de un cajero, quien facturo, recibos de venta, recibos no aparecen, no salen los recibos, recibos en borrador, todos los documentos, facturas y recibos juntos, facturas recibos y notas de credito, ventas totales, grafico, ocultar grafico, acordeon, vendedores que puede ver, solo algunos vendedores, ocultar vendedores, coordinador de zona, ver las ventas de ciertos vendedores, donde esta el resumen diario, cliente por categoria, categorias por cliente, que compro cada cliente, cuanto compro cada cliente de cada categoria, productos por cliente, unidades por cliente, una columna por categoria, total general por cliente, motivo de la nota de credito, columna motivo, por que se hizo la nota de credito, razon de la devolucion, rentabilidad, utilidad, utilidad por producto, utilidad bruta, ganancia, cuanto gane, margen, margen de ganancia, markup, costo de ventas, costo de lo vendido, rentabilidad por categoria, rentabilidad por marca, rentabilidad por mes, producto mas rentable, productos que dejan perdida, vendido bajo el costo, ocultar costos al vendedor, rentabilidad por cliente, rentabilidad por vendedor, cliente mas rentable, utilidad por vendedor, cuanto deja cada cliente, solo servicios, solo productos, bienes y servicios, tipo de produccion, separar productos de servicios, utilidad negativa, perdida, por que sale negativo, donde se perdio, detalle de la rentabilidad, documentos de la fila, precio bajo el costo, descuento alto, costo fuera de lo normal, costo equivocado, nc sin reingreso
-version: 1.27
+etiquetas: personalizar, personalizar columnas, ocultar columnas, columnas del pdf, columnas del excel, pdf horizontal, pdf vertical, orientacion del pdf, reporte de ventas, ventas, cuanto vendi, por cliente, por vendedor, por producto, estadisticas, exportar, pdf, excel, establecimientos, sucursales, matriz, mismo ruc, consolidado por ruc, borradores, borrador, facturas en borrador, incluir borradores, documentos sin autorizar, pendientes de enviar al sri, ordenar, ordenamiento, ordenar por columna, de mayor a menor, quien compro mas, saldo por cobrar, saldo x cobrar, cuanto me debe el cliente, nro facturas, numero de documentos, cartera en el reporte de ventas, acceso total, permiso de ver todos, registros propios, solo mis ventas, no veo las ventas de otro, cada usuario ve lo suyo, documentos migrados no aparecen, cartera del vendedor, mis clientes, clientes asignados, vendedor vinculado, usuario del sistema, el vendedor no ve nada, asesor solo ve sus clientes, nivel de usuario, administrador ve todo, el asesor ve las ventas de todos, imprimir el reporte, logo en el pdf, el pdf sale angosto, el pdf no ocupa la hoja, nombre del producto cortado, filtros aplicados en el pdf, encabezado del pdf, totales repetidos en el pdf, pdf horizontal, numero de pagina, boton buscar, no se actualiza, no cambia al elegir, hay que pulsar buscar, boton amarillo, filtros sin aplicar, unidades vendidas, unidades por mes, cantidades por mes, cuantas unidades vendi, ventas por producto y mes, producto por mes, rotacion mensual, tabla por meses, una columna por mes, marca, categoria, filtrar por marca, filtrar por categoria, total de una categoria, solo lo de la categoria, la factura completa, el total no cuadra con el filtro, filtrar por producto, filtrar por variante, fila de totales, total al final de la tabla, no sale el total en pantalla, suma de la tabla, ventas de una marca, ventas de una categoria, linea de productos, participacion por producto, porcentaje de ventas, porcentaje de unidades, % venta, % unidades, unidad de medida, total venta sin iva, producto mas vendido, cajero, por cajero, por usuario, ventas por usuario, ventas de un cajero, quien facturo, recibos de venta, recibos no aparecen, no salen los recibos, recibos en borrador, todos los documentos, facturas y recibos juntos, facturas recibos y notas de credito, ventas totales, grafico, ocultar grafico, acordeon, vendedores que puede ver, solo algunos vendedores, ocultar vendedores, coordinador de zona, ver las ventas de ciertos vendedores, donde esta el resumen diario, cliente por categoria, categorias por cliente, que compro cada cliente, cuanto compro cada cliente de cada categoria, productos por cliente, unidades por cliente, una columna por categoria, total general por cliente, motivo de la nota de credito, columna motivo, por que se hizo la nota de credito, razon de la devolucion, rentabilidad, utilidad, utilidad por producto, utilidad bruta, ganancia, cuanto gane, margen, margen de ganancia, markup, costo de ventas, costo de lo vendido, rentabilidad por categoria, rentabilidad por marca, rentabilidad por mes, producto mas rentable, productos que dejan perdida, vendido bajo el costo, ocultar costos al vendedor, rentabilidad por cliente, rentabilidad por vendedor, cliente mas rentable, utilidad por vendedor, cuanto deja cada cliente, solo servicios, solo productos, bienes y servicios, tipo de produccion, separar productos de servicios, utilidad negativa, perdida, por que sale negativo, donde se perdio, detalle de la rentabilidad, documentos de la fila, precio bajo el costo, descuento alto, costo fuera de lo normal, costo equivocado, nc sin reingreso, anuladas, facturas anuladas, documentos anulados, anuladas por cliente, facturas anuladas de un cliente, ver anuladas, solo anuladas, incluir anuladas, que facturas se anularon, notas de credito anuladas, recibos anulados
+version: 1.28
 orden: 10
 estado: activo
 ---
@@ -27,12 +27,13 @@ qué, en el periodo que se indique.
 | Marca / Categoría | Solo los productos de esa marca o categoría (las de la ficha del producto). Están en la primera fila, a continuación de *Agrupar por*. Ver la sección *Filtrar por producto, variante, marca o categoría* |
 | Tipo | *Todos*, **Solo productos** o **Solo servicios**, según el *Tipo de producción* de la ficha del producto (bien o servicio). Como Marca y Categoría, cuenta solo esas líneas, en todas las vistas y en las tarjetas de totales. Las líneas sin producto del catálogo (concepto libre) no entran cuando se elige un tipo |
 | Borradores | *Sin borradores* (por defecto), *Con borradores* o *Solo borradores*. Ver la sección *Documentos en borrador* |
+| Anuladas | *Sin anuladas* (por defecto), *Con anuladas* o *Solo anuladas*. Ver la sección *Documentos anulados* |
 
 Los filtros se combinan: *las ventas del producto X al cliente Y en marzo*.
 
 **El reporte solo se consulta al pulsar Buscar** (o Enter en el formulario).
 Cambiar un filtro —tipo de documento, agrupación, marca, categoría, año, mes,
-fechas, establecimientos, cliente, borradores, vendedor, producto, variante,
+fechas, establecimientos, cliente, borradores, anuladas, vendedor, producto, variante,
 info adicional o los botones de limpiar— no actualiza la tabla: el botón
 **Buscar se pone en ámbar** para avisar que hay filtros sin aplicar. Así se
 pueden ajustar varios filtros seguidos y lanzar una sola consulta. Ordenar por
@@ -91,15 +92,16 @@ Es lo que más cambia las cifras:
   venta salvo que esté anulado o facturado**, igual que en Cuentas por Cobrar y
   en la Caja POS. El selector *Borradores* no les aplica (con *Solo borradores*
   no sale ningún recibo).
-- **Anulada**: dejada sin efecto. No es venta y nunca entra en el reporte; la
-  tarjeta de documentos solo muestra cuántas hay (*Anul.*).
+- **Anulada**: dejada sin efecto. No es venta y por defecto no entra en el
+  reporte; la tarjeta de documentos solo muestra cuántas hay (*Anul.*). Para
+  verlas, use el selector **Anuladas** (sección *Documentos anulados*).
 
 Por defecto el reporte suma únicamente lo que es venta: facturas y notas de
 crédito autorizadas, y recibos no anulados. Un recibo que ya se facturó no se cuenta
 dos veces: aparece como la factura.
 
-Si el reporte no coincide con lo esperado, revise primero el selector
-**Borradores**.
+Si el reporte no coincide con lo esperado, revise primero los selectores
+**Borradores** y **Anuladas**.
 
 ## Documentos en borrador
 
@@ -126,6 +128,35 @@ Cuando se incluyen borradores:
 La estrella junto al selector lo guarda como favorito, para que el reporte abra
 siempre con esa opción. Solo aparecen los borradores del ambiente actual de la
 empresa (producción o pruebas), igual que en el listado de Facturas de Venta.
+
+## Documentos anulados
+
+El selector **Anuladas** (junto a *Borradores*) decide si los documentos
+anulados entran al reporte:
+
+- **Sin anuladas** (por defecto): no aparecen, como siempre.
+- **Con anuladas**: se agregan a la tabla, las tarjetas, el gráfico, el PDF y el
+  Excel, junto a los documentos válidos.
+- **Solo anuladas**: lista únicamente los documentos anulados.
+
+**Ver las facturas anuladas de un cliente**: elija el cliente en el filtro
+*Cliente*, el período en las fechas, *Solo anuladas* en el selector y pulse
+**Buscar**. Con *Tipo de documento* puede ver también notas de crédito o recibos
+anulados.
+
+Cuando se incluyen anuladas:
+
+- En el detallado cada documento muestra su estado (*ANULADO* en rojo) y la fila
+  sale tachada.
+- La tarjeta de documentos cambia a *Doc. Aut. + Anul.* o *Doc. Anulados*, y el
+  **Gran Total** indica *(con anuladas)* o *(solo anuladas)*. Ojo: con *Con
+  anuladas* el total suma documentos que ya no son venta.
+- El PDF lleva en el encabezado la línea *Anuladas* y el Excel la línea
+  *Estados*; el Excel del detallado agrega la columna **Estado**.
+- Se combina con *Borradores*: *Solo borradores* + *Solo anuladas* lista ambos.
+
+Como el resto del reporte, solo muestra documentos de **producción**. La
+estrella junto al selector lo guarda como favorito.
 
 ## Consolidar varios establecimientos (solo desde la matriz)
 
@@ -633,6 +664,7 @@ El paso a paso está en la guía *Personalizar un reporte para toda la empresa*.
 
 ## Historial de cambios
 
+- **1.28** (09-12-2026) — Nuevo selector **Anuladas** (*Sin anuladas* / *Con anuladas* / *Solo anuladas*): permite ver los documentos anulados, por ejemplo las facturas anuladas de un cliente. Se refleja en la tabla, las tarjetas, el PDF y el Excel.
 - **1.27** (20-11-2026) — **Detalle de una fila de rentabilidad**: al hacer clic en una fila se abre la lista de documentos que la forman, la peor utilidad primero, con el origen del costo y la **posible causa** (precio bajo el costo, descuento alto, costo fuera de lo normal, NC sin reingreso, kit, sin costo, costo estimado). Corregido: con un filtro por línea activo (Marca, Categoría, Tipo, Producto), el costo de los demás productos de la misma factura ya no se carga a las líneas filtradas.
 - **1.26** (20-11-2026) — Nuevas vistas **Rentabilidad por Cliente** y **Rentabilidad por Vendedor** (con clientes y productos distintos). Nuevo filtro **Tipo** (*Solo productos* / *Solo servicios*), que aplica a todas las vistas del reporte, al PDF y al Excel.
 - **1.25** (20-11-2026) — Nuevas agrupaciones de **Rentabilidad**: por **Producto**, por **Categoría**, por **Marca** y por **Mes**, con venta sin IVA, costo de lo vendido (del kardex; si no hubo movimiento, se estima con la ficha del producto), utilidad, margen %, markup % y % de la utilidad. También llegan a la tarjeta **Utilidad bruta**, al gráfico, al PDF y al Excel. El administrador puede ocultárselas a un usuario de nivel 1 en *Permisos por módulo*.

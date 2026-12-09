@@ -343,10 +343,21 @@ window.RV_generarReporte = function () {
                 // con el que se generó el reporte (res.borradores), igual que filas y totales.
                 const aut = parseInt(res.estados.autorizados, 10) || 0;
                 const bor = parseInt(res.estados.borradores, 10) || 0;
+                const anu = parseInt(res.estados.anulados, 10) || 0;
+                // Selectores "Borradores" y "Anuladas" (EXCLUIR | INCLUIR | SOLO), mismo criterio
+                // que condEstado() del repositorio: un SOLO deja fuera a los autorizados.
+                const modoB = res.borradores || 'EXCLUIR', modoA = res.anuladas || 'EXCLUIR';
+                const haySolo = modoB === 'SOLO' || modoA === 'SOLO';
+                const partes = [];
+                if (!haySolo) partes.push(['Aut.', aut]);
+                if (modoB !== 'EXCLUIR') partes.push(['Borr.', bor]);
+                if (modoA !== 'EXCLUIR') partes.push(['Anul.', anu]);
                 const [etiqueta, docs, notaTotal] =
-                    res.borradores === 'SOLO'    ? ['Doc. Borradores',   bor,       ' (solo borradores)'] :
-                    res.borradores === 'INCLUIR' ? ['Doc. Aut. + Borr.', aut + bor, ' (con borradores)']  :
-                                                   ['Doc. Autorizados',  aut,       ''];
+                    partes.length === 1 && !haySolo ? ['Doc. Autorizados', aut, ''] :
+                    partes.length === 1 ? [modoB === 'SOLO' ? 'Doc. Borradores' : 'Doc. Anulados', partes[0][1],
+                                           modoB === 'SOLO' ? ' (solo borradores)' : ' (solo anuladas)'] :
+                    ['Doc. ' + partes.map(p => p[0]).join(' + '), partes.reduce((s, p) => s + p[1], 0),
+                     ' (' + partes.filter(p => p[0] !== 'Aut.').map(p => p[0] === 'Borr.' ? 'con borradores' : 'con anuladas').join(', ') + ')'];
                 document.getElementById('stat-documentos').textContent       = docs;
                 document.getElementById('stat-documentos-label').textContent = etiqueta;
                 document.getElementById('stat-total-nota').textContent       = notaTotal;
