@@ -220,6 +220,11 @@ class EmpleadoRepository extends BaseRepository
         if (array_key_exists('porcentaje_discapacidad', $data) && $this->columnaExiste($this->table, 'porcentaje_discapacidad')) {
             $out['porcentaje_discapacidad'] = max(0, min(100, (int) $data['porcentaje_discapacidad']));
         }
+        // database/2026-12-09_empleados_relacion_trabajo_iess.sql (la llena Carga de Empleados).
+        if (array_key_exists('relacion_trabajo_iess', $data) && $this->columnaExiste($this->table, 'relacion_trabajo_iess')) {
+            $v = trim((string) $data['relacion_trabajo_iess']);
+            $out['relacion_trabajo_iess'] = $v === '' ? null : mb_substr($v, 0, 100);
+        }
         return $out;
     }
 

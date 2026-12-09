@@ -1466,11 +1466,19 @@ class ConfiguracionContableController extends BaseModuloController
 
         try {
             $data = $this->repository->getSugerenciasReglasProveedor($idEmpresa, ctype_digit($anio) ? (int) $anio : null);
+            $idsOrigen = [];
             foreach ($data as &$fila) {
                 $fila['ejemplos'] = json_decode((string) $fila['ejemplos'], true) ?: [];
+                $fila['opciones'] = json_decode((string) ($fila['opciones'] ?? ''), true) ?: [];
+                $idsOrigen[] = (int) $fila['id_origen'];
+                foreach ($fila['opciones'] as $op) {
+                    $idsOrigen[] = (int) ($op['id_origen'] ?? 0);
+                }
             }
             unset($fila);
-            echo json_encode(['ok' => true, 'data' => $data]);
+            // Cuentas de cada proveedor candidato: la sugerencia muestra qué se copiará.
+            $cuentas = $this->repository->getCuentasCompraProveedores($idEmpresa, $idsOrigen);
+            echo json_encode(['ok' => true, 'data' => $data, 'cuentas' => (object) $cuentas]);
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             echo json_encode(['ok' => false, 'error' => 'No se pudieron calcular las sugerencias.']);

@@ -1623,7 +1623,8 @@ class AsientoProgramadoRepository extends BaseRepository
      * Es solo una sugerencia: el usuario decide si la aplica.
      *
      * @return array<int, array<string, mixed>> id_destino, destino, id_origen, origen, comunes,
-     *         items_destino, ejemplos (json), alternativas, cuentas_origen
+     *         items_destino, ejemplos (json), alternativas, cuentas_origen, opciones (json: los
+     *         candidatos con sus ítems en común, el sugerido primero)
      */
     public function getSugerenciasReglasProveedor(int $idEmpresa, ?int $anio = null): array
     {
@@ -1638,16 +1639,22 @@ class AsientoProgramadoRepository extends BaseRepository
         }
         $cond = self::COND_REGLA_COMPRA_PROVEEDOR;
 
+        // items: un ítem por proveedor (clave normalizada) con un texto legible tal como llegó en
+        // la compra, para mostrarlo en la sugerencia en lugar de la clave en minúsculas.
         $sql = "WITH items AS (
-                    SELECT c.id_proveedor, {$norm} AS item
-                    FROM compras_detalle d
-                    INNER JOIN compras_cabecera c ON c.id = d.id_compra
-                    WHERE c.id_empresa = :e AND c.eliminado = false{$filtroCompra}
-                    UNION
-                    SELECT l.id_proveedor, {$norm}
-                    FROM liquidaciones_detalle d
-                    INNER JOIN liquidaciones_cabecera l ON l.id = d.id_cabecera
-                    WHERE l.id_empresa = :e2 AND l.eliminado = false{$filtroLiq}
+                    SELECT id_proveedor, item, MIN(texto) AS texto
+                    FROM (
+                        SELECT c.id_proveedor, {$norm} AS item, TRIM(d.descripcion) AS texto
+                        FROM compras_detalle d
+                        INNER JOIN compras_cabecera c ON c.id = d.id_compra
+                        WHERE c.id_empresa = :e AND c.eliminado = false{$filtroCompra}
+                        UNION ALL
+                        SELECT l.id_proveedor, {$norm}, TRIM(d.descripcion)
+                        FROM liquidaciones_detalle d
+                        INNER JOIN liquidaciones_cabecera l ON l.id = d.id_cabecera
+                        WHERE l.id_empresa = :e2 AND l.eliminado = false{$filtroLiq}
+                    ) x
+                    GROUP BY id_proveedor, item
                 ),
                 configurados AS (
                     SELECT ap.id_referencia AS id_proveedor, COUNT(*) AS cuentas
@@ -1659,7 +1666,7 @@ class AsientoProgramadoRepository extends BaseRepository
                 comunes AS (
                     SELECT dst.id_proveedor AS id_destino, src.id_proveedor AS id_origen,
                            COUNT(*) AS comunes,
-                           (array_agg(dst.item ORDER BY dst.item))[1:5] AS ejemplos
+                           (array_agg(dst.texto ORDER BY dst.texto))[1:30] AS ejemplos
                     FROM items dst
                     INNER JOIN items src ON src.item = dst.item AND src.id_proveedor <> dst.id_proveedor
                     INNER JOIN configurados cf ON cf.id_proveedor = src.id_proveedor
@@ -1677,7 +1684,18 @@ class AsientoProgramadoRepository extends BaseRepository
                        r.id_origen, po.razon_social AS origen,
                        r.comunes, r.alternativas, cf.cuentas AS cuentas_origen,
                        (SELECT COUNT(*) FROM items i WHERE i.id_proveedor = r.id_destino AND i.item IS NOT NULL) AS items_destino,
-                       array_to_json(r.ejemplos) AS ejemplos
+                       array_to_json(r.ejemplos) AS ejemplos,
+                       -- El porqué: los proveedores configurados candidatos (máx. 5, el sugerido primero),
+                       -- cada uno con sus ítems en común, para comparar y elegir de cuál copiar.
+                       (SELECT json_agg(json_build_object(
+                                   'id_origen', r2.id_origen, 'origen', p2.razon_social,
+                                   'origen_identificacion', p2.identificacion,
+                                   'comunes', r2.comunes, 'cuentas', cf2.cuentas,
+                                   'ejemplos', r2.ejemplos) ORDER BY r2.rn)
+                          FROM ranking r2
+                          INNER JOIN proveedores p2 ON p2.id = r2.id_origen AND p2.id_empresa = :e6 AND p2.eliminado = false
+                          INNER JOIN configurados cf2 ON cf2.id_proveedor = r2.id_origen
+                         WHERE r2.id_destino = r.id_destino AND r2.rn <= 5) AS opciones
                 FROM ranking r
                 INNER JOIN proveedores pd ON pd.id = r.id_destino AND pd.id_empresa = :e4 AND pd.eliminado = false
                 INNER JOIN proveedores po ON po.id = r.id_origen AND po.id_empresa = :e5 AND po.eliminado = false
@@ -1685,7 +1703,7 @@ class AsientoProgramadoRepository extends BaseRepository
                 WHERE r.rn = 1
                 ORDER BY r.comunes DESC, pd.razon_social ASC
                 LIMIT 300";
-        $params += [':e2' => $idEmpresa, ':e3' => $idEmpresa, ':e4' => $idEmpresa, ':e5' => $idEmpresa];
+        $params += [':e2' => $idEmpresa, ':e3' => $idEmpresa, ':e4' => $idEmpresa, ':e5' => $idEmpresa, ':e6' => $idEmpresa];
         $st = $this->db->prepare($sql);
         $st->execute($params);
         return $st->fetchAll(PDO::FETCH_ASSOC);
@@ -2054,6 +2072,51 @@ class AsientoProgramadoRepository extends BaseRepository
         $st = $this->db->prepare($sql);
         $st->execute([':e' => $idEmpresa, ':id' => $idProveedor]);
         return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Cuentas propias de compras (conceptos y overrides de IVA) de varios proveedores, con el nombre
+     * del concepto y de la cuenta: las sugerencias de «Reglas por Proveedores» muestran qué cuentas
+     * tiene el proveedor de origen (y se copiarán) antes de asignar.
+     *
+     * @param int[] $ids
+     * @return array<int, array<int, array{concepto:string, cuenta_codigo:?string, cuenta_nombre:?string}>> por id de proveedor
+     */
+    public function getCuentasCompraProveedores(int $idEmpresa, array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn ($v) => $v > 0)));
+        if (!$ids) {
+            return [];
+        }
+        $cond = self::COND_REGLA_COMPRA_PROVEEDOR;
+        $sql = "SELECT ap.id_referencia AS id_proveedor,
+                       CASE WHEN ap.id_asiento_tipo = 0
+                            THEN 'IVA ' || COALESCE(ti.tarifa::text, ap.codigo_tarifa_iva, '')
+                            ELSE COALESCE(at.referencia, at.codigo::text) END AS concepto,
+                       pc.codigo AS cuenta_codigo, pc.nombre AS cuenta_nombre
+                FROM asientos_programados ap
+                LEFT JOIN asientos_tipo at ON at.id = ap.id_asiento_tipo
+                LEFT JOIN plan_cuentas pc ON pc.id = ap.id_cuenta AND pc.id_empresa = ap.id_empresa AND pc.eliminado = false
+                -- LATERAL: solo la etiqueta de la tarifa, sin multiplicar filas si el catálogo repite código.
+                LEFT JOIN LATERAL (
+                    SELECT t.tarifa FROM tarifa_iva t
+                     WHERE ltrim(t.codigo::text, '0') = ltrim(ap.codigo_tarifa_iva, '0')
+                     LIMIT 1
+                ) ti ON ap.id_asiento_tipo = 0
+                WHERE ap.id_empresa = :e AND {$cond}
+                  AND ap.id_referencia = ANY(string_to_array(:ids, ',')::int[])
+                ORDER BY ap.id_referencia, (ap.id_asiento_tipo = 0), at.codigo, ap.codigo_tarifa_iva, ap.id";
+        $st = $this->db->prepare($sql);
+        $st->execute([':e' => $idEmpresa, ':ids' => implode(',', $ids)]);
+        $out = [];
+        while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+            $out[(int) $r['id_proveedor']][] = [
+                'concepto'      => trim((string) $r['concepto']),
+                'cuenta_codigo' => $r['cuenta_codigo'],
+                'cuenta_nombre' => $r['cuenta_nombre'],
+            ];
+        }
+        return $out;
     }
 
     /**

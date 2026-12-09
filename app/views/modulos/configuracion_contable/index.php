@@ -916,7 +916,7 @@ $base = BASE_URL;
 
 <!-- Modal: Sugerencias de cuentas por proveedor (compran lo mismo que otro ya configurado) -->
 <div class="modal fade" id="modalSugerenciasProveedor" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:760px;">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:900px;">
         <div class="modal-content">
             <div class="modal-header py-2">
                 <h6 class="modal-title mb-0"><i class="bi bi-lightbulb me-1 text-success"></i> Sugerencias de cuentas por proveedor <span id="sugProvAnio"></span></h6>
@@ -926,9 +926,11 @@ $base = BASE_URL;
                 <div class="small text-muted mb-2">
                     <i class="bi bi-info-circle me-1"></i>
                     Proveedores <b>sin cuentas propias</b> que compran los mismos &iacute;tems que un proveedor <b>ya configurado</b>.
-                    <b>Asignar</b> le copia todas las cuentas de ese proveedor; despu&eacute;s puede ajustarlas en su tarjeta.
+                    Cada sugerencia indica <b>por qu&eacute;</b> (qu&eacute; &iacute;tems compran igual y el % de coincidencia) y
+                    <b>qu&eacute; cuentas tiene</b> el proveedor de origen. Si otros proveedores tambi&eacute;n coinciden, puede elegir de cu&aacute;l copiar.
+                    <b>Asignar</b> copia esas cuentas; despu&eacute;s puede ajustarlas en su tarjeta.
                 </div>
-                <input type="text" id="sugProvFiltro" class="form-control form-control-sm mb-2" placeholder="Filtrar por proveedor o &iacute;tem..." autocomplete="off">
+                <input type="text" id="sugProvFiltro" class="form-control form-control-sm mb-2" placeholder="Filtrar por proveedor, &iacute;tem o cuenta..." autocomplete="off">
                 <div id="sugProvLista" class="list-group list-group-flush small"></div>
             </div>
             <div class="modal-footer py-2">

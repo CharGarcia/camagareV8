@@ -5,8 +5,8 @@ categoria: Nómina
 ruta_modulo: modulos/empleados
 tipo: modulo
 visibilidad: todos
-etiquetas: empleados, pestaña contable, cuentas contables del empleado, asiento personalizado, asiento general, cuenta propia del empleado, fondos de reserva, decimo tercero, decimo cuarto, mensualiza, acumula, planilla iess, empleado, personal, trabajadores, nomina, ficha, cedula, sueldo, contratacion, credencial, qr personal, asistencia, marcar, rostro, reconocimiento facial, probar rostro, no me reconoce, vacaciones del empleado, periodos de vacaciones, saldo de vacaciones, vacaciones tomadas, vacaciones pagadas, empleados de otro sistema, horario, turno, asignar turno, punto de servicio, atrasos, tratamiento de atrasos, descuento por atrasos, solicitud de vacaciones, solicitar vacaciones, enviar solicitud por correo, aprobar vacaciones, detalle de vacaciones pdf, cedula falsa, cedula invalida, cedula incorrecta, ruc invalido, digito verificador, validar cedula, comprobar cedula, sueldo neto, cuanto gana, liquido a recibir, resumen de sueldo, imprimir, impresora, pestaña informacion, quien creo el empleado, quien modifico el empleado, historial de cambios del empleado, pdf de empleados, listado de empleados pdf, exportar empleados, descargar empleados, buscar empleado, buscador, filtros, filtrar empleados, empleados inactivos, empleados por cargo, empleados por departamento, empleados por sueldo, chips
-version: 1.19
+etiquetas: empleados, pestaña contable, cuentas contables del empleado, asiento personalizado, asiento general, cuenta propia del empleado, fondos de reserva, decimo tercero, decimo cuarto, mensualiza, acumula, planilla iess, empleado, personal, trabajadores, nomina, ficha, cedula, sueldo, contratacion, credencial, qr personal, asistencia, marcar, rostro, reconocimiento facial, probar rostro, no me reconoce, vacaciones del empleado, periodos de vacaciones, saldo de vacaciones, vacaciones tomadas, vacaciones pagadas, empleados de otro sistema, horario, turno, asignar turno, punto de servicio, atrasos, tratamiento de atrasos, descuento por atrasos, solicitud de vacaciones, solicitar vacaciones, enviar solicitud por correo, aprobar vacaciones, detalle de vacaciones pdf, cedula falsa, cedula invalida, cedula incorrecta, ruc invalido, digito verificador, validar cedula, comprobar cedula, sueldo neto, cuanto gana, liquido a recibir, resumen de sueldo, imprimir, impresora, pestaña informacion, quien creo el empleado, quien modifico el empleado, historial de cambios del empleado, pdf de empleados, listado de empleados pdf, exportar empleados, descargar empleados, buscar empleado, buscador, filtros, filtrar empleados, empleados inactivos, empleados por cargo, empleados por departamento, empleados por sueldo, chips, relacion de trabajo iess, jornada parcial, codigo sectorial, carga de empleados, importar desde el iess
+version: 1.20
 orden: 10
 estado: activo
 ---
@@ -375,6 +375,17 @@ El código distingue mayúsculas de minúsculas; al dictarlo o escribirlo a mano
 que respetarlo tal cual, aunque la pantalla de marcación corrige por su cuenta el
 caso más frecuente: el código escrito todo en mayúsculas.
 
+## Relación de trabajo IESS
+
+En la pestaña **Puesto**, junto al código sectorial, el campo **Relación de
+Trabajo IESS** guarda la relación con la que el empleado está afiliado, tal como
+la muestra el IESS (por ejemplo *06-CODIGO DEL TRABAJO - CT* o *16-CTTO TIEMPO
+Y/O JORNADA PARCIAL*). Lo llena el módulo **Carga de Empleados** al subir el rol
+de empleados del IESS, y también se puede escribir a mano.
+
+Para crear o actualizar muchos empleados a la vez desde el archivo del IESS o
+desde la plantilla de Excel, use el módulo **Carga de Empleados**.
+
 ## Un catálogo por empresa
 
 Los empleados pertenecen a una empresa. A diferencia de los comprobantes
@@ -406,6 +417,7 @@ producción**: es un catálogo maestro, siempre el mismo.
 
 ## Historial de cambios
 
+- **1.20** — Nuevo campo **Relación de Trabajo IESS** en la pestaña Puesto. Los empleados se pueden crear y comparar en bloque desde el rol de empleados del IESS con el módulo **Carga de Empleados**.
 - **1.19** — El empleado con cuentas personalizadas siempre tiene su propio asiento del rol. Para los que usan la General, la opción un solo asiento / uno por empleado pasa de Configuración de Empresa a Configuración Contable → Nómina.
 - **1.18** — En la pestaña **Contable**, con el asiento en *General*, las cuentas se pueden cambiar ahí mismo: se cambia la cuenta General de la empresa (todos los empleados), con aviso y confirmación.
 - **1.17** — Nueva pestaña **Contable**: cuentas del asiento del rol del empleado, con el selector *General / Personalizado* y solo los conceptos que corresponden a su forma de pago de fondos de reserva, décimos y aporte al IESS. Cambiar esas opciones en la pestaña Laboral ya no altera los roles generados antes.

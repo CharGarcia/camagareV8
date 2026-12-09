@@ -2155,14 +2155,31 @@
     // Proveedores sin cuentas propias que compran los mismos ítems que un proveedor ya configurado
     // (p. ej. gasolineras que venden «EXTRA»): «Asignar» le copia todas las cuentas de ese proveedor.
     let ASIENTOPROG_sugProv = [];
+    // Cuentas propias de cada proveedor candidato ({id_proveedor: [{concepto, cuenta_codigo, cuenta_nombre}]})
+    // y el candidato elegido por destino cuando el usuario cambia el sugerido ({id_destino: id_origen}).
+    let ASIENTOPROG_sugCuentas = {};
+    const ASIENTOPROG_sugElegido = {};
 
     const ASIENTOPROG_anioProveedor = () => (document.getElementById('dim_anio_proveedor') || {}).value || '';
+
+    /** Candidatos de una sugerencia (el sugerido primero) y el que está elegido ahora. */
+    function ASIENTOPROG_sugOpciones(s) {
+        return (Array.isArray(s.opciones) && s.opciones.length)
+            ? s.opciones
+            : [{ id_origen: s.id_origen, origen: s.origen, comunes: s.comunes, cuentas: s.cuentas_origen, ejemplos: s.ejemplos || [] }];
+    }
+    function ASIENTOPROG_sugOpcionActual(s) {
+        const ops = ASIENTOPROG_sugOpciones(s);
+        const elegido = ASIENTOPROG_sugElegido[s.id_destino];
+        return ops.find(o => String(o.id_origen) === String(elegido)) || ops[0];
+    }
 
     async function ASIENTOPROG_fetchSugerenciasProveedor() {
         const anio = ASIENTOPROG_anioProveedor();
         const res = await (await fetch(`${API_PROG}/getSugerenciasProveedorAjax?anio=${encodeURIComponent(anio)}`)).json();
         if (!res.ok) throw new Error(res.error || 'No se pudieron calcular las sugerencias.');
         ASIENTOPROG_sugProv = Array.isArray(res.data) ? res.data : [];
+        ASIENTOPROG_sugCuentas = res.cuentas || {};
         const badge = document.getElementById('sugProvContador');
         if (badge) {
             badge.textContent = ASIENTOPROG_sugProv.length;
@@ -2176,14 +2193,97 @@
         ASIENTOPROG_fetchSugerenciasProveedor().catch(() => { /* el contador es opcional */ });
     };
 
+    /** Texto en el que busca el filtro: destino, todos los candidatos, sus ítems y sus cuentas. */
+    function ASIENTOPROG_sugTextoFiltro(s) {
+        const partes = [s.destino, s.destino_identificacion];
+        ASIENTOPROG_sugOpciones(s).forEach(o => {
+            partes.push(o.origen, ...(o.ejemplos || []));
+            (ASIENTOPROG_sugCuentas[o.id_origen] || []).forEach(c => partes.push(c.concepto, c.cuenta_codigo, c.cuenta_nombre));
+        });
+        return partes.join(' ').toLowerCase();
+    }
+
+    function ASIENTOPROG_sugVisibles() {
+        const filtro = ((document.getElementById('sugProvFiltro') || {}).value || '').trim().toLowerCase();
+        return ASIENTOPROG_sugProv.filter(s => !filtro || ASIENTOPROG_sugTextoFiltro(s).includes(filtro));
+    }
+
+    /**
+     * Una sugerencia: a quién se le asignan cuentas, POR QUÉ (cuántos ítems compra igual que el
+     * proveedor de origen y cuáles) y QUÉ cuentas tiene ese proveedor (las que se copiarán).
+     * Si hay otros proveedores configurados que también comparten ítems, se puede elegir de cuál copiar.
+     */
+    function ASIENTOPROG_htmlSugerencia(s) {
+        const esc = ASIENTOPROG_esc;
+        const ops = ASIENTOPROG_sugOpciones(s);
+        const op = ASIENTOPROG_sugOpcionActual(s);
+        const comunes = Number(op.comunes) || 0;
+        const total = Number(s.items_destino) || 0;
+        const pct = total > 0 ? Math.round(comunes * 100 / total) : 0;
+        const colorPct = pct >= 70 ? 'success' : (pct >= 40 ? 'warning' : 'secondary');
+
+        const ejemplos = op.ejemplos || [];
+        const VISIBLES = 8;
+        const badge = e => `<span class="badge bg-light text-dark border fw-normal me-1 mb-1">${esc(e)}</span>`;
+        const resto = ejemplos.slice(VISIBLES);
+        const noListados = comunes - ejemplos.length;
+        const htmlItems = ejemplos.slice(0, VISIBLES).map(badge).join('')
+            + (resto.length
+                ? `<span class="d-none" data-sug-resto>${resto.map(badge).join('')}</span>`
+                  + `<a href="#" class="small text-decoration-none" data-sug-vermas>ver ${resto.length} más</a>`
+                : '')
+            + (noListados > 0 ? ` <span class="text-muted">(+${noListados} sin listar)</span>` : '');
+
+        const selector = ops.length > 1
+            ? `<select class="form-select form-select-sm d-inline-block w-auto ms-1" data-sug-origen="${s.id_destino}" title="Otros proveedores configurados que también comparten ítems con este">
+                   ${ops.map((o, i) => `<option value="${o.id_origen}" ${String(o.id_origen) === String(op.id_origen) ? 'selected' : ''}>${esc(o.origen)} — ${esc(o.comunes)} ítem(s) en común${i === 0 ? ' (sugerido)' : ''}</option>`).join('')}
+               </select>`
+            : `<b class="text-success">${esc(op.origen)}</b>`;
+        const masOpciones = Number(s.alternativas) > ops.length - 1
+            ? ` <span class="text-muted">(se muestran los ${ops.length} que más comparten)</span>` : '';
+
+        const cuentas = ASIENTOPROG_sugCuentas[op.id_origen] || [];
+        const filasCuentas = cuentas.length
+            ? cuentas.map(c => `<tr>
+                    <td class="text-muted text-nowrap pe-2">${esc(String(c.concepto || '').charAt(0).toUpperCase() + String(c.concepto || '').slice(1))}</td>
+                    <td>${c.cuenta_codigo
+                        ? `<span class="font-monospace">${esc(c.cuenta_codigo)}</span> - ${esc(c.cuenta_nombre || '')}`
+                        : '<span class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Cuenta eliminada del plan</span>'}</td>
+                </tr>`).join('')
+            : `<tr><td class="text-muted">No se pudieron leer las cuentas de este proveedor.</td></tr>`;
+
+        return `<div class="list-group-item px-2 py-2" data-sug-destino="${s.id_destino}">
+            <div class="d-flex align-items-start gap-2">
+                <div class="flex-grow-1" style="min-width:0;">
+                    <div class="fw-bold text-dark text-truncate">${esc(s.destino)}
+                        <span class="text-muted fw-normal">${esc(s.destino_identificacion || '')}</span></div>
+                    <div class="text-muted mt-1">
+                        <i class="bi bi-arrow-return-right me-1"></i>copiar las cuentas de ${selector}${masOpciones}
+                    </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-success text-nowrap" data-sug-asignar="${s.id_destino}">
+                    <i class="bi bi-check2 me-1"></i> Asignar
+                </button>
+            </div>
+            <div class="mt-2 ps-3 border-start border-2">
+                <div class="mb-1">
+                    <i class="bi bi-question-circle me-1 text-primary"></i><b>Por qué:</b>
+                    compra <b>${esc(comunes)}</b> de sus <b>${esc(total)}</b> ítem(s) igual que ${esc(op.origen)}
+                    <span class="badge bg-${colorPct} bg-opacity-10 text-${colorPct} border border-${colorPct} border-opacity-25">${pct}% de coincidencia</span>
+                </div>
+                <div class="mb-2">${htmlItems}</div>
+                <div class="mb-1"><i class="bi bi-journal-bookmark me-1 text-success"></i><b>Cuentas de ${esc(op.origen)}</b>
+                    <span class="text-muted">(se copiarán ${esc(cuentas.length || op.cuentas || 0)}):</span></div>
+                <table class="table table-sm table-borderless mb-0 small"><tbody>${filasCuentas}</tbody></table>
+            </div>
+        </div>`;
+    }
+
     function ASIENTOPROG_pintarSugerenciasProveedor() {
         const lista = document.getElementById('sugProvLista');
         const btnTodas = document.getElementById('sugProvAsignarTodas');
         if (!lista) return;
-        const esc = ASIENTOPROG_esc;
-        const filtro = ((document.getElementById('sugProvFiltro') || {}).value || '').trim().toLowerCase();
-        const visibles = ASIENTOPROG_sugProv.filter(s => !filtro
-            || [s.destino, s.origen, s.destino_identificacion, ...(s.ejemplos || [])].join(' ').toLowerCase().includes(filtro));
+        const visibles = ASIENTOPROG_sugVisibles();
 
         if (!visibles.length) {
             lista.innerHTML = `<div class="text-muted text-center py-3"><i class="bi bi-info-circle me-1"></i> ${ASIENTOPROG_sugProv.length
@@ -2193,29 +2293,7 @@
             return;
         }
 
-        lista.innerHTML = visibles.map(s => {
-            const ejemplos = (s.ejemplos || []).map(e => `<span class="badge bg-light text-dark border fw-normal me-1">${esc(e)}</span>`).join('');
-            const mas = s.comunes > (s.ejemplos || []).length ? `<span class="text-muted">+${s.comunes - s.ejemplos.length}</span>` : '';
-            const alt = s.alternativas > 0
-                ? ` <span class="text-muted" title="Otros proveedores configurados también comparten ítems con este; se sugiere el que más comparte.">(+${s.alternativas} opción(es) más)</span>`
-                : '';
-            return `<div class="list-group-item px-2 py-2 d-flex align-items-start gap-2" data-sug-destino="${s.id_destino}">
-                <div class="flex-grow-1" style="min-width:0;">
-                    <div class="fw-bold text-dark text-truncate">${esc(s.destino)}
-                        <span class="text-muted fw-normal">${esc(s.destino_identificacion || '')}</span></div>
-                    <div class="text-muted">
-                        <i class="bi bi-arrow-return-right me-1"></i>copiar las ${esc(s.cuentas_origen)} cuenta(s) de
-                        <b class="text-success">${esc(s.origen)}</b>${alt}
-                    </div>
-                    <div class="mt-1">
-                        <span class="text-muted me-1">${esc(s.comunes)} de ${esc(s.items_destino)} ítem(s) en común:</span>${ejemplos}${mas}
-                    </div>
-                </div>
-                <button type="button" class="btn btn-sm btn-outline-success text-nowrap" data-sug-asignar="${s.id_destino}">
-                    <i class="bi bi-check2 me-1"></i> Asignar
-                </button>
-            </div>`;
-        }).join('');
+        lista.innerHTML = visibles.map(ASIENTOPROG_htmlSugerencia).join('');
         if (btnTodas) {
             btnTodas.classList.toggle('d-none', visibles.length < 2);
             btnTodas.innerHTML = `<i class="bi bi-check2-all me-1"></i> Asignar las visibles (${visibles.length})`;
@@ -2224,7 +2302,7 @@
 
     async function ASIENTOPROG_asignarSugerencia(sug) {
         const fd = new FormData();
-        fd.append('id_origen', sug.id_origen);
+        fd.append('id_origen', ASIENTOPROG_sugOpcionActual(sug).id_origen);
         fd.append('id_destino', sug.id_destino);
         const res = await (await fetch(`${API_PROG}/copiarReglasProveedorAjax`, { method: 'POST', body: fd })).json();
         if (!res.ok) throw new Error(res.error || 'No se pudieron copiar las cuentas.');
@@ -2268,7 +2346,25 @@
             modalEl.dataset.iniciado = '1';
             document.getElementById('sugProvFiltro')?.addEventListener('input', ASIENTOPROG_pintarSugerenciasProveedor);
 
+            // Elegir otro proveedor de origen: repinta solo esa sugerencia (su porqué y sus cuentas).
+            lista.addEventListener('change', (e) => {
+                const sel = e.target.closest('[data-sug-origen]');
+                if (!sel) return;
+                const sug = ASIENTOPROG_sugProv.find(s => String(s.id_destino) === sel.dataset.sugOrigen);
+                const item = sel.closest('[data-sug-destino]');
+                if (!sug || !item) return;
+                ASIENTOPROG_sugElegido[sug.id_destino] = sel.value;
+                item.outerHTML = ASIENTOPROG_htmlSugerencia(sug);
+            });
+
             lista.addEventListener('click', async (e) => {
+                const verMas = e.target.closest('[data-sug-vermas]');
+                if (verMas) {
+                    e.preventDefault();
+                    verMas.previousElementSibling?.classList.remove('d-none');
+                    verMas.remove();
+                    return;
+                }
                 const btn = e.target.closest('[data-sug-asignar]');
                 if (!btn) return;
                 const sug = ASIENTOPROG_sugProv.find(s => String(s.id_destino) === btn.dataset.sugAsignar);
@@ -2277,7 +2373,7 @@
                 btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
                 try {
                     const n = await ASIENTOPROG_asignarSugerencia(sug);
-                    ASIENTOPROG_toastSug('success', `${sug.destino}: se copiaron ${n} cuenta(s) de ${sug.origen}.`);
+                    ASIENTOPROG_toastSug('success', `${sug.destino}: se copiaron ${n} cuenta(s) de ${ASIENTOPROG_sugOpcionActual(sug).origen}.`);
                     ASIENTOPROG_trasAsignarSugerencias();
                 } catch (err) {
                     btn.disabled = false;
@@ -2287,9 +2383,7 @@
             });
 
             document.getElementById('sugProvAsignarTodas')?.addEventListener('click', async (e) => {
-                const filtro = ((document.getElementById('sugProvFiltro') || {}).value || '').trim().toLowerCase();
-                const visibles = ASIENTOPROG_sugProv.filter(s => !filtro
-                    || [s.destino, s.origen, s.destino_identificacion, ...(s.ejemplos || [])].join(' ').toLowerCase().includes(filtro));
+                const visibles = ASIENTOPROG_sugVisibles();
                 if (!visibles.length) return;
                 if (window.Swal) {
                     const ok = await Swal.fire({

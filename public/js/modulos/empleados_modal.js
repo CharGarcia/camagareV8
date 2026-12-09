@@ -174,6 +174,7 @@
                 document.getElementById('emp_cargo').value = d.cargo || '';
                 document.getElementById('emp_lugar_trabajo').value = d.lugar_trabajo || '';
                 document.getElementById('emp_codigo_sectorial_iess').value = d.codigo_sectorial_iess || '';
+                var _rel = document.getElementById('emp_relacion_trabajo_iess'); if (_rel) _rel.value = d.relacion_trabajo_iess || '';
                 var _atr = document.getElementById('emp_atraso_modo'); if (_atr) _atr.value = d.atraso_modo || 'no_descuenta';
 
                 // Bancarios

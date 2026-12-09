@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\modulos;
 
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PDO;
 use Exception;
@@ -34,6 +35,59 @@ class EmpleadoImportService
         $this->iess = $svc->getIessDefaults();
     }
 
+    /**
+     * Plantilla de Excel de empleados (hoja Empleados + hoja Referencia). La descargan
+     * el módulo Empleados y Carga de Empleados; mapearFila() lee estas mismas columnas.
+     */
+    public static function plantilla(): Spreadsheet
+    {
+        $ss = new Spreadsheet();
+        $hoja = $ss->getActiveSheet();
+        $hoja->setTitle('Empleados');
+        $headers = [
+            'TIPO_ID', 'IDENTIFICACION', 'NOMBRES_APELLIDOS', 'EMAIL', 'TELEFONO', 'DIRECCION',
+            'FECHA_NACIMIENTO', 'SEXO', 'CARGO', 'DEPARTAMENTO', 'SUELDO_BASE', 'VALOR_SEMANAL',
+            'VALOR_QUINCENA', 'REGION', 'APORTA_IESS', 'FONDOS_RESERVA', 'DECIMO_TERCERO',
+            'DECIMO_CUARTO', 'BANCO', 'TIPO_CUENTA', 'NUMERO_CUENTA', 'FECHA_INGRESO',
+            'CARGAS_FAMILIARES', 'PARTICIPA_UTILIDADES', 'PORCENTAJE_DISCAPACIDAD',
+        ];
+        $hoja->fromArray($headers, null, 'A1');
+        $hoja->getStyle('A1:Y1')->getFont()->setBold(true);
+        $hoja->fromArray([[
+            'cedula', '1717136574', 'JUAN PEREZ', 'juan@correo.com', '0999999999', 'Av. Siempre Viva',
+            '1990-05-20', 'M', 'VENDEDOR', 'VENTAS', 460, 0, 0, 'costa', 'si', 'no_se_paga',
+            'acumula', 'acumula', 'PICHINCHA', 'ahorros', '2200123456', '2020-03-01', 0, 'si', 0,
+        ]], null, 'A2');
+        foreach (range('A', 'Y') as $col) $hoja->getColumnDimension($col)->setAutoSize(true);
+
+        // Hoja de referencia con valores válidos
+        $ref = $ss->createSheet();
+        $ref->setTitle('Referencia');
+        $ref->fromArray([
+            ['CAMPO', 'VALORES VÁLIDOS'],
+            ['TIPO_ID', 'cedula, pasaporte'],
+            ['SEXO', 'M, F, O'],
+            ['REGION', 'costa, sierra, oriente, insular'],
+            ['APORTA_IESS', 'si, no'],
+            ['FONDOS_RESERVA', 'rol, planilla, no_se_paga'],
+            ['DECIMO_TERCERO', 'mensualiza, acumula, no_recibe'],
+            ['DECIMO_CUARTO', 'mensualiza, acumula, no_recibe'],
+            ['TIPO_CUENTA', 'ahorros, corriente, virtual'],
+            ['BANCO', 'Nombre exacto del banco (ver módulo Bancos)'],
+            ['FECHA_NACIMIENTO', 'Formato AAAA-MM-DD'],
+            ['FECHA_INGRESO', 'Formato AAAA-MM-DD (crea el periodo laboral)'],
+            ['CARGAS_FAMILIARES', 'Número entero (0 si no tiene). Opcional'],
+            ['PARTICIPA_UTILIDADES', 'si, no (vacío = si). No = fuera del reparto del 15% (p. ej. el dueño). Opcional'],
+            ['PORCENTAJE_DISCAPACIDAD', 'Número de 0 a 100 según el carné (0 = sin discapacidad). Opcional'],
+        ], null, 'A1');
+        $ref->getStyle('A1:B1')->getFont()->setBold(true);
+        $ref->getColumnDimension('A')->setAutoSize(true);
+        $ref->getColumnDimension('B')->setAutoSize(true);
+
+
+        return $ss;
+    }
+
     public function procesar(string $archivoTmp, int $idEmpresa, int $idUsuario): array
     {
         $spreadsheet = IOFactory::load($archivoTmp);
@@ -60,7 +114,8 @@ class EmpleadoImportService
         return ['creadas' => $creadas, 'errores' => $errores, 'total' => $creadas + count($errores)];
     }
 
-    private function mapearFila(array $f, int $idEmpresa, int $idUsuario): array
+    /** Fila de la plantilla → datos para EmpleadoService::crear (también lo usa Carga de Empleados). */
+    public function mapearFila(array $f, int $idEmpresa, int $idUsuario): array
     {
         $tipoId = strtolower(trim((string) ($f[0] ?? '')));
         $tipoId = in_array($tipoId, ['pasaporte', 'pasapote'], true) ? 'pasaporte' : 'cedula';

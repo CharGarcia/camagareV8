@@ -549,6 +549,14 @@ if (\App\Helpers\Permisos::puedeVer('modulos/configuracion-contable')) {
                                     <label class="form-label mb-1 small fw-bold text-muted">Cód. Sectorial IESS</label>
                                     <input type="text" class="form-control form-control-sm shadow-none" name="codigo_sectorial_iess" id="emp_codigo_sectorial_iess">
                                 </div>
+                                <div class="col-md-4">
+                                    <label class="form-label mb-1 small fw-bold text-muted" for="emp_relacion_trabajo_iess" title="Tal como la reporta el IESS (consulta de rol de empleados)">Relación de Trabajo IESS</label>
+                                    <input type="text" class="form-control form-control-sm shadow-none text-uppercase" name="relacion_trabajo_iess" id="emp_relacion_trabajo_iess" maxlength="100" list="emp_relacion_trabajo_iess_lista" placeholder="Ej.: 06-CODIGO DEL TRABAJO - CT">
+                                    <datalist id="emp_relacion_trabajo_iess_lista">
+                                        <option value="06-CODIGO DEL TRABAJO - CT"></option>
+                                        <option value="16-CTTO TIEMPO Y/O JORNADA PARCIAL"></option>
+                                    </datalist>
+                                </div>
                             </div>
                         </div>
 
