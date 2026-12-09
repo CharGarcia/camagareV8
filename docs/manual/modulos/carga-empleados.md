@@ -56,7 +56,8 @@ cada empleado, en el módulo **Empleados**.
      **FECHA INGRESO** y **REGION** (ver *Fecha de ingreso y región de cada
      empleado*).
    - **Con la plantilla**: pulse **Descargar plantilla**, llene una fila por
-     empleado (la hoja *Referencia* explica cada columna) y guárdela.
+     empleado (la hoja *Referencia* explica cada columna) y guárdela. La fecha de
+     ingreso y la región van junto al nombre.
 2. Arrastre el archivo al recuadro (o haga clic para buscarlo) y pulse **Revisar
    archivo**.
 3. Revise el resultado. Cada fila sale como:
@@ -103,7 +104,9 @@ Insular) define las fechas del décimo cuarto.
 
 Las dos vienen **en el archivo, una por empleado**:
 
-- **Plantilla**: columnas **FECHA_INGRESO** y **REGION**.
+- **Plantilla**: columnas **FECHA_INGRESO** y **REGION**, justo después del nombre
+  y resaltadas en amarillo. Las columnas se leen por su título, así que las
+  plantillas descargadas antes (con esas dos columnas al final) siguen sirviendo.
 - **Archivo del IESS**: el IESS no las trae; agréguelas usted al final, con los
   títulos **FECHA INGRESO** y **REGION** en la misma fila de títulos (la de
   *Cédula*, *Nombre*…).

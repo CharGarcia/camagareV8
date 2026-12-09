@@ -164,6 +164,8 @@ class CargaEmpleadosService
         $informe['formato'] = $formato;
         if (!empty($columnas['__importador'])) {
             $hoja = self::importadorAPlantilla($hoja, $filaEncabezado);
+        } elseif ($formato === self::FORMATO_PLANTILLA) {
+            $hoja = self::plantillaPorTitulo($hoja, $filaEncabezado, $columnas);
         }
 
         $existentes   = $this->repo->getEmpleadosPorIdentificacion($idEmpresa, $contexto['id_usuario_filtro'] ?? null);
@@ -600,6 +602,28 @@ class CargaEmpleadosService
             }
             if (str_starts_with(trim((string) ($r[0] ?? '')), 'Llenar datos desde esta fila')) {
                 $nueva = array_fill(0, 25, null);
+            }
+            $hoja[$i] = $nueva;
+        }
+        return $hoja;
+    }
+
+    /**
+     * Plantilla de Empleados → orden interno (EmpleadoImportService::COLUMNAS), buscando
+     * cada columna por su título. Sirve igual para la plantilla nueva (fecha y región
+     * junto al nombre) y para las descargadas antes (fecha y región al final).
+     */
+    private static function plantillaPorTitulo(array $hoja, int $enc, array $cols): array
+    {
+        $posicion = [];
+        foreach (EmpleadoImportService::COLUMNAS as $k => $titulo) {
+            $posicion[$k] = $cols[self::claveEncabezado($titulo)] ?? null;
+        }
+        for ($i = $enc + 1, $n = count($hoja); $i < $n; $i++) {
+            $r = (array) $hoja[$i];
+            $nueva = [];
+            foreach ($posicion as $k => $j) {
+                $nueva[$k] = $j === null ? null : ($r[$j] ?? null);
             }
             $hoja[$i] = $nueva;
         }

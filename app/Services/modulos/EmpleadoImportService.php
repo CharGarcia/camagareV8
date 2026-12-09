@@ -35,28 +35,50 @@ class EmpleadoImportService
     }
 
     /**
+     * Orden INTERNO de las columnas: el que entiende mapearFila() (índice => título).
+     * No cambiarlo: el archivo se lee por el título de cada columna y se pasa a este
+     * orden (CargaEmpleadosService::plantillaPorTitulo), así sirven las plantillas
+     * descargadas con cualquier orden.
+     */
+    public const COLUMNAS = [
+        'TIPO_ID', 'IDENTIFICACION', 'NOMBRES_APELLIDOS', 'EMAIL', 'TELEFONO', 'DIRECCION',
+        'FECHA_NACIMIENTO', 'SEXO', 'CARGO', 'DEPARTAMENTO', 'SUELDO_BASE', 'VALOR_SEMANAL',
+        'VALOR_QUINCENA', 'REGION', 'APORTA_IESS', 'FONDOS_RESERVA', 'DECIMO_TERCERO',
+        'DECIMO_CUARTO', 'BANCO', 'TIPO_CUENTA', 'NUMERO_CUENTA', 'FECHA_INGRESO',
+        'CARGAS_FAMILIARES', 'PARTICIPA_UTILIDADES', 'PORCENTAJE_DISCAPACIDAD',
+    ];
+
+    /** Orden en que se DESCARGA la plantilla: fecha de ingreso y región junto al nombre. */
+    private const ORDEN_PLANTILLA = [
+        'TIPO_ID', 'IDENTIFICACION', 'NOMBRES_APELLIDOS', 'FECHA_INGRESO', 'REGION',
+        'EMAIL', 'TELEFONO', 'DIRECCION', 'FECHA_NACIMIENTO', 'SEXO', 'CARGO', 'DEPARTAMENTO',
+        'SUELDO_BASE', 'VALOR_SEMANAL', 'VALOR_QUINCENA', 'APORTA_IESS', 'FONDOS_RESERVA',
+        'DECIMO_TERCERO', 'DECIMO_CUARTO', 'BANCO', 'TIPO_CUENTA', 'NUMERO_CUENTA',
+        'CARGAS_FAMILIARES', 'PARTICIPA_UTILIDADES', 'PORCENTAJE_DISCAPACIDAD',
+    ];
+
+    /**
      * Plantilla de Excel de empleados (hoja Empleados + hoja Referencia). La descargan
-     * el módulo Empleados y Carga de Empleados; mapearFila() lee estas mismas columnas.
+     * el módulo Empleados y Carga de Empleados.
      */
     public static function plantilla(): Spreadsheet
     {
         $ss = new Spreadsheet();
         $hoja = $ss->getActiveSheet();
         $hoja->setTitle('Empleados');
-        $headers = [
-            'TIPO_ID', 'IDENTIFICACION', 'NOMBRES_APELLIDOS', 'EMAIL', 'TELEFONO', 'DIRECCION',
-            'FECHA_NACIMIENTO', 'SEXO', 'CARGO', 'DEPARTAMENTO', 'SUELDO_BASE', 'VALOR_SEMANAL',
-            'VALOR_QUINCENA', 'REGION', 'APORTA_IESS', 'FONDOS_RESERVA', 'DECIMO_TERCERO',
-            'DECIMO_CUARTO', 'BANCO', 'TIPO_CUENTA', 'NUMERO_CUENTA', 'FECHA_INGRESO',
-            'CARGAS_FAMILIARES', 'PARTICIPA_UTILIDADES', 'PORCENTAJE_DISCAPACIDAD',
+        $ejemplo = [
+            'TIPO_ID' => 'cedula', 'IDENTIFICACION' => '1717136574', 'NOMBRES_APELLIDOS' => 'JUAN PEREZ',
+            'FECHA_INGRESO' => '2020-03-01', 'REGION' => 'costa', 'EMAIL' => 'juan@correo.com',
+            'TELEFONO' => '0999999999', 'DIRECCION' => 'Av. Siempre Viva', 'FECHA_NACIMIENTO' => '1990-05-20',
+            'SEXO' => 'M', 'CARGO' => 'VENDEDOR', 'DEPARTAMENTO' => 'VENTAS', 'SUELDO_BASE' => 460,
+            'VALOR_SEMANAL' => 0, 'VALOR_QUINCENA' => 0, 'APORTA_IESS' => 'si', 'FONDOS_RESERVA' => 'no_se_paga',
+            'DECIMO_TERCERO' => 'acumula', 'DECIMO_CUARTO' => 'acumula', 'BANCO' => 'PICHINCHA',
+            'TIPO_CUENTA' => 'ahorros', 'NUMERO_CUENTA' => '2200123456', 'CARGAS_FAMILIARES' => 0,
+            'PARTICIPA_UTILIDADES' => 'si', 'PORCENTAJE_DISCAPACIDAD' => 0,
         ];
-        $hoja->fromArray($headers, null, 'A1');
+        $hoja->fromArray(self::ORDEN_PLANTILLA, null, 'A1');
         $hoja->getStyle('A1:Y1')->getFont()->setBold(true);
-        $hoja->fromArray([[
-            'cedula', '1717136574', 'JUAN PEREZ', 'juan@correo.com', '0999999999', 'Av. Siempre Viva',
-            '1990-05-20', 'M', 'VENDEDOR', 'VENTAS', 460, 0, 0, 'costa', 'si', 'no_se_paga',
-            'acumula', 'acumula', 'PICHINCHA', 'ahorros', '2200123456', '2020-03-01', 0, 'si', 0,
-        ]], null, 'A2');
+        $hoja->fromArray([array_map(static fn($t) => $ejemplo[$t], self::ORDEN_PLANTILLA)], null, 'A2');
         foreach (range('A', 'Y') as $col) $hoja->getColumnDimension($col)->setAutoSize(true);
 
         // Hoja de referencia con valores válidos
@@ -83,11 +105,22 @@ class EmpleadoImportService
         $ref->getColumnDimension('A')->setAutoSize(true);
         $ref->getColumnDimension('B')->setAutoSize(true);
 
+        // REGION y FECHA_INGRESO van una por empleado: se resaltan para que
+        // no pasen desapercibidas entre las demás columnas.
+        $celdaDe = static fn(string $t) => \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(array_search($t, self::ORDEN_PLANTILLA, true) + 1) . '1';
+        foreach ([$celdaDe('REGION') => 'Región del empleado: costa, sierra, oriente o insular. Define las fechas del décimo cuarto.',
+                  $celdaDe('FECHA_INGRESO') => 'Fecha de ingreso del empleado (AAAA-MM-DD o DD/MM/AAAA). Crea su periodo laboral; vacía = sin periodo, no entra en roles ni décimos.'] as $celda => $nota) {
+            $hoja->getStyle($celda)->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setARGB('FFFFE699');
+            $hoja->getComment($celda)->getText()->createText($nota);
+        }
+        // El archivo se abre en la hoja de datos, no en la de referencia.
+        $ss->setActiveSheetIndex(0);
+
 
         return $ss;
     }
 
-    /** Fila de la plantilla → datos para EmpleadoService::crear (también lo usa Carga de Empleados). */
+    /** Fila en el orden de COLUMNAS → datos para EmpleadoService::crear (lo usa Carga de Empleados). */
     public function mapearFila(array $f, int $idEmpresa, int $idUsuario): array
     {
         $tipoId = strtolower(trim((string) ($f[0] ?? '')));
