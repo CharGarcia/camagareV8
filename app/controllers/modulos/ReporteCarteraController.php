@@ -62,11 +62,8 @@ class ReporteCarteraController extends BaseModuloController
         // para que valga igual en el PDF, el Excel y el correo.
         $conDocumento = $documento !== '';
 
-        // Pestaña: estado de cuenta (por defecto) o comportamiento de pago (solo clientes).
+        // Pestaña: estado de cuenta (por defecto) o comportamiento de pago (clientes y proveedores).
         $vista = strtoupper(trim((string) ($_REQUEST['vista'] ?? ''))) === self::VISTA_PUNTUALIDAD ? self::VISTA_PUNTUALIDAD : self::VISTA;
-        if ($vista === self::VISTA_PUNTUALIDAD) {
-            $tipo = 'CLIENTE';
-        }
 
         return [
             'vista'       => $vista,
@@ -589,16 +586,17 @@ class ReporteCarteraController extends BaseModuloController
     }
 
     // ────────────────────────────────────────────────────────────────
-    // COMPORTAMIENTO DE PAGO (pestaña: puntualidad de los clientes)
+    // COMPORTAMIENTO DE PAGO (pestaña: puntualidad de clientes y proveedores)
     // Cálculo: App\Services\modulos\PuntualidadPagoService. Columnas: vista PUNTUALIDAD del
     // catálogo ColumnasReporte. Siempre CLIENTE.
     // ────────────────────────────────────────────────────────────────
 
     /**
-     * Un bloque por cliente con sus documentos analizados y su resumen.
+     * Un bloque por cliente o proveedor con sus documentos analizados y su resumen. Con
+     * proveedores mide qué tan puntual es la empresa al pagarles.
      *
-     * Selección manual: los clientes elegidos (una ficha por tercero, registros propios).
-     * "Todos": todo cliente con documentos emitidos en el período (no solo los que deben).
+     * Selección manual: los elegidos (una ficha por tercero, registros propios).
+     * "Todos": todo tercero con documentos emitidos en el período (no solo los que deben).
      * Como en el estado de cuenta, las dos fichas del mismo contribuyente (cédula y RUC)
      * salen juntas, bajo la ficha elegida (o la primera que aparezca con "Todos").
      */
@@ -607,23 +605,24 @@ class ReporteCarteraController extends BaseModuloController
         $fd  = $filtros['fecha_desde'] !== '' ? $filtros['fecha_desde'] : null;
         $fh  = $filtros['fecha_hasta'] !== '' ? $filtros['fecha_hasta'] : null;
         $doc = ($filtros['documento'] ?? '') !== '' ? $filtros['documento'] : null;
+        $tipo = $filtros['tipo'];
 
         if ($filtros['todos']) {
-            $docs = $this->repository->getDocumentosPuntualidad($idEmpresa, null, $fd, $fh, $doc);
-            $candidatos = array_values(array_unique(array_map(static fn (array $d): int => (int) $d['id_cliente'], $docs)));
-            $candidatos = $this->soloEntidadesPropias($idEmpresa, 'CLIENTE', $candidatos);
-            $grupos = $this->repository->gruposDeEntidades($idEmpresa, 'CLIENTE', $candidatos);
+            $docs = $this->documentosPuntualidad($idEmpresa, $tipo, null, $fd, $fh, $doc);
+            $candidatos = array_values(array_unique(array_map(static fn (array $d): int => (int) $d['id_entidad'], $docs)));
+            $candidatos = $this->soloEntidadesPropias($idEmpresa, $tipo, $candidatos);
+            $grupos = $this->repository->gruposDeEntidades($idEmpresa, $tipo, $candidatos);
         } else {
             $candidatos = $this->resolverIds($idEmpresa, $filtros);
             if (!$candidatos) {
                 return [];
             }
-            $grupos = $this->repository->gruposDeEntidades($idEmpresa, 'CLIENTE', $candidatos);
+            $grupos = $this->repository->gruposDeEntidades($idEmpresa, $tipo, $candidatos);
             $fichas = $grupos ? array_merge(...array_values($grupos)) : $candidatos;
-            $docs   = $this->repository->getDocumentosPuntualidad($idEmpresa, $fichas, $fd, $fh, $doc);
+            $docs   = $this->documentosPuntualidad($idEmpresa, $tipo, $fichas, $fd, $fh, $doc);
         }
 
-        // Ficha → cliente bajo el que se muestra.
+        // Ficha → tercero bajo el que se muestra.
         $ids = [];
         $rep = [];
         foreach ($candidatos as $id) {
@@ -641,13 +640,13 @@ class ReporteCarteraController extends BaseModuloController
 
         $porCliente = [];
         foreach ($docs as $d) {
-            $id = $rep[(int) $d['id_cliente']] ?? null;
+            $id = $rep[(int) $d['id_entidad']] ?? null;
             if ($id !== null) {
                 $porCliente[$id][] = $d;
             }
         }
 
-        $entidades = $this->repository->getEntidadesPorIds($idEmpresa, 'CLIENTE', $ids);
+        $entidades = $this->repository->getEntidadesPorIds($idEmpresa, $tipo, $ids);
         $servicio  = new \App\Services\modulos\PuntualidadPagoService();
         $bloques   = [];
         foreach ($ids as $id) {
@@ -670,7 +669,7 @@ class ReporteCarteraController extends BaseModuloController
         if (empty($filtros['ids']) && !$filtros['todos']) {
             return [
                 'ok'    => true,
-                'html'  => '<div class="text-center text-muted py-5"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Seleccione al menos un Cliente, o marque "Todos", para ver su comportamiento de pago.</div>',
+                'html'  => '<div class="text-center text-muted py-5"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Seleccione al menos un ' . $this->etiquetaEntidad($filtros['tipo']) . ', o marque "Todos", para ver el comportamiento de pago.</div>',
                 'stats' => $servicio->resumenGeneral([]),
             ];
         }
@@ -680,10 +679,10 @@ class ReporteCarteraController extends BaseModuloController
 
         if (!$bloques) {
             $html = '<div class="text-center text-muted py-5"><i class="bi bi-inbox fs-3 d-block mb-2"></i>'
-                  . ($filtros['todos'] ? 'No hay clientes con documentos en el período seleccionado.' : 'No se encontraron datos para la selección actual.')
+                  . ($filtros['todos'] ? 'No hay ' . ($filtros['tipo'] === 'PROVEEDOR' ? 'proveedores' : 'clientes') . ' con documentos en el período seleccionado.' : 'No se encontraron datos para la selección actual.')
                   . '</div>';
         } else {
-            $columnas = $this->columnasReporte($idEmpresa, self::VISTA_PUNTUALIDAD)['pantalla'];
+            $columnas = $this->columnasPuntualidad($idEmpresa, $filtros['tipo'], 'pantalla');
             $html = '';
             foreach ($bloques as $b) {
                 $html .= $this->renderPuntualidadScreen($b, $filtros, $columnas);
@@ -692,7 +691,42 @@ class ReporteCarteraController extends BaseModuloController
         return ['ok' => true, 'html' => $html, 'stats' => $stats];
     }
 
-    private const TIPOS_DOC_PUNTUALIDAD = ['FACTURA' => 'Factura', 'RECIBO' => 'Recibo', 'SALDO_INICIAL' => 'Saldo inicial'];
+    private const TIPOS_DOC_PUNTUALIDAD = [
+        'FACTURA' => 'Factura', 'RECIBO' => 'Recibo', 'SALDO_INICIAL' => 'Saldo inicial',
+        'COMPRA' => 'Compra', 'LIQUIDACION' => 'Liquidación', 'IMPORTACION' => 'Factura exterior',
+    ];
+
+    /** Documentos con sus abonos, del lado cliente o proveedor. */
+    private function documentosPuntualidad(int $idEmpresa, string $tipo, ?array $fichas, ?string $fd, ?string $fh, ?string $doc): array
+    {
+        return $tipo === 'PROVEEDOR'
+            ? $this->repository->getDocumentosPuntualidadProveedor($idEmpresa, $fichas, $fd, $fh, $doc)
+            : $this->repository->getDocumentosPuntualidad($idEmpresa, $fichas, $fd, $fh, $doc);
+    }
+
+    /**
+     * Columnas visibles de la pestaña en un medio, con los rótulos del tercero: con
+     * proveedores, «Días crédito compra» y «Plazo proveedor» (las claves no cambian, así la
+     * personalización de la empresa vale para los dos tipos).
+     */
+    private function columnasPuntualidad(int $idEmpresa, string $tipo, string $medio): array
+    {
+        $cols = $this->columnasReporte($idEmpresa, self::VISTA_PUNTUALIDAD)[$medio];
+        if ($tipo === 'PROVEEDOR') {
+            $cambios = [
+                'dias_documento' => ['Días crédito compra', 'Créd. doc.'],
+                'plazo_cliente'  => ['Plazo proveedor', 'Plazo prov.'],
+            ];
+            foreach ($cambios as $clave => [$titulo, $corto]) {
+                if (isset($cols[$clave])) {
+                    $cols[$clave]['titulo'] = $titulo;
+                    $cols[$clave]['corto']  = $corto;
+                    $cols[$clave]['excel']  = [$titulo];
+                }
+            }
+        }
+        return $cols;
+    }
 
     /** Valor de cada columna de un documento analizado, por clave del catálogo. */
     private function valoresPuntualidad(array $d): array
@@ -703,7 +737,7 @@ class ReporteCarteraController extends BaseModuloController
             'tipo'           => self::TIPOS_DOC_PUNTUALIDAD[$d['tipo']] ?? $d['tipo'],
             'emision'        => $f($d['fecha_emision']),
             'dias_documento' => $d['dias_documento'],
-            'plazo_cliente'  => $d['plazo_cliente'],
+            'plazo_cliente'  => $d['plazo_entidad'],
             'vence'          => $f($d['vence']),
             'valor'          => $d['monto'],
             'saldo'          => $d['saldo'],
@@ -715,7 +749,7 @@ class ReporteCarteraController extends BaseModuloController
         ];
     }
 
-    /** Texto corto del resumen de un cliente (encabezado de la tarjeta, PDF). */
+    /** Número del resumen (encabezado de la tarjeta, PDF, Excel); null = «—». */
     private static function numeroResumen(?float $v, string $sufijo = ''): string
     {
         return $v === null ? '—' : rtrim(rtrim(number_format($v, 1, '.', ''), '0'), '.') . $sufijo;
@@ -741,8 +775,8 @@ class ReporteCarteraController extends BaseModuloController
                 <div>
                     <span class="fw-bold"><?= $h($e['nombre'] ?? '') ?></span>
                     <small class="text-muted d-block">
-                        Cliente · <?= $h($e['identificacion'] ?? '') ?>
-                        · Vencimiento según: <?= $h(\App\Services\modulos\PuntualidadPagoService::ETIQUETA_MODO[$filtros['vencimiento']]) ?>
+                        <?= $h($this->etiquetaEntidad($filtros['tipo'])) ?> · <?= $h($e['identificacion'] ?? '') ?>
+                        · Vencimiento según: <?= $h(\App\Services\modulos\PuntualidadPagoService::etiquetaModo($filtros['vencimiento'], $filtros['tipo'])) ?>
                     </small>
                 </div>
                 <div class="d-flex align-items-center gap-1 flex-wrap">
@@ -840,7 +874,7 @@ class ReporteCarteraController extends BaseModuloController
     private function bloquesPuntualidadExport(int $idEmpresa, array $filtros, string $medio): array
     {
         if (empty($filtros['ids']) && !$filtros['todos']) {
-            $this->errorExport('Seleccione al menos un Cliente, o marque "Todos", para exportar.');
+            $this->errorExport('Seleccione al menos un ' . $this->etiquetaEntidad($filtros['tipo']) . ', o marque "Todos", para exportar.');
         }
         try {
             $bloques = $this->construirPuntualidad($idEmpresa, $filtros);
@@ -858,7 +892,7 @@ class ReporteCarteraController extends BaseModuloController
     {
         $bloques = $this->bloquesPuntualidadExport($idEmpresa, $filtros, 'Excel');
         try {
-            $columnas = $this->columnasReporte($idEmpresa, self::VISTA_PUNTUALIDAD)['excel'];
+            $columnas = $this->columnasPuntualidad($idEmpresa, $filtros['tipo'], 'excel');
             $headers  = [];
             foreach ($columnas as $col) {
                 foreach ($col['excel'] as $rotulo) {
@@ -875,7 +909,7 @@ class ReporteCarteraController extends BaseModuloController
                 }
                 $colTotales = $clave;
             }
-            $modo         = \App\Services\modulos\PuntualidadPagoService::ETIQUETA_MODO[$filtros['vencimiento']];
+            $modo         = \App\Services\modulos\PuntualidadPagoService::etiquetaModo($filtros['vencimiento'], $filtros['tipo']);
 
             $secciones = [];
             foreach ($bloques as $b) {
@@ -914,7 +948,7 @@ class ReporteCarteraController extends BaseModuloController
             }
 
             $empresa = (new Empresa())->getPorId($idEmpresa) ?? [];
-            (new \App\Services\ReportService())->exportToExcelSeccionado('Comportamiento de pago', $headers, $secciones, 'Comportamiento de pago de clientes', $empresa['nombre'] ?? '');
+            (new \App\Services\ReportService())->exportToExcelSeccionado('Comportamiento de pago', $headers, $secciones, 'Comportamiento de pago de ' . ($filtros['tipo'] === 'PROVEEDOR' ? 'proveedores' : 'clientes'), $empresa['nombre'] ?? '');
             exit;
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
@@ -931,7 +965,7 @@ class ReporteCarteraController extends BaseModuloController
 
             $empresa  = (new Empresa())->getPorId($idEmpresa) ?? [];
             $cfg      = $this->columnasReporte($idEmpresa, self::VISTA_PUNTUALIDAD);
-            $columnas = $cfg['pdf'];
+            $columnas = $this->columnasPuntualidad($idEmpresa, $filtros['tipo'], 'pdf');
             $horizontal = (bool) $cfg['horizontal'];
             $html2pdf = new \Spipu\Html2Pdf\Html2Pdf($horizontal ? 'L' : 'P', 'A4', 'es');
             $h  = static fn ($v): string => htmlspecialchars((string) $v);
@@ -947,8 +981,8 @@ class ReporteCarteraController extends BaseModuloController
             $thead .= '</tr>';
 
             $marca      = '@@TERCERO@@';
-            $encabezado = \App\Helpers\ReportePdf::encabezado($idEmpresa, $empresa['nombre'] ?? '', 'Comportamiento de pago - Cliente', $marca);
-            $modo       = \App\Services\modulos\PuntualidadPagoService::ETIQUETA_MODO[$filtros['vencimiento']];
+            $encabezado = \App\Helpers\ReportePdf::encabezado($idEmpresa, $empresa['nombre'] ?? '', 'Comportamiento de pago - ' . $this->etiquetaEntidad($filtros['tipo']), $marca);
+            $modo       = \App\Services\modulos\PuntualidadPagoService::etiquetaModo($filtros['vencimiento'], $filtros['tipo']);
 
             foreach (array_values($bloques) as $i => $b) {
                 $e = $b['entidad'];

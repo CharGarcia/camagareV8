@@ -22,8 +22,10 @@ function RC_agregarChipEntidad(id, nombre) {
     if (!chips || chips.querySelector(`input[value="${id}"]`)) return false;
 
     const chip = document.createElement('span');
-    chip.className = 'badge bg-primary bg-opacity-10 text-primary border border-primary d-flex align-items-center justify-content-between mb-1 text-start';
-    chip.style.cssText = 'font-size:0.75rem;width:100%;white-space:normal;';
+    // Chip claro: fondo celeste muy suave, texto gris oscuro y borde tenue (colores fijos, para
+    // que no se vea oscuro con ningún tema ni con la opacidad de Bootstrap).
+    chip.className = 'badge d-flex align-items-center justify-content-between mb-1 text-start fw-normal';
+    chip.style.cssText = 'font-size:0.75rem;width:100%;white-space:normal;background:#f1f6fd;color:#334155;border:1px solid #d6e4f7;';
     chip.innerHTML = `
         <span class="text-truncate me-2"></span>
         <input type="hidden" name="id_entidad[]" value="${parseInt(id, 10)}">
@@ -397,7 +399,8 @@ window.RC_enviarCorreo = function () {
 
 // ── Pestaña «Comportamiento de pago» ─────────────────────────────────────
 // Usa la misma tarjeta de filtros; el formulario lleva vista=PUNTUALIDAD y el selector
-// «Vencimiento según». Solo clientes: el tipo queda fijo en Cliente mientras tanto.
+// «Vencimiento según». Sirve para clientes (si nos pagan a tiempo) y para proveedores
+// (si les pagamos a tiempo); los rótulos siguen al tipo elegido.
 function RC_vista() {
     const el = document.getElementById('rc-vista');
     return el ? el.value : 'ESTADO';
@@ -408,9 +411,18 @@ window.CMG_vistaReporteActual = RC_vista;
 
 function RC_rotuloTodos() {
     const esProveedor = document.getElementById('rc_tipo').value === 'PROVEEDOR';
+    const plural = esProveedor ? 'proveedores' : 'clientes';
     document.getElementById('rc-label-todos').textContent = RC_vista() === 'PUNTUALIDAD'
-        ? 'Todos los clientes con documentos en el período'
-        : (esProveedor ? 'Todos los proveedores con saldo pendiente' : 'Todos los clientes con saldo pendiente');
+        ? 'Todos los ' + plural + ' con documentos en el período'
+        : 'Todos los ' + plural + ' con saldo pendiente';
+
+    // Rótulos de la pestaña Comportamiento de pago que dependen del tipo.
+    const opDoc = document.querySelector('#rc-vencimiento option[value="DOCUMENTO"]');
+    const opPlazo = document.querySelector('#rc-vencimiento option[value="CLIENTE"]');
+    if (opDoc) opDoc.textContent = esProveedor ? 'Días de crédito del documento' : 'Días de crédito de la factura';
+    if (opPlazo) opPlazo.textContent = esProveedor ? 'Plazo del proveedor' : 'Plazo del cliente';
+    const lbl = document.getElementById('pt-label-entidades');
+    if (lbl) lbl.textContent = esProveedor ? 'Proveedores' : 'Clientes';
 }
 
 window.RC_cambiarVista = function (vista) {
@@ -423,15 +435,6 @@ window.RC_cambiarVista = function (vista) {
     document.getElementById('rc-campo-vencimiento').classList.toggle('d-none', !punt);
     document.getElementById('rc-stats-estado').classList.toggle('d-none', punt);
     document.getElementById('rc-stats-puntualidad').classList.toggle('d-none', !punt);
-
-    // Solo clientes: si venía de Proveedor se cambia a Cliente (limpia la selección).
-    const tipo = document.getElementById('rc_tipo');
-    if (punt && tipo.value !== 'CLIENTE') {
-        tipo.value = 'CLIENTE';
-        window.RC_cambiarTipo();
-    }
-    tipo.querySelector('option[value="PROVEEDOR"]').disabled = punt;
-    tipo.title = punt ? 'El comportamiento de pago se analiza solo para clientes' : '';
 
     RC_rotuloTodos();
     RC_filtrosCambiaron();
@@ -447,3 +450,31 @@ function RC_pintarStatsPuntualidad(st) {
     set('pt-atraso', st ? num(st.prom_atraso) : '—');
     set('pt-vencido', st ? parseFloat(st.saldo_vencido || 0).toFixed(2) : '0.00');
 }
+
+// Botón «Limpiar»: borra todos los filtros sin cambiar de pestaña (sirve igual en Estado de
+// cuenta y en Comportamiento de pago, que comparten el formulario). Quita los clientes o
+// proveedores elegidos, el documento y «Todos», vuelve al mes actual y, en Comportamiento de
+// pago, deja el vencimiento según los días de crédito de la factura. El tipo no cambia.
+window.RC_limpiarFiltros = function () {
+    const todos = document.getElementById('rc-todos');
+    if (todos.checked) {
+        todos.checked = false;
+        document.getElementById('rc-search-entidad').disabled = false;
+        document.getElementById('rc-chips-entidad').classList.remove('d-none');
+    }
+    document.getElementById('rc-chips-entidad').innerHTML = '';
+    const buscador = document.getElementById('rc-search-entidad');
+    buscador.value = '';
+    document.getElementById('rc-dropdown-entidad').classList.add('d-none');
+    window.RC_limpiarDocumento(false);
+
+    const venc = document.getElementById('rc-vencimiento');
+    if (venc) venc.value = 'DOCUMENTO';
+
+    const hoy = new Date();
+    document.getElementById('rc-anio').value = String(hoy.getFullYear());
+    document.getElementById('rc-mes').value = String(hoy.getMonth() + 1).padStart(2, '0');
+    window.RC_cambiarMesAnio(); // recalcula las fechas y retira lo que había en pantalla
+
+    buscador.focus();
+};

@@ -124,11 +124,20 @@
                         <div id="rc-dropdown-documento" class="list-group shadow dropdown-predictivo position-absolute d-none" style="z-index:1050;width:100%;max-height:250px;overflow-y:auto;margin-top:2px;"></div>
                     </div>
 
-                    <div>
+                    <div class="d-flex gap-2">
+                        <div>
+                            <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
+                            <!-- Borra todos los filtros sin salir de la pestaña actual -->
+                            <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm text-nowrap" id="btn-limpiar-filtros" onclick="window.RC_limpiarFiltros()" title="Quitar clientes, documento y «Todos», y volver al mes actual">
+                                <i class="bi bi-eraser me-1"></i> Limpiar
+                            </button>
+                        </div>
+                        <div>
                         <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
                         <button type="submit" class="btn btn-primary btn-sm shadow-sm text-nowrap" id="btn-generar-reporte">
                             <i class="bi bi-search me-1"></i> Generar
                         </button>
+                        </div>
                     </div>
                 </div>
                 <div id="rc-chips-entidad" class="d-flex flex-column gap-1 mt-2"></div>
@@ -171,7 +180,7 @@
                     <i class="bi bi-people bg-primary bg-opacity-10 text-primary"></i>
                     <div>
                         <div class="cmg-control-card__stat-value"><span id="pt-entidades">0</span></div>
-                        <div class="cmg-control-card__stat-label">Clientes</div>
+                        <div class="cmg-control-card__stat-label" id="pt-label-entidades">Clientes</div>
                     </div>
                 </div>
                 <div class="cmg-control-card__stat">

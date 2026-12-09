@@ -686,11 +686,195 @@ class ReporteCarteraRepository extends BaseRepository
                     FROM abonos
                     GROUP BY tipo, id
                 )
-                SELECT d.tipo, d.id, d.id_cliente, d.numero, d.fecha_emision, d.dias_documento,
-                       d.vence_documento, d.monto, COALESCE(cl.plazo, 0) AS plazo_cliente,
+                SELECT d.tipo, d.id, d.id_cliente AS id_entidad, d.numero, d.fecha_emision, d.dias_documento,
+                       d.vence_documento, d.monto, COALESCE(cl.plazo, 0) AS plazo_entidad,
                        COALESCE(ad.abonos, '[]'::json) AS abonos
                 FROM docs d
                 LEFT JOIN clientes cl ON cl.id = d.id_cliente
+                LEFT JOIN abonos_doc ad ON ad.tipo = d.tipo AND ad.id = d.id
+                ORDER BY d.fecha_emision ASC, d.numero ASC, d.id ASC";
+
+        $st = $this->db->prepare($sql);
+        $st->execute($params);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as &$r) {
+            $r['abonos'] = json_decode((string) $r['abonos'], true) ?: [];
+        }
+        unset($r);
+        return $rows;
+    }
+
+    /**
+     * Lo mismo del lado PROVEEDOR: qué tan puntual es la empresa al pagar. Documentos con
+     * deuda emitidos en el rango —compras (todo tipo que genera deuda, como el estado de
+     * cuenta), liquidaciones, facturas del proveedor del exterior y saldos iniciales de CxP—
+     * con sus abonos fechados:
+     *  - pagos: `egresos_detalle` que apuntan al documento;
+     *  - retenciones de compra: por `id_compra` / `id_liquidacion` (vigentes, como en CxP);
+     *  - notas de crédito recibidas (compras '04'): por `documento_modificado` normalizado
+     *    y el MISMO proveedor (los números se repiten entre proveedores);
+     *  - liquidaciones pagadas en el sistema anterior: lo que les quedaba, a su fecha.
+     *
+     * Días de crédito del documento: los de Cuentas por Pagar — el plazo más largo de la
+     * forma de pago de la compra o liquidación (meses × 30, años × 365), `plazo_dias` de la
+     * importación, y la fecha de vencimiento del saldo inicial.
+     *
+     * @param  int[]|null $idsFichas fichas de proveedor; null = todos
+     */
+    public function getDocumentosPuntualidadProveedor(int $idEmpresa, ?array $idsFichas, ?string $fechaDesde, ?string $fechaHasta, ?string $documento = null): array
+    {
+        $amb    = $this->ambienteEmpresa($idEmpresa);
+        $params = [];
+
+        $emisionImp = 'COALESCE(fe.fecha_factura, ic.fecha_nacionalizacion, ic.created_at::date)';
+        $fC = $this->fechaWhere('c.fecha_emision', 'qc', $fechaDesde, $fechaHasta, $params);
+        $fL = $this->fechaWhere('l.fecha_emision', 'ql', $fechaDesde, $fechaHasta, $params);
+        $fI = $this->fechaWhere($emisionImp, 'qi', $fechaDesde, $fechaHasta, $params);
+        $fS = $this->fechaWhere('s.fecha_emision', 'qs', $fechaDesde, $fechaHasta, $params);
+        $wC = $this->entidadWhere('c.id_proveedor', 'qc', $idsFichas, $params);
+        $wL = $this->entidadWhere('l.id_proveedor', 'ql', $idsFichas, $params);
+        $wI = $this->entidadWhere('fe.id_proveedor', 'qi', $idsFichas, $params);
+        $wS = $this->entidadWhere('s.id_proveedor', 'qs', $idsFichas, $params);
+        $numC = "c.establecimiento_prov || '-' || c.punto_emision_prov || '-' || c.secuencial_prov";
+        $numL = "l.establecimiento || '-' || l.punto_emision || '-' || l.secuencial";
+        $dC = $this->documentoWhere([$numC], 'qc', $documento, $params);
+        $dL = $this->documentoWhere([$numL], 'ql', $documento, $params);
+        $dI = $this->documentoWhere([['sql' => 'COALESCE(fe.numero_factura, ic.numero_importacion) = {k}', 'raw' => true]], 'qi', $documento, $params);
+        $dS = $this->documentoWhere(['s.nro_documento'], 'qs', $documento, $params);
+
+        $plazoPago = static fn (string $tabla, string $col, string $ref): string =>
+            "(SELECT CASE p.unidad_tiempo WHEN 'meses' THEN p.plazo::bigint * 30 WHEN 'anos' THEN p.plazo::bigint * 365 ELSE p.plazo END
+              FROM {$tabla} p WHERE p.{$col} = {$ref} ORDER BY p.plazo DESC LIMIT 1)";
+        $diasC = $this->sqlDiasAcotados($plazoPago('compras_pagos', 'id_compra', 'c.id'));
+        $diasL = $this->sqlDiasAcotados($plazoPago('liquidaciones_pagos', 'id_cabecera', 'l.id'));
+        $diasI = $this->sqlDiasAcotados('fe.plazo_dias');
+
+        $esCargo       = \App\Helpers\TiposComprobanteCompra::sqlEsCargo('c.tipo_comprobante');
+        $compraVigente = \App\Helpers\TiposComprobanteCompra::sqlCompraVigente('c.estado');
+        $liqVigente    = \App\Helpers\TiposComprobanteCompra::sqlLiquidacionVigente('l.estado');
+        $numDoc        = AbonosVentaSql::normalizar($numC);
+        $numNc         = AbonosVentaSql::normalizar('nc.documento_modificado');
+
+        foreach (['qe1', 'qe2', 'qe3', 'qe4', 'qe5', 'qe6', 'qe7', 'qe9'] as $k) {
+            $params[":{$k}"] = $idEmpresa;
+        }
+
+        // Liquidaciones pagadas en el sistema anterior (migración): sin egreso, se abonan por
+        // lo que les quedaba a su misma fecha, como en el estado de cuenta.
+        $pagadaAnterior = '';
+        if (\App\Helpers\LiquidacionPagoAnterior::existe()) {
+            $params[':qe8'] = $idEmpresa;
+            $pagadaAnterior = "
+                    UNION ALL
+                    SELECT d.tipo, d.id, l.fecha_emision::date,
+                           GREATEST(0, l.importe_total
+                               - COALESCE((SELECT SUM(ed.monto_pagado) FROM egresos_detalle ed JOIN egresos_cabecera ec ON ec.id = ed.id_egreso
+                                            WHERE ed.tipo_documento = 'LIQUIDACION' AND ed.id_referencia_documento = l.id
+                                              AND ed.eliminado = false AND ec.eliminado = false AND ec.estado != 'anulado'), 0)
+                               - COALESCE((SELECT SUM(r.total_retenido) FROM retencion_compra_cabecera r
+                                            WHERE r.id_liquidacion = l.id AND r.eliminado = false
+                                              AND UPPER(COALESCE(r.estado,'')) NOT IN ('ANULADO','ANULADA','BORRADOR','PENDIENTE')), 0))
+                    FROM docs d
+                    JOIN liquidaciones_cabecera l ON l.id = d.id
+                    WHERE d.tipo = 'LIQUIDACION' AND l.id_empresa = :qe8
+                      AND " . \App\Helpers\LiquidacionPagoAnterior::flag('l');
+        }
+
+        $sql = "WITH docs AS MATERIALIZED (
+                    -- COMPRAS con deuda (factura, nota de venta, doc. financiero, planilla…)
+                    SELECT 'COMPRA'::text AS tipo, c.id, c.id_proveedor AS id_entidad,
+                           CONCAT(c.establecimiento_prov,'-',c.punto_emision_prov,'-',c.secuencial_prov) AS numero,
+                           {$numDoc} AS num_norm,
+                           c.fecha_emision::date AS fecha_emision,
+                           {$diasC} AS dias_documento,
+                           NULL::date AS vence_documento,
+                           c.importe_total AS monto
+                    FROM compras_cabecera c
+                    WHERE c.id_empresa = :qe1 AND c.eliminado = false
+                      AND {$esCargo} AND {$compraVigente}
+                      AND c.tipo_ambiente = '{$amb}' {$wC} {$fC} {$dC}
+
+                    UNION ALL
+
+                    -- LIQUIDACIONES DE COMPRA
+                    SELECT 'LIQUIDACION', l.id, l.id_proveedor,
+                           CONCAT(l.establecimiento,'-',l.punto_emision,'-',l.secuencial), NULL::text,
+                           l.fecha_emision::date, {$diasL}, NULL::date, l.importe_total
+                    FROM liquidaciones_cabecera l
+                    WHERE l.id_empresa = :qe2 AND l.eliminado = false
+                      AND {$liqVigente}
+                      AND (l.tipo_ambiente IS NULL OR l.tipo_ambiente = '{$amb}') {$wL} {$fL} {$dL}
+
+                    UNION ALL
+
+                    -- FACTURAS DEL PROVEEDOR DEL EXTERIOR
+                    SELECT 'IMPORTACION', fe.id, fe.id_proveedor,
+                           COALESCE(fe.numero_factura, ic.numero_importacion), NULL::text,
+                           ({$emisionImp})::date, {$diasI}, NULL::date, fe.monto_usd
+                    FROM importaciones_factura_exterior fe
+                    JOIN importaciones_cabecera ic ON ic.id = fe.id_importacion
+                    WHERE ic.id_empresa = :qe3 AND fe.eliminado = false AND ic.eliminado = false {$wI} {$fI} {$dI}
+
+                    UNION ALL
+
+                    -- SALDOS INICIALES CxP
+                    SELECT 'SALDO_INICIAL', s.id, s.id_proveedor, s.nro_documento, NULL::text,
+                           s.fecha_emision::date,
+                           COALESCE(s.fecha_vencimiento - s.fecha_emision::date, 0),
+                           s.fecha_vencimiento, s.saldo_inicial
+                    FROM saldos_iniciales_cxp s
+                    WHERE s.id_empresa = :qe4 AND s.eliminado = false {$wS} {$fS} {$dS}
+                ),
+                abonos AS (
+                    -- PAGOS
+                    SELECT d.tipo, d.id, ec.fecha_emision::date AS fecha, ed.monto_pagado AS monto
+                    FROM docs d
+                    JOIN egresos_detalle ed  ON ed.tipo_documento = d.tipo AND ed.id_referencia_documento = d.id
+                    JOIN egresos_cabecera ec ON ec.id = ed.id_egreso
+                    WHERE ec.id_empresa = :qe5 AND ec.eliminado = false AND ec.estado != 'anulado'
+                      AND COALESCE(ed.eliminado, false) = false
+                      AND COALESCE(ed.monto_pagado, 0) <> 0
+
+                    UNION ALL
+
+                    -- RETENCIONES DE COMPRA (dos ramas: un OR en el JOIN no usa índice)
+                    SELECT d.tipo, d.id, r.fecha_emision::date, COALESCE(r.total_retenido, 0)
+                    FROM docs d
+                    JOIN retencion_compra_cabecera r ON r.id_compra = d.id
+                    WHERE d.tipo = 'COMPRA' AND r.id_empresa = :qe6 AND r.eliminado = false
+                      AND UPPER(COALESCE(r.estado,'')) NOT IN ('ANULADO','ANULADA','BORRADOR','PENDIENTE')
+                      AND (r.tipo_ambiente IS NULL OR r.tipo_ambiente = '{$amb}')
+
+                    UNION ALL
+
+                    SELECT d.tipo, d.id, r.fecha_emision::date, COALESCE(r.total_retenido, 0)
+                    FROM docs d
+                    JOIN retencion_compra_cabecera r ON r.id_liquidacion = d.id
+                    WHERE d.tipo = 'LIQUIDACION' AND r.id_empresa = :qe9 AND r.eliminado = false
+                      AND UPPER(COALESCE(r.estado,'')) NOT IN ('ANULADO','ANULADA','BORRADOR','PENDIENTE')
+                      AND (r.tipo_ambiente IS NULL OR r.tipo_ambiente = '{$amb}')
+
+                    UNION ALL
+
+                    -- NOTAS DE CRÉDITO RECIBIDAS del mismo proveedor a la compra
+                    SELECT d.tipo, d.id, nc.fecha_emision::date, nc.importe_total
+                    FROM docs d
+                    JOIN compras_cabecera nc ON {$numNc} = d.num_norm AND nc.id_proveedor = d.id_entidad
+                    WHERE d.tipo = 'COMPRA' AND nc.id_empresa = :qe7 AND nc.eliminado = false
+                      AND nc.tipo_comprobante = '04'
+                      AND (nc.tipo_ambiente IS NULL OR nc.tipo_ambiente = '{$amb}')
+                    {$pagadaAnterior}
+                ),
+                abonos_doc AS (
+                    SELECT tipo, id, json_agg(json_build_array(fecha, monto) ORDER BY fecha) AS abonos
+                    FROM abonos
+                    GROUP BY tipo, id
+                )
+                SELECT d.tipo, d.id, d.id_entidad, d.numero, d.fecha_emision, d.dias_documento,
+                       d.vence_documento, d.monto, COALESCE(pv.plazo, 0) AS plazo_entidad,
+                       COALESCE(ad.abonos, '[]'::json) AS abonos
+                FROM docs d
+                LEFT JOIN proveedores pv ON pv.id = d.id_entidad
                 LEFT JOIN abonos_doc ad ON ad.tipo = d.tipo AND ad.id = d.id
                 ORDER BY d.fecha_emision ASC, d.numero ASC, d.id ASC";
 

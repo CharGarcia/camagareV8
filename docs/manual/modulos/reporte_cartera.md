@@ -1,12 +1,12 @@
 ---
 titulo: Reporte de Cartera
-resumen: Estado de cuenta cronológico de un cliente o proveedor, con saldo corriendo, exportable a PDF/Excel y por correo; y comportamiento de pago de los clientes (si pagan dentro del crédito y en cuántos días).
+resumen: Estado de cuenta cronológico de un cliente o proveedor, con saldo corriendo, exportable a PDF/Excel y por correo; y comportamiento de pago (si los clientes nos pagan, o si pagamos a los proveedores, dentro del crédito y en cuántos días).
 categoria: Reportes
 ruta_modulo: modulos/reporte_cartera
 tipo: modulo
 visibilidad: todos
-etiquetas: cartera, estado de cuenta, filtro por documento, numero de factura, kardex de cliente, kardex de proveedor, saldo, cuentas por cobrar, cuentas por pagar, historial de pagos, historial de cobros, deuda, adeudado, cedula y ruc, cliente duplicado, proveedor duplicado, identificacion repetida, ruc es la cedula mas 001, mismo tercero dos fichas, estado de cuenta partido, acceso total, permiso de ver todos, registros propios, solo mis clientes, solo mis documentos, no veo un cliente, no aparece el proveedor en el buscador, imprimir, impresora, pdf cortado, columnas cortadas en el pdf, no sale el saldo en el pdf, falta el abono en el pdf, pdf se sale de la hoja, numero de documento montado, documento se pasa a la otra columna, recibos en borrador, no salen los recibos, recibos no aparecen, historial de una factura, buscar factura sin cliente, buscar por numero de factura, no se de que cliente es la factura, historial del documento, cobros de una factura, pagos de una compra, notas de credito de una factura, ver todo lo de una factura, seguimiento de factura, reporte lento, se demora, tarda mucho, todos los clientes tarda, personalizar reporte, ocultar columnas, columnas del estado de cuenta, pdf horizontal, logo en el pdf, pdf con logo, estado de cuenta con logo, comportamiento de pago, puntualidad, paga a tiempo, pago a tiempo, dias de atraso, dias de credito, dias en pagar, cuanto se demora en pagar, cliente moroso, morosidad, mal pagador, buen pagador, fecha de pago, fecha de cancelacion, vencimiento, plazo del cliente, pago tardio, historial de pago del cliente
-version: 1.18
+etiquetas: cartera, estado de cuenta, filtro por documento, numero de factura, kardex de cliente, kardex de proveedor, saldo, cuentas por cobrar, cuentas por pagar, historial de pagos, historial de cobros, deuda, adeudado, cedula y ruc, cliente duplicado, proveedor duplicado, identificacion repetida, ruc es la cedula mas 001, mismo tercero dos fichas, estado de cuenta partido, acceso total, permiso de ver todos, registros propios, solo mis clientes, solo mis documentos, no veo un cliente, no aparece el proveedor en el buscador, imprimir, impresora, pdf cortado, columnas cortadas en el pdf, no sale el saldo en el pdf, falta el abono en el pdf, pdf se sale de la hoja, numero de documento montado, documento se pasa a la otra columna, recibos en borrador, no salen los recibos, recibos no aparecen, historial de una factura, buscar factura sin cliente, buscar por numero de factura, no se de que cliente es la factura, historial del documento, cobros de una factura, pagos de una compra, notas de credito de una factura, ver todo lo de una factura, seguimiento de factura, reporte lento, se demora, tarda mucho, todos los clientes tarda, personalizar reporte, ocultar columnas, columnas del estado de cuenta, pdf horizontal, logo en el pdf, pdf con logo, estado de cuenta con logo, comportamiento de pago, puntualidad, paga a tiempo, pago a tiempo, dias de atraso, dias de credito, dias en pagar, cuanto se demora en pagar, cliente moroso, morosidad, mal pagador, buen pagador, fecha de pago, fecha de cancelacion, vencimiento, plazo del cliente, pago tardio, historial de pago del cliente, limpiar filtros, borrar filtros, quitar filtros, empezar de nuevo, pago a proveedores, pagamos a tiempo, puntualidad con proveedores, plazo del proveedor, dias de credito compra
+version: 1.20
 orden: 0
 estado: activo
 ---
@@ -49,7 +49,9 @@ qué quedó su saldo.
    incluida, con su tabla de movimientos y saldo final. El reporte **solo se
    consulta al presionar Generar**: si después se cambia cualquier filtro
    (tipo, cliente, fechas, *Todos* o documento), lo que estaba en pantalla se
-   retira y hay que volver a presionar **Generar**.
+   retira y hay que volver a presionar **Generar**. Para empezar de cero,
+   **Limpiar** borra todos los filtros (clientes o proveedores, documento,
+   *Todos*) y vuelve al mes actual.
 6. En el **encabezado de cada tarjeta**, a la derecha, están los botones
    **PDF**, **Excel** y **Correo** de ese cliente o proveedor: exportan o
    envían el estado de cuenta de **esa entidad** con el período y el
@@ -91,7 +93,7 @@ búsqueda se limita a los documentos de ellos.
 | Fecha Desde / Fecha Hasta | No | Rango del estado de cuenta. Vacío en ambos = todo el historial. Si se llena Fecha Desde, el saldo antes de esa fecha se muestra como "Saldo Anterior". |
 | Documento | No | Número de un documento del cliente/proveedor seleccionado; sin ninguno elegido (o con "Todos") busca en toda la empresa y, al elegirlo, selecciona a su dueño. Limita el estado de cuenta a ese documento y a los abonos que lo cancelan, **sin importar las fechas** (historial completo). El número se compara normalizado: `001-001-13`, `001001000000013` y `001-001-000000013` son el mismo documento. |
 
-## Comportamiento de pago: ¿el cliente paga a tiempo?
+## Comportamiento de pago: ¿el cliente paga a tiempo? ¿pagamos a tiempo al proveedor?
 
 La pestaña **Comportamiento de pago** (junto a *Estado de cuenta*) muestra, por
 cada factura, recibo o saldo inicial de un cliente, **cuándo quedó pagado**, en
@@ -100,11 +102,13 @@ crédito o con atraso**. Sirve para decidir a quién dar más crédito, a quién
 cobrarle de contado o a quién llamar primero.
 
 Se usa con los mismos filtros (cliente o *Todos*, Año/Mes, fechas, documento) y
-el botón **Generar**. Las fechas eligen **qué facturas se analizan** (por su
+el botón **Generar**. Los filtros se arman y se cambian desde la misma pestaña,
+sin volver a *Estado de cuenta*; el botón **Limpiar** los borra todos para
+empezar de nuevo. Las fechas eligen **qué facturas se analizan** (por su
 fecha de emisión); sus cobros cuentan aunque sean de fechas posteriores. Con
 *Todos* entran todos los clientes que tienen facturas en el período, deban o no.
-Solo aplica a **clientes**: mientras la pestaña está abierta, el tipo queda en
-Cliente.
+Con el tipo **Proveedor** se analiza lo contrario: qué tan puntual es la empresa
+al pagar sus compras (ver *Comportamiento de pago de proveedores*, más abajo).
 
 ### Vencimiento según
 
@@ -160,6 +164,29 @@ ella).
   pagada en la fecha de la nota.
 - Las notas de débito no se suman a la factura en esta pestaña.
 - Igual que el resto del reporte, solo entran documentos de **producción**.
+
+### Comportamiento de pago de proveedores
+
+Con el **Tipo: Proveedor** la pestaña funciona igual, pero mide si **la empresa**
+le paga a tiempo a cada proveedor. Sirve para cuidar la relación con los
+proveedores y negociar mejores plazos.
+
+- **Documentos analizados**: compras (facturas, notas de venta y demás
+  comprobantes que generan deuda), liquidaciones de compra, facturas del
+  proveedor del exterior y saldos iniciales de Cuentas por Pagar.
+- **Qué cuenta como pago**: los **pagos** (egresos), las **retenciones** de la
+  compra o liquidación y las **notas de crédito** que el mismo proveedor emitió a
+  esa compra. Una liquidación marcada como pagada en el sistema anterior cuenta
+  como pagada en su propia fecha.
+- **Vencimiento según** cambia sus rótulos:
+  - **Días de crédito del documento**: los mismos de Cuentas por Pagar. Es el
+    plazo de la forma de pago registrada en la compra o liquidación (un mes = 30
+    días, un año = 365) o el plazo de la factura del exterior. Sin plazo, vence
+    el día de emisión.
+  - **Plazo del proveedor**: el plazo de la ficha del proveedor.
+  - **Fecha de emisión**: sin crédito.
+- Las columnas se llaman *Días crédito compra* y *Plazo proveedor*. Las demás
+  significan lo mismo que con clientes.
 
 ## Personalizar las columnas del estado de cuenta
 
@@ -324,6 +351,8 @@ que los tres deben coincidir.
 
 ## Historial de cambios
 
+- **1.20** — **Comportamiento de pago** también para **proveedores** (Tipo: Proveedor): por cada compra, liquidación, factura del exterior o saldo inicial muestra cuándo se terminó de pagar, en cuántos días y si fue dentro del plazo de la forma de pago, del plazo del proveedor o desde la emisión. El nombre del cliente o proveedor elegido se muestra en un recuadro claro (antes se veía azul y oscuro). Nueva sección *Comportamiento de pago de proveedores*.
+- **1.19** — Botón **Limpiar** junto a **Generar**: borra de una vez los clientes o proveedores elegidos, el documento y *Todos*, vuelve al mes actual y, en *Comportamiento de pago*, deja *Vencimiento según* en los días de crédito de la factura. Funciona en las dos pestañas sin cambiar de pestaña.
 - **1.18** — Nueva pestaña **Comportamiento de pago**: por cada factura, recibo o saldo inicial del cliente muestra la fecha en que quedó pagado, los días que tardó en pagarse desde la emisión y los días de atraso respecto a su vencimiento, con el selector **Vencimiento según** (días de crédito de la factura, plazo del cliente o fecha de emisión). Resumen por cliente (% pagado a tiempo, promedios, atraso máximo, vencido pendiente), PDF y Excel. Nueva sección *Comportamiento de pago*.
 - **1.17** — El **Documento** se puede buscar **sin elegir antes el cliente o proveedor**: con al menos 3 caracteres del número busca en toda la empresa y, al elegirlo, deja seleccionado a su dueño (si estaba marcado *Todos*, se desmarca). Quien no tiene acceso total solo encuentra documentos de los clientes o proveedores con los que trabajó.
 - **1.16** — Con un **Documento** elegido se muestra su **historial completo**: el documento y todos sus cobros o pagos, retenciones y notas de crédito/débito, sin importar el rango de fechas (antes las fechas recortaban el historial). Los filtros de fecha se bloquean mientras hay un documento fijado. Aplica también al PDF, el Excel y el correo. Nueva sección *Ver el historial completo de un documento*.

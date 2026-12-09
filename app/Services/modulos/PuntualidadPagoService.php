@@ -7,7 +7,7 @@ namespace App\Services\modulos;
 use App\repositories\BaseRepository;
 
 /**
- * Comportamiento de pago de los clientes (pestaña del Reporte de Cartera): para cada
+ * Comportamiento de pago de clientes y proveedores (pestaña del Reporte de Cartera): para cada
  * documento que generó deuda calcula cuándo quedó cancelado, en cuántos días se pagó desde
  * su emisión y si fue dentro del crédito o con atraso.
  *
@@ -16,7 +16,7 @@ use App\repositories\BaseRepository;
  *    bases que Cuentas por Cobrar:
  *      DOCUMENTO: los días de crédito guardados en la factura o recibo (saldo inicial: su
  *                 fecha de vencimiento; sin ella, vence el día de emisión);
- *      CLIENTE:   el plazo configurado en la ficha del cliente, contado desde la emisión;
+ *      CLIENTE:   el plazo configurado en la ficha del cliente o proveedor, desde la emisión;
  *      EMISION:   sin crédito, vence el mismo día de emisión.
  *  - Fecha de cancelación: la del abono (cobro, retención o nota de crédito) con el que lo
  *    abonado llega al valor del documento (tolerancia de medio centavo).
@@ -45,6 +45,20 @@ final class PuntualidadPagoService
     ];
 
     private const TOLERANCIA = 0.005;
+
+    /** Rótulo del modo según el tercero: con proveedores, CLIENTE es «Plazo del proveedor». */
+    public static function etiquetaModo(string $modo, string $tipo = 'CLIENTE'): string
+    {
+        $modo = self::modo($modo);
+        if (strtoupper($tipo) !== 'PROVEEDOR') {
+            return self::ETIQUETA_MODO[$modo];
+        }
+        return [
+            'DOCUMENTO' => 'Días de crédito del documento',
+            'CLIENTE'   => 'Plazo del proveedor',
+            'EMISION'   => 'Fecha de emisión (sin crédito)',
+        ][$modo];
+    }
 
     public static function modo(?string $modo): string
     {
@@ -81,7 +95,7 @@ final class PuntualidadPagoService
         }
         $emision = (string) $d['fecha_emision'];
         $diasDoc = self::acotar((int) $d['dias_documento']);
-        $plazo   = self::acotar((int) $d['plazo_cliente']);
+        $plazo   = self::acotar((int) ($d['plazo_entidad'] ?? $d['plazo_cliente'] ?? 0));
 
         $vence = match ($modo) {
             'CLIENTE' => self::sumarDias($emision, $plazo),
@@ -130,7 +144,7 @@ final class PuntualidadPagoService
             'numero'          => (string) $d['numero'],
             'fecha_emision'   => $emision,
             'dias_documento'  => $diasDoc,
-            'plazo_cliente'   => $plazo,
+            'plazo_entidad'   => $plazo,
             'vence'           => $vence,
             'monto'           => $monto,
             'abonado'         => $abonado,
