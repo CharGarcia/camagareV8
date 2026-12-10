@@ -1157,11 +1157,24 @@ window.CMG_Identificacion = (function () {
  * y eso lo anula. Se re-aplica sola al repintar thead/tbody (vista, filtros, grupos).
  *
  *   CMG_cabeceraFija(document.getElementById('tabla-cxc'), { pie: 'tr.cxc-mayor-total' });
+ *
+ * Automático (ver «Títulos fijos automáticos» más abajo): toda tabla de un reporte con
+ * .cmg-control-card lo recibe sin que el módulo haga nada. `pie` también puede ser una
+ * función (tabla) => <tr> | null. Si el módulo la llama después con su propio `pie`, manda
+ * el del módulo.
  */
 window.CMG_cabeceraFija = function (tabla, opciones) {
-    if (!tabla || tabla.__cmgCabeceraFija) return;
-    tabla.__cmgCabeceraFija = true;
+    if (!tabla) return;
+    if (tabla.__cmgCabeceraFija) {
+        // Ya la tomó el automático: el módulo puede precisar cuál es su fila de totales.
+        if (opciones && opciones.pie && !opciones.auto) tabla.__cmgCabeceraFija.precisar(opciones.pie);
+        return;
+    }
     var pieSel = (opciones && opciones.pie) || '';
+    var auto   = !!(opciones && opciones.auto);
+    tabla.__cmgCabeceraFija = {
+        precisar: function (p) { pieSel = p; auto = false; programar(); }
+    };
     var raf = 0, movidas = [];
     var barra = null;
 
@@ -1202,6 +1215,22 @@ window.CMG_cabeceraFija = function (tabla, opciones) {
         return barra.offsetHeight;
     }
 
+    // ¿La tabla ya resuelve sola sus títulos? (<th> sticky, o una caja con scroll vertical
+    // propio MÁS BAJA que la tabla: la tabla se recorre dentro de ella y no con la página).
+    // Se compara con el alto de la tabla y no con scrollHeight: un contenedor overflow-x:auto
+    // también queda overflow-y:auto, y cualquier cosa que sobresalga un poco (un menú, un
+    // badge) lo haría parecer una caja con scroll propio.
+    function sistemaPropio() {
+        var th = tabla.tHead && tabla.tHead.querySelector('th, td');
+        if (th && getComputedStyle(th).position === 'sticky') return true;
+        var alto = tabla.offsetHeight;
+        for (var el = tabla.parentElement; el && el !== document.body && !el.classList.contains('cmg-main-content'); el = el.parentElement) {
+            var oy = getComputedStyle(el).overflowY;
+            if ((oy === 'auto' || oy === 'scroll') && el.clientHeight + 40 < alto) return true;
+        }
+        return false;
+    }
+
     // Borde superior libre: bajo la tarjeta de control si está a la vista, o bajo el navbar.
     function tope() {
         var nav  = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cmg-sticky-h')) || 0;
@@ -1230,12 +1259,19 @@ window.CMG_cabeceraFija = function (tabla, opciones) {
         // Fuera de la ventana no hay nada que fijar (importa cuando hay muchas tablas, una por
         // cliente: solo trabajan las que se ven).
         if (rTab.bottom <= 0 || rTab.top >= window.innerHeight) { if (barra) barra.style.display = 'none'; return; }
+        // Automático: si la tabla ya tiene su propio scroll vertical o títulos sticky, no se toca.
+        if (auto && sistemaPropio()) { if (barra) barra.style.display = 'none'; return; }
         var hBarra = barraHorizontal(rTab);
         var piso   = window.innerHeight - hBarra; // borde inferior libre (sobre la barra flotante)
         var thead = tabla.tHead;
         var hHead = thead ? thead.getBoundingClientRect().height : 0;
-        var pies  = pieSel ? Array.prototype.filter.call(tabla.querySelectorAll(pieSel), function (tr) { return tr.closest('table') === tabla; }) : [];
-        var pie   = pies.length ? pies[pies.length - 1] : null;
+        var pie;
+        if (typeof pieSel === 'function') {
+            pie = pieSel(tabla) || null;
+        } else {
+            var pies = pieSel ? Array.prototype.filter.call(tabla.querySelectorAll(pieSel), function (tr) { return tr.closest('table') === tabla; }) : [];
+            pie = pies.length ? pies[pies.length - 1] : null;
+        }
         var hPie  = pie ? pie.getBoundingClientRect().height : 0;
 
         // Títulos: bajan hasta quedar bajo la tarjeta de control, sin pisar los totales.
@@ -1266,6 +1302,64 @@ window.CMG_cabeceraFija = function (tabla, opciones) {
     obs.observe(tabla, { childList: true, subtree: true });
     programar();
 };
+
+/* ══════════════════════════════════════════════════════════════════════════
+ * Títulos fijos automáticos en los reportes (§9, tarjeta de control)
+ * --------------------------------------------------------------------------
+ * En toda página con .cmg-control-card, cada tabla del contenido con <thead> recibe
+ * CMG_cabeceraFija: títulos fijos al bajar, barra horizontal flotante y, si la tabla
+ * termina en una fila de totales, esa fila al pie de la ventana. Se vuelve a revisar
+ * sola cuando el reporte se repinta por AJAX. El módulo no hace nada.
+ *   · Fila de totales: la última del <tfoot>; o la última del <tbody> si su clase dice
+ *     «total» o su primera celda con texto empieza por «TOTAL». Una fila del medio
+ *     (subtotales) nunca flota sola.
+ *   · Excluir una tabla:  <table data-sin-cabecera-fija>
+ *   · No aplica en modales, offcanvas, tablas anidadas ni tablas con scroll vertical
+ *     propio o títulos sticky (esas ya resuelven sus títulos).
+ * ══════════════════════════════════════════════════════════════════════════ */
+(function () {
+    if (window.__CMG_cabeceraFijaAuto) return;
+    window.__CMG_cabeceraFijaAuto = true;
+
+    function piePorDefecto(tabla) {
+        var tf = tabla.tFoot;
+        if (tf && tf.rows.length) return tf.rows[tf.rows.length - 1];
+        var tb = tabla.tBodies[tabla.tBodies.length - 1];
+        if (!tb || tb.rows.length < 2) return null;
+        var tr = tb.rows[tb.rows.length - 1];
+        if (/total/i.test(tr.className)) return tr;
+        for (var i = 0; i < tr.cells.length; i++) {
+            var txt = (tr.cells[i].textContent || '').trim();
+            if (txt) return /^total/i.test(txt) ? tr : null;
+        }
+        return null;
+    }
+
+    var tmr = 0;
+    function barrer() {
+        tmr = 0;
+        if (!document.querySelector('.cmg-control-card')) return;
+        document.querySelectorAll('.cmg-main-content table').forEach(function (t) {
+            if (t.__cmgCabeceraFija || !t.tHead || t.hasAttribute('data-sin-cabecera-fija')) return;
+            if (t.closest('.modal, .offcanvas, .cmg-control-card, .dropdown-menu')) return;
+            if (t.parentElement && t.parentElement.closest('table')) return; // anidada
+            window.CMG_cabeceraFija(t, { pie: piePorDefecto, auto: true });
+        });
+    }
+    // Con un respiro: el módulo que llama CMG_cabeceraFija con su propio pie va primero.
+    function programar() { if (!tmr) tmr = setTimeout(barrer, 60); }
+
+    function iniciar() {
+        programar();
+        new MutationObserver(function (muts) {
+            for (var i = 0; i < muts.length; i++) {
+                if (muts[i].addedNodes.length) { programar(); return; }
+            }
+        }).observe(document.body, { childList: true, subtree: true });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+    else iniciar();
+})();
 
 /* ══════════════════════════════════════════════════════════════════════════
  * Marca global de documentos ANULADOS en los listados

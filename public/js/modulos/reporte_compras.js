@@ -255,6 +255,11 @@ window.RC_generarReporte = function () {
             }
             window.rc_reporte_generado = true;
             tbody.innerHTML = res.rows;
+            // Títulos fijos bajo la tarjeta de filtros, la fila TOTAL al pie de la ventana y la
+            // barra horizontal flotante (CMG_cabeceraFija, app.js). La TOTAL es la última fila.
+            if (window.CMG_cabeceraFija) {
+                CMG_cabeceraFija(document.getElementById('tabla-reporte-compras'), { pie: 'tbody > tr:last-child' });
+            }
 
             if (res.stats) {
                 document.getElementById('stat-base-0').textContent   = parseFloat(res.stats.total_base_0).toFixed(2);
