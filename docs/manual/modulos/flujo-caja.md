@@ -5,8 +5,8 @@ categoria: Tesorería
 ruta_modulo: modulos/flujo-caja
 tipo: modulo
 visibilidad: todos
-etiquetas: flujo de caja, cash flow, entradas y salidas, liquidez, disponible, movimiento de dinero, tesoreria, proyeccion de caja, saldo proyectado, sin saldo, ocultar saldo, saldo acumulado, historial del saldo, personalizar flujo de caja, flujo del año, movimiento del año, flujo anual, flujo por mes, solo real, solo proyectado, grafico del flujo, ocultar grafico, tipo de grafico
-version: 1.2
+etiquetas: flujo de caja, cash flow, entradas y salidas, liquidez, disponible, movimiento de dinero, tesoreria, proyeccion de caja, saldo proyectado, sin saldo, ocultar saldo, saldo acumulado, historial del saldo, personalizar flujo de caja, flujo del año, movimiento del año, flujo anual, flujo por mes, solo real, solo proyectado, grafico del flujo, ocultar grafico, tipo de grafico, nic 7, de donde salen los datos, ingresos y egresos, traspasos, tarjetas, cheques posfechados, excel flujo de caja
+version: 1.3
 orden: 80
 estado: activo
 ---
@@ -21,20 +21,63 @@ sea gasto. Este informe habla de dinero, no de resultado.
 
 ## Requisitos
 
-- Cuentas de efectivo y banco configuradas con su cuenta contable en
-  **Configuración Contable → Formas de Cobro/Pago**. Sin eso, el módulo muestra un
-  aviso y no puede calcular el flujo.
+- Formas de cobro y pago de tipo **Efectivo**, **Bancaria**, **Tarjeta**, **Payphone**
+  o **Nuvei** en **Formas de Cobro y Pago**. No hace falta cuenta contable: el flujo
+  funciona aunque la empresa no lleve contabilidad en el sistema.
+- Para que el saldo arranque bien, el saldo de cada cuenta cargado en **Saldos
+  Iniciales**.
 
 ## De dónde salen las cifras
 
-- **Real (hasta hoy)**: los movimientos de las cuentas de caja y banco, tal como
-  los ve la Conciliación Bancaria, sumando todas las cuentas.
-- **Proyectado (desde mañana)**: lo que se espera cobrar o pagar según su fecha de
-  vencimiento: cuentas por cobrar y por pagar pendientes (también los saldos
-  iniciales), roles de pago programados y cheques posfechados recibidos y emitidos.
+El flujo sigue la NIC 7 / NIIF para PYMES (Sección 7): solo cuenta el dinero que
+**entra o sale** del efectivo de la empresa (caja, bancos y cobros con tarjeta o
+pasarela).
 
-Los traspasos entre formas de pago no alteran el total: el dinero solo cambia de
-sitio.
+**Real (hasta hoy)**: sale de la tesorería, igual que la Conciliación Bancaria.
+
+| Qué | Cuenta como | Fecha |
+|-----|-------------|-------|
+| Cobros de **Ingresos** con forma de efectivo, banco, tarjeta, Payphone o Nuvei | Entrada | La del ingreso |
+| Pagos de **Egresos** con esas formas | Salida | La del egreso |
+| Cheque recibido o emitido | Entrada o salida | La **Fecha Banco** marcada en Conciliación Bancaria; si no tiene, la fecha del cheque |
+| **Traspaso** entre dos cuentas de efectivo (p. ej. caja → banco) | No cuenta | — |
+| Traspaso con una cuenta que no es efectivo | Entrada o salida | La del traspaso |
+
+**No cuentan**, porque no mueven dinero: la aplicación de un **anticipo** o un
+cruce con forma **Otros**, las retenciones, las notas de crédito, los documentos
+anulados o en revisión y los cheques anulados. El anticipo sí cuenta el día en que
+se **recibió o pagó** con efectivo o banco.
+
+**Saldo**: el saldo inicial de cada cuenta (Saldos Iniciales) más las entradas y
+menos las salidas hasta la fecha. Solo se leen documentos del ambiente de
+**producción**.
+
+**Proyectado (desde mañana)**: lo que se espera cobrar o pagar.
+
+| Qué | Cuenta como | Fecha |
+|-----|-------------|-------|
+| Cuentas por cobrar pendientes (facturas y saldos iniciales) | Entrada | Vencimiento |
+| Cuentas por pagar pendientes (compras, liquidaciones, importaciones y saldos iniciales) | Salida | Vencimiento |
+| Roles de pago programados y no pagados | Salida | Fecha de pago |
+| Cheques posfechados recibidos / emitidos (también a empleados) | Entrada / salida | Fecha del cheque |
+
+Un cheque posfechado que ya se marcó cobrado en Conciliación Bancaria cuenta como
+real en su Fecha Banco y deja de proyectarse.
+
+### Tarjetas y pasarelas
+
+El cobro con tarjeta, Payphone o Nuvei cuenta como entrada **el día del cobro**.
+Por eso, cuando la procesadora deposita en el banco (Conciliación de Tarjetas), ese
+depósito no se vuelve a contar: es el mismo dinero cambiando de cuenta. La
+comisión de la procesadora solo aparece como salida si se registra como egreso.
+
+### Diferencia con el Estado de Flujos de Efectivo
+
+Este módulo es el flujo de **tesorería** (gestión diaria y proyección). El
+**Estado de Flujos de Efectivo** formal para la Superintendencia de Compañías,
+clasificado en actividades de operación, inversión y financiamiento, sale de la
+contabilidad en **Estados Financieros**. Pueden diferir si hay movimientos
+registrados solo con asientos manuales.
 
 ## Cómo se consulta
 
@@ -131,13 +174,24 @@ liquidez antes de tenerlo encima.
 ## Errores frecuentes
 
 - **El informe no cuadra con el banco**: revise si hay cobros o pagos sin
-  registrar; el flujo solo ve lo que está en el sistema.
+  registrar; el flujo solo ve lo que está en Ingresos, Egresos y Traspasos. Una
+  comisión bancaria o un interés registrados solo con un asiento manual no
+  aparecen: regístrelos como egreso o ingreso.
+- **El saldo arranca mal**: falta cargar el saldo de alguna cuenta en Saldos
+  Iniciales.
+- **Un depósito de caja al banco no aparece**: es correcto; es un traspaso entre
+  cuentas de efectivo y no es entrada ni salida.
+- **No aparece un cheque de hoy**: si es posfechado, cuenta en la fecha del cheque
+  (en la parte proyectada) o en su Fecha Banco cuando se marca cobrado.
+- **No sale lo registrado en pruebas**: el flujo, como todo reporte, solo muestra
+  documentos de producción.
 - **La proyección no incluye una factura**: solo entran las que tienen saldo
   pendiente y fecha de vencimiento dentro del rango.
 - **No aparece la columna Saldo**: un administrador la ocultó en Personalizar.
 
 ## Historial de cambios
 
+- **1.3** (10-12-2026) — Lo real sale de **Ingresos y Egresos** (como Conciliación Bancaria), ya no de los asientos: no requiere cuenta contable, los traspasos entre cuentas de efectivo no cuentan, lo que no mueve dinero (anticipos aplicados, Otros) queda fuera y solo se lee producción (reglas NIC 7). El Excel sale como libro .xlsx con filtros, importes numéricos y fila de totales.
 - **1.2** (10-12-2026) — Filtro **Período** (este mes, este año, un año, un mes…) y filtro **Movimiento** (solo real / solo proyectado) para ver, por ejemplo, solo el movimiento del año. Gráfico en tarjeta plegable con elección de datos y tipo (líneas, área, barras, pastel, dona). PDF con el formato común (logo, filtros, indicadores, totales). Fila de totales e indicador Neto.
 - **1.1** (10-12-2026) — Nuevo diseño con tarjeta de control fija (filtros,
   indicadores y botones Limpiar / Mostrar). Botón **Personalizar**: columnas por

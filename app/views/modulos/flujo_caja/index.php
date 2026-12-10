@@ -155,8 +155,8 @@ $lbl = 'form-label small fw-bold mb-1 d-block text-muted text-uppercase';
 
     <div id="fc-alerta-sin-cuentas" class="alert alert-warning py-2 px-3 small d-none">
         <i class="bi bi-exclamation-triangle me-1"></i>
-        No hay cuentas de efectivo/banco configuradas con cuenta contable en <strong>Configuración Contable → Formas de Cobro/Pago</strong>.
-        El flujo de caja no puede calcularse sin esa configuración.
+        La empresa no tiene formas de cobro/pago de efectivo, banco o tarjeta en <strong>Formas de Cobro y Pago</strong>.
+        El flujo de caja no puede calcularse sin ellas.
     </div>
 
     <!-- ── Gráfico: acordeón (el título y la flecha lo abren/cierran; se recuerda por usuario) ── -->

@@ -12,7 +12,8 @@ use App\repositories\modulos\ControlBancarioRepository;
 
 /**
  * Orquesta el Flujo de Caja: saldo y movimientos reales (Fase 1, desde
- * FlujoCajaRepository, consolidando todas las cuentas de caja/banco) +
+ * FlujoCajaRepository: cobros de Ingresos y pagos de Egresos con formas que mueven
+ * dinero, sin traspasos internos — reglas NIC 7 en ese repository) +
  * proyección con datos ya existentes en el sistema (Fase 2): CXC/CXP por
  * vencer, roles de pago programados y cheques posfechados. No inventa datos
  * nuevos: cada fuente ya existe en su módulo, este service solo las suma en
@@ -63,7 +64,6 @@ class FlujoCajaService
         $hoy = date('Y-m-d');
 
         $cuentas = $this->repo->getCuentasCaja($idEmpresa);
-        $idsCuentaContable = array_values(array_unique(array_map('intval', array_column($cuentas, 'id_cuenta_contable'))));
         $idsFormaPago = array_column($cuentas, 'id');
 
         if (empty($cuentas)) {
@@ -76,14 +76,14 @@ class FlujoCajaService
         }
 
         $diaAnterior = date('Y-m-d', strtotime($desde . ' -1 day'));
-        $saldoInicial = $this->repo->getSaldoConsolidadoAFecha($idEmpresa, $idsCuentaContable, $idsFormaPago, $diaAnterior);
-        $saldoActual = $this->repo->getSaldoConsolidadoAFecha($idEmpresa, $idsCuentaContable, $idsFormaPago, $hoy);
+        $saldoInicial = $this->repo->getSaldoConsolidadoAFecha($idEmpresa, $idsFormaPago, $diaAnterior);
+        $saldoActual = $this->repo->getSaldoConsolidadoAFecha($idEmpresa, $idsFormaPago, $hoy);
 
         // ── Histórico real: hasta hoy (o hasta $hasta si todo el rango ya pasó) ──
         $finHistorico = min($hasta, $hoy);
         $filas = []; // periodo => ['entradas'=>, 'salidas'=>, 'real'=>bool]
         if ($movimiento !== self::MOV_PROYECTADO && $desde <= $finHistorico) {
-            foreach ($this->repo->getMovimientosPorPeriodo($idEmpresa, $idsCuentaContable, $desde, $finHistorico, $agrupacion) as $m) {
+            foreach ($this->repo->getMovimientosPorPeriodo($idEmpresa, $idsFormaPago, $desde, $finHistorico, $agrupacion) as $m) {
                 $filas[$m['periodo']] = ['entradas' => (float) $m['entradas'], 'salidas' => (float) $m['salidas'], 'real' => true];
             }
         }
@@ -182,16 +182,17 @@ class FlujoCajaService
             $add($this->periodoDe($fp, $agrupacion), 0.0, (float) $r['total_neto']);
         }
 
-        // Cheques posfechados (recibidos → entrada futura; emitidos → salida futura)
-        foreach ($this->bancarioRepo->getChequesPosfechados($idEmpresa, null, 'RECIBIDO') as $c) {
-            $fc = substr((string) ($c['fecha_cheque'] ?? ''), 0, 10);
-            if (!$enRango($fc)) continue;
-            $add($this->periodoDe($fc, $agrupacion), (float) $c['debe'], 0.0);
-        }
-        foreach ($this->bancarioRepo->getChequesPosfechados($idEmpresa, null, 'EMITIDO') as $c) {
-            $fc = substr((string) ($c['fecha_cheque'] ?? ''), 0, 10);
-            if (!$enRango($fc)) continue;
-            $add($this->periodoDe($fc, $agrupacion), 0.0, (float) $c['haber']);
+        // Cheques posfechados (recibidos → entrada futura; emitidos → salida futura, también los
+        // girados a empleados). Uno ya marcado cobrado en Conciliación Bancaria (Fecha Banco)
+        // cuenta como real ese día (FlujoCajaRepository): aquí no se repite.
+        foreach (['RECIBIDO', 'EMITIDO', 'EMITIDO_EMPLEADO'] as $direccion) {
+            foreach ($this->bancarioRepo->getChequesPosfechados($idEmpresa, null, $direccion) as $c) {
+                $fc = substr((string) ($c['fecha_cheque'] ?? ''), 0, 10);
+                if (!$enRango($fc) || !empty($c['fecha_banco_manual'])) continue;
+                $direccion === 'RECIBIDO'
+                    ? $add($this->periodoDe($fc, $agrupacion), (float) $c['debe'], 0.0)
+                    : $add($this->periodoDe($fc, $agrupacion), 0.0, (float) $c['haber']);
+            }
         }
 
         return $mov;

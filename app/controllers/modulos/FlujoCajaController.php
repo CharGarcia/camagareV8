@@ -123,39 +123,87 @@ class FlujoCajaController extends BaseModuloController
         }
     }
 
+    /**
+     * Excel (.xlsx) con el formato común (App\Services\ReportService): nombre de la empresa,
+     * filtros aplicados, una columna por cada columna de la personalización de la empresa
+     * (importes como número con dos decimales) y la fila de TOTALES.
+     */
     public function exportExcel(): void
     {
         $this->requireLeer();
         $idEmpresa = (int) $_SESSION['id_empresa'];
         $f = $this->getFiltros();
-        $data = $this->lineaTiempo($idEmpresa, $f);
-        $columnas = $this->columnasFlujo()['excel'];
 
-        header('Content-Type: application/vnd.ms-excel; charset=UTF-8');
-        header('Content-Disposition: attachment; filename="flujo_caja_' . date('Ymd_His') . '.xls"');
-        header('Cache-Control: max-age=0');
-        echo "\xEF\xBB\xBF";
+        try {
+            $data = $this->lineaTiempo($idEmpresa, $f);
+            $columnas = $this->columnasFlujo()['excel'];
+            $empresa = (new \App\models\Empresa())->getPorId($idEmpresa) ?? [];
 
-        $cab = [];
-        foreach ($columnas as $col) {
-            foreach ($col['excel'] as $t) {
-                $cab[] = $t;
-            }
-        }
-        echo implode("\t", $cab) . "\n";
-
-        foreach ($data['periodos'] as $p) {
-            $v = $this->valoresFila($p, $f['agrupacion']);
-            $celdas = [];
+            $headers = [];
+            $formatos = [];
             foreach ($columnas as $clave => $col) {
-                $celdas[] = is_float($v[$clave])
-                    ? number_format($v[$clave], 2, '.', '')
-                    // El Excel conserva el período en AAAA-MM-DD (o AAAA-MM), como siempre.
-                    : ($clave === 'periodo' ? (string) $p['periodo'] : $v[$clave]);
+                foreach ($col['excel'] as $t) {
+                    $headers[] = $t;
+                }
+                if (in_array($clave, ['entradas', 'salidas', 'neto', 'saldo'], true)) {
+                    $formatos[count($headers)] = '#,##0.00';
+                }
             }
-            echo implode("\t", $celdas) . "\n";
+
+            $filas = [];
+            $tot = ['entradas' => 0.0, 'salidas' => 0.0, 'neto' => 0.0];
+            foreach ($data['periodos'] as $p) {
+                $v = $this->valoresFila($p, $f['agrupacion']);
+                $fila = [];
+                foreach (array_keys($columnas) as $clave) {
+                    $fila[] = is_float($v[$clave]) ? round($v[$clave], 2) : $v[$clave];
+                    if (isset($tot[$clave])) {
+                        $tot[$clave] += $v[$clave];
+                    }
+                }
+                $filas[] = $fila;
+            }
+            // Fila de totales del rango: entradas, salidas y neto (el saldo es acumulado, no se suma).
+            if ($filas) {
+                $fila = [];
+                foreach (array_keys($columnas) as $i => $clave) {
+                    $fila[] = $i === 0 ? 'TOTALES' : (isset($tot[$clave]) ? round($tot[$clave], 2) : '');
+                }
+                $filas[] = $fila;
+            }
+
+            $info = $this->describirFiltros($f);
+            if (isset($columnas['saldo'])) {
+                $info['Saldo inicial del período'] = '$' . number_format((float) $data['saldo_inicial'], 2);
+            }
+            (new \App\Services\ReportService())->exportToExcel(
+                'flujo_caja_' . date('Ymd_His'), $headers, $filas, 'Flujo de Caja',
+                (string) ($empresa['nombre'] ?? 'Flujo de Caja'), $info, $formatos
+            );
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            if (!headers_sent()) {
+                header('Content-Type: application/json; charset=utf-8');
+            }
+            echo json_encode(['ok' => false, 'error' => 'No se pudo generar el Excel: ' . $e->getMessage()]);
         }
         exit;
+    }
+
+    /** Filtros aplicados, para el encabezado del Excel y la caja «Filtros aplicados» del PDF. */
+    private function describirFiltros(array $f): array
+    {
+        $agrupaciones = ['dia' => 'Día', 'semana' => 'Semana', 'mes' => 'Mes'];
+        $fecha = static fn (string $d): string => date('d-m-Y', strtotime($d) ?: time());
+        $txt = [];
+        if ($f['periodo_txt'] !== '') {
+            $txt['Período'] = $f['periodo_txt'];
+        }
+        $txt['Desde'] = $fecha($f['desde']);
+        $txt['Hasta'] = $fecha($f['hasta']);
+        $txt['Agrupado por'] = $agrupaciones[$f['agrupacion']] ?? 'Día';
+        $txt['Movimiento'] = FlujoCajaService::MOVIMIENTOS[$f['movimiento']] ?? FlujoCajaService::MOVIMIENTOS[FlujoCajaService::MOV_TODO];
+        return $txt;
     }
 
     /**
@@ -214,16 +262,8 @@ class FlujoCajaController extends BaseModuloController
             $totSalidas  = round(array_sum(array_column($filas, 'salidas')), 2);
             $conSaldo    = isset($columnas['saldo']);
 
-            $agrupaciones = ['dia' => 'Día', 'semana' => 'Semana', 'mes' => 'Mes'];
             $fecha = static fn (string $d): string => date('d-m-Y', strtotime($d) ?: time());
-            $filtrosTxt = [];
-            if ($f['periodo_txt'] !== '') {
-                $filtrosTxt['Período'] = $f['periodo_txt'];
-            }
-            $filtrosTxt['Desde'] = $fecha($f['desde']);
-            $filtrosTxt['Hasta'] = $fecha($f['hasta']);
-            $filtrosTxt['Agrupado por'] = $agrupaciones[$f['agrupacion']] ?? 'Día';
-            $filtrosTxt['Movimiento'] = FlujoCajaService::MOVIMIENTOS[$f['movimiento']] ?? FlujoCajaService::MOVIMIENTOS[FlujoCajaService::MOV_TODO];
+            $filtrosTxt = $this->describirFiltros($f);
 
             $kpis = [];
             if ($conSaldo) {
