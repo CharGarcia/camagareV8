@@ -11,7 +11,6 @@ use App\repositories\modulos\FlujoCajaRepository;
 use App\repositories\modulos\CuentasPorCobrarRepository;
 use App\repositories\modulos\CuentasPorPagarRepository;
 use App\repositories\modulos\RolPagoRepository;
-use App\repositories\modulos\ControlBancarioRepository;
 
 class FlujoCajaController extends BaseModuloController
 {
@@ -32,8 +31,7 @@ class FlujoCajaController extends BaseModuloController
             new FlujoCajaRepository(),
             new CuentasPorCobrarRepository(),
             new CuentasPorPagarRepository(),
-            new RolPagoRepository(),
-            new ControlBancarioRepository()
+            new RolPagoRepository()
         );
     }
 

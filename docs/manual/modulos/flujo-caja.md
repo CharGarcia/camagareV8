@@ -59,7 +59,7 @@ menos las salidas hasta la fecha. Solo se leen documentos del ambiente de
 | Cuentas por cobrar pendientes (facturas y saldos iniciales) | Entrada | Vencimiento |
 | Cuentas por pagar pendientes (compras, liquidaciones, importaciones y saldos iniciales) | Salida | Vencimiento |
 | Roles de pago programados y no pagados | Salida | Fecha de pago |
-| Cheques posfechados recibidos / emitidos (también a empleados) | Entrada / salida | Fecha del cheque |
+| Cheques posfechados recibidos / emitidos (también a empleados) y cobros o pagos registrados con fecha futura | Entrada / salida | Fecha del cheque o del documento |
 
 Un cheque posfechado que ya se marcó cobrado en Conciliación Bancaria cuenta como
 real en su Fecha Banco y deja de proyectarse.
@@ -191,7 +191,7 @@ liquidez antes de tenerlo encima.
 
 ## Historial de cambios
 
-- **1.3** (10-12-2026) — Lo real sale de **Ingresos y Egresos** (como Conciliación Bancaria), ya no de los asientos: no requiere cuenta contable, los traspasos entre cuentas de efectivo no cuentan, lo que no mueve dinero (anticipos aplicados, Otros) queda fuera y solo se lee producción (reglas NIC 7). El Excel sale como libro .xlsx con filtros, importes numéricos y fila de totales.
+- **1.3** (10-12-2026) — Lo real sale de **Ingresos y Egresos** (como Conciliación Bancaria), ya no de los asientos: no requiere cuenta contable, los traspasos entre cuentas de efectivo no cuentan, lo que no mueve dinero (anticipos aplicados, Otros) queda fuera y solo se lee producción (reglas NIC 7). El Excel sale como libro .xlsx con filtros, importes numéricos y fila de totales. La consulta es más rápida: los cheques posfechados salen de la misma consulta que lo real (antes se recorría la tesorería una vez por cada banco) y los dos saldos se calculan juntos.
 - **1.2** (10-12-2026) — Filtro **Período** (este mes, este año, un año, un mes…) y filtro **Movimiento** (solo real / solo proyectado) para ver, por ejemplo, solo el movimiento del año. Gráfico en tarjeta plegable con elección de datos y tipo (líneas, área, barras, pastel, dona). PDF con el formato común (logo, filtros, indicadores, totales). Fila de totales e indicador Neto.
 - **1.1** (10-12-2026) — Nuevo diseño con tarjeta de control fija (filtros,
   indicadores y botones Limpiar / Mostrar). Botón **Personalizar**: columnas por

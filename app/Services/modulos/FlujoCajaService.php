@@ -8,7 +8,6 @@ use App\repositories\modulos\FlujoCajaRepository;
 use App\repositories\modulos\CuentasPorCobrarRepository;
 use App\repositories\modulos\CuentasPorPagarRepository;
 use App\repositories\modulos\RolPagoRepository;
-use App\repositories\modulos\ControlBancarioRepository;
 
 /**
  * Orquesta el Flujo de Caja: saldo y movimientos reales (Fase 1, desde
@@ -35,8 +34,7 @@ class FlujoCajaService
         private FlujoCajaRepository $repo,
         private CuentasPorCobrarRepository $cxcRepo,
         private CuentasPorPagarRepository $cxpRepo,
-        private RolPagoRepository $rolRepo,
-        private ControlBancarioRepository $bancarioRepo
+        private RolPagoRepository $rolRepo
     ) {
     }
 
@@ -76,8 +74,7 @@ class FlujoCajaService
         }
 
         $diaAnterior = date('Y-m-d', strtotime($desde . ' -1 day'));
-        $saldoInicial = $this->repo->getSaldoConsolidadoAFecha($idEmpresa, $idsFormaPago, $diaAnterior);
-        $saldoActual = $this->repo->getSaldoConsolidadoAFecha($idEmpresa, $idsFormaPago, $hoy);
+        [$saldoInicial, $saldoActual] = $this->repo->getSaldosConsolidados($idEmpresa, $idsFormaPago, $diaAnterior, $hoy);
 
         // ── Histórico real: hasta hoy (o hasta $hasta si todo el rango ya pasó) ──
         $finHistorico = min($hasta, $hoy);
@@ -92,7 +89,7 @@ class FlujoCajaService
         $inicioProyeccion = date('Y-m-d', strtotime($hoy . ' +1 day'));
         if ($movimiento !== self::MOV_REAL && $hasta >= $inicioProyeccion) {
             $desdeProy = max($desde, $inicioProyeccion);
-            foreach ($this->buildProyeccion($idEmpresa, $desdeProy, $hasta, $agrupacion) as $periodo => $mov) {
+            foreach ($this->buildProyeccion($idEmpresa, $idsFormaPago, $desdeProy, $hasta, $agrupacion) as $periodo => $mov) {
                 $filas[$periodo] = [
                     'entradas' => ($filas[$periodo]['entradas'] ?? 0) + $mov['entradas'],
                     'salidas' => ($filas[$periodo]['salidas'] ?? 0) + $mov['salidas'],
@@ -136,7 +133,7 @@ class FlujoCajaService
      *
      * @return array<string,array{entradas:float,salidas:float}>
      */
-    private function buildProyeccion(int $idEmpresa, string $desde, string $hasta, string $agrupacion): array
+    private function buildProyeccion(int $idEmpresa, array $idsFormaPago, string $desde, string $hasta, string $agrupacion): array
     {
         $mov = [];
         $add = function (string $periodo, float $entradas, float $salidas) use (&$mov): void {
@@ -182,17 +179,12 @@ class FlujoCajaService
             $add($this->periodoDe($fp, $agrupacion), 0.0, (float) $r['total_neto']);
         }
 
-        // Cheques posfechados (recibidos → entrada futura; emitidos → salida futura, también los
-        // girados a empleados). Uno ya marcado cobrado en Conciliación Bancaria (Fecha Banco)
-        // cuenta como real ese día (FlujoCajaRepository): aquí no se repite.
-        foreach (['RECIBIDO', 'EMITIDO', 'EMITIDO_EMPLEADO'] as $direccion) {
-            foreach ($this->bancarioRepo->getChequesPosfechados($idEmpresa, null, $direccion) as $c) {
-                $fc = substr((string) ($c['fecha_cheque'] ?? ''), 0, 10);
-                if (!$enRango($fc) || !empty($c['fecha_banco_manual'])) continue;
-                $direccion === 'RECIBIDO'
-                    ? $add($this->periodoDe($fc, $agrupacion), (float) $c['debe'], 0.0)
-                    : $add($this->periodoDe($fc, $agrupacion), 0.0, (float) $c['haber']);
-            }
+        // Cheques posfechados y cobros/pagos ya registrados con fecha futura: los movimientos
+        // del efectivo cuya fecha efectiva aún no llega (FlujoCajaRepository: un cheque cuenta
+        // en su Fecha Banco o, sin ella, en la fecha del cheque). Una sola consulta sobre la
+        // misma base que lo real; antes se recorría la tesorería una vez por banco y dirección.
+        foreach ($this->repo->getMovimientosPorPeriodo($idEmpresa, $idsFormaPago, $desde, $hasta, $agrupacion) as $m) {
+            $add((string) $m['periodo'], (float) $m['entradas'], (float) $m['salidas']);
         }
 
         return $mov;

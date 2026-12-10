@@ -57,14 +57,15 @@ class FlujoCajaRepository extends BaseRepository
     }
 
     /**
-     * Saldo consolidado del efectivo al cierre de una fecha: saldos iniciales de esas
-     * cuentas + entradas − salidas hasta esa fecha (inclusive).
+     * Saldo consolidado del efectivo al cierre de dos fechas, en una sola pasada por los
+     * movimientos (es la consulta más pesada del módulo): saldos iniciales de esas cuentas +
+     * entradas − salidas hasta cada fecha (inclusive). Devuelve [saldo a $fechaA, saldo a $fechaB].
      */
-    public function getSaldoConsolidadoAFecha(int $idEmpresa, array $idsFormaPago, string $fecha): float
+    public function getSaldosConsolidados(int $idEmpresa, array $idsFormaPago, string $fechaA, string $fechaB): array
     {
         $in = $this->listaIds($idsFormaPago);
         if ($in === '') {
-            return 0.0;
+            return [0.0, 0.0];
         }
 
         $st = $this->db->prepare("SELECT COALESCE(SUM(saldo_inicial), 0) FROM saldos_iniciales_bancos
@@ -73,12 +74,14 @@ class FlujoCajaRepository extends BaseRepository
         $st->execute([':id_empresa' => $idEmpresa]);
         $saldoInicial = (float) $st->fetchColumn();
 
-        $st2 = $this->db->prepare("SELECT COALESCE(SUM(m.entrada - m.salida), 0)
+        $st2 = $this->db->prepare("SELECT COALESCE(SUM(m.entrada - m.salida) FILTER (WHERE m.fecha <= :fa), 0) AS a,
+                                          COALESCE(SUM(m.entrada - m.salida) FILTER (WHERE m.fecha <= :fb), 0) AS b
                                     FROM ({$this->sqlMovimientos($in)}) m
-                                    WHERE m.fecha <= :fecha");
-        $st2->execute($this->params($idEmpresa) + [':fecha' => $fecha]);
+                                    WHERE m.fecha <= GREATEST(:fa2::date, :fb2::date)");
+        $st2->execute($this->params($idEmpresa) + [':fa' => $fechaA, ':fb' => $fechaB, ':fa2' => $fechaA, ':fb2' => $fechaB]);
+        $r = $st2->fetch(PDO::FETCH_ASSOC) ?: ['a' => 0, 'b' => 0];
 
-        return $saldoInicial + (float) $st2->fetchColumn();
+        return [$saldoInicial + (float) $r['a'], $saldoInicial + (float) $r['b']];
     }
 
     /** Entradas y salidas reales del efectivo, agrupadas por día/semana/mes dentro del rango. */
