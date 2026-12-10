@@ -162,6 +162,8 @@ class ConfiguracionContableController extends BaseModuloController
             // Asignar categoría/marca desde el aviso de productos sin clasificar: es un cambio al
             // producto, así que lo decide el permiso de actualizar de Productos.
             'puedeClasificarProductos' => !empty(\App\Helpers\Permisos::porRuta('modulos/productos')['actualizar']),
+            // Reglas por palabra clave (compras): el acordeón solo aparece con el SQL aplicado.
+            'palabraClaveDisponible'   => (new \App\Services\modulos\ReglaPalabraClaveService())->disponible(),
             'fullWidth'    => true,
         ]);
     }
@@ -1535,11 +1537,14 @@ class ConfiguracionContableController extends BaseModuloController
                     'flujo'            => trim((string) ($_POST['flujo'] ?? '')),
                     'id_opcion'        => (int) ($_POST['id_opcion'] ?? 0),
                     'naturaleza'       => trim((string) ($_POST['naturaleza'] ?? '')),
+                    'palabra'          => trim((string) ($_POST['palabra'] ?? '')),
+                    'id_regla'         => (int) ($_POST['id_regla'] ?? 0),
                 ],
                 (int) $_SESSION['id_empresa'],
                 (int) $_SESSION['id_usuario']
             );
-            echo json_encode(['ok' => true, 'msg' => $res['mensaje'], 'cuenta' => $res['cuenta']]);
+            echo json_encode(['ok' => true, 'msg' => $res['mensaje'], 'cuenta' => $res['cuenta'],
+                'id_regla' => $res['id_regla'] ?? null, 'regla' => $res['regla'] ?? null]);
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $tecnico = $e instanceof \PDOException || !($e instanceof \Exception);
@@ -1592,6 +1597,150 @@ class ConfiguracionContableController extends BaseModuloController
             echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
         }
         exit;
+    }
+
+    // ── Reglas por palabra clave (compras) ─────────────────────────────────────────────────
+    // Diseño: docs/diseno/reglas-palabra-clave.md. Las cuentas de cada regla se guardan con
+    // guardarReglaDimensionAjax (tipo_referencia = 'palabra_clave', id_referencia = id de la regla).
+
+    /** Responde JSON con el resultado de $fn; los errores de negocio van tal cual al usuario. */
+    private function responderPalabraClave(callable $fn): void
+    {
+        header('Content-Type: application/json');
+        try {
+            echo json_encode(['ok' => true] + $fn(), JSON_UNESCAPED_UNICODE);
+        } catch (\Exception $e) {
+            echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => 'palabra_clave']);
+            echo json_encode(['ok' => false, 'error' => 'No se pudo completar la operación.'], JSON_UNESCAPED_UNICODE);
+        }
+        exit;
+    }
+
+    private function anioDe(string $valor): ?int
+    {
+        $valor = trim($valor);
+        return ctype_digit($valor) ? (int) $valor : null;
+    }
+
+    /** Datos de una regla tal como los manda el modal (palabras/excluir en JSON). */
+    private function reglaPalabraClaveDePost(): array
+    {
+        $lista = static function (string $campo): array {
+            $v = json_decode((string) ($_POST[$campo] ?? '[]'), true);
+            return is_array($v) ? array_map('strval', $v) : [];
+        };
+        return [
+            'id'           => (int) ($_POST['id'] ?? 0),
+            'nombre'       => (string) ($_POST['nombre'] ?? ''),
+            'palabras'     => $lista('palabras'),
+            'excluir'      => $lista('excluir'),
+            'id_proveedor' => (int) ($_POST['id_proveedor'] ?? 0),
+            'prioridad'    => (int) ($_POST['prioridad'] ?? 100),
+            'id_cuenta'    => (int) ($_POST['id_cuenta'] ?? 0),
+        ];
+    }
+
+    public function listarReglasPalabraClaveAjax(): void
+    {
+        $this->requireLeer();
+        $this->responderPalabraClave(fn() => (new \App\Services\modulos\ReglaPalabraClaveService())->listado(
+            (int) $_SESSION['id_empresa'], (string) ($_GET['q'] ?? ''), $this->anioDe((string) ($_GET['anio'] ?? '')),
+            (int) ($_GET['page'] ?? 1), 25
+        ));
+    }
+
+    public function obtenerReglaPalabraClaveAjax(): void
+    {
+        $this->requireLeer();
+        $this->responderPalabraClave(fn() => ['data' => (new \App\Services\modulos\ReglaPalabraClaveService())
+            ->obtener((int) ($_GET['id'] ?? 0), (int) $_SESSION['id_empresa'])]);
+    }
+
+    public function guardarReglaPalabraClaveAjax(): void
+    {
+        $d = $this->reglaPalabraClaveDePost();
+        $d['id'] > 0 ? $this->requireActualizar() : $this->requireCrear();
+        $this->responderPalabraClave(fn() => (new \App\Services\modulos\ReglaPalabraClaveService())
+            ->guardar($d, (int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario']));
+    }
+
+    public function estadoReglaPalabraClaveAjax(): void
+    {
+        $this->requireActualizar();
+        $this->responderPalabraClave(function () {
+            (new \App\Services\modulos\ReglaPalabraClaveService())->cambiarEstado(
+                (int) ($_POST['id'] ?? 0), ($_POST['activa'] ?? '') === '1', (int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario']);
+            return [];
+        });
+    }
+
+    public function eliminarReglaPalabraClaveAjax(): void
+    {
+        $this->requireEliminar();
+        $this->responderPalabraClave(function () {
+            (new \App\Services\modulos\ReglaPalabraClaveService())->eliminar(
+                (int) ($_POST['id'] ?? 0), (int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario']);
+            return [];
+        });
+    }
+
+    public function vistaPreviaPalabraClaveAjax(): void
+    {
+        $this->requireLeer();
+        $d = $this->reglaPalabraClaveDePost();
+        $this->responderPalabraClave(fn() => ['data' => (new \App\Services\modulos\ReglaPalabraClaveService())
+            ->vistaPrevia($d, (int) $_SESSION['id_empresa'], $this->anioDe((string) ($_POST['anio'] ?? '')))]);
+    }
+
+    public function probarPalabraClaveAjax(): void
+    {
+        $this->requireLeer();
+        $idProv = (int) ($_POST['id_proveedor'] ?? 0);
+        $this->responderPalabraClave(fn() => ['data' => (new \App\Services\modulos\ReglaPalabraClaveService())
+            ->probarTexto((string) ($_POST['texto'] ?? ''), $idProv > 0 ? $idProv : null, (int) $_SESSION['id_empresa'])]);
+    }
+
+    /**
+     * Para la tabla de Ítems de compra: la regla por palabra clave GENERAL que tomaría cada ítem
+     * sin cuenta propia (el placeholder de la celda la muestra). Recibe los textos en JSON.
+     */
+    public function reglaGeneralDeItemsAjax(): void
+    {
+        $this->requireLeer();
+        $this->responderPalabraClave(function () {
+            $svc = new \App\Services\modulos\ReglaPalabraClaveService();
+            if (!$svc->disponible()) {
+                return ['data' => (object) []];
+            }
+            $textos = json_decode((string) ($_POST['textos'] ?? '[]'), true);
+            $textos = is_array($textos) ? array_slice(array_map('strval', $textos), 0, 200) : [];
+            return ['data' => (object) (new \App\repositories\modulos\ReglaPalabraClaveRepository())
+                ->reglaGeneralDeTextos((int) $_SESSION['id_empresa'], $textos)];
+        });
+    }
+
+    /**
+     * Sugerencias de reglas (botón «Sugerencias» del acordeón): palabras con cuenta probable y
+     * palabras frecuentes sin regla, calculadas solo con los datos de la empresa actual.
+     */
+    public function sugerenciasPalabraClaveAjax(): void
+    {
+        $this->requireLeer();
+        $this->responderPalabraClave(fn() => ['data' => (new \App\Services\modulos\ReglaPalabraClaveService())
+            ->sugerencias((int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario'], $this->anioDe((string) ($_POST['anio'] ?? '')))]);
+    }
+
+    /** Oculta una sugerencia para el usuario (preferencia propia); sin palabra, las vuelve a mostrar todas. */
+    public function ocultarSugerenciaPalabraClaveAjax(): void
+    {
+        $this->requireLeer();
+        $this->responderPalabraClave(function () {
+            (new \App\Services\modulos\ReglaPalabraClaveService())
+                ->ocultarSugerencia((string) ($_POST['palabra'] ?? ''), (int) $_SESSION['id_usuario'], (int) $_SESSION['id_empresa']);
+            return [];
+        });
     }
 
     /**
@@ -1859,6 +2008,14 @@ class ConfiguracionContableController extends BaseModuloController
             } elseif ($tipoReferencia === 'empleado') {
                 $joinTable = 'empleados';
                 $joinField = 'nombres_apellidos';
+            } elseif ($tipoReferencia === 'palabra_clave') {
+                // Reglas por palabra clave: sin el SQL aplicado no hay reglas que mostrar.
+                if (!(new \App\Services\modulos\ReglaPalabraClaveService())->disponible()) {
+                    echo json_encode(['ok' => true, 'data' => []]);
+                    exit;
+                }
+                $joinTable = 'reglas_palabra_clave';
+                $joinField = 'nombre';
             }
 
             if ($joinTable === '') {
@@ -1905,7 +2062,7 @@ class ConfiguracionContableController extends BaseModuloController
             // Overrides de cuenta de IVA por esta misma dimensión (cliente/proveedor/producto/categoria/
             // marca): no tienen fila en asientos_tipo (id_asiento_tipo=0), así que no los trae el SELECT
             // de arriba. Se identifican por codigo_tarifa_iva + direccion_iva y se anexan aparte.
-            if (in_array($tipoReferencia, ['cliente', 'proveedor', 'producto', 'categoria', 'marca'], true)) {
+            if (in_array($tipoReferencia, ['cliente', 'proveedor', 'producto', 'categoria', 'marca', 'palabra_clave'], true)) {
                 $direccionIva = match ($tipoAsiento) {
                     'adquisiciones_compras' => 'compra',
                     'recibos_venta' => 'recibo',

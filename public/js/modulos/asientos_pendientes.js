@@ -91,7 +91,8 @@
     // muestra una tabla delgada: Nombre · Doc. · una columna por cuenta que falta (normalmente solo
     // el subtotal). Cada fila es un registro según la vista elegida («Ver por»): proveedores/clientes,
     // ítems, productos, categorías o marcas; no hay fila «General» (se prestaba a confusión). La vista por defecto es la dimensión que la empresa más usa en sus reglas
-    // (`usoDimensiones`). La cuenta se GUARDA AL ELEGIRLA (POST configuracion-contable/asignarCuentaAvisoAjax,
+    // (`usoDimensiones`). En Adquisiciones de Compras hay además «Por palabra clave» (filas armadas aquí,
+    // en agregarFilasPalabra(), a partir de los ítems sin cuenta). La cuenta se GUARDA AL ELEGIRLA (POST configuracion-contable/asignarCuentaAvisoAjax,
     // que solo completa lo que falta). Luego «Volver a generar».
 
     /** Filas por tabla en la ventana; lo demás se cuenta en el «y N más». */
@@ -105,9 +106,9 @@
      * a propósito: una sola celda que asignaba la cuenta a todos se prestaba a confusión. Cada fila
      * es un registro concreto (proveedor, cliente, ítem, producto, categoría o marca).
      */
-    const VISTAS = ['entidad', 'item_compra', 'producto', 'categoria', 'marca'];
+    const VISTAS = ['entidad', 'item_compra', 'palabra_clave', 'producto', 'categoria', 'marca'];
 
-    const esDeConcepto = (a) => a.clase === 'entidad' || a.clase === 'item' || a.clase === 'dimension';
+    const esDeConcepto = (a) => a.clase === 'entidad' || a.clase === 'item' || a.clase === 'dimension' || a.clase === 'palabra';
 
     /** Clave del concepto de una fila (mismo formato que SincronizadorAsientosService::claveConceptoAsignable). */
     const claveConcepto = (a) => `${a.clase}|${a.entidad || ''}|${a.tipo_asiento}|${a.id_asiento_tipo}`;
@@ -123,12 +124,13 @@
     function vistaDe(a) {
         if (a.clase === 'entidad') return 'entidad';
         if (a.clase === 'item') return 'item_compra';
+        if (a.clase === 'palabra') return 'palabra_clave';
         return a.entidad; // producto | categoria | marca
     }
 
     function etiquetaVista(v, esCliente) {
         return {
-            entidad: esCliente ? 'Por cliente' : 'Por proveedor', item_compra: 'Por ítem',
+            entidad: esCliente ? 'Por cliente' : 'Por proveedor', item_compra: 'Por ítem', palabra_clave: 'Por palabra clave',
             producto: 'Por producto', categoria: 'Por categoría', marca: 'Por marca',
         }[v] || v;
     }
@@ -136,9 +138,94 @@
     /** Clave de la fila de la tabla (un proveedor, un ítem, una categoría…) dentro de una vista. */
     const claveFila = (a) => `${a.clase}|${a.entidad || ''}|${a.id_entidad || a.referencia_texto || a.id_forma || a.id_opcion || ''}|${a.flujo || a.naturaleza || ''}`;
 
+    /** Ítems con una palabra en común para formar una fila «Por palabra clave» (con menos, siguen en «Por ítem»). */
+    const MIN_ITEMS_PALABRA = 2;
+
     /**
-     * Arma las pestañas a partir de las filas: por pestaña, sus conceptos (columnas), las vistas que
-     * tienen filas y la vista por defecto (la dimensión con más reglas en la empresa; si la empresa no
+     * Vista «Por palabra clave» de Adquisiciones de Compras: a partir de las filas de ítem sin cuenta
+     * (cada una trae sus `palabras` sugeribles y, si una regla general ya lo toma, su `regla`), arma
+     *  1. una fila por regla existente que toma ítems pendientes (le falta la cuenta de ese concepto), y
+     *  2. con los demás, una fila por palabra compartida por ≥ 2 ítems, eligiendo primero la que cubre
+     *     más ítems: cada ítem queda en UNA sola fila (mismas filas para todos los conceptos).
+     * Las filas nuevas se agregan al final de `asignables` (clase 'palabra'). Elegir la cuenta crea la
+     * regla general de esa palabra (o completa la regla existente): AsientoProgramadoService::asignarPalabraDesdeAviso().
+     */
+    function agregarFilasPalabra(asignables) {
+        if (asignables.__filasPalabra) return;
+        asignables.__filasPalabra = true;
+        const porTipo = new Map();
+        asignables.forEach((a, i) => {
+            if (a.clase !== 'item' || a.resuelto) return;
+            if (!porTipo.has(a.tipo_asiento)) porTipo.set(a.tipo_asiento, []);
+            porTipo.get(a.tipo_asiento).push(i);
+        });
+        porTipo.forEach((indices) => {
+            const items = new Map(); // nombre → { palabras, regla, docs }
+            indices.forEach(i => {
+                const a = asignables[i];
+                const it = items.get(a.referencia_texto) || { palabras: a.palabras || [], regla: a.regla || null, docs: 0 };
+                it.docs = Math.max(it.docs, parseInt(a.documentos, 10) || 0);
+                items.set(a.referencia_texto, it);
+            });
+            const grupos = [];
+            // 1. Reglas que ya toman ítems pendientes.
+            const porRegla = new Map();
+            items.forEach((it, nombre) => {
+                if (!it.regla) return;
+                if (!porRegla.has(it.regla.id)) porRegla.set(it.regla.id, { regla: it.regla, items: [] });
+                porRegla.get(it.regla.id).items.push(nombre);
+            });
+            porRegla.forEach(g => { grupos.push(g); g.items.forEach(n => items.delete(n)); });
+            // 2. Palabras compartidas (cobertura codiciosa).
+            for (;;) {
+                const cuenta = new Map();
+                items.forEach((it, nombre) => it.palabras.forEach(w => {
+                    if (!cuenta.has(w)) cuenta.set(w, []);
+                    cuenta.get(w).push(nombre);
+                }));
+                let mejor = null;
+                cuenta.forEach((lista, w) => {
+                    if (lista.length < MIN_ITEMS_PALABRA) return;
+                    if (!mejor || lista.length > mejor.items.length
+                        || (lista.length === mejor.items.length && (w.length > mejor.palabra.length || (w.length === mejor.palabra.length && w < mejor.palabra)))) {
+                        mejor = { palabra: w, items: lista };
+                    }
+                });
+                if (!mejor) break;
+                grupos.push(mejor);
+                mejor.items.forEach(n => items.delete(n));
+            }
+            // Una fila por grupo y concepto que tenga ítems pendientes del grupo.
+            grupos.forEach(g => {
+                const nombres = new Set(g.items);
+                const porConcepto = new Map();
+                indices.forEach(i => {
+                    const a = asignables[i];
+                    if (!nombres.has(a.referencia_texto)) return;
+                    if (!porConcepto.has(a.id_asiento_tipo)) porConcepto.set(a.id_asiento_tipo, { base: a, items: [], docs: 0 });
+                    const c = porConcepto.get(a.id_asiento_tipo);
+                    c.items.push(a.referencia_texto);
+                    c.docs = Math.max(c.docs, parseInt(a.documentos, 10) || 0);
+                });
+                porConcepto.forEach(c => {
+                    const b = c.base;
+                    asignables.push({
+                        clase: 'palabra', entidad: 'palabra_clave',
+                        referencia_texto: g.regla ? `regla:${g.regla.id}` : `palabra:${g.palabra}`,
+                        palabra: g.palabra || '', id_regla: g.regla ? g.regla.id : 0,
+                        nombre: g.regla ? `Regla «${g.regla.nombre}»` : `${g.palabra} — ${c.items.length} ítems`,
+                        items: c.items.slice(0, 10), items_total: c.items.length, items_todos: c.items,
+                        documentos: c.docs,
+                        tipo_asiento: b.tipo_asiento, seccion: b.seccion, id_asiento_tipo: b.id_asiento_tipo,
+                        concepto: b.concepto, tipo_cuenta: b.tipo_cuenta,
+                    });
+                });
+            });
+        });
+    }
+
+    /**
+     * Arma las pestañas a partir de las filas: por pestaña, sus conceptos (columnas), las vistas que     * tienen filas y la vista por defecto (la dimensión con más reglas en la empresa; si la empresa no
      * tiene reglas por ninguna, la primera disponible: proveedor/cliente).
      */
     function construirPestanas(asignables, uso) {
@@ -186,7 +273,7 @@
             const a = asignables[i];
             if (!esDeConcepto(a) || vistaDe(a) !== vista) return;
             const k = claveFila(a);
-            if (!filas.has(k)) filas.set(k, { nombre: a.nombre, idx: i, docs: 0, celdas: new Map(), items: [], itemsTotal: 0 });
+            if (!filas.has(k)) filas.set(k, { nombre: a.nombre, idx: i, docs: 0, celdas: new Map(), items: [], itemsTotal: 0, esPalabra: a.clase === 'palabra' });
             const f = filas.get(k);
             f.docs = Math.max(f.docs, parseInt(a.documentos, 10) || 0);
             if (Array.isArray(a.items) && a.items.length) {
@@ -241,8 +328,8 @@
             return `<td class="px-1 text-truncate" style="max-width:260px;" title="${escapeHtml(f.nombre)}">${escapeHtml(f.nombre)}</td>`;
         }
         return `<td class="px-1" style="max-width:260px;"><button type="button" class="btn btn-link btn-sm p-0 text-start text-truncate d-block w-100"
-            style="font-size:.78rem;max-width:260px;" data-asig-compras="${f.idx}" title="Ver qué se le compró">`
-            + `<i class="bi bi-bag me-1"></i>${escapeHtml(f.nombre)}</button></td>`;
+            style="font-size:.78rem;max-width:260px;" data-asig-compras="${f.idx}" title="${f.esPalabra ? 'Ver los ítems y el alcance de la regla' : 'Ver qué se le compró'}">`
+            + `<i class="bi ${f.esPalabra ? 'bi-fonts' : 'bi-bag'} me-1"></i>${escapeHtml(f.nombre)}</button></td>`;
     }
 
     /**
@@ -259,7 +346,8 @@
             total = Math.max(total, a.items_total || 0);
             docs = Math.max(docs, parseInt(a.documentos, 10) || 0);
         });
-        return { nombre: base.nombre, items: items.slice(0, 10), total: Math.max(total, Math.min(items.length, 10)), docs };
+        return { nombre: base.nombre, items: items.slice(0, 10), total: Math.max(total, Math.min(items.length, 10)), docs,
+            palabra: base.clase === 'palabra' ? (base.palabra || '') : null, regla: base.clase === 'palabra' && base.id_regla ? base.nombre : null };
     }
 
     /** Ventanita «tipo aviso» con lo comprado al proveedor. */
@@ -269,8 +357,11 @@
                 <div class="fw-semibold flex-grow-1"><i class="bi bi-bag me-1 text-primary"></i>${escapeHtml(d.nombre)}</div>
                 <button type="button" class="btn-close" style="font-size:.6rem;" data-asig-compras-cerrar aria-label="Cerrar"></button>
             </div>
-            <div class="text-muted mb-1">Lo que se le compró en ${d.docs} documento(s) pendiente(s) de contabilizar:</div>
-            <ul class="mb-0 ps-3">${d.items.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>${mas}`;
+            <div class="text-muted mb-1">${d.regla ? 'Esta regla ya toma estos ítems, pero le falta la cuenta: elíjala en la fila y se guarda en la regla.'
+                : (d.palabra !== null ? `Ítems sin cuenta con la palabra «${escapeHtml(d.palabra)}». Al elegir la cuenta se crea la regla general «${escapeHtml(d.palabra)}» con esa cuenta:`
+                : `Lo que se le compró en ${d.docs} documento(s) pendiente(s) de contabilizar:`)}</div>
+            <ul class="mb-0 ps-3">${d.items.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>${mas}
+            ${d.palabra ? '<div class="text-muted mt-1" data-asig-alcance><span class="spinner-border spinner-border-sm me-1"></span>Contando en toda la empresa…</div>' : ''}`;
     }
 
     /** Contenido (tabla) de una pestaña de conceptos en la vista elegida: un registro por fila. */
@@ -363,6 +454,7 @@
             p.destino = destino || 'entidad';
             p.id_asiento_tipo = String(a.id_asiento_tipo);
             if (a.clase === 'entidad') p.id_entidad = String(a.id_entidad);
+            else if (a.clase === 'palabra') { if (a.id_regla) p.id_regla = String(a.id_regla); else p.palabra = a.palabra; }
             else if (a.clase === 'dimension') { p.dimension = a.entidad; p.id_entidad = String(a.id_entidad); }
             else p.referencia_texto = a.referencia_texto;
         } else if (a.clase === 'forma') {
@@ -379,7 +471,22 @@
      * Tras guardar: marca como resuelta EN LOS DATOS la fila guardada (los contadores y un nuevo
      * dibujado lo reflejan). Cada celda guarda solo para su registro; el aviso ya no asigna a la General.
      */
-    function aplicarResultado(asignables, item, destino, cuenta) {
+    function aplicarResultado(asignables, item, destino, cuenta, res) {
+        if (item.clase === 'palabra') {
+            // Sus ítems de ese concepto quedan resueltos por la regla; las filas de la misma palabra en
+            // otros conceptos ya apuntan a la regla creada (no se crea otra).
+            const nombres = new Set(item.items_todos || item.items || []);
+            const regla = (res && res.regla) || item.palabra;
+            asignables.forEach(it => {
+                if (it.clase === 'item' && it.tipo_asiento === item.tipo_asiento && it.id_asiento_tipo === item.id_asiento_tipo
+                    && nombres.has(it.referencia_texto) && !it.resuelto) {
+                    it.resuelto = `Por la regla «${regla}»: ${cuenta}`;
+                }
+                if (res && res.id_regla && it.clase === 'palabra' && !it.id_regla && it.palabra === item.palabra && it.tipo_asiento === item.tipo_asiento) {
+                    it.id_regla = res.id_regla;
+                }
+            });
+        }
         if (item.clase === 'entidad') {
             asignables.forEach(it => {
                 if (it.clase === 'entidad' && it.entidad === item.entidad && it.id_entidad === item.id_entidad && it.tipo_asiento === item.tipo_asiento) {
@@ -450,6 +557,22 @@
             ventana.style.display = 'block';
             ubicarEn(ventana, boton, 340);
             ventanaDe = boton;
+            cargarAlcance(asignables[parseInt(boton.getAttribute('data-asig-compras'), 10)], boton);
+        }
+        /** Fila de palabra: cuántos ítems y líneas de TODA la empresa tomaría la regla (vista previa de la regla). */
+        async function cargarAlcance(a, boton) {
+            if (!a || a.clase !== 'palabra' || !a.palabra) return;
+            const destino = ventana.querySelector('[data-asig-alcance]');
+            try {
+                const fd = new URLSearchParams({ palabras: JSON.stringify([a.palabra]), excluir: '[]', nombre: a.palabra, prioridad: '100' });
+                const res = await fetch(urlConfiguracion(opts.urlBase) + '/vistaPreviaPalabraClaveAjax', {
+                    method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' }, body: fd.toString(),
+                }).then(r => r.json());
+                if (ventanaDe !== boton || !destino.isConnected) return;
+                destino.textContent = res && res.ok
+                    ? `En toda la empresa, la regla tomaría ${res.data.items} ítem(s) (${res.data.lineas} línea(s) de compra).`
+                    : '';
+            } catch (e) { if (destino.isConnected) destino.textContent = ''; }
         }
         ventana.addEventListener('click', (e) => { if (e.target.closest('[data-asig-compras-cerrar]')) cerrarVentana(); });
         const fueraDeVentana = (e) => {
@@ -508,8 +631,9 @@
                     input.dataset.enCurso = '';
                     return;
                 }
-                aplicarResultado(asignables, item, destino, res.cuenta || `${cuenta.codigo} - ${cuenta.nombre}`);
+                aplicarResultado(asignables, item, destino, res.cuenta || `${cuenta.codigo} - ${cuenta.nombre}`, res);
                 marcarHayCambios();
+                if (item.clase === 'palabra' && res.msg) estado.textContent = `${res.msg} Pulse «Volver a generar» para crear los asientos.`;
                 repintar();
             } catch (e) {
                 estado.innerHTML = '<span class="text-danger"><i class="bi bi-x-circle me-1"></i>Error de conexión: no se asignó la cuenta.</span>';
@@ -645,6 +769,7 @@
         }
         // Cuentas que se pueden asignar aquí mismo: van en pestañas por tipo de asiento (ver htmlConPestanas).
         const asignables = (opts.puedeAsignar && Array.isArray(opts.asignables) && window.Swal) ? opts.asignables : [];
+        if (asignables.length && opts.palabraClave !== false) agregarFilasPalabra(asignables);
         if (acciones.length) {
             const items = acciones.map(a => {
                 // Qué documentos, de quién y qué cuentas faltan (ver SincronizadorAsientosService::detalleDeLote).

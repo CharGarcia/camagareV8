@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/asientos_contables
 tipo: modulo
 visibilidad: todos
-etiquetas: asientos, cuenta eliminada, cuenta configurada no funciona, asiento contable, diario, debe, haber, partida doble, cuadrado, comprobante, contabilidad, imprimir, pdf, excel, documento origen, cuadre con el documento, total de la factura, cuenta por cobrar, cartera, editar asiento desde el documento, pestaña asiento contable, editado a mano, restaurar asiento automático, permisos de contabilidad, documentos migrados, migración, sistema anterior, buscar asiento, buscador, filtros, filtrar asientos, buscar por cuenta, buscar por referencia, libro diario, chips, asiento descuadrado, búsqueda lenta, se queda buscando, filtrar por origen, origen del asiento, módulo de origen, vista previa, costo de ventas, asiento sin costo, duplicar asiento, copiar asiento, clonar asiento, repetir asiento, centro de costo sugerido, proyecto sugerido, cambiar centro de costo desde el documento, cambiar proyecto desde la compra, período cerrado, no generar asientos de años anteriores, excluir año, ingreso sin valor, egreso sin valor, cheques anulados, siempre salen pendientes, vuelve a pedir generar, dice que se generaron y siguen pendientes, no puedo editar el asiento, no aparecen las cuentas, buscador de cuentas vacío, de qué documento es el asiento, nota de crédito en compras, factura de compra, asiento de apertura, cambiar cuenta de la apertura, editar apertura del ejercicio, asignar cuenta desde el aviso, configurar cuenta de gasto, cuenta de costo del proveedor, falta subtotal factura de compras, asignar cuenta al proveedor, asignar cuenta al cliente, cuenta por cobrar del cliente, cuenta de ingreso, forma de pago sin cuenta, concepto sin cuenta, cuenta por ítem, muchos pendientes, asignar a todos, pestañas del aviso, ver por categoría, cuenta por categoría, cuenta por marca, cuenta por producto, volver a generar, que compró el proveedor, items comprados, que cuenta asignar, propina en venta, factura en cero, factura con total cero, pide cuenta de propina
-version: 1.58
+etiquetas: asientos, por palabra clave, crear regla desde el aviso, muchos items sin cuenta, items parecidos, cuenta eliminada, cuenta configurada no funciona, asiento contable, diario, debe, haber, partida doble, cuadrado, comprobante, contabilidad, imprimir, pdf, excel, documento origen, cuadre con el documento, total de la factura, cuenta por cobrar, cartera, editar asiento desde el documento, pestaña asiento contable, editado a mano, restaurar asiento automático, permisos de contabilidad, documentos migrados, migración, sistema anterior, buscar asiento, buscador, filtros, filtrar asientos, buscar por cuenta, buscar por referencia, libro diario, chips, asiento descuadrado, búsqueda lenta, se queda buscando, filtrar por origen, origen del asiento, módulo de origen, vista previa, costo de ventas, asiento sin costo, duplicar asiento, copiar asiento, clonar asiento, repetir asiento, centro de costo sugerido, proyecto sugerido, cambiar centro de costo desde el documento, cambiar proyecto desde la compra, período cerrado, no generar asientos de años anteriores, excluir año, ingreso sin valor, egreso sin valor, cheques anulados, siempre salen pendientes, vuelve a pedir generar, dice que se generaron y siguen pendientes, no puedo editar el asiento, no aparecen las cuentas, buscador de cuentas vacío, de qué documento es el asiento, nota de crédito en compras, factura de compra, asiento de apertura, cambiar cuenta de la apertura, editar apertura del ejercicio, asignar cuenta desde el aviso, configurar cuenta de gasto, cuenta de costo del proveedor, falta subtotal factura de compras, asignar cuenta al proveedor, asignar cuenta al cliente, cuenta por cobrar del cliente, cuenta de ingreso, forma de pago sin cuenta, concepto sin cuenta, cuenta por ítem, muchos pendientes, asignar a todos, pestañas del aviso, ver por categoría, cuenta por categoría, cuenta por marca, cuenta por producto, volver a generar, que compró el proveedor, items comprados, que cuenta asignar, propina en venta, factura en cero, factura con total cero, pide cuenta de propina
+version: 1.59
 orden: 20
 estado: activo
 ---
@@ -492,7 +492,7 @@ Configuración Contable.
 ### «Ver por»: la tabla sigue cómo contabiliza su empresa
 
 Arriba de la tabla, **Ver por** elige qué filas mostrar: *Por proveedor* (o *Por
-cliente*), *Por ítem*, *Por producto*, *Por categoría* o *Por marca*. Solo
+cliente*), *Por ítem*, *Por palabra clave* (solo compras), *Por producto*, *Por categoría* o *Por marca*. Solo
 aparecen las opciones que tienen algo pendiente.
 
 La pestaña se abre en la vista de **la dimensión que su empresa más usa en sus
@@ -504,7 +504,7 @@ Se puede cambiar de vista en cualquier momento sin perder lo guardado.
 
 | Tipo de asiento | Por tercero | Por línea del documento |
 |---|---|---|
-| Adquisiciones de Compras (compras y liquidaciones) | Proveedor | Ítem (por su nombre), categoría o marca |
+| Adquisiciones de Compras (compras y liquidaciones) | Proveedor | Ítem (por su nombre), palabra clave, categoría o marca |
 | Ventas con Factura (facturas y notas de crédito) | Cliente | Producto, categoría o marca |
 | Recibos de Venta | Cliente | Producto, categoría o marca |
 
@@ -517,6 +517,24 @@ Si un proveedor o cliente todavía no tenía cuentas propias, al guardarle una s
 documentos **dejan de repartirse por ítem o producto, categoría o marca**: desde ese
 momento manda él, y lo que no configure en él se toma de la General.
 
+### «Por palabra clave»: varios ítems con una sola cuenta (compras)
+
+Cuando muchas líneas de compra quedan sin cuenta, ir ítem por ítem es lento. La
+vista **Por palabra clave** de *Adquisiciones de Compras* junta en una fila los
+ítems pendientes que comparten una palabra: *pollo — 12 ítems*. Cada ítem aparece
+en una sola fila (primero la palabra que junta más ítems); los que no comparten
+palabra con otro siguen en *Por ítem*.
+
+- Al pulsar el nombre se ven los ítems de la fila y cuántos ítems y líneas de
+  **toda la empresa** tomaría la regla.
+- Al **elegir la cuenta** se crea la regla general por palabra clave «Pollo» (en
+  *Configuración Contable → Reglas por palabra clave*) con esa cuenta, y esos
+  ítems quedan resueltos. Desde ahí la regla se puede editar, apagar o eliminar.
+- Si una regla que ya existe toma esos ítems pero le falta la cuenta de ese
+  concepto, la fila es **esa regla** (*Regla «Combustibles»*) y la cuenta se guarda
+  en ella: no se crea otra.
+- Elegir la cuenta dos veces no crea dos reglas. Si la cuenta no corresponde al
+  concepto, no se guarda ni la regla ni la cuenta.
 ### Formas de cobro y pago, conceptos de ingresos y egresos
 
 Las pestañas *Cobros y Pagos* e *Ingresos y Egresos* listan las formas y los
@@ -770,6 +788,7 @@ genera el módulo **Cierre del Ejercicio**.
 
 ## Historial de cambios
 
+- **1.59** — El aviso de asientos pendientes tiene la vista **Por palabra clave** en *Adquisiciones de Compras*: junta los ítems sin cuenta que comparten una palabra y, al elegir la cuenta, crea la regla general por palabra clave (o completa la regla que ya los toma).
 - **1.58** — En el detalle del asiento, las líneas con valor y **sin cuenta contable** se ven en rojo hasta que se les elige una cuenta.
 - **1.57** — Facturas de venta: el aviso ya no pide la cuenta de un concepto que la factura no tiene (pedía «Propina en venta» en facturas sin propina, también junto a la cuenta que de verdad faltaba). Una factura completamente en cero no se cuenta como pendiente, y si no le queda nada que registrar el aviso lo dice como nota informativa.
 - **1.56** — En la pestaña *Adquisiciones de Compras* ya no está la columna «Compró»: al pulsar el nombre del proveedor se abre una ventanita con lo que se le compró en los documentos pendientes.

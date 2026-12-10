@@ -380,11 +380,16 @@ class AsientoProgramadoService
         $codigoTarifaIva = trim((string) ($d['codigo_tarifa_iva'] ?? ''));
         $esItem = $tipoReferencia === 'item_compra';
         $esOverrideIva = $codigoTarifaIva !== ''
-            && ($esItem || in_array($tipoReferencia, ['cliente', 'proveedor', 'producto', 'categoria', 'marca'], true));
+            && ($esItem || in_array($tipoReferencia, ['cliente', 'proveedor', 'producto', 'categoria', 'marca', 'palabra_clave'], true));
 
         if (($idAsientoTipo <= 0 && !$esOverrideIva) || $idCuenta <= 0 || $tipoReferencia === ''
             || ($esItem ? $referenciaTexto === '' : $idReferencia <= 0)) {
             throw new Exception('Parámetros incompletos. Debe seleccionar una entidad/ítem y una cuenta válida.');
+        }
+        // Regla por palabra clave: debe ser de esta empresa (el id llega del navegador).
+        if ($tipoReferencia === 'palabra_clave'
+            && (new \App\repositories\modulos\ReglaPalabraClaveRepository())->getById($idEmpresa, $idReferencia) === null) {
+            throw new Exception('La regla por palabra clave ya no existe.');
         }
 
         $data = [
@@ -747,6 +752,8 @@ class AsientoProgramadoService
      *               ($d['dimension'], $d['id_entidad']); ver DIMENSIONES_ASIGNABLES_AVISO.
      *  - 'forma':   una forma de cobro/pago ($d['id_forma'], $d['flujo'] = cobro|pago).
      *  - 'opcion':  un concepto de Ingresos/Egresos ($d['id_opcion'], $d['naturaleza'] = ingreso|egreso).
+     *  - 'palabra': un concepto de compras en una regla por palabra clave ($d['id_regla']) o en la
+     *               regla nueva de $d['palabra']; ver asignarPalabraDesdeAviso().
      * SOLO completa lo que falta: si ese lugar ya tiene cuenta no la cambia (eso se hace a conciencia
      * en Configuración Contable). Una transacción, bajo candado del destino, con auditoría.
      *
@@ -761,9 +768,68 @@ class AsientoProgramadoService
         $clase = (string) ($d['clase'] ?? '');
         return match ($clase) {
             'entidad', 'item', 'dimension' => $this->asignarConceptoDesdeAviso($clase, $d, $cuenta, $idEmpresa, $idUsuario),
+            'palabra'         => $this->asignarPalabraDesdeAviso($d, $cuenta, $idEmpresa, $idUsuario),
             'forma', 'opcion' => $this->asignarFormaOpcionDesdeAviso($clase, $d, $cuenta, $idEmpresa, $idUsuario),
             default           => throw new Exception('No se reconoce qué cuenta asignar.'),
         };
+    }
+
+    /**
+     * Fila «Por palabra clave» del aviso (solo Adquisiciones de Compras): con $d['id_regla'] completa
+     * la cuenta del concepto en esa regla; si no, crea (o reutiliza) la regla general de
+     * $d['palabra'] y le pone la cuenta. Regla y cuenta en UNA transacción: si la cuenta no se puede
+     * guardar, la regla tampoco queda.
+     */
+    private function asignarPalabraDesdeAviso(array $d, array $cuenta, int $idEmpresa, int $idUsuario): array
+    {
+        $idAsientoTipo = (int) ($d['id_asiento_tipo'] ?? 0);
+        $concepto = $this->repo->getAsientoTipoVivo($idAsientoTipo);
+        if ($concepto === null || $concepto['tipo_asiento'] !== \App\repositories\modulos\ReglaPalabraClaveRepository::TIPO_ASIENTO) {
+            throw new Exception('El concepto contable no es válido.');
+        }
+        $idRegla = (int) ($d['id_regla'] ?? 0);
+        $palabra = trim((string) ($d['palabra'] ?? ''));
+        if ($idRegla <= 0 && $palabra === '') {
+            throw new Exception('Indique la palabra clave.');
+        }
+        // Validación de la cuenta ANTES de crear nada (la regla se valida igual al guardarla).
+        $this->validarNaturalezaCuenta(['id_asiento_tipo' => $idAsientoTipo, 'id_cuenta' => (int) $cuenta['id']], $idEmpresa);
+
+        $servicioReglas = new ReglaPalabraClaveService();
+        $this->db->beginTransaction();
+        try {
+            if ($idRegla > 0) {
+                $regla = (new \App\repositories\modulos\ReglaPalabraClaveRepository())->getById($idEmpresa, $idRegla);
+                if ($regla === null || ($regla['estado'] ?? '') !== 'activo') {
+                    throw new Exception('La regla por palabra clave ya no existe o está apagada.');
+                }
+                $creada = false;
+            } else {
+                ['regla' => $regla, 'creada' => $creada] = $servicioReglas->reglaDePalabraEnTransaccion($palabra, $idEmpresa, $idUsuario);
+            }
+            $idRegla = (int) $regla['id'];
+            $data = [
+                'id_asiento_tipo' => $idAsientoTipo,
+                'id_cuenta'       => (int) $cuenta['id'],
+                'id_referencia'   => $idRegla,
+                'tipo_referencia' => 'palabra_clave',
+            ];
+            $this->rules->validar($data);
+            $this->repo->lockAsignacionConcepto($idEmpresa, 'palabra_clave', (string) $idRegla, $idAsientoTipo);
+            $existente = $this->repo->getReglaEntidadPorAsientoTipo($idEmpresa, 'palabra_clave', $idRegla, $idAsientoTipo);
+            $res = $this->guardarReglaDesdeAviso($existente, $data, $cuenta, "«{$concepto['concepto']}»",
+                "la regla por palabra clave «{$regla['nombre']}»", $idEmpresa, $idUsuario);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+        if ($creada) {
+            $res['mensaje'] = "Se creó la regla «{$regla['nombre']}» (palabra «{$palabra}»). " . $res['mensaje'];
+        }
+        return $res + ['id_regla' => $idRegla, 'regla' => (string) $regla['nombre']];
     }
 
     /** Concepto de asientos_tipo en la General, en un proveedor/cliente o en un ítem de compra. */

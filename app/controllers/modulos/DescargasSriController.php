@@ -6,6 +6,7 @@ namespace App\controllers\modulos;
 
 use App\Services\SriService;
 use App\Services\modulos\DescargaPdfService;
+use App\Services\modulos\DescargaSriVistaPreviaService;
 use App\Services\modulos\DocumentoAutomatedRegisterService;
 use App\Services\modulos\DocumentoEntreEmpresasService;
 use App\Services\modulos\SriDescargaAutomaticaService;
@@ -16,6 +17,7 @@ use App\repositories\modulos\DocumentoIgnoradoRepository;
 use App\repositories\modulos\EmpresaRepository;
 use App\repositories\modulos\SriConfigDescargaRepository;
 use Exception;
+use Throwable;
 
 /**
  * Las acciones agente*Ajax NO llevan guard de sesión ni de permisos a propósito:
@@ -164,6 +166,76 @@ class DescargasSriController extends BaseModuloController
         exit;
     }
 
+    /** Clave de sesión donde se guarda el XML consultado para la vista previa. */
+    private const SESION_VISTA_PREVIA = 'descargas_sri_vista_previa';
+
+    /**
+     * Pestaña «Por Clave de Acceso»: consulta el comprobante en el SRI y devuelve
+     * su detalle para mostrarlo en un modal, SIN registrarlo. El XML queda en la
+     * sesión (por empresa) para que «Registrar» use exactamente lo que se mostró,
+     * sin que el XML viaje desde el navegador.
+     */
+    public function consultarClaveAccesoAjax(): void
+    {
+        $this->requireCrear();
+        header('Content-Type: application/json');
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            echo json_encode(['ok' => false, 'error' => 'Método no permitido']);
+            exit;
+        }
+
+        $clave = preg_replace('/\D/', '', (string) ($_POST['clave'] ?? '')) ?? '';
+        if (strlen($clave) !== 49) {
+            echo json_encode(['ok' => false, 'error' => 'Ingrese una clave de acceso válida de 49 dígitos.']);
+            exit;
+        }
+
+        $idEmpresa = (int) ($_SESSION['id_empresa'] ?? 0);
+        if ($idEmpresa <= 0) {
+            echo json_encode(['ok' => false, 'error' => 'No hay una empresa activa.']);
+            exit;
+        }
+
+        // Soltar el candado de la sesión mientras se espera al SRI.
+        session_write_close();
+
+        try {
+            $respuesta = (new SriService())->obtenerComprobanteXml($clave);
+
+            if (empty($respuesta['ok']) || empty($respuesta['xml'])) {
+                $mensaje = SriService::claveFueraDePlazoConsulta($clave)
+                    ? SriService::MENSAJE_FUERA_DE_PLAZO
+                    : (($respuesta['mensaje'] ?? '') !== '' ? $respuesta['mensaje'] : 'El SRI no devolvió el comprobante.');
+                echo json_encode(['ok' => false, 'error' => $mensaje, 'estado' => $respuesta['estado'] ?? '']);
+                exit;
+            }
+
+            $vista = (new DescargaSriVistaPreviaService())->leer($respuesta['xml'], $idEmpresa);
+
+            // Volver a abrir la sesión solo para guardar el XML de la vista previa
+            // (se conservan los últimos 5 para no engordar la sesión).
+            if (session_status() !== PHP_SESSION_ACTIVE) {
+                @session_start();
+            }
+            $cache = $_SESSION[self::SESION_VISTA_PREVIA] ?? [];
+            $cache[$idEmpresa . ':' . $clave] = $respuesta['xml'];
+            $_SESSION[self::SESION_VISTA_PREVIA] = array_slice($cache, -5, null, true);
+            session_write_close();
+
+            echo json_encode([
+                'ok'          => true,
+                'clave'       => $clave,
+                'vista'       => $vista,
+                'xml_base64'  => base64_encode($respuesta['xml']),
+            ]);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            echo json_encode(['ok' => false, 'error' => 'No se pudo leer el comprobante: ' . $e->getMessage()]);
+        }
+        exit;
+    }
+
     public function registrarComprobanteAjax(): void
     {
         $this->requireCrear();
@@ -171,7 +243,7 @@ class DescargasSriController extends BaseModuloController
 
         $clave = $_POST['clave'] ?? '';
         $xmlBase64 = $_POST['xml_base64'] ?? '';
-        
+
         if (empty($clave)) {
             echo json_encode(['ok' => false, 'error' => 'No se proporcionó la clave de acceso.']);
             return;
@@ -180,13 +252,25 @@ class DescargasSriController extends BaseModuloController
         $idEmpresa = (int) ($_SESSION['id_empresa'] ?? 0);
         $idUsuario = (int) ($_SESSION['id_usuario'] ?? 0);
 
+        // Vista previa (pestaña «Por Clave de Acceso»): usar el XML que se mostró en
+        // el modal, guardado en la sesión al consultar; no el que mande el navegador.
+        $xmlVistaPrevia = '';
+        if (!empty($_POST['desde_vista_previa'])) {
+            $k = $idEmpresa . ':' . $clave;
+            $xmlVistaPrevia = (string) ($_SESSION[self::SESION_VISTA_PREVIA][$k] ?? '');
+            unset($_SESSION[self::SESION_VISTA_PREVIA][$k]);
+            $xmlBase64 = '';
+        }
+
         // Soltar el candado de la sesión antes de esperar al SRI: si no, las demás peticiones
         // del usuario hacen fila hasta que responda.
         session_write_close();
 
         try {
             $xmlString = '';
-            if (!empty($xmlBase64)) {
+            if ($xmlVistaPrevia !== '') {
+                $xmlString = $xmlVistaPrevia;
+            } elseif (!empty($xmlBase64)) {
                 $xmlString = base64_decode($xmlBase64);
             } else {
                 // Si no viene el XML, intentamos consultarlo de nuevo (o buscarlo en cache si hubiera)

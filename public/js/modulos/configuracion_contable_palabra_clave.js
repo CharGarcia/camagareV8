@@ -1,0 +1,499 @@
+/**
+ * Configuración Contable → Reglas por Palabra Clave (compras y liquidaciones de compra).
+ * La tabla la pinta configuracion_contable_modal.js (dimensión 'palabra_clave', igual que las demás
+ * tablas de reglas); aquí viven el resumen y las acciones de cada fila, la ventana de la regla
+ * (palabras como chips, proveedor, prioridad, vista previa en vivo) y «Probar texto».
+ * Diseño: docs/diseno/reglas-palabra-clave.md · Manual: modulos/configuracion-contable.
+ */
+(function () {
+    'use strict';
+    if (window.__CMG_palabraClave) return;
+    window.__CMG_palabraClave = true;
+
+    const API = `${window.BASE_URL || ''}/modulos/configuracion-contable`;
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const $ = (id) => document.getElementById(id);
+    const recargar = () => window.ASIENTOPROG_cargarDim && window.ASIENTOPROG_cargarDim('palabra_clave');
+    const toast = (icon, title) => window.Swal
+        ? Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2200, timerProgressBar: true }).fire({ icon, title })
+        : alert(title);
+    const errorMsg = (msg) => window.Swal ? Swal.fire('No se pudo completar', msg, 'error') : alert(msg);
+
+    async function postJson(accion, datos) {
+        const fd = new FormData();
+        Object.entries(datos).forEach(([k, v]) => fd.append(k, typeof v === 'object' ? JSON.stringify(v) : v));
+        const r = await fetch(`${API}/${accion}`, { method: 'POST', body: fd });
+        return r.json();
+    }
+
+    const chipsHtml = (lista, clase) => (lista || []).map(p =>
+        `<span class="badge ${clase} fw-normal me-1 mb-1">${esc(p)}</span>`).join('');
+
+    // ── Fila de la tabla ────────────────────────────────────────────────────────────────────
+    /** Resumen (debajo del nombre) y acciones de una regla en la tabla. */
+    window.PCLAVE_htmlFila = function (ent) {
+        const inactiva = ent.estado !== 'activo';
+        const cob = ent.cobertura;
+        let lineaCob = '';
+        if (inactiva) {
+            lineaCob = '<span class="badge bg-secondary bg-opacity-10 text-secondary border">Apagada</span>';
+        } else if (cob) {
+            lineaCob = cob.lineas
+                ? `<span title="Líneas de compras y liquidaciones con alguna de las palabras">${cob.lineas} línea(s) · ${cob.items} ítem(s) · ${cob.proveedores} proveedor(es)</span>`
+                : '<span class="text-warning">Todavía no coincide con ninguna línea de compra</span>';
+            if (cob.lineas_perdidas > 0) {
+                lineaCob += ` <span class="text-danger" title="Otra regla coincide con las mismas líneas y le gana (proveedor, prioridad o antigüedad)">
+                    <i class="bi bi-exclamation-triangle"></i> ${cob.lineas_perdidas} línea(s) las gana ${esc((cob.contra || []).map(n => `«${n}»`).join(', '))}</span>`;
+            }
+        }
+        const resumen = `
+            <div style="font-size:.72rem;" class="mt-1">
+                <div>${chipsHtml(ent.palabras, 'bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25')}${(ent.excluir || []).length
+                    ? `<span class="text-muted me-1">excepto</span>${chipsHtml(ent.excluir, 'bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25')}` : ''}</div>
+                <div class="text-muted">${ent.proveedor ? `<i class="bi bi-truck me-1"></i>Solo ${esc(ent.proveedor)} · ` : ''}Prioridad ${esc(ent.prioridad)}${lineaCob ? ' · ' + lineaCob : ''}</div>
+            </div>`;
+        const acciones = `
+            <button type="button" class="btn btn-outline-primary btn-sm py-0" style="font-size:.75rem;" onclick="PCLAVE_abrir(${parseInt(ent.clave, 10)})" title="Palabras, proveedor y prioridad">
+                <i class="bi bi-pencil me-1"></i>Editar
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm py-0" style="font-size:.75rem;" onclick="PCLAVE_alternar(${parseInt(ent.clave, 10)}, ${inactiva ? 1 : 0})"
+                    title="${inactiva ? 'Volver a aplicarla en los asientos' : 'Deja de aplicarse sin perder sus palabras ni sus cuentas'}">
+                <i class="bi ${inactiva ? 'bi-toggle-off' : 'bi-toggle-on'} me-1"></i>${inactiva ? 'Encender' : 'Apagar'}
+            </button>`;
+        return { resumen, acciones, inactiva };
+    };
+
+    window.PCLAVE_alternar = async function (id, activar) {
+        try {
+            const res = await postJson('estadoReglaPalabraClaveAjax', { id, activa: activar ? '1' : '0' });
+            if (!res.ok) return errorMsg(res.error);
+            toast('success', activar ? 'Regla encendida.' : 'Regla apagada.');
+            recargar();
+        } catch (e) { console.error(e); errorMsg('Error de conexión.'); }
+    };
+
+    // ── Chips de palabras ───────────────────────────────────────────────────────────────────
+    function chips(contId, inputId, clase) {
+        const cont = $(contId), input = $(inputId);
+        let lista = [];
+        const pintar = () => {
+            cont.querySelectorAll('.pclave-chip').forEach(c => c.remove());
+            lista.forEach((p, i) => {
+                const chip = document.createElement('span');
+                chip.className = `badge ${clase} fw-normal pclave-chip d-inline-flex align-items-center gap-1`;
+                chip.innerHTML = `${esc(p)} <i class="bi bi-x" role="button" title="Quitar"></i>`;
+                chip.querySelector('i').addEventListener('click', () => { lista.splice(i, 1); pintar(); cambio(); });
+                cont.insertBefore(chip, input);
+            });
+        };
+        const agregar = (texto) => {
+            texto.split(',').map(t => t.trim().replace(/\s+/g, ' ')).filter(Boolean).forEach(t => {
+                const n = t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+                if (!lista.some(x => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') === n)) lista.push(t);
+            });
+            input.value = '';
+            pintar();
+            cambio();
+        };
+        let cambio = () => {};
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ',') {
+                e.preventDefault();
+                if (input.value.trim()) agregar(input.value);
+            } else if (e.key === 'Backspace' && input.value === '' && lista.length) {
+                lista.pop(); pintar(); cambio();
+            }
+        });
+        input.addEventListener('blur', () => { if (input.value.trim()) agregar(input.value); });
+        input.addEventListener('paste', () => setTimeout(() => { if (input.value.includes(',')) agregar(input.value); }, 0));
+        cont.addEventListener('click', (e) => { if (e.target === cont) input.focus(); });
+        return {
+            get: () => lista.slice().concat(input.value.trim() ? [input.value.trim()] : []),
+            set: (v) => { lista = (v || []).slice(); input.value = ''; pintar(); },
+            onChange: (fn) => { cambio = fn; },
+        };
+    }
+
+    // ── Buscadores con selección (proveedor, cuenta) ────────────────────────────────────────
+    function buscador(inputId, hiddenId, buscar, pintarOpcion, alElegir) {
+        const input = $(inputId), hidden = $(hiddenId), sug = $(`${inputId}_sug`);
+        let timer = null;
+        input.addEventListener('input', () => {
+            hidden.value = '';
+            alElegir && alElegir();
+            const q = input.value.trim();
+            clearTimeout(timer);
+            if (q.length < 2) { sug.style.display = 'none'; return; }
+            timer = setTimeout(async () => {
+                try {
+                    const lista = await buscar(q);
+                    sug.innerHTML = '';
+                    lista.forEach(item => {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'list-group-item list-group-item-action py-1 px-2 border-0 small text-dark bg-white';
+                        b.innerHTML = pintarOpcion(item);
+                        b.addEventListener('click', () => {
+                            hidden.value = item.id;
+                            input.value = item.etiqueta;
+                            sug.style.display = 'none';
+                            alElegir && alElegir();
+                        });
+                        sug.appendChild(b);
+                    });
+                    sug.style.display = lista.length ? 'block' : 'none';
+                } catch (e) { console.error(e); }
+            }, 300);
+        });
+        input.addEventListener('blur', () => setTimeout(() => { sug.style.display = 'none'; }, 200));
+        return {
+            set: (id, etiqueta) => { hidden.value = id || ''; input.value = etiqueta || ''; },
+            id: () => parseInt(hidden.value, 10) || 0,
+        };
+    }
+
+    const buscarProveedor = async (q) => {
+        const lista = await (await fetch(`${API}/searchEntidadesAjax?tipo=proveedor&q=${encodeURIComponent(q)}`)).json();
+        return (Array.isArray(lista) ? lista : []).map(p => ({ id: p.id, etiqueta: p.text, ident: p.identificacion }));
+    };
+    const pintarProveedor = (p) => `${esc(p.etiqueta)}${p.ident ? ` <span class="text-muted">${esc(p.ident)}</span>` : ''}`;
+
+    // ── Ventana de la regla ─────────────────────────────────────────────────────────────────
+    let ui = null;
+    let guardando = false;
+    let timerPrevia = null;
+    let pedidoPrevia = 0;
+
+    function iniciarModal() {
+        if (ui) return ui;
+        const tipoCuentaSubtotal = ((window.CONCEPTOS_CONFIGURADOS || []).find(c => c.codigo === 'SUBTOTALFACTURACOMPRA') || {}).tipo_cuenta || '';
+        ui = {
+            modal: bootstrap.Modal.getOrCreateInstance($('modalPalabraClave')),
+            palabras: chips('pclavePalabras', 'pclavePalabrasInput', 'bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25'),
+            excluir: chips('pclaveExcluir', 'pclaveExcluirInput', 'bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25'),
+            proveedor: buscador('pclaveProveedor', 'pclaveIdProveedor', buscarProveedor, pintarProveedor, () => programarPrevia()),
+            cuenta: buscador('pclaveCuenta', 'pclaveIdCuenta', async (q) => {
+                const res = await (await fetch(`${window.BASE_URL}/modulos/plan-cuentas/searchAjaxCuentas?q=${encodeURIComponent(q)}&tipo=${encodeURIComponent(tipoCuentaSubtotal)}`)).json();
+                return (res.ok && Array.isArray(res.data) ? res.data : []).map(c => ({ id: c.id, etiqueta: `${c.codigo} - ${c.nombre}` }));
+            }, (c) => esc(c.etiqueta)),
+        };
+        ui.palabras.onChange(programarPrevia);
+        ui.excluir.onChange(programarPrevia);
+        $('pclavePrioridad').addEventListener('input', programarPrevia);
+        $('pclaveGuardar').addEventListener('click', guardar);
+        $('pclaveEliminar').addEventListener('click', eliminar);
+        return ui;
+    }
+
+    function datosModal() {
+        return {
+            id: parseInt($('pclaveId').value, 10) || 0,
+            nombre: $('pclaveNombre').value.trim(),
+            palabras: ui.palabras.get(),
+            excluir: ui.excluir.get(),
+            id_proveedor: ui.proveedor.id() || '',
+            prioridad: $('pclavePrioridad').value || '100',
+        };
+    }
+
+    /**
+     * Abre la ventana de la regla: id > 0 para editar; sin id, una nueva. `pre` (opcional, para una
+     * nueva) la deja ya llena: { nombre, palabras: [], id_cuenta, cuenta } (desde «Sugerencias»).
+     */
+    window.PCLAVE_abrir = async function (id, pre) {
+        iniciarModal();
+        $('pclaveId').value = '0';
+        $('pclaveNombre').value = '';
+        $('pclavePrioridad').value = '100';
+        ui.palabras.set([]);
+        ui.excluir.set([]);
+        ui.proveedor.set('', '');
+        ui.cuenta.set('', '');
+        $('pclaveTitulo').textContent = id ? 'Editar regla por palabra clave' : 'Nueva regla por palabra clave';
+        $('pclaveEliminar').classList.toggle('d-none', !id);
+        // La cuenta del modal es un atajo para una regla nueva; en una existente se edita en la tabla.
+        $('pclaveCuentaCol').classList.toggle('d-none', !!id);
+        $('pclavePrevia').innerHTML = '<span class="text-muted">Escriba al menos una palabra para ver con qué ítems coincide.</span>';
+        $('pclavePreviaResumen').textContent = '';
+        if (id) {
+            try {
+                const res = await (await fetch(`${API}/obtenerReglaPalabraClaveAjax?id=${id}`)).json();
+                if (!res.ok) return errorMsg(res.error);
+                const r = res.data;
+                $('pclaveId').value = r.id;
+                $('pclaveNombre').value = r.nombre;
+                $('pclavePrioridad').value = r.prioridad;
+                ui.palabras.set(r.palabras);
+                ui.excluir.set(r.excluir);
+                ui.proveedor.set(r.id_proveedor, r.proveedor || '');
+                programarPrevia();
+            } catch (e) { console.error(e); return errorMsg('Error de conexión.'); }
+        }
+        if (!id && pre) {
+            $('pclaveNombre').value = pre.nombre || '';
+            ui.palabras.set(pre.palabras || []);
+            if (pre.id_cuenta) ui.cuenta.set(pre.id_cuenta, pre.cuenta || '');
+            programarPrevia();
+        }
+        ui.modal.show();
+        setTimeout(() => $(id || pre ? 'pclavePalabrasInput' : 'pclaveNombre').focus(), 300);
+    };
+
+    function programarPrevia() {
+        clearTimeout(timerPrevia);
+        timerPrevia = setTimeout(cargarPrevia, 400);
+    }
+
+    async function cargarPrevia() {
+        const d = datosModal();
+        const cont = $('pclavePrevia'), resumen = $('pclavePreviaResumen');
+        if (!d.palabras.length) {
+            cont.innerHTML = '<span class="text-muted">Escriba al menos una palabra para ver con qué ítems coincide.</span>';
+            resumen.textContent = '';
+            return;
+        }
+        const nro = ++pedidoPrevia;
+        resumen.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+        try {
+            const res = await postJson('vistaPreviaPalabraClaveAjax', { ...d, anio: ($('dim_anio_palabra_clave') || {}).value || '' });
+            if (nro !== pedidoPrevia) return;   // llegó una respuesta vieja
+            if (!res.ok) { resumen.textContent = ''; cont.innerHTML = `<span class="text-danger">${esc(res.error)}</span>`; return; }
+            pintarPrevia(res.data);
+        } catch (e) { console.error(e); }
+    }
+
+    function pintarPrevia(p) {
+        const tabla = (filas, conMotivos) => `
+            <div class="border rounded" style="max-height:220px; overflow:auto;">
+                <table class="table table-sm mb-0 small" data-sin-marca-anulado>
+                    <thead class="table-light"><tr><th>Ítem</th><th class="text-end">Líneas</th><th class="text-end">Prov.</th><th>Palabra</th>${conMotivos ? '<th>Nota</th>' : ''}</tr></thead>
+                    <tbody>${filas.slice(0, 150).map(f => `
+                        <tr><td class="text-truncate" style="max-width:320px;" title="${esc(f.item)}">${esc(f.item)}</td>
+                            <td class="text-end">${f.lineas}</td><td class="text-end">${f.proveedores}</td>
+                            <td>${esc(f.palabra || '')}</td>
+                            ${conMotivos ? `<td class="text-warning-emphasis">${esc((f.motivos || []).join('; '))}</td>` : ''}</tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>`;
+        const anio = ($('dim_anio_palabra_clave') || {}).value;
+        $('pclavePreviaResumen').textContent = `Cambiaría ${p.lineas} línea(s) de ${p.items} ítem(s)${anio ? ` en ${anio}` : ''}.`;
+        let html = p.aplica.length
+            ? tabla(p.aplica, p.aplica.some(f => (f.motivos || []).length))
+            : '<div class="text-muted">Ninguna línea de compra coincide todavía. Revise las palabras (se comparan palabras completas: «extra» no coincide con «extragrande»).</div>';
+        if (p.no_cambian.length) {
+            html += `<div class="fw-bold mt-2 mb-1 text-secondary"><i class="bi bi-slash-circle me-1"></i>Coinciden pero no cambian (${p.no_cambian.length})</div>` + tabla(p.no_cambian, true);
+        }
+        if (p.excluidos.length) {
+            html += `<div class="fw-bold mt-2 mb-1 text-danger"><i class="bi bi-x-circle me-1"></i>Quitados por Excluir (${p.excluidos.length})</div>` + tabla(p.excluidos, false);
+        }
+        $('pclavePrevia').innerHTML = html;
+    }
+
+    async function guardar() {
+        if (guardando) return;
+        guardando = true;
+        const btn = $('pclaveGuardar');
+        btn.disabled = true;
+        try {
+            const d = datosModal();
+            const nueva = !d.id;
+            if (nueva && ui.cuenta.id()) d.id_cuenta = ui.cuenta.id();
+            const res = await postJson('guardarReglaPalabraClaveAjax', d);
+            if (!res.ok) return errorMsg(res.error);
+            // Ya existe: un segundo clic edita esta misma regla en vez de crear otra.
+            $('pclaveId').value = res.id;
+            ui.modal.hide();
+            if (res.aviso_cuenta) {
+                errorMsg(`La regla se guardó, pero no su cuenta: ${res.aviso_cuenta} Póngala en la tabla.`);
+            } else {
+                toast('success', nueva ? 'Regla creada. Ponga sus cuentas en la tabla.' : 'Regla guardada.');
+            }
+            recargar();
+        } catch (e) {
+            console.error(e);
+            errorMsg('Error de conexión.');
+        } finally {
+            guardando = false;
+            btn.disabled = false;
+        }
+    }
+
+    async function eliminar() {
+        const id = parseInt($('pclaveId').value, 10) || 0;
+        if (!id) return;
+        if (window.Swal) {
+            const c = await Swal.fire({
+                title: '¿Eliminar la regla?',
+                html: 'Se quitan la regla y sus cuentas. Las líneas que tomaba vuelven a contabilizarse por ítem, categoría, marca o General.<br><small class="text-muted">Para dejar de usarla sin perderla, use «Apagar».</small>',
+                icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33',
+                confirmButtonText: 'Sí, eliminar', cancelButtonText: 'Cancelar',
+            });
+            if (!c.isConfirmed) return;
+        } else if (!confirm('¿Eliminar la regla y sus cuentas?')) {
+            return;
+        }
+        try {
+            const res = await postJson('eliminarReglaPalabraClaveAjax', { id });
+            if (!res.ok) return errorMsg(res.error);
+            ui.modal.hide();
+            toast('success', 'Regla eliminada.');
+            recargar();
+        } catch (e) { console.error(e); errorMsg('Error de conexión.'); }
+    }
+
+    // ── Sugerencias (fase 2) ────────────────────────────────────────────────────────────────
+    let sug = null;          // última respuesta del servidor
+    let uiSug = null;
+    let pedidoSug = 0;
+
+    const numero = (n) => Number(n || 0).toLocaleString('es');
+    const capital = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+
+    window.PCLAVE_abrirSugerencias = function () {
+        if (!uiSug) {
+            uiSug = { modal: bootstrap.Modal.getOrCreateInstance($('modalPalabraClaveSugerencias')) };
+            $('pclaveSugBuscar').addEventListener('input', pintarSugerencias);
+            $('pclaveSugRes').addEventListener('click', clicSugerencia);
+            $('pclaveSugMostrarOcultas').addEventListener('click', async () => {
+                const res = await postJson('ocultarSugerenciaPalabraClaveAjax', { palabra: '' });
+                if (!res.ok) return errorMsg(res.error);
+                cargarSugerencias();
+            });
+        }
+        $('pclaveSugBuscar').value = '';
+        uiSug.modal.show();
+        cargarSugerencias();
+    };
+
+    async function cargarSugerencias() {
+        const anio = ($('dim_anio_palabra_clave') || {}).value || '';
+        $('pclaveSugAnio').textContent = anio ? `Compras de ${anio}` : 'Compras de todos los años';
+        $('pclaveSugRes').innerHTML = '<div class="text-muted"><span class="spinner-border spinner-border-sm me-1"></span>Revisando sus compras…</div>';
+        const n = ++pedidoSug;
+        try {
+            const res = await postJson('sugerenciasPalabraClaveAjax', { anio });
+            if (n !== pedidoSug) return;
+            if (!res.ok) { $('pclaveSugRes').innerHTML = `<span class="text-danger">${esc(res.error)}</span>`; return; }
+            sug = res.data;
+            const btn = $('pclaveSugMostrarOcultas');
+            btn.classList.toggle('d-none', !sug.ocultas);
+            btn.textContent = `Volver a mostrar ${sug.ocultas} oculta(s)`;
+            pintarSugerencias();
+        } catch (e) { console.error(e); $('pclaveSugRes').innerHTML = '<span class="text-danger">Error de conexión.</span>'; }
+    }
+
+    const chipPalabra = (p) => `<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 fw-normal me-1 mb-1"
+        title="${numero(p.items)} ítems · ${numero(p.proveedores)} proveedores · ${numero(p.lineas)} líneas">${esc(p.palabra)} <span class="text-muted">${numero(p.items)}</span></span>`;
+
+    function pintarSugerencias() {
+        if (!sug) return;
+        const q = $('pclaveSugBuscar').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+        const pasa = (w) => !q || w.includes(q);
+        let html = '';
+
+        const grupos = sug.con_cuenta.map((g, i) => ({ ...g, i, palabras: g.palabras.filter(p => pasa(p.palabra)) })).filter(g => g.palabras.length);
+        if (grupos.length) {
+            html += `<div class="fw-bold mb-1"><i class="bi bi-check2-circle text-success me-1"></i>Con cuenta probable</div>`;
+            html += grupos.map(g => `
+                <div class="border rounded-2 p-2 mb-2">
+                    <div class="d-flex align-items-start gap-2">
+                        <div class="flex-grow-1">
+                            <div><b>${esc(g.nombre)}</b> <i class="bi bi-arrow-right mx-1 text-muted"></i><span class="text-success">${esc(g.cuenta)}</span></div>
+                            <div class="mt-1">${g.palabras.map(chipPalabra).join('')}</div>
+                            <div class="text-muted" style="font-size:.72rem;">El ${g.pct} % de las líneas con esas palabras ya se contabilizó en esa cuenta (ítems configurados, cuentas propias de proveedores o asientos anteriores).</div>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-sm text-nowrap" data-sug-grupo="${g.i}"><i class="bi bi-plus-lg me-1"></i>Crear regla</button>
+                    </div>
+                </div>`).join('');
+        }
+
+        const frec = sug.frecuentes.filter(p => pasa(p.palabra));
+        if (frec.length) {
+            html += `<div class="fw-bold mb-1 mt-2"><i class="bi bi-fonts text-primary me-1"></i>Palabras frecuentes sin regla</div>
+                <table class="table table-sm table-bordered align-middle mb-0" style="font-size:.78rem;" data-sin-marca-anulado>
+                    <thead class="table-light"><tr><th>Palabra</th><th class="text-end">Ítems</th><th class="text-end">Proveedores</th><th class="text-end">Líneas</th><th>Ejemplos</th><th style="width:150px;"></th></tr></thead>
+                    <tbody>${frec.map(p => `
+                        <tr><td class="fw-semibold">${esc(p.palabra)}</td>
+                            <td class="text-end">${numero(p.items)}</td><td class="text-end">${numero(p.proveedores)}</td><td class="text-end">${numero(p.lineas)}</td>
+                            <td class="text-muted text-truncate" style="max-width:300px;" title="${esc(p.ejemplos.join(' · '))}">${esc(p.ejemplos.join(' · '))}</td>
+                            <td class="text-nowrap p-1">
+                                <button type="button" class="btn btn-outline-primary btn-sm py-0" data-sug-palabra="${esc(p.palabra)}"><i class="bi bi-plus-lg"></i> Crear regla</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0" data-sug-ocultar="${esc(p.palabra)}" title="No volver a sugerir esta palabra"><i class="bi bi-eye-slash"></i></button>
+                            </td></tr>`).join('')}
+                    </tbody>
+                </table>`;
+        }
+        $('pclaveSugRes').innerHTML = html || `<div class="text-muted">${q ? 'Ninguna sugerencia con ese filtro.' : 'No hay palabras que se repitan en líneas sin regla: sus compras ya están cubiertas.'}</div>`;
+    }
+
+    async function clicSugerencia(e) {
+        const bg = e.target.closest('[data-sug-grupo]');
+        const bp = e.target.closest('[data-sug-palabra]');
+        const bo = e.target.closest('[data-sug-ocultar]');
+        if (bg) {
+            const g = sug.con_cuenta[parseInt(bg.getAttribute('data-sug-grupo'), 10)];
+            uiSug.modal.hide();
+            PCLAVE_abrir(0, { nombre: g.nombre, palabras: g.palabras.map(p => p.palabra), id_cuenta: g.id_cuenta, cuenta: g.cuenta });
+        } else if (bp) {
+            const w = bp.getAttribute('data-sug-palabra');
+            uiSug.modal.hide();
+            PCLAVE_abrir(0, { nombre: capital(w), palabras: [w] });
+        } else if (bo) {
+            const w = bo.getAttribute('data-sug-ocultar');
+            bo.disabled = true;
+            try {
+                const res = await postJson('ocultarSugerenciaPalabraClaveAjax', { palabra: w });
+                if (!res.ok) { bo.disabled = false; return errorMsg(res.error); }
+                sug.frecuentes = sug.frecuentes.filter(p => p.palabra !== w);
+                sug.ocultas++;
+                const btn = $('pclaveSugMostrarOcultas');
+                btn.classList.remove('d-none');
+                btn.textContent = `Volver a mostrar ${sug.ocultas} oculta(s)`;
+                pintarSugerencias();
+            } catch (err) { console.error(err); bo.disabled = false; errorMsg('Error de conexión.'); }
+        }
+    }
+    // ── Probar texto ────────────────────────────────────────────────────────────────────────
+    let uiProbar = null;
+    window.PCLAVE_abrirProbar = function () {
+        if (!uiProbar) {
+            uiProbar = {
+                modal: bootstrap.Modal.getOrCreateInstance($('modalPalabraClaveProbar')),
+                proveedor: buscador('pclaveProbarProv', 'pclaveProbarIdProv', buscarProveedor, pintarProveedor, null),
+            };
+            $('pclaveProbarBtn').addEventListener('click', probar);
+            $('pclaveProbarTexto').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); probar(); } });
+        }
+        $('pclaveProbarRes').innerHTML = '';
+        uiProbar.modal.show();
+        setTimeout(() => $('pclaveProbarTexto').focus(), 300);
+    };
+
+    async function probar() {
+        const texto = $('pclaveProbarTexto').value.trim();
+        const cont = $('pclaveProbarRes');
+        if (!texto) { cont.innerHTML = '<span class="text-danger">Escriba una descripción.</span>'; return; }
+        cont.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+        try {
+            const res = await postJson('probarPalabraClaveAjax', { texto, id_proveedor: uiProbar.proveedor.id() || '' });
+            if (!res.ok) { cont.innerHTML = `<span class="text-danger">${esc(res.error)}</span>`; return; }
+            const r = res.data;
+            const reglas = [];
+            if (r.regla_proveedor) reglas.push(`Regla del proveedor: <b>«${esc(r.regla_proveedor.nombre)}»</b> (palabra «${esc(r.regla_proveedor.palabra)}»)`);
+            if (r.regla_general) reglas.push(`Regla general: <b>«${esc(r.regla_general.nombre)}»</b> (palabra «${esc(r.regla_general.palabra)}»)${r.regla_general_ignorada
+                ? ' <span class="text-muted">— no se usa: ' + (r.proveedor_propio ? 'el proveedor tiene cuentas propias' : 'gana la regla del proveedor') + '</span>' : ''}`);
+            if (!reglas.length) reglas.push('<span class="text-muted">Ninguna regla por palabra clave coincide con este texto.</span>');
+            cont.innerHTML = `
+                <div class="mb-2">${reglas.join('<br>')}</div>
+                <table class="table table-sm small mb-0" data-sin-marca-anulado>
+                    <thead class="table-light"><tr><th>Concepto</th><th>Cuenta</th><th>Por qué</th></tr></thead>
+                    <tbody>${r.conceptos.map(c => `
+                        <tr><td>${esc(c.concepto)}</td>
+                            <td>${c.cuenta ? esc(c.cuenta) : '<span class="text-danger">Sin cuenta</span>'}</td>
+                            <td class="text-muted">${esc(c.origen)}</td></tr>`).join('')}
+                    </tbody>
+                </table>
+                <div class="text-muted mt-1" style="font-size:.72rem;">Un texto suelto no tiene producto: no se consideran categoría ni marca. El IVA por tarifa sigue el mismo orden.</div>`;
+        } catch (e) { console.error(e); cont.innerHTML = '<span class="text-danger">Error de conexión.</span>'; }
+    }
+})();

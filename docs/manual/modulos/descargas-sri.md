@@ -5,8 +5,8 @@ categoria: Compras
 ruta_modulo: modulos/descargas-sri
 tipo: modulo
 visibilidad: todos
-etiquetas: descargas sri, claves a no registrar, documentos para no descargar, lista negra, ignorar documento, no volver a descargar, documento anulado, factura anulada en el sri, emitida por error, otro establecimiento, alcance, comprobantes recibidos, xml, facturas de proveedores, importar compras, portal sri, empresas del sistema, documentos entre empresas, compra automática, factura entre empresas, adicional del item, detalle adicional, pdf, ride, leer pdf, cargar pdf, registrar desde pdf, comprobante sin xml, inteligencia artificial, clave de acceso, archivo txt, documento de más de un mes, sri no responde, no carga el documento, ingreso manual, registrar a mano, digitar comprobante, comprobante emitido sin xml, factura emitida en otro sistema, sin ia
-version: 1.21
+etiquetas: descargas sri, vista previa, ver comprobante, consultar clave de acceso, detalle del documento, ver factura antes de registrar, cancelar carga, claves a no registrar, documentos para no descargar, lista negra, ignorar documento, no volver a descargar, documento anulado, factura anulada en el sri, emitida por error, otro establecimiento, alcance, comprobantes recibidos, xml, facturas de proveedores, importar compras, portal sri, empresas del sistema, documentos entre empresas, compra automática, factura entre empresas, adicional del item, detalle adicional, pdf, ride, leer pdf, cargar pdf, registrar desde pdf, comprobante sin xml, inteligencia artificial, clave de acceso, archivo txt, documento de más de un mes, sri no responde, no carga el documento, ingreso manual, registrar a mano, digitar comprobante, comprobante emitido sin xml, factura emitida en otro sistema, sin ia
+version: 1.22
 orden: 50
 estado: activo
 ---
@@ -58,6 +58,34 @@ Cada documento tiene un **alcance**:
 Si una clave que estaba *solo para este establecimiento* se vuelve a agregar para
 *todos*, el alcance se amplía; no se duplica. Para volver a descargar un
 documento, quítelo de la lista con la papelera.
+
+## Consultar un comprobante por clave de acceso (vista previa)
+
+En la pestaña **Por Clave de Acceso** se puede ver un comprobante completo
+**antes de registrarlo**:
+
+1. Escriba o pegue la clave de acceso de 49 dígitos y pulse **Consultar** (o
+   Enter).
+2. El sistema la consulta en el SRI y abre una ventana con todo el documento:
+   tipo, número, fechas de emisión y autorización, ambiente, emisor, comprador
+   (o proveedor / sujeto retenido), el **detalle de ítems** con cantidades,
+   precios, descuentos e impuesto de cada línea, los subtotales por tarifa de
+   IVA, el total, las formas de pago y la información adicional. En una
+   retención muestra cada retención con su documento sustento; en una nota de
+   crédito o débito, el documento que modifica.
+3. Arriba de la ventana se indica qué pasará al registrar: *se registrará en
+   compras* (documento recibido), *en ventas* (emitido por la empresa) o *como
+   gasto personal*. Con el ícono verde se descarga el XML.
+4. Pulse **Registrar** para cargarlo al sistema o **Cancelar** para cerrar sin
+   guardar nada. El resultado queda en la tabla de resultados de abajo.
+
+**Consultar no registra nada.** El botón **Registrar** no aparece cuando el
+documento no es de la empresa (otro RUC), cuando su clave está en *Claves a no
+registrar* o cuando es un tipo que el sistema no registra (guía de remisión);
+en esos casos la ventana solo sirve para ver el documento.
+
+Lo que se registra es exactamente el XML que se mostró en la ventana. Si el
+documento ya estaba registrado, se avisa *Ya estaba registrado* y no se duplica.
 
 ## Después de descargar
 
@@ -455,6 +483,7 @@ se escribe una nueva; no hay forma de recuperarla desde el sistema.
 
 ## Historial de cambios
 
+- **1.22** (10-12-2026) — **Por Clave de Acceso** ya no registra de inmediato: el botón **Consultar** abre una ventana con todo el documento (emisor, comprador, detalle de ítems, impuestos, pagos, retenciones e información adicional) y el usuario decide **Registrar** o **Cancelar**.
 - **1.21** (02-12-2026) — La **retención automática** usa la serie elegida en la ficha del proveedor o, si no hay, la primera serie con el secuencial de *Retenciones de compras*. Antes tomaba la primera serie del primer establecimiento aunque no emitiera retenciones, y el consecutivo salía mal.
 - **1.20** — **Carga Masiva XML sin límite de archivos**: antes todos los XML
   viajaban en un solo envío y el servidor descartaba sin aviso los que pasaban

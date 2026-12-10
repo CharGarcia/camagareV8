@@ -10,10 +10,10 @@
     const ACORDEONES_DIM = {
         ventas_factura:        ['accItemCliente', 'accItemProducto', 'accItemCategoria', 'accItemMarca', 'accItemTipoProduccion'],
         recibos_venta:         ['accItemCliente', 'accItemProducto', 'accItemCategoria', 'accItemMarca', 'accItemTipoProduccion'],
-        adquisiciones_compras: ['accItemProveedor', 'accItemProducto', 'accItemCategoria', 'accItemMarca'],
+        adquisiciones_compras: ['accItemProveedor', 'accItemProducto', 'accItemPalabraClave', 'accItemCategoria', 'accItemMarca'],
         nomina:                ['accItemEmpleado']
     };
-    const ACORDEONES_DIM_TODOS = ['accItemCliente', 'accItemProveedor', 'accItemProducto', 'accItemCategoria', 'accItemMarca', 'accItemTipoProduccion', 'accItemEmpleado'];
+    const ACORDEONES_DIM_TODOS = ['accItemCliente', 'accItemProveedor', 'accItemProducto', 'accItemPalabraClave', 'accItemCategoria', 'accItemMarca', 'accItemTipoProduccion', 'accItemEmpleado'];
 
     // ¿La dimensión actual es la regla por NOMBRE del ítem de compra? (producto + adquisiciones_compras).
     // En ese caso la regla se guarda por texto (tipo_referencia='item_compra', clave = descripción del ítem).
@@ -36,7 +36,9 @@
         const visibles = ACORDEONES_DIM[tipoAsiento] || [];
         ACORDEONES_DIM_TODOS.forEach(id => {
             const el = document.getElementById(id);
-            if (el) el.style.display = visibles.includes(id) ? '' : 'none';
+            // Reglas por palabra clave: solo con el SQL de su tabla aplicado.
+            const ok = visibles.includes(id) && (id !== 'accItemPalabraClave' || window.ASIENTOPROG_PALABRA_CLAVE);
+            if (el) el.style.display = ok ? '' : 'none';
         });
     }
 
@@ -1332,7 +1334,7 @@
         if (contFaltantes) contFaltantes.innerHTML = '';
 
         // Filtro de años (movimientos de la empresa) para las dimensiones con filtro de año.
-        if (tipo === 'proveedor' || tipo === 'cliente' || tipo === 'producto' || tipo === 'categoria' || tipo === 'marca') {
+        if (tipo === 'proveedor' || tipo === 'cliente' || tipo === 'producto' || tipo === 'categoria' || tipo === 'marca' || tipo === 'palabra_clave') {
             const modulo = ASIENTOPROG_moduloDeDimension(tipo, tipoAsiento);
             try {
                 const ra = await fetch(`${API_PROG}/getAniosMovimientosAjax?modulo=${modulo}`);
@@ -1450,7 +1452,7 @@
         const mapa = ASIENTOPROG_CONCEPTOS_PRINCIPALES[ta];
         if (!mapa) return null;
         if (ASIENTOPROG_DIM_ENTIDAD.includes(tipo)) return mapa.entidad || null;
-        if (ASIENTOPROG_DIM_LINEA.includes(tipo)) return mapa.linea || null;
+        if (ASIENTOPROG_DIM_LINEA.includes(tipo) || tipo === 'palabra_clave') return mapa.linea || null;
         return null;
     }
     // Tarjetas con «las demás cuentas» desplegadas ("tipo|id"): se respeta al repintar tras guardar.
@@ -1604,7 +1606,7 @@
     // así que guardar, quitar, copiar de General y el detalle usan las mismas funciones.
     // Elementos de la vista por dimensión: dimTablaBuscar_{tipo}, dim_anio_{tipo},
     // dimTablaContador_{tipo}, dimCards_{tipo}, dimTablaPag_{tipo}.
-    const ASIENTOPROG_DIMS_TABLA = ['proveedor', 'cliente', 'producto', 'categoria', 'marca', 'tipo_produccion'];
+    const ASIENTOPROG_DIMS_TABLA = ['proveedor', 'cliente', 'producto', 'categoria', 'marca', 'tipo_produccion', 'palabra_clave'];
     const ASIENTOPROG_dimTabla = {};      // tipo => { page, q, timer, tipoAsiento }
     const ASIENTOPROG_dimAbiertas = new Set();   // "tipo|clave" con «Personalizar» desplegado
 
@@ -1627,6 +1629,7 @@
             categoria: { col: 'Categoría', plural: 'categoría(s)', vacio: 'No hay categorías.' },
             marca:     { col: 'Marca', plural: 'marca(s)', vacio: 'No hay marcas.' },
             tipo_produccion: { col: 'Tipo de producción', plural: 'tipos de producción', vacio: '' },
+            palabra_clave: { col: 'Regla', plural: 'regla(s) por palabra clave', vacio: 'Todavía no hay reglas. Use «Nueva regla» (p. ej. «Combustibles»: gasolina, diesel, extra).' },
         }[tipo];
     }
 
@@ -1648,8 +1651,12 @@
             const refType = ASIENTOPROG_esItemCompra(tipo) ? 'item_compra' : tipo;
             const qs = new URLSearchParams({ tipo, tipo_asiento: tipoAsiento, principales: principales.join(','), q: st.q, anio, page: st.page,
                                              solo_sin_cuenta: st.soloSin ? '1' : '' });
+            // Reglas por palabra clave: las filas son las reglas de la empresa (no entidades con movimiento).
+            const urlLista = tipo === 'palabra_clave'
+                ? `${API_PROG}/listarReglasPalabraClaveAjax?${qs}`
+                : `${API_PROG}/getEntidadesReglaAjax?${qs}`;
             const [resLista, resReglas] = await Promise.all([
-                fetch(`${API_PROG}/getEntidadesReglaAjax?${qs}`).then(r => r.json()),
+                fetch(urlLista).then(r => r.json()),
                 fetch(`${API_PROG}/cargarReglasDimensionAjax?tipo_asiento=${encodeURIComponent(tipoAsiento)}&tipo_referencia=${refType}`).then(r => r.json()),
             ]);
             if (!resLista.ok) throw new Error(resLista.error || 'No se pudo cargar el listado.');
@@ -1671,10 +1678,50 @@
             ASIENTOPROG_bloqueVincular(tipo);
             ASIENTOPROG_bloqueActualizar(tipo);
             if (tipo === 'proveedor') ASIENTOPROG_contarSugerenciasProveedor();
+            if (ASIENTOPROG_esItemCompra(tipo) && window.ASIENTOPROG_PALABRA_CLAVE) ASIENTOPROG_marcarPalabraClaveItems(tipo);
         } catch (e) {
             console.error(e);
             cont.innerHTML = `<div class="text-center py-3 text-danger small">${ASIENTOPROG_esc(e.message || 'Error de conexión al cargar datos.')}</div>`;
         }
+    }
+
+    /**
+     * Tabla de Ítems de compra: en las celdas sin cuenta propia, el marcador dice qué regla por
+     * palabra clave GENERAL (sin proveedor) tomaría ese ítem y con qué cuenta, en lugar de «General:
+     * …» (el ítem exacto le gana a la palabra clave; una regla con proveedor depende de cada compra).
+     */
+    async function ASIENTOPROG_marcarPalabraClaveItems(tipo) {
+        const cont = document.getElementById(`dimCards_${tipo}`);
+        const filas = cont ? [...cont.querySelectorAll('[data-dim-card][data-ref-texto]')] : [];
+        const textos = filas.map(f => f.dataset.refTexto).filter(Boolean);
+        if (!textos.length) return;
+        try {
+            const fd = new FormData();
+            fd.append('textos', JSON.stringify(textos));
+            const ta = (document.getElementById('tipoAsientoSelector') || {}).value || '';
+            const [resReglas, resCuentas] = await Promise.all([
+                fetch(`${API_PROG}/reglaGeneralDeItemsAjax`, { method: 'POST', body: fd, headers: { 'X-Permitir-Repetido': '1' } }).then(r => r.json()),
+                fetch(`${API_PROG}/cargarReglasDimensionAjax?tipo_asiento=${encodeURIComponent(ta)}&tipo_referencia=palabra_clave`).then(r => r.json()),
+            ]);
+            if (!resReglas.ok || !resCuentas.ok) return;
+            const cuentas = resCuentas.data || [];
+            filas.forEach(f => {
+                const regla = (resReglas.data || {})[(f.dataset.refTexto || '').trim()];
+                if (!regla) return;
+                f.querySelectorAll('input[data-asiento-tipo]').forEach(inp => {
+                    if (inp.value) return;   // tiene cuenta propia: el ítem exacto gana
+                    const tarifa = inp.dataset.tarifaIva || '';
+                    const c = cuentas.find(x => String(x.id_referencia) === String(regla.id) && (tarifa
+                        ? parseInt(x.id_asiento_tipo) === 0 && String(x.codigo_tarifa_iva) === tarifa
+                        : String(x.id_asiento_tipo) === String(inp.dataset.asientoTipo)));
+                    if (!c) return;
+                    const txt = `Palabra clave «${regla.nombre}»: ${c.cuenta_codigo} - ${c.cuenta_nombre}`;
+                    inp.placeholder = txt;
+                    inp.title = txt;
+                    inp.classList.remove('border-danger');
+                });
+            });
+        } catch (e) { console.error(e); }
     }
 
     /** Buscador y año de la barra superior de la tabla (se enlazan una sola vez). */
@@ -1809,11 +1856,14 @@
                     <i class="bi bi-box-seam me-1"></i>${tipo === 'proveedor' ? 'Detalle de compras' : 'Detalle de ventas'}
                 </button>`;
 
+            // Regla por palabra clave: palabras, proveedor, cobertura y Editar / Apagar / Eliminar
+            // (configuracion_contable_palabra_clave.js). Una regla apagada se ve atenuada.
+            const kw = tipo === 'palabra_clave' && window.PCLAVE_htmlFila ? window.PCLAVE_htmlFila(ent) : null;
             const chk = conBloque
                 ? `<input type="checkbox" class="form-check-input m-0 flex-shrink-0" data-bloque-chk value="${esc(clave)}"${(stBloque.todas || stBloque.sel.has(clave)) ? ' checked' : ''} title="Seleccionar para asignar en bloque">`
                 : '';
             return `
-            <div class="border-bottom" data-dim-card="${idx}" data-ref-id="${esc(esItem ? '' : clave)}" data-ref-texto="${esc(esItem ? clave : '')}" data-nombre="${esc(ent.nombre)}">
+            <div class="border-bottom${kw && kw.inactiva ? ' opacity-50' : ''}" data-dim-card="${idx}" data-ref-id="${esc(esItem ? '' : clave)}" data-ref-texto="${esc(esItem ? clave : '')}" data-nombre="${esc(ent.nombre)}">
                 <div class="row g-2 align-items-center py-2 px-2">
                     <div class="col-md-${anchoNombre}" style="min-width:0;">
                         <div class="d-flex align-items-center gap-2" style="min-width:0;">
@@ -1821,6 +1871,7 @@
                             <div class="fw-bold text-dark text-truncate small" title="${esc(ent.nombre)}">${esc(ent.nombre)}</div>
                         </div>
                         ${(ent.identificacion || badge) ? `<div class="text-muted" style="font-size:.72rem;">${esc(ent.identificacion || '')}${badge}</div>` : ''}
+                        ${kw ? kw.resumen : ''}
                         <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size:.75rem;"
                                 onclick="ASIENTOPROG_alternarPersonalizar(this, '${tipo}')">
                             <i class="bi ${abierto ? 'bi-chevron-up' : 'bi-chevron-down'} me-1"></i>Personalizar asiento contable
@@ -1829,6 +1880,7 @@
                     ${celdas}
                     <div class="col-md-3 d-flex flex-wrap gap-1 justify-content-md-end ms-auto">
                         ${detalle}
+                        ${kw ? kw.acciones : ''}
                         <button type="button" class="btn btn-outline-secondary btn-sm py-0" style="font-size:.75rem;"
                                 onclick="ASIENTOPROG_copiarDeGeneral('${tipo}', ${idx})" title="Copia las cuentas de la configuración General que aún no tenga">
                             <i class="bi bi-clipboard-check me-1"></i>Copiar de General
@@ -1876,7 +1928,7 @@
     // de General», a todas las marcadas (o a todas las que cumplen el filtro). El servidor vuelve
     // a calcular la selección y confirma antes de escribir. Diseño: docs/diseno/asignacion-cuentas-en-bloque.md
     function ASIENTOPROG_bloqueDisponible(tipo) {
-        return tipo !== 'tipo_produccion';
+        return tipo !== 'tipo_produccion' && tipo !== 'palabra_clave';
     }
 
     function ASIENTOPROG_bloqueLimpiar(tipo) {

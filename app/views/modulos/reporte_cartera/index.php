@@ -63,6 +63,18 @@
                         </select>
                     </div>
 
+                    <div>
+                        <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Ordenar por</label>
+                        <select name="orden" id="rc-orden" class="form-select form-select-sm shadow-none border" style="width:135px;" onchange="window.RC_filtrosCambiaron()" title="Orden de los clientes o proveedores en pantalla, PDF y Excel">
+                            <option value="NOMBRE" selected>Nombre</option>
+                            <option value="SALDO_DESC">Mayor saldo</option>
+                            <option value="SALDO_ASC">Menor saldo</option>
+                            <!-- Solo en Comportamiento de pago (RC_cambiarVista las muestra) -->
+                            <option value="ATRASO_DESC" data-solo-puntualidad hidden>Mayor atraso</option>
+                            <option value="ATRASO_ASC" data-solo-puntualidad hidden>Menor atraso</option>
+                        </select>
+                    </div>
+
                     <!-- Solo en Comportamiento de pago: tramos de días del «Cobrado por tramo» -->
                     <div class="d-none" id="rc-campo-tramos">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Tramos</label>

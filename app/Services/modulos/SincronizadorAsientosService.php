@@ -2311,13 +2311,20 @@ class SincronizadorAsientosService
                         continue;
                     }
                     $idAt = (int) $r['id_asiento_tipo'];
-                    foreach ($repo->getItemsCompraEnDocumentos($tablaDet, $colCab, $ids, $nombres) as $item => $docs) {
+                    $itemsDocs = $repo->getItemsCompraEnDocumentos($tablaDet, $colCab, $ids, $nombres);
+                    // Para la vista «Por palabra clave» del aviso: palabras sugeribles de cada ítem y la
+                    // regla general que hoy lo toma (si la hay, le falta la cuenta de este concepto).
+                    $reglasItems = $itemsDocs ? $this->reglasPalabra()->reglaGeneralDeItems($this->idEmpresa, array_map('strval', array_keys($itemsDocs))) : [];
+                    foreach ($itemsDocs as $item => $docs) {
+                        $item = (string) $item;
                         $this->agregarAsignable('i:' . $tipoAsiento . ':' . $idAt . ':' . md5($item), $docs, [
                             'clase'            => 'item',
                             'entidad'          => 'item_compra',
                             'referencia_texto' => $item,
                             'nombre'           => $item,
-                        ] + $this->datosConcepto($tipoAsiento, $cfg['seccion'], $idAt, $r));
+                            'palabras'         => $this->reglasPalabra()->disponible() ? \App\Helpers\PalabraClave::tokens($item) : [],
+                        ] + (isset($reglasItems[$item]) ? ['regla' => $reglasItems[$item]] : [])
+                          + $this->datosConcepto($tipoAsiento, $cfg['seccion'], $idAt, $r));
                     }
                 }
             }
@@ -2496,6 +2503,13 @@ class SincronizadorAsientosService
             }
         }
         return $out;
+    }
+
+    private ?ReglaPalabraClaveService $reglasPalabra = null;
+
+    private function reglasPalabra(): ReglaPalabraClaveService
+    {
+        return $this->reglasPalabra ??= new ReglaPalabraClaveService();
     }
 
     /** Campos comunes de una fila de concepto (entidad o ítem). */

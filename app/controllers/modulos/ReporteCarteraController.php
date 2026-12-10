@@ -110,7 +110,58 @@ class ReporteCarteraController extends BaseModuloController
             'id_vendedor' => $tipo !== 'PROVEEDOR' && (int) ($_REQUEST['id_vendedor'] ?? 0) > 0 ? (int) $_REQUEST['id_vendedor'] : null,
             // Tramos de días del «Cobrado por tramo» (Comportamiento de pago).
             'tramos'      => \App\Services\modulos\PuntualidadPagoService::tramos((string) ($_REQUEST['tramos'] ?? '')),
+            // Orden de los clientes/proveedores: por nombre o por saldo (mayor o menor primero).
+            // Por días de atraso solo en Comportamiento de pago (el estado de cuenta no los tiene).
+            'orden'       => in_array($_REQUEST['orden'] ?? '', self::ORDENES, true)
+                && ($vista === self::VISTA_PUNTUALIDAD || !str_starts_with((string) $_REQUEST['orden'], 'ATRASO'))
+                ? (string) $_REQUEST['orden'] : 'NOMBRE',
         ];
+    }
+
+    private const ORDENES = ['NOMBRE', 'SALDO_DESC', 'SALDO_ASC', 'ATRASO_DESC', 'ATRASO_ASC'];
+
+    /**
+     * Orden por días de atraso de los documentos de Comportamiento de pago: mayor (o menor)
+     * atraso primero; los que no tienen atraso (pendientes al día) siempre al final. A igual
+     * atraso, por tercero y fecha de emisión.
+     */
+    private static function ordenarPorAtraso(array $docs, string $orden): array
+    {
+        $desc = $orden === 'ATRASO_DESC';
+        usort($docs, static function (array $a, array $b) use ($desc): int {
+            $x = $a['dias_atraso']; $y = $b['dias_atraso'];
+            if ($x === null || $y === null) {
+                $c = ($x === null) <=> ($y === null);
+            } else {
+                $c = $desc ? $y <=> $x : $x <=> $y;
+            }
+            return $c ?: [(string) ($a['tercero'] ?? ''), $a['fecha_emision']] <=> [(string) ($b['tercero'] ?? ''), $b['fecha_emision']];
+        });
+        return $docs;
+    }
+
+    /** Atraso que representa a un tercero al ordenar: el mayor (o el menor) de sus documentos. */
+    private static function atrasoTercero(array $bloque, string $orden): ?int
+    {
+        $xs = array_values(array_filter(array_column($bloque['documentos'], 'dias_atraso'), static fn ($x): bool => $x !== null));
+        return $xs ? ($orden === 'ATRASO_DESC' ? max($xs) : min($xs)) : null;
+    }
+
+    /**
+     * Ordena clientes/proveedores por nombre o por saldo; a igual saldo, por nombre.
+     * $saldo y $nombre sacan cada valor del elemento (ledger o bloque).
+     */
+    private static function ordenarTerceros(array $items, string $orden, callable $saldo, callable $nombre): array
+    {
+        usort($items, static function (array $a, array $b) use ($orden, $saldo, $nombre): int {
+            $c = match ($orden) {
+                'SALDO_DESC' => round($saldo($b), 2) <=> round($saldo($a), 2),
+                'SALDO_ASC'  => round($saldo($a), 2) <=> round($saldo($b), 2),
+                default      => 0,
+            };
+            return $c !== 0 ? $c : strcasecmp((string) $nombre($a), (string) $nombre($b));
+        });
+        return $items;
     }
 
     /**
@@ -267,8 +318,15 @@ class ReporteCarteraController extends BaseModuloController
     /** Valor de cada columna de un movimiento, por clave del catálogo (importes: float o null). */
     private function valoresMovimiento(array $m): array
     {
+        if (!empty($m['es_saldo_anterior'])) {
+            return [
+                'tercero' => (string) ($m['tercero'] ?? ''), 'fecha' => '', 'tipo' => '', 'documento' => '',
+                'detalle' => 'Saldo anterior', 'deuda' => null, 'abono' => null, 'saldo' => (float) $m['saldo'],
+            ];
+        }
         $monto = (float) $m['monto'];
         return [
+            'tercero'   => (string) ($m['tercero'] ?? ''),
             'fecha'     => date('d-m-Y', strtotime((string) $m['fecha'])),
             'tipo'      => ucfirst(strtolower(str_replace('_', ' ', (string) $m['origen']))),
             'documento' => (string) ($m['numero_documento'] ?? ''),
@@ -351,6 +409,12 @@ class ReporteCarteraController extends BaseModuloController
             }
             $ledgers[] = $this->armarLedger($entidades[$id], $saldoAnterior, $movimientos);
         }
+        // Con la selección manual y orden por nombre se respeta el orden en que se eligieron.
+        if ($filtros['todos'] || ($filtros['orden'] ?? 'NOMBRE') !== 'NOMBRE') {
+            $ledgers = self::ordenarTerceros($ledgers, $filtros['orden'] ?? 'NOMBRE',
+                static fn (array $l): float => (float) $l['saldo_final'],
+                static fn (array $l): string => (string) ($l['entidad']['nombre'] ?? ''));
+        }
         return $ledgers;
     }
 
@@ -381,6 +445,43 @@ class ReporteCarteraController extends BaseModuloController
             'total_abonos'   => $totalAbonos,
             'saldo_final'    => $saldo,
         ];
+    }
+
+    /**
+     * Sin tercero elegido («todos»), el estado de cuenta sale en UNA sola lista: los
+     * movimientos de todos, ordenados por nombre o saldo, con la columna del cliente/proveedor. Cada
+     * uno abre con su fila «Saldo anterior» (si tiene) y su saldo corre solo sobre sus
+     * propios movimientos; los totales son la suma de todos.
+     */
+    private function unirLedgers(array $ledgers): array
+    {
+        // Ya vienen ordenados por construirLedgers() (nombre o saldo, según el filtro Orden).
+        $movs = [];
+        $tot  = ['saldo_anterior' => 0.0, 'total_cargos' => 0.0, 'total_abonos' => 0.0, 'saldo_final' => 0.0];
+        foreach ($ledgers as $l) {
+            $nombre = (string) ($l['entidad']['nombre'] ?? '');
+            if (abs($l['saldo_anterior']) >= 0.005) {
+                $movs[] = ['es_saldo_anterior' => true, 'tercero' => $nombre, 'saldo' => $l['saldo_anterior']];
+            }
+            foreach ($l['movimientos'] as $m) {
+                $movs[] = ['tercero' => $nombre] + $m;
+            }
+            foreach ($tot as $k => $v) {
+                $tot[$k] = $v + $l[$k];
+            }
+        }
+        return ['entidad' => ['id' => 0, 'nombre' => '', 'identificacion' => '', 'email' => '', 'terceros' => count($ledgers), 'unido' => true], 'movimientos' => $movs] + $tot;
+    }
+
+    /** Columnas del estado de cuenta en un medio; en la lista única, primero el tercero. */
+    private function columnasEstado(int $idEmpresa, string $medio, string $tipo, bool $conTercero): array
+    {
+        $cols = $this->columnasReporte($idEmpresa)[$medio];
+        if ($conTercero) {
+            $t = $tipo === 'PROVEEDOR' ? 'Proveedor' : 'Cliente';
+            $cols = ['tercero' => ['titulo' => $t, 'corto' => $t, 'excel' => [$t], 'alinear' => 'izq', 'ancho' => 20, 'suma' => null]] + $cols;
+        }
+        return $cols;
     }
 
     private function calcularEstadisticas(array $ledgers): array
@@ -513,9 +614,9 @@ class ReporteCarteraController extends BaseModuloController
                     : 'No se encontraron datos para la selección actual.';
                 echo '<div class="text-center text-muted py-5"><i class="bi bi-inbox fs-3 d-block mb-2"></i>' . htmlspecialchars($mensaje) . '</div>';
             } else {
-                $columnas = $this->columnasReporte($idEmpresa)['pantalla'];
-                foreach ($ledgers as $ledger) {
-                    echo $this->renderSeccionScreen($ledger, $filtros['tipo'], $filtros['documento'] ?? '', $columnas);
+                $columnas = $this->columnasEstado($idEmpresa, 'pantalla', $filtros['tipo'], $filtros['todos']);
+                foreach ($filtros['todos'] ? [$this->unirLedgers($ledgers)] : $ledgers as $ledger) {
+                    echo $this->renderSeccionScreen($ledger, $filtros['tipo'], $filtros['documento'] ?? '', $columnas, $filtros);
                 }
             }
             $html = (string) ob_get_clean();
@@ -532,13 +633,14 @@ class ReporteCarteraController extends BaseModuloController
      * Tarjeta del estado de cuenta de una entidad. `$columnas` son las visibles en pantalla
      * (clave => definición del catálogo): se pinta una celda por clave.
      */
-    private function renderSeccionScreen(array $ledger, string $tipo, string $documento, array $columnas): string
+    private function renderSeccionScreen(array $ledger, string $tipo, string $documento, array $columnas, array $filtros = []): string
     {
         $e = $ledger['entidad'];
         $etiqueta = $this->etiquetaEntidad($tipo);
         $deudor = $ledger['saldo_final'] > 0.005;
         $idEntidad = (int) ($e['id'] ?? 0);
         $emailEntidad = (string) ($e['email'] ?? '');
+        $unido = !empty($e['unido']);
 
         $nCols    = count($columnas);
         $conSaldo = isset($columnas['saldo']);
@@ -546,7 +648,7 @@ class ReporteCarteraController extends BaseModuloController
         $nLider   = count(self::clavesDescriptivas($columnas));
         // Clases de las celdas de cada columna (las mismas de siempre).
         $clases = [
-            'fecha' => 'small text-nowrap', 'tipo' => 'small', 'documento' => 'small', 'detalle' => 'small',
+            'tercero' => 'small text-nowrap', 'fecha' => 'small text-nowrap', 'tipo' => 'small', 'documento' => 'small', 'detalle' => 'small',
             'deuda' => 'text-end small text-danger', 'abono' => 'text-end small text-success', 'saldo' => 'text-end small fw-bold',
         ];
 
@@ -555,10 +657,16 @@ class ReporteCarteraController extends BaseModuloController
         <div class="card border-0 shadow-sm rounded-3 mb-3">
             <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div>
+                    <?php if ($unido): ?>
+                    <span class="fw-bold"><?= htmlspecialchars($this->rotuloTodos($e, $tipo)) ?></span>
+                    <small class="text-muted d-block">
+                        Una sola lista, ordenada <?= htmlspecialchars($this->textoOrden($filtros)) ?>; el saldo corre por cada uno
+                    <?php else: ?>
                     <span class="fw-bold"><?= htmlspecialchars($e['nombre'] ?? '') ?></span>
                     <small class="text-muted d-block">
                         <?= htmlspecialchars($etiqueta) ?> · <?= htmlspecialchars($e['identificacion'] ?? '') ?>
                         <?= $emailEntidad !== '' ? ' · ' . htmlspecialchars($emailEntidad) : '' ?>
+                    <?php endif; ?>
                         <?= $documento !== '' ? ' · <span class="badge bg-info bg-opacity-10 text-info border border-info">Historial completo del documento ' . htmlspecialchars($documento) . '</span>' : '' ?>
                     </small>
                 </div>
@@ -591,6 +699,7 @@ class ReporteCarteraController extends BaseModuloController
                             </tr>
                         </thead>
                         <tbody>
+                            <?php if (!$unido): ?>
                             <tr class="table-light">
                                 <?php if ($conSaldo): ?>
                                     <td colspan="<?= $nCols - 1 ?>" class="fw-bold small">Saldo Anterior</td>
@@ -599,10 +708,11 @@ class ReporteCarteraController extends BaseModuloController
                                     <td colspan="<?= $nCols ?>" class="fw-bold small">Saldo Anterior: <?= number_format($ledger['saldo_anterior'], 2) ?></td>
                                 <?php endif; ?>
                             </tr>
+                            <?php endif; ?>
                             <?php if (empty($ledger['movimientos'])): ?>
                                 <tr><td colspan="<?= $nCols ?>" class="text-center text-muted py-3">Sin movimientos en el período seleccionado.</td></tr>
                             <?php else: foreach ($ledger['movimientos'] as $m): $v = $this->valoresMovimiento($m); ?>
-                                <tr>
+                                <tr<?= !empty($m['es_saldo_anterior']) ? ' class="table-light fw-bold"' : '' ?>>
                                     <?php foreach ($columnas as $clave => $col): ?>
                                         <td class="<?= $clases[$clave] ?? 'small' ?>"><?= $col['suma'] !== null
                                             ? ($v[$clave] !== null ? number_format($v[$clave], 2) : '')
@@ -699,11 +809,65 @@ class ReporteCarteraController extends BaseModuloController
             }
             $bloques[] = ['entidad' => $entidades[$id]] + $servicio->analizar($porCliente[$id] ?? [], $filtros['vencimiento'], null, $filtros['tramos']);
         }
-        if ($filtros['todos']) {
-            usort($bloques, static fn (array $a, array $b): int
-                => strcasecmp((string) ($a['entidad']['nombre'] ?? ''), (string) ($b['entidad']['nombre'] ?? '')));
+        $orden = $filtros['orden'] ?? 'NOMBRE';
+        if (str_starts_with($orden, 'ATRASO')) {
+            // Documentos de cada tercero por atraso, y los terceros por su atraso mayor/menor.
+            foreach ($bloques as &$b) {
+                $b['documentos'] = self::ordenarPorAtraso($b['documentos'], $orden);
+            }
+            unset($b);
+            usort($bloques, static function (array $a, array $b) use ($orden): int {
+                $x = self::atrasoTercero($a, $orden); $y = self::atrasoTercero($b, $orden);
+                $c = ($x === null || $y === null) ? (($x === null) <=> ($y === null))
+                    : ($orden === 'ATRASO_DESC' ? $y <=> $x : $x <=> $y);
+                return $c ?: strcasecmp((string) ($a['entidad']['nombre'] ?? ''), (string) ($b['entidad']['nombre'] ?? ''));
+            });
+        } elseif ($filtros['todos'] || $orden !== 'NOMBRE') {
+            $bloques = self::ordenarTerceros($bloques, $orden,
+                static fn (array $b): float => (float) $b['resumen']['total_saldo'],
+                static fn (array $b): string => (string) ($b['entidad']['nombre'] ?? ''));
         }
         return $bloques;
+    }
+
+    /**
+     * Sin tercero elegido («todos»), una sola lista: los documentos de todos los clientes (o
+     * proveedores) en una tabla, con la columna del tercero, ordenados por nombre y luego como
+     * los entrega el repositorio (fecha de emisión). Resumen y totales sobre toda la lista.
+     */
+    private function unirPuntualidad(array $bloques, string $orden = 'NOMBRE'): array
+    {
+        $docs = [];
+        foreach ($bloques as $b) {
+            $nombre = (string) ($b['entidad']['nombre'] ?? '');
+            foreach ($b['documentos'] as $d) {
+                $docs[] = ['tercero' => $nombre] + $d;
+            }
+        }
+        return [
+            'entidad'    => ['id' => 0, 'nombre' => '', 'identificacion' => '', 'terceros' => count($bloques)],
+            // Por atraso, la lista única se ordena documento por documento (no por tercero).
+            'documentos' => str_starts_with($orden, 'ATRASO') ? self::ordenarPorAtraso($docs, $orden) : $docs,
+            'resumen'    => (new \App\Services\modulos\PuntualidadPagoService())->resumen($docs),
+        ];
+    }
+
+    /** «por cliente», «por mayor saldo», «por menor saldo». */
+    private function textoOrden(array $filtros): string
+    {
+        return match ($filtros['orden'] ?? 'NOMBRE') {
+            'SALDO_DESC' => 'por mayor saldo',
+            'SALDO_ASC'  => 'por menor saldo',
+            'ATRASO_DESC' => 'por mayor atraso',
+            'ATRASO_ASC'  => 'por menor atraso',
+            default      => 'por ' . ($filtros['tipo'] === 'PROVEEDOR' ? 'proveedor' : 'cliente'),
+        };
+    }
+
+    /** Rótulo de la lista única: «Todos los clientes (25)». */
+    private function rotuloTodos(array $entidad, string $tipo): string
+    {
+        return 'Todos los ' . ($tipo === 'PROVEEDOR' ? 'proveedores' : 'clientes') . ' (' . (int) ($entidad['terceros'] ?? 0) . ')';
     }
 
     /** Respuesta de generarAjax para la pestaña Comportamiento de pago. */
@@ -726,9 +890,9 @@ class ReporteCarteraController extends BaseModuloController
                   . ($filtros['todos'] ? 'No hay ' . ($filtros['tipo'] === 'PROVEEDOR' ? 'proveedores' : 'clientes') . ' con documentos en el período seleccionado.' : 'No se encontraron datos para la selección actual.')
                   . '</div>';
         } else {
-            $columnas = $this->columnasPuntualidad($idEmpresa, $filtros['tipo'], 'pantalla', $filtros['tramos']);
+            $columnas = $this->columnasPuntualidad($idEmpresa, $filtros['tipo'], 'pantalla', $filtros['tramos'], $filtros['todos']);
             $html = '';
-            foreach ($bloques as $b) {
+            foreach ($filtros['todos'] ? [$this->unirPuntualidad($bloques, $filtros['orden'])] : $bloques as $b) {
                 $html .= $this->renderPuntualidadScreen($b, $filtros, $columnas);
             }
         }
@@ -753,9 +917,15 @@ class ReporteCarteraController extends BaseModuloController
      * proveedores, «Días crédito compra» y «Plazo proveedor» (las claves no cambian, así la
      * personalización de la empresa vale para los dos tipos).
      */
-    private function columnasPuntualidad(int $idEmpresa, string $tipo, string $medio, array $tramos = \App\Services\modulos\PuntualidadPagoService::TRAMOS_DEF): array
+    private function columnasPuntualidad(int $idEmpresa, string $tipo, string $medio, array $tramos = \App\Services\modulos\PuntualidadPagoService::TRAMOS_DEF, bool $conTercero = false): array
     {
         $cols = $this->columnasReporte($idEmpresa, self::VISTA_PUNTUALIDAD)[$medio];
+        // Lista única de todos: primero el cliente/proveedor de cada documento. No va en el
+        // catálogo (solo existe en esta modalidad) y siempre se muestra.
+        if ($conTercero) {
+            $t = $tipo === 'PROVEEDOR' ? 'Proveedor' : 'Cliente';
+            $cols = ['tercero' => ['titulo' => $t, 'corto' => $t, 'excel' => [$t], 'alinear' => 'izq', 'ancho' => 20, 'suma' => null]] + $cols;
+        }
         // «Cobrado por tramo» es una sola columna en Personalizar y aquí se abre en una por
         // tramo (0–30, 31–60…), cada una con su total al pie.
         if (isset($cols['tramos'])) {
@@ -795,6 +965,7 @@ class ReporteCarteraController extends BaseModuloController
     {
         $f = static fn (?string $x): string => $x ? date('d-m-Y', strtotime($x)) : '';
         return [
+            'tercero'        => $d['tercero'] ?? '',
             'documento'      => $d['numero'],
             'tipo'           => self::TIPOS_DOC_PUNTUALIDAD[$d['tipo']] ?? $d['tipo'],
             'emision'        => $f($d['fecha_emision']),
@@ -854,9 +1025,15 @@ class ReporteCarteraController extends BaseModuloController
         <div class="card border-0 shadow-sm rounded-3 mb-3">
             <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div>
+                    <?php if ($filtros['todos']): ?>
+                    <span class="fw-bold"><?= $h($this->rotuloTodos($e, $filtros['tipo'])) ?></span>
+                    <small class="text-muted d-block">
+                        Una sola lista, ordenada <?= $h($this->textoOrden($filtros)) ?>
+                    <?php else: ?>
                     <span class="fw-bold"><?= $h($e['nombre'] ?? '') ?></span>
                     <small class="text-muted d-block">
                         <?= $h($this->etiquetaEntidad($filtros['tipo'])) ?> · <?= $h($e['identificacion'] ?? '') ?>
+                    <?php endif; ?>
                         · Vencimiento según: <?= $h(\App\Services\modulos\PuntualidadPagoService::etiquetaModo($filtros['vencimiento'], $filtros['tipo'])) ?>
                     </small>
                 </div>
@@ -969,14 +1146,14 @@ class ReporteCarteraController extends BaseModuloController
         if (!$bloques) {
             $this->errorExport('No hay documentos para exportar con los filtros actuales.');
         }
-        return $bloques;
+        return $filtros['todos'] ? [$this->unirPuntualidad($bloques, $filtros['orden'])] : $bloques;
     }
 
     private function exportarPuntualidadExcel(int $idEmpresa, array $filtros): never
     {
         $bloques = $this->bloquesPuntualidadExport($idEmpresa, $filtros, 'Excel');
         try {
-            $columnas = $this->columnasPuntualidad($idEmpresa, $filtros['tipo'], 'excel', $filtros['tramos']);
+            $columnas = $this->columnasPuntualidad($idEmpresa, $filtros['tipo'], 'excel', $filtros['tramos'], $filtros['todos']);
             $vendedor = $this->nombreVendedor($idEmpresa, $filtros['id_vendedor'] ?? null);
             $headers  = [];
             foreach ($columnas as $col) {
@@ -1010,14 +1187,15 @@ class ReporteCarteraController extends BaseModuloController
                     $filas[] = $fila;
                 }
                 $seccion = [
-                    'titulo' => trim(($e['nombre'] ?? '') . ' - ' . ($e['identificacion'] ?? ''))
+                    'titulo' => ($filtros['todos'] ? $this->rotuloTodos($e, $filtros['tipo']) : trim(($e['nombre'] ?? '') . ' - ' . ($e['identificacion'] ?? '')))
                         . ' | Vencimiento según: ' . $modo
                         . ' | A tiempo: ' . self::numeroResumen($r['pct_a_tiempo'], '%')
                         . ' | Prom. días en pagar: ' . self::numeroResumen($r['prom_dias_pago'])
                         . ' | Prom. atraso: ' . self::numeroResumen($r['prom_atraso'])
                         . ' | Atraso máx.: ' . self::numeroResumen($r['max_atraso'] === null ? null : (float) $r['max_atraso'])
                         . (($tt = self::textoTramos($r, $filtros['tramos'])) !== '' ? ' | ' . ($filtros['tipo'] === 'PROVEEDOR' ? 'Pagado' : 'Cobrado') . ' acumulado: ' . $tt : '')
-                        . ($vendedor !== '' ? ' | Vendedor: ' . $vendedor : ''),
+                        . ($vendedor !== '' ? ' | Vendedor: ' . $vendedor : '')
+                        . (($filtros['orden'] ?? 'NOMBRE') !== 'NOMBRE' ? ' | Orden: ' . $this->textoOrden($filtros) : ''),
                     'filas'  => $filas,
                 ];
                 if ($conImportes) {
@@ -1052,7 +1230,7 @@ class ReporteCarteraController extends BaseModuloController
 
             $empresa  = (new Empresa())->getPorId($idEmpresa) ?? [];
             $cfg      = $this->columnasReporte($idEmpresa, self::VISTA_PUNTUALIDAD);
-            $columnas = $this->columnasPuntualidad($idEmpresa, $filtros['tipo'], 'pdf', $filtros['tramos']);
+            $columnas = $this->columnasPuntualidad($idEmpresa, $filtros['tipo'], 'pdf', $filtros['tramos'], $filtros['todos']);
             $vendedor = $this->nombreVendedor($idEmpresa, $filtros['id_vendedor'] ?? null);
             $horizontal = (bool) $cfg['horizontal'];
             $html2pdf = new \Spipu\Html2Pdf\Html2Pdf($horizontal ? 'L' : 'P', 'A4', 'es');
@@ -1075,8 +1253,9 @@ class ReporteCarteraController extends BaseModuloController
             foreach (array_values($bloques) as $i => $b) {
                 $e = $b['entidad'];
                 $r = $b['resumen'];
-                $datos = [
-                    'Identificación'    => (string) ($e['identificacion'] ?? ''),
+                $datos = ($filtros['todos']
+                    ? [($filtros['tipo'] === 'PROVEEDOR' ? 'Proveedores' : 'Clientes') => (string) (int) ($e['terceros'] ?? 0)]
+                    : ['Identificación' => (string) ($e['identificacion'] ?? '')]) + [
                     'Período'           => $this->formatearRango($filtros),
                     'Vencimiento según' => $modo,
                 ];
@@ -1086,10 +1265,13 @@ class ReporteCarteraController extends BaseModuloController
                 if ($vendedor !== '') {
                     $datos['Vendedor'] = $vendedor;
                 }
+                if (($filtros['orden'] ?? 'NOMBRE') !== 'NOMBRE') {
+                    $datos['Orden'] = ucfirst($this->textoOrden($filtros));
+                }
                 if (($tt = self::textoTramos($r, $filtros['tramos'])) !== '') {
                     $datos[($filtros['tipo'] === 'PROVEEDOR' ? 'Pagado' : 'Cobrado') . ' acumulado'] = $tt;
                 }
-                $cabecera = str_replace($marca, $h($e['nombre'] ?? ''), $encabezado)
+                $cabecera = str_replace($marca, $h($filtros['todos'] ? $this->rotuloTodos($e, $filtros['tipo']) : ($e['nombre'] ?? '')), $encabezado)
                     . \App\Helpers\ReportePdf::filtros($datos)
                     . \App\Helpers\ReportePdf::indicadores([
                         ['Documentos', (string) (int) $r['documentos']],
@@ -1113,7 +1295,7 @@ class ReporteCarteraController extends BaseModuloController
                     foreach ($columnas as $clave => $col) {
                         $valor = match (true) {
                             $col['suma'] !== null  => number_format((float) ($v[$clave] ?? 0), 2),
-                            $clave === 'documento' => $txt((string) $v[$clave], $clave),
+                            $clave === 'documento', $clave === 'tercero' => $txt((string) $v[$clave], $clave),
                             default                => $h($v[$clave]),
                         };
                         $color = ($clave === 'dias_atraso' && $d['dias_atraso'] !== null && $d['dias_atraso'] > 0) ? 'color:#b02a37;font-weight:bold;' : '';
@@ -1230,8 +1412,11 @@ class ReporteCarteraController extends BaseModuloController
         if (file_exists($autoload)) require_once $autoload;
 
         $cfg        = $this->columnasReporte($idEmpresa);
-        $columnas   = $cfg['pdf'];
+        $columnas   = $this->columnasEstado($idEmpresa, 'pdf', $filtros['tipo'], $filtros['todos']);
         $horizontal = (bool) $cfg['horizontal'];
+        if ($filtros['todos']) {
+            $ledgers = [$this->unirLedgers($ledgers)];
+        }
         $html2pdf   = new \Spipu\Html2Pdf\Html2Pdf($horizontal ? 'L' : 'P', 'A4', 'es');
 
         $etiqueta = $this->etiquetaEntidad($filtros['tipo']);
@@ -1274,14 +1459,20 @@ class ReporteCarteraController extends BaseModuloController
             $e      = $ledger['entidad'];
             $deudor = $ledger['saldo_final'] > 0.005;
 
-            $datos = ['Identificación' => (string) ($e['identificacion'] ?? ''), 'Período' => $rango];
+            $unido = !empty($e['unido']);
+            $datos = ($unido
+                ? [($filtros['tipo'] === 'PROVEEDOR' ? 'Proveedores' : 'Clientes') => (string) (int) $e['terceros']]
+                : ['Identificación' => (string) ($e['identificacion'] ?? '')]) + ['Período' => $rango];
             if (($filtros['documento'] ?? '') !== '') {
                 $datos['Documento'] = (string) $filtros['documento'];
             }
             if ($vendedor !== '') {
                 $datos['Vendedor'] = $vendedor;
             }
-            $cabecera = str_replace($marca, $h($e['nombre'] ?? ''), $encabezado)
+            if (($filtros['orden'] ?? 'NOMBRE') !== 'NOMBRE') {
+                $datos['Orden'] = ucfirst($this->textoOrden($filtros));
+            }
+            $cabecera = str_replace($marca, $h($unido ? $this->rotuloTodos($e, $filtros['tipo']) : ($e['nombre'] ?? '')), $encabezado)
                 . \App\Helpers\ReportePdf::filtros($datos)
                 . \App\Helpers\ReportePdf::indicadores([
                     ['Saldo Anterior', '$' . number_format($ledger['saldo_anterior'], 2)],
@@ -1296,7 +1487,7 @@ class ReporteCarteraController extends BaseModuloController
 
             // Saldo anterior: en la columna Saldo; si la empresa la ocultó, junto a su etiqueta.
             $saldoAnt = number_format($ledger['saldo_anterior'], 2);
-            $filas = [$conSaldo
+            $filas = $unido ? [] : [$conSaldo
                 ? "<tr class='saldo-row'><td class='text-end' style='width:" . round(100 - $w['saldo'], 2) . "%;'>Saldo Anterior</td>"
                     . "<td class='text-end' style='width:{$w['saldo']}%;'>{$saldoAnt}</td></tr>"
                 : "<tr class='saldo-row'><td class='text-end' style='width:100%;'>Saldo Anterior: {$saldoAnt}</td></tr>"];
@@ -1309,7 +1500,7 @@ class ReporteCarteraController extends BaseModuloController
                 foreach ($columnas as $clave => $col) {
                     if ($col['suma'] !== null) {
                         $valor = $v[$clave] !== null ? number_format($v[$clave], 2) : '';
-                    } elseif ($clave === 'documento' || $clave === 'detalle') {
+                    } elseif ($clave === 'documento' || $clave === 'detalle' || $clave === 'tercero') {
                         $valor = $txt((string) $v[$clave], $clave);
                     } else {
                         $valor = $h($v[$clave]);
@@ -1317,7 +1508,7 @@ class ReporteCarteraController extends BaseModuloController
                     $cls  = \App\Helpers\ColumnasReporte::claseAlinear($col['alinear']);
                     $tds .= '<td' . ($cls !== '' ? " class='{$cls}'" : '') . " style='width:{$w[$clave]}%;{$zebra}'>{$valor}</td>";
                 }
-                $filas[] = "<tr>{$tds}</tr>";
+                $filas[] = !empty($m['es_saldo_anterior']) ? "<tr class='saldo-row'>{$tds}</tr>" : "<tr>{$tds}</tr>";
             }
 
             // Totales en tabla aparte, al final; sin importes visibles no hay fila de totales.
@@ -1343,10 +1534,13 @@ class ReporteCarteraController extends BaseModuloController
      *
      * @return array{0: array, 1: array} [headers, secciones] para ReportService::exportToExcelSeccionado()
      */
-    private function datosExportExcel(int $idEmpresa, array $ledgers, ?int $idVendedor = null): array
+    private function datosExportExcel(int $idEmpresa, array $ledgers, ?int $idVendedor = null, bool $todos = false, string $tipo = 'CLIENTE', string $orden = 'NOMBRE'): array
     {
         $vendedor = $this->nombreVendedor($idEmpresa, $idVendedor);
-        $columnas = $this->columnasReporte($idEmpresa)['excel'];
+        $columnas = $this->columnasEstado($idEmpresa, 'excel', $tipo, $todos);
+        if ($todos) {
+            $ledgers = [$this->unirLedgers($ledgers)];
+        }
         $headers  = [];
         foreach ($columnas as $col) {
             foreach ($col['excel'] as $rotulo) {
@@ -1375,7 +1569,8 @@ class ReporteCarteraController extends BaseModuloController
                     default                 => '',
                 };
             }
-            $filas = [$fila];
+            $unido = !empty($e['unido']);
+            $filas = $unido ? [] : [$fila];
 
             foreach ($ledger['movimientos'] as $m) {
                 $v    = $this->valoresMovimiento($m);
@@ -1389,8 +1584,9 @@ class ReporteCarteraController extends BaseModuloController
             }
 
             $seccion = [
-                'titulo' => trim(($e['nombre'] ?? '') . ' - ' . ($e['identificacion'] ?? ''))
-                    . ($vendedor !== '' ? ' | Vendedor: ' . $vendedor : ''),
+                'titulo' => ($unido ? $this->rotuloTodos($e, $tipo) : trim(($e['nombre'] ?? '') . ' - ' . ($e['identificacion'] ?? '')))
+                    . ($vendedor !== '' ? ' | Vendedor: ' . $vendedor : '')
+                    . ($orden !== 'NOMBRE' ? ' | Orden: ' . $this->textoOrden(['orden' => $orden, 'tipo' => $tipo]) : ''),
                 'filas'  => $filas,
             ];
             if ($conImportes) {
@@ -1441,7 +1637,7 @@ class ReporteCarteraController extends BaseModuloController
             $empresa = (new Empresa())->getPorId($idEmpresa);
             $nombreEmpresa = $empresa['nombre'] ?? '';
 
-            [$headers, $secciones] = $this->datosExportExcel($idEmpresa, $ledgers, $filtros['id_vendedor'] ?? null);
+            [$headers, $secciones] = $this->datosExportExcel($idEmpresa, $ledgers, $filtros['id_vendedor'] ?? null, $filtros['todos'], $filtros['tipo'], $filtros['orden']);
 
             $reportService = new \App\Services\ReportService();
             $reportService->exportToExcelSeccionado('Cartera', $headers, $secciones, 'Reporte de Cartera', $nombreEmpresa);
@@ -1569,7 +1765,7 @@ class ReporteCarteraController extends BaseModuloController
             }
 
             if ($adjuntar === 'excel' || $adjuntar === 'ambos') {
-                [$headers, $secciones] = $this->datosExportExcel($idEmpresa, $ledgers, $filtros['id_vendedor'] ?? null);
+                [$headers, $secciones] = $this->datosExportExcel($idEmpresa, $ledgers, $filtros['id_vendedor'] ?? null, $filtros['todos'], $filtros['tipo'], $filtros['orden']);
                 $excelPath = $tmpBase . '.xlsx';
                 (new \App\Services\ReportService())->guardarExcelSeccionadoEnArchivo($headers, $secciones, 'Reporte de Cartera', $nombreEmpresa, $excelPath);
                 $adjuntosPaths[$excelPath] = 'ReporteCartera_' . date('Ymd') . '.xlsx';

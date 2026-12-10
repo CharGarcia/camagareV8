@@ -400,6 +400,42 @@ $base = BASE_URL;
             </div>
         </div>
 
+        <!-- POR PALABRA CLAVE (solo compras): descripción de la línea con ciertas palabras → cuentas de la regla.
+             Diseño: docs/diseno/reglas-palabra-clave.md · JS: configuracion_contable_palabra_clave.js -->
+        <div class="accordion-item border-0 border-top dim-accordion-fase-a" id="accItemPalabraClave" style="display:none;">
+            <h2 class="accordion-header" id="headingPalabraClave">
+                <button class="accordion-button collapsed fw-bold py-3 px-4 text-dark bg-light" type="button" data-bs-toggle="collapse" data-bs-target="#collapsePalabraClave" aria-expanded="false" aria-controls="collapsePalabraClave" onclick="ASIENTOPROG_cargarDim('palabra_clave')">
+                    <i class="bi bi-fonts me-2 text-primary"></i> Reglas por Palabra Clave
+                </button>
+            </h2>
+            <div id="collapsePalabraClave" class="accordion-collapse collapse" aria-labelledby="headingPalabraClave" data-bs-parent="#acordeonConfiguracion">
+                <div class="accordion-body bg-white p-3">
+                    <div class="small text-muted mb-2">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Si la descripci&oacute;n de una l&iacute;nea de compra contiene <b>alguna</b> de las palabras de una regla
+                        (palabra completa, sin importar may&uacute;sculas ni tildes), esa l&iacute;nea usa las cuentas de la regla.
+                        Orden: &iacute;tem exacto &rarr; palabra clave &rarr; categor&iacute;a &rarr; marca &rarr; General.
+                        Una regla <b>con proveedor</b> se aplica aunque ese proveedor tenga cuentas propias.
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <div class="input-group input-group-sm" style="max-width:420px;">
+                            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                            <input type="search" class="form-control" id="dimTablaBuscar_palabra_clave" autocomplete="off" placeholder="Buscar regla o palabra...">
+                        </div>
+                        <select id="dim_anio_palabra_clave" class="form-select form-select-sm" style="width:auto;" title="A&ntilde;o de las compras con que se cuenta la cobertura">
+                            <option value="">Todos los a&ntilde;os</option>
+                        </select>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="PCLAVE_abrir(0)"><i class="bi bi-plus-lg me-1"></i>Nueva regla</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="PCLAVE_abrirSugerencias()" title="Palabras que se repiten en sus compras y, si las hay, la cuenta a la que ya van"><i class="bi bi-lightbulb me-1"></i>Sugerencias</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="PCLAVE_abrirProbar()"><i class="bi bi-chat-square-text me-1"></i>Probar texto</button>
+                        <span class="small text-muted ms-auto" id="dimTablaContador_palabra_clave"></span>
+                    </div>
+                    <div id="dimCards_palabra_clave"></div>
+                    <div id="dimTablaPag_palabra_clave" class="d-flex justify-content-center align-items-center gap-2 mt-2"></div>
+                </div>
+            </div>
+        </div>
+
         <!-- POR CATEGORÍA (ventas y compras) -->
         <div class="accordion-item border-0 border-top dim-accordion-fase-a" id="accItemCategoria" style="display:none;">
             <h2 class="accordion-header" id="headingCategorias">
@@ -976,10 +1012,135 @@ $base = BASE_URL;
     </div>
 </div>
 
+<!-- Modal: Regla por palabra clave (PCLAVE_abrir, configuracion_contable_palabra_clave.js) -->
+<div class="modal fade" id="modalPalabraClave" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:900px;">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title mb-0"><i class="bi bi-fonts me-1 text-primary"></i> <span id="pclaveTitulo">Nueva regla por palabra clave</span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="pclaveId" value="0">
+                <div class="row g-2">
+                    <div class="col-md-6">
+                        <label for="pclaveNombre" class="form-label small mb-1 d-block">Nombre <span class="text-danger">*</span></label>
+                        <input type="text" id="pclaveNombre" class="form-control form-control-sm" maxlength="120" placeholder="Ej.: Combustibles" autocomplete="off">
+                    </div>
+                    <div class="col-md-4 position-relative">
+                        <label for="pclaveProveedor" class="form-label small mb-1 d-block">Solo para el proveedor (opcional)</label>
+                        <input type="text" id="pclaveProveedor" class="form-control form-control-sm" placeholder="Todos los proveedores" autocomplete="off">
+                        <input type="hidden" id="pclaveIdProveedor" value="">
+                        <div class="list-group sugerencias-flotantes" id="pclaveProveedor_sug" style="display:none;"></div>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="pclavePrioridad" class="form-label small mb-1 d-block" title="Si dos reglas coinciden con la misma línea, gana el número menor">Prioridad</label>
+                        <input type="number" id="pclavePrioridad" class="form-control form-control-sm" min="1" max="999" value="100">
+                    </div>
+                    <div class="col-12">
+                        <label for="pclavePalabrasInput" class="form-label small mb-1 d-block">Palabras (coincide si aparece <b>alguna</b>) <span class="text-danger">*</span></label>
+                        <div class="form-control form-control-sm d-flex flex-wrap gap-1 align-items-center" id="pclavePalabras" style="min-height:31px;">
+                            <input type="text" id="pclavePalabrasInput" class="border-0 flex-grow-1" style="outline:none; min-width:160px; font-size:.8rem;" placeholder="Escriba una palabra o frase y presione Enter o coma" autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label for="pclaveExcluirInput" class="form-label small mb-1 d-block">Excluir (no aplica si aparece alguna)</label>
+                        <div class="form-control form-control-sm d-flex flex-wrap gap-1 align-items-center" id="pclaveExcluir" style="min-height:31px;">
+                            <input type="text" id="pclaveExcluirInput" class="border-0 flex-grow-1" style="outline:none; min-width:160px; font-size:.8rem;" placeholder="Ej.: aceite" autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="col-md-6 position-relative" id="pclaveCuentaCol">
+                        <label for="pclaveCuenta" class="form-label small mb-1 d-block">Cuenta de Subtotal / Gasto (opcional)</label>
+                        <input type="text" id="pclaveCuenta" class="form-control form-control-sm" placeholder="Las demás cuentas se ponen en la tabla" autocomplete="off">
+                        <input type="hidden" id="pclaveIdCuenta" value="">
+                        <div class="list-group sugerencias-flotantes" id="pclaveCuenta_sug" style="display:none;"></div>
+                    </div>
+                </div>
+                <hr class="my-2">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="fw-bold small"><i class="bi bi-eye me-1"></i>Vista previa</span>
+                    <span class="small text-muted" id="pclavePreviaResumen"></span>
+                </div>
+                <div id="pclavePrevia" class="small"></div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-outline-danger btn-sm me-auto d-none" id="pclaveEliminar"><i class="bi bi-trash me-1"></i>Eliminar</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary btn-sm" id="pclaveGuardar"><i class="bi bi-check2 me-1"></i>Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Sugerencias de reglas por palabra clave (PCLAVE_abrirSugerencias). Solo datos de la empresa actual. -->
+<div class="modal fade" id="modalPalabraClaveSugerencias" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:860px;">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title mb-0"><i class="bi bi-lightbulb me-1 text-primary"></i> Sugerencias de reglas por palabra clave</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="small text-muted mb-2">
+                    Palabras que se repiten en sus compras cuyas l&iacute;neas hoy van a la cuenta General.
+                    La cuenta probable sale solo de lo que esta empresa ya configur&oacute; o contabiliz&oacute;.
+                    <b>Crear regla</b> abre la ventana de la regla ya llena: revise la vista previa antes de guardar.
+                </div>
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <div class="input-group input-group-sm" style="max-width:280px;">
+                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                        <input type="search" class="form-control" id="pclaveSugBuscar" autocomplete="off" placeholder="Filtrar palabra...">
+                    </div>
+                    <span class="small text-muted" id="pclaveSugAnio"></span>
+                    <button type="button" class="btn btn-link btn-sm ms-auto d-none" id="pclaveSugMostrarOcultas"></button>
+                </div>
+                <div id="pclaveSugRes" class="small"></div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Probar texto contra las reglas (PCLAVE_abrirProbar) -->
+<div class="modal fade" id="modalPalabraClaveProbar" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:640px;">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title mb-0"><i class="bi bi-chat-square-text me-1 text-primary"></i> Probar texto</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="small text-muted mb-2">Escriba la descripci&oacute;n de una l&iacute;nea de compra (y, si quiere, el proveedor) para ver qu&eacute; cuenta usar&iacute;a cada concepto y por qu&eacute;.</div>
+                <div class="row g-2 mb-2">
+                    <div class="col-md-7">
+                        <label for="pclaveProbarTexto" class="form-label small mb-1 d-block">Descripci&oacute;n</label>
+                        <input type="text" id="pclaveProbarTexto" class="form-control form-control-sm" placeholder="Ej.: GASOLINA EXTRA" autocomplete="off">
+                    </div>
+                    <div class="col-md-5 position-relative">
+                        <label for="pclaveProbarProv" class="form-label small mb-1 d-block">Proveedor (opcional)</label>
+                        <input type="text" id="pclaveProbarProv" class="form-control form-control-sm" placeholder="Cualquiera" autocomplete="off">
+                        <input type="hidden" id="pclaveProbarIdProv" value="">
+                        <div class="list-group sugerencias-flotantes" id="pclaveProbarProv_sug" style="display:none;"></div>
+                    </div>
+                </div>
+                <div id="pclaveProbarRes" class="small"></div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-primary btn-sm" id="pclaveProbarBtn"><i class="bi bi-search me-1"></i>Probar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
     window.BASE_URL = '<?= $base ?>';
     // Permiso de actualizar en Productos: habilita «Asignar» en el aviso de productos sin categoría/marca.
     window.ASIENTOPROG_PUEDE_CLASIFICAR = <?= !empty($puedeClasificarProductos) ? 'true' : 'false' ?>;
+    // Reglas por palabra clave: solo con el SQL database/2026-12-10_reglas_palabra_clave.sql aplicado.
+    window.ASIENTOPROG_PALABRA_CLAVE = <?= !empty($palabraClaveDisponible) ? 'true' : 'false' ?>;
     // Sección a abrir al llegar desde el aviso de asientos pendientes (viaja en sesión, no en la URL).
     window.ASIENTOPROG_ABRIR = <?= json_encode($abrirSeccion ?? null, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     // Catálogo completo del selector de tipo de asiento, para reconstruirlo al encender/apagar módulos.
@@ -988,3 +1149,4 @@ $base = BASE_URL;
 
 <script src="<?= $base ?>/js/modulos/configuracion_contable_modal.js?v=<?= asset_ver('/js/modulos/configuracion_contable_modal.js') ?>"></script>
 <script src="<?= $base ?>/js/modulos/configuracion_contable_interruptores.js?v=<?= asset_ver('/js/modulos/configuracion_contable_interruptores.js') ?>"></script>
+<script src="<?= $base ?>/js/modulos/configuracion_contable_palabra_clave.js?v=<?= asset_ver('/js/modulos/configuracion_contable_palabra_clave.js') ?>"></script>

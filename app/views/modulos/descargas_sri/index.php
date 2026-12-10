@@ -72,16 +72,16 @@ $rucEmpresa = htmlspecialchars($rucEmpresa ?? '');
                             <label class="form-label fw-bold small text-muted">Clave de Acceso</label>
                             <input type="text" id="clave_acceso_input" class="form-control form-control-sm shadow-none" maxlength="49" placeholder="Ingrese la clave de acceso de 49 dígitos..." inputmode="numeric">
                             <div class="form-text">Ejemplo: 0101202401179000000000120010000000000001234567812</div>
-                            <button type="button" class="btn btn-primary btn-sm mt-3 shadow-sm px-4" id="btnProcesarClaves" onclick="procesarClaveAcceso()">
-                                <i class="bi bi-cloud-download me-1"></i> Procesar Clave
+                            <button type="button" class="btn btn-primary btn-sm mt-3 shadow-sm px-4" id="btnProcesarClaves" onclick="consultarClaveAcceso()">
+                                <i class="bi bi-search me-1"></i> Consultar
                             </button>
                         </div>
                         <div class="col-md-6 border-start">
                             <div class="p-3 bg-light rounded text-muted small">
                                 <h6 class="fw-bold"><i class="bi bi-info-circle me-1"></i>Instrucciones</h6>
                                 <p class="mb-1">1. Ingrese una clave de acceso de comprobantes electrónicos (49 dígitos).</p>
-                                <p class="mb-1">2. El sistema se conectará directamente a los servidores del SRI para recuperar el documento autorizado.</p>
-                                <p class="mb-0">3. Podrá visualizar el resultado de cada solicitud en la tabla inferior.</p>
+                                <p class="mb-1">2. El sistema consulta el documento autorizado en el SRI y lo muestra en una ventana con todo su detalle, <strong>sin registrarlo todavía</strong>.</p>
+                                <p class="mb-0">3. Revise la información y pulse <strong>Registrar</strong> para cargarlo al sistema o <strong>Cancelar</strong> para descartarlo. El resultado queda en la tabla inferior.</p>
                             </div>
                         </div>
                     </div>
@@ -653,6 +653,37 @@ $rucEmpresa = htmlspecialchars($rucEmpresa ?? '');
     }
 })();
 </script>
+
+<!-- Modal: vista previa del comprobante consultado por clave de acceso (no registra nada hasta «Registrar») -->
+<div class="modal fade" id="modalVistaClave" tabindex="-1" aria-labelledby="modalVistaClaveTitulo" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header py-2 bg-light">
+                <h6 class="modal-title fw-bold" id="modalVistaClaveTitulo">
+                    <i class="bi bi-file-earmark-text me-2 text-primary"></i><span id="vc_titulo">Comprobante</span>
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-0">
+                <!-- Barra de acciones superior -->
+                <div class="d-flex gap-1 align-items-center flex-wrap px-3 py-2 border-bottom">
+                    <a id="vc_btn_xml" href="#" class="btn btn-sm btn-outline-success" title="Descargar XML" download><i class="bi bi-filetype-xml"></i></a>
+                    <div class="vr mx-1"></div>
+                    <span id="vc_relacion" class="small"></span>
+                </div>
+                <div id="vc_contenido" class="p-3"></div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-lg me-1"></i> Cancelar
+                </button>
+                <button type="button" class="btn btn-sm btn-success" id="vc_btn_registrar" onclick="registrarDesdeVistaClave()">
+                    <i class="bi bi-check2-circle me-1"></i> Registrar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <?php // El formulario de revisión lo usan «Desde PDF» (con IA) e «Ingreso manual» (sin IA).
 include __DIR__ . '/modal_pdf.php'; ?>

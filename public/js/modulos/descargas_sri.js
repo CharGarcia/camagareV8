@@ -47,44 +47,249 @@ document.getElementById('archivo_txt_input').addEventListener('change', function
     });
 });
 
-function procesarClaveAcceso() {
+// ─── Pestaña «Por Clave de Acceso»: vista previa en modal + Registrar / Cancelar ───
+// Consultar NO registra: muestra el comprobante del SRI y el usuario decide.
+let vistaClaveActual = null;   // { clave, vista, xml_base64 }
+let vcRegistrando = false;
+
+document.getElementById('clave_acceso_input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); consultarClaveAcceso(); }
+});
+
+function consultarClaveAcceso() {
     const input = document.getElementById('clave_acceso_input');
-    const claveStr = input.value.trim();
-    
-    if (claveStr === '' || claveStr.length !== 49) {
+    const claveStr = input.value.replace(/\D/g, '');
+
+    if (claveStr.length !== 49) {
         Swal.fire('Atención', 'Ingrese una clave de acceso válida de 49 dígitos.', 'warning');
         return;
     }
 
     const btn = document.getElementById('btnProcesarClaves');
+    if (btn.disabled) return;
     btn.disabled = true;
-    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Procesando...`;
+    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Consultando...`;
+    const restaurar = () => {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="bi bi-search me-1"></i> Consultar`;
+    };
 
     const formData = new FormData();
-    formData.append('claves', claveStr);
+    formData.append('clave', claveStr);
 
-    fetch(`${BASE_URL}/modulos/descargas_sri/procesarClavesAccesoAjax`, {
-        method: 'POST',
-        body: formData
-    })
-    .then(res => res.json())
-    .then(data => {
-        btn.disabled = false;
-        btn.innerHTML = `<i class="bi bi-cloud-download me-1"></i> Procesar Clave`;
-        
-        if (data.ok) {
-            renderResultados(data.resultados);
-            input.value = '';
-        } else {
-            Swal.fire('Error', data.error, 'error');
-        }
-    })
-    .catch(err => {
-        console.error(err);
-        btn.disabled = false;
-        btn.innerHTML = `<i class="bi bi-cloud-download me-1"></i> Procesar Clave`;
-        Swal.fire('Error', 'Problema de conexión con el servidor.', 'error');
-    });
+    fetch(`${BASE_URL}/modulos/descargas_sri/consultarClaveAccesoAjax`, { method: 'POST', body: formData })
+        .then(res => res.json())
+        .then(data => {
+            restaurar();
+            if (!data.ok) {
+                Swal.fire('No se pudo consultar', data.error || 'El SRI no devolvió el comprobante.', 'error');
+                return;
+            }
+            vistaClaveActual = data;
+            mostrarVistaClave(data);
+        })
+        .catch(err => {
+            console.error(err);
+            restaurar();
+            Swal.fire('Error', 'Problema de conexión con el servidor.', 'error');
+        });
+}
+
+function vcMoneda(v) {
+    if (v === null || v === undefined || v === '') return '';
+    return Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function vcFila(etiqueta, valor) {
+    if (valor === null || valor === undefined || String(valor).trim() === '') return '';
+    return `<tr><th class="text-muted fw-normal small py-1 pe-2" style="width:40%;">${escHtml(etiqueta)}</th><td class="small py-1">${escHtml(valor)}</td></tr>`;
+}
+
+function vcTarjeta(titulo, icono, cuerpo) {
+    return `<div class="border rounded-3 h-100">
+        <div class="px-3 py-2 border-bottom bg-light small fw-bold"><i class="bi ${icono} me-1 text-primary"></i>${titulo}</div>
+        <div class="px-3 py-1"><table class="table table-sm table-borderless mb-0">${cuerpo}</table></div>
+    </div>`;
+}
+
+function mostrarVistaClave(data) {
+    const v = data.vista;
+    const c = v.cabecera, e = v.emisor, r = v.receptor, t = v.totales;
+
+    document.getElementById('vc_titulo').textContent = `${c.tipo_nombre} ${c.numero}`;
+
+    const btnXml = document.getElementById('vc_btn_xml');
+    btnXml.href = `data:application/xml;base64,${data.xml_base64}`;
+    btnXml.setAttribute('download', `${data.clave}.xml`);
+
+    // Qué pasará al registrar
+    const rel = v.relacion || {};
+    const colorRel = rel.puede_registrar ? 'success' : (rel.tipo === 'ignorado' ? 'secondary' : 'warning');
+    document.getElementById('vc_relacion').innerHTML =
+        `<span class="badge bg-${colorRel} bg-opacity-10 text-${colorRel === 'warning' ? 'dark' : colorRel} border border-${colorRel} border-opacity-25 fw-normal py-1 px-2">
+            <i class="bi ${rel.puede_registrar ? 'bi-check-circle' : 'bi-exclamation-triangle'} me-1"></i>${escHtml(rel.mensaje || '')}
+        </span>`;
+
+    const btnReg = document.getElementById('vc_btn_registrar');
+    btnReg.disabled = !rel.puede_registrar;
+    btnReg.classList.toggle('d-none', !rel.puede_registrar);
+
+    let html = '';
+
+    // Cabecera: documento / emisor / receptor
+    html += `<div class="row g-3 mb-3">
+        <div class="col-lg-4">${vcTarjeta('Documento', 'bi-file-earmark-text',
+            vcFila('Tipo', c.tipo_nombre) + vcFila('Número', c.numero) + vcFila('Fecha de emisión', c.fecha_emision)
+            + vcFila('Fecha de autorización', c.fecha_autorizacion) + vcFila('Ambiente', c.ambiente)
+            + vcFila('Período fiscal', c.periodo_fiscal))}</div>
+        <div class="col-lg-4">${vcTarjeta('Emisor', 'bi-building',
+            vcFila('Razón social', e.razon_social) + vcFila('Nombre comercial', e.nombre_comercial) + vcFila('RUC', e.ruc)
+            + vcFila('Dirección matriz', e.dir_matriz) + vcFila('Dir. establecimiento', e.dir_establecimiento)
+            + vcFila('Obligado a llevar contabilidad', e.obligado_contabilidad)
+            + vcFila('Contribuyente especial', e.contribuyente_especial) + vcFila('Agente de retención', e.agente_retencion)
+            + vcFila('Régimen', e.regimen))}</div>
+        <div class="col-lg-4">${vcTarjeta(escHtml(r.etiqueta || 'Receptor'), 'bi-person',
+            vcFila('Razón social', r.razon_social) + vcFila('Identificación', r.identificacion) + vcFila('Dirección', r.direccion))}</div>
+    </div>`;
+
+    html += `<div class="small text-muted mb-3"><i class="bi bi-key me-1"></i>Clave de acceso: <span style="font-family:monospace;">${escHtml(c.clave_acceso)}</span></div>`;
+
+    if (v.doc_modificado) {
+        const d = v.doc_modificado;
+        html += `<div class="alert alert-light border small py-2 mb-3">
+            <i class="bi bi-arrow-return-left me-1"></i><strong>Documento modificado:</strong>
+            ${escHtml(d.tipo)} ${escHtml(d.numero)}${d.fecha ? ' del ' + escHtml(d.fecha) : ''}${d.motivo ? ' — Motivo: ' + escHtml(d.motivo) : ''}
+        </div>`;
+    }
+
+    // Detalle de ítems
+    if (v.detalles && v.detalles.length) {
+        const conValores = v.detalles.some(d => d.subtotal !== null);
+        html += `<h6 class="fw-bold small text-muted mb-2"><i class="bi bi-list-ul me-1"></i>Detalle (${v.detalles.length})</h6>
+        <div class="table-responsive mb-3"><table class="table table-sm table-bordered table-hover align-middle mb-0" style="font-size:.78rem;">
+            <thead class="table-light"><tr>
+                <th>Código</th><th>Descripción</th><th class="text-end">Cantidad</th>
+                ${conValores ? '<th class="text-end">P. unitario</th><th class="text-end">Descuento</th><th class="text-end">Subtotal</th><th>Impuesto</th>' : ''}
+            </tr></thead><tbody>`;
+        v.detalles.forEach(d => {
+            html += `<tr>
+                <td class="text-nowrap">${escHtml(d.codigo || '')}</td>
+                <td>${escHtml(d.descripcion || '')}${d.adicional ? `<div class="text-muted" style="font-size:.7rem;">${escHtml(d.adicional)}</div>` : ''}</td>
+                <td class="text-end">${escHtml(d.cantidad || '')}</td>
+                ${conValores ? `<td class="text-end">${vcMoneda(d.precio_unitario)}</td><td class="text-end">${vcMoneda(d.descuento)}</td>
+                <td class="text-end fw-semibold">${vcMoneda(d.subtotal)}</td><td class="text-nowrap">${escHtml(d.iva || '')}</td>` : ''}
+            </tr>`;
+        });
+        html += `</tbody></table></div>`;
+    }
+
+    // Retenciones (comprobante de retención)
+    if (v.retenciones && v.retenciones.length) {
+        html += `<h6 class="fw-bold small text-muted mb-2"><i class="bi bi-percent me-1"></i>Retenciones</h6>
+        <div class="table-responsive mb-3"><table class="table table-sm table-bordered align-middle mb-0" style="font-size:.78rem;">
+            <thead class="table-light"><tr><th>Doc. sustento</th><th>Fecha</th><th>Impuesto</th><th>Código</th>
+                <th class="text-end">Base imponible</th><th class="text-end">%</th><th class="text-end">Valor retenido</th></tr></thead><tbody>`;
+        v.retenciones.forEach(x => {
+            html += `<tr><td>${escHtml(x.doc_sustento)}</td><td>${escHtml(x.fecha_sustento)}</td><td>${escHtml(x.impuesto)}</td>
+                <td>${escHtml(x.codigo)}</td><td class="text-end">${vcMoneda(x.base_imponible)}</td>
+                <td class="text-end">${escHtml(x.porcentaje)}</td><td class="text-end fw-semibold">${vcMoneda(x.valor)}</td></tr>`;
+        });
+        html += `</tbody></table></div>`;
+    }
+
+    // Pie: info adicional + pagos | totales
+    let izq = '';
+    if (v.pagos && v.pagos.length) {
+        izq += `<h6 class="fw-bold small text-muted mb-2"><i class="bi bi-credit-card me-1"></i>Formas de pago</h6>
+        <table class="table table-sm table-bordered mb-3" style="font-size:.78rem;"><thead class="table-light"><tr><th>Forma de pago</th><th class="text-end">Valor</th><th>Plazo</th></tr></thead><tbody>`
+            + v.pagos.map(p => `<tr><td>${escHtml(p.forma_pago)}</td><td class="text-end">${vcMoneda(p.total)}</td><td>${escHtml(p.plazo)}</td></tr>`).join('')
+            + `</tbody></table>`;
+    }
+    if (v.info_adicional && v.info_adicional.length) {
+        izq += `<h6 class="fw-bold small text-muted mb-2"><i class="bi bi-info-circle me-1"></i>Información adicional</h6>
+        <table class="table table-sm table-bordered mb-0" style="font-size:.78rem;"><tbody>`
+            + v.info_adicional.map(a => `<tr><th class="fw-normal text-muted" style="width:35%;">${escHtml(a.nombre)}</th><td>${escHtml(a.valor)}</td></tr>`).join('')
+            + `</tbody></table>`;
+    }
+
+    let tot = '';
+    if (c.cod_doc !== '07' && c.cod_doc !== '06') {
+        tot += `<tr><td>Subtotal sin impuestos</td><td class="text-end">${vcMoneda(t.subtotal)}</td></tr>`;
+        if (t.descuento) tot += `<tr><td>Descuento</td><td class="text-end">${vcMoneda(t.descuento)}</td></tr>`;
+        (v.impuestos || []).forEach(i => {
+            tot += `<tr><td>Base ${escHtml(i.nombre)}</td><td class="text-end">${vcMoneda(i.base)}</td></tr>`;
+            if (Number(i.valor) !== 0) tot += `<tr><td>${escHtml(i.nombre)}</td><td class="text-end">${vcMoneda(i.valor)}</td></tr>`;
+        });
+        if (t.propina) tot += `<tr><td>Propina</td><td class="text-end">${vcMoneda(t.propina)}</td></tr>`;
+    }
+    if (c.cod_doc !== '06') {
+        tot += `<tr class="table-light fw-bold"><td>${c.cod_doc === '07' ? 'Total retenido' : 'Total'}</td><td class="text-end">${vcMoneda(t.total)}</td></tr>`;
+    }
+
+    html += `<div class="row g-3">
+        <div class="col-lg-7">${izq}</div>
+        <div class="col-lg-5">${tot ? `<table class="table table-sm table-bordered mb-0" style="font-size:.8rem;"><tbody>${tot}</tbody></table>` : ''}</div>
+    </div>`;
+
+    document.getElementById('vc_contenido').innerHTML = html;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalVistaClave')).show();
+}
+
+function registrarDesdeVistaClave() {
+    if (vcRegistrando || !vistaClaveActual) return;
+    vcRegistrando = true;
+
+    const btn = document.getElementById('vc_btn_registrar');
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Registrando...`;
+
+    const actual = vistaClaveActual;
+    const formData = new FormData();
+    formData.append('clave', actual.clave);
+    formData.append('desde_vista_previa', '1');
+
+    const terminar = () => {
+        vcRegistrando = false;
+        btn.innerHTML = `<i class="bi bi-check2-circle me-1"></i> Registrar`;
+    };
+
+    fetch(`${BASE_URL}/modulos/descargas_sri/registrarComprobanteAjax`, { method: 'POST', body: formData })
+        .then(res => res.json())
+        .then(data => {
+            const c = actual.vista.cabecera;
+            const fila = {
+                clave: actual.clave,
+                xml_base64: actual.xml_base64,
+                mensaje: data.mensaje || data.error || '',
+                info: Object.assign({
+                    numero_documento: c.numero,
+                    tipo_nombre: c.tipo_nombre,
+                    emisor: actual.vista.emisor.razon_social,
+                    total: actual.vista.totales.total,
+                }, data, { estado_registro: data.estado_registro || (data.ok ? 'REGISTRADO' : 'ERROR') }),
+            };
+            renderResultados([fila]);
+
+            if (data.ok) {
+                // Ya registrado: no se vuelve a habilitar Registrar para este documento.
+                vistaClaveActual = null;
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modalVistaClave')).hide();
+                document.getElementById('clave_acceso_input').value = '';
+                terminar();
+                Swal.fire({ icon: 'success', title: data.estado_registro === 'YA ESTABA REGISTRADO' ? 'Ya estaba registrado' : 'Registrado',
+                    text: data.mensaje || 'Documento registrado correctamente.', timer: 3000 });
+            } else {
+                terminar();
+                btn.disabled = false;
+                Swal.fire('No se registró', data.error || data.mensaje || 'Error desconocido.', 'error');
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            terminar();
+            btn.disabled = false;
+            Swal.fire('Error', 'Problema de conexión con el servidor. Revise la tabla de resultados antes de reintentar.', 'error');
+        });
 }
 
 async function iniciarDescargaClavesTxt() {

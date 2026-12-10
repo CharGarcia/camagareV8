@@ -470,6 +470,12 @@ window.RC_cambiarVista = function (vista) {
     const punt = vista === 'PUNTUALIDAD';
     document.getElementById('rc-campo-vencimiento').classList.toggle('d-none', !punt);
     document.getElementById('rc-campo-tramos').classList.toggle('d-none', !punt);
+    // Ordenar por días de atraso solo existe en Comportamiento de pago.
+    const orden = document.getElementById('rc-orden');
+    if (orden) {
+        orden.querySelectorAll('option[data-solo-puntualidad]').forEach(o => { o.hidden = !punt; });
+        if (!punt && orden.value.startsWith('ATRASO')) orden.value = 'NOMBRE';
+    }
     document.getElementById('rc-stats-estado').classList.toggle('d-none', punt);
     document.getElementById('rc-stats-puntualidad').classList.toggle('d-none', !punt);
 
@@ -506,6 +512,8 @@ window.RC_limpiarFiltros = function () {
     if (vend) vend.value = '';
     const tramos = document.getElementById('rc-tramos');
     if (tramos) tramos.value = '30,60,90';
+    const orden = document.getElementById('rc-orden');
+    if (orden) orden.value = 'NOMBRE';
 
     const hoy = new Date();
     document.getElementById('rc-anio').value = String(hoy.getFullYear());

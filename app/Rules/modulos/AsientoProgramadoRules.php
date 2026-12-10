@@ -44,7 +44,7 @@ class AsientoProgramadoRules
         // Override de cuenta de IVA por dimensión (cliente/proveedor/producto/categoria/marca, o
         // 'item_compra' cuando la dimensión Producto de Compras usa clave de texto): tampoco depende
         // de un concepto de asientos_tipo, se identifica por codigo_tarifa_iva en su lugar.
-        $esOverrideIvaDimension = !empty($data['codigo_tarifa_iva']) && in_array($tipoRef, ['cliente', 'proveedor', 'producto', 'categoria', 'marca', 'item_compra'], true);
+        $esOverrideIvaDimension = !empty($data['codigo_tarifa_iva']) && in_array($tipoRef, ['cliente', 'proveedor', 'producto', 'categoria', 'marca', 'item_compra', 'palabra_clave'], true);
         if ($idAsientoTipo <= 0 && !in_array($tipoRef, $tiposSinAsientoBase, true) && !$esOverrideIvaDimension) {
             $errores[] = 'El tipo de asiento base es obligatorio.';
         }
@@ -60,7 +60,7 @@ class AsientoProgramadoRules
         if ($tipoRef !== '') {
             $allowedTypes = [
                 'cliente', 'proveedor', 'empleado', 'asientos tipo', 'producto', 'categoria', 'marca', 'tipo_produccion', 'iva', 'iva_ventas_factura', 'iva_compras_factura', 'iva_recibos_venta',
-                'item_compra',
+                'item_compra', 'palabra_clave',
                 'ventas_factura', 'ventas_recibo', 'recibos_venta', 'adquisiciones_compras', 'retenciones_venta', 'retenciones_compra',
                 'ingresos_egresos', 'cobros_pagos', 'nomina', 'retenciones_venta_debe', 'retenciones_venta_haber',
                 'retenciones_compra_debe', 'retenciones_compra_haber',

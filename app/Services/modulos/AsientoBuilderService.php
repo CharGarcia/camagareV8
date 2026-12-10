@@ -1925,7 +1925,7 @@ class AsientoBuilderService
      *
      * @return array{partes: array<int,array{id_cuenta:int,cuenta_codigo:string,cuenta_nombre:string,monto:float}>, sin_cuenta: float}
      */
-    private function repartirComprasPorItem(\PDO $db, int $idEmpresa, int $idCompra, int $idAsientoTipo, array $cuentaBase, float $montoTotal, string $valorExpr = 'd.precio_total_sin_impuesto', string $joinsExtra = '', ?bool $soloInventariable = false, string $tablaDetalle = 'compras_detalle', string $colCabecera = 'id_compra'): array
+    private function repartirComprasPorItem(\PDO $db, int $idEmpresa, int $idCompra, int $idAsientoTipo, array $cuentaBase, float $montoTotal, string $valorExpr = 'd.precio_total_sin_impuesto', string $joinsExtra = '', ?bool $soloInventariable = false, string $tablaDetalle = 'compras_detalle', string $colCabecera = 'id_compra', ?array $kw = null): array
     {
         $tablasPermitidas = ['compras_detalle' => 'id_compra', 'liquidaciones_detalle' => 'id_cabecera'];
         if (($tablasPermitidas[$tablaDetalle] ?? null) !== $colCabecera) {
@@ -1954,9 +1954,26 @@ class AsientoBuilderService
             $filtroInv = "AND (d.id_producto IS NULL OR COALESCE(p.inventariable, false) <> true OR COALESCE(p.tipo_produccion, '') = '02')";
         }
 
+        // Reglas por palabra clave ($kw de repartirAdquisicionPorLinea(); null = no hay reglas que
+        // apliquen y el SQL queda idéntico al de siempre). Modo normal: ítem exacto → palabra clave →
+        // categoría → marca → base. Modo «solo_proveedor» (el proveedor tiene cuentas propias): solo
+        // las reglas de ESE proveedor, y lo que no coincide queda en la base (sus cuentas propias).
+        $joinKw = '';
+        $paramsKw = [];
+        $cuentaLinea = 'COALESCE(ap_i.id_cuenta, ap_c.id_cuenta, ap_m.id_cuenta)';
+        if ($kw !== null) {
+            $joinKw = $this->joinPalabraClave('d.descripcion', (bool) $kw['solo_proveedor']) . "
+                LEFT JOIN asientos_programados ap_k
+                       ON ap_k.id_referencia = kw.id AND ap_k.tipo_referencia = 'palabra_clave'
+                      AND ap_k.id_asiento_tipo = :kw_tipo AND ap_k.id_empresa = :kw_emp2 AND ap_k.eliminado = false";
+            $paramsKw = [':kw_emp' => $idEmpresa, ':kw_prov' => (int) $kw['id_proveedor'], ':kw_tipo' => $idAsientoTipo, ':kw_emp2' => $idEmpresa];
+            $cuentaLinea = $kw['solo_proveedor'] ? 'ap_k.id_cuenta' : 'COALESCE(ap_i.id_cuenta, ap_k.id_cuenta, ap_c.id_cuenta, ap_m.id_cuenta)';
+        }
+
         $fromJoins = "FROM {$tablaDetalle} d
                 LEFT JOIN productos p ON p.id = d.id_producto
                 {$joinsExtra}
+                {$joinKw}
                 LEFT JOIN asientos_programados ap_i
                        ON TRIM(ap_i.referencia_texto) = TRIM(d.descripcion) AND ap_i.tipo_referencia = 'item_compra'
                       AND ap_i.id_asiento_tipo = :id_tipo1 AND ap_i.id_empresa = :emp1 AND ap_i.eliminado = false
@@ -1966,16 +1983,16 @@ class AsientoBuilderService
                 LEFT JOIN asientos_programados ap_m
                        ON ap_m.id_referencia = p.id_marca AND ap_m.tipo_referencia = 'marca'
                       AND ap_m.id_asiento_tipo = :id_tipo3 AND ap_m.id_empresa = :emp3 AND ap_m.eliminado = false
-                LEFT JOIN plan_cuentas pc ON pc.id = COALESCE(ap_i.id_cuenta, ap_c.id_cuenta, ap_m.id_cuenta)
+                LEFT JOIN plan_cuentas pc ON pc.id = {$cuentaLinea}
                 WHERE d.{$colCabecera} = :id_doc
                   {$filtroInv}";
-        $sql = "SELECT COALESCE(ap_i.id_cuenta, ap_c.id_cuenta, ap_m.id_cuenta) AS dim_cuenta,
+        $sql = "SELECT {$cuentaLinea} AS dim_cuenta,
                        pc.codigo AS dim_codigo, pc.nombre AS dim_nombre,
                        ROUND(SUM({$valorExpr})::numeric, 2) AS monto,
                        string_agg(DISTINCT COALESCE(NULLIF(TRIM(d.descripcion), ''), p.nombre, '(sin descripción)'), ', ') AS productos
                 {$fromJoins}
-                GROUP BY COALESCE(ap_i.id_cuenta, ap_c.id_cuenta, ap_m.id_cuenta), pc.codigo, pc.nombre";
-        $paramsItem = [
+                GROUP BY {$cuentaLinea}, pc.codigo, pc.nombre";
+        $paramsItem = $paramsKw + [
             ':id_tipo1' => $idAsientoTipo, ':emp1' => $idEmpresa,
             ':id_tipo2' => $idAsientoTipo, ':emp2' => $idEmpresa,
             ':id_tipo3' => $idAsientoTipo, ':emp3' => $idEmpresa,
@@ -1988,7 +2005,7 @@ class AsientoBuilderService
         $desglosePorCuenta = [];
         if ($this->conDesglose) {
             $stDes = $db->prepare(
-                "SELECT COALESCE(ap_i.id_cuenta, ap_c.id_cuenta, ap_m.id_cuenta) AS dim_cuenta,
+                "SELECT {$cuentaLinea} AS dim_cuenta,
                         COALESCE(NULLIF(TRIM(d.descripcion), ''), p.nombre, '(sin descripción)') AS descripcion,
                         d.cantidad, ROUND(({$valorExpr})::numeric, 2) AS valor
                  {$fromJoins}
@@ -3456,6 +3473,7 @@ class AsientoBuilderService
         $ivaRows = [];
         if ($idCompra > 0) {
             $idProveedor = (int) ($data['id_proveedor'] ?? 0);
+            [$joinKwIva, $paramsKwIva, $cuentaIva] = $this->cascadaIvaPalabraClave($db, $idEmpresa, $idProveedor);
             $fromIvaC = "FROM compras_detalle_impuestos i
                        JOIN compras_detalle d ON i.id_compra_detalle = d.id
                        LEFT JOIN productos p ON p.id = d.id_producto
@@ -3468,6 +3486,7 @@ class AsientoBuilderService
                               ON TRIM(ap_item.referencia_texto) = TRIM(d.descripcion) AND ap_item.tipo_referencia = 'item_compra'
                              AND ap_item.id_asiento_tipo = 0 AND ap_item.codigo_tarifa_iva = i.codigo_porcentaje::text
                              AND ap_item.direccion_iva = 'compra' AND ap_item.id_empresa = :emp AND ap_item.eliminado = false
+                       {$joinKwIva}
                        LEFT JOIN asientos_programados ap_c
                               ON ap_c.id_referencia = p.id_categoria AND ap_c.tipo_referencia = 'categoria'
                              AND ap_c.id_asiento_tipo = 0 AND ap_c.codigo_tarifa_iva = i.codigo_porcentaje::text
@@ -3481,18 +3500,18 @@ class AsientoBuilderService
                              AND ap_gen.tipo_referencia = 'iva_compras_factura'
                              AND ap_gen.id_empresa      = :emp
                              AND ap_gen.eliminado       = false
-                       LEFT JOIN plan_cuentas pc ON pc.id = COALESCE(ap_prov.id_cuenta, ap_item.id_cuenta, ap_c.id_cuenta, ap_m.id_cuenta, ap_gen.id_cuenta)
+                       LEFT JOIN plan_cuentas pc ON pc.id = {$cuentaIva}
                        WHERE d.id_compra = :id AND i.codigo_impuesto = '2'";
             $sqlIva = "SELECT i.codigo_porcentaje,
                               SUM(i.valor)  AS total_valor,
                               COUNT(*) FILTER (WHERE i.valor <> 0) AS num_lineas,
-                              COALESCE(ap_prov.id_cuenta, ap_item.id_cuenta, ap_c.id_cuenta, ap_m.id_cuenta, ap_gen.id_cuenta) AS id_cuenta,
+                              {$cuentaIva} AS id_cuenta,
                               pc.codigo     AS cuenta_codigo,
                               pc.nombre     AS cuenta_nombre,
                               t.tarifa      AS tarifa_nombre
                        {$fromIvaC}
-                       GROUP BY i.codigo_porcentaje, COALESCE(ap_prov.id_cuenta, ap_item.id_cuenta, ap_c.id_cuenta, ap_m.id_cuenta, ap_gen.id_cuenta), pc.codigo, pc.nombre, t.tarifa";
-            $paramsIvaC = [':emp' => $idEmpresa, ':id' => $idCompra, ':id_proveedor' => $idProveedor];
+                       GROUP BY i.codigo_porcentaje, {$cuentaIva}, pc.codigo, pc.nombre, t.tarifa";
+            $paramsIvaC = $paramsKwIva + [':emp' => $idEmpresa, ':id' => $idCompra, ':id_proveedor' => $idProveedor];
             $stIva = $db->prepare($sqlIva);
             $stIva->execute($paramsIvaC);
 
@@ -3502,7 +3521,7 @@ class AsientoBuilderService
                 $stDes = $db->prepare(
                     "SELECT i.codigo_porcentaje, COALESCE(NULLIF(TRIM(d.descripcion), ''), p.nombre, '(sin descripción)') AS descripcion,
                             d.cantidad, i.valor,
-                            COALESCE(ap_prov.id_cuenta, ap_item.id_cuenta, ap_c.id_cuenta, ap_m.id_cuenta, ap_gen.id_cuenta) AS id_cuenta
+                            {$cuentaIva} AS id_cuenta
                      {$fromIvaC}
                      ORDER BY d.id"
                 );
@@ -3540,10 +3559,14 @@ class AsientoBuilderService
         // (el subtotal ya viene neto por línea, decisión de diseño previa).
         $gastoLineas = null; $inventarioLineas = null; $porPagarLineas = null;
         $sinCuentaExtra = [];
-        if ($repartePorLinea && $idCompra > 0) {
+        // Proveedor con cuentas propias: igual se reparte si tiene reglas por palabra clave PROPIAS
+        // (decisión 10-12-2026: la regla con proveedor gana a sus cuentas propias en las líneas que
+        // coinciden); si no las tiene, no se reparte (Opción 2) y el asiento sale como siempre.
+        if ($idCompra > 0) {
             [$gastoLineas, $inventarioLineas, $porPagarLineas, $sinCuentaExtra] = $this->repartirAdquisicionPorLinea(
                 $db, $idEmpresa, $idCompra, $reglas, $importeTotal, $subGasto, $subInventario,
-                'compras_detalle', 'id_compra', 'compras_detalle_impuestos', 'id_compra_detalle'
+                'compras_detalle', 'id_compra', 'compras_detalle_impuestos', 'id_compra_detalle',
+                (int) ($data['id_proveedor'] ?? 0), !$repartePorLinea
             );
         }
 
@@ -3575,17 +3598,85 @@ class AsientoBuilderService
     }
 
     /**
-     * Reparto por línea (item_compra → categoría → marca → General) de un documento de adquisición:
+     * ¿Hay reglas por palabra clave que puedan aplicar a un documento de este proveedor? Falso si
+     * la tabla aún no existe (SQL sin aplicar): el asiento sale exactamente como siempre.
+     * $soloProveedor: solo cuentan las reglas de ESE proveedor (el proveedor tiene cuentas propias).
+     */
+    private function palabraClaveActiva(\PDO $db, int $idEmpresa, int $idProveedor, bool $soloProveedor): bool
+    {
+        if (!\App\Helpers\PalabraClave::disponible($db) || ($soloProveedor && $idProveedor <= 0)) {
+            return false;
+        }
+        $st = $db->prepare("SELECT EXISTS (SELECT 1 FROM reglas_palabra_clave
+                                             WHERE id_empresa = :e AND tipo_asiento = 'adquisiciones_compras'
+                                               AND eliminado = false AND estado = 'activo'
+                                               AND " . ($soloProveedor ? 'id_proveedor = :p' : '(id_proveedor IS NULL OR id_proveedor = :p)') . ")");
+        $st->execute([':e' => $idEmpresa, ':p' => $idProveedor]);
+        return (bool) $st->fetchColumn();
+    }
+
+    /**
+     * LATERAL que elige, por línea, la regla por palabra clave ganadora (alias `kw`: id, id_proveedor):
+     * la del proveedor del documento antes que la general, luego menor prioridad, luego la más
+     * antigua. Marcadores :kw_emp y :kw_prov. $colTexto es literal del código.
+     */
+    private function joinPalabraClave(string $colTexto, bool $soloProveedor): string
+    {
+        $norm = \App\Helpers\PalabraClave::sqlNormalizar($colTexto);
+        $filtroProv = $soloProveedor ? 'r.id_proveedor = :kw_prov' : '(r.id_proveedor IS NULL OR r.id_proveedor = :kw_prov)';
+        return "LEFT JOIN LATERAL (
+                    SELECT r.id, r.id_proveedor FROM reglas_palabra_clave r
+                     WHERE r.id_empresa = :kw_emp AND r.tipo_asiento = 'adquisiciones_compras'
+                       AND r.eliminado = false AND r.estado = 'activo' AND {$filtroProv}
+                       AND {$norm} ~ r.patron
+                       AND (r.patron_excluir IS NULL OR NOT {$norm} ~ r.patron_excluir)
+                     ORDER BY (r.id_proveedor IS NULL), r.prioridad, r.id
+                     LIMIT 1) kw ON true";
+    }
+
+    /**
+     * Cascada de IVA de compras/liquidaciones con el nivel de palabra clave:
+     * proveedor → ítem → palabra clave → categoría → marca → General; y, si el proveedor tiene su
+     * propia cuenta de IVA para la tarifa, una regla de ESE proveedor le gana (decisión 10-12-2026).
+     * Sin reglas aplicables devuelve la cascada de siempre. [joins, parámetros, expresión de cuenta]
+     */
+    private function cascadaIvaPalabraClave(\PDO $db, int $idEmpresa, int $idProveedor): array
+    {
+        $base = 'COALESCE(ap_prov.id_cuenta, ap_item.id_cuenta, ap_c.id_cuenta, ap_m.id_cuenta, ap_gen.id_cuenta)';
+        if (!$this->palabraClaveActiva($db, $idEmpresa, $idProveedor, false)) {
+            return ['', [], $base];
+        }
+        $join = $this->joinPalabraClave('d.descripcion', false) . "
+                   LEFT JOIN asientos_programados ap_ki
+                          ON ap_ki.id_referencia = kw.id AND ap_ki.tipo_referencia = 'palabra_clave'
+                         AND ap_ki.id_asiento_tipo = 0 AND ap_ki.codigo_tarifa_iva = i.codigo_porcentaje::text
+                         AND ap_ki.direccion_iva = 'compra' AND ap_ki.id_empresa = :kw_emp2 AND ap_ki.eliminado = false";
+        $cuenta = "COALESCE(CASE WHEN ap_prov.id_cuenta IS NOT NULL AND kw.id_proveedor IS NOT NULL THEN ap_ki.id_cuenta END,
+                            ap_prov.id_cuenta, ap_item.id_cuenta, ap_ki.id_cuenta, ap_c.id_cuenta, ap_m.id_cuenta, ap_gen.id_cuenta)";
+        return [$join, [':kw_emp' => $idEmpresa, ':kw_prov' => $idProveedor, ':kw_emp2' => $idEmpresa], $cuenta];
+    }
+
+    /**
+     * Reparto por línea (item_compra → palabra clave → categoría → marca → General) de un documento de adquisición:
      * Por Pagar, Subtotal/Gasto e Inventario reparten cada uno con SU PROPIA cascada. Compartido por
      * Compras y Liquidaciones de Compra; el llamador decide si aplica (solo cuando el proveedor NO
      * tiene reglas propias — Opción 2). ICE/Descuento siguen fuera de alcance (subtotal neto por línea).
      *
      * @return array{0: ?array, 1: ?array, 2: ?array, 3: array} [gastoLineas, inventarioLineas, porPagarLineas, sinCuentaExtra]
      */
-    private function repartirAdquisicionPorLinea(\PDO $db, int $idEmpresa, int $idDoc, array $reglas, float $importeTotal, float $subGasto, float $subInventario, string $tablaDetalle, string $colCabecera, string $tablaImpuestos, string $colImpDetalle): array
+    private function repartirAdquisicionPorLinea(\PDO $db, int $idEmpresa, int $idDoc, array $reglas, float $importeTotal, float $subGasto, float $subInventario, string $tablaDetalle, string $colCabecera, string $tablaImpuestos, string $colImpDetalle, int $idProveedor = 0, bool $soloReglasProveedor = false): array
     {
         $gastoLineas = null; $inventarioLineas = null; $porPagarLineas = null;
         $sinCuentaExtra = [];
+
+        // Reglas por palabra clave: solo se agregan al SQL si la empresa tiene alguna activa que
+        // pueda aplicar a este documento (sin ellas el asiento sale idéntico al de siempre).
+        $kw = $this->palabraClaveActiva($db, $idEmpresa, $idProveedor, $soloReglasProveedor)
+            ? ['id_proveedor' => $idProveedor, 'solo_proveedor' => $soloReglasProveedor]
+            : null;
+        if ($soloReglasProveedor && $kw === null) {
+            return [$gastoLineas, $inventarioLineas, $porPagarLineas, $sinCuentaExtra];
+        }
 
         $impuestosPermitidos = ['compras_detalle_impuestos' => 'id_compra_detalle', 'liquidaciones_detalle_impuestos' => 'id_detalle'];
         if (($impuestosPermitidos[$tablaImpuestos] ?? null) !== $colImpDetalle) {
@@ -3611,19 +3702,19 @@ class AsientoBuilderService
                 $res = $this->repartirComprasPorItem(
                     $db, $idEmpresa, $idDoc, (int)$rr['id_asiento_tipo'], $cuentaBaseRr, $importeTotal,
                     '(d.precio_total_sin_impuesto + COALESCE(imp_pp.total_impuestos, 0))', $joinImpuestosPorLinea, null,
-                    $tablaDetalle, $colCabecera
+                    $tablaDetalle, $colCabecera, $kw
                 );
                 $porPagarLineas = $res['partes'];
             } elseif ((str_contains($cod, 'SUBTOTAL') || str_contains($con, 'subtotal')) && $subGasto > 0) {
                 $res = $this->repartirComprasPorItem(
                     $db, $idEmpresa, $idDoc, (int)$rr['id_asiento_tipo'], $cuentaBaseRr, $subGasto,
-                    'd.precio_total_sin_impuesto', '', false, $tablaDetalle, $colCabecera
+                    'd.precio_total_sin_impuesto', '', false, $tablaDetalle, $colCabecera, $kw
                 );
                 $gastoLineas = $res['partes'];
             } elseif ((str_contains($cod, 'INVENTARIO') || str_contains($con, 'inventario')) && $subInventario > 0) {
                 $res = $this->repartirComprasPorItem(
                     $db, $idEmpresa, $idDoc, (int)$rr['id_asiento_tipo'], $cuentaBaseRr, $subInventario,
-                    'd.precio_total_sin_impuesto', '', true, $tablaDetalle, $colCabecera
+                    'd.precio_total_sin_impuesto', '', true, $tablaDetalle, $colCabecera, $kw
                 );
                 $inventarioLineas = $res['partes'];
             }
@@ -3863,10 +3954,11 @@ class AsientoBuilderService
         // 3. IVA crédito por tarifa (reutiliza la config de compras: iva_compras_factura), con la misma
         // cascada proveedor > ítem > categoría > marca > general que una compra normal.
         $ivaRows = [];
+        [$joinKwIva, $paramsKwIva, $cuentaIva] = $this->cascadaIvaPalabraClave($db, $idEmpresa, $idProveedor);
         $sqlIva = "SELECT i.codigo_porcentaje,
                           SUM(i.valor)  AS total_valor,
                           COUNT(*) FILTER (WHERE i.valor <> 0) AS num_lineas,
-                          COALESCE(ap_prov.id_cuenta, ap_item.id_cuenta, ap_c.id_cuenta, ap_m.id_cuenta, ap_gen.id_cuenta) AS id_cuenta,
+                          {$cuentaIva} AS id_cuenta,
                           pc.codigo     AS cuenta_codigo,
                           pc.nombre     AS cuenta_nombre,
                           t.tarifa      AS tarifa_nombre
@@ -3882,6 +3974,7 @@ class AsientoBuilderService
                           ON TRIM(ap_item.referencia_texto) = TRIM(d.descripcion) AND ap_item.tipo_referencia = 'item_compra'
                          AND ap_item.id_asiento_tipo = 0 AND ap_item.codigo_tarifa_iva = i.codigo_porcentaje::text
                          AND ap_item.direccion_iva = 'compra' AND ap_item.id_empresa = :emp AND ap_item.eliminado = false
+                   {$joinKwIva}
                    LEFT JOIN asientos_programados ap_c
                           ON ap_c.id_referencia = p.id_categoria AND ap_c.tipo_referencia = 'categoria'
                          AND ap_c.id_asiento_tipo = 0 AND ap_c.codigo_tarifa_iva = i.codigo_porcentaje::text
@@ -3895,11 +3988,11 @@ class AsientoBuilderService
                          AND ap_gen.tipo_referencia = 'iva_compras_factura'
                          AND ap_gen.id_empresa      = :emp
                          AND ap_gen.eliminado       = false
-                   LEFT JOIN plan_cuentas pc ON pc.id = COALESCE(ap_prov.id_cuenta, ap_item.id_cuenta, ap_c.id_cuenta, ap_m.id_cuenta, ap_gen.id_cuenta)
+                   LEFT JOIN plan_cuentas pc ON pc.id = {$cuentaIva}
                    WHERE d.id_cabecera = :id AND i.codigo_impuesto = '2'
-                   GROUP BY i.codigo_porcentaje, COALESCE(ap_prov.id_cuenta, ap_item.id_cuenta, ap_c.id_cuenta, ap_m.id_cuenta, ap_gen.id_cuenta), pc.codigo, pc.nombre, t.tarifa";
+                   GROUP BY i.codigo_porcentaje, {$cuentaIva}, pc.codigo, pc.nombre, t.tarifa";
         $stIva = $db->prepare($sqlIva);
-        $stIva->execute([':emp' => $idEmpresa, ':id' => $idLiquidacion, ':id_proveedor' => $idProveedor]);
+        $stIva->execute($paramsKwIva + [':emp' => $idEmpresa, ':id' => $idLiquidacion, ':id_proveedor' => $idProveedor]);
         while ($row = $stIva->fetch(\PDO::FETCH_ASSOC)) {
             $ivaRows[] = [
                 'id_cuenta'         => $row['id_cuenta'],
@@ -3936,12 +4029,12 @@ class AsientoBuilderService
         //    marca → General) igual que Compras; si las tiene, manda el proveedor (Opción 2).
         $gastoLineas = null; $inventarioLineas = null; $porPagarLineas = null;
         $sinCuentaExtra = [];
-        if (empty($cuentasProveedor)) {
-            [$gastoLineas, $inventarioLineas, $porPagarLineas, $sinCuentaExtra] = $this->repartirAdquisicionPorLinea(
-                $db, $idEmpresa, $idLiquidacion, $reglas, $importeTotal, $subGasto, $subInventario,
-                'liquidaciones_detalle', 'id_cabecera', 'liquidaciones_detalle_impuestos', 'id_detalle'
-            );
-        }
+        //    Con cuentas propias igual entran sus reglas por palabra clave propias (ver Compras).
+        [$gastoLineas, $inventarioLineas, $porPagarLineas, $sinCuentaExtra] = $this->repartirAdquisicionPorLinea(
+            $db, $idEmpresa, $idLiquidacion, $reglas, $importeTotal, $subGasto, $subInventario,
+            'liquidaciones_detalle', 'id_cabecera', 'liquidaciones_detalle_impuestos', 'id_detalle',
+            $idProveedor, !empty($cuentasProveedor)
+        );
 
         return $this->ensamblarAdquisicion($reglas, $importeTotal, $subInventario, $subGasto, 0.0, $ivaRows, false, $gastoLineas, $porPagarLineas, $inventarioLineas, $sinCuentaExtra);
     }
