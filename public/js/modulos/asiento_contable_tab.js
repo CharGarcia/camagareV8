@@ -149,11 +149,39 @@
 
         // ── Totales y cuadre ──────────────────────────────────────────────────────
 
+        /**
+         * Línea con valor y SIN cuenta contable: se pinta en rojo (clase `asiento-linea-sin-cuenta`,
+         * estilo en app.css) para que se vea de inmediato cuál falta completar — p. ej. la diferencia
+         * que propone el registro manual o una cuenta que la configuración contable no resolvió.
+         * Se reevalúa en cada recalcular(): al elegir la cuenta la marca se quita sola.
+         */
+        function marcarSinCuenta(tr, debe, haber) {
+            const inp = tr.querySelector('.input-cuenta-nombre');
+            const sinCuenta = !tr.querySelector('.input-id-cuenta-contable')?.value && (debe > 0 || haber > 0);
+            tr.classList.toggle('asiento-linea-sin-cuenta', sinCuenta);
+            if (!inp) return;
+            if (sinCuenta) {
+                inp.title = 'Falta la cuenta contable de esta línea';
+                if (!inp.dataset.phOriginal) inp.dataset.phOriginal = inp.placeholder || '';
+                inp.placeholder = editable ? 'Falta la cuenta contable: escriba código o nombre...' : 'Falta la cuenta contable';
+            } else {
+                inp.classList.remove('is-invalid');
+                if (inp.dataset.phOriginal !== undefined) {
+                    inp.placeholder = inp.dataset.phOriginal;
+                    delete inp.dataset.phOriginal;
+                    inp.title = '';
+                }
+            }
+        }
+
         function recalcular() {
             let td = 0, th = 0;
             filas().forEach(tr => {
-                td += parseFloat(tr.querySelector('.input-debe').value) || 0;
-                th += parseFloat(tr.querySelector('.input-haber').value) || 0;
+                const d = parseFloat(tr.querySelector('.input-debe').value) || 0;
+                const h = parseFloat(tr.querySelector('.input-haber').value) || 0;
+                td += d;
+                th += h;
+                marcarSinCuenta(tr, d, h);
             });
             const lblD = $(ids.debe), lblH = $(ids.haber), lblDif = $(ids.dif), badge = $(ids.badge), cnt = $(ids.count);
             if (lblD) lblD.textContent = td.toFixed(2);
