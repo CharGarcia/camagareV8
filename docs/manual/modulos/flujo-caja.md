@@ -92,7 +92,9 @@ registrados solo con asientos manuales.
    - **Solo real**: únicamente lo que ya se movió en caja y bancos.
    - **Solo proyectado**: únicamente lo que se espera cobrar o pagar; el saldo
      parte del saldo de hoy.
-3. Presione **Mostrar**. **Limpiar** vuelve a los valores por defecto y lo muestra.
+3. Presione **Mostrar**: el informe se consulta solo entonces (al entrar al módulo la
+   pantalla aparece vacía, sin consultar). **Limpiar** vuelve los filtros a sus
+   valores por defecto y deja la pantalla vacía hasta el siguiente Mostrar.
 4. En el pie de la tarjeta se ven el saldo inicial del período, el saldo de hoy,
    el total de entradas, el de salidas y el neto del rango. La tabla termina con
    una fila de **TOTALES** (entradas, salidas y neto; el saldo no se suma).
@@ -191,7 +193,7 @@ liquidez antes de tenerlo encima.
 
 ## Historial de cambios
 
-- **1.3** (10-12-2026) — Lo real sale de **Ingresos y Egresos** (como Conciliación Bancaria), ya no de los asientos: no requiere cuenta contable, los traspasos entre cuentas de efectivo no cuentan, lo que no mueve dinero (anticipos aplicados, Otros) queda fuera y solo se lee producción (reglas NIC 7). El Excel sale como libro .xlsx con filtros, importes numéricos y fila de totales. La consulta es más rápida: los cheques posfechados salen de la misma consulta que lo real (antes se recorría la tesorería una vez por cada banco) y los dos saldos se calculan juntos.
+- **1.3** (10-12-2026) — Lo real sale de **Ingresos y Egresos** (como Conciliación Bancaria), ya no de los asientos: no requiere cuenta contable, los traspasos entre cuentas de efectivo no cuentan, lo que no mueve dinero (anticipos aplicados, Otros) queda fuera y solo se lee producción (reglas NIC 7). El Excel sale como libro .xlsx con filtros, importes numéricos y fila de totales. La consulta es más rápida: los cheques posfechados salen de la misma consulta que lo real (antes se recorría la tesorería una vez por cada banco) y los dos saldos se calculan juntos. Al entrar al módulo ya no se consulta solo: los datos aparecen al pulsar Mostrar.
 - **1.2** (10-12-2026) — Filtro **Período** (este mes, este año, un año, un mes…) y filtro **Movimiento** (solo real / solo proyectado) para ver, por ejemplo, solo el movimiento del año. Gráfico en tarjeta plegable con elección de datos y tipo (líneas, área, barras, pastel, dona). PDF con el formato común (logo, filtros, indicadores, totales). Fila de totales e indicador Neto.
 - **1.1** (10-12-2026) — Nuevo diseño con tarjeta de control fija (filtros,
   indicadores y botones Limpiar / Mostrar). Botón **Personalizar**: columnas por

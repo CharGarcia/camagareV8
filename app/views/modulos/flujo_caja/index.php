@@ -497,13 +497,27 @@ echo \App\Helpers\ColumnasReporte::modal($rutaModulo); ?>
         }
     });
 
+    // Pantalla sin datos: el informe solo se consulta al pulsar «Mostrar» (no al entrar ni al limpiar).
+    function sinConsultar() {
+        ultimo = null;
+        pintarCabecera();
+        pintarGrafico([], 'dia');
+        mensaje('<i class="bi bi-search me-2"></i>Elija el período y pulse <strong>Mostrar</strong>.');
+        ['fc-kpi-saldo-inicial', 'fc-kpi-saldo-actual', 'fc-kpi-entradas', 'fc-kpi-salidas', 'fc-kpi-neto']
+            .forEach(id => { $(id).textContent = money(0); });
+        $('fc-kpi-neto').className = 'cmg-control-card__stat-value';
+        $('fc-count-label').textContent = '';
+        $('fcBtnPdf').disabled = true; $('fcBtnExcel').disabled = true;
+        $('fc-alerta-sin-cuentas').classList.add('d-none');
+    }
+
     window.FC_generar = generar;
     window.FC_limpiar = function () {
         $('fc-periodo').value = 'rango';
         $('fc-agrupacion').value = 'dia';
         $('fc-movimiento').value = '<?= FlujoCajaService::MOV_TODO ?>';
         aplicarPeriodo(false);
-        generar();
+        sinConsultar();
     };
 
     // APP_FAVORITOS llega con partials/scripts.php, después de esta vista: arrancar al cargar.
@@ -545,7 +559,7 @@ echo \App\Helpers\ColumnasReporte::modal($rutaModulo); ?>
         });
 
         aplicarVisibilidadSaldo();
-        generar();
+        sinConsultar();
     });
 })();
 </script>
