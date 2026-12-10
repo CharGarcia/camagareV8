@@ -1609,7 +1609,11 @@
     const ASIENTOPROG_dimAbiertas = new Set();   // "tipo|clave" con «Personalizar» desplegado
 
     const ASIENTOPROG_tablaEstado = (tipo) =>
-        (ASIENTOPROG_dimTabla[tipo] = ASIENTOPROG_dimTabla[tipo] || { page: 1, q: '', timer: null, tipoAsiento: '' });
+        (ASIENTOPROG_dimTabla[tipo] = ASIENTOPROG_dimTabla[tipo] || {
+            page: 1, q: '', timer: null, tipoAsiento: '', soloSin: false, total: 0,
+            // Asignación en bloque: claves marcadas (clave => nombre) o «todas las del filtro».
+            sel: new Map(), todas: false, cuenta: null, enCurso: false,
+        });
 
     /** Etiquetas de la tabla según la dimensión (en compras, «producto» es el ítem de compra). */
     function ASIENTOPROG_textosTabla(tipo) {
@@ -1633,7 +1637,7 @@
 
         ASIENTOPROG_vincularBarraTabla(tipo);
         const st = ASIENTOPROG_tablaEstado(tipo);
-        if (st.tipoAsiento !== tipoAsiento) { st.page = 1; st.tipoAsiento = tipoAsiento; }
+        if (st.tipoAsiento !== tipoAsiento) { st.page = 1; st.tipoAsiento = tipoAsiento; ASIENTOPROG_bloqueLimpiar(tipo); }
         const anio = (document.getElementById(`dim_anio_${tipo}`) || {}).value || '';
         const principales = ASIENTOPROG_principalesDe(tipo) || [];
         if (!cont.querySelector('[data-dim-card]')) {
@@ -1642,7 +1646,8 @@
 
         try {
             const refType = ASIENTOPROG_esItemCompra(tipo) ? 'item_compra' : tipo;
-            const qs = new URLSearchParams({ tipo, tipo_asiento: tipoAsiento, principales: principales.join(','), q: st.q, anio, page: st.page });
+            const qs = new URLSearchParams({ tipo, tipo_asiento: tipoAsiento, principales: principales.join(','), q: st.q, anio, page: st.page,
+                                             solo_sin_cuenta: st.soloSin ? '1' : '' });
             const [resLista, resReglas] = await Promise.all([
                 fetch(`${API_PROG}/getEntidadesReglaAjax?${qs}`).then(r => r.json()),
                 fetch(`${API_PROG}/cargarReglasDimensionAjax?tipo_asiento=${encodeURIComponent(tipoAsiento)}&tipo_referencia=${refType}`).then(r => r.json()),
@@ -1662,6 +1667,9 @@
             const contador = document.getElementById(`dimTablaContador_${tipo}`);
             if (contador) contador.textContent = `${resLista.total} ${ASIENTOPROG_textosTabla(tipo).plural}${anio ? ` en ${anio}` : ''}`;
             ASIENTOPROG_paginacionTabla(tipo, resLista.page, resLista.pages);
+            st.total = resLista.total;
+            ASIENTOPROG_bloqueVincular(tipo);
+            ASIENTOPROG_bloqueActualizar(tipo);
             if (tipo === 'proveedor') ASIENTOPROG_contarSugerenciasProveedor();
         } catch (e) {
             console.error(e);
@@ -1681,6 +1689,7 @@
                 st.timer = setTimeout(() => {
                     st.q = buscar.value.trim();
                     st.page = 1;
+                    ASIENTOPROG_bloqueLimpiar(tipo);   // otra lista: la selección anterior ya no aplica
                     ASIENTOPROG_cargarTabla(tipo);
                 }, 350);
             });
@@ -1688,7 +1697,22 @@
         const anio = document.getElementById(`dim_anio_${tipo}`);
         if (anio && !anio.dataset.boundTabla) {
             anio.dataset.boundTabla = '1';
-            anio.addEventListener('change', () => { st.page = 1; ASIENTOPROG_cargarTabla(tipo); });
+            anio.addEventListener('change', () => { st.page = 1; ASIENTOPROG_bloqueLimpiar(tipo); ASIENTOPROG_cargarTabla(tipo); });
+        }
+        // «Solo sin cuenta propia»: se agrega junto al año (las cinco tablas comparten la barra).
+        if (anio && ASIENTOPROG_bloqueDisponible(tipo) && !document.getElementById(`dimSoloSin_${tipo}`)) {
+            const sw = document.createElement('div');
+            sw.className = 'form-check form-switch mb-0 small text-nowrap';
+            sw.title = 'Mostrar solo las filas que todavía no tienen cuenta propia en las columnas de la tabla';
+            sw.innerHTML = `<input class="form-check-input" type="checkbox" id="dimSoloSin_${tipo}">
+                            <label class="form-check-label" for="dimSoloSin_${tipo}">Solo sin cuenta propia</label>`;
+            anio.insertAdjacentElement('afterend', sw);
+            sw.querySelector('input').addEventListener('change', (e) => {
+                st.soloSin = e.target.checked;
+                st.page = 1;
+                ASIENTOPROG_bloqueLimpiar(tipo);
+                ASIENTOPROG_cargarTabla(tipo);
+            });
         }
     }
 
@@ -1750,6 +1774,8 @@
         const anchoNombre = cols.length >= 3 ? 3 : 4;
         const anchoCuenta = cols.length ? Math.max(2, Math.floor((12 - 3 - anchoNombre) / cols.length)) : 5;
         const conDetalle = tipo === 'proveedor' || tipo === 'cliente';
+        const conBloque = ASIENTOPROG_bloqueDisponible(tipo);
+        const stBloque = ASIENTOPROG_tablaEstado(tipo);
 
         const columna = (titulo, fondo, color, icono, html) => `
             <div class="col-md-6">
@@ -1783,11 +1809,17 @@
                     <i class="bi bi-box-seam me-1"></i>${tipo === 'proveedor' ? 'Detalle de compras' : 'Detalle de ventas'}
                 </button>`;
 
+            const chk = conBloque
+                ? `<input type="checkbox" class="form-check-input m-0 flex-shrink-0" data-bloque-chk value="${esc(clave)}"${(stBloque.todas || stBloque.sel.has(clave)) ? ' checked' : ''} title="Seleccionar para asignar en bloque">`
+                : '';
             return `
             <div class="border-bottom" data-dim-card="${idx}" data-ref-id="${esc(esItem ? '' : clave)}" data-ref-texto="${esc(esItem ? clave : '')}" data-nombre="${esc(ent.nombre)}">
                 <div class="row g-2 align-items-center py-2 px-2">
                     <div class="col-md-${anchoNombre}" style="min-width:0;">
-                        <div class="fw-bold text-dark text-truncate small" title="${esc(ent.nombre)}">${esc(ent.nombre)}</div>
+                        <div class="d-flex align-items-center gap-2" style="min-width:0;">
+                            ${chk}
+                            <div class="fw-bold text-dark text-truncate small" title="${esc(ent.nombre)}">${esc(ent.nombre)}</div>
+                        </div>
                         ${(ent.identificacion || badge) ? `<div class="text-muted" style="font-size:.72rem;">${esc(ent.identificacion || '')}${badge}</div>` : ''}
                         <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size:.75rem;"
                                 onclick="ASIENTOPROG_alternarPersonalizar(this, '${tipo}')">
@@ -1826,12 +1858,358 @@
         return `
             <div class="border rounded">
                 <div class="row g-2 px-2 py-2 bg-light border-bottom small fw-bold text-secondary d-none d-md-flex">
-                    <div class="col-md-${anchoNombre}">${esc(textos.col)}</div>
+                    <div class="col-md-${anchoNombre}">
+                        <div class="d-flex align-items-center gap-2">
+                            ${conBloque ? `<input type="checkbox" class="form-check-input m-0" data-bloque-pagina title="Seleccionar todas las filas de esta página">` : ''}
+                            ${esc(textos.col)}
+                        </div>
+                    </div>
                     ${encCols}
                     <div class="col-md-3 text-md-end ms-auto">Acciones</div>
                 </div>
                 ${cuerpo}
             </div>`;
+    }
+
+    // ── Asignación de cuentas en bloque (tablas de reglas por entidad) ──────────────────────
+    // Casillas en cada fila + barra sobre la tabla: «Asignar» una cuenta en un concepto, o «Copiar
+    // de General», a todas las marcadas (o a todas las que cumplen el filtro). El servidor vuelve
+    // a calcular la selección y confirma antes de escribir. Diseño: docs/diseno/asignacion-cuentas-en-bloque.md
+    function ASIENTOPROG_bloqueDisponible(tipo) {
+        return tipo !== 'tipo_produccion';
+    }
+
+    function ASIENTOPROG_bloqueLimpiar(tipo) {
+        const st = ASIENTOPROG_tablaEstado(tipo);
+        st.sel = new Map();
+        st.todas = false;
+        ASIENTOPROG_bloqueActualizar(tipo);
+    }
+
+    /** Conceptos que ofrece la barra: las columnas de la tabla (cuentas principales de esa regla). */
+    function ASIENTOPROG_bloqueConceptos(tipo) {
+        const codigos = ASIENTOPROG_principalesDe(tipo) || [];
+        const conceptos = window.CONCEPTOS_CONFIGURADOS || [];
+        return codigos.map(cod => conceptos.find(c => c.codigo === cod && parseInt(c.id_asiento_tipo) > 0)).filter(Boolean);
+    }
+
+    /** Casillas de la tabla (delegado en el contenedor, se enlaza una sola vez). */
+    function ASIENTOPROG_bloqueVincular(tipo) {
+        const cont = document.getElementById(`dimCards_${tipo}`);
+        if (!cont || !ASIENTOPROG_bloqueDisponible(tipo) || cont.dataset.bloqueBound) return;
+        cont.dataset.bloqueBound = '1';
+        cont.addEventListener('change', (e) => {
+            const st = ASIENTOPROG_tablaEstado(tipo);
+            const fila = (chk) => chk.closest('[data-dim-card]');
+            if (e.target.matches('[data-bloque-chk]')) {
+                const chk = e.target;
+                if (st.todas && !chk.checked) {
+                    // Se sale de «todas las del filtro»: quedan marcadas las demás filas de esta página.
+                    st.todas = false;
+                    st.sel = new Map();
+                    cont.querySelectorAll('[data-bloque-chk]:checked').forEach(c => st.sel.set(c.value, fila(c)?.dataset.nombre || ''));
+                } else if (chk.checked) {
+                    st.sel.set(chk.value, fila(chk)?.dataset.nombre || '');
+                } else {
+                    st.sel.delete(chk.value);
+                }
+                ASIENTOPROG_bloqueActualizar(tipo);
+            } else if (e.target.matches('[data-bloque-pagina]')) {
+                const marcar = e.target.checked;
+                if (!marcar && st.todas) { st.todas = false; st.sel = new Map(); }
+                cont.querySelectorAll('[data-bloque-chk]').forEach(c => {
+                    c.checked = marcar;
+                    if (marcar) st.sel.set(c.value, fila(c)?.dataset.nombre || '');
+                    else st.sel.delete(c.value);
+                });
+                ASIENTOPROG_bloqueActualizar(tipo);
+            }
+        });
+    }
+
+    /** Crea (una vez) la barra de acciones en bloque, justo encima de la tabla. */
+    function ASIENTOPROG_bloqueBarra(tipo) {
+        let barra = document.getElementById(`dimBloque_${tipo}`);
+        if (barra) return barra;
+        const cont = document.getElementById(`dimCards_${tipo}`);
+        if (!cont) return null;
+        barra = document.createElement('div');
+        barra.id = `dimBloque_${tipo}`;
+        barra.className = 'border border-primary border-opacity-25 bg-primary bg-opacity-10 rounded px-3 py-2 mb-2 d-none';
+        barra.innerHTML = `
+            <div class="d-flex flex-wrap align-items-center gap-2 small mb-2">
+                <span class="fw-bold text-primary"><i class="bi bi-check2-square me-1"></i><span data-bloque-cont></span></span>
+                <a href="#" class="text-decoration-none" data-bloque-todas></a>
+                <a href="#" class="text-decoration-none text-secondary" data-bloque-limpiar><i class="bi bi-x-circle me-1"></i>Quitar selección</a>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <select class="form-select form-select-sm" style="width:auto; max-width:260px;" data-bloque-concepto title="Concepto (columna) al que se asigna la cuenta"></select>
+                <div class="position-relative" style="width:340px; max-width:100%;">
+                    <input type="text" class="form-control form-control-sm bg-white" data-bloque-cuenta autocomplete="off" placeholder="Buscar cuenta por código o nombre...">
+                    <div class="list-group sugerencias-flotantes" data-bloque-sug style="display:none;"></div>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" data-bloque-asignar><i class="bi bi-check2-all me-1"></i>Asignar</button>
+                <div class="vr mx-1"></div>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bloque-copiar title="Copia a cada fila seleccionada las cuentas de la configuración General que todavía no tenga">
+                    <i class="bi bi-clipboard-check me-1"></i>Copiar de General
+                </button>
+            </div>`;
+        cont.parentNode.insertBefore(barra, cont);
+
+        const st = ASIENTOPROG_tablaEstado(tipo);
+        const input = barra.querySelector('[data-bloque-cuenta]');
+        const sug = barra.querySelector('[data-bloque-sug]');
+        const concepto = barra.querySelector('[data-bloque-concepto]');
+        let timer = null;
+
+        barra.querySelector('[data-bloque-todas]').addEventListener('click', (e) => {
+            e.preventDefault();
+            st.todas = true;
+            document.querySelectorAll(`#dimCards_${tipo} [data-bloque-chk], #dimCards_${tipo} [data-bloque-pagina]`).forEach(c => { c.checked = true; });
+            ASIENTOPROG_bloqueActualizar(tipo);
+        });
+        barra.querySelector('[data-bloque-limpiar]').addEventListener('click', (e) => {
+            e.preventDefault();
+            ASIENTOPROG_bloqueLimpiar(tipo);
+            document.querySelectorAll(`#dimCards_${tipo} [data-bloque-chk], #dimCards_${tipo} [data-bloque-pagina]`).forEach(c => { c.checked = false; });
+        });
+        concepto.addEventListener('change', () => {
+            // Otro concepto puede admitir otra naturaleza de cuenta: se vuelve a elegir.
+            st.cuenta = null;
+            input.value = '';
+        });
+
+        // Buscador de cuentas (mismo endpoint y filtro por naturaleza que cada celda). Con una
+        // cuenta ya elegida, Backspace/Delete la quita entera (CLAUDE.md §9, selección tipo chip).
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') e.preventDefault();
+            if (st.cuenta && (e.key === 'Backspace' || e.key === 'Delete')) {
+                e.preventDefault();
+                st.cuenta = null;
+                input.value = '';
+                sug.style.display = 'none';
+            }
+        });
+        input.addEventListener('input', () => {
+            st.cuenta = null;
+            const q = input.value.trim();
+            clearTimeout(timer);
+            if (q.length < 2) { sug.style.display = 'none'; return; }
+            const c = ASIENTOPROG_bloqueConceptos(tipo).find(x => String(x.id_asiento_tipo) === concepto.value);
+            timer = setTimeout(async () => {
+                try {
+                    const r = await fetch(`${window.BASE_URL}/modulos/plan-cuentas/searchAjaxCuentas?q=${encodeURIComponent(q)}&tipo=${encodeURIComponent((c && c.tipo_cuenta) || '')}`);
+                    const res = await r.json();
+                    sug.innerHTML = '';
+                    if (!(res.ok && res.data && res.data.length)) { sug.style.display = 'none'; return; }
+                    res.data.forEach(cta => {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'list-group-item list-group-item-action py-1 px-2 border-0 small text-dark bg-white';
+                        ASIENTOPROG_pintarCuentaSugerida(btn, cta);
+                        btn.addEventListener('click', () => {
+                            st.cuenta = { id: cta.id, texto: `${cta.codigo} - ${cta.nombre}` };
+                            input.value = st.cuenta.texto;
+                            sug.style.display = 'none';
+                        });
+                        sug.appendChild(btn);
+                    });
+                    sug.style.display = 'block';
+                    activeDropdown = sug;
+                } catch (err) { console.error(err); }
+            }, 300);
+        });
+
+        barra.querySelector('[data-bloque-asignar]').addEventListener('click', () => ASIENTOPROG_bloqueAsignar(tipo));
+        barra.querySelector('[data-bloque-copiar]').addEventListener('click', () => ASIENTOPROG_bloqueCopiarGeneral(tipo));
+        return barra;
+    }
+
+    /** Muestra/oculta la barra y pone al día el contador, los enlaces y los conceptos. */
+    function ASIENTOPROG_bloqueActualizar(tipo) {
+        if (!ASIENTOPROG_bloqueDisponible(tipo)) return;
+        const st = ASIENTOPROG_tablaEstado(tipo);
+        const hay = st.todas || st.sel.size > 0;
+        const barra = hay ? ASIENTOPROG_bloqueBarra(tipo) : document.getElementById(`dimBloque_${tipo}`);
+        if (!barra) return;
+        barra.classList.toggle('d-none', !hay);
+
+        const pagina = document.querySelector(`#dimCards_${tipo} [data-bloque-pagina]`);
+        if (pagina) {
+            const chks = [...document.querySelectorAll(`#dimCards_${tipo} [data-bloque-chk]`)];
+            pagina.checked = chks.length > 0 && chks.every(c => c.checked);
+        }
+        if (!hay) return;
+
+        const plural = ASIENTOPROG_textosTabla(tipo).plural.replace(/ con .*$| vendidos$| comprados$/, '');
+        barra.querySelector('[data-bloque-cont]').textContent = st.todas
+            ? `Los ${st.total} ${plural} que coinciden con el filtro están seleccionados`
+            : `${st.sel.size} seleccionado(s)`;
+        const todas = barra.querySelector('[data-bloque-todas]');
+        todas.classList.toggle('d-none', st.todas || st.total <= st.sel.size);
+        todas.textContent = `Seleccionar los ${st.total} que coinciden con el filtro`;
+
+        // Conceptos: las columnas de la tabla. Se rearma solo si cambiaron (no pierde lo elegido).
+        const sel = barra.querySelector('[data-bloque-concepto]');
+        const conceptos = ASIENTOPROG_bloqueConceptos(tipo);
+        const firma = conceptos.map(c => c.id_asiento_tipo).join(',');
+        if (sel.dataset.firma !== firma) {
+            sel.dataset.firma = firma;
+            sel.innerHTML = conceptos.map(c => `<option value="${c.id_asiento_tipo}">${ASIENTOPROG_esc(c.concepto)}</option>`).join('');
+            sel.classList.toggle('d-none', conceptos.length <= 1);
+            st.cuenta = null;
+            barra.querySelector('[data-bloque-cuenta]').value = '';
+        }
+        barra.querySelector('[data-bloque-asignar]').disabled = !conceptos.length;
+    }
+
+    /** Selección para el servidor: claves marcadas o «todas las del filtro» (con los filtros). */
+    function ASIENTOPROG_bloqueDatos(tipo) {
+        const st = ASIENTOPROG_tablaEstado(tipo);
+        const fd = new FormData();
+        fd.append('dim', tipo);
+        fd.append('tipo_asiento', (document.getElementById('tipoAsientoSelector') || {}).value || '');
+        fd.append('principales', (ASIENTOPROG_principalesDe(tipo) || []).join(','));
+        if (st.todas) {
+            fd.append('todas', '1');
+            fd.append('q', st.q || '');
+            fd.append('anio', (document.getElementById(`dim_anio_${tipo}`) || {}).value || '');
+            fd.append('solo_sin_cuenta', st.soloSin ? '1' : '');
+        } else {
+            fd.append('claves', JSON.stringify([...st.sel.keys()]));
+        }
+        return fd;
+    }
+
+    async function ASIENTOPROG_bloquePost(accion, fd) {
+        const res = await (await fetch(`${API_PROG}/${accion}`, { method: 'POST', body: fd })).json();
+        if (!res.ok) throw new Error(res.error || 'No se pudo completar la operación.');
+        return res.data;
+    }
+
+    function ASIENTOPROG_bloqueError(e) {
+        console.error(e);
+        if (window.Swal) Swal.fire('No se pudo completar', e.message || 'Error de conexión.', 'error');
+        else alert(e.message || 'Error de conexión.');
+    }
+
+    /** Tras escribir: se limpia la selección y se recarga la tabla (misma página y filtros). */
+    function ASIENTOPROG_bloqueTerminar(tipo, mensaje) {
+        ASIENTOPROG_bloqueLimpiar(tipo);
+        if (window.Swal) Swal.fire({ icon: 'success', title: 'Listo', text: mensaje, timer: 4000, showConfirmButton: true });
+        ASIENTOPROG_cargarTabla(tipo);
+    }
+
+    /** «Asignar»: confirmación calculada en el servidor y, al aceptar, la asignación. */
+    async function ASIENTOPROG_bloqueAsignar(tipo) {
+        const st = ASIENTOPROG_tablaEstado(tipo);
+        const barra = document.getElementById(`dimBloque_${tipo}`);
+        if (st.enCurso || !barra) return;
+        const idConcepto = barra.querySelector('[data-bloque-concepto]').value;
+        if (!st.cuenta) {
+            if (window.Swal) Swal.fire('Falta la cuenta', 'Busque y elija la cuenta que se asignará.', 'info');
+            return;
+        }
+        st.enCurso = true;
+        const boton = barra.querySelector('[data-bloque-asignar]');
+        boton.disabled = true;
+        try {
+            const fd = ASIENTOPROG_bloqueDatos(tipo);
+            fd.append('id_asiento_tipo', idConcepto);
+            fd.append('id_cuenta', st.cuenta.id);
+            const p = await ASIENTOPROG_bloquePost('previsualizarAsignacionBloqueAjax', fd);
+            const esc = ASIENTOPROG_esc;
+
+            if (p.nuevas === 0 && p.distintas === 0) {
+                if (window.Swal) Swal.fire('Nada que cambiar', `Las ${p.total} filas seleccionadas ya tienen ${p.cuenta} como ${p.concepto}.`, 'info');
+                return;
+            }
+            const lista = p.lista_distintas.map(x => `<li><b>${esc(x.nombre)}</b>: ${esc(x.cuenta)}</li>`).join('');
+            const html = `
+                <div class="text-start small">
+                    <p class="mb-2">Se asignará <b>${esc(p.cuenta)}</b> como <b>${esc(p.concepto)}</b> a <b>${p.total}</b> fila(s):</p>
+                    <ul class="mb-2">
+                        <li><b>${p.nuevas}</b> no tienen cuenta propia en ese concepto: se les asigna.</li>
+                        ${p.iguales ? `<li><b>${p.iguales}</b> ya tienen esa misma cuenta: no cambian.</li>` : ''}
+                        ${p.distintas ? `<li><b>${p.distintas}</b> ya tienen otra cuenta: <b>se dejan como están</b>.</li>` : ''}
+                    </ul>
+                    ${p.distintas ? `
+                    <div class="form-check mb-1">
+                        <input class="form-check-input" type="checkbox" id="bloqueReemplazar">
+                        <label class="form-check-label" for="bloqueReemplazar">Reemplazar también esas ${p.distintas}</label>
+                    </div>
+                    <details><summary>Ver cuáles y su cuenta actual</summary>
+                        <ul class="mt-1" style="max-height:180px; overflow:auto;">${lista}</ul>
+                        ${p.distintas > p.lista_distintas.length ? `<div class="text-muted">… y ${p.distintas - p.lista_distintas.length} más.</div>` : ''}
+                    </details>` : ''}
+                    <p class="text-muted mt-2 mb-0">Se aplica a los documentos que se contabilicen desde ahora.</p>
+                </div>`;
+            let reemplazar = false;
+            if (window.Swal) {
+                const conf = await Swal.fire({
+                    title: 'Asignar cuenta en bloque', html, icon: 'question', width: 620,
+                    showCancelButton: true, confirmButtonText: 'Asignar', cancelButtonText: 'Cancelar',
+                    preConfirm: () => { reemplazar = !!Swal.getPopup().querySelector('#bloqueReemplazar')?.checked; },
+                });
+                if (!conf.isConfirmed) return;
+            } else if (!confirm(`Asignar ${p.cuenta} a ${p.nuevas} fila(s)?`)) {
+                return;
+            }
+            if (!reemplazar && p.nuevas === 0) {
+                if (window.Swal) Swal.fire('Nada que cambiar', 'No marcó «Reemplazar» y las demás ya tienen cuenta: no se cambió nada.', 'info');
+                return;
+            }
+
+            const fd2 = ASIENTOPROG_bloqueDatos(tipo);
+            fd2.append('id_asiento_tipo', idConcepto);
+            fd2.append('id_cuenta', st.cuenta.id);
+            fd2.append('reemplazar', reemplazar ? '1' : '');
+            const r = await ASIENTOPROG_bloquePost('asignarCuentaBloqueAjax', fd2);
+            let msg = `Se asignó la cuenta a ${r.asignadas} fila(s).`;
+            if (r.reemplazadas) msg += ` Se reemplazó en ${r.reemplazadas}.`;
+            if (r.omitidas) msg += ` ${r.omitidas} se dejaron como estaban.`;
+            st.cuenta = null;
+            barra.querySelector('[data-bloque-cuenta]').value = '';
+            ASIENTOPROG_bloqueTerminar(tipo, msg);
+        } catch (e) {
+            ASIENTOPROG_bloqueError(e);
+        } finally {
+            st.enCurso = false;
+            boton.disabled = false;
+        }
+    }
+
+    /** «Copiar de General» para todas las seleccionadas (solo lo que a cada una le falta). */
+    async function ASIENTOPROG_bloqueCopiarGeneral(tipo) {
+        const st = ASIENTOPROG_tablaEstado(tipo);
+        const barra = document.getElementById(`dimBloque_${tipo}`);
+        if (st.enCurso || !barra) return;
+        const cuantas = st.todas ? st.total : st.sel.size;
+        if (window.Swal) {
+            const conf = await Swal.fire({
+                title: 'Copiar de General',
+                html: `A cada una de las <b>${cuantas}</b> fila(s) seleccionadas se le pondrán, como cuentas propias,
+                       las de la configuración General que todavía no tenga. <b>No se cambia ninguna cuenta ya puesta.</b>`,
+                icon: 'question', showCancelButton: true, confirmButtonText: 'Copiar', cancelButtonText: 'Cancelar',
+            });
+            if (!conf.isConfirmed) return;
+        } else if (!confirm(`Copiar de General a ${cuantas} fila(s)?`)) {
+            return;
+        }
+        st.enCurso = true;
+        const boton = barra.querySelector('[data-bloque-copiar]');
+        boton.disabled = true;
+        try {
+            const r = await ASIENTOPROG_bloquePost('copiarGeneralBloqueAjax', ASIENTOPROG_bloqueDatos(tipo));
+            ASIENTOPROG_bloqueTerminar(tipo, r.cuentas
+                ? `Se copiaron ${r.cuentas} cuenta(s) de General a ${r.entidades} fila(s).`
+                : 'Las filas seleccionadas ya tenían todas las cuentas de General.');
+        } catch (e) {
+            ASIENTOPROG_bloqueError(e);
+        } finally {
+            st.enCurso = false;
+            boton.disabled = false;
+        }
     }
 
     function ASIENTOPROG_tarjetasDim(tipo, filas) {

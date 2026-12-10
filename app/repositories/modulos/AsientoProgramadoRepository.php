@@ -1743,7 +1743,97 @@ class AsientoProgramadoRepository extends BaseRepository
         string $buscar,
         ?int $anio,
         int $page,
-        int $perPage
+        int $perPage,
+        bool $soloSinCuenta = false
+    ): array {
+        $q = $this->consultaEntidadesRegla($idEmpresa, $dim, $tipoAsiento, $principales, $buscar, $anio, $soloSinCuenta);
+
+        $st = $this->db->prepare("SELECT COUNT(*) FROM ({$q['sql']}) y");
+        $st->execute($q['params']);
+        $total = (int) $st->fetchColumn();
+
+        $perPage = max(1, $perPage);
+        $offset  = (max(1, $page) - 1) * $perPage;
+        $sql = "SELECT y.* FROM ({$q['sql']}) y
+                ORDER BY y.tiene_principal ASC, UPPER(y.nombre) ASC, y.clave ASC
+                LIMIT {$perPage} OFFSET {$offset}";
+        $st = $this->db->prepare($sql);
+        $st->execute($q['params']);
+        return ['rows' => $st->fetchAll(PDO::FETCH_ASSOC), 'total' => $total];
+    }
+
+    /**
+     * Asignación en bloque: TODAS las entidades de la tabla de reglas que cumplen los filtros de
+     * pantalla (buscador, año, «Solo sin cuenta propia»), sin paginar. Devuelve hasta $max + 1
+     * filas para que quien llama sepa si se pasó del tope. [clave => nombre]
+     *
+     * @param string[] $principales
+     * @return array<string, string>
+     */
+    public function clavesEntidadesRegla(
+        int $idEmpresa,
+        string $dim,
+        string $tipoAsiento,
+        array $principales,
+        string $buscar,
+        ?int $anio,
+        bool $soloSinCuenta,
+        int $max
+    ): array {
+        $q = $this->consultaEntidadesRegla($idEmpresa, $dim, $tipoAsiento, $principales, $buscar, $anio, $soloSinCuenta);
+        $limite = max(1, $max) + 1;
+        $st = $this->db->prepare("SELECT y.clave, y.nombre FROM ({$q['sql']}) y
+                                  ORDER BY UPPER(y.nombre) ASC, y.clave ASC LIMIT {$limite}");
+        $st->execute($q['params']);
+        $out = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $out[(string) $r['clave']] = (string) $r['nombre'];
+        }
+        return $out;
+    }
+
+    /**
+     * Asignación en bloque con una lista de claves elegidas a mano: devuelve solo las que son
+     * entidades de esa tabla de reglas en la empresa (sin filtros de año ni buscador), para que
+     * una petición armada a mano no cree reglas de entidades ajenas. [clave => nombre]
+     *
+     * @param string[] $claves
+     * @return array<string, string>
+     */
+    public function filtrarClavesEntidadesRegla(int $idEmpresa, string $dim, string $tipoAsiento, array $claves): array
+    {
+        $claves = array_values(array_unique(array_filter(array_map(fn($c) => trim((string) $c), $claves), fn($c) => $c !== '')));
+        if (!$claves) {
+            return [];
+        }
+        $q = $this->consultaEntidadesRegla($idEmpresa, $dim, $tipoAsiento, [], '', null, false, $claves);
+        $st = $this->db->prepare("SELECT y.clave, y.nombre FROM ({$q['sql']}) y ORDER BY UPPER(y.nombre) ASC, y.clave ASC");
+        $st->execute($q['params']);
+        $out = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $out[(string) $r['clave']] = (string) $r['nombre'];
+        }
+        return $out;
+    }
+
+    /**
+     * Consulta común de la tabla de reglas por entidad (listado paginado, «todas las del filtro» y
+     * validación de claves): SELECT clave, nombre, identificacion, tiene_principal, ya filtrada por
+     * el buscador, «Solo sin cuenta propia» ($soloSinCuenta) y, si se da, la lista $soloClaves.
+     *
+     * @param string[] $principales
+     * @param string[]|null $soloClaves
+     * @return array{sql: string, params: array}
+     */
+    private function consultaEntidadesRegla(
+        int $idEmpresa,
+        string $dim,
+        string $tipoAsiento,
+        array $principales,
+        string $buscar,
+        ?int $anio,
+        bool $soloSinCuenta,
+        ?array $soloClaves = null
     ): array {
         $docs = self::DOCS_POR_TIPO_ASIENTO[$tipoAsiento] ?? null;
         if ($docs === null || !in_array($dim, self::DIMS_TABLA_REGLAS, true)) {
@@ -1822,9 +1912,10 @@ class AsientoProgramadoRepository extends BaseRepository
             }
         }
 
-        $st = $this->db->prepare("SELECT COUNT(*) FROM ({$base}) x{$filtro}");
-        $st->execute($params);
-        $total = (int) $st->fetchColumn();
+        if ($soloClaves !== null) {
+            $cond = 'x.clave IN (SELECT jsonb_array_elements_text(' . $p(json_encode(array_values($soloClaves), JSON_UNESCAPED_UNICODE)) . '::jsonb))';
+            $filtro .= ($filtro === '' ? ' WHERE ' : ' AND ') . $cond;
+        }
 
         // ¿Ya tiene cuenta propia en algún concepto principal (columna de la tabla)?
         $codigos = array_values(array_filter($principales, fn($c) => is_string($c) && preg_match('/^[A-Z0-9_]{1,60}$/', $c)));
@@ -1840,17 +1931,12 @@ class AsientoProgramadoRepository extends BaseRepository
                                      AND at.tipo_asiento = {$p($tipoAsiento)} {$condCodigo}
                                      AND {$condRef})";
 
-        $perPage = max(1, $perPage);
-        $offset  = (max(1, $page) - 1) * $perPage;
-        $sql = "SELECT y.* FROM (
-                    SELECT x.clave, x.nombre, x.identificacion, {$tienePrincipal} AS tiene_principal
-                    FROM ({$base}) x{$filtro}
-                ) y
-                ORDER BY y.tiene_principal ASC, UPPER(y.nombre) ASC, y.clave ASC
-                LIMIT {$perPage} OFFSET {$offset}";
-        $st = $this->db->prepare($sql);
-        $st->execute($params);
-        return ['rows' => $st->fetchAll(PDO::FETCH_ASSOC), 'total' => $total];
+        $sql = "SELECT x.clave, x.nombre, x.identificacion, {$tienePrincipal} AS tiene_principal
+                FROM ({$base}) x{$filtro}";
+        if ($soloSinCuenta) {
+            $sql = "SELECT z.* FROM ({$sql}) z WHERE z.tiene_principal = false";
+        }
+        return ['sql' => $sql, 'params' => $params];
     }
 
     /**
@@ -2734,5 +2820,130 @@ class AsientoProgramadoRepository extends BaseRepository
         );
         $st->execute([':tr' => $tipoReferencia, ':id' => $id, ':e' => $idEmpresa]);
         return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    // ── Asignación de cuentas en bloque (tablas de reglas por entidad) ──────────────────────────
+
+    /**
+     * Candado transaccional de las reglas de una dimensión (proveedor, cliente, item_compra…) de la
+     * empresa: serializa «leer reglas existentes → crear/actualizar» de una asignación en bloque
+     * para que dos usuarios aplicando a la vez no dupliquen reglas. Se libera al COMMIT/ROLLBACK.
+     */
+    public function lockReglasDimension(int $idEmpresa, string $tipoReferencia): void
+    {
+        $st = $this->db->prepare("SELECT pg_advisory_xact_lock(hashtext('reglas_dim:' || :e || ':' || :tr))");
+        $st->execute([':e' => $idEmpresa, ':tr' => $tipoReferencia]);
+    }
+
+    /**
+     * Reglas vivas de varias entidades de una dimensión, en una sola consulta: las de los conceptos
+     * del tipo de asiento y las de IVA por tarifa de esa dirección (id_asiento_tipo = 0).
+     * Clave de la entidad: el id como texto, o la descripción del ítem en 'item_compra'.
+     *
+     * @param string[] $claves
+     * @return array<int, array{clave:string, id:int, id_asiento_tipo:int, codigo_tarifa_iva:?string, id_cuenta:?int, cuenta_codigo:?string, cuenta_nombre:?string}>
+     */
+    public function getReglasDeEntidades(
+        int $idEmpresa,
+        string $tipoReferencia,
+        array $claves,
+        string $tipoAsiento,
+        string $direccionIva
+    ): array {
+        $claves = array_values(array_unique(array_map('strval', $claves)));
+        if (!$claves) {
+            return [];
+        }
+        $esItem = $tipoReferencia === 'item_compra';
+        $colClave = $esItem ? 'TRIM(ap.referencia_texto)' : 'ap.id_referencia::text';
+        $sql = "SELECT {$colClave} AS clave, ap.id, ap.id_asiento_tipo, ap.codigo_tarifa_iva, ap.id_cuenta,
+                       pc.codigo AS cuenta_codigo, pc.nombre AS cuenta_nombre
+                  FROM {$this->table} ap
+                  LEFT JOIN asientos_tipo at ON at.id = ap.id_asiento_tipo
+                  LEFT JOIN plan_cuentas pc ON pc.id = ap.id_cuenta AND pc.id_empresa = ap.id_empresa
+                 WHERE ap.id_empresa = :e AND ap.eliminado = false AND ap.tipo_referencia = :tr
+                   AND {$colClave} IN (SELECT jsonb_array_elements_text(:claves::jsonb))
+                   AND (   (ap.id_asiento_tipo > 0 AND at.tipo_asiento = :ta)
+                        OR (ap.id_asiento_tipo = 0 AND ap.direccion_iva = :dir AND ap.codigo_tarifa_iva IS NOT NULL))
+                 ORDER BY ap.id";
+        $st = $this->db->prepare($sql);
+        $st->execute([
+            ':e'      => $idEmpresa,
+            ':tr'     => $tipoReferencia,
+            ':claves' => json_encode($claves, JSON_UNESCAPED_UNICODE),
+            ':ta'     => $tipoAsiento,
+            ':dir'    => $direccionIva,
+        ]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Cuentas de la configuración General de un tipo de asiento que se pueden copiar a una regla
+     * por entidad: los conceptos con cuenta y, si $conIva, el IVA por tarifa con cuenta
+     * ($tipoRefIva: iva_ventas_factura | iva_compras_factura | iva_recibos_venta). Mismo criterio
+     * que el botón «Copiar de General» de una fila.
+     *
+     * @return array<int, array{id_asiento_tipo:int, id_cuenta:int, tarifa:?string, concepto:string}>
+     */
+    public function getCuentasGeneralesParaCopiar(int $idEmpresa, string $tipoAsiento, ?string $tipoRefIva): array
+    {
+        $out = [];
+        foreach ($this->getReglasGeneralesPorConcepto($idEmpresa, $tipoAsiento) as $r) {
+            if ((int) $r['id_asiento_tipo'] > 0 && !empty($r['id_cuenta'])) {
+                $out[] = ['id_asiento_tipo' => (int) $r['id_asiento_tipo'], 'id_cuenta' => (int) $r['id_cuenta'],
+                          'tarifa' => null, 'concepto' => (string) $r['concepto']];
+            }
+        }
+        if ($tipoRefIva !== null) {
+            $iva = match ($tipoRefIva) {
+                'iva_ventas_factura'  => $this->getReglasIvaVentas($idEmpresa),
+                'iva_compras_factura' => $this->getReglasIvaCompras($idEmpresa),
+                'iva_recibos_venta'   => $this->getReglasIvaRecibosVenta($idEmpresa),
+                default               => [],
+            };
+            foreach ($iva as $r) {
+                if (!empty($r['id_cuenta'])) {
+                    $out[] = ['id_asiento_tipo' => 0, 'id_cuenta' => (int) $r['id_cuenta'],
+                              'tarifa' => (string) $r['id_referencia'], 'concepto' => (string) $r['concepto']];
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Id de la regla viva de UNA entidad para un concepto (o, si $codigoTarifaIva, para esa tarifa
+     * de IVA: id_asiento_tipo = 0 se comparte entre tarifas). En 'item_compra' la entidad es el
+     * texto del ítem; en las demás, el id. null si no tiene.
+     */
+    public function findReglaDimension(
+        int $idEmpresa,
+        int $idAsientoTipo,
+        string $tipoReferencia,
+        ?int $idReferencia,
+        ?string $referenciaTexto,
+        ?string $codigoTarifaIva
+    ): ?int {
+        $esItem = $tipoReferencia === 'item_compra';
+        $esIva  = $codigoTarifaIva !== null && $codigoTarifaIva !== '';
+        $sql = "SELECT id FROM {$this->table}
+                 WHERE id_empresa = :e AND eliminado = false AND tipo_referencia = :tr
+                   AND id_asiento_tipo = :at";
+        $params = [':e' => $idEmpresa, ':tr' => $tipoReferencia, ':at' => $esIva ? 0 : $idAsientoTipo];
+        if ($esItem) {
+            $sql .= ' AND TRIM(referencia_texto) = :txt';
+            $params[':txt'] = trim((string) $referenciaTexto);
+        } else {
+            $sql .= ' AND id_referencia = :ref';
+            $params[':ref'] = (int) $idReferencia;
+        }
+        if ($esIva) {
+            $sql .= ' AND codigo_tarifa_iva = :tarifa';
+            $params[':tarifa'] = $codigoTarifaIva;
+        }
+        $st = $this->db->prepare($sql . ' ORDER BY id LIMIT 1');
+        $st->execute($params);
+        $id = $st->fetchColumn();
+        return $id !== false ? (int) $id : null;
     }
 }

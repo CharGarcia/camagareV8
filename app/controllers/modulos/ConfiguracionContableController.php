@@ -1433,7 +1433,8 @@ class ConfiguracionContableController extends BaseModuloController
         try {
             $res = $this->repository->listarEntidadesRegla(
                 $idEmpresa, $dim, $tipoAsiento, $principales, $q,
-                ctype_digit($anio) ? (int) $anio : null, $page, $perPage
+                ctype_digit($anio) ? (int) $anio : null, $page, $perPage,
+                ($_GET['solo_sin_cuenta'] ?? '') === '1'
             );
             echo json_encode([
                 'ok'       => true,
@@ -1601,80 +1602,105 @@ class ConfiguracionContableController extends BaseModuloController
         $this->requireCrear();
         header('Content-Type: application/json');
 
-        $idEmpresa = (int) $_SESSION['id_empresa'];
-        $idUsuario = (int) $_SESSION['id_usuario'];
-
-        $idAsientoTipo = (int) ($_POST['id_asiento_tipo'] ?? 0);
-        $idCuenta = (int) ($_POST['id_cuenta'] ?? 0);
-        $idReferencia = (int) ($_POST['id_referencia'] ?? 0);
-        $tipoReferencia = trim($_POST['tipo_referencia'] ?? '');
-        $referenciaTexto = trim($_POST['referencia_texto'] ?? '');
-
-        // 'item_compra' (regla por nombre del ítem de compra) usa clave de TEXTO, no id entero.
-        // En Compras, la dimensión "Producto" SIEMPRE usa esta clave de texto (ítems no catalogados),
-        // así que un override de IVA por producto en Compras también llega aquí con tipo_referencia='item_compra'.
-        $esItem = ($tipoReferencia === 'item_compra');
-
-        // Override de cuenta de IVA por dimensión: no depende de un concepto de asientos_tipo
-        // (id_asiento_tipo=0), se identifica por codigo_tarifa_iva + direccion_iva en su lugar.
-        $codigoTarifaIva = trim($_POST['codigo_tarifa_iva'] ?? '');
-        $esOverrideIva = $codigoTarifaIva !== '' && ($esItem || in_array($tipoReferencia, ['cliente', 'proveedor', 'producto', 'categoria', 'marca'], true));
-        $tipoAsientoPost = trim($_POST['tipo_asiento'] ?? '');
-        // 'recibo' es distinto de 'venta' a propósito: sin esto, un override de IVA por producto en
-        // Facturas y otro en Recibos para el mismo producto+tarifa colisionarían en la misma fila.
-        $direccionIva = match ($tipoAsientoPost) {
-            'adquisiciones_compras' => 'compra',
-            'recibos_venta' => 'recibo',
-            default => 'venta',
-        };
-
-        if (($idAsientoTipo <= 0 && !$esOverrideIva) || $idCuenta <= 0 || $tipoReferencia === '' || ($esItem ? $referenciaTexto === '' : $idReferencia <= 0)) {
-            echo json_encode(['ok' => false, 'error' => 'Parámetros incompletos. Debe seleccionar una entidad/ítem y una cuenta válida.']);
-            exit;
-        }
-
         try {
-            // Comprobar si ya existe una regla para esa dimensión específica y asiento tipo
-            // (o, si es IVA, para esa dimensión/ítem + tarifa: id_asiento_tipo=0 se comparte entre tarifas).
-            $db = Database::getConnection();
-            if ($esOverrideIva && $esItem) {
-                $stCheck = $db->prepare("SELECT id FROM asientos_programados
-                                         WHERE id_empresa = ? AND id_asiento_tipo = 0 AND tipo_referencia = 'item_compra' AND TRIM(referencia_texto) = ? AND codigo_tarifa_iva = ? AND eliminado = false");
-                $stCheck->execute([$idEmpresa, $referenciaTexto, $codigoTarifaIva]);
-            } elseif ($esItem) {
-                $stCheck = $db->prepare("SELECT id FROM asientos_programados
-                                         WHERE id_empresa = ? AND id_asiento_tipo = ? AND tipo_referencia = ? AND TRIM(referencia_texto) = ? AND eliminado = false");
-                $stCheck->execute([$idEmpresa, $idAsientoTipo, $tipoReferencia, $referenciaTexto]);
-            } elseif ($esOverrideIva) {
-                $stCheck = $db->prepare("SELECT id FROM asientos_programados
-                                         WHERE id_empresa = ? AND id_asiento_tipo = 0 AND id_referencia = ? AND tipo_referencia = ? AND codigo_tarifa_iva = ? AND eliminado = false");
-                $stCheck->execute([$idEmpresa, $idReferencia, $tipoReferencia, $codigoTarifaIva]);
-            } else {
-                $stCheck = $db->prepare("SELECT id FROM asientos_programados
-                                         WHERE id_empresa = ? AND id_asiento_tipo = ? AND id_referencia = ? AND tipo_referencia = ? AND eliminado = false");
-                $stCheck->execute([$idEmpresa, $idAsientoTipo, $idReferencia, $tipoReferencia]);
-            }
-            $idExistente = $stCheck->fetchColumn();
-
-            $dataRule = [
-                'id_asiento_tipo'  => $esOverrideIva ? 0 : $idAsientoTipo,
-                'id_cuenta'        => $idCuenta,
-                'id_referencia'    => $esItem ? null : $idReferencia,
-                'tipo_referencia'  => $tipoReferencia,
-                'referencia_texto' => $esItem ? $referenciaTexto : null,
-                'codigo_tarifa_iva' => $esOverrideIva ? $codigoTarifaIva : null,
-                'direccion_iva'    => $esOverrideIva ? $direccionIva : null,
-            ];
-
-            if ($idExistente) {
-                // Actualizar usando el servicio
-                $this->service->actualizar((int)$idExistente, $dataRule, $idEmpresa, $idUsuario);
-            } else {
-                // Insertar usando el servicio
-                $this->service->registrar($dataRule, $idEmpresa, $idUsuario);
-            }
+            // 'item_compra' (regla por nombre del ítem de compra) usa clave de TEXTO, no id entero;
+            // con codigo_tarifa_iva es un override de IVA por tarifa (id_asiento_tipo = 0).
+            $this->service->guardarReglaDimension([
+                'id_asiento_tipo'   => $_POST['id_asiento_tipo'] ?? 0,
+                'id_cuenta'         => $_POST['id_cuenta'] ?? 0,
+                'id_referencia'     => $_POST['id_referencia'] ?? 0,
+                'tipo_referencia'   => $_POST['tipo_referencia'] ?? '',
+                'referencia_texto'  => $_POST['referencia_texto'] ?? '',
+                'codigo_tarifa_iva' => $_POST['codigo_tarifa_iva'] ?? '',
+                'tipo_asiento'      => $_POST['tipo_asiento'] ?? '',
+            ], (int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario']);
 
             echo json_encode(['ok' => true, 'msg' => 'Regla de dimensión guardada correctamente.']);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+        }
+        exit;
+    }
+
+    /**
+     * Selección de una asignación en bloque (tabla de reglas por entidad), tal como la manda la
+     * pantalla: las claves marcadas (JSON) o «todas las del filtro» con el buscador, el año y
+     * «Solo sin cuenta propia». La valida y la resuelve AsientoProgramadoService.
+     */
+    private function seleccionBloqueDePost(): array
+    {
+        $claves = json_decode((string) ($_POST['claves'] ?? '[]'), true);
+        return [
+            'dim'             => trim((string) ($_POST['dim'] ?? '')),
+            'tipo_asiento'    => trim((string) ($_POST['tipo_asiento'] ?? '')),
+            'principales'     => explode(',', (string) ($_POST['principales'] ?? '')),
+            'claves'          => is_array($claves) ? $claves : [],
+            'todas'           => ($_POST['todas'] ?? '') === '1',
+            'q'               => (string) ($_POST['q'] ?? ''),
+            'anio'            => (string) ($_POST['anio'] ?? ''),
+            'solo_sin_cuenta' => ($_POST['solo_sin_cuenta'] ?? '') === '1',
+        ];
+    }
+
+    /** Asignación en bloque: qué pasaría (cuántas se asignan, cuántas ya tienen otra cuenta). No escribe. */
+    public function previsualizarAsignacionBloqueAjax(): void
+    {
+        $this->requireCrear();
+        header('Content-Type: application/json');
+        try {
+            $data = $this->service->previsualizarAsignacionBloque(
+                $this->seleccionBloqueDePost(),
+                (int) ($_POST['id_asiento_tipo'] ?? 0),
+                (int) ($_POST['id_cuenta'] ?? 0),
+                (int) $_SESSION['id_empresa']
+            );
+            echo json_encode(['ok' => true, 'data' => $data]);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+        }
+        exit;
+    }
+
+    /** Asignación en bloque: pone la cuenta en el concepto a todas las seleccionadas. */
+    public function asignarCuentaBloqueAjax(): void
+    {
+        $this->requireCrear();
+        $reemplazar = ($_POST['reemplazar'] ?? '') === '1';
+        if ($reemplazar) {
+            $this->requireActualizar();
+        }
+        header('Content-Type: application/json');
+        try {
+            $data = $this->service->asignarCuentaEnBloque(
+                $this->seleccionBloqueDePost(),
+                (int) ($_POST['id_asiento_tipo'] ?? 0),
+                (int) ($_POST['id_cuenta'] ?? 0),
+                $reemplazar,
+                (int) $_SESSION['id_empresa'],
+                (int) $_SESSION['id_usuario']
+            );
+            echo json_encode(['ok' => true, 'data' => $data]);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+        }
+        exit;
+    }
+
+    /** «Copiar de General» para todas las seleccionadas (solo lo que les falta). */
+    public function copiarGeneralBloqueAjax(): void
+    {
+        $this->requireCrear();
+        header('Content-Type: application/json');
+        try {
+            $data = $this->service->copiarGeneralEnBloque(
+                $this->seleccionBloqueDePost(),
+                (int) $_SESSION['id_empresa'],
+                (int) $_SESSION['id_usuario']
+            );
+            echo json_encode(['ok' => true, 'data' => $data]);
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             echo json_encode(['ok' => false, 'error' => $e->getMessage()]);

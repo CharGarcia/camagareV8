@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/configuracion-contable
 tipo: modulo
 visibilidad: admin
-etiquetas: configuracion contable, cuentas por documento, asiento por empleado, un asiento por empleado, un solo asiento del rol, asiento general de nomina, asiento del rol mensual, asiento automatico, parametrizacion, ventas, compras, cierre, tipo de produccion, bien, servicio, filtro por año, periodo, listado de proveedores, listado de clientes, cobros y pagos, ingresos y egresos, forma de pago, cuenta bancaria, efectivo, misma cuenta en los dos bloques, formas hermanas, cheques y transferencias, mismo banco, numero de cuenta, nomina, rol de pagos, prestamo quirografario, prestamo hipotecario, prestamo empresa, prestamos iess, cuentas opcionales, fondos de reserva pagados en rol, decimo mensualizado, fondos de reserva por pagar iess, planilla iess, ingresos no gravados, costo de ventas, costo de venta, inventario, asiento sin costo, no sale el costo, cuenta de iva del cliente, reglas por cliente, buscar proveedor, buscar cliente, buscar ficha, filtrar fichas, muchos proveedores, cuentas faltantes, modulos que contabilizan, apagar asientos, no generar asientos, no contabilizar, desactivar contabilidad, interruptor, consignaciones sin asiento, aviso de asientos pendientes, asientos pendientes en el balance, proveedores sin cuentas, clientes sin cuentas, productos sin cuentas, pendientes de configurar, retenciones en venta, retenciones en compra, retencion de renta, no aparecen las retenciones, codigo de retencion, catalogo de retenciones sri, codigo ats, codigo del anexo, retencion mal asignada, codigo de retencion no existe, en que documento esta el error, retencion con codigo invalido, sugerencias, sugerir cuentas, proveedores que compran lo mismo, copiar cuentas de otro proveedor, misma cuenta para varios proveedores, gasolineras, proveedores parecidos, por que se sugiere, cuentas del proveedor de origen, porcentaje de coincidencia, elegir proveedor de origen, por que se sugiere, cuentas del proveedor de origen, porcentaje de coincidencia, elegir proveedor de origen, subtotal de compras, cuenta de gasto del proveedor, mostrar las demas cuentas, ver todas las cuentas, tipo de asiento no aparece, falta tipo de asiento en el selector, modulo apagado, personalizar asiento contable, tabla de proveedores, detalle de compras, cuenta de subtotal por proveedor, recibos de venta, copiar configuracion de facturas, recibos con otras cuentas, recibo sin asiento, igualar recibos y facturas, ajustes de inventario, asiento de ajustes, sobrante de inventario, faltante de inventario, merma, perdida de inventario, baja de inventario, iva al gasto, iva en compras al gasto, iva no deducible, cuenta de gasto en el iva, iva como costo, centro de costo en el buscador, proyecto en el buscador, ver centro de costo de la cuenta, produccion, cuentas de produccion, productos en proceso, materia prima, producto terminado, mano de obra aplicada, costos indirectos aplicados, merma anormal, orden de produccion, asignar categoria, asignar marca, producto sin categoria, producto sin marca
-version: 1.46
+etiquetas: configuracion contable, cuentas por documento, asiento por empleado, un asiento por empleado, un solo asiento del rol, asiento general de nomina, asiento del rol mensual, asiento automatico, parametrizacion, ventas, compras, cierre, tipo de produccion, bien, servicio, filtro por año, periodo, listado de proveedores, listado de clientes, cobros y pagos, ingresos y egresos, forma de pago, cuenta bancaria, efectivo, misma cuenta en los dos bloques, formas hermanas, cheques y transferencias, mismo banco, numero de cuenta, nomina, rol de pagos, prestamo quirografario, prestamo hipotecario, prestamo empresa, prestamos iess, cuentas opcionales, fondos de reserva pagados en rol, decimo mensualizado, fondos de reserva por pagar iess, planilla iess, ingresos no gravados, costo de ventas, costo de venta, inventario, asiento sin costo, no sale el costo, cuenta de iva del cliente, reglas por cliente, buscar proveedor, buscar cliente, buscar ficha, filtrar fichas, muchos proveedores, cuentas faltantes, modulos que contabilizan, apagar asientos, no generar asientos, no contabilizar, desactivar contabilidad, interruptor, consignaciones sin asiento, aviso de asientos pendientes, asientos pendientes en el balance, proveedores sin cuentas, clientes sin cuentas, productos sin cuentas, pendientes de configurar, retenciones en venta, retenciones en compra, retencion de renta, no aparecen las retenciones, codigo de retencion, catalogo de retenciones sri, codigo ats, codigo del anexo, retencion mal asignada, codigo de retencion no existe, en que documento esta el error, retencion con codigo invalido, sugerencias, sugerir cuentas, proveedores que compran lo mismo, copiar cuentas de otro proveedor, misma cuenta para varios proveedores, gasolineras, proveedores parecidos, por que se sugiere, cuentas del proveedor de origen, porcentaje de coincidencia, elegir proveedor de origen, asignar en bloque, asignacion masiva, varios proveedores a la vez, varios items a la vez, seleccionar todos, marcar varios, misma cuenta a muchos, solo sin cuenta propia, copiar de general a varios, reemplazar cuentas, subtotal de compras, cuenta de gasto del proveedor, mostrar las demas cuentas, ver todas las cuentas, tipo de asiento no aparece, falta tipo de asiento en el selector, modulo apagado, personalizar asiento contable, tabla de proveedores, detalle de compras, cuenta de subtotal por proveedor, recibos de venta, copiar configuracion de facturas, recibos con otras cuentas, recibo sin asiento, igualar recibos y facturas, ajustes de inventario, asiento de ajustes, sobrante de inventario, faltante de inventario, merma, perdida de inventario, baja de inventario, iva al gasto, iva en compras al gasto, iva no deducible, cuenta de gasto en el iva, iva como costo, centro de costo en el buscador, proyecto en el buscador, ver centro de costo de la cuenta, produccion, cuentas de produccion, productos en proceso, materia prima, producto terminado, mano de obra aplicada, costos indirectos aplicados, merma anormal, orden de produccion, asignar categoria, asignar marca, producto sin categoria, producto sin marca
+version: 1.47
 orden: 5
 estado: activo
 ---
@@ -129,8 +129,10 @@ no admite cuentas de IVA por tarifa.
 Primero salen las que **todavía no tienen cuenta propia en las columnas de la
 tabla** y después las que ya la tienen; cada grupo, en orden alfabético (de la A
 a la Z). Se muestran de 25 en 25 (flechas abajo para cambiar de página). Arriba
-están el **buscador** y el selector de **año**; en Proveedores, además, el botón
-**Sugerencias**.
+están el **buscador**, el selector de **año** y el interruptor **Solo sin cuenta
+propia**, que deja solo las filas que todavía no tienen cuenta en las columnas; en
+Proveedores, además, el botón **Sugerencias**. Cada fila tiene una casilla para
+asignar una cuenta a varias a la vez (ver la sección siguiente).
 
 Cada fila tiene:
 
@@ -159,6 +161,51 @@ Cada fila tiene:
 
 Las entidades sin movimiento no aparecen en la tabla. Las cuentas de un proveedor
 o cliente sin documentos se pueden poner desde la pestaña **Contable** de su ficha.
+
+## Asignar una cuenta a varias filas a la vez
+
+En las tablas de Proveedores, Clientes, Productos (o Ítems de compra), Categorías
+y Marcas se puede poner **la misma cuenta a muchas filas de una sola vez**, en
+lugar de elegirla fila por fila. Ejemplo: todas las gasolineras al gasto de
+*Combustibles*.
+
+1. Filtre lo que quiere configurar: escriba en el buscador (por ejemplo
+   `gasolinera`), elija el año si hace falta y active **Solo sin cuenta propia**
+   para trabajar solo sobre lo pendiente.
+2. Marque las casillas de las filas. La casilla del encabezado marca **toda la
+   página**.
+3. Aparece una barra azul encima de la tabla. Si lo filtrado ocupa más de una
+   página, use **Seleccionar los N que coinciden con el filtro** para incluirlas
+   todas, no solo las 25 visibles.
+4. En la barra elija el **concepto** (las columnas de la tabla: Subtotal,
+   Inventario, Costo de Ventas…; si hay una sola, ya está elegida) y busque la
+   **cuenta**. El buscador ofrece solo cuentas de la naturaleza que admite ese
+   concepto.
+5. Pulse **Asignar**. Antes de guardar, el sistema muestra qué va a pasar:
+   - las filas **sin cuenta propia** en ese concepto reciben la cuenta;
+   - las que **ya tienen esa misma cuenta** no cambian;
+   - las que **ya tienen otra cuenta se dejan como están**. Para cambiarlas
+     también, marque **Reemplazar también esas N** (puede ver cuáles son y qué
+     cuenta tienen hoy).
+
+En la misma barra, **Copiar de General** hace lo mismo que el botón de cada fila,
+pero para todas las seleccionadas: a cada una le pone las cuentas de la
+configuración General que todavía no tenga, sin cambiar ninguna ya puesta.
+
+Detalles:
+
+- Se aplica **exactamente lo filtrado**: con «Seleccionar los N…», el sistema
+  vuelve a calcular la lista con el mismo buscador, año y *Solo sin cuenta propia*.
+- Cambiar el buscador, el año o el interruptor **quita la selección**, para no
+  aplicar sobre una lista que ya no se ve. **Quitar selección** la limpia a mano.
+- Hasta **2.000 filas** por vez. Si son más, acote con el buscador o el año.
+- Repetir la misma asignación no duplica nada: lo que ya tiene esa cuenta no cambia.
+- Queda registrado en el historial del sistema (*ASIGNAR CUENTA EN BLOQUE* o
+  *COPIAR GENERAL EN BLOQUE*), con la cuenta anterior de lo que se reemplazó.
+- Como cualquier cambio de esta pantalla, se aplica a los documentos que se
+  contabilicen **desde ahora**; los asientos ya generados no cambian.
+- Reemplazar cuentas exige, además del permiso de crear, el de **modificar**.
+- No está en Tipo de Producción (solo tiene dos filas) ni en las tarjetas de Empleado.
 
 ## Tarjetas: Empleado
 
@@ -699,6 +746,7 @@ retención, cuentas eliminadas) se configura aquí.
 
 ## Historial de cambios
 
+- **1.47** — **Asignar una cuenta a varias filas a la vez** en las tablas de reglas (Proveedores, Clientes, Productos/Ítems, Categorías y Marcas): casillas por fila, «Seleccionar los N que coinciden con el filtro», confirmación que no pisa las cuentas ya puestas (salvo «Reemplazar») y **Copiar de General** para todas las seleccionadas. Nuevo interruptor **Solo sin cuenta propia** junto al año.
 - **1.46** — **Sugerencias** de proveedores: cada sugerencia explica por qué se propone (ítems en común y % de coincidencia) y muestra las cuentas que tiene el proveedor de origen, que son las que se copiarán. Si hay varios proveedores candidatos se puede elegir de cuál copiar. El filtro también busca por cuenta.
 - **1.45** — El recuadro **Cómo funciona** de la tarjeta *Configuración para: …* muestra la ayuda propia de cada tipo de asiento (antes era el mismo texto de ventas y compras para todos). Nómina: nueva opción en Configuración General para que los empleados que usan las cuentas generales salgan en un solo asiento (por defecto) o en uno por cada empleado. El empleado con cuentas personalizadas siempre tiene su propio asiento. Reemplaza a la opción que estaba en Configuración de Empresa.
 - **1.44** — Nómina incorpora cuatro conceptos opcionales según la forma de pago de los beneficios: *Fondos de Reserva pagados en rol*, *Décimo Tercero mensualizado*, *Décimo Cuarto mensualizado* y *Fondos de Reserva por Pagar IESS*. Lo pagado en el rol deja de ir a *Ingresos No Gravados* cuando el gasto del beneficio tiene cuenta. Las reglas por empleado también se editan desde la pestaña **Contable** de la ficha del empleado.

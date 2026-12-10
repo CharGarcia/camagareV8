@@ -346,6 +346,379 @@ class AsientoProgramadoService
         }
     }
 
+
+    // ── Reglas por entidad: guardar una celda y asignar en bloque ───────────────────────────────
+
+    /** Tope de filas de una asignación en bloque (docs/diseno/asignacion-cuentas-en-bloque.md). */
+    public const MAX_BLOQUE = 2000;
+
+    /** Dirección del IVA por dimensión según el tipo de asiento (direccion_iva). */
+    private static function direccionIva(string $tipoAsiento): string
+    {
+        return match ($tipoAsiento) {
+            'adquisiciones_compras' => 'compra',
+            'recibos_venta'         => 'recibo',
+            default                 => 'venta',
+        };
+    }
+
+    /**
+     * Guarda la cuenta de UN concepto de una entidad (celda de la tabla de reglas o «Copiar de
+     * General» de una fila): la crea o, si ya tenía una, la cambia. Antes vivía en
+     * ConfiguracionContableController::guardarReglaDimensionAjax con SQL propio.
+     *
+     * $d: id_asiento_tipo, id_cuenta, tipo_referencia, id_referencia | referencia_texto,
+     *     codigo_tarifa_iva (IVA por tarifa), tipo_asiento.
+     */
+    public function guardarReglaDimension(array $d, int $idEmpresa, int $idUsuario): void
+    {
+        $idAsientoTipo   = (int) ($d['id_asiento_tipo'] ?? 0);
+        $idCuenta        = (int) ($d['id_cuenta'] ?? 0);
+        $idReferencia    = (int) ($d['id_referencia'] ?? 0);
+        $tipoReferencia  = trim((string) ($d['tipo_referencia'] ?? ''));
+        $referenciaTexto = trim((string) ($d['referencia_texto'] ?? ''));
+        $codigoTarifaIva = trim((string) ($d['codigo_tarifa_iva'] ?? ''));
+        $esItem = $tipoReferencia === 'item_compra';
+        $esOverrideIva = $codigoTarifaIva !== ''
+            && ($esItem || in_array($tipoReferencia, ['cliente', 'proveedor', 'producto', 'categoria', 'marca'], true));
+
+        if (($idAsientoTipo <= 0 && !$esOverrideIva) || $idCuenta <= 0 || $tipoReferencia === ''
+            || ($esItem ? $referenciaTexto === '' : $idReferencia <= 0)) {
+            throw new Exception('Parámetros incompletos. Debe seleccionar una entidad/ítem y una cuenta válida.');
+        }
+
+        $data = [
+            'id_asiento_tipo'   => $esOverrideIva ? 0 : $idAsientoTipo,
+            'id_cuenta'         => $idCuenta,
+            'id_referencia'     => $esItem ? null : $idReferencia,
+            'tipo_referencia'   => $tipoReferencia,
+            'referencia_texto'  => $esItem ? $referenciaTexto : null,
+            'codigo_tarifa_iva' => $esOverrideIva ? $codigoTarifaIva : null,
+            'direccion_iva'     => $esOverrideIva ? self::direccionIva(trim((string) ($d['tipo_asiento'] ?? ''))) : null,
+        ];
+
+        $idExistente = $this->repo->findReglaDimension(
+            $idEmpresa, $idAsientoTipo, $tipoReferencia,
+            $esItem ? null : $idReferencia, $esItem ? $referenciaTexto : null,
+            $esOverrideIva ? $codigoTarifaIva : null
+        );
+        if ($idExistente) {
+            $this->actualizar($idExistente, $data, $idEmpresa, $idUsuario);
+        } else {
+            $this->registrar($data, $idEmpresa, $idUsuario);
+        }
+    }
+
+    /**
+     * Resuelve qué entidades abarca una asignación en bloque.
+     *
+     * $sel: dim, tipo_asiento, principales (string[]), y
+     *   - claves (string[]): las marcadas a mano (se validan contra la empresa), o
+     *   - todas = true + q, anio, solo_sin_cuenta: todas las que cumplen los filtros de pantalla
+     *     (se recalculan aquí, así se aplica exactamente lo que el usuario filtró).
+     *
+     * @return array{dim:string, tipo_asiento:string, tipo_referencia:string, es_item:bool, entidades:array<string,string>}
+     */
+    private function resolverSeleccionBloque(array $sel, int $idEmpresa): array
+    {
+        $dim         = trim((string) ($sel['dim'] ?? ''));
+        $tipoAsiento = trim((string) ($sel['tipo_asiento'] ?? ''));
+        $principales = array_values(array_filter(array_map('trim', (array) ($sel['principales'] ?? []))));
+        $esItem = $dim === 'producto' && $tipoAsiento === 'adquisiciones_compras';
+
+        try {
+            if (!empty($sel['todas'])) {
+                $anio = trim((string) ($sel['anio'] ?? ''));
+                $entidades = $this->repo->clavesEntidadesRegla(
+                    $idEmpresa, $dim, $tipoAsiento, $principales,
+                    trim((string) ($sel['q'] ?? '')), ctype_digit($anio) ? (int) $anio : null,
+                    !empty($sel['solo_sin_cuenta']), self::MAX_BLOQUE
+                );
+            } else {
+                $claves = (array) ($sel['claves'] ?? []);
+                $entidades = count($claves) > self::MAX_BLOQUE
+                    ? $claves    // se rechaza abajo por el tope, sin consultar
+                    : $this->repo->filtrarClavesEntidadesRegla($idEmpresa, $dim, $tipoAsiento, $claves);
+            }
+        } catch (\InvalidArgumentException $e) {
+            throw new Exception($e->getMessage());
+        }
+
+        if (!$entidades) {
+            throw new Exception('No hay nada seleccionado (o lo seleccionado ya no existe).');
+        }
+        if (count($entidades) > self::MAX_BLOQUE) {
+            throw new Exception('Son más de ' . number_format(self::MAX_BLOQUE, 0, ',', '.')
+                . ' filas. Acote la selección con el buscador o el año y vuelva a intentarlo.');
+        }
+        return [
+            'dim'             => $dim,
+            'tipo_asiento'    => $tipoAsiento,
+            'tipo_referencia' => $esItem ? 'item_compra' : $dim,
+            'es_item'         => $esItem,
+            'entidades'       => $entidades,
+        ];
+    }
+
+    /** Concepto (de ese tipo de asiento) y cuenta válidos para asignar en bloque; si no, excepción. */
+    private function validarConceptoYCuentaBloque(int $idAsientoTipo, int $idCuenta, string $tipoAsiento, int $idEmpresa): array
+    {
+        $concepto = $idAsientoTipo > 0 ? $this->repo->getAsientoTipoVivo($idAsientoTipo) : null;
+        if ($concepto === null || (string) $concepto['tipo_asiento'] !== $tipoAsiento) {
+            throw new Exception('Elija el concepto al que se asignará la cuenta.');
+        }
+        $cuenta = $idCuenta > 0 ? $this->repo->getCuentaMovimientoEmpresa($idEmpresa, $idCuenta) : null;
+        if ($cuenta === null) {
+            throw new Exception('Elija una cuenta de movimiento del plan de cuentas de la empresa.');
+        }
+        if (!self::cuentaCompatible($concepto['tipo_cuenta'], $cuenta['codigo'])) {
+            throw new Exception(sprintf(
+                'La cuenta %s - %s no corresponde al concepto «%s», que admite cuentas de tipo: %s.',
+                $cuenta['codigo'], $cuenta['nombre'], $concepto['concepto'],
+                str_replace(',', ', ', (string) $concepto['tipo_cuenta'])
+            ));
+        }
+        return [$concepto, $cuenta];
+    }
+
+    /**
+     * Reparte la selección según la regla que cada entidad ya tiene en ese concepto:
+     * nuevas (sin cuenta propia), iguales (ya tienen esa cuenta) y distintas (otra cuenta).
+     */
+    private function planAsignacionBloque(array $res, int $idAsientoTipo, int $idCuenta, int $idEmpresa): array
+    {
+        $existentes = [];
+        foreach ($this->repo->getReglasDeEntidades(
+            $idEmpresa, $res['tipo_referencia'], array_map('strval', array_keys($res['entidades'])),
+            $res['tipo_asiento'], self::direccionIva($res['tipo_asiento'])
+        ) as $r) {
+            if ((int) $r['id_asiento_tipo'] === $idAsientoTipo && !isset($existentes[(string) $r['clave']])) {
+                $existentes[(string) $r['clave']] = $r;
+            }
+        }
+        $plan = ['nuevas' => [], 'iguales' => [], 'distintas' => []];
+        foreach ($res['entidades'] as $clave => $nombre) {
+            $clave = (string) $clave;
+            $r = $existentes[$clave] ?? null;
+            if ($r === null || empty($r['id_cuenta'])) {
+                $plan['nuevas'][$clave] = ['nombre' => $nombre, 'regla' => $r];
+            } elseif ((int) $r['id_cuenta'] === $idCuenta) {
+                $plan['iguales'][$clave] = ['nombre' => $nombre, 'regla' => $r];
+            } else {
+                $plan['distintas'][$clave] = ['nombre' => $nombre, 'regla' => $r];
+            }
+        }
+        return $plan;
+    }
+
+    /**
+     * Lo que haría una asignación en bloque, sin escribir nada (para la confirmación de pantalla).
+     *
+     * @return array{total:int, nuevas:int, iguales:int, distintas:int, lista_distintas:array, concepto:string, cuenta:string}
+     */
+    public function previsualizarAsignacionBloque(array $sel, int $idAsientoTipo, int $idCuenta, int $idEmpresa): array
+    {
+        $res = $this->resolverSeleccionBloque($sel, $idEmpresa);
+        [$concepto, $cuenta] = $this->validarConceptoYCuentaBloque($idAsientoTipo, $idCuenta, $res['tipo_asiento'], $idEmpresa);
+        $plan = $this->planAsignacionBloque($res, $idAsientoTipo, $idCuenta, $idEmpresa);
+
+        $lista = [];
+        foreach (array_slice($plan['distintas'], 0, 100, true) as $x) {
+            $lista[] = [
+                'nombre' => $x['nombre'],
+                'cuenta' => trim(($x['regla']['cuenta_codigo'] ?? '') . ' - ' . ($x['regla']['cuenta_nombre'] ?? ''), ' -'),
+            ];
+        }
+        return [
+            'total'           => count($res['entidades']),
+            'nuevas'          => count($plan['nuevas']),
+            'iguales'         => count($plan['iguales']),
+            'distintas'       => count($plan['distintas']),
+            'lista_distintas' => $lista,
+            'concepto'        => (string) $concepto['concepto'],
+            'cuenta'          => $cuenta['codigo'] . ' - ' . $cuenta['nombre'],
+        ];
+    }
+
+    /**
+     * Pone la misma cuenta, en un concepto, a todas las entidades seleccionadas. Las que ya tienen
+     * otra cuenta en ese concepto se dejan como están salvo $reemplazar. Una transacción, bajo
+     * candado de la dimensión, con un solo registro de auditoría (antes/después).
+     * Idempotente: repetirla no duplica reglas.
+     *
+     * @return array{asignadas:int, reemplazadas:int, omitidas:int, iguales:int}
+     */
+    public function asignarCuentaEnBloque(array $sel, int $idAsientoTipo, int $idCuenta, bool $reemplazar, int $idEmpresa, int $idUsuario): array
+    {
+        $res = $this->resolverSeleccionBloque($sel, $idEmpresa);
+        [$concepto, $cuenta] = $this->validarConceptoYCuentaBloque($idAsientoTipo, $idCuenta, $res['tipo_asiento'], $idEmpresa);
+
+        $this->db->beginTransaction();
+        try {
+            $this->repo->lockReglasDimension($idEmpresa, $res['tipo_referencia']);
+            // Se relee bajo el candado: lo que vio la confirmación pudo cambiar.
+            $plan = $this->planAsignacionBloque($res, $idAsientoTipo, $idCuenta, $idEmpresa);
+
+            $creadas = [];
+            foreach ($plan['nuevas'] as $clave => $x) {
+                if (!empty($x['regla']['id'])) {
+                    // Regla sin cuenta (dato viejo): se completa en lugar de crear otra.
+                    $this->repo->actualizarCuentaRegla((int) $x['regla']['id'], $idEmpresa, $idCuenta, $idUsuario);
+                    $creadas[] = (int) $x['regla']['id'];
+                    continue;
+                }
+                $creadas[] = $this->repo->create([
+                    'id_empresa'        => $idEmpresa,
+                    'id_usuario'        => $idUsuario,
+                    'id_asiento_tipo'   => $idAsientoTipo,
+                    'id_cuenta'         => $idCuenta,
+                    'id_referencia'     => $res['es_item'] ? null : (int) $clave,
+                    'tipo_referencia'   => $res['tipo_referencia'],
+                    'referencia_texto'  => $res['es_item'] ? (string) $clave : null,
+                    'codigo_tarifa_iva' => null,
+                    'direccion_iva'     => null,
+                    'created_by'        => $idUsuario,
+                ]);
+            }
+
+            $antes = [];
+            if ($reemplazar) {
+                foreach ($plan['distintas'] as $x) {
+                    $id = (int) $x['regla']['id'];
+                    $antes[$id] = ['entidad' => $x['nombre'], 'id_cuenta' => (int) $x['regla']['id_cuenta'],
+                                   'cuenta' => ($x['regla']['cuenta_codigo'] ?? '') . ' - ' . ($x['regla']['cuenta_nombre'] ?? '')];
+                    $this->repo->actualizarCuentaRegla($id, $idEmpresa, $idCuenta, $idUsuario);
+                }
+            }
+
+            $resultado = [
+                'asignadas'    => count($creadas),
+                'reemplazadas' => count($antes),
+                'omitidas'     => $reemplazar ? 0 : count($plan['distintas']),
+                'iguales'      => count($plan['iguales']),
+            ];
+            if ($creadas || $antes) {
+                $this->logService->registrar(
+                    $idUsuario,
+                    $idEmpresa,
+                    'ASIGNAR CUENTA EN BLOQUE',
+                    'asientos_programados',
+                    null,
+                    $antes ? ['reglas_reemplazadas' => $antes] : null,
+                    [
+                        'tipo_asiento'     => $res['tipo_asiento'],
+                        'dimension'        => $res['tipo_referencia'],
+                        'concepto'         => $concepto['concepto'],
+                        'id_asiento_tipo'  => $idAsientoTipo,
+                        'id_cuenta'        => $idCuenta,
+                        'cuenta'           => $cuenta['codigo'] . ' - ' . $cuenta['nombre'],
+                        'reglas_asignadas' => $creadas,
+                        'reglas_reemplazadas' => array_keys($antes),
+                    ] + $resultado
+                );
+            }
+
+            $this->db->commit();
+            return $resultado;
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * «Copiar de General» para todas las entidades seleccionadas: a cada una le pone, como cuentas
+     * propias, las de la configuración General que todavía no tenga (no pisa ninguna). En Tipo de
+     * Producción no se copia el IVA por tarifa (esa dimensión no lo admite). Una transacción, bajo
+     * candado, con un registro de auditoría.
+     *
+     * @return array{cuentas:int, entidades:int, seleccionadas:int}
+     */
+    public function copiarGeneralEnBloque(array $sel, int $idEmpresa, int $idUsuario): array
+    {
+        $res = $this->resolverSeleccionBloque($sel, $idEmpresa);
+        $tipoRefIva = $res['dim'] === 'tipo_produccion' ? null : match ($res['tipo_asiento']) {
+            'adquisiciones_compras' => 'iva_compras_factura',
+            'recibos_venta'         => 'iva_recibos_venta',
+            default                 => 'iva_ventas_factura',
+        };
+        $generales = $this->repo->getCuentasGeneralesParaCopiar($idEmpresa, $res['tipo_asiento'], $tipoRefIva);
+        if (!$generales) {
+            throw new Exception('La configuración General todavía no tiene cuentas que copiar.');
+        }
+        $direccion = self::direccionIva($res['tipo_asiento']);
+        $normTarifa = fn($t) => ltrim((string) $t, '0');
+
+        $this->db->beginTransaction();
+        try {
+            $this->repo->lockReglasDimension($idEmpresa, $res['tipo_referencia']);
+
+            $tiene = [];   // clave => ['t:12' => true, 'iva:4' => true]
+            foreach ($this->repo->getReglasDeEntidades(
+                $idEmpresa, $res['tipo_referencia'], array_map('strval', array_keys($res['entidades'])),
+                $res['tipo_asiento'], $direccion
+            ) as $r) {
+                $k = (int) $r['id_asiento_tipo'] > 0 ? 't:' . (int) $r['id_asiento_tipo'] : 'iva:' . $normTarifa($r['codigo_tarifa_iva']);
+                $tiene[(string) $r['clave']][$k] = true;
+            }
+
+            $creadas = [];
+            $entidadesTocadas = 0;
+            foreach ($res['entidades'] as $clave => $nombre) {
+                $clave = (string) $clave;
+                $antes = count($creadas);
+                foreach ($generales as $g) {
+                    $k = $g['tarifa'] === null ? 't:' . $g['id_asiento_tipo'] : 'iva:' . $normTarifa($g['tarifa']);
+                    if (isset($tiene[$clave][$k])) {
+                        continue;
+                    }
+                    $creadas[] = $this->repo->create([
+                        'id_empresa'        => $idEmpresa,
+                        'id_usuario'        => $idUsuario,
+                        'id_asiento_tipo'   => $g['id_asiento_tipo'],
+                        'id_cuenta'         => $g['id_cuenta'],
+                        'id_referencia'     => $res['es_item'] ? null : (int) $clave,
+                        'tipo_referencia'   => $res['tipo_referencia'],
+                        'referencia_texto'  => $res['es_item'] ? $clave : null,
+                        'codigo_tarifa_iva' => $g['tarifa'],
+                        'direccion_iva'     => $g['tarifa'] !== null ? $direccion : null,
+                        'created_by'        => $idUsuario,
+                    ]);
+                }
+                if (count($creadas) > $antes) {
+                    $entidadesTocadas++;
+                }
+            }
+
+            if ($creadas) {
+                $this->logService->registrar(
+                    $idUsuario,
+                    $idEmpresa,
+                    'COPIAR GENERAL EN BLOQUE',
+                    'asientos_programados',
+                    null,
+                    null,
+                    [
+                        'tipo_asiento'   => $res['tipo_asiento'],
+                        'dimension'      => $res['tipo_referencia'],
+                        'entidades'      => $entidadesTocadas,
+                        'reglas_creadas' => $creadas,
+                    ]
+                );
+            }
+
+            $this->db->commit();
+            return ['cuentas' => count($creadas), 'entidades' => $entidadesTocadas, 'seleccionadas' => count($res['entidades'])];
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     /**
      * Tipos de asiento cuyas cuentas se pueden asignar desde el aviso de asientos pendientes, con
      * el tercero que puede tener cuentas propias en cada uno (cascada "la entidad manda").
