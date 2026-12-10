@@ -228,6 +228,25 @@ class ReporteCarteraRepository extends BaseRepository
     }
 
     /**
+     * Filtro por vendedor para una rama del UNION: $expr es el vendedor del documento
+     * (factura o recibo) del cargo, o el del documento que cancela el abono. Sin
+     * vendedor no filtra. Una rama sin vendedor posible (saldos iniciales) pasa $expr
+     * null y queda fuera mientras haya un vendedor elegido.
+     */
+    private function vendedorWhere(?string $expr, string $suffix, ?int $idVendedor, array &$params): string
+    {
+        if (!$idVendedor) {
+            return '';
+        }
+        if ($expr === null) {
+            return ' AND false';
+        }
+        $k = ":vend_{$suffix}";
+        $params[$k] = $idVendedor;
+        return " AND {$expr} = {$k}";
+    }
+
+    /**
      * CTE de apoyo del kardex de clientes (se anteponen a la consulta que usa
      * unionCliente()).
      *
@@ -257,11 +276,11 @@ class ReporteCarteraRepository extends BaseRepository
         $numero = "COALESCE(vc.establecimiento, '') || '-' || COALESCE(vc.punto_emision, '') || '-' || COALESCE(vc.secuencial, '')";
 
         return "ventas_numeradas AS MATERIALIZED (
-                    SELECT DISTINCT ON (numero) numero, numero_norm, id_cliente, id
+                    SELECT DISTINCT ON (numero) numero, numero_norm, id_cliente, id, id_vendedor
                     FROM (
                         SELECT {$numero} AS numero,
                                regexp_replace({$numero}, '[^0-9]', '', 'g') AS numero_norm,
-                               vc.id_cliente, vc.id
+                               vc.id_cliente, vc.id, vc.id_vendedor
                         FROM ventas_cabecera vc
                         WHERE vc.id_empresa = :emp_vnum AND vc.eliminado = false
                           AND vc.tipo_ambiente = '{$amb}'
@@ -269,7 +288,7 @@ class ReporteCarteraRepository extends BaseRepository
                     ORDER BY numero, id
                 ),
                 retenciones_cliente AS MATERIALIZED (
-                    SELECT DISTINCT ON (rd.id_retencion) rd.id_retencion, vnr.id_cliente
+                    SELECT DISTINCT ON (rd.id_retencion) rd.id_retencion, vnr.id_cliente, vnr.id_vendedor
                     FROM retencion_venta_cabecera rc
                     JOIN retencion_venta_detalle rd ON rd.id_retencion = rc.id
                     JOIN ventas_numeradas vnr
@@ -298,7 +317,7 @@ class ReporteCarteraRepository extends BaseRepository
      * expone: fecha, tipo_movimiento, signo, origen, numero_documento,
      * detalle, monto, id_orden, id_entidad (cliente al que se atribuye).
      */
-    private function unionCliente(int $idEmpresa, int|array|null $idCliente, ?string $fechaDesde, ?string $fechaHasta, array &$params, ?string $documento = null): string
+    private function unionCliente(int $idEmpresa, int|array|null $idCliente, ?string $fechaDesde, ?string $fechaHasta, array &$params, ?string $documento = null, ?int $idVendedor = null): string
     {
         $amb = $this->ambienteEmpresa($idEmpresa);
 
@@ -364,6 +383,26 @@ class ReporteCarteraRepository extends BaseRepository
             ':emp5' => $idEmpresa, ':emp6' => $idEmpresa, ':emp7' => $idEmpresa,
         ];
 
+        // Filtro por vendedor: el de la factura o recibo del cargo, o el del documento que
+        // cancela cada abono (mismo enlace que la atribución del cliente). Los saldos
+        // iniciales no tienen vendedor y quedan fuera, igual que sus cobros.
+        $vVenta  = $this->vendedorWhere('v.id_vendedor', 'v', $idVendedor, $params);
+        $vRecibo = $this->vendedorWhere('v.id_vendedor', 'rv', $idVendedor, $params);
+        $vNd     = $this->vendedorWhere('vm.id_vendedor', 'nd', $idVendedor, $params);
+        $vSi     = $this->vendedorWhere(null, 'si', $idVendedor, $params);
+        $vIc     = $this->vendedorWhere('COALESCE(vf.id_vendedor, rv.id_vendedor)', 'ic', $idVendedor, $params);
+        $vR      = $this->vendedorWhere('COALESCE(v.id_vendedor, vs.id_vendedor)', 'r', $idVendedor, $params);
+        $vNc     = $this->vendedorWhere('vm.id_vendedor', 'nc', $idVendedor, $params);
+        // Una retención puede sustentar facturas de varios vendedores: con vendedor elegido
+        // cuenta solo lo retenido en las líneas de SUS facturas (sin líneas enlazadas, la
+        // retención registrada desde la factura conserva su total).
+        if ($idVendedor && trim((string) $documento) === '') {
+            $params[':vend_r_monto'] = $idVendedor;
+            $montoR = "COALESCE((SELECT SUM(rdm.valor_retenido) FROM retencion_venta_detalle rdm
+                                  JOIN ventas_numeradas vnm ON vnm.numero_norm = regexp_replace(COALESCE(rdm.num_doc_sustento, ''), '[^0-9]', '', 'g')
+                                  WHERE rdm.id_retencion = r.id AND vnm.id_vendedor = :vend_r_monto), {$montoR})";
+        }
+
         // Las NC/ND y las retenciones sin id_venta se enlazan con su factura por el
         // NÚMERO del documento; ese cruce se resuelve en los CTE de ctesCliente().
         return "
@@ -375,7 +414,7 @@ class ReporteCarteraRepository extends BaseRepository
                 FROM ventas_cabecera v
                 WHERE v.id_empresa = :emp1 AND v.eliminado = false
                   AND v.estado IN ('autorizado','autorizada')
-                  AND v.tipo_ambiente = '{$amb}' {$wVenta} {$fVenta} {$dVenta}
+                  AND v.tipo_ambiente = '{$amb}' {$wVenta} {$fVenta} {$dVenta} {$vVenta}
 
                 UNION ALL
 
@@ -388,7 +427,7 @@ class ReporteCarteraRepository extends BaseRepository
                   -- el recibo nace 'borrador' y solo pasa a 'emitido' al quedar pagado: vigente = no anulado ni facturado
                   -- (sus cobros ya entran como ABONO; sin el cargo, el saldo salía de menos)
                   AND v.estado NOT IN ('anulado','facturado')
-                  AND (v.tipo_ambiente IS NULL OR v.tipo_ambiente = '{$amb}') {$wRecibo} {$fRecibo} {$dRecibo}
+                  AND (v.tipo_ambiente IS NULL OR v.tipo_ambiente = '{$amb}') {$wRecibo} {$fRecibo} {$dRecibo} {$vRecibo}
 
                 UNION ALL
 
@@ -401,7 +440,7 @@ class ReporteCarteraRepository extends BaseRepository
                 LEFT JOIN ventas_numeradas vm ON vm.numero = nd.num_doc_modificado
                 WHERE nd.id_empresa = :emp3 AND nd.eliminado = false
                   AND nd.estado != 'anulado'
-                  AND (nd.tipo_ambiente IS NULL OR nd.tipo_ambiente = '{$amb}') {$wNd} {$fNd} {$dNd}
+                  AND (nd.tipo_ambiente IS NULL OR nd.tipo_ambiente = '{$amb}') {$wNd} {$fNd} {$dNd} {$vNd}
 
                 UNION ALL
 
@@ -409,7 +448,7 @@ class ReporteCarteraRepository extends BaseRepository
                 SELECT s.fecha_emision::date, 'CARGO', 1, 'SALDO_INICIAL', s.nro_documento,
                        'Saldo Inicial', s.saldo_inicial, s.id, {$eSi}
                 FROM saldos_iniciales_cxc s
-                WHERE s.id_empresa = :emp4 AND s.eliminado = false {$wSi} {$fSi} {$dSi}
+                WHERE s.id_empresa = :emp4 AND s.eliminado = false {$wSi} {$fSi} {$dSi} {$vSi}
 
                 UNION ALL
 
@@ -428,7 +467,7 @@ class ReporteCarteraRepository extends BaseRepository
                   AND COALESCE(idet.monto_cobrado, 0) <> 0
                   -- el documento cobrado debe ser del ambiente actual (si no, su cargo tampoco está)
                   AND (vf.id IS NULL OR vf.tipo_ambiente = '{$amb}')
-                  AND (rv.id IS NULL OR rv.tipo_ambiente IS NULL OR rv.tipo_ambiente = '{$amb}') {$wIc} {$fIc} {$dIc}
+                  AND (rv.id IS NULL OR rv.tipo_ambiente IS NULL OR rv.tipo_ambiente = '{$amb}') {$wIc} {$fIc} {$dIc} {$vIc}
 
                 UNION ALL
 
@@ -442,7 +481,7 @@ class ReporteCarteraRepository extends BaseRepository
                 LEFT JOIN retenciones_cliente vs ON vs.id_retencion = r.id
                 WHERE r.id_empresa = :emp6 AND r.eliminado = false
                   AND (r.tipo_ambiente IS NULL OR r.tipo_ambiente = '{$amb}')
-                  AND (v.id IS NULL OR v.tipo_ambiente = '{$amb}') {$wR} {$fR} {$dR}
+                  AND (v.id IS NULL OR v.tipo_ambiente = '{$amb}') {$wR} {$fR} {$dR} {$vR}
 
                 UNION ALL
 
@@ -455,7 +494,7 @@ class ReporteCarteraRepository extends BaseRepository
                 LEFT JOIN ventas_numeradas vm ON vm.numero = nc.num_doc_modificado
                 WHERE nc.id_empresa = :emp7 AND nc.eliminado = false
                   AND nc.estado != 'anulado'
-                  AND (nc.tipo_ambiente IS NULL OR nc.tipo_ambiente = '{$amb}') {$wNc} {$fNc} {$dNc}
+                  AND (nc.tipo_ambiente IS NULL OR nc.tipo_ambiente = '{$amb}') {$wNc} {$fNc} {$dNc} {$vNc}
         ";
     }
 
@@ -566,7 +605,7 @@ class ReporteCarteraRepository extends BaseRepository
      * @param  int[]|null $idsFichas fichas de cliente a incluir; null = todos los clientes
      * @return array<int, array<string, mixed>> filas con `abonos` ya decodificado: [[fecha, monto], …]
      */
-    public function getDocumentosPuntualidad(int $idEmpresa, ?array $idsFichas, ?string $fechaDesde, ?string $fechaHasta, ?string $documento = null): array
+    public function getDocumentosPuntualidad(int $idEmpresa, ?array $idsFichas, ?string $fechaDesde, ?string $fechaHasta, ?string $documento = null, ?int $idVendedor = null): array
     {
         $amb    = $this->ambienteEmpresa($idEmpresa);
         $params = [];
@@ -581,6 +620,10 @@ class ReporteCarteraRepository extends BaseRepository
         $dV  = $this->documentoWhere([$numV], 'pv', $documento, $params);
         $dR  = $this->documentoWhere([$numV], 'pr', $documento, $params);
         $dS  = $this->documentoWhere(['s.nro_documento'], 'ps', $documento, $params);
+        // Vendedor de la factura o recibo; los saldos iniciales no tienen y quedan fuera.
+        $vV  = $this->vendedorWhere('v.id_vendedor', 'pv', $idVendedor, $params);
+        $vR  = $this->vendedorWhere('v.id_vendedor', 'pr', $idVendedor, $params);
+        $vS  = $this->vendedorWhere(null, 'ps', $idVendedor, $params);
 
         $numFactV = AbonosVentaSql::numFactura('v');
         $numFactX = AbonosVentaSql::numFactura('vx');
@@ -604,7 +647,7 @@ class ReporteCarteraRepository extends BaseRepository
                     FROM ventas_cabecera v
                     WHERE v.id_empresa = :pe1 AND v.eliminado = false
                       AND v.estado IN ('autorizado','autorizada')
-                      AND v.tipo_ambiente = '{$amb}' {$wV} {$fV} {$dV}
+                      AND v.tipo_ambiente = '{$amb}' {$wV} {$fV} {$dV} {$vV}
 
                     UNION ALL
 
@@ -619,7 +662,7 @@ class ReporteCarteraRepository extends BaseRepository
                     FROM recibos_venta_cabecera v
                     WHERE v.id_empresa = :pe2 AND v.eliminado = false
                       AND v.estado NOT IN ('anulado','facturado')
-                      AND (v.tipo_ambiente IS NULL OR v.tipo_ambiente = '{$amb}') {$wR} {$fR} {$dR}
+                      AND (v.tipo_ambiente IS NULL OR v.tipo_ambiente = '{$amb}') {$wR} {$fR} {$dR} {$vR}
 
                     UNION ALL
 
@@ -630,7 +673,7 @@ class ReporteCarteraRepository extends BaseRepository
                            s.fecha_vencimiento,
                            s.saldo_inicial
                     FROM saldos_iniciales_cxc s
-                    WHERE s.id_empresa = :pe3 AND s.eliminado = false {$wS} {$fS} {$dS}
+                    WHERE s.id_empresa = :pe3 AND s.eliminado = false {$wS} {$fS} {$dS} {$vS}
                 ),
                 abonos AS (
                     -- COBROS
@@ -1196,7 +1239,7 @@ class ReporteCarteraRepository extends BaseRepository
      * @return array<int, array{saldo_anterior: float, movimientos: array<int, array<string, mixed>>}>
      *         por id de ficha; las fichas sin movimientos no aparecen.
      */
-    public function getEstadosCuenta(int $idEmpresa, string $tipo, array $ids, ?string $fechaDesde, ?string $fechaHasta, ?string $documento = null): array
+    public function getEstadosCuenta(int $idEmpresa, string $tipo, array $ids, ?string $fechaDesde, ?string $fechaHasta, ?string $documento = null, ?int $idVendedor = null): array
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
         if (!$ids) {
@@ -1210,7 +1253,7 @@ class ReporteCarteraRepository extends BaseRepository
             $union = $this->unionProveedor($idEmpresa, $filtroSql, null, $fechaHasta, $params, $documento);
         } else {
             $ctes  = $this->ctesCliente($idEmpresa, $params) . ',';
-            $union = $this->unionCliente($idEmpresa, $filtroSql, null, $fechaHasta, $params, $documento);
+            $union = $this->unionCliente($idEmpresa, $filtroSql, null, $fechaHasta, $params, $documento, $idVendedor);
         }
 
         $cols = 'id_entidad, fecha, tipo_movimiento, signo, origen, numero_documento, detalle, monto, id_orden';

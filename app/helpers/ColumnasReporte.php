@@ -387,6 +387,9 @@ final class ColumnasReporte
                         'plazo_cliente' => ['titulo' => 'Plazo cliente', 'corto' => 'Plazo cli.', 'alinear' => 'centro', 'ancho' => 6],
                         'vence'         => ['titulo' => 'Vence', 'alinear' => 'centro', 'ancho' => 8],
                         'valor'         => ['titulo' => 'Valor', 'alinear' => 'der', 'ancho' => 8, 'suma' => 'total_valor'],
+                        // Una columna aquí; el controlador la abre en una por tramo de días
+                        // (0–30, 31–60…, según el selector «Tramos»), cada una con su total.
+                        'tramos'        => ['titulo' => 'Cobrado por tramo', 'nombre' => 'Cobrado por tramo de días (una columna por tramo)', 'alinear' => 'der', 'ancho' => 7, 'suma' => 'total_abonado'],
                         'saldo'         => ['titulo' => 'Saldo', 'alinear' => 'der', 'ancho' => 8, 'suma' => 'total_saldo'],
                         'cancelacion'   => ['titulo' => 'Fecha de cancelación', 'corto' => 'Cancelada', 'excel' => 'Cancelada', 'alinear' => 'centro', 'ancho' => 8],
                         'dias_pago'     => ['titulo' => 'Días en pagar', 'corto' => 'Días pago', 'alinear' => 'centro', 'ancho' => 6],
@@ -478,6 +481,29 @@ final class ColumnasReporte
                         'precision'   => ['titulo' => 'Precisión (m)', 'corto' => 'Precisión (m)', 'alinear' => 'der', 'ancho' => 6, 'px' => 95, 'tip' => 'Margen de error del GPS del celular'],
                         'distancia'   => ['titulo' => 'Dist. cliente (m)', 'alinear' => 'der', 'ancho' => 7, 'px' => 110, 'tip' => 'Distancia a la ubicación registrada en la ficha del cliente o proveedor'],
                         'alertas'     => ['titulo' => 'Alertas', 'ancho' => 12, 'px' => 220],
+                    ],
+                ],
+            ],
+        ],
+        // Flujo de Caja: una fila por período (día/semana/mes). Los defaults reproducen lo de
+        // siempre: pantalla y PDF con Período, Tipo, Entradas, Salidas y Saldo; el Excel además
+        // con Neto. Quien quiera el flujo SIN el saldo acumulado (historial del saldo) apaga
+        // «Saldo»; sin esa columna en pantalla, el gráfico pasa a barras de entradas y salidas.
+        'modulos/flujo-caja' => [
+            'titulo' => 'Flujo de Caja',
+            'icono'  => 'bi-graph-up-arrow',
+            'vistas' => [
+                'PERIODOS' => [
+                    'titulo'       => 'Flujo por período',
+                    'auto'         => 'P',
+                    'excel_propio' => true,
+                    'columnas'     => [
+                        'periodo'  => ['titulo' => 'Período', 'ancho' => 22, 'fija' => true],
+                        'tipo'     => ['titulo' => 'Tipo', 'nombre' => 'Tipo (Real / Proyectado)', 'alinear' => 'centro', 'ancho' => 14],
+                        'entradas' => ['titulo' => 'Entradas', 'alinear' => 'der', 'ancho' => 16],
+                        'salidas'  => ['titulo' => 'Salidas', 'alinear' => 'der', 'ancho' => 16],
+                        'neto'     => ['titulo' => 'Neto', 'nombre' => 'Neto del período (entradas − salidas)', 'alinear' => 'der', 'ancho' => 16, 'pantalla' => false, 'pdf' => false],
+                        'saldo'    => ['titulo' => 'Saldo', 'nombre' => 'Saldo acumulado (historial del saldo)', 'alinear' => 'der', 'ancho' => 16],
                     ],
                 ],
             ],

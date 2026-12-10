@@ -6,7 +6,7 @@ ruta_modulo: modulos/asientos_contables
 tipo: modulo
 visibilidad: todos
 etiquetas: asientos, cuenta eliminada, cuenta configurada no funciona, asiento contable, diario, debe, haber, partida doble, cuadrado, comprobante, contabilidad, imprimir, pdf, excel, documento origen, cuadre con el documento, total de la factura, cuenta por cobrar, cartera, editar asiento desde el documento, pestaña asiento contable, editado a mano, restaurar asiento automático, permisos de contabilidad, documentos migrados, migración, sistema anterior, buscar asiento, buscador, filtros, filtrar asientos, buscar por cuenta, buscar por referencia, libro diario, chips, asiento descuadrado, búsqueda lenta, se queda buscando, filtrar por origen, origen del asiento, módulo de origen, vista previa, costo de ventas, asiento sin costo, duplicar asiento, copiar asiento, clonar asiento, repetir asiento, centro de costo sugerido, proyecto sugerido, cambiar centro de costo desde el documento, cambiar proyecto desde la compra, período cerrado, no generar asientos de años anteriores, excluir año, ingreso sin valor, egreso sin valor, cheques anulados, siempre salen pendientes, vuelve a pedir generar, dice que se generaron y siguen pendientes, no puedo editar el asiento, no aparecen las cuentas, buscador de cuentas vacío, de qué documento es el asiento, nota de crédito en compras, factura de compra, asiento de apertura, cambiar cuenta de la apertura, editar apertura del ejercicio, asignar cuenta desde el aviso, configurar cuenta de gasto, cuenta de costo del proveedor, falta subtotal factura de compras, asignar cuenta al proveedor, asignar cuenta al cliente, cuenta por cobrar del cliente, cuenta de ingreso, forma de pago sin cuenta, concepto sin cuenta, cuenta por ítem, muchos pendientes, asignar a todos, pestañas del aviso, ver por categoría, cuenta por categoría, cuenta por marca, cuenta por producto, volver a generar, que compró el proveedor, items comprados, que cuenta asignar, propina en venta, factura en cero, factura con total cero, pide cuenta de propina
-version: 1.57
+version: 1.58
 orden: 20
 estado: activo
 ---
@@ -85,6 +85,12 @@ Se aceptan diferencias de hasta **3 centavos**, que son redondeo.
 | Tipo de comprobante | Obligatorio |
 | Concepto | Obligatorio: explica de qué se trata el asiento |
 | Detalle | Al menos una línea, cuadrada y con valores mayores a cero |
+
+Toda línea con valor que **no tiene cuenta contable** se ve **en rojo** (fondo rojo
+suave, franja roja a la izquierda y el buscador de la cuenta con borde rojo y el
+texto *Falta la cuenta contable*). Vuelve a la normalidad al elegirle una cuenta.
+Lo mismo se ve en la pestaña **Asiento contable** de los documentos (facturas,
+compras, ingresos, egresos, etc.).
 
 ### Columnas Centro de Costo y Proyecto
 
@@ -764,6 +770,7 @@ genera el módulo **Cierre del Ejercicio**.
 
 ## Historial de cambios
 
+- **1.58** — En el detalle del asiento, las líneas con valor y **sin cuenta contable** se ven en rojo hasta que se les elige una cuenta.
 - **1.57** — Facturas de venta: el aviso ya no pide la cuenta de un concepto que la factura no tiene (pedía «Propina en venta» en facturas sin propina, también junto a la cuenta que de verdad faltaba). Una factura completamente en cero no se cuenta como pendiente, y si no le queda nada que registrar el aviso lo dice como nota informativa.
 - **1.56** — En la pestaña *Adquisiciones de Compras* ya no está la columna «Compró»: al pulsar el nombre del proveedor se abre una ventanita con lo que se le compró en los documentos pendientes.
 - **1.55** — En las pestañas del aviso de asientos pendientes ya no está la fila «Todos — en la General»: cada fila es un registro (proveedor, cliente, ítem, producto, categoría o marca) y la cuenta se guarda solo para él; para una cuenta General, Configuración Contable. El contador de cada pestaña cuenta los registros pendientes, no las cuentas. En compras, la columna «Compró» muestra qué se le compró a cada proveedor en los documentos pendientes. Las líneas de la pestaña General ya no llevan el enlace «Configurar».

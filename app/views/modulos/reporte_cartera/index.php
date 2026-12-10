@@ -51,6 +51,28 @@
                         </select>
                     </div>
 
+                    <!-- Vendedor de la factura o recibo (las dos pestañas). Solo con clientes: las
+                         compras no tienen vendedor. Los saldos iniciales tampoco: quedan fuera. -->
+                    <div id="rc-campo-vendedor">
+                        <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Vendedor</label>
+                        <select name="id_vendedor" id="rc-vendedor" class="form-select form-select-sm shadow-none border" style="width:150px;" onchange="window.RC_filtrosCambiaron()" title="Solo las facturas y recibos de este vendedor, con sus cobros, retenciones y notas de crédito">
+                            <option value="">Todos</option>
+                            <?php foreach (($vendedores ?? []) as $v): ?>
+                                <option value="<?= (int) $v['id'] ?>"><?= htmlspecialchars($v['nombre']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <!-- Solo en Comportamiento de pago: tramos de días del «Cobrado por tramo» -->
+                    <div class="d-none" id="rc-campo-tramos">
+                        <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Tramos</label>
+                        <select name="tramos" id="rc-tramos" class="form-select form-select-sm shadow-none border" style="width:175px;" onchange="window.RC_filtrosCambiaron()" title="Columnas de lo cobrado según los días transcurridos desde la emisión">
+                            <?php foreach (($tramosOpciones ?? []) as $valor => $rotulo): ?>
+                                <option value="<?= htmlspecialchars($valor) ?>" <?= $valor === '30,60,90' ? 'selected' : '' ?>><?= htmlspecialchars($rotulo) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
                     <div>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Año</label>
                         <select id="rc-anio" class="form-select form-select-sm shadow-none border" style="width:90px;" onchange="window.RC_cambiarMesAnio()">

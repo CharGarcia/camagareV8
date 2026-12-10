@@ -1900,8 +1900,9 @@ tr.cmg-fila-anulada > td .btn {
   text-decoration: none;
 }
 
-/* ── Pestaña «Asiento contable»: línea con valor y SIN cuenta contable ──────────────
-   La marca la pone asiento_contable_tab.js (marcarSinCuenta) en cada recálculo y se quita
+/* ── Pestaña «Asiento contable» y modal de Asientos Contables: línea con valor y SIN cuenta contable ──────────────
+   La marca la ponen asiento_contable_tab.js (marcarSinCuenta) y asientos_contables_modal.js
+   (marcarLineasSinCuenta) en cada recálculo y se quita
    sola al elegir la cuenta. Fondo rojo suave + franja roja a la izquierda + texto rojo en
    la celda de la cuenta, para distinguir de un vistazo qué línea falta completar. */
 tr.asiento-linea-sin-cuenta > td {
@@ -1911,13 +1912,21 @@ tr.asiento-linea-sin-cuenta > td:first-child {
   box-shadow: inset 3px 0 0 var(--bs-danger, #dc3545);
 }
 tr.asiento-linea-sin-cuenta .input-cuenta-nombre,
+tr.asiento-linea-sin-cuenta .cuenta-search,
 tr.asiento-linea-sin-cuenta .input-debe,
 tr.asiento-linea-sin-cuenta .input-haber {
   color: var(--bs-danger, #dc3545) !important;
   font-weight: 600;
 }
-tr.asiento-linea-sin-cuenta .input-cuenta-nombre::placeholder {
+tr.asiento-linea-sin-cuenta .input-cuenta-nombre::placeholder,
+tr.asiento-linea-sin-cuenta .cuenta-search::placeholder {
   color: var(--bs-danger, #dc3545);
   opacity: .85;
   font-style: italic;
+}
+/* Modal de Asientos Contables: sus campos no son transparentes, así que el aviso va en el propio
+   buscador de la cuenta (borde y fondo rojo suave). */
+tr.asiento-linea-sin-cuenta .cuenta-search {
+  border-color: var(--bs-danger, #dc3545) !important;
+  background-color: rgba(220, 53, 69, .06) !important;
 }

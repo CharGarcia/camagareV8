@@ -648,10 +648,36 @@
         }
     }
 
+    /**
+     * Línea con valor y SIN cuenta contable: se pinta en rojo (clase `asiento-linea-sin-cuenta`,
+     * estilo común en app.css, el mismo de la pestaña «Asiento contable» de los documentos).
+     * Se reevalúa en cada calcularTotales(): al elegir la cuenta la marca se quita sola.
+     */
+    function marcarLineasSinCuenta() {
+        document.querySelectorAll('#tbodyAsientoDetalles tr').forEach(tr => {
+            const inp = tr.querySelector('.cuenta-search');
+            const hid = tr.querySelector('.cuenta-id');
+            if (!inp || !hid) return;
+            const d = parseFloat(tr.querySelector('.input-debe')?.value || 0) || 0;
+            const h = parseFloat(tr.querySelector('.input-haber')?.value || 0) || 0;
+            const sinCuenta = !hid.value && (d > 0 || h > 0);
+            tr.classList.toggle('asiento-linea-sin-cuenta', sinCuenta);
+            if (sinCuenta) {
+                inp.title = 'Falta la cuenta contable de esta línea';
+                inp.placeholder = 'Falta la cuenta contable: buscar cuenta...';
+            } else if (inp.title) {
+                inp.title = '';
+                inp.placeholder = 'Buscar cuenta...';
+            }
+        });
+    }
+
     function calcularTotales() {
         let totDebe = 0;
         let totHaber = 0;
         let itemCount = 0;
+
+        marcarLineasSinCuenta();
 
         document.querySelectorAll('.input-debe').forEach(el => {
             totDebe += parseFloat(el.value || 0);

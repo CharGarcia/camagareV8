@@ -230,6 +230,13 @@ window.RC_cambiarTipo = function () {
     const esProveedor = document.getElementById('rc_tipo').value === 'PROVEEDOR';
     document.getElementById('rc-label-entidad').textContent = esProveedor ? 'Proveedor(es)' : 'Cliente(s)';
     document.getElementById('rc-search-entidad').placeholder = esProveedor ? 'Buscar proveedores...' : 'Buscar clientes...';
+    // Vendedor: solo existe en facturas y recibos (clientes). Con proveedores se oculta y no viaja.
+    const vend = document.getElementById('rc-vendedor');
+    if (vend) {
+        if (esProveedor) vend.value = '';
+        vend.disabled = esProveedor;
+        document.getElementById('rc-campo-vendedor').classList.toggle('d-none', esProveedor);
+    }
     document.getElementById('rc-label-stat-entidades').textContent = esProveedor ? 'Proveedores' : 'Clientes';
     RC_rotuloTodos();
 
@@ -433,6 +440,7 @@ window.RC_cambiarVista = function (vista) {
 
     const punt = vista === 'PUNTUALIDAD';
     document.getElementById('rc-campo-vencimiento').classList.toggle('d-none', !punt);
+    document.getElementById('rc-campo-tramos').classList.toggle('d-none', !punt);
     document.getElementById('rc-stats-estado').classList.toggle('d-none', punt);
     document.getElementById('rc-stats-puntualidad').classList.toggle('d-none', !punt);
 
@@ -454,7 +462,8 @@ function RC_pintarStatsPuntualidad(st) {
 // Botón «Limpiar»: borra todos los filtros sin cambiar de pestaña (sirve igual en Estado de
 // cuenta y en Comportamiento de pago, que comparten el formulario). Quita los clientes o
 // proveedores elegidos, el documento y «Todos», vuelve al mes actual y, en Comportamiento de
-// pago, deja el vencimiento según los días de crédito de la factura. El tipo no cambia.
+// pago, deja el vencimiento según los días de crédito de la factura y los tramos en 30·60·90.
+// También quita el vendedor. El tipo no cambia.
 window.RC_limpiarFiltros = function () {
     const todos = document.getElementById('rc-todos');
     if (todos.checked) {
@@ -470,6 +479,10 @@ window.RC_limpiarFiltros = function () {
 
     const venc = document.getElementById('rc-vencimiento');
     if (venc) venc.value = 'DOCUMENTO';
+    const vend = document.getElementById('rc-vendedor');
+    if (vend) vend.value = '';
+    const tramos = document.getElementById('rc-tramos');
+    if (tramos) tramos.value = '30,60,90';
 
     const hoy = new Date();
     document.getElementById('rc-anio').value = String(hoy.getFullYear());
