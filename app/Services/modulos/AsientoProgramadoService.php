@@ -431,6 +431,12 @@ class AsientoProgramadoService
         $principales = array_values(array_filter(array_map('trim', (array) ($sel['principales'] ?? []))));
         $esItem = $dim === 'producto' && $tipoAsiento === 'adquisiciones_compras';
 
+        // Proveedores: «todos los que coinciden con el filtro» solo con algo escrito en el buscador
+        // (sin él, la selección no responde a ningún criterio: el nombre no dice qué vende).
+        if ($dim === 'proveedor' && !empty($sel['todas']) && trim((string) ($sel['q'] ?? '')) === '') {
+            throw new Exception('Para seleccionar todos los proveedores del filtro, primero escriba en el buscador qué proveedores busca (p. ej. gasolinera).');
+        }
+
         try {
             if (!empty($sel['todas'])) {
                 $anio = trim((string) ($sel['anio'] ?? ''));
@@ -455,6 +461,14 @@ class AsientoProgramadoService
         if (count($entidades) > self::MAX_BLOQUE) {
             throw new Exception('Son más de ' . number_format(self::MAX_BLOQUE, 0, ',', '.')
                 . ' filas. Acote la selección con el buscador o el año y vuelva a intentarlo.');
+        }
+        // Filas que el usuario quitó en la confirmación (p. ej. un proveedor que no compra lo mismo);
+        // después del tope, cuando $entidades ya está validada (clave => nombre).
+        foreach ((array) ($sel['excluir'] ?? []) as $x) {
+            unset($entidades[(string) $x]);
+        }
+        if (!$entidades) {
+            throw new Exception('Quitó todas las filas seleccionadas: no queda nada que asignar.');
         }
         return [
             'dim'             => $dim,
@@ -542,6 +556,96 @@ class AsientoProgramadoService
             'lista_distintas' => $lista,
             'concepto'        => (string) $concepto['concepto'],
             'cuenta'          => $cuenta['codigo'] . ' - ' . $cuenta['nombre'],
+            // Proveedores: qué se le compra a cada uno y cuáles no compran lo mismo que la mayoría.
+            'compras'         => $res['tipo_referencia'] === 'proveedor'
+                ? self::analizarComprasProveedores($res['entidades'],
+                    $this->repo->getItemsCompradosPorProveedor($idEmpresa, array_map('intval', array_keys($res['entidades']))))
+                : null,
+        ];
+    }
+
+    /** Proveedores que se listan en la confirmación de la asignación en bloque. */
+    public const MAX_PROVEEDORES_CONFIRMACION = 200;
+
+    /**
+     * Qué compran los proveedores de una asignación en bloque y si compran lo mismo (solo datos de
+     * la empresa). Las «palabras comunes» son las palabras de sus ítems (PalabraClave::tokens) que
+     * están en MÁS DE LA MITAD de los proveedores con compras; un proveedor «no encaja» si no tiene
+     * ninguna. Sin palabra común (y con 2 o más proveedores con compras), ninguno encaja.
+     *
+     * @param array<string,string> $entidades  clave (id) => nombre
+     * @param array<int,array{items:array<int,array{item:string,lineas:int}>, total:int}> $compras
+     * @return array{comunes:string[], sin_comun:bool, no_encajan:int, sin_compras:int, con_compras:int,
+     *               proveedores:array<int,array{clave:string,nombre:string,items:string[],total_items:int,encaja:?bool}>}
+     */
+    public static function analizarComprasProveedores(array $entidades, array $compras): array
+    {
+        $tokens = [];
+        foreach ($entidades as $clave => $nombre) {
+            $c = $compras[(int) $clave] ?? null;
+            if (!$c || !$c['items']) {
+                continue;
+            }
+            $set = [];
+            foreach ($c['items'] as $it) {
+                foreach (\App\Helpers\PalabraClave::tokens($it['item']) as $w) {
+                    $set[$w] = true;
+                }
+            }
+            $tokens[(string) $clave] = $set;
+        }
+        $conCompras = count($tokens);
+        $comunes = [];
+        if ($conCompras >= 2) {
+            $umbral = intdiv($conCompras, 2) + 1;
+            $freq = [];
+            foreach ($tokens as $set) {
+                foreach (array_keys($set) as $w) {
+                    $freq[$w] = ($freq[$w] ?? 0) + 1;
+                }
+            }
+            $freq = array_filter($freq, static fn(int $n): bool => $n >= $umbral);
+            arsort($freq);
+            $comunes = array_map('strval', array_keys($freq));
+        }
+
+        $lista = [];
+        $noEncajan = 0;
+        foreach ($entidades as $clave => $nombre) {
+            $clave = (string) $clave;
+            $c = $compras[(int) $clave] ?? null;
+            $encaja = null; // sin compras: no se puede saber
+            if (isset($tokens[$clave]) && $conCompras >= 2) {
+                $encaja = false;
+                foreach ($comunes as $w) {
+                    if (isset($tokens[$clave][$w])) {
+                        $encaja = true;
+                        break;
+                    }
+                }
+                if (!$encaja) {
+                    $noEncajan++;
+                }
+            }
+            $lista[] = [
+                'clave'       => $clave,
+                'nombre'      => (string) $nombre,
+                'items'       => array_slice(array_column($c['items'] ?? [], 'item'), 0, 5),
+                'total_items' => (int) ($c['total'] ?? 0),
+                'encaja'      => $encaja,
+            ];
+        }
+        // Primero los que no encajan, luego los que sí y al final los que no tienen compras.
+        $orden = static fn(?bool $e): int => $e === false ? 0 : ($e === true ? 1 : 2);
+        usort($lista, static fn(array $a, array $b): int => [$orden($a['encaja']), $a['nombre']] <=> [$orden($b['encaja']), $b['nombre']]);
+
+        return [
+            'comunes'     => array_slice($comunes, 0, 6),
+            'sin_comun'   => $conCompras >= 2 && !$comunes,
+            'no_encajan'  => $noEncajan,
+            'sin_compras' => count($entidades) - $conCompras,
+            'con_compras' => $conCompras,
+            'proveedores' => array_slice($lista, 0, self::MAX_PROVEEDORES_CONFIRMACION),
         ];
     }
 

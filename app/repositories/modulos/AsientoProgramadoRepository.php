@@ -2742,6 +2742,42 @@ class AsientoProgramadoRepository extends BaseRepository
         }
     }
 
+    /**
+     * Ítems que la empresa le compró a cada proveedor (compras y liquidaciones de compra, sin
+     * eliminar), los $max con más líneas por proveedor: [id_proveedor => {items: [{item, lineas}],
+     * total: ítems distintos}]. Para la confirmación de la asignación en bloque.
+     */
+    public function getItemsCompradosPorProveedor(int $idEmpresa, array $ids, int $max = 40): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if (!$ids) {
+            return [];
+        }
+        $st = $this->db->prepare(
+            "WITH l AS (
+                SELECT c.id_proveedor, TRIM(d.descripcion) AS item
+                  FROM compras_detalle d JOIN compras_cabecera c ON c.id = d.id_compra
+                 WHERE c.id_empresa = :e AND c.eliminado = false AND c.id_proveedor = ANY(string_to_array(:ids, ',')::int[])
+                UNION ALL
+                SELECT c.id_proveedor, TRIM(d.descripcion)
+                  FROM liquidaciones_detalle d JOIN liquidaciones_cabecera c ON c.id = d.id_cabecera
+                 WHERE c.id_empresa = :e2 AND c.eliminado = false AND c.id_proveedor = ANY(string_to_array(:ids2, ',')::int[])),
+             g AS (SELECT id_proveedor, item, COUNT(*) AS lineas,
+                          ROW_NUMBER() OVER (PARTITION BY id_proveedor ORDER BY COUNT(*) DESC, item) AS rn,
+                          COUNT(*) OVER (PARTITION BY id_proveedor) AS total
+                     FROM l WHERE COALESCE(item, '') <> '' GROUP BY id_proveedor, item)
+             SELECT id_proveedor, item, lineas, total FROM g WHERE rn <= :max ORDER BY id_proveedor, rn"
+        );
+        $lista = implode(',', $ids);
+        $st->execute([':e' => $idEmpresa, ':e2' => $idEmpresa, ':ids' => $lista, ':ids2' => $lista, ':max' => max(1, $max)]);
+        $out = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $id = (int) $r['id_proveedor'];
+            $out[$id] ??= ['items' => [], 'total' => (int) $r['total']];
+            $out[$id]['items'][] = ['item' => (string) $r['item'], 'lineas' => (int) $r['lineas']];
+        }
+        return $out;
+    }
     /** Literal de arreglo de texto de PostgreSQL ({"a","b"}) para pasarlo como un solo parámetro. */
     private static function arrayTextoPg(array $valores): string
     {

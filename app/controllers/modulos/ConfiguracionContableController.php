@@ -1780,7 +1780,9 @@ class ConfiguracionContableController extends BaseModuloController
     private function seleccionBloqueDePost(): array
     {
         $claves = json_decode((string) ($_POST['claves'] ?? '[]'), true);
+        $excluir = json_decode((string) ($_POST['excluir'] ?? '[]'), true);
         return [
+            'excluir'         => is_array($excluir) ? array_map('strval', $excluir) : [],
             'dim'             => trim((string) ($_POST['dim'] ?? '')),
             'tipo_asiento'    => trim((string) ($_POST['tipo_asiento'] ?? '')),
             'principales'     => explode(',', (string) ($_POST['principales'] ?? '')),

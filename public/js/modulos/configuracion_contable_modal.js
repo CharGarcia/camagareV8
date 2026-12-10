@@ -1912,7 +1912,9 @@
                 <div class="row g-2 px-2 py-2 bg-light border-bottom small fw-bold text-secondary d-none d-md-flex">
                     <div class="col-md-${anchoNombre}">
                         <div class="d-flex align-items-center gap-2">
-                            ${conBloque ? `<input type="checkbox" class="form-check-input m-0" data-bloque-pagina title="Seleccionar todas las filas de esta página">` : ''}
+                            ${conBloque ? (ASIENTOPROG_bloqueMasivoPermitido(tipo)
+                                ? `<input type="checkbox" class="form-check-input m-0" data-bloque-pagina title="Seleccionar todas las filas de esta página">`
+                                : `<input type="checkbox" class="form-check-input m-0" disabled title="Para marcar la página completa, primero escriba en el buscador qué proveedores busca (p. ej. gasolinera). También puede marcar fila por fila.">`) : ''}
                             ${esc(textos.col)}
                         </div>
                     </div>
@@ -1929,6 +1931,17 @@
     // a calcular la selección y confirma antes de escribir. Diseño: docs/diseno/asignacion-cuentas-en-bloque.md
     function ASIENTOPROG_bloqueDisponible(tipo) {
         return tipo !== 'tipo_produccion' && tipo !== 'palabra_clave';
+    }
+
+    /**
+     * ¿Se puede marcar en masa (página completa o «todos los del filtro»)? En Proveedores, solo con
+     * algo escrito en el buscador: el nombre de un proveedor no dice qué vende, y marcar la primera
+     * página tal como se abre ponía la misma cuenta a proveedores que no tienen nada en común.
+     * Fila por fila se puede siempre. El servidor rechaza «todos los del filtro» sin buscador.
+     */
+    function ASIENTOPROG_bloqueMasivoPermitido(tipo) {
+        if (tipo !== 'proveedor') return true;
+        return !!(ASIENTOPROG_tablaEstado(tipo).q || '').trim();
     }
 
     function ASIENTOPROG_bloqueLimpiar(tipo) {
@@ -2016,6 +2029,7 @@
 
         barra.querySelector('[data-bloque-todas]').addEventListener('click', (e) => {
             e.preventDefault();
+            if (!ASIENTOPROG_bloqueMasivoPermitido(tipo)) return;
             st.todas = true;
             document.querySelectorAll(`#dimCards_${tipo} [data-bloque-chk], #dimCards_${tipo} [data-bloque-pagina]`).forEach(c => { c.checked = true; });
             ASIENTOPROG_bloqueActualizar(tipo);
@@ -2098,7 +2112,7 @@
             ? `Los ${st.total} ${plural} que coinciden con el filtro están seleccionados`
             : `${st.sel.size} seleccionado(s)`;
         const todas = barra.querySelector('[data-bloque-todas]');
-        todas.classList.toggle('d-none', st.todas || st.total <= st.sel.size);
+        todas.classList.toggle('d-none', st.todas || st.total <= st.sel.size || !ASIENTOPROG_bloqueMasivoPermitido(tipo));
         todas.textContent = `Seleccionar los ${st.total} que coinciden con el filtro`;
 
         // Conceptos: las columnas de la tabla. Se rearma solo si cambiaron (no pierde lo elegido).
@@ -2152,6 +2166,50 @@
         ASIENTOPROG_cargarTabla(tipo);
     }
 
+    /**
+     * Confirmación de la asignación en bloque en Proveedores: qué se le compra a cada uno, si compran
+     * lo mismo (palabras en común de la mayoría) y una casilla por proveedor para quitarlo antes de
+     * asignar. Los que no compran lo mismo salen primero, en amarillo. Ver
+     * AsientoProgramadoService::analizarComprasProveedores().
+     */
+    function ASIENTOPROG_bloqueHtmlCompras(c) {
+        if (!c) return '';
+        const esc = ASIENTOPROG_esc;
+        let aviso = '';
+        if (c.sin_comun) {
+            aviso = `<div class="alert alert-warning py-2 px-2 mb-2"><i class="bi bi-exclamation-triangle-fill me-1"></i>
+                <b>Estos proveedores no compran lo mismo:</b> ninguna palabra de lo que se les compra se repite en la mayoría.
+                Revise la lista y desmarque los que no deban llevar esta cuenta.</div>`;
+        } else if (c.no_encajan) {
+            aviso = `<div class="alert alert-warning py-2 px-2 mb-2 d-flex align-items-start gap-2">
+                <div class="flex-grow-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>
+                La mayoría compra <b>${c.comunes.map(esc).join(', ')}</b>. <b>${c.no_encajan}</b> proveedor(es) no compran nada de eso
+                (en amarillo): revíselos antes de asignar.</div>
+                <button type="button" class="btn btn-sm btn-outline-dark text-nowrap" data-bloque-quitar-distintos>Quitar los que no encajan</button></div>`;
+        } else if (c.comunes.length) {
+            aviso = `<div class="text-success mb-2"><i class="bi bi-check-circle-fill me-1"></i>Todos los proveedores con compras compran <b>${c.comunes.map(esc).join(', ')}</b>.</div>`;
+        }
+        const sinCompras = c.sin_compras
+            ? `<div class="text-muted mb-1">${c.sin_compras} proveedor(es) sin compras registradas: no se puede saber qué venden.</div>` : '';
+        const filas = c.proveedores.map(x => `
+            <tr class="${x.encaja === false ? 'table-warning' : ''}">
+                <td class="p-1" style="width:24px;"><input type="checkbox" class="form-check-input m-0" data-bloque-prov data-encaja="${x.encaja === false ? 0 : 1}" value="${esc(x.clave)}" checked title="Desmarque para no asignarle la cuenta"></td>
+                <td class="p-1 text-nowrap">${x.encaja === false ? '<i class="bi bi-exclamation-triangle-fill text-warning me-1" title="No compra lo mismo que la mayoría"></i>' : ''}<b>${esc(x.nombre)}</b></td>
+                <td class="p-1 text-muted">${x.items.length
+                    ? esc(x.items.join(' · ')) + (x.total_items > x.items.length ? ` <span class="text-nowrap">· y ${x.total_items - x.items.length} ítem(s) más</span>` : '')
+                    : '<i>Sin compras registradas</i>'}</td>
+            </tr>`).join('');
+        const total = c.con_compras + c.sin_compras;
+        const mas = total > c.proveedores.length
+            ? `<div class="text-muted">Se muestran ${c.proveedores.length} de ${total}; los demás se asignan igual.</div>` : '';
+        return `
+            <div class="fw-bold mb-1 mt-2"><i class="bi bi-bag me-1"></i>Qué se le compra a cada proveedor</div>
+            ${aviso}${sinCompras}
+            <div style="max-height:240px; overflow:auto;" class="border rounded">
+                <table class="table table-sm mb-0 align-middle" data-sin-marca-anulado><tbody>${filas}</tbody></table>
+            </div>${mas}`;
+    }
+
     /** «Asignar»: confirmación calculada en el servidor y, al aceptar, la asignación. */
     async function ASIENTOPROG_bloqueAsignar(tipo) {
         const st = ASIENTOPROG_tablaEstado(tipo);
@@ -2194,14 +2252,30 @@
                         <ul class="mt-1" style="max-height:180px; overflow:auto;">${lista}</ul>
                         ${p.distintas > p.lista_distintas.length ? `<div class="text-muted">… y ${p.distintas - p.lista_distintas.length} más.</div>` : ''}
                     </details>` : ''}
+                    ${ASIENTOPROG_bloqueHtmlCompras(p.compras)}
                     <p class="text-muted mt-2 mb-0">Se aplica a los documentos que se contabilicen desde ahora.</p>
                 </div>`;
             let reemplazar = false;
+            let excluir = [];
+            const hayAviso = !!(p.compras && (p.compras.sin_comun || p.compras.no_encajan));
             if (window.Swal) {
                 const conf = await Swal.fire({
-                    title: 'Asignar cuenta en bloque', html, icon: 'question', width: 620,
+                    title: 'Asignar cuenta en bloque', html, icon: hayAviso ? 'warning' : 'question', width: p.compras ? 820 : 620,
                     showCancelButton: true, confirmButtonText: 'Asignar', cancelButtonText: 'Cancelar',
-                    preConfirm: () => { reemplazar = !!Swal.getPopup().querySelector('#bloqueReemplazar')?.checked; },
+                    didOpen: (popup) => {
+                        popup.querySelector('[data-bloque-quitar-distintos]')?.addEventListener('click', () => {
+                            popup.querySelectorAll('[data-bloque-prov][data-encaja="0"]').forEach(c => { c.checked = false; });
+                        });
+                    },
+                    preConfirm: () => {
+                        const popup = Swal.getPopup();
+                        reemplazar = !!popup.querySelector('#bloqueReemplazar')?.checked;
+                        excluir = [...popup.querySelectorAll('[data-bloque-prov]:not(:checked)')].map(c => c.value);
+                        if (excluir.length && excluir.length >= p.total) {
+                            Swal.showValidationMessage('Desmarcó todos los proveedores: no queda nada que asignar.');
+                            return false;
+                        }
+                    },
                 });
                 if (!conf.isConfirmed) return;
             } else if (!confirm(`Asignar ${p.cuenta} a ${p.nuevas} fila(s)?`)) {
@@ -2216,6 +2290,7 @@
             fd2.append('id_asiento_tipo', idConcepto);
             fd2.append('id_cuenta', st.cuenta.id);
             fd2.append('reemplazar', reemplazar ? '1' : '');
+            if (excluir.length) fd2.append('excluir', JSON.stringify(excluir));
             const r = await ASIENTOPROG_bloquePost('asignarCuentaBloqueAjax', fd2);
             let msg = `Se asignó la cuenta a ${r.asignadas} fila(s).`;
             if (r.reemplazadas) msg += ` Se reemplazó en ${r.reemplazadas}.`;

@@ -1148,6 +1148,11 @@ window.CMG_Identificacion = (function () {
  *    se queda pegada al borde inferior de la ventana mientras el final de la tabla aún no
  *    se ve; al llegar al final vuelve a su sitio. Así títulos y totales están a la vista
  *    a la vez y se lee a qué columna corresponde cada total.
+ *  - Barra horizontal flotante: si la tabla es más ancha que su contenedor (overflow-x) y
+ *    el final del contenedor —donde está su barra de desplazamiento— queda debajo de la
+ *    ventana, aparece una barra igual pegada al borde inferior de la ventana, sincronizada
+ *    con el contenedor. Así no hay que bajar hasta el final para moverse a los lados. Los
+ *    totales flotantes se apoyan encima de ella.
  * No se usa position:sticky porque el contenedor {modulo}-scroll lleva overflow-x:auto
  * y eso lo anula. Se re-aplica sola al repintar thead/tbody (vista, filtros, grupos).
  *
@@ -1158,6 +1163,46 @@ window.CMG_cabeceraFija = function (tabla, opciones) {
     tabla.__cmgCabeceraFija = true;
     var pieSel = (opciones && opciones.pie) || '';
     var raf = 0, movidas = [];
+    var barra = null, sincronizando = false;
+
+    // Contenedor que desplaza la tabla a los lados (overflow-x auto/scroll).
+    function contenedorX() {
+        for (var el = tabla.parentElement; el && el !== document.body; el = el.parentElement) {
+            var ox = getComputedStyle(el).overflowX;
+            if (ox === 'auto' || ox === 'scroll') return el;
+        }
+        return null;
+    }
+    function crearBarra() {
+        barra = document.createElement('div');
+        barra.className = 'cmg-barra-h-flotante';
+        barra.setAttribute('aria-hidden', 'true');
+        barra.appendChild(document.createElement('div'));
+        barra.addEventListener('scroll', function () {
+            if (sincronizando) { sincronizando = false; return; }
+            var c = contenedorX();
+            if (c) c.scrollLeft = barra.scrollLeft;
+        }, { passive: true });
+        document.body.appendChild(barra);
+    }
+    // Muestra (o esconde) la barra flotante; devuelve su alto visible (0 si no se muestra).
+    function barraHorizontal(rTab) {
+        var c = contenedorX();
+        var r = c ? c.getBoundingClientRect() : null;
+        var ver = !!(c && c.scrollWidth > c.clientWidth + 1
+            && r.bottom > window.innerHeight + 1 && r.top < window.innerHeight - 60 && rTab.bottom > 0);
+        if (!ver) { if (barra) barra.style.display = 'none'; return 0; }
+        if (!barra) crearBarra();
+        barra.style.display = 'block';
+        barra.style.left  = Math.round(r.left) + 'px';
+        barra.style.width = Math.round(r.width) + 'px';
+        barra.firstChild.style.width = c.scrollWidth + 'px';
+        if (Math.abs(barra.scrollLeft - c.scrollLeft) > 1) {
+            sincronizando = true;
+            barra.scrollLeft = c.scrollLeft;
+        }
+        return barra.offsetHeight;
+    }
 
     // Borde superior libre: bajo la tarjeta de control si está a la vista, o bajo el navbar.
     function tope() {
@@ -1181,12 +1226,14 @@ window.CMG_cabeceraFija = function (tabla, opciones) {
         }
         movidas = [];
         if (!tabla.isConnected) { soltar(); return; }
-        if (tabla.offsetParent === null) return;
+        if (tabla.offsetParent === null) { if (barra) barra.style.display = 'none'; return; }
 
         var rTab  = tabla.getBoundingClientRect();
         // Fuera de la ventana no hay nada que fijar (importa cuando hay muchas tablas, una por
         // cliente: solo trabajan las que se ven).
-        if (rTab.bottom <= 0 || rTab.top >= window.innerHeight) return;
+        if (rTab.bottom <= 0 || rTab.top >= window.innerHeight) { if (barra) barra.style.display = 'none'; return; }
+        var hBarra = barraHorizontal(rTab);
+        var piso   = window.innerHeight - hBarra; // borde inferior libre (sobre la barra flotante)
         var thead = tabla.tHead;
         var hHead = thead ? thead.getBoundingClientRect().height : 0;
         var pies  = pieSel ? Array.prototype.filter.call(tabla.querySelectorAll(pieSel), function (tr) { return tr.closest('table') === tabla; }) : [];
@@ -1201,7 +1248,7 @@ window.CMG_cabeceraFija = function (tabla, opciones) {
         if (pie) {
             var rPie   = pie.getBoundingClientRect();
             var limite = Math.max(rTab.top, tope()) + hHead;
-            var sube   = Math.min(rPie.bottom - window.innerHeight, rPie.top - limite);
+            var sube   = Math.min(rPie.bottom - piso, rPie.top - limite);
             if (sube >= 1) mover(pie.children, -Math.round(sube), 'cmg-pie-flotante');
         }
     }
@@ -1209,6 +1256,7 @@ window.CMG_cabeceraFija = function (tabla, opciones) {
     // Tabla retirada del DOM (el reporte se repintó): deja de escuchar.
     var obs = new MutationObserver(programar);
     function soltar() {
+        if (barra) { barra.remove(); barra = null; }
         document.removeEventListener('scroll', programar, { capture: true });
         window.removeEventListener('resize', programar);
         obs.disconnect();

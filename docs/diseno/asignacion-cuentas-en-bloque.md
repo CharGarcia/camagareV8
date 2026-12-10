@@ -162,3 +162,24 @@ incorrecta (rechazo), reintento (no duplica) y Copiar de General en bloque.
 - Si se agrega **«Quitar cuentas»** en bloque. No está en esta versión: es la acción más delicada
   (las filas vuelven a la General) y se puede hacer fila por fila.
 - Si se ofrece **deshacer la última asignación en bloque** (el log guarda el antes/después).
+
+## 9. Protección en Proveedores (10-12-2026, construido)
+
+Problema: marcar la página tal como se abre ponía la misma cuenta a 25 proveedores sin relación; la
+confirmación solo contaba filas. Tres cambios:
+
+1. **Filtro obligatorio para la selección masiva**: en `proveedor`, la casilla del encabezado sale
+   deshabilitada y «Seleccionar los N…» oculto mientras el buscador esté vacío
+   (`ASIENTOPROG_bloqueMasivoPermitido()`). El servidor rechaza `todas` sin `q`
+   (`resolverSeleccionBloque`). Fila por fila, siempre.
+2. **Qué se compra a cada uno**: `previsualizarAsignacionBloque` devuelve `compras` (solo en
+   proveedores) con `AsientoProgramadoRepository::getItemsCompradosPorProveedor()` (compras +
+   liquidaciones de la empresa, 40 ítems con más líneas por proveedor). La confirmación lista hasta
+   200 proveedores con sus 5 ítems principales.
+3. **Los que no encajan**: `AsientoProgramadoService::analizarComprasProveedores()` toma las palabras
+   de los ítems (`PalabraClave::tokens`) y llama «comunes» a las que están en más de la mitad de los
+   proveedores con compras. Sin ninguna común en un proveedor → no encaja (amarillo, primero, botón
+   «Quitar los que no encajan»). Sin palabras comunes en absoluto → aviso general. Cada proveedor
+   tiene casilla; los desmarcados viajan como `excluir` y el servidor los quita después del tope.
+
+Prueba: sección 9 de `tools/test_asignacion_bloque.php`.
