@@ -404,7 +404,7 @@ class ContadoresNavbarService
      * (todas las empresas del sistema, como el listado de Empresas del sistema), con caché
      * compartida de 5 min; si se corrige una empresa, el número baja en el siguiente refresco.
      *
-     * @return array{sin_controladora:int, sin_suscripcion:int}|null
+     * @return array{sin_controladora:int, sin_suscripcion:int, susc_por_asignar:int}|null
      */
     private function avisoEmpresasSuscripcion(int $idEmpresa): ?array
     {
@@ -518,7 +518,7 @@ class ContadoresNavbarService
             // pantalla Empresas del sistema) y solo si la empresa activa VENDE el sistema.
             if ($nivel >= 3) {
                 $avEmp = $this->avisoEmpresasSuscripcion($idEmpresa);
-                if ($avEmp !== null && ($avEmp['sin_controladora'] + $avEmp['sin_suscripcion']) > 0) {
+                if ($avEmp !== null && ($avEmp['sin_controladora'] + $avEmp['sin_suscripcion'] + ($avEmp['susc_por_asignar'] ?? 0)) > 0) {
                     $out['empresas_suscripcion'] = $avEmp;
                 }
             }

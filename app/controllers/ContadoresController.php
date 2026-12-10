@@ -211,6 +211,8 @@ class ContadoresController extends Controller
             // Las que venden el sistema no necesitan controladora: se excluyen, igual que en el conteo.
             'sin_controladora' => 'estado:1 controladora:sin -suscripcion:vendedora',
             'sin_suscripcion'  => 'estado:1 suscripcion:sin',
+            // Reventa: el cliente facturado tiene varias suscripciones y no se eligió cuál.
+            'susc_por_asignar' => 'estado:1 suscripcion:por_asignar',
         ],
     ];
 

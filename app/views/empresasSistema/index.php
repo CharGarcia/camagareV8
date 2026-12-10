@@ -141,6 +141,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     ['tab' => $tE, 'key' => 'regalia', 'label' => 'Regalía (sin cobro)', 'icon' => 'bi-gift', 'type' => 'select', 'grupo' => 'Cobro y vigencia', 'col' => 4, 'options' => $opcionesSiNo('Sí, vigente', 'No')],
                     ['tab' => $tE, 'key' => 'suscripcion', 'label' => 'Suscripción del sistema', 'icon' => 'bi-shield-check', 'type' => 'select', 'grupo' => 'Cobro y vigencia', 'col' => 4, 'options' => [
                         ['v' => 'sin', 'l' => 'Sin suscripción'],
+                        ['v' => 'por_asignar', 'l' => 'Por asignar (varias del cliente facturado)'],
                         ['v' => 'con', 'l' => 'Con suscripción'],
                         ['v' => 'regalia', 'l' => 'Regalía (sin cobro)'],
                         ['v' => 'vendedora', 'l' => 'Vende el sistema'],

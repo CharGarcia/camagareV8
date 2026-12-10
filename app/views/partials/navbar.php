@@ -427,6 +427,10 @@ $urlManual = $base . '/documentacion' . ($rutaActualAyuda !== '' ? '?ruta=' . ur
                             <span><i class="bi bi-shield-exclamation me-2 text-muted"></i>Sin suscripción</span>
                             <span class="badge bg-danger rounded-pill cmg-empsusc-badge-sin_suscripcion">0</span>
                         </a>
+                        <a data-aviso="susc_por_asignar" class="dropdown-item d-none d-flex justify-content-between align-items-center cmg-empsusc-item" data-empsusc="susc_por_asignar" href="<?= $base ?>/config/empresas-sistema" title="Se facturan a otra empresa que tiene varias suscripciones: falta elegir cuál es la suya">
+                            <span><i class="bi bi-link-45deg me-2 text-muted"></i>Suscripción por asignar</span>
+                            <span class="badge bg-danger rounded-pill cmg-empsusc-badge-susc_por_asignar">0</span>
+                        </a>
                     </ul>
                 </div>
 
@@ -699,6 +703,11 @@ $urlManual = $base . '/documentacion' . ($rutaActualAyuda !== '' ? '?ruta=' . ur
                     <i class="bi bi-shield-exclamation text-danger"></i>
                     <span class="position-absolute badge rounded-pill bg-danger cmg-empsusc-badge-sin_suscripcion">0</span>
                     <small>Sin susc.</small>
+                </a>
+                <a data-aviso="susc_por_asignar" class="cmg-icon-update cmg-empsusc-item d-none" data-empsusc="susc_por_asignar" href="<?= $base ?>/config/empresas-sistema">
+                    <i class="bi bi-link-45deg text-danger"></i>
+                    <span class="position-absolute badge rounded-pill bg-danger cmg-empsusc-badge-susc_por_asignar">0</span>
+                    <small>Susc. x asig.</small>
                 </a>
                 <a class="cmg-chq-tile d-none" data-chq-tile="recibidos" href="<?= $base ?>/modulos/control-bancario/posfechados-recibidos">
                     <i class="bi bi-box-arrow-in-down text-danger"></i>
@@ -1121,7 +1130,7 @@ $urlManual = $base . '/documentacion' . ($rutaActualAyuda !== '' ? '?ruta=' . ur
                 // Empresas del sistema sin controladora / sin suscripción (nivel 3, empresa que vende).
                 const empSusc = c.empresas_suscripcion || {};
                 let totalEmpSusc = 0;
-                ['sin_controladora', 'sin_suscripcion'].forEach(function(tipo) {
+                ['sin_controladora', 'sin_suscripcion', 'susc_por_asignar'].forEach(function(tipo) {
                     const n = parseInt(empSusc[tipo] || 0, 10);
                     totalEmpSusc += n;
                     document.querySelectorAll('.cmg-empsusc-badge-' + tipo).forEach(function(b){ b.textContent = n > 99 ? '99+' : n; });

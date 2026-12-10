@@ -203,7 +203,7 @@ class Empresa extends BaseModel
                 'cod_ciudad'    => 'e.cod_ciudad',
                 'administradora' => "CASE WHEN COALESCE(e.es_administradora_suscripciones, false) THEN 'si' ELSE 'no' END",
                 'regalia'       => $exprRegalia,                         // si / no (regalía vigente)
-                'suscripcion'   => $this->exprSituacionSuscripcion(),    // con / sin / regalia / vendedora
+                'suscripcion'   => $this->exprSituacionSuscripcion(),    // con / sin / por_asignar / regalia / vendedora
                 // Controladora de suscripciones: propia (campo con empresa válida), hereda (campo
                 // vacío pero otra fila con el mismo RUC la tiene) o sin (ninguna). Misma regla que
                 // EmpresaRepository::resolverEmpresaControladoraSuscripciones().
@@ -680,7 +680,10 @@ class Empresa extends BaseModel
      *   - modo: suscripción asignada (id_suscripcion) → reventa (id_cliente_facturado) →
      *     cliente con el RUC propio; solo suscripciones no eliminadas ni canceladas.
      * Valores: 'regalia' (regalía vigente), 'vendedora' (su RUC es el de una controladora:
-     * vende el sistema), 'con', 'sin'. Alimenta el filtro `suscripcion:` (Suscripción del
+     * vende el sistema), 'por_asignar' (reventa: el cliente facturado tiene varias
+     * suscripciones vigentes y no se eligió cuál cubre a esta empresa — la ficha avisa
+     * «falta asignar», VigenciaSuscripcionService::resolver() → `varias`), 'con', 'sin'.
+     * Alimenta el filtro `suscripcion:` (Suscripción del
      * sistema) de Empresas del sistema.
      */
     public function exprSituacionSuscripcion(): string
@@ -696,6 +699,16 @@ class Empresa extends BaseModel
                         AND (h.id = e.id OR regexp_replace(h.ruc, '[^0-9]', '', 'g') = {$ruc})
                       ORDER BY (h.id = e.id) DESC, h.id
                       LIMIT 1)";
+        // Reventa sin suscripción elegida y con VARIAS vigentes del cliente facturado en la
+        // controladora: no se sabe cuál es la de esta empresa. Con una sola, la toma → 'con'.
+        $porAsignar = "e.id_suscripcion IS NULL AND e.id_cliente_facturado IS NOT NULL
+              AND (SELECT COUNT(*)
+                     FROM suscripciones s
+                     JOIN clientes c  ON c.id = s.id_cliente AND c.eliminado = false
+                     JOIN empresas se ON se.id = s.id_empresa AND se.eliminado = false
+                    WHERE s.eliminado = false AND s.estado <> 'cancelado'
+                      AND s.id_cliente = e.id_cliente_facturado
+                      AND regexp_replace(se.ruc, '[^0-9]', '', 'g') = {$rucCtrl}) > 1";
 
         return "(CASE
             WHEN {$regalia} THEN 'regalia'
@@ -703,6 +716,7 @@ class Empresa extends BaseModel
                            JOIN empresas cv ON cv.id = x.id_empresa_suscripciones AND cv.eliminado = false
                           WHERE x.eliminado = false
                             AND regexp_replace(cv.ruc, '[^0-9]', '', 'g') = {$ruc}) THEN 'vendedora'
+            WHEN {$porAsignar} THEN 'por_asignar'
             WHEN EXISTS (
                 SELECT 1
                   FROM suscripciones s
@@ -778,15 +792,17 @@ class Empresa extends BaseModel
      * controladora y sin suscripción (mismas reglas que los filtros `controladora:sin` y
      * `suscripcion:sin` de Empresas del sistema, para que el número cuadre con el listado
      * filtrado). No cuentan las que venden el sistema; tampoco las de regalía vigente en
-     * «sin suscripción».
+     * «sin suscripción». `susc_por_asignar`: reventa con varias suscripciones del cliente
+     * facturado y ninguna elegida (filtro `suscripcion:por_asignar`).
      *
-     * @return array{sin_controladora:int, sin_suscripcion:int}
+     * @return array{sin_controladora:int, sin_suscripcion:int, susc_por_asignar:int}
      */
     public function getAvisoEmpresasSuscripcion(): array
     {
         $r = $this->query(
             "SELECT COUNT(*) FILTER (WHERE x.ctrl = 'sin' AND x.susc <> 'vendedora') AS sin_controladora,
-                    COUNT(*) FILTER (WHERE x.susc = 'sin')                         AS sin_suscripcion
+                    COUNT(*) FILTER (WHERE x.susc = 'sin')                         AS sin_suscripcion,
+                    COUNT(*) FILTER (WHERE x.susc = 'por_asignar')                 AS susc_por_asignar
                FROM (SELECT " . $this->exprSituacionControladora() . " AS ctrl,
                             " . $this->exprSituacionSuscripcion() . " AS susc
                        FROM empresas e
@@ -795,6 +811,7 @@ class Empresa extends BaseModel
         return [
             'sin_controladora' => (int) ($r[0]['sin_controladora'] ?? 0),
             'sin_suscripcion'  => (int) ($r[0]['sin_suscripcion'] ?? 0),
+            'susc_por_asignar' => (int) ($r[0]['susc_por_asignar'] ?? 0),
         ];
     }
     /** Cache por request: ¿ya se aplicó la migración de regalía? */

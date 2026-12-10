@@ -5,8 +5,8 @@ categoria: Configuración global
 ruta_modulo: config/empresas-sistema
 tipo: modulo
 visibilidad: superadmin
-etiquetas: empresas del sistema, consultar ruc, buscar ruc en el sri, datos del sri, establecimiento del sri, sucursal del ruc, desactivar empresa, empresa inactiva, cerrar sesiones, sacar usuarios, sesion cerrada, prestador de servicios turisticos, prestador turistico, empresa de turismo, turismo, iva 8 feriados, aviso empresas sin suscripcion, aviso navbar, empresas por revisar, empresas sin suscripcion, sin suscripcion, no pagan, empresas que no pagan, regalia, sin cobro, cortesia, plan sin costo, exonerar suscripcion, empresa gratis, empresa administradora, administradora de suscripciones, empresa que controla las suscripciones, controladora, suscripcion por defecto, crear empresa, alta de empresa, establecimientos, sucursales, matriz, usuarios asignados, documentos legales, suscripcion, empresas del grupo, eliminar establecimiento, establecimiento activo, un solo establecimiento activo, buscar empresa, filtrar empresas, filtros de empresas, exportar empresas, pdf de empresas, excel de empresas, ordenar empresas, columnas del listado, telefono de la empresa, correo de la empresa, empresa como cliente, registrar cliente automaticamente, cliente de la controladora, facturar a la empresa
-version: 1.24
+etiquetas: empresas del sistema, consultar ruc, buscar ruc en el sri, datos del sri, establecimiento del sri, sucursal del ruc, desactivar empresa, empresa inactiva, cerrar sesiones, sacar usuarios, sesion cerrada, prestador de servicios turisticos, prestador turistico, empresa de turismo, turismo, iva 8 feriados, aviso empresas sin suscripcion, aviso navbar, empresas por revisar, empresas sin suscripcion, sin suscripcion, suscripcion por asignar, falta asignar suscripcion, reventa, se factura a otra empresa, cliente facturado, varias suscripciones, no pagan, empresas que no pagan, regalia, sin cobro, cortesia, plan sin costo, exonerar suscripcion, empresa gratis, empresa administradora, administradora de suscripciones, empresa que controla las suscripciones, controladora, suscripcion por defecto, crear empresa, alta de empresa, establecimientos, sucursales, matriz, usuarios asignados, documentos legales, suscripcion, empresas del grupo, eliminar establecimiento, establecimiento activo, un solo establecimiento activo, buscar empresa, filtrar empresas, filtros de empresas, exportar empresas, pdf de empresas, excel de empresas, ordenar empresas, columnas del listado, telefono de la empresa, correo de la empresa, empresa como cliente, registrar cliente automaticamente, cliente de la controladora, facturar a la empresa
+version: 1.25
 orden: 1
 estado: activo
 ---
@@ -169,7 +169,7 @@ En el modal de **Filtros** → **Cobro y vigencia** → **Suscripción del siste
 elija **Sin suscripción** (y, si quiere solo las activas, **Estado: Activa**).
 El listado muestra las empresas que no tienen una suscripción del sistema
 vigente; desde ahí se pueden exportar a PDF o Excel. Las otras opciones del
-filtro son *Con suscripción*, *Regalía* y *Vende el sistema*.
+filtro son *Por asignar*, *Con suscripción*, *Regalía* y *Vende el sistema*.
 
 Se considera que una empresa **tiene** suscripción con la misma regla que usa
 su ficha de Empresa: la suscripción asignada a mano, la del cliente que paga
@@ -178,17 +178,27 @@ la empresa que controla las suscripciones, y que no esté cancelada. No cuentan
 como «sin suscripción» las empresas por **regalía** vigente ni las que **venden**
 el sistema.
 
+**Por asignar**: la empresa se factura a nombre de otra (*Empresa a la que
+facturamos*, reventa), ese cliente tiene **varias** suscripciones vigentes y en
+la empresa no se eligió cuál es la suya (campo *Suscripción* vacío). Su ficha
+avisa que falta asignarla y no recibe avisos de vencimiento hasta que se elija.
+Se corrige en *Editar → Cobro y vigencia → Suscripción*. Si el cliente tiene
+una sola suscripción vigente, se toma esa y la empresa cuenta como *Con
+suscripción*.
+
 ### Aviso en la barra superior: empresas por revisar
 
 Cuando un superadministrador trabaja dentro de la **empresa que vende el
 sistema** (la que es «Empresa que controla las suscripciones» de otras, o un
 establecimiento con su mismo RUC), en la barra superior aparece un ícono de
 edificio con un número: el total de **empresas activas** que hay que revisar.
-Al abrirlo muestra dos líneas:
+Al abrirlo muestra hasta tres líneas:
 
 - **Sin empresa controladora**: empresas que no tienen asignada la empresa que
   controla sus suscripciones (ni la heredan de otro establecimiento).
 - **Sin suscripción**: empresas sin una suscripción del sistema vigente.
+- **Suscripción por asignar**: empresas que se facturan a nombre de otra que
+  tiene varias suscripciones, sin elegir cuál es la suya (ver *Por asignar*).
 
 Cada línea abre **Empresas del sistema** ya filtrado con esas empresas, con
 los mismos filtros del modal (*Controladora asignada* y *Suscripción del
@@ -268,6 +278,10 @@ las empresas que ese usuario tiene asignadas.
 
 ## Historial de cambios
 
+- **1.25** — Las empresas que se facturan a nombre de otra con **varias** suscripciones, sin
+  elegir cuál es la suya, ya no cuentan como «con suscripción»: nueva opción **Por asignar** en
+  el filtro *Suscripción del sistema* y línea **Suscripción por asignar** en el aviso de la
+  barra superior.
 - **1.24** — Al crear una empresa, primero se escribe el **establecimiento** y luego el RUC: la
   consulta al SRI llena el nombre comercial, la dirección, la provincia y la ciudad de **ese
   establecimiento** (antes, siempre los de la matriz) y muestra los establecimientos del RUC.
