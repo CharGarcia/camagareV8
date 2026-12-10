@@ -582,7 +582,7 @@ class ReporteCarteraController extends BaseModuloController
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-sm table-hover mb-0 align-middle">
+                    <table class="table table-sm table-hover mb-0 align-middle rc-tabla">
                         <thead class="table-light">
                             <tr class="text-secondary small">
                                 <?php foreach ($columnas as $col): ?>
@@ -884,7 +884,7 @@ class ReporteCarteraController extends BaseModuloController
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-sm table-hover mb-0 align-middle" data-sin-marca-anulado>
+                    <table class="table table-sm table-hover mb-0 align-middle rc-tabla" data-sin-marca-anulado>
                         <thead class="table-light">
                             <tr class="text-secondary small">
                                 <?php foreach ($columnas as $col): ?>

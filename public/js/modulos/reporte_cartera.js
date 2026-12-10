@@ -297,6 +297,14 @@ window.RC_cancelarGeneracion = function () {
     RC_generacion.abort();
 };
 
+// Títulos y TOTALES a la vista al bajar (igual que Reporte de Ventas): en cada tabla, el
+// encabezado queda pegado bajo la tarjeta de filtros y la fila de totales al pie de la
+// ventana mientras el final de esa tabla no se vea (CMG_cabeceraFija, app.js).
+function RC_fijarCabeceras(cont) {
+    if (!window.CMG_cabeceraFija) return;
+    cont.querySelectorAll('table.rc-tabla').forEach(t => CMG_cabeceraFija(t, { pie: 'tfoot tr' }));
+}
+
 window.RC_generarReporte = function () {
     if (RC_generacion) return; // ya hay una en curso: usar Cancelar
     const form = document.getElementById('form-filtros-reporte');
@@ -326,6 +334,7 @@ window.RC_generarReporte = function () {
     .then(res => {
         if (res.ok) {
             cont.innerHTML = res.html;
+            RC_fijarCabeceras(cont);
             if (res.stats && RC_vista() === 'PUNTUALIDAD') {
                 RC_pintarStatsPuntualidad(res.stats);
             } else if (res.stats) {

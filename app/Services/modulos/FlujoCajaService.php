@@ -20,6 +20,16 @@ use App\repositories\modulos\ControlBancarioRepository;
  */
 class FlujoCajaService
 {
+    /** Filtro «Movimiento»: real + proyectado, solo lo real (hasta hoy) o solo lo proyectado. */
+    public const MOV_TODO = 'todo';
+    public const MOV_REAL = 'real';
+    public const MOV_PROYECTADO = 'proyectado';
+    public const MOVIMIENTOS = [
+        self::MOV_TODO => 'Real y proyectado',
+        self::MOV_REAL => 'Solo real',
+        self::MOV_PROYECTADO => 'Solo proyectado',
+    ];
+
     public function __construct(
         private FlujoCajaRepository $repo,
         private CuentasPorCobrarRepository $cxcRepo,
@@ -37,9 +47,16 @@ class FlujoCajaService
      *   periodos:array,
      * }
      */
-    public function getLineaTiempo(int $idEmpresa, string $desde, string $hasta, string $agrupacion): array
+    public function getLineaTiempo(int $idEmpresa, string $desde, string $hasta, string $agrupacion, string $movimiento = self::MOV_TODO): array
     {
         $agrupacion = in_array($agrupacion, ['dia', 'semana', 'mes'], true) ? $agrupacion : 'dia';
+        $movimiento = in_array($movimiento, [self::MOV_TODO, self::MOV_REAL, self::MOV_PROYECTADO], true) ? $movimiento : self::MOV_TODO;
+        foreach ([$desde, $hasta] as $fecha) {
+            $d = \DateTime::createFromFormat('Y-m-d', $fecha);
+            if (!$d || $d->format('Y-m-d') !== $fecha) {
+                throw new \InvalidArgumentException('Rango de fechas no válido.');
+            }
+        }
         if ($hasta < $desde) {
             [$desde, $hasta] = [$hasta, $desde];
         }
@@ -65,7 +82,7 @@ class FlujoCajaService
         // ── Histórico real: hasta hoy (o hasta $hasta si todo el rango ya pasó) ──
         $finHistorico = min($hasta, $hoy);
         $filas = []; // periodo => ['entradas'=>, 'salidas'=>, 'real'=>bool]
-        if ($desde <= $finHistorico) {
+        if ($movimiento !== self::MOV_PROYECTADO && $desde <= $finHistorico) {
             foreach ($this->repo->getMovimientosPorPeriodo($idEmpresa, $idsCuentaContable, $desde, $finHistorico, $agrupacion) as $m) {
                 $filas[$m['periodo']] = ['entradas' => (float) $m['entradas'], 'salidas' => (float) $m['salidas'], 'real' => true];
             }
@@ -73,7 +90,7 @@ class FlujoCajaService
 
         // ── Proyección: desde mañana (o desde $desde si todo el rango es futuro) ──
         $inicioProyeccion = date('Y-m-d', strtotime($hoy . ' +1 day'));
-        if ($hasta >= $inicioProyeccion) {
+        if ($movimiento !== self::MOV_REAL && $hasta >= $inicioProyeccion) {
             $desdeProy = max($desde, $inicioProyeccion);
             foreach ($this->buildProyeccion($idEmpresa, $desdeProy, $hasta, $agrupacion) as $periodo => $mov) {
                 $filas[$periodo] = [
@@ -86,7 +103,9 @@ class FlujoCajaService
 
         ksort($filas);
 
-        $saldoCorrido = $saldoInicial;
+        // Solo lo proyectado de un rango que empieza antes de hoy: lo real se omite, así que el
+        // saldo corrido parte del saldo de hoy (si no, faltaría todo lo que ya pasó).
+        $saldoCorrido = ($movimiento === self::MOV_PROYECTADO && $desde <= $hoy) ? $saldoActual : $saldoInicial;
         $periodos = [];
         foreach ($filas as $periodo => $f) {
             $saldoCorrido += $f['entradas'] - $f['salidas'];

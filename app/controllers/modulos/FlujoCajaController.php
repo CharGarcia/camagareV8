@@ -61,7 +61,15 @@ class FlujoCajaController extends BaseModuloController
             'desde' => trim($_REQUEST['desde'] ?? date('Y-m-d', strtotime($hoy . ' -30 days'))),
             'hasta' => trim($_REQUEST['hasta'] ?? date('Y-m-d', strtotime($hoy . ' +30 days'))),
             'agrupacion' => trim($_REQUEST['agrupacion'] ?? 'dia'),
+            'movimiento' => trim($_REQUEST['movimiento'] ?? FlujoCajaService::MOV_TODO),
+            // Solo descriptivo (para el PDF): el rango ya llega resuelto en desde/hasta.
+            'periodo_txt' => mb_substr(trim((string) ($_REQUEST['periodo_txt'] ?? '')), 0, 60),
         ];
+    }
+
+    private function lineaTiempo(int $idEmpresa, array $f): array
+    {
+        return $this->service->getLineaTiempo($idEmpresa, $f['desde'], $f['hasta'], $f['agrupacion'], $f['movimiento']);
     }
 
     /**
@@ -107,7 +115,7 @@ class FlujoCajaController extends BaseModuloController
         $f = $this->getFiltros();
 
         try {
-            $data = $this->service->getLineaTiempo($idEmpresa, $f['desde'], $f['hasta'], $f['agrupacion']);
+            $data = $this->lineaTiempo($idEmpresa, $f);
             $this->json(['ok' => true] + $data);
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
@@ -120,7 +128,7 @@ class FlujoCajaController extends BaseModuloController
         $this->requireLeer();
         $idEmpresa = (int) $_SESSION['id_empresa'];
         $f = $this->getFiltros();
-        $data = $this->service->getLineaTiempo($idEmpresa, $f['desde'], $f['hasta'], $f['agrupacion']);
+        $data = $this->lineaTiempo($idEmpresa, $f);
         $columnas = $this->columnasFlujo()['excel'];
 
         header('Content-Type: application/vnd.ms-excel; charset=UTF-8');
@@ -150,84 +158,101 @@ class FlujoCajaController extends BaseModuloController
         exit;
     }
 
+    /**
+     * PDF con el formato común de los reportes (App\Helpers\ReportePdf): encabezado con el
+     * logo de la empresa, caja «Filtros aplicados», banda de indicadores, listado con las
+     * columnas y la orientación que eligió la empresa en «Personalizar» y fila de totales.
+     */
     public function exportPdf(): void
     {
         $this->requireLeer();
         $idEmpresa = (int) $_SESSION['id_empresa'];
         $f = $this->getFiltros();
-        $data = $this->service->getLineaTiempo($idEmpresa, $f['desde'], $f['hasta'], $f['agrupacion']);
-        $empresa = (new \App\models\Empresa())->getPorId($idEmpresa) ?? [];
 
-        // Columnas y orientación según la personalización de la empresa (ColumnasReporte).
-        $cfg        = $this->columnasFlujo();
-        $columnas   = $cfg['pdf'];
-        $horizontal = (bool) $cfg['horizontal'];
-        $pesos = [];
-        foreach ($columnas as $clave => $col) {
-            $pesos[$clave] = (float) $col['ancho'];
-        }
-        $w = ColumnasReporte::anchosPdf($pesos);
-        // Colores de siempre: entradas en verde, salidas en rojo, saldo negativo en rojo.
-        $color = static fn (string $clave, float $valor): string => match (true) {
-            $clave === 'entradas' => 'color:#198754;',
-            $clave === 'salidas'  => 'color:#dc3545;',
-            in_array($clave, ['saldo', 'neto'], true) && $valor < 0 => 'color:#dc3545;',
-            default => '',
-        };
-
-        $cabecera = '';
-        foreach ($columnas as $clave => $col) {
-            $cls = ['der' => 'r', 'centro' => 'c'][$col['alinear']] ?? '';
-            $cabecera .= '<th class="' . $cls . '" style="width:' . $w[$clave] . '%;">' . htmlspecialchars($col['corto']) . '</th>';
-        }
-
-        $filas = '';
-        foreach ($data['periodos'] as $p) {
-            $v = $this->valoresFila($p, $f['agrupacion']);
-            $filas .= '<tr>';
-            foreach ($columnas as $clave => $col) {
-                $cls = ['der' => 'r', 'centro' => 'c'][$col['alinear']] ?? '';
-                $estilo = 'width:' . $w[$clave] . '%;';
-                if (is_float($v[$clave])) {
-                    $txt = '$' . number_format($v[$clave], 2);
-                    $estilo .= $color($clave, $v[$clave]);
-                    if ($clave === 'saldo') {
-                        $txt = '<strong>' . $txt . '</strong>';
-                    }
-                } else {
-                    $txt = htmlspecialchars($v[$clave]);
-                }
-                $filas .= '<td class="' . $cls . '" style="' . $estilo . '">' . $txt . '</td>';
-            }
-            $filas .= '</tr>';
-        }
-        $conSaldo = isset($columnas['saldo']);
-
-        ob_start(); ?>
-        <style>
-            table { width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:8pt; }
-            th { background:#f2f2f2; border:1px solid #ccc; padding:4px; }
-            td { border:1px solid #ccc; padding:4px; }
-            .r { text-align:right; } .c { text-align:center; }
-            .head { text-align:center; margin-bottom:10px; }
-        </style>
-        <div class="head">
-            <h3><?= htmlspecialchars($empresa['nombre'] ?? '') ?></h3>
-            <h4>Flujo de Caja (<?= htmlspecialchars(date('d-m-Y', strtotime($f['desde']) ?: time())) ?> al <?= htmlspecialchars(date('d-m-Y', strtotime($f['hasta']) ?: time())) ?>)</h4>
-            <p style="font-size:8pt"><?php if ($conSaldo): ?>Saldo inicial: $<?= number_format($data['saldo_inicial'], 2) ?> — <?php endif; ?>Generado: <?= date('d-m-Y H:i:s') ?></p>
-        </div>
-        <table>
-            <thead><tr><?= $cabecera ?></tr></thead>
-            <tbody><?= $filas ?></tbody>
-        </table>
-        <?php
-        $html = ob_get_clean();
         try {
+            $data = $this->lineaTiempo($idEmpresa, $f);
+            $empresa = (new \App\models\Empresa())->getPorId($idEmpresa) ?? [];
+            $nombreEmpresa = (string) ($empresa['nombre'] ?? 'Flujo de Caja');
+
+            $cfg        = $this->columnasFlujo();
+            $columnas   = $cfg['pdf'];
+            $horizontal = (bool) $cfg['horizontal'];
+            $pesos = [];
+            foreach ($columnas as $clave => $col) {
+                $pesos[$clave] = (float) $col['ancho'];
+            }
+            $w  = ColumnasReporte::anchosPdf($pesos);
+            $pt = ColumnasReporte::fuentePdf(count($columnas), $horizontal);
+
+            // Filas ya con los valores de cada columna (mismo texto que la pantalla).
+            $filas = array_map(fn (array $p): array => $this->valoresFila($p, $f['agrupacion']), $data['periodos']);
+
+            $money = static fn (float $v): string => '$' . number_format($v, 2);
+            $rojo  = static fn (string $t): string => "<span style='color:#dc3545;'>{$t}</span>";
+            $cols = [];
+            foreach ($columnas as $clave => $col) {
+                $c = [
+                    'lbl' => $col['corto'],
+                    'w'   => $w[$clave],
+                    'cls' => ColumnasReporte::claseAlinear($col['alinear']),
+                ];
+                $c['val'] = match ($clave) {
+                    'entradas' => static fn (array $r): string => "<span style='color:#198754;'>" . $money($r['entradas']) . '</span>',
+                    'salidas'  => static fn (array $r): string => $rojo($money($r['salidas'])),
+                    'neto'     => static fn (array $r): string => $r['neto'] < 0 ? $rojo($money($r['neto'])) : $money($r['neto']),
+                    'saldo'    => static fn (array $r): string => '<b>' . ($r['saldo'] < 0 ? $rojo($money($r['saldo'])) : $money($r['saldo'])) . '</b>',
+                    default    => static fn (array $r): string => htmlspecialchars((string) $r[$clave]),
+                };
+                // Totales del rango: entradas, salidas y neto. El saldo no se suma (es acumulado).
+                if (in_array($clave, ['entradas', 'salidas', 'neto'], true)) {
+                    $c['tot'] = static fn (array $rs): float => round(array_sum(array_column($rs, $clave)), 2);
+                }
+                $cols[] = $c;
+            }
+
+            $totEntradas = round(array_sum(array_column($filas, 'entradas')), 2);
+            $totSalidas  = round(array_sum(array_column($filas, 'salidas')), 2);
+            $conSaldo    = isset($columnas['saldo']);
+
+            $agrupaciones = ['dia' => 'Día', 'semana' => 'Semana', 'mes' => 'Mes'];
+            $fecha = static fn (string $d): string => date('d-m-Y', strtotime($d) ?: time());
+            $filtrosTxt = [];
+            if ($f['periodo_txt'] !== '') {
+                $filtrosTxt['Período'] = $f['periodo_txt'];
+            }
+            $filtrosTxt['Desde'] = $fecha($f['desde']);
+            $filtrosTxt['Hasta'] = $fecha($f['hasta']);
+            $filtrosTxt['Agrupado por'] = $agrupaciones[$f['agrupacion']] ?? 'Día';
+            $filtrosTxt['Movimiento'] = FlujoCajaService::MOVIMIENTOS[$f['movimiento']] ?? FlujoCajaService::MOVIMIENTOS[FlujoCajaService::MOV_TODO];
+
+            $kpis = [];
+            if ($conSaldo) {
+                $kpis[] = ['Saldo inicial del período', $money((float) $data['saldo_inicial'])];
+                $kpis[] = ['Saldo actual (hoy)', $money((float) $data['saldo_actual']), true];
+            }
+            $kpis[] = ['Entradas del rango', $money($totEntradas), false, '#198754'];
+            $kpis[] = ['Salidas del rango', $money($totSalidas), false, '#dc3545'];
+            $kpis[] = ['Neto del rango', $money(round($totEntradas - $totSalidas, 2)), true];
+
+            $cabecera = \App\Helpers\ReportePdf::encabezado($idEmpresa, $nombreEmpresa, 'Flujo de Caja',
+                    'Del ' . $fecha($f['desde']) . ' al ' . $fecha($f['hasta']))
+                . \App\Helpers\ReportePdf::filtros($filtrosTxt)
+                . \App\Helpers\ReportePdf::indicadores($kpis);
+
             $pdf = new \Spipu\Html2Pdf\Html2Pdf($horizontal ? 'L' : 'P', 'A4', 'es');
-            $pdf->writeHTML($html);
+            \App\Helpers\ReportePdf::escribir($pdf, $pt, $cabecera, $cols, $filas, 'TOTALES',
+                'Sin movimientos en el rango seleccionado.');
             $pdf->output('FlujoCaja_' . date('Ymd_His') . '.pdf', 'D');
         } catch (\Throwable $e) {
-            echo 'Error al generar PDF: ' . $e->getMessage();
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $esAjax = strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest'
+                || str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
+            if ($esAjax) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['ok' => false, 'error' => 'No se pudo generar el PDF: ' . $e->getMessage()]);
+            } else {
+                echo 'Error al generar PDF: ' . htmlspecialchars($e->getMessage());
+            }
         }
         exit;
     }

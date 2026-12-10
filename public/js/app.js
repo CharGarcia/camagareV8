@@ -1143,7 +1143,8 @@ window.CMG_Identificacion = (function () {
  * (reportes con .cmg-control-card, donde la tabla NO tiene scroll interno, §9):
  *  - Mientras la tabla pasa por debajo de la tarjeta de control, las celdas del <thead>
  *    se desplazan con translateY y quedan pegadas justo bajo ella.
- *  - Con `pie` (selector de la fila de totales; se toma la última que coincida), esa fila
+ *  - Con `pie` (selector de la fila de totales, en <tbody> o en <tfoot>; se toma la última
+ *    que coincida y sea de ESTA tabla, no de una anidada), esa fila
  *    se queda pegada al borde inferior de la ventana mientras el final de la tabla aún no
  *    se ve; al llegar al final vuelve a su sitio. Así títulos y totales están a la vista
  *    a la vez y se lee a qué columna corresponde cada total.
@@ -1179,12 +1180,16 @@ window.CMG_cabeceraFija = function (tabla, opciones) {
             movidas[i].classList.remove('cmg-th-flotante', 'cmg-pie-flotante');
         }
         movidas = [];
-        if (!tabla.isConnected || tabla.offsetParent === null) return;
+        if (!tabla.isConnected) { soltar(); return; }
+        if (tabla.offsetParent === null) return;
 
         var rTab  = tabla.getBoundingClientRect();
+        // Fuera de la ventana no hay nada que fijar (importa cuando hay muchas tablas, una por
+        // cliente: solo trabajan las que se ven).
+        if (rTab.bottom <= 0 || rTab.top >= window.innerHeight) return;
         var thead = tabla.tHead;
         var hHead = thead ? thead.getBoundingClientRect().height : 0;
-        var pies  = pieSel && tabla.tBodies[0] ? tabla.tBodies[0].querySelectorAll(pieSel) : [];
+        var pies  = pieSel ? Array.prototype.filter.call(tabla.querySelectorAll(pieSel), function (tr) { return tr.closest('table') === tabla; }) : [];
         var pie   = pies.length ? pies[pies.length - 1] : null;
         var hPie  = pie ? pie.getBoundingClientRect().height : 0;
 
@@ -1201,11 +1206,18 @@ window.CMG_cabeceraFija = function (tabla, opciones) {
         }
     }
     function programar() { if (!raf) raf = requestAnimationFrame(aplicar); }
+    // Tabla retirada del DOM (el reporte se repintó): deja de escuchar.
+    var obs = new MutationObserver(programar);
+    function soltar() {
+        document.removeEventListener('scroll', programar, { capture: true });
+        window.removeEventListener('resize', programar);
+        obs.disconnect();
+    }
 
     // En captura: también se entera si lo que hace scroll es un contenedor y no la ventana.
     document.addEventListener('scroll', programar, { passive: true, capture: true });
     window.addEventListener('resize', programar);
-    new MutationObserver(programar).observe(tabla, { childList: true, subtree: true });
+    obs.observe(tabla, { childList: true, subtree: true });
     programar();
 };
 

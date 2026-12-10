@@ -1715,7 +1715,8 @@ th[data-det-col] .cmg-resizer {
 /* Títulos y totales flotantes de la tabla (CMG_cabeceraFija, app.js): las celdas
    desplazadas pintan encima de las filas por las que pasan. */
 .table thead .cmg-th-flotante,
-.table tbody .cmg-pie-flotante {
+.table tbody .cmg-pie-flotante,
+.table tfoot .cmg-pie-flotante {
     position: relative;
     z-index: 3;
     background-color: #f8f9fa;
@@ -1726,7 +1727,8 @@ th[data-det-col] .cmg-resizer {
     box-shadow: 0 3px 4px -1px rgba(0,0,0,.2);
 }
 /* Totales al pie: más oscuros que las filas, para que no se confundan con una más. */
-.table tbody .cmg-pie-flotante {
+.table tbody .cmg-pie-flotante,
+.table tfoot .cmg-pie-flotante {
     background-color: #dfe3e8;
     box-shadow: 0 -3px 4px -1px rgba(0,0,0,.2);
 }
