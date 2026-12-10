@@ -1694,6 +1694,14 @@ class ConfiguracionContableController extends BaseModuloController
             ->vistaPrevia($d, (int) $_SESSION['id_empresa'], $this->anioDe((string) ($_POST['anio'] ?? '')))]);
     }
 
+    /** Proveedores a los que se aplica (o no) una regla por palabra clave guardada. */
+    public function proveedoresReglaPalabraClaveAjax(): void
+    {
+        $this->requireLeer();
+        $this->responderPalabraClave(fn() => ['data' => (new \App\Services\modulos\ReglaPalabraClaveService())
+            ->proveedoresDeRegla((int) ($_GET['id'] ?? 0), (int) $_SESSION['id_empresa'], $this->anioDe((string) ($_GET['anio'] ?? '')))]);
+    }
+
     public function probarPalabraClaveAjax(): void
     {
         $this->requireLeer();

@@ -39,7 +39,7 @@
             lineaCob = '<span class="badge bg-secondary bg-opacity-10 text-secondary border">Apagada</span>';
         } else if (cob) {
             lineaCob = cob.lineas
-                ? `<span title="Líneas de compras y liquidaciones con alguna de las palabras">${cob.lineas} línea(s) · ${cob.items} ítem(s) · ${cob.proveedores} proveedor(es)</span>`
+                ? `<span title="Líneas de compras y liquidaciones con alguna de las palabras">${cob.lineas} línea(s) · ${cob.items} ítem(s) · </span><a href="#" class="text-decoration-none" onclick="event.preventDefault(); event.stopPropagation(); PCLAVE_verProveedores(${parseInt(ent.clave, 10)})" title="Ver a qué proveedores se aplica la regla"><i class="bi bi-truck me-1"></i>${cob.proveedores} proveedor(es)</a>`
                 : '<span class="text-warning">Todavía no coincide con ninguna línea de compra</span>';
             if (cob.lineas_perdidas > 0) {
                 lineaCob += ` <span class="text-danger" title="Otra regla coincide con las mismas líneas y le gana (proveedor, prioridad o antigüedad)">
@@ -349,6 +349,95 @@
     const numero = (n) => Number(n || 0).toLocaleString('es');
     const capital = (w) => w.charAt(0).toUpperCase() + w.slice(1);
 
+    // ── ¿A qué proveedores se aplica? ──────────────────────────────────────────────────────
+    // Ventana con los proveedores de una regla guardada (proveedoresReglaPalabraClaveAjax): líneas
+    // que coinciden y en cuántas se aplica; si no, por qué (cuentas propias, ítem exacto, otra regla).
+    let uiProv = null;
+    let datosProv = null;
+
+    const estadoProv = (r) => r.aplica === r.lineas ? 'aplica' : (r.aplica > 0 ? 'parcial' : 'no');
+
+    function motivosProv(r) {
+        const m = [];
+        if (r.propio) m.push(`${r.propio} línea(s): el proveedor tiene cuentas propias`);
+        if (r.item) m.push(`${r.item} línea(s): el ítem tiene cuenta propia (ítem exacto)`);
+        if (r.otra) m.push(`${r.otra} línea(s): las gana ${(r.otras || []).map(n => `«${n}»`).join(', ') || 'otra regla'}`);
+        return m;
+    }
+
+    function pintarProveedores() {
+        const cont = $('pclaveProvRes');
+        if (!datosProv) return;
+        const q = $('pclaveProvBuscar').value.trim().toLowerCase();
+        const filtro = $('pclaveProvFiltro').value;
+        const filas = datosProv.proveedores.filter(r =>
+            (!q || `${r.proveedor} ${r.identificacion}`.toLowerCase().includes(q)) && (!filtro || estadoProv(r) === filtro));
+        $('pclaveProvCuenta').textContent = `${filas.length} de ${datosProv.proveedores.length} proveedor(es)`;
+        if (!filas.length) {
+            cont.innerHTML = '<div class="text-muted">Ningún proveedor cumple el filtro.</div>';
+            return;
+        }
+        const badge = {
+            aplica: '<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">Se aplica</span>',
+            parcial: '<span class="badge bg-warning bg-opacity-10 text-warning-emphasis border border-warning border-opacity-25">En parte</span>',
+            no: '<span class="badge bg-secondary bg-opacity-10 text-secondary border">No se aplica</span>',
+        };
+        cont.innerHTML = `
+            <div class="border rounded" style="max-height:52vh; overflow:auto;">
+                <table class="table table-sm table-hover mb-0 align-middle" data-sin-marca-anulado>
+                    <thead class="table-light" style="position:sticky; top:0; z-index:1;"><tr>
+                        <th>Proveedor</th><th class="text-end">Líneas</th><th class="text-end">Ítems</th>
+                        <th class="text-end" title="Líneas en las que la regla pone sus cuentas">Se aplica</th><th>Estado</th><th>Por qué no / ítems</th>
+                    </tr></thead>
+                    <tbody>${filas.map(r => {
+                        const motivos = motivosProv(r);
+                        return `<tr>
+                            <td><div class="fw-semibold">${esc(r.proveedor || '(sin proveedor)')}</div><div class="text-muted" style="font-size:.72rem;">${esc(r.identificacion)}</div></td>
+                            <td class="text-end">${r.lineas}</td>
+                            <td class="text-end">${r.items}</td>
+                            <td class="text-end fw-bold">${r.aplica}</td>
+                            <td>${badge[estadoProv(r)]}</td>
+                            <td style="font-size:.75rem;">${motivos.length ? `<div class="text-warning-emphasis">${motivos.map(esc).join('<br>')}</div>` : ''}
+                                <div class="text-muted text-truncate" style="max-width:360px;" title="${esc((r.ejemplos || []).join(' · '))}">${esc((r.ejemplos || []).join(' · '))}</div></td>
+                        </tr>`;
+                    }).join('')}</tbody>
+                </table>
+            </div>`;
+    }
+
+    window.PCLAVE_verProveedores = async function (id) {
+        if (!uiProv) {
+            uiProv = { modal: bootstrap.Modal.getOrCreateInstance($('modalPalabraClaveProveedores')) };
+            $('pclaveProvBuscar').addEventListener('input', pintarProveedores);
+            $('pclaveProvFiltro').addEventListener('change', pintarProveedores);
+        }
+        datosProv = null;
+        $('pclaveProvBuscar').value = '';
+        $('pclaveProvFiltro').value = '';
+        $('pclaveProvTitulo').textContent = 'Proveedores de la regla';
+        $('pclaveProvResumen').innerHTML = '';
+        $('pclaveProvCuenta').textContent = '';
+        $('pclaveProvRes').innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Revisando las compras…';
+        uiProv.modal.show();
+        const anio = ($('dim_anio_palabra_clave') || {}).value || '';
+        try {
+            const res = await (await fetch(`${API}/proveedoresReglaPalabraClaveAjax?id=${encodeURIComponent(id)}&anio=${encodeURIComponent(anio)}`)).json();
+            if (!res.ok) { $('pclaveProvRes').innerHTML = `<span class="text-danger">${esc(res.error)}</span>`; return; }
+            datosProv = res.data;
+            const t = datosProv.totales, rg = datosProv.regla;
+            $('pclaveProvTitulo').textContent = `Proveedores de la regla «${rg.nombre}»`;
+            $('pclaveProvResumen').innerHTML = `
+                ${rg.activa ? '' : '<div class="text-danger mb-1"><i class="bi bi-pause-circle me-1"></i>La regla está <b>apagada</b>: hoy no se aplica a ninguno. Se muestra lo que haría al encenderla.</div>'}
+                ${rg.proveedor ? `<div class="mb-1"><i class="bi bi-truck me-1"></i>Regla solo para <b>${esc(rg.proveedor)}</b>.</div>` : ''}
+                <b>${t.proveedores}</b> proveedor(es) con <b>${t.lineas}</b> línea(s) que coinciden${datosProv.anio ? ` en ${datosProv.anio}` : ''}.
+                Se aplica en <b>${t.aplica}</b> línea(s) de <b>${t.con_aplica}</b> proveedor(es)${t.sin_aplica ? `; en <b>${t.sin_aplica}</b> no se aplica en ninguna línea` : ''}.
+                <span class="text-muted">Vale para lo que se contabilice desde ahora; los asientos ya generados no cambian.</span>`;
+            pintarProveedores();
+        } catch (e) {
+            console.error(e);
+            $('pclaveProvRes').innerHTML = '<span class="text-danger">Error de conexión.</span>';
+        }
+    };
     window.PCLAVE_abrirSugerencias = function () {
         if (!uiSug) {
             uiSug = { modal: bootstrap.Modal.getOrCreateInstance($('modalPalabraClaveSugerencias')) };

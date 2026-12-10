@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/configuracion-contable
 tipo: modulo
 visibilidad: admin
-etiquetas: configuracion contable, palabra clave, reglas por palabra clave, sugerencias de palabras, palabras frecuentes, sugerir reglas, cuenta probable, ocultar sugerencia, crear regla desde el aviso, cuenta por descripcion, cuenta por nombre del item, combustibles, gasolina, cuentas por documento, asiento por empleado, un asiento por empleado, un solo asiento del rol, asiento general de nomina, asiento del rol mensual, asiento automatico, parametrizacion, ventas, compras, cierre, tipo de produccion, bien, servicio, filtro por año, periodo, listado de proveedores, listado de clientes, cobros y pagos, ingresos y egresos, forma de pago, cuenta bancaria, efectivo, misma cuenta en los dos bloques, formas hermanas, cheques y transferencias, mismo banco, numero de cuenta, nomina, rol de pagos, prestamo quirografario, prestamo hipotecario, prestamo empresa, prestamos iess, cuentas opcionales, fondos de reserva pagados en rol, decimo mensualizado, fondos de reserva por pagar iess, planilla iess, ingresos no gravados, costo de ventas, costo de venta, inventario, asiento sin costo, no sale el costo, cuenta de iva del cliente, reglas por cliente, buscar proveedor, buscar cliente, buscar ficha, filtrar fichas, muchos proveedores, cuentas faltantes, modulos que contabilizan, apagar asientos, no generar asientos, no contabilizar, desactivar contabilidad, interruptor, consignaciones sin asiento, aviso de asientos pendientes, asientos pendientes en el balance, proveedores sin cuentas, clientes sin cuentas, productos sin cuentas, pendientes de configurar, retenciones en venta, retenciones en compra, retencion de renta, no aparecen las retenciones, codigo de retencion, catalogo de retenciones sri, codigo ats, codigo del anexo, retencion mal asignada, codigo de retencion no existe, en que documento esta el error, retencion con codigo invalido, sugerencias, sugerir cuentas, proveedores que compran lo mismo, copiar cuentas de otro proveedor, misma cuenta para varios proveedores, gasolineras, proveedores parecidos, por que se sugiere, cuentas del proveedor de origen, porcentaje de coincidencia, elegir proveedor de origen, asignar en bloque, asignacion masiva, que compra cada proveedor, proveedores que no compran lo mismo, quitar proveedor de la seleccion, marcar pagina sin buscador, varios proveedores a la vez, varios items a la vez, seleccionar todos, marcar varios, misma cuenta a muchos, solo sin cuenta propia, copiar de general a varios, reemplazar cuentas, subtotal de compras, cuenta de gasto del proveedor, mostrar las demas cuentas, ver todas las cuentas, tipo de asiento no aparece, falta tipo de asiento en el selector, modulo apagado, personalizar asiento contable, tabla de proveedores, detalle de compras, cuenta de subtotal por proveedor, recibos de venta, copiar configuracion de facturas, recibos con otras cuentas, recibo sin asiento, igualar recibos y facturas, ajustes de inventario, asiento de ajustes, sobrante de inventario, faltante de inventario, merma, perdida de inventario, baja de inventario, iva al gasto, iva en compras al gasto, iva no deducible, cuenta de gasto en el iva, iva como costo, centro de costo en el buscador, proyecto en el buscador, ver centro de costo de la cuenta, produccion, cuentas de produccion, productos en proceso, materia prima, producto terminado, mano de obra aplicada, costos indirectos aplicados, merma anormal, orden de produccion, asignar categoria, asignar marca, producto sin categoria, producto sin marca
-version: 1.50
+etiquetas: configuracion contable, palabra clave, a que proveedores se aplica la regla, proveedores de la regla, lista de proveedores, por que no se aplica, reglas por palabra clave, sugerencias de palabras, palabras frecuentes, sugerir reglas, cuenta probable, ocultar sugerencia, crear regla desde el aviso, cuenta por descripcion, cuenta por nombre del item, combustibles, gasolina, cuentas por documento, asiento por empleado, un asiento por empleado, un solo asiento del rol, asiento general de nomina, asiento del rol mensual, asiento automatico, parametrizacion, ventas, compras, cierre, tipo de produccion, bien, servicio, filtro por año, periodo, listado de proveedores, listado de clientes, cobros y pagos, ingresos y egresos, forma de pago, cuenta bancaria, efectivo, misma cuenta en los dos bloques, formas hermanas, cheques y transferencias, mismo banco, numero de cuenta, nomina, rol de pagos, prestamo quirografario, prestamo hipotecario, prestamo empresa, prestamos iess, cuentas opcionales, fondos de reserva pagados en rol, decimo mensualizado, fondos de reserva por pagar iess, planilla iess, ingresos no gravados, costo de ventas, costo de venta, inventario, asiento sin costo, no sale el costo, cuenta de iva del cliente, reglas por cliente, buscar proveedor, buscar cliente, buscar ficha, filtrar fichas, muchos proveedores, cuentas faltantes, modulos que contabilizan, apagar asientos, no generar asientos, no contabilizar, desactivar contabilidad, interruptor, consignaciones sin asiento, aviso de asientos pendientes, asientos pendientes en el balance, proveedores sin cuentas, clientes sin cuentas, productos sin cuentas, pendientes de configurar, retenciones en venta, retenciones en compra, retencion de renta, no aparecen las retenciones, codigo de retencion, catalogo de retenciones sri, codigo ats, codigo del anexo, retencion mal asignada, codigo de retencion no existe, en que documento esta el error, retencion con codigo invalido, sugerencias, sugerir cuentas, proveedores que compran lo mismo, copiar cuentas de otro proveedor, misma cuenta para varios proveedores, gasolineras, proveedores parecidos, por que se sugiere, cuentas del proveedor de origen, porcentaje de coincidencia, elegir proveedor de origen, asignar en bloque, asignacion masiva, que compra cada proveedor, proveedores que no compran lo mismo, quitar proveedor de la seleccion, marcar pagina sin buscador, varios proveedores a la vez, varios items a la vez, seleccionar todos, marcar varios, misma cuenta a muchos, solo sin cuenta propia, copiar de general a varios, reemplazar cuentas, subtotal de compras, cuenta de gasto del proveedor, mostrar las demas cuentas, ver todas las cuentas, tipo de asiento no aparece, falta tipo de asiento en el selector, modulo apagado, personalizar asiento contable, tabla de proveedores, detalle de compras, cuenta de subtotal por proveedor, recibos de venta, copiar configuracion de facturas, recibos con otras cuentas, recibo sin asiento, igualar recibos y facturas, ajustes de inventario, asiento de ajustes, sobrante de inventario, faltante de inventario, merma, perdida de inventario, baja de inventario, iva al gasto, iva en compras al gasto, iva no deducible, cuenta de gasto en el iva, iva como costo, centro de costo en el buscador, proyecto en el buscador, ver centro de costo de la cuenta, produccion, cuentas de produccion, productos en proceso, materia prima, producto terminado, mano de obra aplicada, costos indirectos aplicados, merma anormal, orden de produccion, asignar categoria, asignar marca, producto sin categoria, producto sin marca
+version: 1.51
 orden: 5
 estado: activo
 ---
@@ -280,6 +280,27 @@ En la tabla, cada regla muestra sus palabras, el proveedor, la prioridad y su
 otra regla le gana en algunas líneas, lo dice en rojo («3 línea(s) las gana
 «Pollo»»).
 
+### ¿A qué proveedores se aplica?
+
+En la tabla, el número de **proveedores** de cada regla («33 proveedor(es)») es
+un enlace: abre una ventana con **la lista de esos proveedores** (nombre y RUC o
+cédula), y para cada uno:
+
+- **Líneas** e **ítems** de sus compras y liquidaciones que tienen alguna de las
+  palabras (sin los que quita *Excluir*), con algunos ítems de ejemplo.
+- **Se aplica**: en cuántas de esas líneas la regla pone sus cuentas.
+- **Estado**: *Se aplica* (en todas), *En parte* o *No se aplica*.
+- **Por qué no**, cuando corresponde: el proveedor tiene **cuentas propias** (una
+  regla general no cambia sus compras), el ítem tiene **cuenta propia** (ítem
+  exacto) o le gana **otra regla**, que se nombra.
+
+Arriba resume cuántos proveedores y líneas coinciden y en cuántos se aplica. Se
+puede buscar por nombre o RUC y filtrar por estado. Si eligió un año en el
+acordeón, cuenta solo ese año.
+
+La lista dice qué cuenta usaría la regla al contabilizar **desde ahora**: los
+asientos ya generados no cambian. Una regla apagada no muestra este enlace.
+
 **Editar** abre la misma ventana. **Apagar** deja de aplicarla sin perder sus
 palabras ni sus cuentas (**Encender** la vuelve a usar). **Eliminar**, en la
 ventana, quita la regla y sus cuentas.
@@ -346,6 +367,7 @@ caja, pack, funda…*), adjetivos de tamaño o de marketing (*grande, premium,
 especial, mix…*) ni las palabras que aparecen en más del 15 % de los ítems. Si una
 sugerencia no le sirve, el ojo tachado la **oculta** solo para usted; **Volver a
 mostrar** las devuelve.
+
 ### A tener en cuenta
 
 - El **ítem exacto** gana siempre a la palabra clave (salvo en un proveedor con
@@ -898,6 +920,7 @@ la cuenta que elija (ver *Asientos contables*).
 
 ## Historial de cambios
 
+- **1.51** — Reglas por palabra clave: el número de proveedores de cada regla abre la lista de esos proveedores, con las líneas en que la regla se aplica y, si no, por qué (cuentas propias del proveedor, ítem exacto u otra regla).
 - **1.50** — Asignación en bloque en **Proveedores**: marcar la página completa o «todos los del filtro» exige escribir antes en el buscador; la confirmación muestra qué se le compra a cada proveedor, destaca los que no compran lo mismo que la mayoría y permite desmarcarlos antes de asignar.
 - **1.49** — Botón **Sugerencias** en *Reglas por palabra clave*: palabras que se repiten en las compras que hoy van a la General y, cuando lo que la empresa ya configuró o contabilizó lo respalda (80 % o más), la cuenta probable. *Crear regla* abre la ventana ya llena; las sugerencias se pueden ocultar por usuario. El aviso de asientos pendientes ofrece la vista *Por palabra clave*.
 - **1.48** — Nuevas **Reglas por palabra clave** en *Adquisiciones de Compras* (también Liquidaciones de Compra): una línea cuya descripción tiene alguna de las palabras de la regla usa sus cuentas. Palabra completa, sin importar mayúsculas ni tildes, con frases, exclusiones, proveedor opcional y prioridad. Vista previa en vivo, cobertura y choques en la tabla, **Probar texto**, y el marcador de la tabla de Ítems de compra indica la regla que le toca. Cascada de compras: ítem exacto → palabra clave → categoría → marca → General; una regla con proveedor se aplica aunque el proveedor tenga cuentas propias.

@@ -316,6 +316,89 @@ class ReglaPalabraClaveRepository extends BaseRepository
     }
 
     /**
+     * Proveedores de una regla guardada: por proveedor, las líneas de compras y liquidaciones que
+     * coinciden con sus palabras (sin las que quita Excluir, igual que la cobertura de la tabla) y en
+     * cuántas se aplica o por qué no. Cada línea cae en un solo estado, en el orden del asiento:
+     *  propio  → regla general y el proveedor tiene cuentas propias (mandan las del proveedor);
+     *  item    → el ítem tiene regla de ítem exacto ($itemFrena);
+     *  otra    → otra regla activa le gana (proveedor > prioridad > antigüedad);
+     *  aplica  → la regla pone sus cuentas.
+     * @return array<int,array{id_proveedor:?int, proveedor:string, identificacion:string, lineas:int, items:int,
+     *         aplica:int, propio:int, item:int, otra:int, otras:string[], ejemplos:string[]}>
+     */
+    public function proveedoresDeRegla(int $idEmpresa, array $regla, bool $itemFrena, ?int $anio): array
+    {
+        $idRegla = (int) $regla['id'];
+        $esGeneral = $regla['id_proveedor'] === null ? 'true' : 'false';
+        $params = [':e' => $idEmpresa, ':ta' => self::TIPO_ASIENTO, ':pat' => (string) $regla['patron'],
+                   ':e2' => $idEmpresa, ':ta2' => self::TIPO_ASIENTO, ':e3' => $idEmpresa, ':ta3' => self::TIPO_ASIENTO,
+                   ':e4' => $idEmpresa, ':idr' => $idRegla, ':idr2' => $idRegla,
+                   ':prio' => (int) $regla['prioridad'], ':prio2' => (int) $regla['prioridad']];
+        $lineas = $this->sqlLineas($idEmpresa, $anio, $params, 'l');
+        $cond = '';
+        if ($regla['id_proveedor'] !== null) {
+            $cond .= ' AND par.id_proveedor = :prov';
+            $params[':prov'] = (int) $regla['id_proveedor'];
+        }
+        if (!empty($regla['patron_excluir'])) {
+            $cond .= ' AND NOT par.norm ~ :patx';
+            $params[':patx'] = (string) $regla['patron_excluir'];
+        }
+        $frena = $itemFrena ? 'true' : 'false';
+        $leGana = "((r.id_proveedor IS NOT NULL AND {$esGeneral})
+                    OR ((r.id_proveedor IS NULL) = {$esGeneral}
+                        AND (r.prioridad < :prio OR (r.prioridad = :prio2 AND r.id < :idr2))))";
+        $sql = "WITH par AS ({$lineas}),
+                c AS (SELECT par.* FROM par WHERE par.norm ~ :pat{$cond}),
+                s AS (
+                    SELECT c.item, c.id_proveedor, c.n, ot.nombre AS otra,
+                           CASE WHEN pp.existe THEN 'propio'
+                                WHEN ie.existe AND {$frena} THEN 'item'
+                                WHEN ot.id IS NOT NULL THEN 'otra'
+                                ELSE 'aplica' END AS estado
+                      FROM c
+                      LEFT JOIN LATERAL (
+                            SELECT r.id, r.nombre FROM reglas_palabra_clave r
+                             WHERE r.id_empresa = :e AND r.tipo_asiento = :ta AND r.eliminado = false AND r.estado = 'activo'
+                               AND r.id <> :idr AND c.norm ~ r.patron
+                               AND (r.patron_excluir IS NULL OR NOT c.norm ~ r.patron_excluir)
+                               AND (r.id_proveedor IS NULL OR r.id_proveedor = c.id_proveedor)
+                               AND {$leGana}
+                             ORDER BY (r.id_proveedor IS NULL), r.prioridad, r.id LIMIT 1) ot ON true
+                      LEFT JOIN LATERAL (
+                            SELECT EXISTS (SELECT 1 FROM asientos_programados ap
+                                             JOIN asientos_tipo at ON at.id = ap.id_asiento_tipo AND at.tipo_asiento = :ta2
+                                            WHERE ap.id_empresa = :e2 AND ap.eliminado = false AND ap.tipo_referencia = 'item_compra'
+                                              AND TRIM(ap.referencia_texto) = c.item) AS existe) ie ON true
+                      LEFT JOIN LATERAL (
+                            SELECT {$esGeneral} AND EXISTS (SELECT 1 FROM asientos_programados ap
+                                             JOIN asientos_tipo at ON at.id = ap.id_asiento_tipo AND at.tipo_asiento = :ta3
+                                            WHERE ap.id_empresa = :e3 AND ap.eliminado = false AND ap.tipo_referencia = 'proveedor'
+                                              AND ap.id_asiento_tipo > 0 AND ap.id_referencia = c.id_proveedor) AS existe) pp ON true)
+                SELECT s.id_proveedor, COALESCE(p.razon_social, '') AS proveedor, COALESCE(p.identificacion, '') AS identificacion,
+                       SUM(s.n) AS lineas, COUNT(*) AS items,
+                       COALESCE(SUM(s.n) FILTER (WHERE s.estado = 'aplica'), 0) AS aplica,
+                       COALESCE(SUM(s.n) FILTER (WHERE s.estado = 'propio'), 0) AS propio,
+                       COALESCE(SUM(s.n) FILTER (WHERE s.estado = 'item'), 0) AS item,
+                       COALESCE(SUM(s.n) FILTER (WHERE s.estado = 'otra'), 0) AS otra,
+                       COALESCE(to_json(array_agg(DISTINCT s.otra) FILTER (WHERE s.estado = 'otra')), '[]') AS otras,
+                       to_json((array_agg(s.item ORDER BY s.n DESC, s.item))[1:3]) AS ejemplos
+                  FROM s
+                  LEFT JOIN proveedores p ON p.id = s.id_proveedor AND p.id_empresa = :e4
+                 GROUP BY s.id_proveedor, p.razon_social, p.identificacion
+                 ORDER BY SUM(s.n) DESC, p.razon_social";
+        $st = $this->db->prepare($sql);
+        $st->execute($params);
+        return array_map(static fn(array $r): array => [
+            'id_proveedor' => $r['id_proveedor'] !== null ? (int) $r['id_proveedor'] : null,
+            'proveedor' => (string) $r['proveedor'], 'identificacion' => (string) $r['identificacion'],
+            'lineas' => (int) $r['lineas'], 'items' => (int) $r['items'], 'aplica' => (int) $r['aplica'],
+            'propio' => (int) $r['propio'], 'item' => (int) $r['item'], 'otra' => (int) $r['otra'],
+            'otras' => json_decode((string) $r['otras'], true) ?: [], 'ejemplos' => json_decode((string) $r['ejemplos'], true) ?: [],
+        ], $st->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    /**
      * Para la tabla de Ítems de compra: qué regla GENERAL (sin proveedor) activa le tocaría a cada
      * texto, según el orden de prioridad. [texto => {id, nombre}]
      */

@@ -263,6 +263,35 @@ class ReglaPalabraClaveService
         return $res;
     }
 
+    /**
+     * «¿A qué proveedores se aplica?» de una regla guardada: por proveedor, líneas que coinciden y en
+     * cuántas se aplica o por qué no (ver ReglaPalabraClaveRepository::proveedoresDeRegla). Mismas
+     * líneas que la cobertura de la tabla, así que la suma de proveedores coincide con lo que muestra.
+     */
+    public function proveedoresDeRegla(int $id, int $idEmpresa, ?int $anio): array
+    {
+        $this->exigirTabla();
+        $regla = $this->repo->getById($idEmpresa, $id);
+        if (!$regla) {
+            throw new Exception('La regla no existe.');
+        }
+        $itemFrena = $regla['id_proveedor'] === null || !$this->proveedorTieneCuentas($idEmpresa, (int) $regla['id_proveedor']);
+        $filas = $this->repo->proveedoresDeRegla($idEmpresa, $regla, $itemFrena, $anio);
+        $tot = ['proveedores' => count($filas), 'lineas' => 0, 'aplica' => 0, 'con_aplica' => 0, 'sin_aplica' => 0];
+        foreach ($filas as $f) {
+            $tot['lineas'] += $f['lineas'];
+            $tot['aplica'] += $f['aplica'];
+            $f['aplica'] > 0 ? $tot['con_aplica']++ : $tot['sin_aplica']++;
+        }
+        return [
+            'regla'       => ['id' => $regla['id'], 'nombre' => $regla['nombre'], 'proveedor' => $regla['proveedor'],
+                              'activa' => $regla['estado'] === 'activo'],
+            'anio'        => $anio,
+            'totales'     => $tot,
+            'proveedores' => $filas,
+        ];
+    }
+
     /** ¿El proveedor tiene cuentas propias de compras (algún concepto, no solo IVA)? */
     private function proveedorTieneCuentas(int $idEmpresa, int $idProveedor): bool
     {

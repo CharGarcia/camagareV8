@@ -1103,6 +1103,42 @@ $base = BASE_URL;
     </div>
 </div>
 
+<!-- Modal: proveedores a los que se aplica una regla por palabra clave (PCLAVE_verProveedores) -->
+<div class="modal fade" id="modalPalabraClaveProveedores" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:980px;">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title mb-0"><i class="bi bi-truck me-1 text-primary"></i> <span id="pclaveProvTitulo">Proveedores de la regla</span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="small text-muted mb-2">
+                    Proveedores con l&iacute;neas de compra o liquidaci&oacute;n que tienen alguna de las palabras de la regla,
+                    y en cu&aacute;ntas de esas l&iacute;neas la regla pone sus cuentas al contabilizar. Si no se aplica, dice por qu&eacute;.
+                </div>
+                <div id="pclaveProvResumen" class="small mb-2"></div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <div class="input-group input-group-sm" style="max-width:300px;">
+                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                        <input type="search" class="form-control" id="pclaveProvBuscar" autocomplete="off" placeholder="Buscar proveedor o RUC...">
+                    </div>
+                    <select class="form-select form-select-sm" id="pclaveProvFiltro" style="width:auto;">
+                        <option value="">Todos</option>
+                        <option value="aplica">Se aplica</option>
+                        <option value="parcial">Se aplica en parte</option>
+                        <option value="no">No se aplica</option>
+                    </select>
+                    <span class="small text-muted ms-auto" id="pclaveProvCuenta"></span>
+                </div>
+                <div id="pclaveProvRes" class="small"></div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Modal: Probar texto contra las reglas (PCLAVE_abrirProbar) -->
 <div class="modal fade" id="modalPalabraClaveProbar" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width:640px;">
