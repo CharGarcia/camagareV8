@@ -39,7 +39,7 @@
             lineaCob = '<span class="badge bg-secondary bg-opacity-10 text-secondary border">Apagada</span>';
         } else if (cob) {
             lineaCob = cob.lineas
-                ? `<span title="Líneas de compras y liquidaciones con alguna de las palabras">${cob.lineas} línea(s) · ${cob.items} ítem(s) · </span><a href="#" class="text-decoration-none" onclick="event.preventDefault(); event.stopPropagation(); PCLAVE_verProveedores(${parseInt(ent.clave, 10)})" title="Ver a qué proveedores se aplica la regla"><i class="bi bi-truck me-1"></i>${cob.proveedores} proveedor(es)</a>`
+                ? `<span title="Líneas de compras y liquidaciones con alguna de las palabras">${cob.lineas} línea(s) · ${cob.items} ítem(s) · ${cob.proveedores} proveedor(es)</span>`
                 : '<span class="text-warning">Todavía no coincide con ninguna línea de compra</span>';
             if (cob.lineas_perdidas > 0) {
                 lineaCob += ` <span class="text-danger" title="Otra regla coincide con las mismas líneas y le gana (proveedor, prioridad o antigüedad)">
@@ -52,7 +52,12 @@
                     ? `<span class="text-muted me-1">excepto</span>${chipsHtml(ent.excluir, 'bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25')}` : ''}</div>
                 <div class="text-muted">${ent.proveedor ? `<i class="bi bi-truck me-1"></i>Solo ${esc(ent.proveedor)} · ` : ''}Prioridad ${esc(ent.prioridad)}${lineaCob ? ' · ' + lineaCob : ''}</div>
             </div>`;
+        const conProveedores = !inactiva && cob && cob.lineas > 0;
         const acciones = `
+            ${conProveedores ? `<button type="button" class="btn btn-outline-info btn-sm py-0" style="font-size:.75rem;" onclick="event.stopPropagation(); PCLAVE_verProveedores(${parseInt(ent.clave, 10)})"
+                    title="Ver a qué proveedores se aplica la regla y, si no, por qué">
+                <i class="bi bi-truck me-1"></i>Proveedores <span class="badge bg-info bg-opacity-25 text-info-emphasis">${cob.proveedores}</span>
+            </button>` : ''}
             <button type="button" class="btn btn-outline-primary btn-sm py-0" style="font-size:.75rem;" onclick="PCLAVE_abrir(${parseInt(ent.clave, 10)})" title="Palabras, proveedor y prioridad">
                 <i class="bi bi-pencil me-1"></i>Editar
             </button>
@@ -182,6 +187,7 @@
         $('pclavePrioridad').addEventListener('input', programarPrevia);
         $('pclaveGuardar').addEventListener('click', guardar);
         $('pclaveEliminar').addEventListener('click', eliminar);
+        $('pclaveVerProv').addEventListener('click', verProveedoresDesdeEditar);
         return ui;
     }
 
@@ -211,6 +217,7 @@
         ui.cuenta.set('', '');
         $('pclaveTitulo').textContent = id ? 'Editar regla por palabra clave' : 'Nueva regla por palabra clave';
         $('pclaveEliminar').classList.toggle('d-none', !id);
+        $('pclaveVerProv').classList.toggle('d-none', !id);
         // La cuenta del modal es un atajo para una regla nueva; en una existente se edita en la tabla.
         $('pclaveCuentaCol').classList.toggle('d-none', !!id);
         $('pclavePrevia').innerHTML = '<span class="text-muted">Escriba al menos una palabra para ver con qué ítems coincide.</span>';
@@ -407,7 +414,23 @@
 
     window.PCLAVE_verProveedores = async function (id) {
         if (!uiProv) {
-            uiProv = { modal: bootstrap.Modal.getOrCreateInstance($('modalPalabraClaveProveedores')) };
+            const el = $('modalPalabraClaveProveedores');
+            uiProv = { modal: bootstrap.Modal.getOrCreateInstance(el) };
+            // Encima de la ventana de editar la regla: el CSS global fija todos los modales en 5060
+            // con !important, así que el de arriba sube con un inline important (y su fondo a 5075).
+            el.addEventListener('show.bs.modal', () => {
+                if (!window.CMG_modalSobreOtro || !CMG_modalSobreOtro(el)) return;
+                el.style.setProperty('z-index', '5080', 'important');
+                setTimeout(() => {
+                    const fondos = document.querySelectorAll('.modal-backdrop');
+                    if (fondos.length > 1) fondos[fondos.length - 1].style.setProperty('z-index', '5075', 'important');
+                }, 0);
+            });
+            el.addEventListener('hidden.bs.modal', () => {
+                el.style.removeProperty('z-index');
+                // Bootstrap quita modal-open al cerrar: si queda la de editar abierta, se repone.
+                if (document.querySelector('.modal.show')) document.body.classList.add('modal-open');
+            });
             $('pclaveProvBuscar').addEventListener('input', pintarProveedores);
             $('pclaveProvFiltro').addEventListener('change', pintarProveedores);
         }
@@ -438,6 +461,12 @@
             $('pclaveProvRes').innerHTML = '<span class="text-danger">Error de conexión.</span>';
         }
     };
+    /** Desde la ventana de editar: la lista de la regla tal como está guardada. */
+    function verProveedoresDesdeEditar() {
+        const id = parseInt($('pclaveId').value, 10) || 0;
+        if (id) window.PCLAVE_verProveedores(id);
+    }
+
     window.PCLAVE_abrirSugerencias = function () {
         if (!uiSug) {
             uiSug = { modal: bootstrap.Modal.getOrCreateInstance($('modalPalabraClaveSugerencias')) };

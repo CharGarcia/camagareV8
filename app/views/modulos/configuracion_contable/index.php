@@ -1060,6 +1060,10 @@ $base = BASE_URL;
                 <div class="d-flex align-items-center gap-2 mb-1">
                     <span class="fw-bold small"><i class="bi bi-eye me-1"></i>Vista previa</span>
                     <span class="small text-muted" id="pclavePreviaResumen"></span>
+                    <button type="button" class="btn btn-outline-info btn-sm py-0 ms-auto d-none" id="pclaveVerProv" style="font-size:.75rem;"
+                            title="Lista de proveedores de la regla tal como est&aacute; guardada (los cambios sin guardar no se reflejan)">
+                        <i class="bi bi-truck me-1"></i>Ver proveedores
+                    </button>
                 </div>
                 <div id="pclavePrevia" class="small"></div>
             </div>
