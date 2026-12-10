@@ -1797,6 +1797,84 @@ class FacturaVentaService
         );
     }
 
+    /**
+     * ¿Se puede registrar A MANO el asiento de esta factura? Solo una factura AUTORIZADA (un
+     * borrador todavía cambia y su asiento se regenera al guardarlo). El caso típico es un
+     * comprobante emitido por otro sistema y registrado desde su XML que no cuadra consigo mismo
+     * (p. ej. descuento global solo en la cabecera): el XML no se corrige, el asiento se arma aquí.
+     * Anulada o con asiento ya enlazado los corta AsientoManualDocumentoService::motivoNoManual().
+     */
+    public function admiteAsientoManual(array $venta): bool
+    {
+        return strtolower(trim((string) ($venta['estado'] ?? ''))) === 'autorizado';
+    }
+
+    /**
+     * Pestaña «Asiento contable» de una factura AUTORIZADA sin asiento: las líneas que arman las
+     * reglas contables (las que sí pudo armar, si el asiento no cuadra) y si se puede registrar a
+     * mano (ver AsientoManualDocumentoService). null si la factura no es de la empresa.
+     */
+    public function getAsientoSugeridoManual(int $idVenta, int $idEmpresa, bool $puedeRegistrar): ?array
+    {
+        $venta = $this->repository->getPorId($idVenta);
+        if (!$venta || (int) $venta['id_empresa'] !== $idEmpresa) {
+            return null;
+        }
+        $builder = new AsientoBuilderService();
+        return (new AsientoManualDocumentoService($this->logService))->vistaPrevia(
+            $venta,
+            fn (): array => $builder->generarAsientoSugerido($idEmpresa, 'ventas_factura', [
+                'id_venta'         => $idVenta,
+                'id_empresa'       => $idEmpresa,
+                'id_cliente'       => (int) ($venta['id_cliente'] ?? 0),
+                '__vista_previa__' => true,
+            ]),
+            // El builder de ventas ya lanza el motivo (cuenta faltante o descuadre) al armarlo.
+            static function (array $lineas): void {},
+            $puedeRegistrar && $this->admiteAsientoManual($venta)
+        );
+    }
+
+    /** Registra a mano el asiento de una factura autorizada sin asiento (pestaña «Asiento contable»). */
+    public function registrarAsientoManual(int $idVenta, int $idEmpresa, int $idUsuario, array $detalles, bool $confirmarDescuadre): array
+    {
+        $venta = $this->repository->getPorId($idVenta);
+        if (!$venta || (int) $venta['id_empresa'] !== $idEmpresa) {
+            throw new \Exception('Factura no encontrada.');
+        }
+        if ((int) ($venta['id_asiento_contable'] ?? 0) <= 0 && !$this->admiteAsientoManual($venta)) {
+            throw new \Exception('Solo se puede registrar a mano el asiento de una factura autorizada. '
+                . 'Un borrador genera su asiento al guardarse.');
+        }
+
+        $numFactura = ($venta['establecimiento'] ?? '') . '-' . ($venta['punto_emision'] ?? '') . '-' . ($venta['secuencial'] ?? '');
+        $idCliente  = (int) ($venta['id_cliente'] ?? 0);
+        $cliente    = $idCliente > 0 ? (new \App\repositories\modulos\ClienteRepository())->findById($idCliente, $idEmpresa) : null;
+
+        return (new AsientoManualDocumentoService($this->logService))->registrar(
+            $venta,
+            [
+                'id'                   => null,
+                'fecha_asiento'        => $venta['fecha_emision'] ?? date('Y-m-d'),
+                'tipo_comprobante'     => 'ventas',
+                'numero_comprobante'   => '',
+                'concepto'             => 'Factura # ' . $numFactura . ' - Cliente: ' . ($cliente['nombre'] ?? 'Consumidor Final'),
+                'estado'               => 'contabilizado',
+                'modulo_origen'        => 'factura_venta',
+                'id_referencia_origen' => $idVenta,
+                'observaciones'        => $venta['observaciones'] ?? null,
+            ],
+            $detalles,
+            $idCliente > 0 ? ['id_entidad' => $idCliente, 'tipo_entidad' => 'cliente'] : ['id_entidad' => null, 'tipo_entidad' => null],
+            'Factura # ' . $numFactura,
+            fn (int $idAsiento) => $this->repository->updateAsientoContable($idVenta, $idAsiento),
+            $idEmpresa,
+            $idUsuario,
+            $confirmarDescuadre,
+            ['accion' => 'Registrar Asiento Manual de Factura de Venta', 'tabla' => 'ventas_cabecera']
+        );
+    }
+
     public function procesarAsientoContablePorSincronizacion(int $idVenta): void
     {
         $cabecera = $this->repository->getPorId($idVenta);
@@ -1815,8 +1893,21 @@ class FacturaVentaService
         if (ContabilidadInterruptorService::crear()->omitirGeneracion($idEmpresa, 'facturas_venta', 'factura_venta', $idVenta)) {
             return;
         }
+        // Asiento corregido o registrado a mano (pestaña «Asiento contable»): manda sobre el builder.
+        // guardarAsiento() ya lo respeta, pero se corta ANTES de armar el sugerido: en una factura
+        // registrada desde un XML que no cuadra consigo mismo (registrarAsientoManual) el builder
+        // lanzaría el descuadre otra vez y la sincronización / Auditoría Contable la contarían como
+        // pendiente aunque ya tiene su asiento. Mismo criterio que ComprasService.
+        $asientoRepoVivo = new \App\repositories\modulos\AsientoContableRepository();
+        $asientoVivo = (new \App\Services\modulos\AsientoContableService($asientoRepoVivo, new \App\Rules\modulos\AsientoContableRules(), $this->logService))
+            ->getAsientoPorOrigen('factura_venta', $idVenta, $idEmpresa);
+        if ($asientoVivo && $asientoRepoVivo->esEditadoManual((int) $asientoVivo['id'])) {
+            $this->repository->updateAsientoContable($idVenta, (int) $asientoVivo['id']);
+            return;
+        }
+
         $fechaEmision = $data['fecha_emision'] ?? date('Y-m-d');
-        
+
         $clienteRepo = new \App\repositories\modulos\ClienteRepository();
         $cliente = $clienteRepo->findById((int)$data['id_cliente'], $idEmpresa);
         $clienteNombre = $cliente['nombre'] ?? 'Consumidor Final';

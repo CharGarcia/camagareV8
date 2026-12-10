@@ -595,6 +595,20 @@ class FacturaVentaController extends BaseModuloController
                 // que generará la sincronización. Con los importes del formulario el costo salía
                 // siempre en 0. Solo se usan esos importes cuando se pide la vista previa de lo que
                 // se está editando (id_venta=0, ver previewParams en la vista).
+                // Factura AUTORIZADA sin asiento y usuario que puede editar asientos: si el sistema
+                // no lo puede armar (cuenta sin configurar, comprobante que no cuadra consigo
+                // mismo) se deja registrarlo a mano partiendo de las líneas que sí armó
+                // (registrarAsientoManualAjax). Sin ese permiso sigue la vista previa de siempre.
+                $puedeManual = $ventaDB && (int) ($data['id_venta'] ?? $idVenta) > 0
+                    && $this->service->admiteAsientoManual($ventaDB)
+                    && !empty($this->getPermisos()['actualizar']) && \App\Helpers\AsientoPestana::puedeEditar();
+                if ($puedeManual) {
+                    $res = $this->service->getAsientoSugeridoManual($idVenta, $idEmpresa, true) ?? ['ok' => true, 'detalles' => []];
+                    $res['data'] = $res['detalles'] ?? [];
+                    $res['es_guardado'] = false;
+                    echo json_encode($res);
+                    exit;
+                }
                 if ($ventaDB && (int) ($data['id_venta'] ?? $idVenta) > 0) {
                     $detallesSugeridos = $this->service->obtenerAsientoSugerido($idEmpresa, [
                         'id_venta'         => $idVenta,
@@ -630,6 +644,47 @@ class FacturaVentaController extends BaseModuloController
         } catch (\Throwable $e) {
             // Falta de configuración contable: texto neutro y sin registrar como error (ver AsientoVistaPrevia).
             echo json_encode(\App\Helpers\AsientoVistaPrevia::respuestaError($e, static::class, __FUNCTION__));
+        }
+        exit;
+    }
+
+    /**
+     * Registra a mano el asiento de una factura AUTORIZADA que no tiene asiento (pestaña «Asiento
+     * contable»). Permisos: actualizar Facturas de Venta y editar el asiento desde la pestaña
+     * (ver + actualizar Asientos Contables). Mismo flujo que Ingresos/Egresos.
+     */
+    public function registrarAsientoManualAjax(): void
+    {
+        $this->requireActualizar();
+        header('Content-Type: application/json');
+        try {
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                throw new \Exception('Método no permitido.');
+            }
+            if (!\App\Helpers\AsientoPestana::puedeEditar()) {
+                throw new \Exception('No tiene permiso para registrar asientos contables.');
+            }
+            $id = (int) ($_POST['id'] ?? 0);
+            $detalles = json_decode((string) ($_POST['detalles_json'] ?? '[]'), true);
+            if ($id <= 0 || !is_array($detalles)) {
+                throw new \Exception('Datos del asiento inválidos.');
+            }
+            $res = $this->service->registrarAsientoManual(
+                $id,
+                (int) $_SESSION['id_empresa'],
+                (int) $_SESSION['id_usuario'],
+                $detalles,
+                !empty($_POST['confirmar_descuadre'])
+            );
+            if (!empty($res['ya_existia'])) {
+                $res['msg'] = 'El asiento de esta factura ya estaba registrado; no se creó otro.';
+            } elseif (!empty($res['ok'])) {
+                $res['msg'] = 'Asiento registrado a mano y enlazado a la factura.';
+            }
+            echo json_encode($res);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
         }
         exit;
     }

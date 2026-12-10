@@ -7977,6 +7977,9 @@ $totalPages = $totalPagesOriginal;
                 prefijo: 'fv',
                 moduloOrigen: 'factura_venta',
                 previewUrl: `${B_URL}/${RUTA_MODULO}/getAsientoSugeridoAjax`,
+                // Factura autorizada sin asiento: se registra a mano (la vista previa responde
+                // con permite_manual; ver FacturaVentaService::getAsientoSugeridoManual()).
+                manualUrl: `${B_URL}/${RUTA_MODULO}/registrarAsientoManualAjax`,
                 // Ícono ⓘ por línea: qué líneas de la factura forman cada valor.
                 desgloseUrl: `${B_URL}/${RUTA_MODULO}/getDesgloseAsientoAjax`,
                 cuentasUrl: `${B_URL}/modulos/plan-cuentas/searchAjaxCuentas`,
@@ -7994,7 +7997,10 @@ $totalPages = $totalPagesOriginal;
                     return {
                         // Al forzar el recálculo se pide la sugerencia con id_venta=0 para que el
                         // servidor la arme desde los valores del formulario y no devuelva el asiento guardado.
-                        id_venta: forzada ? 0 : (window.FV_ID_ACTIVO || 0),
+                        // FV_ID_ACTIVO es un `let` global (no vive en window): con window.FV_ID_ACTIVO
+                        // siempre salía 0 y una factura guardada se previsualizaba con los importes de
+                        // pantalla en vez de sus datos reales.
+                        id_venta: forzada ? 0 : (FV_ID_ACTIVO || 0),
                         id_cliente: document.getElementById('m-id-cliente')?.value || '',
                         subtotal: parseFloat(document.getElementById('m-lbl-subtotal')?.textContent) || 0,
                         descuento: parseFloat(document.getElementById('m-lbl-descuento')?.textContent) || 0,
@@ -8012,7 +8018,13 @@ $totalPages = $totalPagesOriginal;
     // Refresca el asiento con los valores actuales de la factura (debounced para no spamear).
     // Se llama desde calcTotales() cada vez que cambian productos, precios o cantidades: como
     // aún se está editando la factura, siempre se pide la VISTA PREVIA.
+    // Una factura autorizada o anulada no se edita: su total es el del comprobante y la pestaña
+    // ya cargó su asiento real (fvCargarAsiento). Abrirla también pasa por calcTotales(), y sin
+    // este corte la vista previa con los importes de pantalla tapaba el asiento registrado (o el
+    // registro manual de una factura sin asiento) 600 ms después.
     window.fvDebouncedRecalcularAsiento = debounce(function() {
+        const estadoFv = (window.FV_ESTADO_ACTIVO || '').toLowerCase();
+        if ((parseInt(FV_ID_ACTIVO) || 0) > 0 && (estadoFv.includes('autorizad') || estadoFv.includes('anulad'))) return;
         const tab = fvAsientoTab();
         if (tab) tab.cargar(window.FV_ID_ACTIVO || 0, { vistaPrevia: true });
     }, 600);
