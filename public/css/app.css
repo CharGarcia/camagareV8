@@ -1715,26 +1715,6 @@ th[data-det-col] .cmg-resizer {
 /* Títulos y totales flotantes de la tabla (CMG_cabeceraFija, app.js): las celdas
    desplazadas pintan encima de las filas por las que pasan. */
 .table thead .cmg-th-flotante,
-/* Barra horizontal flotante de CMG_cabeceraFija (app.js): pegada al borde inferior de la
-   ventana mientras la barra propia de la tabla queda fuera de la vista. */
-.cmg-barra-h-flotante {
-    position: fixed;
-    bottom: 0;
-    z-index: 1025;
-    display: none;
-    overflow-x: scroll;
-    overflow-y: hidden;
-    background: rgba(248, 249, 250, .95);
-    border-top: 1px solid #dee2e6;
-    scrollbar-width: auto;
-}
-.cmg-barra-h-flotante > div { height: 1px; }
-.cmg-barra-h-flotante::-webkit-scrollbar { height: 14px; }
-.cmg-barra-h-flotante::-webkit-scrollbar-thumb { background: #adb5bd; border-radius: 7px; border: 3px solid transparent; background-clip: content-box; }
-.cmg-barra-h-flotante::-webkit-scrollbar-thumb:hover { background-color: #868e96; }
-/* En pantallas táctiles la tabla se desliza con el dedo: sin barra flotante. */
-@media (pointer: coarse) { .cmg-barra-h-flotante { display: none !important; } }
-
 .table tbody .cmg-pie-flotante,
 .table tfoot .cmg-pie-flotante {
     position: relative;
@@ -1752,6 +1732,25 @@ th[data-det-col] .cmg-resizer {
     background-color: #dfe3e8;
     box-shadow: 0 -3px 4px -1px rgba(0,0,0,.2);
 }
+
+/* Barra horizontal flotante de CMG_cabeceraFija (app.js): pegada al borde inferior de la
+   ventana mientras la barra propia de la tabla queda fuera de la vista. */
+.cmg-barra-h-flotante {
+    position: fixed;
+    bottom: 0;
+    z-index: 1025;
+    display: none;
+    overflow-x: scroll;
+    overflow-y: hidden;
+    background: rgba(248, 249, 250, .95);
+    border-top: 1px solid #dee2e6;
+}
+.cmg-barra-h-flotante > div { height: 1px; }
+.cmg-barra-h-flotante::-webkit-scrollbar { height: 14px; }
+.cmg-barra-h-flotante::-webkit-scrollbar-thumb { background: #adb5bd; border-radius: 7px; border: 3px solid transparent; background-clip: content-box; }
+.cmg-barra-h-flotante::-webkit-scrollbar-thumb:hover { background-color: #868e96; }
+/* En pantallas táctiles la tabla se desliza con el dedo: sin barra flotante. */
+@media (hover: none) and (pointer: coarse) { .cmg-barra-h-flotante { display: none !important; } }
 
 .cmg-control-card__stats {
     display: flex;

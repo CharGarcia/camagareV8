@@ -1163,7 +1163,7 @@ window.CMG_cabeceraFija = function (tabla, opciones) {
     tabla.__cmgCabeceraFija = true;
     var pieSel = (opciones && opciones.pie) || '';
     var raf = 0, movidas = [];
-    var barra = null, sincronizando = false;
+    var barra = null;
 
     // Contenedor que desplaza la tabla a los lados (overflow-x auto/scroll).
     function contenedorX() {
@@ -1178,10 +1178,11 @@ window.CMG_cabeceraFija = function (tabla, opciones) {
         barra.className = 'cmg-barra-h-flotante';
         barra.setAttribute('aria-hidden', 'true');
         barra.appendChild(document.createElement('div'));
+        // Barra → tabla. (Tabla → barra lo hace barraHorizontal() en cada scroll.) Solo se
+        // copia si difieren, así una no rebota sobre la otra.
         barra.addEventListener('scroll', function () {
-            if (sincronizando) { sincronizando = false; return; }
             var c = contenedorX();
-            if (c) c.scrollLeft = barra.scrollLeft;
+            if (c && Math.abs(c.scrollLeft - barra.scrollLeft) > 1) c.scrollLeft = barra.scrollLeft;
         }, { passive: true });
         document.body.appendChild(barra);
     }
@@ -1197,10 +1198,7 @@ window.CMG_cabeceraFija = function (tabla, opciones) {
         barra.style.left  = Math.round(r.left) + 'px';
         barra.style.width = Math.round(r.width) + 'px';
         barra.firstChild.style.width = c.scrollWidth + 'px';
-        if (Math.abs(barra.scrollLeft - c.scrollLeft) > 1) {
-            sincronizando = true;
-            barra.scrollLeft = c.scrollLeft;
-        }
+        if (Math.abs(barra.scrollLeft - c.scrollLeft) > 1) barra.scrollLeft = c.scrollLeft;
         return barra.offsetHeight;
     }
 
