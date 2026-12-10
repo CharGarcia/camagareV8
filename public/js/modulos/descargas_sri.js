@@ -152,7 +152,7 @@ function mostrarVistaClave(data) {
             vcFila('Razón social', r.razon_social) + vcFila('Identificación', r.identificacion) + vcFila('Dirección', r.direccion))}</div>
     </div>`;
 
-    html += `<div class="small text-muted mb-3"><i class="bi bi-key me-1"></i>Clave de acceso: <span style="font-family:monospace;">${escHtml(c.clave_acceso)}</span></div>`;
+    document.getElementById('vc_clave').textContent = c.clave_acceso || data.clave;
 
     if (v.doc_modificado) {
         const d = v.doc_modificado;

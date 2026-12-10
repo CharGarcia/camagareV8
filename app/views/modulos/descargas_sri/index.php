@@ -670,6 +670,7 @@ $rucEmpresa = htmlspecialchars($rucEmpresa ?? '');
                     <a id="vc_btn_xml" href="#" class="btn btn-sm btn-outline-success" title="Descargar XML" download><i class="bi bi-filetype-xml"></i></a>
                     <div class="vr mx-1"></div>
                     <span id="vc_relacion" class="small"></span>
+                    <span class="small text-muted ms-2"><i class="bi bi-key me-1"></i>Clave de acceso: <span id="vc_clave" class="text-dark" style="font-family:monospace;user-select:all;"></span></span>
                 </div>
                 <div id="vc_contenido" class="p-3"></div>
             </div>
