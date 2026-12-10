@@ -1120,6 +1120,7 @@ $base = BASE_URL;
                     Proveedores con l&iacute;neas de compra o liquidaci&oacute;n que tienen alguna de las palabras de la regla,
                     y en cu&aacute;ntas de esas l&iacute;neas la regla pone sus cuentas al contabilizar. Si no se aplica, dice por qu&eacute;.
                 </div>
+                <div id="pclaveProvVista">
                 <div id="pclaveProvResumen" class="small mb-2"></div>
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                     <div class="input-group input-group-sm" style="max-width:300px;">
@@ -1135,8 +1136,17 @@ $base = BASE_URL;
                     <span class="small text-muted ms-auto" id="pclaveProvCuenta"></span>
                 </div>
                 <div id="pclaveProvRes" class="small"></div>
+                </div>
+                <!-- «Aplicar a compras ya contabilizadas»: vista previa de los asientos que se rehacen -->
+                <div id="pclaveAplVista" class="d-none small"></div>
             </div>
             <div class="modal-footer py-2">
+                <button type="button" class="btn btn-outline-warning btn-sm me-auto" id="pclaveAplAbrir"
+                        title="Rehacer, con la configuración de hoy, el asiento de las compras ya contabilizadas que esta regla toma (antes muestra qué cambia)">
+                    <i class="bi bi-arrow-repeat me-1"></i>Aplicar a compras ya contabilizadas
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm me-auto d-none" id="pclaveAplVolver"><i class="bi bi-arrow-left me-1"></i>Volver a proveedores</button>
+                <button type="button" class="btn btn-warning btn-sm d-none" id="pclaveAplConfirmar"><i class="bi bi-arrow-repeat me-1"></i>Rehacer asientos</button>
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
             </div>
         </div>

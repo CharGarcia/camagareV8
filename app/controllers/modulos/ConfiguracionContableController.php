@@ -1702,6 +1702,24 @@ class ConfiguracionContableController extends BaseModuloController
             ->proveedoresDeRegla((int) ($_GET['id'] ?? 0), (int) $_SESSION['id_empresa'], $this->anioDe((string) ($_GET['anio'] ?? '')))]);
     }
 
+    /** «Aplicar a compras ya contabilizadas»: qué asientos cambiarían y cómo. No escribe. */
+    public function vistaPreviaAplicarPalabraClaveAjax(): void
+    {
+        $this->requireActualizar();
+        $this->responderPalabraClave(fn() => ['data' => (new \App\Services\modulos\AplicarReglaPalabraClaveService())
+            ->vistaPrevia((int) ($_POST['id'] ?? 0), (int) $_SESSION['id_empresa'], $this->anioDe((string) ($_POST['anio'] ?? '')))]);
+    }
+
+    /** «Aplicar a compras ya contabilizadas»: rehace los asientos confirmados en la vista previa. */
+    public function aplicarPalabraClaveAjax(): void
+    {
+        $this->requireActualizar();
+        $claves = json_decode((string) ($_POST['claves'] ?? '[]'), true);
+        $this->responderPalabraClave(fn() => ['data' => (new \App\Services\modulos\AplicarReglaPalabraClaveService())
+            ->aplicar((int) ($_POST['id'] ?? 0), (int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario'],
+                $this->anioDe((string) ($_POST['anio'] ?? '')), is_array($claves) ? $claves : [])]);
+    }
+
     public function probarPalabraClaveAjax(): void
     {
         $this->requireLeer();

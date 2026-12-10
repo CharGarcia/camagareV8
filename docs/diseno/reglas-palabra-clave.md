@@ -451,3 +451,21 @@ Se agrega la vista **Por palabra clave** en el selector *Ver por*:
 3. **Usar los asientos ya contabilizados como evidencia** (§13.1, tercera fuente). Propuesta: sí; es
    historia de la propia empresa (fuente ya aprobada para el asistente). En la base local no aporta
    porque todo fue a la General, pero en empresas con proveedores configurados sí.
+
+## 18. Proveedores de una regla y «Aplicar a compras ya contabilizadas» (construido 10-12-2026)
+
+- **Lista de proveedores** (`proveedoresReglaPalabraClaveAjax` → `ReglaPalabraClaveService::proveedoresDeRegla()`
+  → repositorio `proveedoresDeRegla()`): por proveedor, líneas que coinciden (mismas que la cobertura) y
+  en cuántas se aplica; cada línea cae en un estado en el orden del asiento: cuentas propias del proveedor
+  (solo regla general) → ítem exacto → otra regla le gana → se aplica. Botón **Proveedores** en la tabla y
+  **Ver proveedores** en la ventana de editar (modal apilado a 5080).
+- **Aplicar a compras ya contabilizadas** (`AplicarReglaPalabraClaveService`): vista previa que arma con
+  `AsientoBuilderService` el asiento de cada compra/liquidación con asiento vivo y alguna línea de la regla,
+  lo compara por cuenta con el actual y lista solo los que cambian. `aplicar()` recalcula los confirmados y
+  llama a `procesarAsientoContablePorSincronizacion()` de Compras/Liquidaciones (actualiza el mismo asiento;
+  cada documento en su transacción), relee y verifica. Un registro en `log_sistema` con cada documento.
+- Se dejan fuera: sin asiento vivo, migrados (mapa de migración o asiento con otro `modulo_origen`),
+  período cerrado, `editado_manual`, y el caso descubierto al probar: **asiento que no es el que encontraría
+  `getAsientoPorOrigen()`** (otro ambiente que el actual de la empresa, o duplicados) — rehacerlo **crearía un
+  asiento nuevo** en vez de corregir el existente.
+- Tope 300 documentos por vez (se acota con el año). Prueba: secciones 6 y 7 de `tools/test_palabra_clave_fase2.php`.
