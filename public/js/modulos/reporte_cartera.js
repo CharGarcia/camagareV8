@@ -134,14 +134,10 @@ function RC_setupBuscadorDocumento() {
                     btn.innerHTML = `<strong>${item.numero}</strong> <span class="text-muted">· ${item.origen} · ${item.fecha} · $${item.total}</span>`
                         + (item.entidad ? `<br><small class="text-muted">${item.entidad}</small>` : '');
                     btn.addEventListener('click', function () {
-                        // Documento buscado sin cliente/proveedor elegido (o con "Todos"):
+                        // Documento buscado sin cliente/proveedor elegido (= todos):
                         // su dueño queda seleccionado, para ver el historial de ESE documento.
-                        const todos = document.getElementById('rc-todos');
                         const chips = document.getElementById('rc-chips-entidad');
-                        if (item.id_entidad && (todos.checked || !chips.querySelector('input[name="id_entidad[]"]'))) {
-                            todos.checked = false;
-                            document.getElementById('rc-search-entidad').disabled = false;
-                            chips.classList.remove('d-none');
+                        if (item.id_entidad && !chips.querySelector('input[name="id_entidad[]"]')) {
                             chips.innerHTML = '';
                             RC_agregarChipEntidad(item.id_entidad, item.entidad || ('#' + item.id_entidad));
                         }
@@ -214,13 +210,12 @@ window.RC_limpiarDocumento = function (regenerar) {
 };
 
 // Parámetros del formulario; con idEntidad, limita a ESA entidad (acciones
-// del encabezado de cada estado de cuenta) ignorando "Todos".
+// del encabezado de cada estado de cuenta) aunque no haya nadie elegido (= todos).
 function RC_paramsExport(idEntidad) {
     const form = document.getElementById('form-filtros-reporte');
     const params = new URLSearchParams(new FormData(form));
     if (idEntidad) {
         params.delete('id_entidad[]');
-        params.delete('todos');
         params.append('id_entidad[]', idEntidad);
     }
     return params;
@@ -229,7 +224,6 @@ function RC_paramsExport(idEntidad) {
 window.RC_cambiarTipo = function () {
     const esProveedor = document.getElementById('rc_tipo').value === 'PROVEEDOR';
     document.getElementById('rc-label-entidad').textContent = esProveedor ? 'Proveedor(es)' : 'Cliente(s)';
-    document.getElementById('rc-search-entidad').placeholder = esProveedor ? 'Buscar proveedores...' : 'Buscar clientes...';
     // Vendedor: solo existe en facturas y recibos (clientes). Con proveedores se oculta y no viaja.
     const vend = document.getElementById('rc-vendedor');
     if (vend) {
@@ -242,16 +236,6 @@ window.RC_cambiarTipo = function () {
 
     // Al cambiar de tipo, la selección previa (clientes u proveedores) ya no aplica
     document.getElementById('rc-chips-entidad').innerHTML = '';
-    window.RC_limpiarDocumento(false);
-    RC_filtrosCambiaron();
-};
-
-// "Todos" reemplaza a la selección manual: bloquea el buscador de entidades
-// mientras esté activo (el servidor resuelve la lista con saldo pendiente).
-window.RC_toggleTodos = function () {
-    const activo = document.getElementById('rc-todos').checked;
-    document.getElementById('rc-search-entidad').disabled = activo;
-    document.getElementById('rc-chips-entidad').classList.toggle('d-none', activo);
     window.RC_limpiarDocumento(false);
     RC_filtrosCambiaron();
 };
@@ -281,14 +265,16 @@ window.RC_cambiarMesAnio = function () {
 // botones PDF / Excel / Correo de cada tarjeta exportan con los filtros actuales— y se
 // invita a generar de nuevo.
 function RC_filtrosCambiaron() {
+    // Si se cambia un filtro mientras se genera, lo que llegue ya no correspondería: se cancela.
+    if (RC_generacion) { RC_generacion.abort(); return; }
     const cont = document.getElementById('rc-resultados');
     if (!cont) return;
     const esProveedor = document.getElementById('rc_tipo').value === 'PROVEEDOR';
     const habia = !!cont.querySelector('table');
     cont.innerHTML = '<div class="text-center text-muted py-5"><i class="bi bi-filter-circle fs-3 d-block mb-2"></i>'
         + (habia ? 'Los filtros cambiaron. Haz clic en Mostrar para actualizar ' + (RC_vista() === 'PUNTUALIDAD' ? 'el comportamiento de pago.' : 'el estado de cuenta.')
-                 : 'Selecciona uno o varios ' + (esProveedor ? 'proveedores' : 'clientes') + ' y haz clic en Mostrar para ver '
-                   + (RC_vista() === 'PUNTUALIDAD' ? 'su comportamiento de pago.' : 'el estado de cuenta.'))
+                 : 'Haz clic en Mostrar para ver ' + (RC_vista() === 'PUNTUALIDAD' ? 'el comportamiento de pago' : 'el estado de cuenta')
+                   + ' de todos los ' + (esProveedor ? 'proveedores' : 'clientes') + ', o elige uno o varios en el buscador.')
         + '</div>';
     document.getElementById('stat-entidades').textContent = '0';
     ['stat-cargos', 'stat-abonos', 'stat-saldo'].forEach(id => { document.getElementById(id).textContent = '0.00'; });
@@ -296,17 +282,38 @@ function RC_filtrosCambiaron() {
 }
 window.RC_filtrosCambiaron = RC_filtrosCambiaron;
 
+// Generación en curso: permite cancelarla (botón Cancelar del pie o el del aviso de carga).
+// Al cancelar, el navegador deja de esperar la respuesta y la pantalla vuelve a quedar lista
+// para cambiar filtros y presionar Mostrar otra vez.
+let RC_generacion = null;
+
+function RC_enCurso(activo) {
+    document.getElementById('btn-generar-reporte').disabled = activo;
+    document.getElementById('btn-cancelar-reporte').classList.toggle('d-none', !activo);
+}
+
+window.RC_cancelarGeneracion = function () {
+    if (!RC_generacion) return;
+    RC_generacion.abort();
+};
+
 window.RC_generarReporte = function () {
+    if (RC_generacion) return; // ya hay una en curso: usar Cancelar
     const form = document.getElementById('form-filtros-reporte');
     const params = new URLSearchParams(new FormData(form)).toString();
+    const ctrl = new AbortController();
+    RC_generacion = ctrl;
+    RC_enCurso(true);
 
     const cont = document.getElementById('rc-resultados');
-    cont.innerHTML = `<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div><br><span class="text-muted small mt-2 d-inline-block">${RC_vista() === 'PUNTUALIDAD' ? 'Analizando el comportamiento de pago...' : 'Generando estado de cuenta...'}</span></div>`;
+    cont.innerHTML = `<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div><br><span class="text-muted small mt-2 d-inline-block">${RC_vista() === 'PUNTUALIDAD' ? 'Analizando el comportamiento de pago...' : 'Generando estado de cuenta...'}</span>`
+        + `<br><button type="button" class="btn btn-outline-danger btn-sm mt-2" onclick="window.RC_cancelarGeneracion()"><i class="bi bi-x-circle me-1"></i> Cancelar</button></div>`;
 
     fetch(BASE_URL + '/' + RUTA_MODULO + '/generarAjax', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
-        body: params
+        body: params,
+        signal: ctrl.signal
     })
     .then(async response => {
         const text = await response.text();
@@ -333,9 +340,19 @@ window.RC_generarReporte = function () {
         }
     })
     .catch(err => {
+        if (err && err.name === 'AbortError') {
+            cont.innerHTML = '<div class="text-center text-muted py-5"><i class="bi bi-x-circle fs-3 d-block mb-2"></i>Generación cancelada. Ajusta los filtros y haz clic en Mostrar.</div>';
+            return;
+        }
         console.error(err);
         Swal.fire('Error del Servidor', 'Detalle: ' + err.message, 'error');
         cont.innerHTML = `<div class="text-center py-4 text-danger">Error de conexión.</div>`;
+    })
+    .finally(() => {
+        if (RC_generacion === ctrl) {
+            RC_generacion = null;
+            RC_enCurso(false);
+        }
     });
 };
 
@@ -419,9 +436,12 @@ window.CMG_vistaReporteActual = RC_vista;
 function RC_rotuloTodos() {
     const esProveedor = document.getElementById('rc_tipo').value === 'PROVEEDOR';
     const plural = esProveedor ? 'proveedores' : 'clientes';
-    document.getElementById('rc-label-todos').textContent = RC_vista() === 'PUNTUALIDAD'
-        ? 'Todos los ' + plural + ' con documentos en el período'
-        : 'Todos los ' + plural + ' con saldo pendiente';
+    // Sin nadie elegido el reporte es de todos: el buscador lo dice en su texto de ayuda.
+    const buscador = document.getElementById('rc-search-entidad');
+    buscador.placeholder = 'Todos los ' + plural + ' · buscar para elegir...';
+    buscador.title = RC_vista() === 'PUNTUALIDAD'
+        ? 'Sin elegir a nadie se muestran todos los ' + plural + ' con documentos en el período'
+        : 'Sin elegir a nadie se muestran todos los ' + plural + ' con saldo pendiente';
 
     // Rótulos de la pestaña Comportamiento de pago que dependen del tipo.
     const opDoc = document.querySelector('#rc-vencimiento option[value="DOCUMENTO"]');
@@ -461,16 +481,10 @@ function RC_pintarStatsPuntualidad(st) {
 
 // Botón «Limpiar»: borra todos los filtros sin cambiar de pestaña (sirve igual en Estado de
 // cuenta y en Comportamiento de pago, que comparten el formulario). Quita los clientes o
-// proveedores elegidos, el documento y «Todos», vuelve al mes actual y, en Comportamiento de
+// proveedores elegidos (queda «todos») y el documento, vuelve al mes actual y, en Comportamiento de
 // pago, deja el vencimiento según los días de crédito de la factura y los tramos en 30·60·90.
 // También quita el vendedor. El tipo no cambia.
 window.RC_limpiarFiltros = function () {
-    const todos = document.getElementById('rc-todos');
-    if (todos.checked) {
-        todos.checked = false;
-        document.getElementById('rc-search-entidad').disabled = false;
-        document.getElementById('rc-chips-entidad').classList.remove('d-none');
-    }
     document.getElementById('rc-chips-entidad').innerHTML = '';
     const buscador = document.getElementById('rc-search-entidad');
     buscador.value = '';

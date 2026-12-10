@@ -99,7 +99,10 @@ class ReporteCarteraController extends BaseModuloController
             'vencimiento' => \App\Services\modulos\PuntualidadPagoService::modo((string) ($_REQUEST['vencimiento'] ?? '')),
             'tipo'        => $tipo === 'PROVEEDOR' ? 'PROVEEDOR' : 'CLIENTE',
             'ids'         => $ids,
-            'todos'       => !empty($_REQUEST['todos']),
+            // Sin cliente/proveedor elegido el reporte es de TODOS (los que tienen saldo en el
+            // estado de cuenta; los que tienen documentos en el período en comportamiento de
+            // pago). Ya no hay casilla «Todos»: elegir a alguien es lo que acota.
+            'todos'       => $ids === [],
             'fecha_desde' => $conDocumento ? '' : trim((string) ($_REQUEST['fecha_desde'] ?? '')),
             'fecha_hasta' => $conDocumento ? '' : trim((string) ($_REQUEST['fecha_hasta'] ?? '')),
             'documento'   => $documento,
@@ -478,6 +481,9 @@ class ReporteCarteraController extends BaseModuloController
     {
         $this->requireLeer();
         header('Content-Type: application/json');
+        // Suelta el candado de la sesión: si el usuario cancela la generación y vuelve a
+        // presionar Mostrar, la nueva consulta no espera a que termine la anterior.
+        session_write_close();
 
         try {
             $idEmpresa = (int) $_SESSION['id_empresa'];
@@ -491,7 +497,7 @@ class ReporteCarteraController extends BaseModuloController
             if (empty($filtros['ids']) && !$filtros['todos']) {
                 echo json_encode([
                     'ok'    => true,
-                    'html'  => '<div class="text-center text-muted py-5"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Seleccione al menos un ' . $this->etiquetaEntidad($filtros['tipo']) . ', o marque "Todos" para generar el estado de cuenta.</div>',
+                    'html'  => '<div class="text-center text-muted py-5"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Seleccione al menos un ' . $this->etiquetaEntidad($filtros['tipo']) . ' para generar el estado de cuenta.</div>',
                     'stats' => ['entidades' => 0, 'total_cargos' => 0, 'total_abonos' => 0, 'saldo_total' => 0],
                 ]);
                 exit;
@@ -707,7 +713,7 @@ class ReporteCarteraController extends BaseModuloController
         if (empty($filtros['ids']) && !$filtros['todos']) {
             return [
                 'ok'    => true,
-                'html'  => '<div class="text-center text-muted py-5"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Seleccione al menos un ' . $this->etiquetaEntidad($filtros['tipo']) . ', o marque "Todos", para ver el comportamiento de pago.</div>',
+                'html'  => '<div class="text-center text-muted py-5"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Seleccione al menos un ' . $this->etiquetaEntidad($filtros['tipo']) . ' para ver el comportamiento de pago.</div>',
                 'stats' => $servicio->resumenGeneral([]),
             ];
         }
@@ -952,7 +958,7 @@ class ReporteCarteraController extends BaseModuloController
     private function bloquesPuntualidadExport(int $idEmpresa, array $filtros, string $medio): array
     {
         if (empty($filtros['ids']) && !$filtros['todos']) {
-            $this->errorExport('Seleccione al menos un ' . $this->etiquetaEntidad($filtros['tipo']) . ', o marque "Todos", para exportar.');
+            $this->errorExport('Seleccione al menos un ' . $this->etiquetaEntidad($filtros['tipo']) . ' para exportar.');
         }
         try {
             $bloques = $this->construirPuntualidad($idEmpresa, $filtros);
@@ -1415,7 +1421,7 @@ class ReporteCarteraController extends BaseModuloController
         }
 
         if (empty($filtros['ids']) && !$filtros['todos']) {
-            $this->errorExport('Seleccione al menos un ' . $this->etiquetaEntidad($filtros['tipo']) . ', o marque "Todos", para exportar.');
+            $this->errorExport('Seleccione al menos un ' . $this->etiquetaEntidad($filtros['tipo']) . ' para exportar.');
         }
 
         try {
@@ -1477,7 +1483,7 @@ class ReporteCarteraController extends BaseModuloController
         }
 
         if (empty($filtros['ids']) && !$filtros['todos']) {
-            $this->errorExport('Seleccione al menos un ' . $this->etiquetaEntidad($filtros['tipo']) . ', o marque "Todos", para exportar.');
+            $this->errorExport('Seleccione al menos un ' . $this->etiquetaEntidad($filtros['tipo']) . ' para exportar.');
         }
 
         try {
@@ -1531,7 +1537,7 @@ class ReporteCarteraController extends BaseModuloController
             }
 
             if (empty($filtros['ids']) && !$filtros['todos']) {
-                echo json_encode(['ok' => false, 'mensaje' => 'Seleccione al menos un ' . $this->etiquetaEntidad($filtros['tipo']) . ', o marque "Todos", antes de enviar.']);
+                echo json_encode(['ok' => false, 'mensaje' => 'Seleccione al menos un ' . $this->etiquetaEntidad($filtros['tipo']) . ' antes de enviar.']);
                 exit;
             }
 

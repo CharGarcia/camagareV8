@@ -5,8 +5,8 @@ categoria: Reportes
 ruta_modulo: modulos/reporte_cartera
 tipo: modulo
 visibilidad: todos
-etiquetas: cartera, estado de cuenta, filtro por documento, numero de factura, kardex de cliente, kardex de proveedor, saldo, cuentas por cobrar, cuentas por pagar, historial de pagos, historial de cobros, deuda, adeudado, cedula y ruc, cliente duplicado, proveedor duplicado, identificacion repetida, ruc es la cedula mas 001, mismo tercero dos fichas, estado de cuenta partido, acceso total, permiso de ver todos, registros propios, solo mis clientes, solo mis documentos, no veo un cliente, no aparece el proveedor en el buscador, imprimir, impresora, pdf cortado, columnas cortadas en el pdf, no sale el saldo en el pdf, falta el abono en el pdf, pdf se sale de la hoja, numero de documento montado, documento se pasa a la otra columna, recibos en borrador, no salen los recibos, recibos no aparecen, historial de una factura, buscar factura sin cliente, buscar por numero de factura, no se de que cliente es la factura, historial del documento, cobros de una factura, pagos de una compra, notas de credito de una factura, ver todo lo de una factura, seguimiento de factura, reporte lento, se demora, tarda mucho, todos los clientes tarda, personalizar reporte, ocultar columnas, columnas del estado de cuenta, pdf horizontal, logo en el pdf, pdf con logo, estado de cuenta con logo, comportamiento de pago, puntualidad, paga a tiempo, pago a tiempo, dias de atraso, dias de credito, dias en pagar, cuanto se demora en pagar, cliente moroso, morosidad, mal pagador, buen pagador, fecha de pago, fecha de cancelacion, vencimiento, plazo del cliente, pago tardio, historial de pago del cliente, limpiar filtros, borrar filtros, quitar filtros, empezar de nuevo, pago a proveedores, pagamos a tiempo, puntualidad con proveedores, plazo del proveedor, dias de credito compra, vendedor, filtrar por vendedor, cartera por vendedor, cobranza por vendedor, asesor, tramos, antiguedad, 30 60 90 dias, cobrado por tramo, cuanto me pagaron en 30 dias, valores cobrados, porcentaje cobrado
-version: 1.22
+etiquetas: cartera, estado de cuenta, filtro por documento, numero de factura, kardex de cliente, kardex de proveedor, saldo, cuentas por cobrar, cuentas por pagar, historial de pagos, historial de cobros, deuda, adeudado, cedula y ruc, cliente duplicado, proveedor duplicado, identificacion repetida, ruc es la cedula mas 001, mismo tercero dos fichas, estado de cuenta partido, acceso total, permiso de ver todos, registros propios, solo mis clientes, solo mis documentos, no veo un cliente, no aparece el proveedor en el buscador, imprimir, impresora, pdf cortado, columnas cortadas en el pdf, no sale el saldo en el pdf, falta el abono en el pdf, pdf se sale de la hoja, numero de documento montado, documento se pasa a la otra columna, recibos en borrador, no salen los recibos, recibos no aparecen, historial de una factura, buscar factura sin cliente, buscar por numero de factura, no se de que cliente es la factura, historial del documento, cobros de una factura, pagos de una compra, notas de credito de una factura, ver todo lo de una factura, seguimiento de factura, reporte lento, se demora, tarda mucho, todos los clientes tarda, personalizar reporte, ocultar columnas, columnas del estado de cuenta, pdf horizontal, logo en el pdf, pdf con logo, estado de cuenta con logo, comportamiento de pago, puntualidad, paga a tiempo, pago a tiempo, dias de atraso, dias de credito, dias en pagar, cuanto se demora en pagar, cliente moroso, morosidad, mal pagador, buen pagador, fecha de pago, fecha de cancelacion, vencimiento, plazo del cliente, pago tardio, historial de pago del cliente, limpiar filtros, borrar filtros, quitar filtros, empezar de nuevo, pago a proveedores, pagamos a tiempo, puntualidad con proveedores, plazo del proveedor, dias de credito compra, vendedor, filtrar por vendedor, cartera por vendedor, cobranza por vendedor, asesor, tramos, antiguedad, 30 60 90 dias, cobrado por tramo, cuanto me pagaron en 30 dias, valores cobrados, porcentaje cobrado, cancelar reporte, detener reporte, se queda cargando, todos los clientes, sin seleccionar cliente, casilla todos
+version: 1.23
 orden: 0
 estado: activo
 ---
@@ -32,9 +32,10 @@ qué quedó su saldo.
 
 1. Elegir el tipo: **Cliente** o **Proveedor**.
 2. Buscar y seleccionar uno o varios (aparecen como chips debajo del
-   buscador; se puede quitar cada uno con la X) — o marcar **Todos** para
-   incluir automáticamente a todos los que tengan saldo pendiente a la fecha
-   de corte, sin buscarlos uno por uno.
+   buscador; se puede quitar cada uno con la X). **Si no se elige a nadie, el
+   reporte sale de todos**: en *Estado de cuenta*, todos los que tienen saldo
+   pendiente a la fecha de corte; en *Comportamiento de pago*, todos los que
+   tienen documentos en el período.
 3. Ajustar el período con **Mes/Año** (atajo) o con **Fecha Desde/Fecha
    Hasta** directamente. Dejar las fechas vacías trae todo el historial.
 4. Opcionalmente, elegir un **Documento**: el buscador (a la derecha del
@@ -48,10 +49,14 @@ qué quedó su saldo.
 5. Hacer clic en **Mostrar** (abajo a la derecha de la tarjeta de filtros, junto a **Limpiar**). Aparece una tarjeta por cada entidad
    incluida, con su tabla de movimientos y saldo final. El reporte **solo se
    consulta al presionar Mostrar**: si después se cambia cualquier filtro
-   (tipo, cliente, fechas, *Todos* o documento), lo que estaba en pantalla se
+   (tipo, cliente, fechas, vendedor o documento), lo que estaba en pantalla se
    retira y hay que volver a presionar **Mostrar**. Para empezar de cero,
    **Limpiar** borra todos los filtros (clientes o proveedores, documento,
-   *Todos*) y vuelve al mes actual.
+   vendedor) y vuelve al mes actual.
+   Mientras se genera aparece el botón **Cancelar** (en el pie de la tarjeta y
+   junto al aviso de carga): detiene la espera para cambiar los filtros sin
+   aguardar el resultado. Cambiar un filtro durante la generación también la
+   cancela.
 6. En el **encabezado de cada tarjeta**, a la derecha, están los botones
    **PDF**, **Excel** y **Correo** de ese cliente o proveedor: exportan o
    envían el estado de cuenta de **esa entidad** con el período y el
@@ -87,13 +92,12 @@ búsqueda se limita a los documentos de ellos.
 | Campo | Obligatorio | Qué significa |
 |-------|-------------|----------------|
 | Tipo | Sí | Cliente o Proveedor. Cambiarlo limpia la selección de entidades (son catálogos distintos). |
-| Cliente(s) / Proveedor(es) | Sí, salvo que se use "Todos" | Uno o varios, por buscador predictivo. |
-| Todos | No | Reemplaza a la selección manual: incluye a todo cliente/proveedor con saldo pendiente (mayor a cero) a la fecha de corte (Fecha Hasta, o la fecha actual si no se indica). Mientras está activo, el buscador se deshabilita. |
+| Cliente(s) / Proveedor(es) | No | Uno o varios, por buscador predictivo. **Vacío = todos**: en *Estado de cuenta*, todo cliente/proveedor con saldo pendiente (mayor a cero) a la fecha de corte (Fecha Hasta, o la fecha actual si no se indica); en *Comportamiento de pago*, todos los que tienen documentos en el período. |
 | Vendedor | No | Solo con **Cliente**, en las dos pestañas. Limita el reporte a las facturas y recibos de ese vendedor y a lo que los cancela (cobros, retenciones y notas de crédito). Ver *Filtrar por vendedor*. |
 | Tramos | No | Solo en *Comportamiento de pago*: los cortes de días de las columnas *Cobrado* (30 · 60 · 90 por defecto). |
 | Mes / Año | No | Atajo que llena Fecha Desde/Hasta con el mes o año elegido. |
 | Fecha Desde / Fecha Hasta | No | Rango del estado de cuenta. Vacío en ambos = todo el historial. Si se llena Fecha Desde, el saldo antes de esa fecha se muestra como "Saldo Anterior". |
-| Documento | No | Número de un documento del cliente/proveedor seleccionado; sin ninguno elegido (o con "Todos") busca en toda la empresa y, al elegirlo, selecciona a su dueño. Limita el estado de cuenta a ese documento y a los abonos que lo cancelan, **sin importar las fechas** (historial completo). El número se compara normalizado: `001-001-13`, `001001000000013` y `001-001-000000013` son el mismo documento. |
+| Documento | No | Número de un documento del cliente/proveedor seleccionado; sin ninguno elegido busca en toda la empresa y, al elegirlo, selecciona a su dueño. Limita el estado de cuenta a ese documento y a los abonos que lo cancelan, **sin importar las fechas** (historial completo). El número se compara normalizado: `001-001-13`, `001001000000013` y `001-001-000000013` son el mismo documento. |
 
 ## Filtrar por vendedor
 
@@ -111,7 +115,7 @@ El filtro **Vendedor** (solo con el tipo *Cliente*) sirve en las dos pestañas:
   fuera, igual que sus cobros.
 - Si una retención sustenta facturas de varios vendedores, cuenta solo lo
   retenido en las facturas del vendedor elegido.
-- Con *Todos*, salen solo los clientes que tienen algo de ese vendedor.
+- Sin cliente elegido, salen solo los clientes que tienen algo de ese vendedor.
 - El PDF y el Excel indican el vendedor filtrado.
 
 ## Comportamiento de pago: ¿el cliente paga a tiempo? ¿pagamos a tiempo al proveedor?
@@ -122,12 +126,12 @@ cada factura, recibo o saldo inicial de un cliente, **cuándo quedó pagado**, e
 crédito o con atraso**. Sirve para decidir a quién dar más crédito, a quién
 cobrarle de contado o a quién llamar primero.
 
-Se usa con los mismos filtros (cliente o *Todos*, Año/Mes, fechas, documento) y
+Se usa con los mismos filtros (clientes —vacío = todos—, vendedor, Año/Mes, fechas, documento) y
 el botón **Mostrar**. Los filtros se arman y se cambian desde la misma pestaña,
 sin volver a *Estado de cuenta*; el botón **Limpiar** los borra todos para
 empezar de nuevo. Las fechas eligen **qué facturas se analizan** (por su
-fecha de emisión); sus cobros cuentan aunque sean de fechas posteriores. Con
-*Todos* entran todos los clientes que tienen facturas en el período, deban o no.
+fecha de emisión); sus cobros cuentan aunque sean de fechas posteriores. Sin
+cliente elegido entran todos los que tienen facturas en el período, deban o no.
 Con el tipo **Proveedor** se analiza lo contrario: qué tan puntual es la empresa
 al pagar sus compras (ver *Comportamiento de pago de proveedores*, más abajo).
 
@@ -281,7 +285,7 @@ Es un reporte de solo lectura: aplica el permiso **Ver** (`r`) y, además, el de
 - **Sin acceso total**: solo aparecen los clientes y proveedores **con los que
   ese usuario trabajó**, es decir, aquellos que tienen al menos un documento
   registrado por él (factura, recibo, compra, liquidación, importación o saldo
-  inicial). Los demás no salen en el buscador ni en la opción *Todos*, ni en el
+  inicial). Los demás no salen en el buscador ni en el reporte sin selección (todos), ni en el
   PDF, el Excel o el correo.
 - El estado de cuenta que se abre sale **completo**, con todos los movimientos
   del tercero, aunque los haya registrado otra persona. Es su saldo real: debe
@@ -336,7 +340,7 @@ El permiso se administra en *Configuración → Permisos por módulo*.
   separado (no se mezclan saldos entre clientes/proveedores distintos); las
   tarjetas de KPI superiores sí suman los totales de todas las entidades
   incluidas.
-- **Todos**: la lista de entidades con saldo pendiente se calcula con una
+- **Sin selección (todos)**: la lista de entidades con saldo pendiente se calcula con una
   sola consulta agregada (no una por cliente/proveedor), así que no es más
   lenta cuantos más clientes tenga la empresa. Solo entran los que tienen
   saldo mayor a cero a la fecha de corte — un cliente sin movimientos, o que
@@ -353,7 +357,7 @@ naturales es esa cédula seguida de **001**, por ejemplo `1717136574` y
 - El estado de cuenta sale **completo en una sola sección**: incluye los
   documentos y los abonos de las dos fichas, y el saldo final es el real. Antes
   salían dos secciones, cada una con la mitad de los movimientos.
-- Con **Todos** marcado, el contribuyente aparece **una vez**, no dos.
+- Sin cliente o proveedor elegido (todos), el contribuyente aparece **una vez**, no dos.
 - El buscador de **Documento** también mira las dos fichas, así que encuentra la
   factura aunque se haya emitido con la otra identificación.
 - El PDF, el Excel y el correo del estado de cuenta salen con ese mismo detalle
@@ -397,6 +401,7 @@ que los tres deben coincidir.
 
 ## Historial de cambios
 
+- **1.23** — Se retira la casilla **Todos**: sin cliente o proveedor elegido el reporte sale de todos, en las dos pestañas (estado de cuenta: los que tienen saldo; comportamiento de pago: los que tienen documentos en el período). Botón **Cancelar** para detener la generación en curso.
 - **1.22** — Filtro **Vendedor** en *Estado de cuenta* y *Comportamiento de pago* (solo clientes): las facturas y recibos de ese vendedor con lo que los cancela. En *Comportamiento de pago*, selector **Tramos** (30·60·90 y otros) y columnas con los **valores cobrados en cada tramo de días** desde la emisión, con su total y el porcentaje acumulado cobrado por cliente. Secciones nuevas *Filtrar por vendedor* y *Cobrado por tramo de días*.
 - **1.21** — Los botones **Limpiar** y **Mostrar** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros. El botón «Generar» pasa a llamarse «Mostrar».
 - **1.20** — **Comportamiento de pago** también para **proveedores** (Tipo: Proveedor): por cada compra, liquidación, factura del exterior o saldo inicial muestra cuándo se terminó de pagar, en cuántos días y si fue dentro del plazo de la forma de pago, del plazo del proveedor o desde la emisión. El nombre del cliente o proveedor elegido se muestra en un recuadro claro (antes se veía azul y oscuro). Nueva sección *Comportamiento de pago de proveedores*.

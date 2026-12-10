@@ -111,24 +111,13 @@
                         <input type="date" name="fecha_hasta" id="rc-fecha-hasta" class="form-control form-control-sm shadow-none border" style="width:115px;" onchange="window.RC_filtrosCambiaron()">
                     </div>
 
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <div class="form-check mb-0 text-nowrap" style="height:28px;display:flex;align-items:center;">
-                            <input class="form-check-input" type="checkbox" name="todos" value="1" id="rc-todos" onchange="window.RC_toggleTodos()">
-                            <label class="form-check-label small ms-1" for="rc-todos" id="rc-label-todos">Todos los clientes con saldo pendiente</label>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="form-label small fw-bold mb-1 d-block" style="font-size:.65rem;">&nbsp;</label>
-                        <span class="text-muted small" style="height:28px;display:flex;align-items:center;">ó</span>
-                    </div>
-
+                    <!-- Sin nadie elegido el reporte sale de TODOS los clientes/proveedores (con saldo
+                         en el estado de cuenta; con documentos en el período en comportamiento de pago). -->
                     <div class="position-relative" style="flex:1 1 200px;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;" id="rc-label-entidad">Cliente(s)</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
-                            <input type="text" class="form-control border-start-0 px-1 shadow-none" id="rc-search-entidad" placeholder="Buscar clientes..." autocomplete="off">
+                            <input type="text" class="form-control border-start-0 px-1 shadow-none" id="rc-search-entidad" placeholder="Todos los clientes · buscar para elegir..." autocomplete="off">
                         </div>
                         <div id="rc-dropdown-entidad" class="list-group shadow dropdown-predictivo position-absolute d-none" style="z-index:1050;width:100%;max-height:250px;overflow-y:auto;margin-top:2px;"></div>
                     </div>
@@ -229,11 +218,15 @@
             </div>
             <div class="cmg-control-card__acciones">
                 <!-- Borra todos los filtros sin salir de la pestaña actual -->
-                <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" id="btn-limpiar-filtros" onclick="window.RC_limpiarFiltros()" title="Quitar clientes, documento y «Todos», y volver al mes actual">
+                <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" id="btn-limpiar-filtros" onclick="window.RC_limpiarFiltros()" title="Quitar clientes, documento y vendedor, y volver al mes actual">
                     <i class="bi bi-eraser me-1"></i> Limpiar
                 </button>
                 <button type="submit" form="form-filtros-reporte" class="btn btn-primary btn-sm shadow-sm" id="btn-generar-reporte">
                     <i class="bi bi-search me-1"></i> Mostrar
+                </button>
+                <!-- Solo mientras se genera: corta la consulta en curso -->
+                <button type="button" class="btn btn-outline-danger btn-sm shadow-sm d-none" id="btn-cancelar-reporte" onclick="window.RC_cancelarGeneracion()" title="Detener la generación del reporte">
+                    <i class="bi bi-x-circle me-1"></i> Cancelar
                 </button>
             </div>
           </div>
