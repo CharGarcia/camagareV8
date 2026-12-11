@@ -903,13 +903,34 @@ function CXC_marcarTodosClientes(sel) {
     CXC_actualizarSelClientes();
 }
 
-/* Botón «Ver solo seleccionados (N)» y casilla de la cabecera (marcada / a medias). */
+/* Clientes elegidos según la vista: en "Por cliente", los marcados con su casilla; en
+   "Detallado" y "Por producto", los clientes de los documentos marcados (las casillas que
+   también usa el correo masivo). Clave = grupo del tercero (cédula ↔ RUC juntos). */
+function CXC_clientesElegidos() {
+    if (CXC_vista === 'agrupado') return CXC_clientesMarcados;
+    const elegidos = new Map();
+    if (CXC_vista !== 'detalle' && CXC_vista !== 'producto') return elegidos;
+    if (!CXC_seleccionados.size) return elegidos;
+    for (const r of CXC_datos) {
+        if (!CXC_seleccionados.has(CXC_keyFila(r))) continue;
+        const id = parseInt(r.id_cliente) || 0;
+        if (!id) continue;
+        const k = IdentificacionTercero.claveGrupo(r.cliente_ruc, r.cliente_nombre || 'Sin cliente');
+        let c = elegidos.get(k);
+        if (!c) { c = { ids: [], nombre: r.cliente_nombre || '', ruc: r.cliente_ruc || '' }; elegidos.set(k, c); }
+        if (!c.ids.includes(id)) c.ids.push(id);
+    }
+    return elegidos;
+}
+
+/* Botón «Ver solo seleccionados (N clientes)» y casilla de la cabecera de "Por cliente". */
 function CXC_actualizarSelClientes() {
-    const n    = CXC_clientesMarcados.size;
+    const n    = CXC_clientesElegidos().size;
     const wrap = document.getElementById('cxc-sel-clientes-wrap');
-    if (wrap) wrap.hidden = !(CXC_vista === 'agrupado' && n > 0);
+    // style.display y no el atributo hidden: una clase d-inline-flex (!important) le ganaría.
+    if (wrap) wrap.style.display = n > 0 ? 'inline-flex' : 'none';
     const lbl = document.getElementById('cxc-sel-clientes-n');
-    if (lbl) lbl.textContent = n;
+    if (lbl) lbl.textContent = `${n} cliente${n !== 1 ? 's' : ''}`;
     const all = document.getElementById('cxc-chk-clientes-all');
     if (all) {
         const claves  = CXC_gruposCliente ? [...CXC_gruposCliente.keys()] : [];
@@ -919,14 +940,31 @@ function CXC_actualizarSelClientes() {
     }
 }
 
+/* La x junto al botón: quita las marcas de clientes y de documentos (también las del
+   correo masivo, que son las mismas casillas). */
+function CXC_quitarMarcas() {
+    CXC_clientesMarcados.clear();
+    CXC_seleccionados.clear();
+    document.querySelectorAll('#cxc-tbody .cxc-chk, #cxc-tbody .cxc-chk-cliente').forEach(c => c.checked = false);
+    const chkAll = document.getElementById('cxc-chk-all');
+    if (chkAll) chkAll.checked = false;
+    CXC_actualizarSelClientes();
+}
+
 function CXC_verSoloSeleccionados() {
-    if (!CXC_clientesMarcados.size) return;
+    const fuente = CXC_clientesElegidos();
+    if (!fuente.size) {
+        CXC_toast(CXC_vista === 'agrupado'
+            ? 'Marque primero la casilla de los clientes.'
+            : 'Marque primero la casilla de los documentos de los clientes que quiere ver.', 'info');
+        return;
+    }
     const elegidos = [];
-    for (const c of CXC_clientesMarcados.values()) {
+    for (const c of fuente.values()) {
         for (const id of c.ids) elegidos.push({ id, nombre: c.nombre, ruc: c.ruc });
     }
-    const n = CXC_clientesMarcados.size;
-    // Reemplaza el filtro Cliente: los marcados salen del listado actual, que ya
+    const n = fuente.size;
+    // Reemplaza el filtro Cliente: los elegidos salen del listado actual, que ya
     // respetaba los clientes que estuvieran elegidos.
     CXC_clientesSeleccionados = elegidos;
     CXC_renderChipsClientes();
@@ -956,7 +994,8 @@ function CXC_setVista(modo) {
     CXC_vista    = ['detalle', 'agrupado', 'producto', 'antiguedad'].includes(modo) ? modo : 'detalle';
     CXC_agrupado = (CXC_vista === 'agrupado');
     const selTramos = document.getElementById('cxc-tramos-wrap');
-    if (selTramos) selTramos.hidden = (CXC_vista !== 'antiguedad');
+    // style.display y no el atributo hidden: una clase d-inline-flex (!important) le ganaría.
+    if (selTramos) selTramos.style.display = (CXC_vista === 'antiguedad') ? 'inline-flex' : 'none';
     const botones = { detalle: 'cxc-btn-detalle', agrupado: 'cxc-btn-agrupado', producto: 'cxc-btn-producto', antiguedad: 'cxc-btn-antiguedad' };
     for (const [m, id] of Object.entries(botones)) {
         const b = document.getElementById(id);
@@ -964,7 +1003,7 @@ function CXC_setVista(modo) {
         b.classList.toggle('btn-success',          m === CXC_vista);
         b.classList.toggle('btn-outline-success',  m !== CXC_vista);
     }
-    CXC_actualizarSelClientes();   // el botón de clientes marcados es solo de "Por cliente"
+    CXC_actualizarSelClientes();   // la selección depende de la vista (clientes o documentos)
     // La vista por producto necesita las líneas de cada documento: si aún no se cargaron
     // (la carga normal no las trae), se vuelve a consultar el listado pidiéndolas.
     if (CXC_vista === 'producto' && CXC_lineas === null && CXC_cargado) {
@@ -1204,6 +1243,7 @@ function CXC_filtrarTabla(q) {
 ════════════════════════════════════════════════════ */
 function CXC_toggleSeleccion(key, sel) {
     sel ? CXC_seleccionados.add(key) : CXC_seleccionados.delete(key);
+    CXC_actualizarSelClientes();
 }
 
 function CXC_seleccionarTodos(sel) {
@@ -1215,6 +1255,7 @@ function CXC_seleccionarTodos(sel) {
         sel ? CXC_seleccionados.add(key) : CXC_seleccionados.delete(key);
     });
     document.querySelectorAll('.cxc-chk:not([disabled])').forEach(c => c.checked = sel);
+    CXC_actualizarSelClientes();
 }
 
 /* ════════════════════════════════════════════════════

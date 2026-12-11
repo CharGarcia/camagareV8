@@ -6,7 +6,7 @@ ruta_modulo: modulos/cuentas_por_pagar
 tipo: modulo
 visibilidad: todos
 etiquetas: cuentas por pagar, seleccionar proveedores, marcar proveedores, varios proveedores, grupo de proveedores, grupo de empresas, reporte de varios proveedores, ver solo seleccionados, casilla del proveedor, fila de totales, totales al final, suma de la tabla, total del listado, sumatoria, personalizar, personalizar columnas, ocultar columnas, columnas del pdf, columnas del excel, pdf horizontal, pdf vertical, comprobar con contabilidad, cuadrar con contabilidad, cartera vs contabilidad, no cuadra con contabilidad, cuenta por pagar contable, mayor de proveedores, cxp, deudas, proveedores, saldo pendiente, vencimiento, pagar, obligaciones, fecha de corte, saldo a una fecha, fecha hasta, consolidado, establecimientos, sucursales, matriz, mismo ruc, deudas consolidadas, todas las sucursales, valores de terceros, otros conceptos, valores adicionales, bomberos, tasa de basura, planilla de luz, supera el saldo pendiente, filtrar por proveedor, error de conexion, serie, punto de emision, serie inactiva, registrar pago, cedula y ruc, cliente duplicado, proveedor duplicado, mismo cliente dos veces, mismo proveedor dos veces, identificacion repetida, ruc es la cedula mas 001, unificar fichas, cartera partida en dos, tildes, acentos, eñe, buscar sin tildes, no encuentra al proveedor, no aparece el proveedor, buscar por apellido, buscar por varias palabras, mayor, mayor del proveedor, deuda como mayor, agrupado por proveedor, subtotal por proveedor, total general, seccion por proveedor, no carga al entrar, boton aplicar, aplicar filtros, listado vacio al entrar, detalle por proveedor, columnas del detalle, nc, abonos, retenciones, dias vencidos, ordenar, ordenamiento, orden alfabetico, a-z, z-a, ordenar por proveedor, ordenar por saldo, ordenar por vencimiento, clic en la columna, ordenar la tabla, ordenar el excel, ordenar el pdf, flecha de la columna, saldo junto al nombre, saldo del proveedor, pdf vertical, pdf horizontal, orientacion del pdf, hoja vertical, pdf apaisado, acceso total, permiso de ver todos, registros propios, solo mis compras, no veo las compras de otro, cada usuario ve lo suyo, documentos migrados no aparecen, filtros del pdf, filtros aplicados, quitar filtros del pdf, encabezado del pdf, menu del celular, menu bloqueado, menu no responde, lineas montadas, lineas encimadas, lineas pisadas, texto montado en el pdf, filas cortadas, fila partida entre paginas, paginas en blanco, hojas en blanco en el pdf, pdf descuadrado, encabezado de columnas en cada pagina, nota de debito, notas de debito, nd del proveedor, no cuadra el pdf, total menos pagado no da el saldo, totales repetidos, totales en cada hoja, letra del pdf, pdf se lee chiquito, cuadricula del pdf, columna documento cortada, numero de documento montado, documento se pasa a la otra columna, numero cortado en el pdf, pagar dos veces, doble pago, pago duplicado, importacion no se puede pagar, supera el saldo pendiente, vencimiento segun, plazo del proveedor, plazo del documento, vencer desde la emision, sin credito, antiguedad de cartera, aging, por antiguedad, tramos de dias, 15 30 60 90 dias, vencidos por dias, favoritos, filtro favorito, estrella, datos viejos, limpiar pantalla, pdf lento, pdf de un solo proveedor, sin columna proveedor
-version: 1.39
+version: 1.40
 orden: 50
 estado: activo
 ---
@@ -124,7 +124,7 @@ en el filtro.
    La casilla del título de la tabla, junto a *Fecha*, marca o desmarca todos
    los proveedores de la lista. Si escribiste algo en el buscador de la tabla,
    solo marca los que se ven.
-3. Aparece el botón **Ver solo seleccionados (N)**, al lado de los botones de
+3. Aparece el botón **Ver solo seleccionados (N proveedores)**, al lado de los botones de
    vista. Al presionarlo, esos proveedores pasan al filtro **Proveedor** como
    etiquetas y la deuda se vuelve a consultar solo con ellos.
 4. Presiona **PDF** o **Excel**. El reporte sale solo con esos proveedores y con
@@ -138,6 +138,14 @@ en el filtro.
   dos fichas.
 - Un saldo inicial sin ficha de proveedor vinculada no se puede marcar: el
   sistema avisa que no se puede filtrar.
+
+**Desde el Detallado.** Cada documento tiene una casilla al inicio de la celda
+*Documento*, y arriba, junto a PDF y Excel, una casilla **Todos**. Marca algún
+documento de cada proveedor y presiona **Ver solo seleccionados (N
+proveedores)**. Pasan al filtro los **proveedores** de esos documentos, así que
+el listado muestra **todos** sus documentos, no solo los marcados. La **x**
+quita las marcas. Un saldo inicial sin ficha de proveedor tiene la casilla
+deshabilitada.
 
 ### PDF y Excel de esta vista
 
@@ -543,6 +551,7 @@ reporte, solo documentos de producción. El vencimiento se cuenta según el plaz
 del documento. Ver la guía *App móvil*.
 
 ## Historial de cambios
+- **1.40** (11-12-2026) — **Ver solo seleccionados** también desde la vista **Detallado**: casilla por documento y **Todos**; toma los proveedores de los documentos marcados. Corregido: el botón se veía siempre y no hacía nada sin marcas; ahora aparece solo con algo marcado. El selector de tramos se ve solo en *Por antigüedad*.
 - **1.39** (11-12-2026) — En la vista **Por proveedor**, cada proveedor lleva una **casilla**. Con el botón **Ver solo seleccionados** el listado, el PDF y el Excel salen solo con los proveedores marcados. Ver *Elegir varios proveedores de la lista para un solo reporte*.
 - **1.38** (11-12-2026) — La vista **Detallado** termina con una fila **TOTAL** en pantalla y el **Excel** con una fila **TOTALES** (el PDF ya la tenía). Ver *El PDF y el Excel de la vista Detallado*.
 - **1.37** (10-12-2026) — Si la tabla es más ancha que la pantalla, la **barra para moverse a los lados** queda pegada al borde inferior de la ventana mientras bajas: ya no hay que bajar hasta el final de la lista para encontrarla. Los totales flotantes se apoyan encima de ella. En celular y tablet no aparece (la tabla se desliza con el dedo).

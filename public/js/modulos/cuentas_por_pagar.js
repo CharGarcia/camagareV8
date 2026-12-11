@@ -226,6 +226,7 @@ function CXP_limpiarPantalla() {
     CXP_datos         = [];
     CXP_filtradoLocal = [];
     CXP_proveedoresMarcados.clear();
+    CXP_docsMarcados.clear();
     CXP_actualizarSelProveedores();
     CXP_actualizarStats({});
     const estabWrap = document.getElementById('cxp-stat-estab-wrap');
@@ -345,6 +346,7 @@ function CXP_renderTabla(filas) {
     for (const r of filas) html += CXP_filaHtml(r);
     html += CXP_filaTotalDetalle(filas);
     tbody.innerHTML = html;
+    CXP_actualizarSelProveedores();   // estado del «Todos» de documentos
 }
 
 /* Fila TOTAL al final de la vista Detallado: suma de las columnas de importe visibles,
@@ -461,6 +463,9 @@ function CXP_filaHtml(r) {
         const celdas = {
             documento: `
             <td class="ps-2" title="${cxpEsc(r.numero_documento)}">
+                <input class="form-check-input m-0 me-1 cxp-chk" type="checkbox" value="${cxpEsc(CXP_keyDoc(r))}"
+                       ${(parseInt(r.id_proveedor) || 0) ? (CXP_docsMarcados.has(CXP_keyDoc(r)) ? 'checked' : '') : 'disabled title="Sin ficha de proveedor vinculada: no se puede filtrar"'}
+                       onclick="event.stopPropagation()" onchange="CXP_marcarDoc(this.value, this.checked)">
                 ${estabBadge}<span class="fw-semibold" style="font-size:.79rem;">${cxpEsc(r.numero_documento)}</span>
             </td>`,
             origen: `<td class="text-center" style="white-space:nowrap;">${origenBadge}</td>`,
@@ -538,7 +543,7 @@ function CXP_accionesHtml(r) {
 /* Copia exacta del colgroup/thead de la vista (index.php): anchos y cabeceras ordenables
    (`data-sort` = clave de CXP_ORDEN). Si se cambia allá, cambiar aquí. */
 const CXP_COLS_ESTANDAR = `
-    <col style="width:175px;"><col style="width:120px;"><col><col style="width:110px;">
+    <col style="width:195px;"><col style="width:120px;"><col><col style="width:110px;">
     <col style="width:134px;"><col style="width:98px;"><col style="width:96px;">
     <col style="width:96px;"><col style="width:102px;"><col style="width:128px;"><col style="width:80px;">`;
 const CXP_TH_ESTANDAR = `
@@ -817,13 +822,56 @@ function CXP_marcarTodosProveedores(sel) {
     CXP_actualizarSelProveedores();
 }
 
-/* Botón «Ver solo seleccionados (N)» y casilla de la cabecera (marcada / a medias). */
+/* ── Detallado: casilla por documento (dentro de la celda Documento, que es fija) ──
+   Los proveedores de los documentos marcados son los que pasa «Ver solo seleccionados». */
+let CXP_docsMarcados = new Set(); // "TIPO_FUENTE:id"
+
+function CXP_keyDoc(r) {
+    return `${r.tipo_fuente}:${r.id}`;
+}
+
+function CXP_marcarDoc(key, sel) {
+    sel ? CXP_docsMarcados.add(key) : CXP_docsMarcados.delete(key);
+    CXP_actualizarSelProveedores();
+}
+
+/* «Todos» de la cabecera de la tarjeta: marca los documentos de la lista (respeta el
+   texto del buscador). Los que no tienen ficha de proveedor no se pueden filtrar. */
+function CXP_marcarTodosDocs(sel) {
+    for (const r of CXP_filtradoLocal) {
+        if (!(parseInt(r.id_proveedor) || 0)) continue;
+        sel ? CXP_docsMarcados.add(CXP_keyDoc(r)) : CXP_docsMarcados.delete(CXP_keyDoc(r));
+    }
+    document.querySelectorAll('#cxp-tbody .cxp-chk:not([disabled])').forEach(c => c.checked = sel);
+    CXP_actualizarSelProveedores();
+}
+
+/* Proveedores elegidos según la vista: en "Por proveedor", los marcados con su casilla;
+   en "Detallado", los proveedores de los documentos marcados. Clave = grupo del tercero. */
+function CXP_proveedoresElegidos() {
+    if (CXP_vista === 'agrupado') return CXP_proveedoresMarcados;
+    const elegidos = new Map();
+    if (CXP_vista !== 'detalle' || !CXP_docsMarcados.size) return elegidos;
+    for (const r of CXP_datos) {
+        if (!CXP_docsMarcados.has(CXP_keyDoc(r))) continue;
+        const id = parseInt(r.id_proveedor) || 0;
+        if (!id) continue;
+        const k = IdentificacionTercero.claveGrupo(r.proveedor_ruc, r.proveedor_nombre || 'Sin proveedor');
+        let p = elegidos.get(k);
+        if (!p) { p = { ids: [], nombre: r.proveedor_nombre || '' }; elegidos.set(k, p); }
+        if (!p.ids.includes(id)) p.ids.push(id);
+    }
+    return elegidos;
+}
+
+/* Botón «Ver solo seleccionados (N proveedores)» y casillas «todos» de cada vista. */
 function CXP_actualizarSelProveedores() {
-    const n    = CXP_proveedoresMarcados.size;
+    const n    = CXP_proveedoresElegidos().size;
     const wrap = document.getElementById('cxp-sel-proveedores-wrap');
-    if (wrap) wrap.hidden = !(CXP_vista === 'agrupado' && n > 0);
+    // style.display y no el atributo hidden: una clase d-inline-flex (!important) le ganaría.
+    if (wrap) wrap.style.display = n > 0 ? 'inline-flex' : 'none';
     const lbl = document.getElementById('cxp-sel-proveedores-n');
-    if (lbl) lbl.textContent = n;
+    if (lbl) lbl.textContent = `${n} proveedor${n !== 1 ? 'es' : ''}`;
     const all = document.getElementById('cxp-chk-proveedores-all');
     if (all) {
         const claves   = [...CXP_gruposProveedor.keys()];
@@ -831,20 +879,42 @@ function CXP_actualizarSelProveedores() {
         all.checked       = claves.length > 0 && marcados === claves.length;
         all.indeterminate = marcados > 0 && marcados < claves.length;
     }
+    const allDocs = document.getElementById('cxp-chk-all');
+    if (allDocs) {
+        const marcables = CXP_filtradoLocal.filter(r => parseInt(r.id_proveedor) || 0);
+        const marcados  = marcables.filter(r => CXP_docsMarcados.has(CXP_keyDoc(r))).length;
+        allDocs.checked       = marcables.length > 0 && marcados === marcables.length;
+        allDocs.indeterminate = marcados > 0 && marcados < marcables.length;
+    }
+}
+
+/* La x junto al botón: quita todas las marcas (proveedores y documentos). */
+function CXP_quitarMarcas() {
+    CXP_proveedoresMarcados.clear();
+    CXP_docsMarcados.clear();
+    document.querySelectorAll('#cxp-tbody .cxp-chk, #cxp-tbody .cxp-chk-proveedor').forEach(c => c.checked = false);
+    CXP_actualizarSelProveedores();
 }
 
 function CXP_verSoloSeleccionados() {
-    if (!CXP_proveedoresMarcados.size) return;
+    const fuente = CXP_proveedoresElegidos();
+    if (!fuente.size) {
+        CXP_toast(CXP_vista === 'agrupado'
+            ? 'Marque primero la casilla de los proveedores.'
+            : 'Marque primero la casilla de los documentos de los proveedores que quiere ver.', 'info');
+        return;
+    }
     const elegidos = {};
-    for (const p of CXP_proveedoresMarcados.values()) {
+    for (const p of fuente.values()) {
         for (const id of p.ids) elegidos[id] = p.nombre;
     }
-    const n = CXP_proveedoresMarcados.size;
-    // Reemplaza el filtro Proveedor: los marcados salen del listado actual, que ya
+    const n = fuente.size;
+    // Reemplaza el filtro Proveedor: los elegidos salen del listado actual, que ya
     // respetaba los proveedores que estuvieran elegidos.
     CXP_proveedoresSeleccionados = elegidos;
     CXP_renderChipsProveedores();
     CXP_proveedoresMarcados.clear();
+    CXP_docsMarcados.clear();
     CXP_toast(`Listado acotado a ${n} proveedor${n !== 1 ? 'es' : ''}. El PDF y el Excel salen con ellos.`, 'success');
     CXP_cargar();
 }
@@ -869,8 +939,11 @@ function CXP_setVista(modo) {
         b.classList.toggle('btn-outline-primary', m !== CXP_vista);
     }
     const selTramos = document.getElementById('cxp-tramos-wrap');
-    if (selTramos) selTramos.hidden = (CXP_vista !== 'antiguedad');
-    CXP_actualizarSelProveedores();   // el botón de proveedores marcados es solo de "Por proveedor"
+    // style.display y no el atributo hidden: una clase d-inline-flex (!important) le ganaría.
+    if (selTramos) selTramos.style.display = (CXP_vista === 'antiguedad') ? 'inline-flex' : 'none';
+    const chkAllWrap = document.getElementById('cxp-chk-all-wrap');
+    if (chkAllWrap) chkAllWrap.style.display = (CXP_vista === 'detalle') ? '' : 'none';
+    CXP_actualizarSelProveedores();   // la selección depende de la vista (proveedores o documentos)
     CXP_renderTabla(CXP_filtradoLocal);
 }
 

@@ -212,6 +212,11 @@
 
                 <!-- Izquierda: exportación -->
                 <div class="d-flex align-items-center gap-2">
+                    <!-- Detallado: marca todos los documentos; sus proveedores pasan con «Ver solo seleccionados». -->
+                    <div class="form-check mb-0 me-1" id="cxp-chk-all-wrap">
+                        <input class="form-check-input" type="checkbox" id="cxp-chk-all" onchange="CXP_marcarTodosDocs(this.checked)">
+                        <label class="form-check-label small text-muted" for="cxp-chk-all">Todos</label>
+                    </div>
                     <div class="btn-group btn-group-sm">
                         <button type="button" class="btn btn-outline-danger" onclick="CXP_exportarPDF()" title="Exportar PDF">
                             <i class="bi bi-file-earmark-pdf"></i> PDF
@@ -238,7 +243,7 @@
                         </button>
                     </div>
                     <!-- Columnas de la vista Por antigüedad (días vencidos); solo visible en esa vista -->
-                    <span id="cxp-tramos-wrap" class="d-inline-flex align-items-center" hidden>
+                    <span id="cxp-tramos-wrap" class="align-items-center" style="display:none;">
                     <select id="cxp-tramos" class="form-select form-select-sm shadow-none border ms-1" style="width:170px;"
                             title="Columnas de días vencidos" onchange="CXP_renderTabla(CXP_filtradoLocal)">
                         <option value="30,60,90" selected>30 · 60 · 90 días</option>
@@ -249,15 +254,15 @@
                     </select>
                     <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'cxp-tramos', 'tramos') ?>
                     </span>
-                    <!-- Vista Por proveedor: proveedores marcados con su casilla → se pasan al filtro
+                    <!-- Proveedores marcados (Por proveedor) o de los documentos marcados (Detallado) → se pasan al filtro
                          Proveedor y se vuelve a consultar, así el PDF y el Excel salen solo con ellos.
                          Solo visible con al menos uno marcado (CXP_actualizarSelProveedores). -->
-                    <span id="cxp-sel-proveedores-wrap" class="d-inline-flex align-items-center gap-1 ms-1" hidden>
+                    <span id="cxp-sel-proveedores-wrap" class="align-items-center gap-1 ms-1" style="display:none;">
                         <button type="button" class="btn btn-sm btn-primary" onclick="CXP_verSoloSeleccionados()"
-                                title="Deja en el filtro Proveedor solo los proveedores marcados y vuelve a consultar: el PDF y el Excel salen con ellos">
+                                title="Deja en el filtro Proveedor solo los proveedores marcados (o los de los documentos marcados) y vuelve a consultar: el PDF y el Excel salen con ellos">
                             <i class="bi bi-funnel"></i> Ver solo seleccionados (<span id="cxp-sel-proveedores-n">0</span>)
                         </button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="CXP_marcarTodosProveedores(false)" title="Quitar las marcas">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="CXP_quitarMarcas()" title="Quitar las marcas">
                             <i class="bi bi-x-lg"></i>
                         </button>
                     </span>
@@ -274,12 +279,12 @@
         <div class="card-body p-0">
             <div class="cxp-scroll w-100">
                 <table class="table table-hover table-sm mb-0 align-middle" id="tabla-cxp"
-                       style="table-layout:fixed; min-width:1055px;">
+                       style="table-layout:fixed; min-width:1075px;">
                     <!-- Columnas de la vista Detallado. La vista "Por proveedor" reemplaza
                          colgroup y thead desde el JS (CXP_renderCabecera), porque dentro de
                          cada proveedor el detalle que se necesita es otro. -->
                     <colgroup id="cxp-colgroup">
-                        <col style="width:175px;"><!-- Documento (badge+nro) -->
+                        <col style="width:195px;"><!-- Documento (casilla+badge+nro) -->
                         <col style="width:120px;"><!-- Origen -->
                         <col>                    <!-- Proveedor (flex) -->
                         <col style="width:110px;"><!-- F.Emisión -->

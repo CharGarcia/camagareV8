@@ -269,7 +269,7 @@
                         </button>
                     </div>
                     <!-- Columnas de la vista Por antigüedad (días vencidos); solo visible en esa vista -->
-                    <span id="cxc-tramos-wrap" class="d-inline-flex align-items-center" hidden>
+                    <span id="cxc-tramos-wrap" class="align-items-center" style="display:none;">
                     <select id="cxc-tramos" class="form-select form-select-sm shadow-none border ms-1" style="width:170px;"
                             title="Columnas de días vencidos" onchange="CXC_renderTabla(CXC_filtradoLocal)">
                         <option value="30,60,90" selected>30 · 60 · 90 días</option>
@@ -280,15 +280,15 @@
                     </select>
                     <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'cxc-tramos', 'tramos') ?>
                     </span>
-                    <!-- Vista Por cliente: clientes marcados con su casilla → se pasan al filtro Cliente
+                    <!-- Clientes marcados (Por cliente) o de los documentos marcados (Detallado / Por producto) → se pasan al filtro Cliente
                          y se vuelve a consultar, así el PDF y el Excel salen solo con ellos.
                          Solo visible con al menos un cliente marcado (CXC_actualizarSelClientes). -->
-                    <span id="cxc-sel-clientes-wrap" class="d-inline-flex align-items-center gap-1 ms-1" hidden>
+                    <span id="cxc-sel-clientes-wrap" class="align-items-center gap-1 ms-1" style="display:none;">
                         <button type="button" class="btn btn-sm btn-success" onclick="CXC_verSoloSeleccionados()"
-                                title="Deja en el filtro Cliente solo los clientes marcados y vuelve a consultar: el PDF y el Excel salen con ellos">
+                                title="Deja en el filtro Cliente solo los clientes marcados (o los de los documentos marcados) y vuelve a consultar: el PDF y el Excel salen con ellos">
                             <i class="bi bi-funnel"></i> Ver solo seleccionados (<span id="cxc-sel-clientes-n">0</span>)
                         </button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="CXC_marcarTodosClientes(false)" title="Quitar las marcas">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="CXC_quitarMarcas()" title="Quitar las marcas">
                             <i class="bi bi-x-lg"></i>
                         </button>
                     </span>

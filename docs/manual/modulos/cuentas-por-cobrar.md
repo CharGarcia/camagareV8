@@ -6,7 +6,7 @@ ruta_modulo: modulos/cuentas_por_cobrar
 tipo: modulo
 visibilidad: todos
 etiquetas: cuentas por cobrar, seleccionar clientes, marcar clientes, varios clientes, grupo de clientes, grupo de empresas, reporte de varios clientes, ver solo seleccionados, casilla del cliente, saldo a favor, saldo a favor del cliente, cobrado de mas, pago en exceso, saldo negativo, pago supera la deuda, personalizar, personalizar columnas, ocultar columnas, columnas del pdf, columnas del excel, pdf horizontal, pdf vertical, comprobar con contabilidad, cuadrar con contabilidad, cartera vs contabilidad, no cuadra con contabilidad, cuenta por cobrar contable, mayor de cuentas por cobrar, borrador, factura en borrador, sin autorizar, facturas migradas, no coincide con ingresos, distinto a ingresos, cxc, cartera, deudas de clientes, saldo pendiente, vencido, morosidad, cobrar, recibos de venta, tipo de documento, envio masivo, estado de cuenta, recordatorio de pago, fecha de corte, saldo a una fecha, fecha hasta, vendedor, cartera por vendedor, filtrar por vendedor, producto, cartera por producto, filtrar por producto, que deben por un producto, consolidado, establecimientos, sucursales, matriz, mismo ruc, cartera consolidada, todas las sucursales, serie, punto de emision, serie inactiva, registrar cobro, cedula y ruc, cliente duplicado, proveedor duplicado, mismo cliente dos veces, mismo proveedor dos veces, identificacion repetida, ruc es la cedula mas 001, unificar fichas, cartera partida en dos, tildes, acentos, eñe, buscar sin tildes, no encuentra al cliente, no aparece el cliente, buscar por apellido, buscar por varias palabras, mayor, mayor del cliente, cartera como mayor, agrupado por cliente, subtotal por cliente, total general, seccion por cliente, fila de totales, totales al final, suma de la tabla, total del listado, sumatoria, no carga al entrar, boton aplicar, aplicar filtros, listado vacio al entrar, detalle por cliente, columnas del detalle, nc, abonos, retenciones, dias vencidos, dias transcurridos, antiguedad del documento, columna dias, dias desde la emision, cuadricula del pdf, lineas de la tabla del pdf, ruc delante del nombre, asesor, vendedor del documento, fecha un dia antes, ordenar, ordenamiento, orden alfabetico, a-z, z-a, ordenar por cliente, ordenar por saldo, ordenar por vencimiento, clic en la columna, ordenar la tabla, ordenar el excel, ordenar el pdf, flecha de la columna, saldo junto al nombre, saldo del cliente, pdf vertical, pdf horizontal, orientacion del pdf, hoja vertical, pdf apaisado, acceso total, permiso de ver todos, registros propios, solo mis facturas, no veo las facturas de otro, cada usuario ve lo suyo, documentos migrados no aparecen, cartera del vendedor, mis clientes, clientes asignados, vendedor vinculado, usuario del sistema, el vendedor no ve nada, asesor solo ve sus clientes, logo, logo en el pdf, logo de la empresa, encabezado del pdf, filtros del pdf, filtros aplicados, resumen de filtros, filtros en el pdf, mostrar filtros del pdf, columna asesor, columna vendedor, ocultar columna asesor, quitar columna vendedor, se repite el asesor, nivel de usuario, administrador ve todo, el vendedor ve la cartera de todos, pdf de la factura, descargar pdf, descargar factura, imprimir factura, ride, pdf del recibo, acciones de la fila, botones de la fila, detalle del documento, panel de detalle, ver detalle, error http, http 403, no carga el detalle, no aparece el boton de cobro, no aparece el historial, no aparece whatsapp, whatsapp no configurado, permiso de ingresos, reporte de cartera, celular, movil, telefono, botones pequeños, menu del celular, menu bloqueado, menu no responde, lineas montadas, lineas encimadas, lineas pisadas, texto montado en el pdf, filas cortadas, fila partida entre paginas, paginas en blanco, hojas en blanco en el pdf, pdf descuadrado, encabezado de columnas en cada pagina, encabezado por cada cliente, encabezado por cliente, no se ve a que columna corresponde, rotulo de columnas, estado de cuenta por whatsapp, whatsapp por cliente, resumen vencido, resumen total, deuda total por whatsapp, cuantas facturas debe, cobranza por whatsapp, correo por cliente, estado de cuenta por correo, enviar correo al cliente, numero de documento montado, documento se pasa a la otra columna, numero cortado en el pdf, cobrar dos veces, doble cobro, cobro duplicado, supera el saldo pendiente, vendedores que puede ver, solo algunos vendedores, ocultar vendedores, coordinador de zona, cartera de ciertos vendedores, detalle de lo que se cobra, concepto del cobro, por concepto de, que servicio se cobra, mensaje generico de whatsapp, whatsapp sin detalle, descripcion del servicio en whatsapp, conceptos repetidos, plantilla de cobro, factura_por_cobrar, cuenta_por_cobrar, estado_cuenta_cliente, saldo total del cliente por whatsapp, vencimiento segun, plazo del cliente, dias de credito del cliente, dias de credito del documento, vencer desde la emision, sin credito, antiguedad de cartera, aging, por antiguedad, tramos de dias, 15 30 60 90 dias, vencidos por dias, cartera por edades, columnas de vencimiento, pdf de un solo cliente, sin columna cliente, ocultar columna cliente, se repite el nombre del cliente, datos viejos, se quedan los datos anteriores, limpiar pantalla, cifras no coinciden con el filtro, favoritos, filtro favorito, estrella, valor por defecto del filtro, recordar filtros, filtros guardados
-version: 2.51
+version: 2.52
 orden: 40
 estado: activo
 ---
@@ -410,7 +410,7 @@ grupo que se cobran a una sola persona, sin buscarlas una por una en el filtro.
 2. Marca la **casilla** que está junto al nombre de cada cliente que quieras.
    La casilla del título de la tabla marca o desmarca todos los clientes de la
    lista. Si escribiste algo en *Filtrar tabla…*, solo marca los que se ven.
-3. Aparece el botón **Ver solo seleccionados (N)**, al lado de los botones de
+3. Aparece el botón **Ver solo seleccionados (N clientes)**, al lado de los botones de
    vista. Al presionarlo, esos clientes pasan al filtro **Cliente** como
    etiquetas y la cartera se vuelve a consultar solo con ellos.
 4. Presiona **PDF** o **Excel**. El reporte sale solo con esos clientes y con el
@@ -424,6 +424,15 @@ grupo que se cobran a una sola persona, sin buscarlas una por una en el filtro.
   aparece en una sola línea y al elegirlo entran sus dos fichas.
 - Un saldo inicial sin ficha de cliente vinculada no se puede marcar: el
   sistema avisa que no se puede filtrar.
+
+**Desde el Detallado (o Por producto).** También se puede elegir sin cambiar de
+vista: marca la casilla de **algún documento** de cada cliente (o **Todos**) y
+presiona **Ver solo seleccionados (N clientes)**. Pasan al filtro los
+**clientes** de esos documentos, así que el listado muestra **todos** sus
+documentos pendientes, no solo los marcados. Son las mismas casillas del envío
+masivo por correo; la **x** las desmarca. Los saldos iniciales y los documentos
+de otro establecimiento no tienen casilla en esta vista: elige a esos clientes
+desde *Por cliente*.
 
 ### Estado de cuenta del cliente por WhatsApp
 
@@ -1019,6 +1028,7 @@ reporte, solo documentos de producción. El vencimiento se cuenta según el plaz
 del documento. Ver la guía *App móvil*.
 
 ## Historial de cambios
+- **2.52** (11-12-2026) — **Ver solo seleccionados** también desde la vista **Detallado** (y *Por producto*): toma los clientes de los documentos marcados. Corregido: el botón se veía siempre y no hacía nada sin marcas; ahora aparece solo con algo marcado. El selector de tramos se ve solo en *Por antigüedad*.
 - **2.51** (11-12-2026) — En la vista **Por cliente**, cada cliente lleva una **casilla**. Con el botón **Ver solo seleccionados** el listado, el PDF y el Excel salen solo con los clientes marcados. Ver *Elegir varios clientes de la lista para un solo reporte*.
 - **2.50** (11-12-2026) — El **Excel** de las vistas Detallado y Por producto termina con una fila **TOTALES**. Corregido: en el PDF *Por producto*, la fila TOTALES sumaba varias veces el Cobrado y el Saldo de un documento con varios productos; ahora cada documento cuenta una sola vez, igual que en pantalla.
 - **2.49** (11-12-2026) — Las vistas **Detallado** y **Por producto** terminan con una fila **TOTAL** (antes solo la tenían *Por cliente* y *Por antigüedad*). Ver *Fila de totales al final de la tabla*.

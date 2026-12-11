@@ -438,7 +438,7 @@ final class ColumnasReporte
                     'orden'        => ['pantalla' => ['documento'], 'pdf' => ['documento']],
                     'columnas'     => [
                         'origen'            => ['titulo' => 'Origen', 'nombre' => 'Origen / Tipo', 'excel' => 'Tipo', 'alinear' => 'centro', 'ancho' => 9, 'px' => 120, 'sort' => 'tipo_fuente', 'tip' => 'Ordenar por origen', 'pdf' => false],
-                        'documento'         => ['titulo' => 'Documento', 'ancho' => 17, 'px' => 175, 'sort' => 'numero_documento', 'tip' => 'Ordenar por documento', 'fija' => true],
+                        'documento'         => ['titulo' => 'Documento', 'ancho' => 17, 'px' => 195, 'sort' => 'numero_documento', 'tip' => 'Ordenar por documento', 'fija' => true],
                         'proveedor'         => ['titulo' => 'Proveedor', 'ancho' => 25, 'sort' => 'proveedor_nombre', 'tip' => 'Ordenar por proveedor'],
                         'ruc'               => ['titulo' => 'RUC', 'ancho' => 11, 'px' => 115, 'pantalla' => false, 'pdf' => false],
                         'fecha_emision'     => ['titulo' => 'F.Emisión', 'corto' => 'F. Emisión', 'alinear' => 'centro', 'ancho' => 12, 'px' => 110, 'sort' => 'fecha_emision', 'tip' => 'Ordenar por fecha de emisión'],
