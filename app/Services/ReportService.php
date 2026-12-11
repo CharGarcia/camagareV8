@@ -37,6 +37,50 @@ class ReportService
     }
 
     /**
+     * Igual que exportToExcel(), con una fila de totales al final ($filaTotal, mismo número
+     * de columnas que $headers; null = sin fila). Va en negrita, con fondo gris y borde
+     * superior, y toma el mismo formato numérico que las filas de datos.
+     * La etiqueta se pone con etiquetaTotal(). Ref.: Cuentas por Cobrar / por Pagar.
+     */
+    public function exportToExcelConTotal(string $filename, array $headers, array $data, ?array $filaTotal, string $sheetTitle = 'Reporte', ?string $mainTitle = null, array $infoLineas = [], array $formatosColumnas = []): void
+    {
+        try {
+            if ($filaTotal !== null) {
+                $data[] = $filaTotal;
+            }
+            $spreadsheet = $this->construirSpreadsheet($headers, $data, $sheetTitle, $mainTitle, $infoLineas, $formatosColumnas);
+            if ($filaTotal !== null) {
+                $sheet  = $spreadsheet->getActiveSheet();
+                $fila   = $sheet->getHighestRow();
+                $ultima = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(count($headers));
+                $sheet->getStyle("A{$fila}:{$ultima}{$fila}")->applyFromArray([
+                    'font'      => ['bold' => true],
+                    'fill'      => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E9ECEF']],
+                    'borders'   => ['top' => ['borderStyle' => Border::BORDER_MEDIUM]],
+                    'alignment' => ['horizontal' => Alignment::HORIZONTAL_RIGHT],
+                ]);
+            }
+            $this->descargarSpreadsheet($spreadsheet, $filename);
+        } catch (\Throwable $e) {
+            throw new \Exception("Error al generar el reporte Excel: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Pone $etiqueta en la celda vacía justo antes de la primera columna de importe
+     * ($formatosColumnas: índices 1-based de las columnas numéricas, como en exportToExcel).
+     * Si la primera columna ya es un importe, no hay dónde ponerla y se omite.
+     */
+    public static function etiquetaTotal(array &$filaTotal, array $formatosColumnas, string $etiqueta): void
+    {
+        $primera = $formatosColumnas ? min(array_keys($formatosColumnas)) : count($filaTotal) + 1;
+        $idx     = $primera - 2;
+        if ($idx >= 0 && ($filaTotal[$idx] ?? '') === '') {
+            $filaTotal[$idx] = $etiqueta;
+        }
+    }
+
+    /**
      * Igual que exportToExcel(), pero guarda el archivo en disco en vez de
      * descargarlo (para adjuntarlo a un correo, por ejemplo).
      */

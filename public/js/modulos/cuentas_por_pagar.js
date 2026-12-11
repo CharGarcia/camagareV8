@@ -341,7 +341,50 @@ function CXP_renderTabla(filas) {
     label.textContent = filas.length + ' registros';
     let html = '';
     for (const r of filas) html += CXP_filaHtml(r);
+    html += CXP_filaTotalDetalle(filas);
     tbody.innerHTML = html;
+}
+
+/* Fila TOTAL al final de la vista Detallado: suma de las columnas de importe visibles,
+   con los mismos valores que el PDF y el Excel (ver valoresDetalle() del controlador: la
+   ND del proveedor resta en NC/Ret. y en Pag./Ret/NC). La etiqueta ocupa las celdas
+   anteriores a la primera columna de importe. Clase cxp-mayor-total: CMG_cabeceraFija la
+   deja pegada al pie de la ventana, como en las otras vistas. */
+function CXP_filaTotalDetalle(filas) {
+    const s = { total: 0, abonos: 0, nc: 0, nd: 0, retenciones: 0, nc_ret: 0, descontado: 0, saldo: 0 };
+    for (const r of filas) {
+        const abonos = parseFloat(r.total_pagado)   || 0;
+        const nc     = parseFloat(r.total_nc)       || 0;
+        const nd     = parseFloat(r.total_nd)       || 0;
+        const ret    = parseFloat(r.total_retenido) || 0;
+        s.total       += parseFloat(r.total) || 0;
+        s.abonos      += abonos;
+        s.nc          += nc;
+        s.nd          += nd;
+        s.retenciones += ret;
+        s.nc_ret      += nc + ret - nd;
+        s.descontado  += abonos + nc + ret - nd;
+        s.saldo       += parseFloat(r.saldo) || 0;
+    }
+    const cols = CXP_colsDetalle();
+    const n = filas.length;
+    let primera = cols.findIndex(c => c.clave in s);
+    if (primera < 0) primera = cols.length;   // sin columnas de importe: solo la etiqueta
+
+    const celda = clave => {
+        const v = s[clave];
+        if (clave === 'saldo') return `<td class="text-end pe-2" style="font-size:.85rem;white-space:nowrap;color:${v > 0.001 ? '#dc3545' : '#198754'};">$${CXP_fmt(v)}</td>`;
+        const verde = (clave === 'abonos' || clave === 'descontado') ? ' text-success' : '';
+        return `<td class="text-end${verde}" style="font-size:.82rem;white-space:nowrap;">$${CXP_fmt(v)}</td>`;
+    };
+
+    let html = primera > 0
+        ? `<td colspan="${primera}" class="text-end" style="font-size:.8rem;white-space:nowrap;">TOTAL (${n} documento${n !== 1 ? 's' : ''})</td>`
+        : '';
+    for (let i = primera; i < cols.length; i++) {
+        html += (cols[i].clave in s) ? celda(cols[i].clave) : '<td></td>';
+    }
+    return `<tr class="cxp-mayor-total" data-anulado="0">${html}<td></td></tr>`;
 }
 
 /* Construye una fila <tr> de la vista detallada: una celda por cada columna visible

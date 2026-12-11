@@ -253,6 +253,32 @@ class CuentasPorCobrarController extends BaseModuloController
     }
 
     /**
+     * Totales de la vista "Por producto". Cantidad y Valor se suman entre productos; Total,
+     * Cobrado y Saldo se toman de los documentos SIN repetir (un documento con varios
+     * productos está en cada grupo y sumar los grupos lo contaría varias veces). Mismo
+     * criterio que la fila TOTAL de la pantalla (CXC_renderAgrupadoProducto).
+     */
+    private function totalesPorProducto(array $grupos): array
+    {
+        $t    = ['cantidad' => 0.0, 'valor' => 0.0, 'total' => 0.0, 'cobrado' => 0.0, 'saldo' => 0.0, 'docs' => 0];
+        $docs = [];
+        foreach ($grupos as $g) {
+            $t['cantidad'] += $g['cantidad'];
+            $t['valor']    += $g['valor'];
+            foreach ($g['docs'] as $k => $d) {
+                $docs[$k] = $d['fila'];
+            }
+        }
+        foreach ($docs as $r) {
+            $t['total']   += (float) $r['total'];
+            $t['cobrado'] += (float) ($r['total_cobrado'] ?? 0) + (float) ($r['total_retenido'] ?? 0) + (float) ($r['total_nc'] ?? 0);
+            $t['saldo']   += (float) $r['saldo'];
+        }
+        $t['docs'] = count($docs);
+        return $t;
+    }
+
+    /**
      * Excel de la vista "Por producto": UNA fila por producto con sus totales (documentos,
      * cantidad, valor del producto, total, cobrado y saldo de los documentos que lo
      * contienen), sin el detalle de documentos ni clientes — igual que un resumen agrupado.
@@ -275,7 +301,17 @@ class CuentasPorCobrarController extends BaseModuloController
                     round($g['total'], 2), round($g['cobrado'], 2), round($g['saldo'], 2),
                 ];
             }
-            (new \App\Services\ReportService())->exportToExcel('cuentas_por_cobrar_producto', $headers, $exportData, 'Cuentas por Cobrar por Producto', $nombreEmpresa, $filtrosTxt, $formatos);
+            $filaTotal = null;
+            if ($grupos) {
+                $t = $this->totalesPorProducto($grupos);
+                $n = count($grupos);
+                $filaTotal = [
+                    '', 'TOTALES (' . $n . ' producto' . ($n !== 1 ? 's' : '') . ')', $t['docs'],
+                    round($t['cantidad'], 2), round($t['valor'], 2),
+                    round($t['total'], 2), round($t['cobrado'], 2), round($t['saldo'], 2),
+                ];
+            }
+            (new \App\Services\ReportService())->exportToExcelConTotal('cuentas_por_cobrar_producto', $headers, $exportData, $filaTotal, 'Cuentas por Cobrar por Producto', $nombreEmpresa, $filtrosTxt, $formatos);
             exit;
         } catch (\Throwable $e) {
             if (!headers_sent()) {
@@ -299,14 +335,9 @@ class CuentasPorCobrarController extends BaseModuloController
             $filtrosTxt    = $this->describirFiltros($idsEmpresa, $filtros);
             $e = static fn ($v): string => htmlspecialchars((string)$v);
 
-            $totalValor = 0.0; $totalSaldo = 0.0; $totalCobrado = 0.0; $totalDocs = 0.0; $totalCant = 0.0;
+            $tot    = $this->totalesPorProducto($grupos);
             $cuerpo = [];
             foreach ($grupos as $g) {
-                $totalValor   += $g['valor'];
-                $totalSaldo   += $g['saldo'];
-                $totalCobrado += $g['cobrado'];
-                $totalDocs    += $g['total'];
-                $totalCant    += $g['cantidad'];
                 // Html2Pdf no parte palabras largas por sí solo ni respeta table-layout:fixed
                 // sin ancho en cada celda: se fija el ancho por <td> (mismas proporciones que
                 // el <thead>) y se insertan cortes en nombres/códigos sin espacios para que la
@@ -360,14 +391,15 @@ class CuentasPorCobrarController extends BaseModuloController
             }
             // Total único al final (un <tfoot> se repetiría en cada hoja con la cifra global).
             $final = "<table class='fila'><tr style='background:#f8f9fa;font-weight:bold;'>
-                        <td class='text-end' style='width:51%;'>TOTALES (" . count($grupos) . " productos):</td>
-                        <td class='text-end' style='width:9%;'>" . number_format($totalCant, 2) . "</td>
-                        <td class='text-end' style='width:10%;'>\$" . number_format($totalValor, 2) . "</td>
-                        <td class='text-end' style='width:10%;'>\$" . number_format($totalDocs, 2) . "</td>
-                        <td class='text-end' style='width:10%;'>\$" . number_format($totalCobrado, 2) . "</td>
-                        <td class='text-end' style='width:10%;'>\$" . number_format($totalSaldo, 2) . "</td>
+                        <td class='text-end' style='width:44%;'>TOTALES (" . count($grupos) . " productos):</td>
+                        <td class='text-center' style='width:7%;'>" . $tot['docs'] . "</td>
+                        <td class='text-end' style='width:9%;'>" . number_format($tot['cantidad'], 2) . "</td>
+                        <td class='text-end' style='width:10%;'>\$" . number_format($tot['valor'], 2) . "</td>
+                        <td class='text-end' style='width:10%;'>\$" . number_format($tot['total'], 2) . "</td>
+                        <td class='text-end' style='width:10%;'>\$" . number_format($tot['cobrado'], 2) . "</td>
+                        <td class='text-end' style='width:10%;'>\$" . number_format($tot['saldo'], 2) . "</td>
                       </tr></table>
-                      <p style='font-size:7pt;color:#555;'>Total Docs., Cobrado y Saldo corresponden a los documentos que contienen cada producto; un documento con varios productos cuenta en cada uno, por lo que estas columnas no se suman entre productos.</p>";
+                      <p style='font-size:7pt;color:#555;'>Total Docs., Cobrado y Saldo de cada producto corresponden a los documentos que lo contienen; un documento con varios productos aparece en cada uno. En la fila TOTALES cada documento se cuenta una sola vez.</p>";
             // Vertical (A4 retrato): es la orientación por defecto de los listados del módulo.
             $html2pdf = new \Spipu\Html2Pdf\Html2Pdf('P', 'A4', 'es');
             \App\Helpers\PdfPorBloques::escribir($html2pdf, $inicio, $thead, $cuerpo, $final);
@@ -2432,8 +2464,30 @@ $plantillasFiltradas = [];
                 $exportData[] = $fila;
             }
 
-            $reportService = new \App\Services\ReportService();
-            $reportService->exportToExcel('cuentas_por_cobrar', $headers, $exportData, 'Cuentas por Cobrar', $nombreEmpresa, $filtrosTxt, $formatos);
+            // Fila TOTALES: suma de las columnas de importe; la etiqueta va en la última
+            // celda de texto antes del primer importe (como en el PDF y la pantalla).
+            $filaTotal = null;
+            if ($exportData) {
+                $totales = [];
+                foreach ($filas as $r) {
+                    $v = $this->valoresDetalle($r);
+                    foreach ($columnas as $clave => $col) {
+                        if ($col['suma'] !== null) {
+                            $totales[$clave] = ($totales[$clave] ?? 0.0) + (float) ($v[$clave] ?? 0);
+                        }
+                    }
+                }
+                if ($totales) {
+                    $filaTotal = $consolidado ? [''] : [];
+                    foreach ($columnas as $clave => $col) {
+                        $filaTotal[] = $col['suma'] !== null ? round($totales[$clave], 2) : '';
+                    }
+                    $n = count($filas);
+                    \App\Services\ReportService::etiquetaTotal($filaTotal, $formatos, 'TOTALES (' . $n . ' documento' . ($n !== 1 ? 's' : '') . ')');
+                }
+            }
+
+            (new \App\Services\ReportService())->exportToExcelConTotal('cuentas_por_cobrar', $headers, $exportData, $filaTotal, 'Cuentas por Cobrar', $nombreEmpresa, $filtrosTxt, $formatos);
             exit;
         } catch (\Throwable $e) {
             if (!headers_sent()) {

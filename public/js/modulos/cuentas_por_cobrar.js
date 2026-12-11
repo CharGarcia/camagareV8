@@ -377,7 +377,41 @@ function CXC_renderTabla(filas) {
     let html = '';
     const cols = CXC_colsDetalle();
     for (const r of filas) html += CXC_filaHtml(r, cols);
+    html += CXC_filaTotalDetalle(filas, cols);
     tbody.innerHTML = html;
+}
+
+/* Fila TOTAL al final de la vista Detallado: suma de las columnas de importe que estén
+   visibles (Total, Abonos, NC, Retenciones, Cobrado, Saldo). La etiqueta ocupa las celdas
+   anteriores a la primera columna de importe. Lleva la clase cxc-mayor-total para que
+   CMG_cabeceraFija la deje pegada al pie de la ventana, como en las otras vistas. */
+function CXC_filaTotalDetalle(filas, cols) {
+    const s = { total: 0, abonos: 0, nc: 0, retenciones: 0, cobrado: 0, saldo: 0 };
+    for (const r of filas) {
+        s.total       += parseFloat(r.total) || 0;
+        s.abonos      += parseFloat(r.total_cobrado) || 0;
+        s.nc          += parseFloat(r.total_nc) || 0;
+        s.retenciones += parseFloat(r.total_retenido) || 0;
+        s.cobrado     += CXC_totalCobrado(r);
+        s.saldo       += parseFloat(r.saldo) || 0;
+    }
+    const n = filas.length;
+    const etiqueta = `TOTAL (${n} documento${n !== 1 ? 's' : ''})`;
+    let primera = cols.findIndex(c => c.clave in s);
+    if (primera < 0) primera = cols.length;   // sin columnas de importe: solo la etiqueta
+
+    const celda = clave => {
+        const v = s[clave];
+        if (clave === 'saldo') return `<td class="text-end pe-3" style="font-size:.85rem;white-space:nowrap;color:${v > 0 ? '#dc3545' : '#198754'};">$${CXC_fmt(v)}</td>`;
+        if (clave === 'cobrado') return `<td class="text-end text-success" style="font-size:.82rem;white-space:nowrap;">$${CXC_fmt(v)}</td>`;
+        return `<td class="text-end" style="font-size:.82rem;white-space:nowrap;">$${CXC_fmt(v)}</td>`;
+    };
+
+    let html = `<td colspan="${primera + 1}" class="text-end" style="font-size:.8rem;white-space:nowrap;">${etiqueta}</td>`;
+    for (let i = primera; i < cols.length; i++) {
+        html += (cols[i].clave in s) ? celda(cols[i].clave) : '<td></td>';
+    }
+    return `<tr class="cxc-mayor-total" data-anulado="0">${html}<td></td></tr>`;
 }
 
 /* Clave única de una fila del listado unificado (los ids pueden repetirse
@@ -1038,6 +1072,28 @@ function CXC_renderAgrupadoProducto(filas) {
             for (const r of g.docs.values()) html += CXC_filaHtml(r);
         }
     }
+    // TOTAL: Valor = suma del valor de los productos; Cobrado y Saldo se toman de los
+    // documentos SIN repetir (un documento con varios productos está en cada grupo, así que
+    // sumar las filas de producto lo contaría varias veces).
+    const docsUnicos = new Map();
+    let tValor = 0;
+    for (const g of grupos) {
+        tValor += g.valor;
+        for (const [k, r] of g.docs) docsUnicos.set(k, r);
+    }
+    let tCobrado = 0, tSaldo = 0;
+    for (const r of docsUnicos.values()) {
+        tCobrado += CXC_totalCobrado(r);
+        tSaldo   += parseFloat(r.saldo) || 0;
+    }
+    html += `
+        <tr class="cxc-mayor-total" data-anulado="0">
+            <td colspan="6" class="text-end" style="font-size:.8rem;">TOTAL (${grupos.length} producto${grupos.length !== 1 ? 's' : ''} · ${docsUnicos.size} doc${docsUnicos.size !== 1 ? 's' : ''})</td>
+            <td class="text-end" style="font-size:.82rem;white-space:nowrap;" title="Suma del valor de los productos">$${CXC_fmt(tValor)}</td>
+            <td class="text-end text-success" style="font-size:.82rem;white-space:nowrap;" title="Cobrado de los documentos, cada uno una sola vez">$${CXC_fmt(tCobrado)}</td>
+            <td class="text-end pe-3" style="font-size:.85rem;white-space:nowrap;color:${tSaldo > 0 ? '#dc3545' : '#198754'};" title="Saldo de los documentos, cada uno una sola vez">$${CXC_fmt(tSaldo)}</td>
+            <td colspan="2"></td>
+        </tr>`;
     if (sinLineas > 0) {
         html += `<tr><td colspan="${CXC_nCols()}" class="text-muted small py-2 text-center">
             ${sinLineas} saldo${sinLineas !== 1 ? 's' : ''} inicial${sinLineas !== 1 ? 'es' : ''} sin líneas de producto no se muestra${sinLineas !== 1 ? 'n' : ''} en esta vista.

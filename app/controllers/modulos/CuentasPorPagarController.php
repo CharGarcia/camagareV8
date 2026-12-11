@@ -598,8 +598,30 @@ class CuentasPorPagarController extends BaseModuloController
                 $exportData[] = $fila;
             }
 
-            $reportService = new \App\Services\ReportService();
-            $reportService->exportToExcel('cuentas_por_pagar', $headers, $exportData, 'Cuentas por Pagar', $nombreEmpresa, $filtrosTxt, $formatos);
+            // Fila TOTALES: suma de las columnas de importe; la etiqueta va en la última
+            // celda de texto antes del primer importe (como en el PDF y la pantalla).
+            $filaTotal = null;
+            if ($exportData) {
+                $totales = [];
+                foreach ($filas as $r) {
+                    $v = $this->valoresDetalle($r);
+                    foreach ($columnas as $clave => $col) {
+                        if ($col['suma'] !== null) {
+                            $totales[$clave] = ($totales[$clave] ?? 0.0) + (float) ($v[$clave] ?? 0);
+                        }
+                    }
+                }
+                if ($totales) {
+                    $filaTotal = $consolidado ? [''] : [];
+                    foreach ($columnas as $clave => $col) {
+                        $filaTotal[] = $col['suma'] !== null ? round($totales[$clave], 2) : '';
+                    }
+                    $n = count($filas);
+                    \App\Services\ReportService::etiquetaTotal($filaTotal, $formatos, 'TOTALES (' . $n . ' documento' . ($n !== 1 ? 's' : '') . ')');
+                }
+            }
+
+            (new \App\Services\ReportService())->exportToExcelConTotal('cuentas_por_pagar', $headers, $exportData, $filaTotal, 'Cuentas por Pagar', $nombreEmpresa, $filtrosTxt, $formatos);
             exit;
         } catch (\Throwable $e) {
             if (!headers_sent()) {
