@@ -102,11 +102,12 @@ document.addEventListener('DOMContentLoaded', () => {
     
 
     if (_esPersonaNatural) {
-        // Ocultar campos no requeridos para Persona Natural
+        // Ocultar campos no requeridos para Persona Natural.
+        // El N° de autorización SÍ se muestra (fila de Deducible / Rubro): sirve
+        // para ver la clave de acceso del SRI de las compras electrónicas.
         const selectors = [
-            '#mcSustento', 
-            '#mcAutorizacion', 
-            '#mcAutorizacionDesde', 
+            '#mcSustento',
+            '#mcAutorizacionDesde',
             '#mcAutorizacionHasta', 
             '#mcFechaCaducidad'
         ];

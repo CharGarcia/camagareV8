@@ -191,6 +191,17 @@
               // ComprasRules::empresaPermiteGastoPersonal() y en compras.js.
               $permiteGastoPersonal = \App\Rules\modulos\ComprasRules::empresaPermiteGastoPersonal($tipoEmp);
               $dNonePN = $esPersonaNatural ? 'd-none' : '';
+              // N° Autorización: las empresas con ATS lo ven en esta fila 2 (obligatorio).
+              // La persona natural no obligada (tipo 1) lo ve en la fila 3, después del
+              // rubro de gasto personal, para consultar la clave de acceso del SRI de las
+              // compras electrónicas; para ella es opcional (si va vacío, compras.js lo
+              // completa al guardar).
+              ob_start(); ?>
+              <div class="<?= $esPersonaNatural ? 'col-12 col-md-4' : 'col-6 col-md-6' ?>">
+                <label class="form-label form-label-sm mb-1 fw-semibold">N° Autorización <?php if (!$esPersonaNatural): ?><span class="text-danger">*</span><?php endif; ?></label>
+                <input type="text" id="mcAutorizacion" class="form-control form-control-sm" maxlength="49" placeholder="Solo números">
+              </div>
+              <?php $htmlAutorizacion = ob_get_clean();
               ?>
               <!-- Sustento Tributario -->
               <div class="col-12 col-md-6 <?= $dNonePN ?>">
@@ -202,11 +213,8 @@
                 </select>
               </div>
 
-              <!-- Autorización -->
-              <div class="col-6 col-md-6 <?= $dNonePN ?>">
-                <label class="form-label form-label-sm mb-1 fw-semibold">N° Autorización <?php if (!$esPersonaNatural): ?><span class="text-danger">*</span><?php endif; ?></label>
-                <input type="text" id="mcAutorizacion" class="form-control form-control-sm" maxlength="49" placeholder="Solo números">
-              </div>
+              <!-- Autorización (empresas con ATS) -->
+              <?php if (!$esPersonaNatural) echo $htmlAutorizacion; ?>
 
               <!-- Autorización Desde -->
               <div class="col-6 col-md-2 <?= $dNonePN ?>">
@@ -228,7 +236,7 @@
 
               <!-- Fila 3 -->
               <!-- Tipo de Registro -->
-              <div class="col-6 col-md-3">
+              <div class="col-6 <?= $esPersonaNatural ? 'col-md-2' : 'col-md-3' ?>">
                 <label class="form-label form-label-sm mb-1 fw-semibold">
                   Tipo Registro <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito('compras', 'mcTipoRegistro', 'tipo_registro') ?>
                 </label>
@@ -263,6 +271,9 @@
                   <?php endforeach; ?>
                 </select>
               </div>
+
+              <!-- Autorización (persona natural no obligada: misma fila, después del rubro) -->
+              <?php if ($esPersonaNatural) echo $htmlAutorizacion; ?>
 
               <!-- Observaciones y Parte relacionada se movieron a pestañas
                    junto a "Crédito" (ver sección inferior de Totales y Pagos). -->
