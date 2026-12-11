@@ -42,6 +42,75 @@
         return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
+    // ── Lista de cuentas flotante ─────────────────────────────────────────────────────────
+    // La tabla del asiento vive en una tarjeta con `overflow:hidden` y un `.table-responsive`
+    // con scroll propio: una lista `position:absolute` dentro de la celda quedaba recortada por
+    // la tarjeta. Por eso hay UNA sola lista para toda la página, colgada del <body> con
+    // `position:fixed` y z-index por encima de los modales (5060), pegada al input que la abrió:
+    // debajo, o encima si abajo no cabe. Si la página cargó js/components/dropdown_flotante.js
+    // (CMG_anclarDropdown) se usa ese, que además resuelve el teclado del celular.
+    let ddCuentas = null;      // la lista
+    let ddDueno = null;        // input que la abrió
+    let ddPropio = false;      // posicionada por este archivo (sin CMG_anclarDropdown)
+    function listaCuentas() {
+        if (!ddCuentas || !document.body.contains(ddCuentas)) {
+            ddCuentas = document.createElement('div');
+            ddCuentas.className = 'list-group shadow rounded-3 d-none';
+            ddCuentas.style.cssText = 'position:fixed;z-index:9999;max-height:250px;overflow-y:auto;background:#fff;';
+            document.body.appendChild(ddCuentas);
+        }
+        return ddCuentas;
+    }
+    function ocultarListaCuentas(input) {
+        if (!ddCuentas || (input && ddDueno !== input)) return;
+        ddCuentas.classList.add('d-none');
+        ddDueno = null;
+    }
+    function posicionarListaCuentas(input) {
+        const dd = ddCuentas;
+        const r = input.getBoundingClientRect();
+        const altoVista = document.documentElement.clientHeight || window.innerHeight;
+        const anchoVista = document.documentElement.clientWidth || window.innerWidth;
+        // Celda angosta: la lista se ensancha para que el nombre de la cuenta se lea entero.
+        const ancho = Math.min(Math.max(r.width, 380), anchoVista - 16);
+        dd.style.width = ancho + 'px';
+        dd.style.left = Math.max(8, Math.min(r.left, anchoVista - ancho - 8)) + 'px';
+        const abajo = altoVista - r.bottom - 8;
+        const arriba = r.top - 8;
+        if (abajo >= 150 || abajo >= arriba) {
+            dd.style.top = (r.bottom + 2) + 'px';
+            dd.style.bottom = 'auto';
+            dd.style.maxHeight = Math.min(250, Math.max(120, abajo)) + 'px';
+        } else {
+            dd.style.top = 'auto';
+            dd.style.bottom = (altoVista - r.top + 2) + 'px';
+            dd.style.maxHeight = Math.min(250, arriba) + 'px';
+        }
+    }
+    function mostrarListaCuentas(input) {
+        const dd = listaCuentas();
+        ddDueno = input;
+        if (typeof window.CMG_anclarDropdown === 'function') {
+            ddPropio = false;
+            window.CMG_anclarDropdown(dd, input, { anchoMinimo: 380, altoMaximo: 250 });
+            return;
+        }
+        ddPropio = true;
+        dd.classList.remove('d-none');
+        posicionarListaCuentas(input);
+    }
+    // Sin CMG_anclarDropdown: al scrollear el modal o la tabla la lista sigue al input, y se
+    // cierra si el input sale de la vista. capture: el scroll de un contenedor no burbujea.
+    window.addEventListener('scroll', () => {
+        if (!ddPropio || !ddDueno || !ddCuentas || ddCuentas.classList.contains('d-none')) return;
+        if (!document.body.contains(ddDueno) || ddDueno.getClientRects().length === 0) { ocultarListaCuentas(); return; }
+        posicionarListaCuentas(ddDueno);
+    }, { passive: true, capture: true });
+    window.addEventListener('resize', () => { if (ddPropio && ddDueno) posicionarListaCuentas(ddDueno); }, { passive: true });
+    // Al cerrar el modal (o cambiar de pestaña) la lista no puede quedar flotando sola.
+    document.addEventListener('hide.bs.modal', () => ocultarListaCuentas());
+    document.addEventListener('hide.bs.tab', () => ocultarListaCuentas());
+
     // Centros de costo y proyectos activos de la empresa: una sola consulta por página, la
     // comparten todas las pestañas de asiento que haya en ella.
     let opcionesDimPromesa = null;
@@ -418,7 +487,6 @@
                         <input type="text" class="form-control border-0 bg-transparent input-cuenta-nombre" ${ro} placeholder="${editable ? 'Escriba código o cuenta contable...' : ''}" value="${nombre ? (codigo ? codigo + ' - ' + nombre : nombre) : ''}" style="padding:0 4px;height:20px;font-size:0.78rem;">
                     </div>
                     <input type="hidden" class="input-id-cuenta-contable" value="${idCuenta}">
-                    <div class="list-group position-absolute w-100 shadow rounded-3 d-none select-cuenta-dropdown" style="z-index:1050;max-height:200px;overflow-y:auto;"></div>
                 </td>
                 <td class="align-middle p-0"><input type="number" step="0.01" class="form-control text-end border-0 bg-transparent fw-medium input-debe text-primary" ${ro} placeholder="0.00" value="${dv.toFixed(2) === '0.00' ? '' : dv.toFixed(2)}" style="padding:0 4px;height:20px;font-size:0.78rem;"></td>
                 <td class="align-middle p-0"><input type="number" step="0.01" class="form-control text-end border-0 bg-transparent fw-medium input-haber text-primary" ${ro} placeholder="0.00" value="${hv.toFixed(2) === '0.00' ? '' : hv.toFixed(2)}" style="padding:0 4px;height:20px;font-size:0.78rem;"></td>
@@ -434,7 +502,7 @@
 
             const inpCuenta = tr.querySelector('.input-cuenta-nombre');
             const hiddenCuenta = tr.querySelector('.input-id-cuenta-contable');
-            const dropdown = tr.querySelector('.select-cuenta-dropdown');
+            // La lista de cuentas es la flotante de la página (listaCuentas()), no un hijo de la celda.
             const inpDebe = tr.querySelector('.input-debe');
             const inpHaber = tr.querySelector('.input-haber');
             const inpRef = tr.querySelector('.input-referencia');
@@ -454,10 +522,13 @@
                 // vivo deje de contar esa línea como cartera hasta que se elija una cuenta real.
                 hiddenCuenta.value = '';
                 recalcular();
-                if (q.length < 2) { dropdown.classList.add('d-none'); return; }
+                if (q.length < 2) { ocultarListaCuentas(inpCuenta); return; }
                 try {
                     const json = await (await fetch(`${cfg.cuentasUrl}?q=${encodeURIComponent(q)}`)).json();
                     const arr = json.data || json.cuentas || [];
+                    // La respuesta llegó tarde y el usuario ya está en otra cuenta: no se pisa su lista.
+                    if (document.activeElement !== inpCuenta) return;
+                    const dropdown = listaCuentas();
                     dropdown.innerHTML = '';
                     if (arr.length) {
                         arr.forEach(c => {
@@ -469,21 +540,21 @@
                                 evt.preventDefault();
                                 hiddenCuenta.value = c.id;
                                 inpCuenta.value = `${c.codigo} - ${c.nombre}`;
-                                dropdown.classList.add('d-none');
+                                ocultarListaCuentas();
                                 manual = true;
                                 recalcular();
                                 precargarDimension(tr, c.id);
                             };
                             dropdown.appendChild(btn);
                         });
-                        dropdown.classList.remove('d-none');
+                        mostrarListaCuentas(inpCuenta);
                     } else {
                         dropdown.innerHTML = '<div class="list-group-item small text-muted text-center py-2">Sin cuentas</div>';
-                        dropdown.classList.remove('d-none');
+                        mostrarListaCuentas(inpCuenta);
                     }
                 } catch (err) { console.error('Autocompletar cuentas:', err); }
             }, 250));
-            inpCuenta.addEventListener('blur', () => setTimeout(() => dropdown.classList.add('d-none'), 200));
+            inpCuenta.addEventListener('blur', () => setTimeout(() => ocultarListaCuentas(inpCuenta), 200));
             inpDebe.addEventListener('input', () => { if (parseFloat(inpDebe.value) > 0) inpHaber.value = ''; manual = true; recalcular(); });
             inpHaber.addEventListener('input', () => { if (parseFloat(inpHaber.value) > 0) inpDebe.value = ''; manual = true; recalcular(); });
             inpRef.addEventListener('input', () => { manual = true; });
