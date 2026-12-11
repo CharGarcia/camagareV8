@@ -249,6 +249,8 @@ function CXC_limpiarPantalla() {
     CXC_filtradoLocal = [];
     CXC_lineas        = null;
     CXC_seleccionados.clear();
+    CXC_clientesMarcados.clear();
+    CXC_actualizarSelClientes();
     CXC_actualizarStats({});
     const estabWrap = document.getElementById('cxc-stat-estab-wrap');
     if (estabWrap) estabWrap.hidden = true;
@@ -605,7 +607,8 @@ function CXC_colsMayor() {
 function CXC_thMayor() {
     return `
     <tr>
-        <th class="text-center p-1"></th>
+        <th class="text-center p-1"><input class="form-check-input m-0" type="checkbox" id="cxc-chk-clientes-all"
+            title="Marcar o desmarcar todos los clientes de la lista" onchange="CXC_marcarTodosClientes(this.checked)"></th>
         <th class="ps-2">Fecha</th>
         <th>N. Documento</th>
         <th class="text-end">Total</th>
@@ -804,6 +807,9 @@ function CXC_renderAgrupado(filas) {
                  para no competir por el ancho de la celda. -->
             <td colspan="2" class="fw-bold" title="${esc(g.nombre)}${g.ruc ? ' · ' + esc(g.ruc) : ''} · Saldo $${CXC_fmt(g.saldo)}" style="font-size:.82rem;overflow:hidden;">
                 <div class="d-flex align-items-center gap-1" style="min-width:0;">
+                    <input class="form-check-input m-0 me-1 cxc-chk-cliente" type="checkbox" style="flex:0 0 auto;"
+                           title="Marcar el cliente para ver solo los seleccionados" ${CXC_clientesMarcados.has(g.key) ? 'checked' : ''}
+                           onclick="event.stopPropagation()" onchange="CXC_marcarCliente(this.closest('tr').dataset.gkey, this.checked)">
                     <span class="text-truncate">${esc(g.nombre)}</span>
                     <span class="badge rounded-pill fw-semibold ${g.saldo > 0.001 ? 'bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25' : 'bg-success bg-opacity-10 text-success border border-success border-opacity-25'}"
                           style="font-size:.7rem;flex:0 0 auto;" title="Saldo pendiente del cliente">$${CXC_fmt(g.saldo)}</span>
@@ -854,6 +860,79 @@ function CXC_renderAgrupado(filas) {
         </tr>`;
 
     tbody.innerHTML = html;
+    CXC_actualizarSelClientes();
+}
+
+/* ════════════════════════════════════════════════════
+   SELECCIÓN DE CLIENTES (vista "Por cliente")
+   Cada cliente lleva una casilla. «Ver solo seleccionados» pasa los marcados al filtro
+   Cliente (las mismas etiquetas que el buscador) y vuelve a consultar: la tabla, el PDF y
+   el Excel salen solo con ellos. Basta un id por cliente: el servidor suma la otra ficha
+   del mismo tercero (cédula ↔ RUC, expandirClientesPorIdentificacion), igual que el grupo
+   de la pantalla (IdentificacionTercero.claveGrupo). Las marcas se borran con cada consulta.
+════════════════════════════════════════════════════ */
+let CXC_clientesMarcados = new Map(); // gkey -> { ids:[id_cliente…], nombre, ruc }
+
+function CXC_marcarCliente(gkey, sel) {
+    const g = CXC_gruposCliente && CXC_gruposCliente.get(gkey);
+    if (sel && g) {
+        const ids = [...new Set(g.items.map(r => parseInt(r.id_cliente) || 0).filter(Boolean))];
+        if (ids.length) CXC_clientesMarcados.set(gkey, { ids, nombre: g.nombre, ruc: g.ruc });
+        else {
+            // Solo saldos iniciales sin ficha de cliente: no hay cómo filtrarlo.
+            CXC_toast(`${g.nombre} no tiene ficha de cliente vinculada: no se puede filtrar.`, 'warning');
+            const chk = document.querySelector(`#cxc-tbody tr[data-gkey="${CSS.escape(gkey)}"] .cxc-chk-cliente`);
+            if (chk) chk.checked = false;
+        }
+    } else {
+        CXC_clientesMarcados.delete(gkey);
+    }
+    CXC_actualizarSelClientes();
+}
+
+/* Marca o desmarca los clientes que están en la lista (respeta el texto del buscador). */
+function CXC_marcarTodosClientes(sel) {
+    if (sel) {
+        for (const k of (CXC_gruposCliente ? CXC_gruposCliente.keys() : [])) CXC_marcarCliente(k, true);
+    } else {
+        CXC_clientesMarcados.clear();
+    }
+    document.querySelectorAll('#cxc-tbody .cxc-chk-cliente').forEach(chk => {
+        chk.checked = CXC_clientesMarcados.has(chk.closest('tr').dataset.gkey);
+    });
+    CXC_actualizarSelClientes();
+}
+
+/* Botón «Ver solo seleccionados (N)» y casilla de la cabecera (marcada / a medias). */
+function CXC_actualizarSelClientes() {
+    const n    = CXC_clientesMarcados.size;
+    const wrap = document.getElementById('cxc-sel-clientes-wrap');
+    if (wrap) wrap.hidden = !(CXC_vista === 'agrupado' && n > 0);
+    const lbl = document.getElementById('cxc-sel-clientes-n');
+    if (lbl) lbl.textContent = n;
+    const all = document.getElementById('cxc-chk-clientes-all');
+    if (all) {
+        const claves  = CXC_gruposCliente ? [...CXC_gruposCliente.keys()] : [];
+        const marcados = claves.filter(k => CXC_clientesMarcados.has(k)).length;
+        all.checked       = claves.length > 0 && marcados === claves.length;
+        all.indeterminate = marcados > 0 && marcados < claves.length;
+    }
+}
+
+function CXC_verSoloSeleccionados() {
+    if (!CXC_clientesMarcados.size) return;
+    const elegidos = [];
+    for (const c of CXC_clientesMarcados.values()) {
+        for (const id of c.ids) elegidos.push({ id, nombre: c.nombre, ruc: c.ruc });
+    }
+    const n = CXC_clientesMarcados.size;
+    // Reemplaza el filtro Cliente: los marcados salen del listado actual, que ya
+    // respetaba los clientes que estuvieran elegidos.
+    CXC_clientesSeleccionados = elegidos;
+    CXC_renderChipsClientes();
+    CXC_clientesMarcados.clear();
+    CXC_toast(`Listado acotado a ${n} cliente${n !== 1 ? 's' : ''}. El PDF y el Excel salen con ellos.`, 'success');
+    CXC_cargar();
 }
 
 /* Despliega/pliega la sección de un cliente (el set guarda las abiertas). */
@@ -885,6 +964,7 @@ function CXC_setVista(modo) {
         b.classList.toggle('btn-success',          m === CXC_vista);
         b.classList.toggle('btn-outline-success',  m !== CXC_vista);
     }
+    CXC_actualizarSelClientes();   // el botón de clientes marcados es solo de "Por cliente"
     // La vista por producto necesita las líneas de cada documento: si aún no se cargaron
     // (la carga normal no las trae), se vuelve a consultar el listado pidiéndolas.
     if (CXC_vista === 'producto' && CXC_lineas === null && CXC_cargado) {

@@ -225,6 +225,8 @@ document.addEventListener('reportePersonalizado', function (e) {
 function CXP_limpiarPantalla() {
     CXP_datos         = [];
     CXP_filtradoLocal = [];
+    CXP_proveedoresMarcados.clear();
+    CXP_actualizarSelProveedores();
     CXP_actualizarStats({});
     const estabWrap = document.getElementById('cxp-stat-estab-wrap');
     if (estabWrap) estabWrap.hidden = true;
@@ -559,7 +561,8 @@ const CXP_COLS_MAYOR = `
     <col style="width:70px;"><col style="width:80px;">`;
 const CXP_TH_MAYOR = `
     <tr>
-        <th class="ps-2">Fecha</th>
+        <th class="ps-2"><input class="form-check-input m-0 me-1" type="checkbox" id="cxp-chk-proveedores-all"
+            title="Marcar o desmarcar todos los proveedores de la lista" onchange="CXP_marcarTodosProveedores(this.checked)">Fecha</th>
         <th>N. Documento</th>
         <th class="text-end">Total</th>
         <th class="text-end" title="Notas de crédito del proveedor">NC</th>
@@ -697,6 +700,7 @@ function CXP_renderAgrupado(filas) {
     const tbody  = document.getElementById('cxp-tbody');
     const label  = document.getElementById('cxp-count-label');
     const grupos = CXP_agruparPorProveedor(filas);
+    CXP_gruposProveedor = new Map(grupos.map(g => [g.key, g]));
 
     label.textContent = `${filas.length} docs · ${grupos.length} proveedor${grupos.length !== 1 ? 'es' : ''}`;
 
@@ -730,6 +734,9 @@ function CXP_renderAgrupado(filas) {
                  de abajo para no competir por el ancho de la celda. -->
             <td colspan="2" class="ps-2 fw-bold" title="${cxpEsc(g.nombre)}${g.ruc ? ' · ' + cxpEsc(g.ruc) : ''} · Saldo $${CXP_fmt(g.saldo > 0 ? g.saldo : 0)}" style="font-size:.82rem;overflow:hidden;">
                 <div class="d-flex align-items-center gap-1" style="min-width:0;">
+                    <input class="form-check-input m-0 cxp-chk-proveedor" type="checkbox" style="flex:0 0 auto;"
+                           title="Marcar el proveedor para ver solo los seleccionados" ${CXP_proveedoresMarcados.has(g.key) ? 'checked' : ''}
+                           onclick="event.stopPropagation()" onchange="CXP_marcarProveedor(this.closest('tr').dataset.gkey, this.checked)">
                     <i class="bi ${chev} text-primary" style="flex:0 0 auto;"></i>
                     <span class="text-truncate">${cxpEsc(g.nombre)}</span>
                     <span class="badge rounded-pill fw-semibold ${g.saldo > 0.001 ? 'bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25' : 'bg-success bg-opacity-10 text-success border border-success border-opacity-25'}"
@@ -765,6 +772,81 @@ function CXP_renderAgrupado(filas) {
         </tr>`;
 
     tbody.innerHTML = html;
+    CXP_actualizarSelProveedores();
+}
+
+/* ════════════════════════════════════════════════════
+   SELECCIÓN DE PROVEEDORES (vista "Por proveedor")
+   Cada proveedor lleva una casilla. «Ver solo seleccionados» pasa los marcados al filtro
+   Proveedor (las mismas etiquetas que el buscador) y vuelve a consultar: la tabla, el PDF
+   y el Excel salen solo con ellos. Basta un id por proveedor: el servidor suma la otra
+   ficha del mismo tercero (cédula ↔ RUC, expandirProveedoresPorIdentificacion), igual que
+   el grupo de la pantalla. Las marcas se borran con cada consulta.
+   Mismo mecanismo que Cuentas por Cobrar (CXC_verSoloSeleccionados).
+════════════════════════════════════════════════════ */
+let CXP_gruposProveedor     = new Map(); // gkey -> grupo pintado en "Por proveedor"
+let CXP_proveedoresMarcados = new Map(); // gkey -> { ids:[id_proveedor…], nombre }
+
+function CXP_marcarProveedor(gkey, sel) {
+    const g = CXP_gruposProveedor.get(gkey);
+    if (sel && g) {
+        const ids = [...new Set(g.items.map(r => parseInt(r.id_proveedor) || 0).filter(Boolean))];
+        if (ids.length) CXP_proveedoresMarcados.set(gkey, { ids, nombre: g.nombre });
+        else {
+            // Solo saldos iniciales sin ficha de proveedor: no hay cómo filtrarlo.
+            CXP_toast(`${g.nombre} no tiene ficha de proveedor vinculada: no se puede filtrar.`, 'warning');
+            const chk = document.querySelector(`#cxp-tbody tr[data-gkey="${CSS.escape(gkey)}"] .cxp-chk-proveedor`);
+            if (chk) chk.checked = false;
+        }
+    } else {
+        CXP_proveedoresMarcados.delete(gkey);
+    }
+    CXP_actualizarSelProveedores();
+}
+
+/* Marca o desmarca los proveedores que están en la lista (respeta el texto del buscador). */
+function CXP_marcarTodosProveedores(sel) {
+    if (sel) {
+        for (const k of CXP_gruposProveedor.keys()) CXP_marcarProveedor(k, true);
+    } else {
+        CXP_proveedoresMarcados.clear();
+    }
+    document.querySelectorAll('#cxp-tbody .cxp-chk-proveedor').forEach(chk => {
+        chk.checked = CXP_proveedoresMarcados.has(chk.closest('tr').dataset.gkey);
+    });
+    CXP_actualizarSelProveedores();
+}
+
+/* Botón «Ver solo seleccionados (N)» y casilla de la cabecera (marcada / a medias). */
+function CXP_actualizarSelProveedores() {
+    const n    = CXP_proveedoresMarcados.size;
+    const wrap = document.getElementById('cxp-sel-proveedores-wrap');
+    if (wrap) wrap.hidden = !(CXP_vista === 'agrupado' && n > 0);
+    const lbl = document.getElementById('cxp-sel-proveedores-n');
+    if (lbl) lbl.textContent = n;
+    const all = document.getElementById('cxp-chk-proveedores-all');
+    if (all) {
+        const claves   = [...CXP_gruposProveedor.keys()];
+        const marcados = claves.filter(k => CXP_proveedoresMarcados.has(k)).length;
+        all.checked       = claves.length > 0 && marcados === claves.length;
+        all.indeterminate = marcados > 0 && marcados < claves.length;
+    }
+}
+
+function CXP_verSoloSeleccionados() {
+    if (!CXP_proveedoresMarcados.size) return;
+    const elegidos = {};
+    for (const p of CXP_proveedoresMarcados.values()) {
+        for (const id of p.ids) elegidos[id] = p.nombre;
+    }
+    const n = CXP_proveedoresMarcados.size;
+    // Reemplaza el filtro Proveedor: los marcados salen del listado actual, que ya
+    // respetaba los proveedores que estuvieran elegidos.
+    CXP_proveedoresSeleccionados = elegidos;
+    CXP_renderChipsProveedores();
+    CXP_proveedoresMarcados.clear();
+    CXP_toast(`Listado acotado a ${n} proveedor${n !== 1 ? 'es' : ''}. El PDF y el Excel salen con ellos.`, 'success');
+    CXP_cargar();
 }
 
 /* Despliega/pliega la sección de un proveedor (el set guarda las abiertas). */
@@ -788,6 +870,7 @@ function CXP_setVista(modo) {
     }
     const selTramos = document.getElementById('cxp-tramos-wrap');
     if (selTramos) selTramos.hidden = (CXP_vista !== 'antiguedad');
+    CXP_actualizarSelProveedores();   // el botón de proveedores marcados es solo de "Por proveedor"
     CXP_renderTabla(CXP_filtradoLocal);
 }
 

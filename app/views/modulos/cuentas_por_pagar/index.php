@@ -249,6 +249,18 @@
                     </select>
                     <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'cxp-tramos', 'tramos') ?>
                     </span>
+                    <!-- Vista Por proveedor: proveedores marcados con su casilla → se pasan al filtro
+                         Proveedor y se vuelve a consultar, así el PDF y el Excel salen solo con ellos.
+                         Solo visible con al menos uno marcado (CXP_actualizarSelProveedores). -->
+                    <span id="cxp-sel-proveedores-wrap" class="d-inline-flex align-items-center gap-1 ms-1" hidden>
+                        <button type="button" class="btn btn-sm btn-primary" onclick="CXP_verSoloSeleccionados()"
+                                title="Deja en el filtro Proveedor solo los proveedores marcados y vuelve a consultar: el PDF y el Excel salen con ellos">
+                            <i class="bi bi-funnel"></i> Ver solo seleccionados (<span id="cxp-sel-proveedores-n">0</span>)
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="CXP_marcarTodosProveedores(false)" title="Quitar las marcas">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </span>
                 </div>
 
                 <!-- Derecha: contador + buscador -->

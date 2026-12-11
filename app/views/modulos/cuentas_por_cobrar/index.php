@@ -280,6 +280,18 @@
                     </select>
                     <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'cxc-tramos', 'tramos') ?>
                     </span>
+                    <!-- Vista Por cliente: clientes marcados con su casilla → se pasan al filtro Cliente
+                         y se vuelve a consultar, así el PDF y el Excel salen solo con ellos.
+                         Solo visible con al menos un cliente marcado (CXC_actualizarSelClientes). -->
+                    <span id="cxc-sel-clientes-wrap" class="d-inline-flex align-items-center gap-1 ms-1" hidden>
+                        <button type="button" class="btn btn-sm btn-success" onclick="CXC_verSoloSeleccionados()"
+                                title="Deja en el filtro Cliente solo los clientes marcados y vuelve a consultar: el PDF y el Excel salen con ellos">
+                            <i class="bi bi-funnel"></i> Ver solo seleccionados (<span id="cxc-sel-clientes-n">0</span>)
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="CXC_marcarTodosClientes(false)" title="Quitar las marcas">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </span>
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <small class="text-muted fw-medium" id="cxc-count-label"></small>
