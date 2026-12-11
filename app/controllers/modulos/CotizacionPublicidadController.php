@@ -38,14 +38,16 @@ class CotizacionPublicidadController extends BaseModuloController
         $prefsVista = \App\Helpers\PreferenciasHelper::getPreferenciasVista($this->getRutaModulo());
         $buscar   = trim($_GET['b'] ?? $_POST['b'] ?? '');
         $page     = max(1, (int) ($_GET['page'] ?? 1));
-        $ordenCol = trim($_GET['sort'] ?? $prefsVista['__ordenCol__'] ?? 'fecha_emision');
-        $ordenDir = strtoupper(trim($_GET['dir'] ?? $prefsVista['__ordenDir__'] ?? 'DESC'));
+        // Orden (una o varias columnas, Shift+clic): `orden=col:DIR,…` o la preferencia guardada.
+        $orden    = \App\Helpers\OrdenListado::leer($prefsVista, 'fecha_emision', 'DESC');
+        $ordenCol = \App\Helpers\OrdenListado::primeraCol($orden, 'fecha_emision');
+        $ordenDir = \App\Helpers\OrdenListado::primeraDir($orden, 'DESC');
         $perPage = $this->porPagina();
 
         $perm = $this->getPermisos();
         $idUsuarioFiltro = empty($perm['todo']) ? (int) $_SESSION['id_usuario'] : null;
 
-        $result     = $this->repository->getListado($idEmpresa, $buscar, $page, $perPage, $ordenCol, $ordenDir, $idUsuarioFiltro);
+        $result     = $this->repository->getListado($idEmpresa, $buscar, $page, $perPage, $ordenCol, $ordenDir, $idUsuarioFiltro, $orden);
         $total      = $result['total'];
         $totalPages = (int) ceil($total / $perPage);
 
@@ -79,6 +81,8 @@ class CotizacionPublicidadController extends BaseModuloController
             'buscar'       => $buscar,
             'ordenCol'     => $ordenCol,
             'ordenDir'     => $ordenDir,
+            'ordenJson'    => \App\Helpers\OrdenListado::aJson($orden),
+            'ordenParam'   => \App\Helpers\OrdenListado::aCadena($orden),
             'vistaConfig'  => $prefsVista,
             'rutaModulo'   => $this->getRutaModulo(),
             'vendedores'   => $vendedores,
@@ -145,14 +149,16 @@ class CotizacionPublicidadController extends BaseModuloController
         $prefsVista = \App\Helpers\PreferenciasHelper::getPreferenciasVista($this->getRutaModulo());
         $buscar     = trim($_GET['b'] ?? $_POST['b'] ?? '');
         $page       = max(1, (int) ($_GET['page'] ?? $_POST['page'] ?? 1));
-        $ordenCol   = trim($_GET['sort'] ?? $_POST['sort'] ?? $prefsVista['__ordenCol__'] ?? 'fecha_emision');
-        $ordenDir   = strtoupper(trim($_GET['dir'] ?? $_POST['dir'] ?? $prefsVista['__ordenDir__'] ?? 'DESC'));
+        // Orden (una o varias columnas, Shift+clic): `orden=col:DIR,…` o la preferencia guardada.
+        $orden    = \App\Helpers\OrdenListado::leer($prefsVista, 'fecha_emision', 'DESC');
+        $ordenCol = \App\Helpers\OrdenListado::primeraCol($orden, 'fecha_emision');
+        $ordenDir = \App\Helpers\OrdenListado::primeraDir($orden, 'DESC');
         $perPage = $this->porPagina();
 
         $perm = $this->getPermisos();
         $idUsuarioFiltro = empty($perm['todo']) ? (int) $_SESSION['id_usuario'] : null;
 
-        $result     = $this->repository->getListado($idEmpresa, $buscar, $page, $perPage, $ordenCol, $ordenDir, $idUsuarioFiltro);
+        $result     = $this->repository->getListado($idEmpresa, $buscar, $page, $perPage, $ordenCol, $ordenDir, $idUsuarioFiltro, $orden);
         $total      = $result['total'];
         $totalPages = (int) ceil($total / $perPage);
         $from       = $total > 0 ? (($page - 1) * $perPage) + 1 : 0;
@@ -177,8 +183,7 @@ class CotizacionPublicidadController extends BaseModuloController
 
         $urlBase = rtrim(BASE_URL, '/') . '/' . $this->getRutaModulo();
         $bEnc    = urlencode($buscar);
-        $sEnc    = urlencode($ordenCol);
-        $dEnc    = urlencode($ordenDir);
+        $oEnc    = urlencode(\App\Helpers\OrdenListado::aCadena($orden));
 
         echo json_encode([
             'ok'         => true,
@@ -186,7 +191,7 @@ class CotizacionPublicidadController extends BaseModuloController
             'pagination' => $paginationHtml,
             'info'       => "$from-$to/$total",
             'total'      => $total,
-            'excel_url'  => "{$urlBase}/exportExcelAjax?b={$bEnc}&sort={$sEnc}&dir={$dEnc}",
+            'excel_url'  => "{$urlBase}/exportExcelAjax?b={$bEnc}&orden={$oEnc}",
         ]);
         exit;
     }
@@ -659,13 +664,16 @@ class CotizacionPublicidadController extends BaseModuloController
         $this->requireLeer();
         $idEmpresa = (int) $_SESSION['id_empresa'];
         $buscar    = trim($_GET['b'] ?? '');
-        $ordenCol  = trim($_GET['sort'] ?? 'fecha_emision');
-        $ordenDir  = strtoupper(trim($_GET['dir'] ?? 'DESC'));
+        // Mismo orden que la pantalla (`orden=` del enlace); si no viene, el guardado del usuario.
+        $prefsVista = \App\Helpers\PreferenciasHelper::getPreferenciasVista($this->getRutaModulo());
+        $orden     = \App\Helpers\OrdenListado::leer($prefsVista, 'fecha_emision', 'DESC');
+        $ordenCol  = \App\Helpers\OrdenListado::primeraCol($orden, 'fecha_emision');
+        $ordenDir  = \App\Helpers\OrdenListado::primeraDir($orden, 'DESC');
 
         $perm = $this->getPermisos();
         $idUsuarioFiltro = empty($perm['todo']) ? (int) $_SESSION['id_usuario'] : null;
 
-        $result = $this->repository->getListado($idEmpresa, $buscar, 1, 100000, $ordenCol, $ordenDir, $idUsuarioFiltro);
+        $result = $this->repository->getListado($idEmpresa, $buscar, 1, 100000, $ordenCol, $ordenDir, $idUsuarioFiltro, $orden);
 
         $headers = ['Número', 'Fecha', 'Cliente', 'RUC/CI', 'Contacto', 'Proyecto', 'Vendedor', 'Presupuesto', 'Comisión %', 'Total', 'Estado', 'Observaciones'];
         $exportData = [];

@@ -155,7 +155,7 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
                 ?>
                 <?= \App\Helpers\PreferenciasHelper::renderDropdownColumnas($columnasTabla, $vistaConfig ?? [], $rutaModulo) ?>
 
-                <a id="btnExportExcel" href="<?= $urlBase ?>/exportExcelAjax?b=<?= urlencode($buscar) ?>&sort=<?= urlencode($ordenCol) ?>&dir=<?= urlencode($ordenDir) ?>"
+                <a id="btnExportExcel" href="<?= $urlBase ?>/exportExcelAjax?b=<?= urlencode($buscar) ?>&orden=<?= urlencode($ordenParam ?? '') ?>"
                     class="btn btn-outline-success" title="Exportar Excel">
                     <i class="bi bi-file-earmark-spreadsheet"></i><span class="d-none d-md-inline"> Excel</span>
                 </a>
@@ -173,7 +173,7 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
 
     <div class="card-body p-0">
         <div class="cotizacion-publicidad-scroll w-100" style="max-height:calc(100dvh - 240px);overflow-y:auto;">
-            <table class="table table-hover table-sm mb-0">
+            <table id="tablaCotizacionesPublicidad" class="table table-hover table-sm mb-0">
                 <thead class="table-light">
                     <tr>
                         <th class="ps-3 sortable-header" role="button" data-sort="numero"          data-col="numero">          Número        <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
@@ -302,6 +302,7 @@ $totalPages = $totalPagesOriginal;
     const inputBusc = document.getElementById('buscarCotizacion');
     window.currentSort = '<?= $ordenCol ?>';
     window.currentDir  = '<?= $ordenDir ?>';
+    window.currentSorts = <?= $ordenJson ?? '[]' ?>;
     window.currentPage = <?= $page ?>;
 
     let timerId;
@@ -311,7 +312,7 @@ $totalPages = $totalPagesOriginal;
 
     window.fetchSearch = async (page = 1) => {
         const b = inputBusc ? inputBusc.value.trim() : '';
-        const uri = `${urlBase}/searchAjax?b=${encodeURIComponent(b)}&page=${page}&sort=${window.currentSort}&dir=${window.currentDir}`;
+        const uri = `${urlBase}/searchAjax?b=${encodeURIComponent(b)}&page=${page}&orden=${encodeURIComponent(window.CMG_ordenParam(window.currentSorts))}`;
         // Mismo indicador que el buscador (FiltrosModal): la tabla se atenúa mientras se
         // busca, también al paginar u ordenar (que llaman a esta función directo).
         const tbody = document.getElementById('tbodyCotizaciones');
@@ -324,27 +325,20 @@ $totalPages = $totalPagesOriginal;
             document.getElementById('paginationContainer').innerHTML    = data.pagination;
             document.getElementById('paginationInfo').textContent       = data.info;
             if (data.excel_url) document.getElementById('btnExportExcel').href = data.excel_url;
-
-            document.querySelectorAll('.sortable-header').forEach(th => {
-                const icon  = th.querySelector('i');
-                const field = th.dataset.sort;
-                icon.className = field === window.currentSort
-                    ? (window.currentDir.toLowerCase() === 'asc' ? 'bi bi-sort-alpha-down text-primary ms-1' : 'bi bi-sort-alpha-up text-primary ms-1')
-                    : 'bi bi-arrow-down-up small text-muted ms-1';
-            });
         } catch (e) { console.error('Error búsqueda cotizaciones:', e); }
         finally { if (tbody) tbody.classList.remove('fm-cargando-target'); }
     };
 
-    document.querySelectorAll('.sortable-header').forEach(h => {
-        h.addEventListener('click', () => {
-            const f = h.dataset.sort;
-            if (window.currentSort === f) window.currentDir = window.currentDir.toLowerCase() === 'asc' ? 'DESC' : 'ASC';
-            else { window.currentSort = f; window.currentDir = 'ASC'; }
-            if (typeof window.guardarOrdenacionVista === 'function') window.guardarOrdenacionVista('<?= $rutaModulo ?>', window.currentSort, window.currentDir);
-            fetchSearch(1);
-        });
-    });
+    // Motor común de orden (favoritos.js): pinta los íconos, guarda la preferencia y, en
+    // modo múltiple (Shift+clic), NO recarga la página — antes guardarOrdenacionVista
+    // recargaba y se perdían los filtros del buscador. Solo dentro de la tabla del listado,
+    // para no enganchar encabezados de los modales incluidos (clientes/productos).
+    window.CMG_initSort('<?= $rutaModulo ?>', (col, dir, sorts) => {
+        window.currentSort  = col;
+        window.currentDir   = dir;
+        window.currentSorts = sorts;
+        fetchSearch(1);
+    }, { sorts: window.currentSorts, multi: true, container: '#tablaCotizacionesPublicidad' });
 
     if (inputBusc) inputBusc.addEventListener('input', debounce(() => fetchSearch(1), 400));
 })();

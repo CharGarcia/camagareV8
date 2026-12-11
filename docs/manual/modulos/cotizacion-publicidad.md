@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/cotizacion-publicidad
 tipo: modulo
 visibilidad: todos
-etiquetas: cotizacion de publicidad, cotizacion publicidad, cotizaciones de publicidad, publicidad, agencia de publicidad, agencia, medios, campana, campana publicitaria, pauta, proyecto, presupuesto, cotizar, cotizacion, proforma de publicidad, oferta, comision de agencia, comision, fee de agencia, ejecutivo, ejecutivo de cuenta, vendedor, ciudades, dias, categorias, categoria de servicio, version, nueva version, versiones, v1, v2, aprobar cotizacion, rechazar cotizacion, anular cotizacion, convertida, costos, costo real, costos por proveedor, factura del proveedor, utilidad, margen, perdida, rentabilidad, resumen, generar factura, facturar cotizacion, factura de venta, enviar por correo, correo, pdf, exportar excel
-version: 1.0
+etiquetas: cotizacion de publicidad, cotizacion publicidad, cotizaciones de publicidad, publicidad, agencia de publicidad, agencia, medios, campana, campana publicitaria, pauta, proyecto, presupuesto, cotizar, cotizacion, proforma de publicidad, oferta, ordenar, ordenamiento, ordenar columnas, comision de agencia, comision, fee de agencia, ejecutivo, ejecutivo de cuenta, vendedor, ciudades, dias, categorias, categoria de servicio, version, nueva version, versiones, v1, v2, aprobar cotizacion, rechazar cotizacion, anular cotizacion, convertida, costos, costo real, costos por proveedor, factura del proveedor, utilidad, margen, perdida, rentabilidad, resumen, generar factura, facturar cotizacion, factura de venta, enviar por correo, correo, pdf, exportar excel
+version: 1.1
 orden: 0
 estado: activo
 ---
@@ -218,6 +218,16 @@ de valores (total, presupuesto, comisión %, subtotal, valor de comisión, IVA),
 cliente, RUC / CI, ejecutivo, contacto, proyecto, observaciones y factura
 generada.
 
+### Ordenar el listado
+
+Haga clic en el título de una columna para ordenar por ella; un segundo clic
+invierte el sentido. Con **Shift + clic** en otra columna se agregan más criterios
+(hasta tres): por ejemplo, Cliente y, dentro de cada cliente, Número. Ordenar no
+borra los filtros aplicados, el orden elegido se recuerda la próxima vez y el
+Excel sale en el mismo orden. La columna **Número** ordena por año, número y
+versión, tal como se muestra (`001-2026 V1`), y **Presupuesto** ordena como valor
+numérico.
+
 La búsqueda libre dentro de las cotizaciones encuentra descripciones,
 categorías, valores, proveedores y facturas de proveedor de la pestaña Costos.
 
@@ -277,3 +287,4 @@ Sin **acceso total**, el usuario solo ve las cotizaciones que él registró.
 ## Historial de cambios
 
 - **1.0** — Versión inicial del manual.
+- **1.1** — Ordenamiento corregido: ya no recarga la página ni borra los filtros, admite varias columnas (Shift + clic), Número ordena por año/número/versión y Presupuesto como número; el Excel sale en el mismo orden.

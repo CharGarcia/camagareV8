@@ -4,11 +4,36 @@ declare(strict_types=1);
 
 namespace App\repositories\modulos;
 
+use App\Helpers\OrdenListado;
 use App\repositories\BaseRepository;
 use PDO;
 
 class CotizacionPublicidadRepository extends BaseRepository
 {
+    /**
+     * presupuesto es VARCHAR (lo llena un input numérico): se convierte a número solo
+     * si lo es, para que filtro y orden comparen como número y no como texto
+     * (como texto, "1500" < "200").
+     */
+    private const PRESUPUESTO_NUM = "(CASE WHEN q.presupuesto ~ '^ *-{0,1}[0-9]+([.][0-9]+){0,1} *$' THEN TRIM(q.presupuesto)::numeric END)";
+
+    /**
+     * Whitelist y mapa del ORDER BY (OrdenListado, CLAUDE.md §9). Clave = data-sort de la vista.
+     * El Número visible es «numero-año Vversión» y el número se reinicia por cliente y año:
+     * ordenar solo por q.numero mezclaba años y versiones; se ordena por la tupla completa.
+     */
+    public const MAPA_ORDEN = [
+        'numero'          => 'ROW(EXTRACT(YEAR FROM q.fecha_emision), q.numero, q.version)',
+        'fecha_emision'   => 'q.fecha_emision',
+        'cliente_nombre'  => 'c.nombre',
+        'proyecto'        => 'q.proyecto',
+        'vendedor_nombre' => 'ven.nombre',
+        'presupuesto'     => self::PRESUPUESTO_NUM,
+        'comision'        => 'q.comision',
+        'importe_total'   => 'q.importe_total',
+        'estado'          => 'q.estado',
+    ];
+
     public function __construct()
     {
         parent::__construct('cotizacion_publicidad_cabecera');
@@ -28,7 +53,8 @@ class CotizacionPublicidadRepository extends BaseRepository
         int $perPage = 20,
         string $ordenCol = 'fecha_emision',
         string $ordenDir = 'DESC',
-        ?int $idUsuario = null
+        ?int $idUsuario = null,
+        array $orden = []
     ): array {
         $offset = ($page - 1) * $perPage;
         $params = [':id_empresa' => $idEmpresa];
@@ -44,10 +70,7 @@ class CotizacionPublicidadRepository extends BaseRepository
         $numeroVisible = "CONCAT(LPAD(q.numero::text, 3, '0'), '-', EXTRACT(YEAR FROM q.fecha_emision)::int, ' V', q.version)";
         // Nº de la factura de venta generada al convertir la cotización.
         $numFactura = "(SELECT CONCAT(fv.establecimiento,'-',fv.punto_emision,'-',fv.secuencial) FROM ventas_cabecera fv WHERE fv.id = q.id_factura_convertida)";
-        // presupuesto es VARCHAR (lo llena un input numérico): se convierte a número
-        // solo si lo es, para que el filtro compare como número y no como texto
-        // (como texto, "1500" >= "200" es falso).
-        $presupuestoNum = "(CASE WHEN q.presupuesto ~ '^ *-{0,1}[0-9]+([.][0-9]+){0,1} *$' THEN TRIM(q.presupuesto)::numeric END)";
+        $presupuestoNum = self::PRESUPUESTO_NUM;
 
         $parsed = \App\Helpers\FiltrosBusqueda::parsear($buscar);
         // Texto libre: las columnas del listado y campos que identifican la cotización
@@ -128,15 +151,11 @@ class CotizacionPublicidadRepository extends BaseRepository
         $sqlCount = "SELECT COUNT(*) FROM cotizacion_publicidad_cabecera q $joins $where";
         $total = $this->query($sqlCount, $params)->fetchColumn();
 
-        $allowedCols = ['id', 'fecha_emision', 'numero', 'version', 'importe_total', 'estado', 'cliente_nombre', 'vendedor_nombre', 'proyecto', 'comision', 'presupuesto'];
-        if (!in_array($ordenCol, $allowedCols)) $ordenCol = 'fecha_emision';
-        $ordenDir = strtoupper($ordenDir) === 'ASC' ? 'ASC' : 'DESC';
-
-        $ordenExpr = match ($ordenCol) {
-            'cliente_nombre'  => 'c.nombre',
-            'vendedor_nombre' => 'ven.nombre',
-            default           => "q.$ordenCol",
-        };
+        // Orden (una o varias columnas). Sin $orden se usa el par col/dir de siempre.
+        if ($orden === []) {
+            $orden = [['col' => $ordenCol, 'dir' => $ordenDir]];
+        }
+        $orderBy = OrdenListado::clausula($orden, self::MAPA_ORDEN, 'q.fecha_emision', 'q.id DESC');
 
         $sql = "SELECT q.*,
                        c.nombre         AS cliente_nombre,
@@ -146,7 +165,7 @@ class CotizacionPublicidadRepository extends BaseRepository
                        u.nombre         AS usuario_nombre
                 FROM cotizacion_publicidad_cabecera q $joins
                 $where
-                ORDER BY $ordenExpr $ordenDir, q.id DESC" . ($perPage > 0 ? " LIMIT $perPage OFFSET $offset" : "");
+                $orderBy" .($perPage > 0 ? " LIMIT $perPage OFFSET $offset" : "");
 
         $rows = $this->query($sql, $params)->fetchAll();
         return ['rows' => $rows, 'total' => (int) $total];
