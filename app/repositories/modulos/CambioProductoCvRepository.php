@@ -1086,6 +1086,25 @@ class CambioProductoCvRepository extends BaseRepository
     }
 
     /**
+     * Lo mismo que sqlEntregadoEnCambiosPorLinea(), pero SIN agrupar por línea: devuelve el
+     * FROM … WHERE de las entregas a cambio vigentes cruzadas con la tabla o CTE de líneas
+     * de consignación $lineas (alias `l`, con columna `id`), para que el llamador sume
+     * `cd.cantidad` directamente por las columnas de `l` que necesite (producto, bodega…).
+     * Agrupar primero por línea obligaba a un paso intermedio de una fila por línea de
+     * consignación (Reporte de Inventarios, Existencias: ~244.000 en una empresa).
+     * Mismo criterio que las otras dos versiones: si cambia una, cambian todas.
+     */
+    public static function sqlEntregasVigentesDeLineas(string $lineas): string
+    {
+        return "FROM cambios_producto_cv_detalles cd
+                INNER JOIN cambios_producto_cv cc ON cc.id = cd.id_cambio
+                INNER JOIN {$lineas} l ON l.id = cd.id_origen_detalle
+                WHERE cd.tipo_linea = 'entrega' AND cd.origen_tipo = 'CONSIGNACION'
+                  AND cd.eliminado = false AND cc.eliminado = false AND cc.estado = 'Emitida'"
+                . self::sqlSinRegistroFacturacion('cd');
+    }
+
+    /**
      * Cantidad entregada a cambio por cada línea de UNA consignación (cambios Emitida):
      * [id_consignacion_detalle => cantidad]. Alimenta las columnas "Cambio" del PDF, el
      * Excel y el modal de la consignación (mismo patrón que getRetornadoPorConsignacion).

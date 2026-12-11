@@ -788,7 +788,7 @@ function mcAplicarSoloLectura(d) {
     if (bloqueadoPorMigracion && periodoCerrado) {
         msg = 'Esta compra proviene de una migración y su período contable está cerrado: es de solo lectura.';
     } else if (bloqueadoPorMigracion) {
-        msg = 'Esta compra proviene de una migración: es de solo lectura, no puede editarse.';
+        msg = 'Esta compra proviene de una migración: es de solo lectura, no puede editarse. Su asiento contable sí se puede corregir en la pestaña «Asiento contable».';
     } else {
         msg = 'El período contable de esta compra está cerrado: es de solo lectura, no puede editarse.';
     }
@@ -818,6 +818,13 @@ function mcAplicarSoloLectura(d) {
     const permiteRubro     = hayRubro && (permiteDeducible || String(d.deducible || '') === 'gasto_personal');
     const permiteClasif    = permiteDeducible || permiteRubro;
 
+    // Pestaña «Asiento contable»: en una compra MIGRADA con período ABIERTO el asiento
+    // (el histórico migrado) sí se corrige desde aquí. Se guarda contra el módulo de
+    // asientos (asientos-contables/update), que ya valida el período de la fecha nueva y
+    // de la actual, el cuadre con el documento, permisos y auditoría. Con período cerrado
+    // queda bloqueada como el resto.
+    const permiteAsiento = !periodoCerrado;
+
     // Deshabilita el elemento marcándolo, salvo que YA estuviera deshabilitado por
     // otra lógica (no lo tocamos para no re-habilitarlo por error después), que
     // sea parte del formulario de pago interno (pagar sí se permite en migradas),
@@ -830,6 +837,7 @@ function mcAplicarSoloLectura(d) {
         if (permiteRubro && el.id === 'mcRubroGasto') return;
         // Adjuntar la foto/PDF del documento no cambia montos ni asiento: sigue permitido.
         if (el.closest && el.closest('#tabAdjuntos')) return;
+        if (permiteAsiento && el.closest && el.closest('#tabAsiento')) return;
         el.disabled = true;
         el.classList.add('mc-lock-off');
     };

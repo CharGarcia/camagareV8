@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\repositories\modulos;
 
 use App\core\Database;
+use App\Helpers\CierreEjercicioSql;
 use App\Traits\DocumentoOrigenAsientoTrait;
 use PDO;
 
@@ -59,6 +60,12 @@ class MayoresRepository
             $params[':id_cuenta'] = (int) $filtros['id_cuenta'];
         }
 
+        // Varias cuentas (p. ej. las de un asiento): solo enteros, como arreglo de PostgreSQL.
+        if (!empty($filtros['ids_cuenta'])) {
+            $whereSql .= " AND pc.id = ANY(CAST(:ids_cuenta AS bigint[]))";
+            $params[':ids_cuenta'] = '{' . implode(',', array_map('intval', (array) $filtros['ids_cuenta'])) . '}';
+        }
+
         if (!empty($filtros['tipo_entidad']) && !empty($filtros['id_entidad'])) {
             // Misma cascada que la columna Tercero: la línea manda y, si no trae entidad,
             // vale la del documento origen. Si no, filtrar por cliente/proveedor dejaría
@@ -96,6 +103,158 @@ class MayoresRepository
         }
     }
 
+    /**
+     * Saldo de cada cuenta (nivel 5) ANTES de $filtros['fecha_inicio'], como Σ(debe − haber).
+     * Clave id_cuenta => [id_cuenta, codigo, nombre, saldo]. Solo cuentas con saldo ≠ 0.
+     *
+     * Ventana que se suma (la decide MayoresService, ver calcularSaldosIniciales()):
+     *   - Cuentas de balance (1/2/3): desde $desdeBalance (la apertura que hace de punto de
+     *     partida) o todo el histórico si es null. Lo anterior a la apertura ya lo resume ella.
+     *   - Cuentas de resultados (4/5/6/7): desde $desdeResultados (nunca antes del 01-01 del año
+     *     consultado): su saldo es del ejercicio, no se arrastra de un año a otro.
+     *
+     * Con $sinAperturas (filtro por tercero, centro de costo o proyecto) se excluyen los asientos
+     * de apertura y de cierre de cualquier origen: no detallan terceros, así que el saldo de un
+     * tercero sale de sus propios movimientos en todo el histórico.
+     */
+    public function getSaldosIniciales(
+        int $idEmpresa,
+        array $filtros,
+        ?string $desdeBalance,
+        string $desdeResultados,
+        bool $sinAperturas
+    ): array {
+        $whereSql = "WHERE ac.id_empresa = :id_empresa
+                     AND ac.estado = 'contabilizado'
+                     AND ac.eliminado = false
+                     AND ad.eliminado = false
+                     AND ac.fecha_asiento < CAST(:f_inicio AS DATE)
+                     AND ac.fecha_asiento >= CASE WHEN LEFT(pc.codigo, 1) IN ('4', '5', '6', '7')
+                                                  THEN CAST(:desde_res AS DATE)
+                                                  ELSE CAST(:desde_bal AS DATE) END
+                     AND pc.nivel = '5'
+                     AND ac.tipo_ambiente = '2'";
+
+        $params = [
+            ':id_empresa' => $idEmpresa,
+            ':f_inicio'   => $filtros['fecha_inicio'],
+            ':desde_res'  => $desdeResultados,
+            ':desde_bal'  => $desdeBalance ?? '1900-01-01',
+        ];
+
+        // Cuenta padre (mayor auxiliar de Estados Financieros): todas las de nivel 5 que cuelgan
+        // de ese código.
+        if (!empty($filtros['codigo_prefijo'])) {
+            $whereSql .= " AND pc.codigo LIKE :codigo_prefijo";
+            $params[':codigo_prefijo'] = $filtros['codigo_prefijo'] . '%';
+        }
+
+        if ($sinAperturas) {
+            $whereSql .= " AND LOWER(COALESCE(ac.tipo_comprobante, '')) NOT IN ('apertura', 'cierre')
+                           AND COALESCE(ac.modulo_origen, '') NOT IN ('" . CierreEjercicioSql::ORIGEN_CIERRE . "', '" . CierreEjercicioSql::ORIGEN_APERTURA . "')";
+        }
+
+        if (!empty($filtros['id_cuenta'])) {
+            $whereSql .= " AND pc.id = :id_cuenta";
+            $params[':id_cuenta'] = (int) $filtros['id_cuenta'];
+        }
+
+        // Varias cuentas (p. ej. las de un asiento): solo enteros, como arreglo de PostgreSQL.
+        if (!empty($filtros['ids_cuenta'])) {
+            $whereSql .= " AND pc.id = ANY(CAST(:ids_cuenta AS bigint[]))";
+            $params[':ids_cuenta'] = '{' . implode(',', array_map('intval', (array) $filtros['ids_cuenta'])) . '}';
+        }
+
+        $conTercero = !empty($filtros['tipo_entidad']) && !empty($filtros['id_entidad']);
+        if ($conTercero) {
+            // Misma cascada que getMovimientos(): la línea manda y, si no trae entidad, vale la
+            // del documento origen.
+            $whereSql .= " AND COALESCE(ad.tipo_entidad, doc.tipo_entidad) = :tipo_entidad
+                           AND COALESCE(ad.id_entidad, doc.id_entidad) = :id_entidad";
+            $params[':tipo_entidad'] = $filtros['tipo_entidad'];
+            $params[':id_entidad'] = (int) $filtros['id_entidad'];
+        }
+
+        if (!empty($filtros['id_centro_costo'])) {
+            $whereSql .= " AND ad.id_centro_costo = :id_centro_costo";
+            $params[':id_centro_costo'] = (int) $filtros['id_centro_costo'];
+        }
+
+        if (!empty($filtros['id_proyecto'])) {
+            $whereSql .= " AND ad.id_proyecto = :id_proyecto";
+            $params[':id_proyecto'] = (int) $filtros['id_proyecto'];
+        }
+
+        // El JOIN del documento origen solo hace falta para filtrar por tercero.
+        $sql = fn (string $docOrigen): string => "SELECT pc.id AS id_cuenta, pc.codigo, pc.nombre,
+                       SUM(ad.debe - ad.haber) AS saldo
+                  FROM asientos_contables_detalle ad
+                  INNER JOIN asientos_contables_cabecera ac ON ad.id_asiento = ac.id
+                  INNER JOIN plan_cuentas pc ON ad.id_cuenta_contable = pc.id
+                  $docOrigen
+                  $whereSql
+                 GROUP BY pc.id, pc.codigo, pc.nombre
+                HAVING ABS(SUM(ad.debe - ad.haber)) >= 0.005";
+
+        try {
+            $st = $this->db->prepare($sql($conTercero ? $this->sqlDocumentoOrigenAsiento() : ''));
+            $st->execute($params);
+        } catch (\PDOException $e) {
+            if (!$conTercero) {
+                throw $e;
+            }
+            error_log('Mayores (saldo inicial): no se pudo resolver el documento origen del asiento. ' . $e->getMessage());
+            $st = $this->db->prepare($sql(self::$docOrigenNeutro));
+            $st->execute($params);
+        }
+
+        $res = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $res[(int) $r['id_cuenta']] = [
+                'id_cuenta' => (int) $r['id_cuenta'],
+                'codigo'    => (string) $r['codigo'],
+                'nombre'    => (string) $r['nombre'],
+                'saldo'     => round((float) $r['saldo'], 2),
+            ];
+        }
+        return $res;
+    }
+
+    /**
+     * Fecha de la última apertura generada por Cierre del Ejercicio hasta $hasta (inclusive), o
+     * null. Es un punto de partida obligatorio: resume todo lo anterior.
+     */
+    public function getUltimaAperturaGenerada(int $idEmpresa, string $hasta): ?string
+    {
+        $st = $this->db->prepare(
+            "SELECT MAX(fecha_asiento) FROM asientos_contables_cabecera
+              WHERE id_empresa = :e AND eliminado = false AND estado = 'contabilizado' AND tipo_ambiente = '2'
+                AND modulo_origen = '" . CierreEjercicioSql::ORIGEN_APERTURA . "'
+                AND fecha_asiento <= CAST(:h AS DATE)"
+        );
+        $st->execute([':e' => $idEmpresa, ':h' => $hasta]);
+        $v = $st->fetchColumn();
+        return $v ? (string) $v : null;
+    }
+
+    /**
+     * Aperturas generadas por Cierre del Ejercicio DESPUÉS del primer día del rango y hasta su
+     * último día (un rango que cruza de año). Cada una es una foto completa de los saldos: en
+     * el mayor reinicia el saldo de cada cuenta en lugar de sumarse.
+     */
+    public function getAperturasGeneradasEnRango(int $idEmpresa, string $despuesDe, string $hasta): array
+    {
+        $st = $this->db->prepare(
+            "SELECT id, fecha_asiento, numero_comprobante FROM asientos_contables_cabecera
+              WHERE id_empresa = :e AND eliminado = false AND estado = 'contabilizado' AND tipo_ambiente = '2'
+                AND modulo_origen = '" . CierreEjercicioSql::ORIGEN_APERTURA . "'
+                AND fecha_asiento > CAST(:d AS DATE) AND fecha_asiento <= CAST(:h AS DATE)
+              ORDER BY fecha_asiento, id"
+        );
+        $st->execute([':e' => $idEmpresa, ':d' => $despuesDe, ':h' => $hasta]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     /** Consulta de movimientos. `$docOrigen` es el JOIN que resuelve el documento origen. */
     private function sqlMovimientos(string $whereSql, string $docOrigen): string
     {
@@ -125,7 +284,11 @@ class MayoresRepository
                 LEFT JOIN proveedores prov ON COALESCE(ad.tipo_entidad, doc.tipo_entidad) = 'proveedor' AND COALESCE(ad.id_entidad, doc.id_entidad) = prov.id
                 LEFT JOIN empleados emp ON COALESCE(ad.tipo_entidad, doc.tipo_entidad) = 'empleado' AND COALESCE(ad.id_entidad, doc.id_entidad) = emp.id
                 $whereSql
-                ORDER BY pc.codigo ASC, ac.fecha_asiento ASC, ac.id ASC";
+                -- La apertura va primero en su día: los documentos de ese mismo día se suman
+                -- sobre el saldo que ella abre (el asiento de apertura suele grabarse después).
+                ORDER BY pc.codigo ASC, ac.fecha_asiento ASC,
+                         CASE WHEN LOWER(COALESCE(ac.tipo_comprobante, '')) = 'apertura' THEN 0 ELSE 1 END,
+                         ac.id ASC";
     }
 
     /**

@@ -14,7 +14,6 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigC
 ?>
 
 <style>
-    .modal-cotpub .modal-header { padding: 10px 16px; border-bottom: 1px solid #dee2e6; }
     .modal-cotpub .modal-body   { padding: 0; }
     .modal-cotpub .nav-tabs .nav-link { font-size: 0.8rem; white-space: nowrap; }
     .modal-cotpub label, .modal-cotpub .x-small { font-size: 0.72rem; }
@@ -49,16 +48,16 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigC
 <!-- Modal Cotización de Publicidad -->
 <div class="modal fade modal-cotpub" id="modalCotizacionPublicidad" data-bs-backdrop="static" tabindex="-1" aria-hidden="true" style="z-index:1060;">
     <div class="modal-dialog modal-xl modal-dialog-centered">
-        <div class="modal-content shadow-lg">
+        <div class="modal-content shadow-lg border-0">
 
-            <!-- ── HEADER ─────────────────────────────────── -->
-            <div class="modal-header">
-                <h5 class="modal-title fs-6 fw-bold">
-                    <i class="bi bi-megaphone me-2"></i>
+            <!-- ── HEADER (estándar: ref. consignaciones_ventas/modal_consignacion.php) ── -->
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fw-bold d-flex align-items-center gap-2">
+                    <i class="bi bi-megaphone text-primary"></i>
                     <span id="cp_tituloModal">Nueva Cotización</span>
+                    <span id="cp_estadoBadge" class="badge d-none ms-2" style="font-size:0.8rem;"></span>
                 </h5>
-                <span id="cp_estadoBadge" class="badge d-none ms-2" style="font-size:0.72rem;vertical-align:middle;"></span>
-                <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
 
             <!-- ── BODY ───────────────────────────────────── -->
@@ -122,39 +121,27 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigC
 
                 <!-- Pestañas -->
                 <div class="d-flex align-items-center bg-light px-3 pt-2">
-                    <ul class="nav nav-tabs border-bottom-0 flex-grow-1 tab-pestaña" id="tabsCotizacion" role="tablist">
-                        <li class="nav-item">
-                            <a class="nav-link active py-2 small" id="cp-tab-cotizacion-btn"
-                               data-bs-toggle="tab" data-bs-target="#cp-tab-cotizacion" href="#cp-tab-cotizacion" role="tab" style="white-space:nowrap;">
-                                <i class="bi bi-megaphone me-1"></i>Cotización
-                            </a>
+                    <ul class="nav nav-tabs border-bottom-0 flex-grow-1 flex-nowrap tab-pestaña" id="tabsCotizacion" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <a class="nav-link active" id="cp-tab-cotizacion-btn" data-bs-toggle="tab" data-bs-target="#cp-tab-cotizacion" href="#cp-tab-cotizacion" role="tab" title="Cotización"><i class="bi bi-megaphone me-1"></i> Cotización</a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link py-2 small" id="cp-tab-costos-btn"
-                               data-bs-toggle="tab" data-bs-target="#cp-tab-costos" href="#cp-tab-costos" role="tab" style="white-space:nowrap;">
-                                <i class="bi bi-cash-coin me-1"></i>Costos
-                            </a>
+                        <li class="nav-item" role="presentation">
+                            <a class="nav-link" id="cp-tab-costos-btn" data-bs-toggle="tab" data-bs-target="#cp-tab-costos" href="#cp-tab-costos" role="tab" title="Costos"><i class="bi bi-cash-coin me-1"></i> Costos</a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link py-2 small" id="cp-tab-facturas-btn"
-                               data-bs-toggle="tab" data-bs-target="#cp-tab-facturas" href="#cp-tab-facturas" role="tab" style="white-space:nowrap;">
-                                <i class="bi bi-receipt me-1"></i>Facturas
-                            </a>
+                        <li class="nav-item" role="presentation">
+                            <a class="nav-link" id="cp-tab-facturas-btn" data-bs-toggle="tab" data-bs-target="#cp-tab-facturas" href="#cp-tab-facturas" role="tab" title="Facturas"><i class="bi bi-receipt me-1"></i> Facturas</a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link py-2 small" id="cp-tab-resumen-btn"
-                               data-bs-toggle="tab" data-bs-target="#cp-tab-resumen" href="#cp-tab-resumen" role="tab" style="white-space:nowrap;">
-                                <i class="bi bi-graph-up-arrow me-1"></i>Resumen
-                            </a>
+                        <li class="nav-item" role="presentation">
+                            <a class="nav-link" id="cp-tab-resumen-btn" data-bs-toggle="tab" data-bs-target="#cp-tab-resumen" href="#cp-tab-resumen" role="tab" title="Resumen"><i class="bi bi-graph-up-arrow me-1"></i> Resumen</a>
                         </li>
+                        <?php // Pestaña Información (pieza común, solo niveles 2 y 3): ver App\Helpers\InformacionRegistro. ?>
+                        <?= \App\Helpers\InformacionRegistro::boton('cp') ?>
                     </ul>
-                    <div class="ms-auto pb-1">
+                    <div class="pb-1 flex-shrink-0">
                         <?php
-                        echo \App\Helpers\PreferenciasHelper::renderDropdownPestanas(
-                            ['cp-tab-costos' => 'Costos', 'cp-tab-facturas' => 'Facturas', 'cp-tab-resumen' => 'Resumen'],
-                            $vistaConfigCP,
-                            'modulos/cotizacion-publicidad'
-                        );
+                        $pestanasConfigCP = ['cp-tab-costos' => 'Costos', 'cp-tab-facturas' => 'Facturas', 'cp-tab-resumen' => 'Resumen'];
+                        $pestanasConfigCP += \App\Helpers\InformacionRegistro::pestanaConfigurable('cp');
+                        echo \App\Helpers\PreferenciasHelper::renderDropdownPestanas($pestanasConfigCP, $vistaConfigCP, 'modulos/cotizacion-publicidad');
                         ?>
                     </div>
                 </div>
@@ -268,9 +255,12 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigC
                                                         </select>
                                                     </div>
                                                     <div class="col" style="flex:0 0 20%;max-width:20%;">
-                                                        <label class="x-small fw-bold text-muted mb-1">Comisión (%)</label>
+                                                        <label class="x-small fw-bold text-muted mb-1">
+                                                            Comisión (%)
+                                                            <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito('modulos/cotizacion-publicidad', 'cp_comision', 'comision') ?>
+                                                        </label>
                                                         <input type="number" class="form-control form-control-sm border-primary border-opacity-10"
-                                                            style="height:31px;" id="cp_comision" min="0" max="100" step="0.01" value="17" oninput="CP.recalcularTotales()">
+                                                            style="height:31px;" id="cp_comision" min="0" max="100" step="0.01" value="17" oninput="CP.recalcularTotales()" onchange="CP.recalcularTotales()">
                                                     </div>
                                                 </div>
                                             </div>
@@ -415,6 +405,9 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigC
                             <div class="text-center text-muted small py-5">Guarde la cotización para ver el resumen.</div>
                         </div>
                     </div><!-- /cp-tab-resumen -->
+
+                    <!-- Pestaña Información (solo lectura): quién registró/modificó y acciones auditadas. -->
+                    <?= \App\Helpers\InformacionRegistro::panel('cp', 'modulos/cotizacion-publicidad', 'cp_id') ?>
                 </div><!-- /tab-content -->
             </div><!-- /modal-body -->
 
@@ -446,9 +439,9 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigC
 <!-- Modal Categorías (gestión de categorías de servicio publicitario) -->
 <div class="modal fade" id="cp_modalCategorias" tabindex="-1" aria-hidden="true" style="z-index:1070;">
     <div class="modal-dialog modal-sm modal-dialog-centered">
-        <div class="modal-content shadow-lg">
-            <div class="modal-header py-2 px-3">
-                <h6 class="modal-title fs-6 fw-bold"><i class="bi bi-tags me-2"></i>Categorías</h6>
+        <div class="modal-content shadow-lg border-0">
+            <div class="modal-header bg-light py-3 border-bottom">
+                <h6 class="modal-title fw-bold"><i class="bi bi-tags text-primary me-2"></i>Categorías</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body p-3">
@@ -471,9 +464,9 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigC
 <!-- Modal Generar Factura (facturación manual desde la cotización) -->
 <div class="modal fade" id="cp_modalGenerarFactura" data-bs-backdrop="static" tabindex="-1" aria-hidden="true" style="z-index:1070;">
     <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content shadow-lg">
-            <div class="modal-header py-2 px-3">
-                <h6 class="modal-title fs-6 fw-bold"><i class="bi bi-receipt me-2"></i>Generar Factura de Venta</h6>
+        <div class="modal-content shadow-lg border-0">
+            <div class="modal-header bg-light py-3 border-bottom">
+                <h6 class="modal-title fw-bold"><i class="bi bi-receipt text-primary me-2"></i>Generar Factura de Venta</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body p-3">
@@ -485,7 +478,10 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigC
                         <input type="date" class="form-control form-control-sm" id="cpf_fecha" style="height:31px;">
                     </div>
                     <div class="col-md-4">
-                        <label class="x-small fw-bold text-muted mb-1">Serie</label>
+                        <label class="x-small fw-bold text-muted mb-1">
+                            Serie
+                            <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito('modulos/cotizacion-publicidad', 'cpf_punto', 'id_punto_emision') ?>
+                        </label>
                         <select class="form-select form-select-sm" id="cpf_punto" style="height:31px;">
                             <?php foreach (($puntos ?? []) as $p): ?>
                             <option value="<?= $p['id'] ?>"
@@ -538,8 +534,76 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigC
                     </div>
                 </div>
 
-                <div class="d-flex justify-content-end">
-                    <div class="bg-white border rounded p-2 shadow-sm" style="font-size:0.75rem;min-width:260px;">
+                <div class="row g-3">
+                    <!-- Izquierda: Info. Adicional y Crédito (mismo diseño que Factura de Venta) -->
+                    <div class="col-md-8">
+                        <ul class="nav nav-tabs nav-tabs-sm mb-0" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active py-1 small" data-bs-toggle="tab" data-bs-target="#cpf_subtabInfo" type="button" role="tab">Info. Adicional</button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link py-1 small" data-bs-toggle="tab" data-bs-target="#cpf_subtabCredito" type="button" role="tab">Crédito</button>
+                            </li>
+                        </ul>
+                        <div class="tab-content bg-white border border-top-0 p-2 rounded-bottom" style="min-height:120px;">
+                            <div class="tab-pane fade show active" id="cpf_subtabInfo" role="tabpanel">
+                                <div class="border rounded-2 overflow-hidden bg-white">
+                                    <div class="table-responsive" style="max-height:160px;">
+                                        <table class="table table-sm mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th class="ps-2 py-0 small fw-bold text-muted" style="width:40%;">Concepto</th>
+                                                    <th class="py-0 small fw-bold text-muted" style="width:50%;">Detalle</th>
+                                                    <th class="py-0" style="width:10%;"></th>
+                                                </tr>
+                                            </thead>
+                                            <?php $cpfRucProveedorSri = \App\Helpers\SriProveedorHelper::rucProveedor(); ?>
+                                            <?php if ($cpfRucProveedorSri !== ''): ?>
+                                            <!-- Campo normativo fijo: lo agrega FacturaVentaService::crear(); aquí solo se muestra. -->
+                                            <tbody>
+                                                <tr class="table-light">
+                                                    <td class="ps-2 p-0 align-middle"><span class="small text-muted fst-italic"><i class="bi bi-lock-fill me-1" style="font-size:0.65rem;"></i><?= htmlspecialchars(\App\Helpers\SriProveedorHelper::CAMPO_NOMBRE) ?></span></td>
+                                                    <td class="p-0 align-middle"><span class="small text-muted fst-italic"><?= htmlspecialchars($cpfRucProveedorSri) ?></span></td>
+                                                    <td class="p-0 align-middle text-center"><i class="bi bi-shield-check text-success" style="font-size:0.75rem;" title="Campo obligatorio del SRI: lo agrega el sistema automáticamente en el XML y el PDF"></i></td>
+                                                </tr>
+                                            </tbody>
+                                            <?php endif; ?>
+                                            <tbody id="cpf_tbodyInfoAdicional"></tbody>
+                                        </table>
+                                    </div>
+                                    <div class="p-1 border-top bg-light">
+                                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-bold ms-2" onclick="CP.agregarInfoAdicionalFactura()">
+                                            <i class="bi bi-plus-circle me-1"></i> Agregar línea
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="tab-pane fade" id="cpf_subtabCredito" role="tabpanel">
+                                <div class="p-2">
+                                    <div class="row g-2" style="max-width:360px;">
+                                        <div class="col-6">
+                                            <label class="x-small text-muted mb-1" for="cpf_diasCredito">Días de crédito</label>
+                                            <input type="number" class="form-control form-control-sm" id="cpf_diasCredito" min="0" step="1"
+                                                title="Máximo <?= \App\Helpers\PlazoCredito::MAX_DIAS ?> días (10 años)" value="0">
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="x-small text-muted mb-1" for="cpf_unidadPlazo">Plazo</label>
+                                            <select class="form-select form-select-sm" id="cpf_unidadPlazo">
+                                                <option value="dias">Días</option>
+                                                <option value="meses">Meses</option>
+                                                <option value="anos">Años</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="x-small text-muted mt-1">Viene del plazo del cliente (en días); se puede cambiar. Máximo 10 años.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Derecha: Totales -->
+                    <div class="col-md-4">
+                    <div class="bg-white border rounded p-2 shadow-sm" style="font-size:0.75rem;">
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <span class="text-muted">Subtotal</span>
                             <span id="cpf_subtotal">0.00</span>
@@ -553,6 +617,7 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigC
                             <span class="fw-bold text-dark" style="font-size:0.8rem;">TOTAL</span>
                             <span class="fw-bold text-dark" style="font-size:1rem;" id="cpf_total">0.00</span>
                         </div>
+                    </div>
                     </div>
                 </div>
             </div>

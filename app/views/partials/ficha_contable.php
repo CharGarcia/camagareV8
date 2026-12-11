@@ -24,6 +24,10 @@
  *                    selector de tipo (se usa el primer tipo de 'tipos'). En General las cuentas
  *                    se muestran en solo lectura; Personalizado permite elegir cuentas propias y
  *                    volver a General quita todas (con confirmación). Lo usa el empleado.
+ *   rehacer          true = bloque «Aplicar a documentos ya contabilizados» al pie (rehace los
+ *                    asientos de compras/liquidaciones de la entidad en un rango de fechas; solo
+ *                    proveedor). Se pinta solo con permiso de modificar en Configuración Contable
+ *                    y de ver + modificar en Asientos Contables.
  *   ayuda            texto (HTML de confianza, escrito en el código) en lugar de la ayuda de
  *                    clientes/proveedores
  *   nomina           App\Helpers\NominaConceptos::paraJs(): cadenas de respaldo y cuándo aplica
@@ -39,6 +43,11 @@ $fcPerm   = \App\Helpers\Permisos::porRuta('modulos/configuracion-contable');
 $fcUrl    = BASE_URL . '/modulos/configuracion-contable';
 $fcEnt    = $fichaContable['entidad'] ?? 'la ficha';
 $fcModo   = !empty($fichaContable['modo_asiento']);
+// Bloque «Aplicar a documentos ya contabilizados» (solo proveedor): exige modificar en Configuración
+// Contable y ver + modificar en Asientos Contables, igual que sus endpoints
+// (ConfiguracionContableController::requireRehacerAsientosProveedor()).
+$fcRehacer = !empty($fichaContable['rehacer']) && !empty($fcPerm['actualizar'])
+    && \App\Helpers\AsientoPestana::puedeEditar();
 $fcJson   = static fn($v): string => htmlspecialchars((string) json_encode($v, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
 ?>
 <div class="tab-pane fade" id="<?= htmlspecialchars($fichaContable['panel']) ?>" role="tabpanel"
@@ -124,8 +133,43 @@ $fcJson   = static fn($v): string => htmlspecialchars((string) json_encode($v, J
             <?php endif; ?>
         </div>
         <div data-fctb="cuerpo"></div>
+        <?php if ($fcRehacer): ?>
+        <?php // «Aplicar a documentos ya contabilizados»: lógica en public/js/components/ficha_contable_rehacer.js. ?>
+        <div class="border rounded-3 p-2 mt-3 bg-light" data-fcrh-bloque="1">
+            <div class="fw-bold small mb-1"><i class="bi bi-arrow-repeat me-1 text-primary"></i>Aplicar a documentos ya contabilizados</div>
+            <div class="text-muted mb-2" style="font-size:.72rem; line-height:1.5;">
+                Después de cambiar las cuentas, puede rehacer con la configuración contable de hoy el asiento de las
+                <b>compras y liquidaciones de compra</b> de <?= htmlspecialchars($fcEnt) ?> ya contabilizadas en un rango de
+                fechas de emisión. Primero se muestra qué cambia en cada asiento; no se toca nada hasta que lo confirme.
+                Nunca se tocan asientos de períodos cerrados, corregidos a mano ni migrados del sistema anterior.
+            </div>
+            <div class="d-flex flex-wrap align-items-start gap-2">
+                <div style="width:135px;">
+                    <label class="form-label small fw-bold text-muted mb-1 d-block">Desde</label>
+                    <input type="date" class="form-control form-control-sm" data-fcrh="desde" value="<?= date('Y') ?>-01-01">
+                </div>
+                <div style="width:135px;">
+                    <label class="form-label small fw-bold text-muted mb-1 d-block">Hasta</label>
+                    <input type="date" class="form-control form-control-sm" data-fcrh="hasta" value="<?= date('Y-m-d') ?>">
+                </div>
+                <div>
+                    <label class="form-label small mb-1 d-block">&nbsp;</label>
+                    <button type="button" class="btn btn-primary btn-sm" data-fcrh="mostrar"><i class="bi bi-search me-1"></i>Mostrar</button>
+                </div>
+            </div>
+            <div data-fcrh="vista" class="mt-2 small"></div>
+            <div class="d-flex justify-content-end mt-2 d-none" data-fcrh="pie">
+                <button type="button" class="btn btn-warning btn-sm" data-fcrh="confirmar" disabled>
+                    <i class="bi bi-arrow-repeat me-1"></i>Rehacer 0 asiento(s)
+                </button>
+            </div>
+        </div>
+        <?php endif; ?>
     </div>
 </div>
 <?php if (!defined('FICHA_CONTABLE_JS_LOADED')): define('FICHA_CONTABLE_JS_LOADED', true); ?>
     <script src="<?= rtrim(BASE_URL, '/') ?>/js/components/ficha_contable.js?v=<?= asset_ver('/js/components/ficha_contable.js') ?>"></script>
+<?php endif; ?>
+<?php if ($fcRehacer && !defined('FICHA_CONTABLE_REHACER_JS_LOADED')): define('FICHA_CONTABLE_REHACER_JS_LOADED', true); ?>
+    <script src="<?= rtrim(BASE_URL, '/') ?>/js/components/ficha_contable_rehacer.js?v=<?= asset_ver('/js/components/ficha_contable_rehacer.js') ?>"></script>
 <?php endif; ?>

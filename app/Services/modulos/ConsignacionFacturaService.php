@@ -115,11 +115,60 @@ class ConsignacionFacturaService
         return $lineas;
     }
 
+    /**
+     * Productos del catálogo (bienes y servicios, solo activos) para un ítem adicional:
+     * nombre, código, precio base, precios de lista, IVA y —con bodega— su stock.
+     */
+    /**
+     * Lotes con saldo (lote, caducidad, stock) de un producto en una bodega y su stock total,
+     * para elegir el lote / caducidad de un ítem adicional cuando el establecimiento los exige.
+     */
+    public function lotesItemExtra(int $idEmpresa, int $idProducto, int $idBodega): array
+    {
+        if (!$this->repository->getProductoParaItem($idProducto, $idEmpresa) || !$this->repository->bodegaDeEmpresa($idBodega, $idEmpresa)) {
+            return ['data' => [], 'stock_total' => 0];
+        }
+        return [
+            'data'        => $this->inventarioRepo->getLotesDisponibles($idProducto, $idBodega, $idEmpresa),
+            'stock_total' => $this->inventarioRepo->getStockActual($idProducto, $idBodega, $idEmpresa),
+        ];
+    }
+
+    public function buscarProductosItemExtra(int $idEmpresa, string $q, int $idBodega): array
+    {
+        $repoProd = new \App\repositories\modulos\ProductoRepository();
+        $rows     = $repoProd->getListado($idEmpresa, $q, 1, 15, 'nombre', 'ASC', null, null, true)['rows'] ?? [];
+        $ids      = array_column($rows, 'id');
+        $precios  = $repoProd->getPreciosPorProductos($ids, $idEmpresa);
+
+        $out = [];
+        foreach ($rows as $p) {
+            $esBien = \App\Helpers\Booleano::es($p['inventariable'] ?? false) && (($p['tipo_produccion'] ?? '01') !== '02');
+            $stock  = null;
+            if ($esBien && $idBodega > 0) {
+                $stock = $this->inventarioRepo->getStockActual((int) $p['id'], $idBodega, $idEmpresa);
+            }
+            $out[] = [
+                'id'                  => (int) $p['id'],
+                'codigo'              => $p['codigo'] ?? '',
+                'nombre'              => $p['nombre'] ?? '',
+                'precio_base'         => (float) ($p['precio_base'] ?? 0),
+                'precios_lista'       => $precios[(int) $p['id']] ?? [],
+                'porcentaje_impuesto' => (float) ($p['porcentaje_iva_final'] ?? 0),
+                'id_impuesto'         => (int) ($p['tarifa_iva'] ?? 0),
+                'es_bien'             => $esBien,
+                'stock'               => $stock,
+            ];
+        }
+        return $out;
+    }
+
     public function getDetalleCompleto(int $id, int $idEmpresa): ?array
     {
         $cab = $this->repository->find($id, $idEmpresa);
         if (!$cab) return null;
         $cab['detalles'] = $this->repository->getDetalles($id, $idEmpresa);
+        $cab['items_extra'] = $this->repository->getItemsExtra($id, $idEmpresa);
         $cab['info_adicional'] = $this->decodeInfoAdicional($cab['info_adicional'] ?? null);
         $cab['pagos_sri'] = $this->decodePagos($cab['pagos_sri'] ?? null);
         return $cab;
@@ -357,7 +406,7 @@ class ConsignacionFacturaService
             // la vista previa que se cargó al abrir el modal.
             $numero = $this->reservarNumero($idEmpresa, $data);
 
-            [$detalles, $tot] = $this->normalizarDetalles($data['detalles'], $idEmpresa, null, IvaSubtotal::modoPunto((int) ($data['id_punto_emision'] ?? 0), $idEmpresa, $data['empresa_config'] ?? null));
+            [$detalles, $extras, $tot] = $this->calcularDocumento($data, $idEmpresa, IvaSubtotal::modoPunto((int) ($data['id_punto_emision'] ?? 0), $idEmpresa, $data['empresa_config'] ?? null));
 
             $idDoc = $this->crearCabecera([
                 'id_empresa'       => $idEmpresa,
@@ -391,8 +440,9 @@ class ConsignacionFacturaService
                 $d['id_empresa'] = $idEmpresa;
                 $this->repository->insertDetalle($d);
             }
+            $this->insertarItemsExtra($extras, $idDoc, $idEmpresa, $idUsuario);
 
-            $this->logService->registrar($idUsuario, $idEmpresa, 'CREAR_FACTURACION_CV', 'consignaciones_facturas', $idDoc, null, ['total' => $tot['total']]);
+            $this->logService->registrar($idUsuario, $idEmpresa, 'CREAR_FACTURACION_CV', 'consignaciones_facturas', $idDoc, null, ['total' => $tot['total'], 'items_adicionales' => count($extras)]);
             if ($managed) $db->commit();
             return $idDoc;
         } catch (\Throwable $e) {
@@ -423,7 +473,8 @@ class ConsignacionFacturaService
         try {
             $db->beginTransaction();
 
-            [$detalles, $tot] = $this->normalizarDetalles($data['detalles'], $idEmpresa, null, IvaSubtotal::modoPunto((int) ($data['id_punto_emision'] ?? $doc['id_punto_emision'] ?? 0), $idEmpresa, $data['empresa_config'] ?? null));
+            $idPuntoDoc = (int) ($data['id_punto_emision'] ?? $doc['id_punto_emision'] ?? 0);
+            [$detalles, $extras, $tot] = $this->calcularDocumento($data, $idEmpresa, IvaSubtotal::modoPunto($idPuntoDoc, $idEmpresa, $data['empresa_config'] ?? null), $idPuntoDoc);
 
             $this->repository->deleteDetalles($id, $idEmpresa);
             foreach ($detalles as $d) {
@@ -431,6 +482,8 @@ class ConsignacionFacturaService
                 $d['id_empresa'] = $idEmpresa;
                 $this->repository->insertDetalle($d);
             }
+            $this->repository->deleteItemsExtra($id, $idEmpresa, $idUsuario);
+            $this->insertarItemsExtra($extras, $id, $idEmpresa, $idUsuario);
 
             $this->repository->update($id, $idEmpresa, [
                 'fecha_emision' => $data['fecha_emision'],
@@ -449,7 +502,7 @@ class ConsignacionFacturaService
                 'updated_at'    => date('Y-m-d H:i:s'),
             ]);
 
-            $this->logService->registrar($idUsuario, $idEmpresa, 'ACTUALIZAR_FACTURACION_CV', 'consignaciones_facturas', $id, $doc, ['total' => $tot['total']]);
+            $this->logService->registrar($idUsuario, $idEmpresa, 'ACTUALIZAR_FACTURACION_CV', 'consignaciones_facturas', $id, $doc, ['total' => $tot['total'], 'items_adicionales' => count($extras)]);
             $db->commit();
         } catch (\Throwable $e) {
             if ($db->inTransaction()) $db->rollBack();
@@ -558,6 +611,18 @@ class ConsignacionFacturaService
             'observaciones'    => $src['observaciones'] ?? null,
             'info_adicional'   => $this->decodeInfoAdicional($src['info_adicional'] ?? null),
             'detalles'         => $detalles,
+            // Ítems adicionales: se copian tal cual (no tienen saldo que capear).
+            'items_extra'      => array_map(static fn(array $x) => [
+                'id_producto'     => (int) $x['id_producto'],
+                'id_bodega'       => $x['id_bodega'] ?? null,
+                'cantidad'        => (float) $x['cantidad'],
+                'precio_unitario' => (float) $x['precio_unitario'],
+                'descuento'       => (float) ($x['descuento'] ?? 0),
+                'id_impuesto'     => $x['id_impuesto'] ?? null,
+                'lote'            => $x['lote'] ?? null,
+                'fecha_caducidad' => $x['fecha_caducidad'] ?? null,
+                'nup'             => $x['nup'] ?? null,
+            ], $this->repository->getItemsExtra($idDoc, $idEmpresa)),
         ];
 
         $newId = $this->crear($data);
@@ -577,13 +642,266 @@ class ConsignacionFacturaService
     }
 
     /**
-     * Normaliza las líneas del documento leyendo la consignación de origen (autoritativo),
-     * valida saldo y calcula impuestos. Devuelve [detalles, totales].
+     * Arma el documento completo: líneas de consignación + ítems adicionales, con el IVA
+     * calculado sobre TODAS juntas (en modo "al subtotal" una tarifa suma las bases de las dos
+     * clases de línea, igual que en la factura de venta que se generará).
      *
-     * El IVA respeta la configuración de facturación del establecimiento
-     * (`calculo_iva_facturacion`, ver aplicarModoIva()), igual que Facturas de Venta.
+     * @return array{0: array, 1: array, 2: array} [detalles, itemsExtra, totales]
      */
-    private function normalizarDetalles(array $lineas, int $idEmpresa, ?int $excluirDoc, string $modoIva): array
+    private function calcularDocumento(array $data, int $idEmpresa, string $modoIva, ?int $idPunto = null): array
+    {
+        // Configuración de facturación del establecimiento de la SERIE del documento (no la del
+        // primer establecimiento): la misma que aplicará la factura de venta que se genere.
+        $cfg = $this->configFacturacion((int) ($idPunto ?? $data['id_punto_emision'] ?? 0), $data['empresa_config'] ?? []);
+
+        $detalles = $this->normalizarDetalles($data['detalles'] ?? [], $idEmpresa, null);
+        $extras   = $this->normalizarItemsExtra(
+            $data['items_extra'] ?? [],
+            $idEmpresa,
+            (int) ($data['id_usuario'] ?? 0),
+            isset($data['nivel_usuario']) ? (int) $data['nivel_usuario'] : null,
+            $cfg
+        );
+        [$detalles, $extras, $tot] = $this->aplicarModoIvaConExtras($detalles, $extras, $modoIva);
+
+        // Mismas reglas que revisa la factura al emitirse, adelantadas al guardar para no
+        // descubrirlas recién en «Generar factura».
+        $this->validarConsumidorFinal((int) ($data['id_cliente'] ?? 0), $idEmpresa, (float) $tot['total'], $cfg);
+        $this->validarStockItemsExtra($extras, $cfg, $idEmpresa);
+
+        return [$detalles, $extras, $tot];
+    }
+
+    /**
+     * Configuración de facturación (empresa_establecimiento) del establecimiento del punto de
+     * emisión. Si el punto no se resuelve, la de respaldo (la de la empresa que arma el controlador).
+     */
+    private function configFacturacion(int $idPunto, array $respaldo = []): array
+    {
+        $idEst = $idPunto > 0 ? (int) ($this->repository->getEstablecimientoPorPunto($idPunto) ?? 0) : 0;
+        if ($idEst > 0) {
+            $cfg = (new \App\repositories\modulos\EmpresaRepository())->getEstablecimientoConfig($idEst);
+            if ($cfg) return $cfg;
+        }
+        return $respaldo;
+    }
+
+    /** Interruptor de la configuración de facturación ('true'/'false' en texto); ausente o vacío = $porDefecto. */
+    private static function cfgActivo(array $cfg, string $clave, bool $porDefecto): bool
+    {
+        if (!isset($cfg[$clave]) || $cfg[$clave] === '') return $porDefecto;
+        return \App\Helpers\Booleano::es($cfg[$clave]);
+    }
+
+    /**
+     * «Valor límite para consumidor final» del establecimiento (Reglas de Facturación): la
+     * factura de venta rechaza a Consumidor Final desde ese total. Misma regla que
+     * FacturaVentaRules::validarReglasEstablecimiento().
+     */
+    private function validarConsumidorFinal(int $idCliente, int $idEmpresa, float $total, array $cfg): void
+    {
+        if ($idCliente <= 0) return;
+        $cli = $this->repository->getTipoIdentificacionCliente($idCliente, $idEmpresa);
+        $esCf = !empty($cli['es_consumidor_final']) || (string) ($cli['tipo_id'] ?? '') === '07';
+        if (!$esCf) return;
+        $limite = (float) ($cfg['valor_limite_consumidor_final'] ?? 50);
+        if ($total >= $limite) {
+            throw new Exception('Para ventas mayores o iguales a $' . number_format($limite, 2) . ' no se permite el uso de Consumidor Final.');
+        }
+    }
+
+    /**
+     * aplicarModoIva() sobre líneas de consignación + ítems adicionales a la vez, devolviendo
+     * cada grupo por separado (mismo orden). @return array{0: array, 1: array, 2: array}
+     */
+    private function aplicarModoIvaConExtras(array $detalles, array $extras, string $modoIva): array
+    {
+        $todas = [];
+        foreach (array_values($detalles) as $k => $d) $todas['c' . $k] = $d;
+        foreach (array_values($extras) as $k => $d)   $todas['x' . $k] = $d;
+        [$todas, $tot] = $this->aplicarModoIva($todas, $modoIva);
+        $outD = []; $outX = [];
+        foreach ($todas as $k => $d) {
+            if ($k[0] === 'c') $outD[] = $d; else $outX[] = $d;
+        }
+        return [$outD, $outX, $tot];
+    }
+
+    private function insertarItemsExtra(array $extras, int $idDoc, int $idEmpresa, int $idUsuario): void
+    {
+        foreach ($extras as $x) {
+            $x['id_consignacion_factura'] = $idDoc;
+            $x['id_empresa'] = $idEmpresa;
+            $x['id_usuario'] = $idUsuario;
+            $this->repository->insertItemExtra($x);
+        }
+    }
+
+    /**
+     * Ítems adicionales: productos del catálogo (bienes o servicios) que NO vienen de una
+     * consignación. Se leen del catálogo (nombre, IVA) — lo que manda el navegador es solo
+     * producto, bodega, cantidad, precio, descuento, IVA elegido, lote, caducidad y NUP, y
+     * cada uno se acepta según la configuración de facturación del establecimiento ($cfg). Un bien inventariable exige bodega:
+     * la factura generada saca de ahí su stock. Devuelve líneas sin IVA (lo pone aplicarModoIva).
+     *
+     * $nivel null = no revisar el acceso del usuario a la bodega (p. ej. duplicar, que copia
+     * la bodega de un documento ya guardado).
+     */
+    private function normalizarItemsExtra($items, int $idEmpresa, int $idUsuario, ?int $nivel, array $cfg = []): array
+    {
+        if (!is_array($items) || !$items) {
+            return [];
+        }
+        // Configuración de facturación del establecimiento de la serie (Empresa → Facturación),
+        // la misma que aplica Factura de Venta. Sin valor configurado, el de Factura de Venta.
+        $editarPrecio    = self::cfgActivo($cfg, 'editar_precio_factura', true);
+        $editarDescuento = self::cfgActivo($cfg, 'editar_descuento_factura', true);
+        $editarIva       = self::cfgActivo($cfg, 'editar_iva_factura', true);
+        $obliLote        = self::cfgActivo($cfg, 'obligatorio_lotes', false);
+        $obliCad         = self::cfgActivo($cfg, 'obligatorio_caducidad', false);
+        $obliNup         = self::cfgActivo($cfg, 'obligatorio_nup', false);
+        $decCant         = max(0, min(6, (int) ($cfg['decimales_cantidad'] ?? 6)));
+        $decPrecio       = max(0, min(6, (int) ($cfg['decimales_precio'] ?? 6)));
+        $out = [];
+        foreach ($items as $it) {
+            $idProducto = (int) ($it['id_producto'] ?? 0);
+            if ($idProducto <= 0) continue; // fila agregada sin elegir producto
+
+            if (!$this->repository->itemsExtraDisponible()) {
+                throw new Exception('Para agregar ítems adicionales falta aplicar en la base de datos database/2026-12-11_facturacion_cv_items_adicionales.sql.');
+            }
+            $prod = $this->repository->getProductoParaItem($idProducto, $idEmpresa);
+            if (!$prod) {
+                throw new Exception("El producto #{$idProducto} del ítem adicional no existe o no pertenece a la empresa.");
+            }
+            $nombre = (string) $prod['nombre'];
+
+            $cant = round((float) ($it['cantidad'] ?? 0), $decCant);
+            if ($cant <= 0) {
+                throw new Exception("Indique la cantidad del ítem adicional \"{$nombre}\".");
+            }
+            $precio = round((float) ($it['precio_unitario'] ?? 0), $decPrecio);
+            if ($precio < 0) {
+                throw new Exception("El precio del ítem adicional \"{$nombre}\" no puede ser negativo.");
+            }
+            // «¿Se puede editar el precio en la factura?» = No: solo el precio base del producto
+            // o uno de su lista de precios (lo que el buscador ofrece).
+            if (!$editarPrecio) {
+                $permitidos = $this->repository->getPreciosPermitidos($idProducto, $idEmpresa);
+                $ok = false;
+                foreach ($permitidos as $pp) {
+                    if (abs(round($pp, $decPrecio) - $precio) < 0.00001) { $ok = true; break; }
+                }
+                if (!$ok) {
+                    throw new Exception("El precio del ítem adicional \"{$nombre}\" no se puede modificar (configuración de facturación del establecimiento): use el precio del producto o uno de su lista de precios.");
+                }
+            }
+            $descuento = max(0.0, (float) ($it['descuento'] ?? 0));
+            // «¿Se puede editar el descuento?» = No: sin descuento en los ítems adicionales.
+            if (!$editarDescuento && $descuento > 0.000001) {
+                throw new Exception("El establecimiento no permite aplicar descuentos en la factura (ítem adicional \"{$nombre}\").");
+            }
+            $bruto = round($precio * $cant, 2);
+            if ($descuento > $bruto + 1e-9) {
+                throw new Exception("El descuento de \"{$nombre}\" no puede superar el subtotal ({$bruto}).");
+            }
+
+            $esBien  = \App\Helpers\Booleano::es($prod['inventariable'] ?? false) && (($prod['tipo_produccion'] ?? '01') !== '02');
+            $idBodega = (int) ($it['id_bodega'] ?? 0);
+            if ($idBodega > 0) {
+                if (!$this->repository->bodegaDeEmpresa($idBodega, $idEmpresa)) {
+                    throw new Exception("La bodega del ítem adicional \"{$nombre}\" no pertenece a la empresa.");
+                }
+                if ($nivel !== null && !$this->getBodegaService()->validarAccesoUsuario($idUsuario, $idBodega, $idEmpresa, $nivel)) {
+                    throw new Exception("No tiene acceso a la bodega elegida para el ítem adicional \"{$nombre}\".");
+                }
+            } elseif ($esBien) {
+                throw new Exception("Elija la bodega del ítem adicional \"{$nombre}\": es un producto inventariable y la factura saca de ahí su stock.");
+            }
+
+            // Lote / caducidad / NUP obligatorios (solo para bienes inventariables, como en
+            // FacturaVentaRules::validarItemInventario()).
+            $lote = trim((string) ($it['lote'] ?? ''));
+            $cad  = trim((string) ($it['fecha_caducidad'] ?? ''));
+            $nup  = trim((string) ($it['nup'] ?? ''));
+            // «Sin lote» es una opción válida del selector de lotes, como en Factura de Venta.
+            if ($esBien) {
+                if ($obliLote && $lote === '') {
+                    throw new Exception("{$nombre}: el número de lote es obligatorio para productos inventariables (configuración de facturación del establecimiento).");
+                }
+                if ($obliCad && $cad === '') {
+                    throw new Exception("{$nombre}: la fecha de caducidad es obligatoria para productos inventariables (configuración de facturación del establecimiento).");
+                }
+                if ($obliNup && $nup === '') {
+                    throw new Exception("{$nombre}: el número de serie (NUP) es obligatorio para productos inventariables (configuración de facturación del establecimiento).");
+                }
+            } else {
+                $lote = $cad = $nup = '';
+            }
+            if ($cad !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $cad)) {
+                throw new Exception("La fecha de caducidad del ítem adicional \"{$nombre}\" no es válida.");
+            }
+
+            // IVA: el del producto. Si el establecimiento permite editar el IVA en la factura,
+            // vale la tarifa elegida en la fila (debe existir en el catálogo de tarifas).
+            $tar = $this->repository->getTarifaIvaProducto($idProducto);
+            $idTarElegida = (int) ($it['id_impuesto'] ?? 0);
+            if ($idTarElegida > 0 && (!$tar || (int) $tar['id'] !== $idTarElegida)) {
+                if (!$editarIva) {
+                    throw new Exception("El IVA del ítem adicional \"{$nombre}\" no se puede modificar (configuración de facturación del establecimiento).");
+                }
+                $tarEleg = $this->repository->getTarifaIvaById($idTarElegida);
+                if (!$tarEleg) {
+                    throw new Exception("La tarifa de IVA elegida para \"{$nombre}\" no existe.");
+                }
+                $tar = $tarEleg;
+            }
+            $out[] = [
+                'id_producto'         => $idProducto,
+                'id_bodega'           => $idBodega ?: null,
+                'producto_nombre'     => $nombre,
+                'producto_codigo'     => $prod['codigo'] ?? null,
+                'inventariable'       => $prod['inventariable'] ?? false,
+                'tipo_produccion'     => $prod['tipo_produccion'] ?? '01',
+                'cantidad'            => $cant,
+                'precio_unitario'     => $precio,
+                'descuento'           => $descuento,
+                'id_impuesto'         => $tar ? (int) $tar['id'] : null,
+                'porcentaje_impuesto' => $tar ? (float) $tar['porcentaje_iva'] : 0.0,
+                'tarifa_codigo_sri'   => $tar['codigo'] ?? null,
+                'tarifa_porcentaje'   => $tar ? (float) $tar['porcentaje_iva'] : null,
+                'valor_impuesto'      => 0.0, // lo fija aplicarModoIva()
+                'subtotal'            => round($bruto - $descuento, 2),
+                'total'               => round($bruto - $descuento, 2),
+                'lote'                => $lote !== '' ? mb_substr($lote, 0, 100) : null,
+                'fecha_caducidad'     => $cad !== '' ? $cad : null,
+                'nup'                 => $nup !== '' ? mb_substr($nup, 0, 100) : null,
+            ];
+        }
+        return $out;
+    }
+
+    private ?BodegaService $bodegaService = null;
+
+    private function getBodegaService(): BodegaService
+    {
+        if ($this->bodegaService === null) {
+            $this->bodegaService = new BodegaService(
+                new \App\repositories\modulos\BodegaRepository(),
+                new \App\Rules\modulos\BodegaRules(),
+                $this->logService
+            );
+        }
+        return $this->bodegaService;
+    }
+
+    /**
+     * Normaliza las líneas de consignación del documento leyendo la consignación de origen
+     * (autoritativo) y valida saldo. Devuelve las líneas SIN IVA: lo calcula aplicarModoIva()
+     * —vía calcularDocumento(), junto con los ítems adicionales— con la configuración de
+     * facturación del establecimiento (`calculo_iva_facturacion`), igual que Facturas de Venta.
+     */
+    private function normalizarDetalles(array $lineas, int $idEmpresa, ?int $excluirDoc): array
     {
         $detalles = [];
 
@@ -652,7 +970,7 @@ class ConsignacionFacturaService
             throw new Exception('No hay cantidades válidas para facturar.');
         }
 
-        return $this->aplicarModoIva($detalles, $modoIva);
+        return $detalles;
     }
 
     /**
@@ -758,7 +1076,9 @@ class ConsignacionFacturaService
         // IVA recalculado con la configuración VIGENTE (`calculo_iva_facturacion`): un borrador
         // guardado antes (o con otra configuración) no debe arrastrar su IVA a la factura. Si
         // cambia, el documento se actualiza junto con la factura (paso 3).
-        [$detalles, $totDoc] = $this->aplicarModoIva($detalles, IvaSubtotal::modoPunto((int) ($doc['id_punto_emision'] ?? 0), $idEmpresa, $empresaConfig));
+        // Los ítems adicionales (no vienen de una consignación) entran en el mismo cálculo.
+        $extras = $this->repository->getItemsExtra($idDoc, $idEmpresa);
+        [$detalles, $extras, $totDoc] = $this->aplicarModoIvaConExtras($detalles, $extras, IvaSubtotal::modoPunto((int) ($doc['id_punto_emision'] ?? 0), $idEmpresa, $empresaConfig));
         $ivaCambio = abs($totDoc['impuesto'] - round((float) ($doc['impuesto'] ?? 0), 2)) > 0.001
                   || abs($totDoc['total'] - round((float) ($doc['total'] ?? 0), 2)) > 0.001;
 
@@ -814,6 +1134,42 @@ class ConsignacionFacturaService
                 ]],
             ];
         }
+
+        // Ítems adicionales: líneas normales de la factura. Su stock lo saca la propia factura
+        // de la bodega elegida (no tienen reingreso: no salieron en consignación).
+        foreach ($extras as $x) {
+            $base = round((float) $x['subtotal'], 2);
+            $pct  = (float) ($x['porcentaje_impuesto'] ?? 0);
+            $iva  = round((float) $x['valor_impuesto'], 2);
+            $totalSinImp += $base;
+            $ivaTotal    += $iva;
+            $descTotal   += (float) ($x['descuento'] ?? 0);
+            $idBodegaX = (int) ($x['id_bodega'] ?? 0);
+            if ($idBodegaTop === 0 && $idBodegaX > 0) $idBodegaTop = $idBodegaX;
+
+            $detFactura[] = [
+                'id_producto'               => (int) $x['id_producto'],
+                'id_bodega'                 => $idBodegaX ?: null,
+                'descripcion'               => $x['producto_nombre'] ?? '',
+                'nombre'                    => $x['producto_nombre'] ?? '',
+                'codigo_principal'          => $x['producto_codigo'] ?? null,
+                'cantidad'                  => (float) $x['cantidad'],
+                'precio_unitario'           => (float) $x['precio_unitario'],
+                'descuento'                 => (float) ($x['descuento'] ?? 0),
+                'precio_total_sin_impuesto' => $base,
+                'id_tarifa_iva'             => (int) ($x['id_impuesto'] ?? 0),
+                'lote'                      => (isset($x['lote']) && $x['lote'] !== '') ? $x['lote'] : null,
+                'caducidad'                 => $x['fecha_caducidad'] ?? null,
+                'nup'                       => $x['nup'] ?? null,
+                'impuestos'                 => [[
+                    'codigo_impuesto'   => '2',
+                    'codigo_porcentaje' => $this->codigoPorcentajeSri($x, $pct),
+                    'tarifa'            => $pct,
+                    'base_imponible'    => $base,
+                    'valor'             => $iva,
+                ]],
+            ];
+        }
         $totalSinImp  = round($totalSinImp, 2);
         $ivaTotal     = round($ivaTotal, 2);
         $importeTotal = round($totalSinImp + $ivaTotal, 2);
@@ -834,6 +1190,12 @@ class ConsignacionFacturaService
         }
 
         try {
+        // 1b. Stock de los ítems adicionales. La factura se crea con sinValidarStock() (el stock
+        //     de las líneas de consignación lo pone el reingreso), así que la regla «solo stock
+        //     positivo» del establecimiento se revisa aquí para los adicionales, con candado
+        //     (CLAUDE.md §8) y ANTES del reingreso, que sumaría unidades que no son suyas.
+        $this->validarStockItemsExtra($extras, (new \App\repositories\modulos\EmpresaRepository())->getEstablecimientoConfig((int) $idEstablecimiento) ?? [], $idEmpresa, true);
+
         // 2. Reingreso de inventario a la bodega de origen. Existe para que la salida de la
         //    factura encuentre el stock, así que solo se hace si la factura la va a registrar
         //    («La facturación afecta al inventario» en su establecimiento). Sin salida, reingresar
@@ -932,6 +1294,9 @@ class ConsignacionFacturaService
             // Mismo IVA en el documento que en la factura generada (misma transacción).
             foreach ($detalles as $d) {
                 $this->repository->updateImpuestoDetalle((int) $d['id'], $idEmpresa, (float) $d['valor_impuesto'], (float) $d['total']);
+            }
+            foreach ($extras as $x) {
+                $this->repository->updateImpuestoItemExtra((int) $x['id'], $idEmpresa, (float) $x['valor_impuesto'], (float) $x['total'], $idUsuario);
             }
             $this->repository->update($idDoc, $idEmpresa, [
                 'subtotal'   => $totDoc['subtotal'],
@@ -1129,6 +1494,46 @@ class ConsignacionFacturaService
     }
 
     // ─── Helpers internos ─────────────────────────────────────────────────────
+
+    /**
+     * Regla «Facturar solo con stock positivo» del establecimiento de la serie aplicada a los
+     * ítems adicionales (bienes inventariables con bodega), sumando por producto, bodega y lote
+     * (si la línea lleva lote, el saldo es el de ese lote, como en Factura de Venta).
+     * Solo aplica si además «La facturación afecta al inventario».
+     *
+     * $bloquear: al generar la factura va dentro de su transacción y toma el candado de stock
+     * (CLAUDE.md §8); al guardar el borrador es solo un aviso anticipado, sin candado.
+     */
+    private function validarStockItemsExtra(array $extras, array $cfg, int $idEmpresa, bool $bloquear = false): void
+    {
+        if (!$extras) return;
+        if (!self::cfgActivo($cfg, 'facturacion_inventario', false) || !self::cfgActivo($cfg, 'factura_solo_stock_positivo', false)) {
+            return;
+        }
+        $requerido = [];
+        $nombres   = [];
+        foreach ($extras as $x) {
+            $idBodega = (int) ($x['id_bodega'] ?? 0);
+            $esBien   = \App\Helpers\Booleano::es($x['inventariable'] ?? false) && (($x['tipo_produccion'] ?? '01') !== '02');
+            if (!$esBien || $idBodega <= 0) continue;
+            $lote  = (isset($x['lote']) && $x['lote'] !== '' && $x['lote'] !== 'sin_lote') ? (string) $x['lote'] : '';
+            $clave = (int) $x['id_producto'] . ':' . $idBodega . ':' . $lote;
+            $requerido[$clave] = ($requerido[$clave] ?? 0) + (float) $x['cantidad'];
+            $nombres[$clave]   = (string) ($x['producto_nombre'] ?? 'Producto') . ($lote !== '' ? " (lote {$lote})" : '');
+        }
+        foreach ($requerido as $clave => $cant) {
+            [$idProducto, $idBodega, $lote] = explode(':', $clave, 3);
+            $idProducto = (int) $idProducto;
+            $idBodega   = (int) $idBodega;
+            if ($bloquear) {
+                $this->inventarioRepo->lockStock($idProducto, $idBodega, $idEmpresa);
+            }
+            $stock = $this->inventarioRepo->getStockActual($idProducto, $idBodega, $idEmpresa, null, null, $lote !== '' ? $lote : null);
+            if ($stock + 1e-9 < $cant) {
+                throw new Exception("Stock insuficiente para el ítem adicional \"{$nombres[$clave]}\": disponible {$stock}, requerido {$cant}. El establecimiento solo permite facturar con stock positivo.");
+            }
+        }
+    }
 
     private function reingresarLinea(array $d, int $idEmpresa, int $idUsuario, array $empresaConfig, int $idDoc, string $numDoc): void
     {

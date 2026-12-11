@@ -26,7 +26,9 @@ class CotizacionPublicidadRepository extends BaseRepository
         'numero'          => 'ROW(EXTRACT(YEAR FROM q.fecha_emision), q.numero, q.version)',
         'fecha_emision'   => 'q.fecha_emision',
         'cliente_nombre'  => 'c.nombre',
+        'contacto'        => 'q.contacto',
         'proyecto'        => 'q.proyecto',
+        'observaciones'   => 'q.observaciones',
         'vendedor_nombre' => 'ven.nombre',
         'presupuesto'     => self::PRESUPUESTO_NUM,
         'comision'        => 'q.comision',
@@ -57,6 +59,191 @@ class CotizacionPublicidadRepository extends BaseRepository
         array $orden = []
     ): array {
         $offset = ($page - 1) * $perPage;
+        ['where' => $where, 'params' => $params, 'joins' => $joins] = $this->filtroListado($idEmpresa, $buscar, $idUsuario);
+
+        $sqlCount = "SELECT COUNT(*) FROM cotizacion_publicidad_cabecera q $joins $where";
+        $total = $this->query($sqlCount, $params)->fetchColumn();
+
+        // Orden (una o varias columnas). Sin $orden se usa el par col/dir de siempre.
+        if ($orden === []) {
+            $orden = [['col' => $ordenCol, 'dir' => $ordenDir]];
+        }
+        $orderBy = OrdenListado::clausula($orden, self::MAPA_ORDEN, 'q.fecha_emision', 'q.id DESC');
+
+        $sql = "SELECT q.*,
+                       c.nombre         AS cliente_nombre,
+                       c.identificacion AS cliente_ruc,
+                       c.email          AS cliente_email,
+                       ven.nombre       AS vendedor_nombre,
+                       u.nombre         AS usuario_nombre
+                FROM cotizacion_publicidad_cabecera q $joins
+                $where
+                $orderBy" .($perPage > 0 ? " LIMIT $perPage OFFSET $offset" : "");
+
+        $rows = $this->query($sql, $params)->fetchAll();
+        return ['rows' => $rows, 'total' => (int) $total];
+    }
+
+    /**
+     * Vista agrupada: Cliente → Cotización (número + año) → Versiones.
+     *
+     * - Entran los clientes y cotizaciones que tienen al menos UNA versión que cumple el
+     *   buscador/filtros (mismo filtroListado() que la lista plana); se pagina por cliente.
+     * - La fila de cada cotización muestra su ÚLTIMA versión real (la de mayor versión,
+     *   aunque el filtro no la alcance) y cuántas versiones tiene; el total del cliente
+     *   suma solo esas últimas versiones (decisión del cliente: sumar todas duplicaría).
+     * - Bajo cada cotización van las versiones que cumplen el filtro, de la más nueva a la
+     *   más antigua.
+     * - Orden: clientes por nombre (ASC, o DESC si el orden pedido incluye Cliente DESC);
+     *   cotizaciones según el orden de la pantalla aplicado a su última versión.
+     *
+     * @param int $perPage Clientes por página; 0 = todos (exportación).
+     * @return array{clientes: array<int, array>, total: int}
+     */
+    public function getListadoAgrupado(
+        int $idEmpresa,
+        string $buscar = '',
+        int $page = 1,
+        int $perPage = 25,
+        ?int $idUsuario = null,
+        array $orden = []
+    ): array {
+        ['where' => $where, 'params' => $params, 'joins' => $joins] = $this->filtroListado($idEmpresa, $buscar, $idUsuario);
+        $anio = 'EXTRACT(YEAR FROM q.fecha_emision)::int';
+        // Versiones que cumplen el filtro: definen qué clientes y cotizaciones se ven.
+        $cte = "WITH m AS (SELECT q.id_cliente, q.numero, {$anio} AS anio FROM cotizacion_publicidad_cabecera q {$joins} {$where})";
+
+        $total = (int) $this->query("{$cte} SELECT COUNT(DISTINCT id_cliente) FROM m", $params)->fetchColumn();
+        if ($total === 0) {
+            return ['clientes' => [], 'total' => 0];
+        }
+
+        // Dirección del nombre de cliente: la del criterio «cliente_nombre», si lo hay.
+        $dirCliente = 'ASC';
+        $ordenCot   = [];
+        foreach ($orden as $c) {
+            if (($c['col'] ?? '') === 'cliente_nombre') {
+                $dirCliente = OrdenListado::primeraDir([$c], 'ASC');
+            } else {
+                $ordenCot[] = $c;
+            }
+        }
+        if ($ordenCot === []) {
+            $ordenCot = [['col' => 'numero', 'dir' => 'DESC']];
+        }
+
+        // ── 1. Página de clientes ──
+        $limite  = $perPage > 0 ? ' LIMIT ' . (int) $perPage . ' OFFSET ' . (int) (max(1, $page) - 1) * $perPage : '';
+        $clientes = $this->query(
+            "{$cte} SELECT c.id, c.nombre, c.identificacion
+               FROM clientes c
+              WHERE c.id IN (SELECT DISTINCT id_cliente FROM m)
+              ORDER BY c.nombre {$dirCliente}, c.id{$limite}",
+            $params
+        )->fetchAll(PDO::FETCH_ASSOC);
+        if ($clientes === []) {
+            return ['clientes' => [], 'total' => $total];
+        }
+
+        $inCli = [];
+        $paramsCli = [];
+        foreach ($clientes as $i => $c) {
+            $inCli[] = ":pc{$i}";
+            $paramsCli[":pc{$i}"] = (int) $c['id'];
+        }
+        $inCli = implode(',', $inCli);
+
+        // ── 2. Última versión de cada cotización con alguna coincidencia ──
+        // El alcance de «última versión» es el del usuario (empresa, no eliminadas y
+        // registros propios), no el del buscador. Placeholders propios (_b): PDO no admite
+        // repetir el mismo nombre en una sentencia.
+        $paramsUlt = $params + $paramsCli + [':id_empresa_b' => $idEmpresa];
+        $propios   = '';
+        if ($idUsuario !== null) {
+            $propios = ' AND b.created_by = :id_usuario_b';
+            $paramsUlt[':id_usuario_b'] = $idUsuario;
+        }
+        $orderCot = OrdenListado::clausula($ordenCot, self::MAPA_ORDEN, 'ROW(EXTRACT(YEAR FROM q.fecha_emision), q.numero, q.version)', 'q.id DESC');
+        $ultimas = $this->query(
+            "{$cte}
+             SELECT q.*,
+                    c.nombre         AS cliente_nombre,
+                    c.identificacion AS cliente_ruc,
+                    c.email          AS cliente_email,
+                    ven.nombre       AS vendedor_nombre,
+                    u.nombre         AS usuario_nombre
+               FROM (
+                    SELECT DISTINCT ON (b.id_cliente, b.numero, EXTRACT(YEAR FROM b.fecha_emision)) b.*,
+                           COUNT(*) OVER (PARTITION BY b.id_cliente, b.numero, EXTRACT(YEAR FROM b.fecha_emision)) AS num_versiones
+                      FROM cotizacion_publicidad_cabecera b
+                     WHERE b.id_empresa = :id_empresa_b AND b.eliminado = FALSE{$propios}
+                       AND b.id_cliente IN ({$inCli})
+                     ORDER BY b.id_cliente, b.numero, EXTRACT(YEAR FROM b.fecha_emision), b.version DESC, b.id DESC
+                    ) q
+              INNER JOIN clientes c ON q.id_cliente = c.id
+               LEFT JOIN vendedores ven ON q.id_vendedor = ven.id
+               LEFT JOIN usuarios u ON q.id_usuario = u.id
+              WHERE (q.id_cliente, q.numero, {$anio}) IN (SELECT id_cliente, numero, anio FROM m)
+              {$orderCot}",
+            $paramsUlt
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        // ── 3. Versiones que cumplen el filtro, de esos clientes ──
+        $versiones = $this->query(
+            "SELECT q.*,
+                    c.nombre         AS cliente_nombre,
+                    c.identificacion AS cliente_ruc,
+                    c.email          AS cliente_email,
+                    ven.nombre       AS vendedor_nombre,
+                    u.nombre         AS usuario_nombre
+               FROM cotizacion_publicidad_cabecera q {$joins}
+               {$where} AND q.id_cliente IN ({$inCli})
+              ORDER BY q.version DESC, q.id DESC",
+            $params + $paramsCli
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        // ── Armar el árbol en el orden ya resuelto por SQL ──
+        $clave = static fn(array $r): string =>
+            $r['id_cliente'] . '-' . $r['numero'] . '-' . date('Y', strtotime((string) $r['fecha_emision']));
+        $versPorCot = [];
+        foreach ($versiones as $v) {
+            $versPorCot[$clave($v)][] = $v;
+        }
+        $cotsPorCli = [];
+        foreach ($ultimas as $u) {
+            $k = $clave($u);
+            $cotsPorCli[(int) $u['id_cliente']][] = [
+                'clave'         => $k,
+                'ultima'        => $u,
+                'num_versiones' => (int) $u['num_versiones'],
+                'versiones'     => $versPorCot[$k] ?? [],
+            ];
+        }
+
+        $out = [];
+        foreach ($clientes as $c) {
+            $cots = $cotsPorCli[(int) $c['id']] ?? [];
+            $out[] = [
+                'id'             => (int) $c['id'],
+                'nombre'         => (string) $c['nombre'],
+                'identificacion' => (string) ($c['identificacion'] ?? ''),
+                'cotizaciones'   => $cots,
+                // Solo la última versión de cada cotización.
+                'total'          => round(array_sum(array_map(fn($x) => (float) $x['ultima']['importe_total'], $cots)), 2),
+            ];
+        }
+        return ['clientes' => $out, 'total' => $total];
+    }
+
+    /**
+     * WHERE del listado (empresa, eliminado, registros propios, texto libre y filtros
+     * `clave:valor`) y sus JOIN. Lo comparten la lista plana (getListado) y la vista
+     * agrupada por cliente (getListadoAgrupado): las dos filtran exactamente igual.
+     *
+     * @return array{where:string, params:array, joins:string}
+     */
+    private function filtroListado(int $idEmpresa, string $buscar, ?int $idUsuario): array
+    {
         $params = [':id_empresa' => $idEmpresa];
 
         $where = "WHERE q.id_empresa = :id_empresa AND q.eliminado = FALSE";
@@ -148,27 +335,7 @@ class CotizacionPublicidadRepository extends BaseRepository
                   LEFT JOIN vendedores ven ON q.id_vendedor = ven.id
                   LEFT JOIN usuarios u ON q.id_usuario = u.id";
 
-        $sqlCount = "SELECT COUNT(*) FROM cotizacion_publicidad_cabecera q $joins $where";
-        $total = $this->query($sqlCount, $params)->fetchColumn();
-
-        // Orden (una o varias columnas). Sin $orden se usa el par col/dir de siempre.
-        if ($orden === []) {
-            $orden = [['col' => $ordenCol, 'dir' => $ordenDir]];
-        }
-        $orderBy = OrdenListado::clausula($orden, self::MAPA_ORDEN, 'q.fecha_emision', 'q.id DESC');
-
-        $sql = "SELECT q.*,
-                       c.nombre         AS cliente_nombre,
-                       c.identificacion AS cliente_ruc,
-                       c.email          AS cliente_email,
-                       ven.nombre       AS vendedor_nombre,
-                       u.nombre         AS usuario_nombre
-                FROM cotizacion_publicidad_cabecera q $joins
-                $where
-                $orderBy" .($perPage > 0 ? " LIMIT $perPage OFFSET $offset" : "");
-
-        $rows = $this->query($sql, $params)->fetchAll();
-        return ['rows' => $rows, 'total' => (int) $total];
+        return ['where' => $where, 'params' => $params, 'joins' => $joins];
     }
 
     /** Ejecutivos (vendedores) con alguna cotización en la empresa (select del modal de filtros). */
@@ -286,6 +453,7 @@ class CotizacionPublicidadRepository extends BaseRepository
                        c.direccion      AS cliente_direccion,
                        c.email          AS cliente_email,
                        c.telefono       AS cliente_telefono,
+                       c.plazo          AS cliente_plazo,
                        ven.nombre       AS vendedor_nombre,
                        u.nombre         AS usuario_nombre
                 FROM cotizacion_publicidad_cabecera q
@@ -295,6 +463,31 @@ class CotizacionPublicidadRepository extends BaseRepository
                 WHERE q.id = ? AND q.eliminado = FALSE";
         $row = $this->query($sql, [$id])->fetch();
         return $row ?: null;
+    }
+
+    /**
+     * Candado de la numeración (cliente + año) dentro de la transacción en curso (CLAUDE.md §8):
+     * leer MAX(numero|version) → +1 → insertar va bajo este candado, o dos guardados a la vez
+     * para el mismo cliente sacan el mismo número. Se libera solo al COMMIT/ROLLBACK.
+     */
+    public function lockNumeracion(int $idEmpresa, int $idCliente, int $anio): void
+    {
+        $this->query(
+            "SELECT pg_advisory_xact_lock(hashtext('cotpub_numero:' || CAST(:e AS text) || ':' || CAST(:c AS text) || ':' || CAST(:a AS text)))",
+            [':e' => $idEmpresa, ':c' => $idCliente, ':a' => $anio]
+        );
+    }
+
+    /**
+     * Candado de una cotización mientras se genera su factura: dos ventanas no pueden
+     * facturarla a la vez (la regla «una sola factura activa» se revalida bajo este candado).
+     */
+    public function lockFacturacion(int $idCotizacion): void
+    {
+        $this->query(
+            "SELECT pg_advisory_xact_lock(hashtext('cotpub_factura:' || CAST(:id AS text)))",
+            [':id' => $idCotizacion]
+        );
     }
 
     /**

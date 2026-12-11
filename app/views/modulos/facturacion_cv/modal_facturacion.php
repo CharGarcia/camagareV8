@@ -22,6 +22,11 @@
     #modalFaccvCargar .modal-header { background-color: #d3dae3; border-bottom: 1px solid #c4ccd6; }
     #modalFaccvCargar .modal-footer { background-color: #d3dae3; border-top: 1px solid #c4ccd6; }
     #modalFaccvCargar .table { background-color: #fff; }
+
+    /* Ítems adicionales (no vienen de una consignación): controles en la fila */
+    .modal-factura .faccv-extra .input-detalle { height: 26px !important; }
+    .modal-factura .faccv-extra select.input-detalle { padding-right: 22px !important; min-width: 120px; }
+    #faccv_prod_dd { position: fixed; z-index: 2000; max-height: 260px; overflow-y: auto; min-width: 360px; }
 </style>
 
 <div class="modal fade modal-factura" id="modalFacturacionCv" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
@@ -184,7 +189,10 @@
                                         </table>
                                     </div>
                                     <div class="p-2 border-top bg-light d-flex justify-content-between align-items-center">
-                                        <span class="small text-muted"><i class="bi bi-info-circle me-1"></i> Los productos provienen de consignaciones entregadas con saldo.</span>
+                                        <div class="d-flex align-items-center gap-3">
+                                            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-bold" id="faccv_btn_add_item" onclick="faccvAgregarItemExtra()" title="Agregar un producto o servicio que no viene de una consignación"><i class="bi bi-plus-circle me-1"></i> Agregar ítem adicional</button>
+                                            <span class="small text-muted"><i class="bi bi-info-circle me-1"></i> Los productos provienen de consignaciones entregadas con saldo; los ítems adicionales salen de la bodega elegida.</span>
+                                        </div>
                                         <div class="small fw-bold text-muted pe-2">Items: <span id="faccv_count_items">0</span></div>
                                     </div>
                                 </div>
@@ -287,31 +295,7 @@
                                 <i class="bi bi-info-circle text-primary"></i>
                                 <span>Reversa (a costo) de la consignación: <em>Inventario</em> contra <em>Mercadería en consignación</em>. La mercadería vuelve del poder de terceros para poder facturarla.</span>
                             </div>
-                            <div class="border rounded-3 overflow-hidden bg-white shadow-sm">
-                                <div class="table-responsive" style="max-height:320px;">
-                                    <table class="table table-sm mb-0 text-nowrap">
-                                        <thead>
-                                            <tr class="table-light border-bottom">
-                                                <th class="ps-3 py-2 small fw-bold text-muted" style="width:50%;">Cuenta Contable</th>
-                                                <th class="py-2 small fw-bold text-muted text-end pe-3" style="width:20%;">Débito / Debe</th>
-                                                <th class="py-2 small fw-bold text-muted text-end pe-3" style="width:20%;">Crédito / Haber</th>
-                                                <th class="py-2 small fw-bold text-muted" style="width:10%;">Ref.</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="faccv-tbody-asiento">
-                                            <tr><td colspan="4" class="text-center py-4 text-muted">Guarde el documento para ver el asiento (se calcula a costo).</td></tr>
-                                        </tbody>
-                                        <tfoot class="bg-light fw-bold border-top">
-                                            <tr>
-                                                <td class="text-end py-2">Totales:</td>
-                                                <td class="text-end pe-3 py-2 text-primary" id="faccv-asiento-total-debe">0.00</td>
-                                                <td class="text-end pe-3 py-2 text-primary" id="faccv-asiento-total-haber">0.00</td>
-                                                <td class="py-2"><span id="faccv-asiento-badge" class="badge bg-secondary bg-opacity-10 text-secondary border px-2">—</span></td>
-                                            </tr>
-                                        </tfoot>
-                                    </table>
-                                </div>
-                            </div>
+                            <?php $prefijo = 'faccv'; require MVC_APP . '/views/partials/asiento_tab.php'; ?>
                         </div>
                         <?php endif; ?>
                     </div>
@@ -428,6 +412,21 @@
 </div>
 
 <script>
+// Bodegas que el usuario puede usar para los ítems adicionales (BodegaRepository::getBodegasPermitidas).
+window.FACCV_BODEGAS = <?= json_encode(array_map(static fn($b) => [
+    'id'         => (int) $b['id'],
+    'nombre'     => (string) ($b['nombre'] ?? ''),
+    'es_default' => in_array($b['es_default'] ?? false, [true, 't', 'true', 1, '1'], true),
+], $bodegas ?? []), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>;
+// Configuración de facturación (Empresa → Facturación) por punto de emisión, que cumplen los
+// ítems adicionales según la serie del documento (FacturacionCvController::configFacturacionJs).
+window.FACCV_CFG_PUNTO = <?= json_encode((object) ($cfgFactPunto ?? [])) ?>;
+window.FACCV_CFG_DEF   = <?= json_encode((object) ($cfgFactDefecto ?? [])) ?>;
+window.FACCV_TARIFAS   = <?= json_encode(array_map(static fn($t) => [
+    'id'    => (int) $t['id'],
+    'porc'  => (float) ($t['porcentaje_iva'] ?? 0),
+    'nombre'=> (string) ($t['tarifa'] ?? ''),
+], $tarifasIva ?? []), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>;
 (function () {
     const RUTA = window.RUTA_MODULO_FACCV;
     const DEC_P = (window.EMPRESA_CONFIG && window.EMPRESA_CONFIG.decimales_precio) || 2;
@@ -502,6 +501,7 @@
     function setEditable(editable) {
         ['faccv_fecha','faccv_select_serie','faccv_cliente_busqueda','faccv_id_vendedor','faccv_observaciones','faccv_dias_credito','faccv_plazo_unidad'].forEach(id => { const el = $(id); if (el) el.disabled = !editable; });
         const bc = $('faccv_btn_cargar'); if (bc) bc.style.display = editable ? '' : 'none';
+        const bi = $('faccv_btn_add_item'); if (bi) bi.classList.toggle('d-none', !editable);
         const ba = $('faccv_btn_add_pago'); if (ba) ba.classList.toggle('d-none', !editable);
         document.querySelectorAll('#faccv_pagos_container .faccv-fpago, #faccv_pagos_container .faccv-vpago').forEach(el => { el.disabled = !editable; });
         $('faccv_btn_add_info').classList.toggle('d-none', !editable);
@@ -642,7 +642,14 @@
             cantidad: num(d.cantidad), descuento: num(d.descuento), readonly: !editable,
             permitirDuplicado: true // pintar TODAS las líneas guardadas (ver addLinea)
         }));
-        if (!dets.length) body.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">Sin líneas.</td></tr>';
+        (r.items_extra || []).forEach(x => addItemExtra({
+            id_producto: x.id_producto, producto_codigo: x.producto_codigo, producto_nombre: x.producto_nombre,
+            es_bien: esBienProducto(x), id_bodega: x.id_bodega,
+            precio: x.precio_unitario, cantidad: x.cantidad, descuento: x.descuento, porc: x.porcentaje_impuesto,
+            id_impuesto: x.id_impuesto, lote: x.lote, fecha_caducidad: x.fecha_caducidad, nup: x.nup,
+            readonly: !editable
+        }));
+        if (!dets.length && !(r.items_extra || []).length) body.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">Sin líneas.</td></tr>';
         recalc();
         } catch (err) {
             console.error('Error cargando facturación de consignación:', err);
@@ -673,6 +680,7 @@
         const est = opt.dataset.codEst || '', punto = opt.dataset.codPunto || '';
         $('faccv_serie').value = est + '-' + punto; $('faccv_establecimiento').value = est; $('faccv_punto_emision').value = punto; $('faccv_id_punto_emision').value = idPunto;
         recalc(); // otra serie puede ser de otro establecimiento, con otro modo de IVA
+        faccvExtraAplicarCfg(); // …y con otra configuración de facturación para los adicionales
         const res = await fetch(`${RUTA}/getSecuencialAjax?id_punto_emision=${idPunto}&fecha=${encodeURIComponent(document.getElementById('faccv_fecha')?.value || '')}`);
         const data = await res.json();
         if (!data.ok) { $('faccv_secuencial').value=''; Swal.fire('Atención', data.msg || 'No hay secuencial configurado.', 'warning'); return; }
@@ -1005,6 +1013,8 @@
         const neto = Math.max(0, precio * cant - desc);
         const tr = document.createElement('tr'); tr.className = 'row-detalle';
         tr.dataset.idcd = idcd; tr.dataset.porc = porc;
+        // Las líneas de consignación van siempre antes que los ítems adicionales.
+        const primerExtra = body.querySelector('tr[data-extra]');
         tr.dataset.precio = precio; tr.dataset.cant = cant; tr.dataset.desc = desc;
         tr.innerHTML = `
             <td class="ps-3 small">${esc(cfg.numero || '')}</td>
@@ -1021,14 +1031,415 @@
             <td class="text-center small">${fmtPct(porc)}</td>
             <td class="text-end small pe-3 fw-semibold faccv-sub">${neto.toFixed(2)}</td>
             <td class="text-center">${cfg.readonly ? '' : `<i class="bi bi-x-circle remove-row" role="button" onclick="faccvQuitar(this)" title="Quitar"></i>`}</td>`;
-        body.appendChild(tr);
+        body.insertBefore(tr, primerExtra);
         $('faccv_lineas_info').textContent = contarLineas() + ' línea(s)';
         return true;
     }
 
+    // Filas de la tabla principal: líneas de consignación (data-idcd) + ítems adicionales (data-extra).
+    const SEL_FILAS = '#faccv_lineas_body tr[data-idcd], #faccv_lineas_body tr[data-extra]';
+
     // Número de líneas realmente pintadas. NO usar added.size: un documento puede tener
     // varias líneas con el mismo id_consignacion_detalle (ver addLinea).
-    function contarLineas() { return document.querySelectorAll('#faccv_lineas_body tr[data-idcd]').length; }
+    function contarLineas() { return document.querySelectorAll(SEL_FILAS).length; }
+
+    // ── Ítems adicionales ────────────────────────────────────────────────────
+    // Productos o servicios del catálogo que NO vienen de una consignación (transporte, un
+    // producto extra…). Precio, cantidad y descuento se editan en la fila; un bien
+    // inventariable necesita bodega: la factura generada saca de ahí su stock. El servidor
+    // vuelve a leer nombre e IVA del catálogo (ConsignacionFacturaService::normalizarItemsExtra).
+    function esBienProducto(p) {
+        const inv = p.inventariable;
+        const esInv = inv === true || inv === 't' || inv === 'true' || inv === 1 || inv === '1';
+        return esInv && String(p.tipo_produccion || '01') !== '02';
+    }
+    function bodegaPorDefecto() {
+        const lista = window.FACCV_BODEGAS || [];
+        const def = lista.find(b => b.es_default) || lista[0];
+        return def ? def.id : '';
+    }
+    function opcionesBodega(sel) {
+        const lista = window.FACCV_BODEGAS || [];
+        let html = '<option value="">— Sin bodega —</option>';
+        lista.forEach(b => { html += `<option value="${b.id}" ${String(b.id) === String(sel) ? 'selected' : ''}>${esc(b.nombre)}</option>`; });
+        return html;
+    }
+    function nombreBodega(id) {
+        const b = (window.FACCV_BODEGAS || []).find(x => String(x.id) === String(id));
+        return b ? b.nombre : '';
+    }
+
+    // cfg: {id_producto, producto_codigo, producto_nombre, es_bien, id_bodega, bodega_nombre, precio, cantidad, descuento, porc, readonly}
+    function addItemExtra(cfg) {
+        const body = $('faccv_lineas_body');
+        if (body.querySelector('td[colspan]')) body.innerHTML = '';
+        const precio = num(cfg.precio), porc = num(cfg.porc), cant = cfg.cantidad === undefined ? 1 : num(cfg.cantidad), desc = num(cfg.descuento);
+        const neto = round2(Math.max(0, round2(precio * cant) - desc));
+        const tr = document.createElement('tr');
+        tr.className = 'row-detalle faccv-extra';
+        tr.dataset.extra = '1';
+        tr.dataset.idprod = cfg.id_producto || '';
+        tr.dataset.esbien = cfg.es_bien ? '1' : '0';
+        tr.dataset.porc = porc; tr.dataset.precio = precio; tr.dataset.cant = cant; tr.dataset.desc = desc;
+        tr.dataset.idimp = cfg.id_impuesto || '';
+        tr.dataset.lote = cfg.lote || ''; tr.dataset.cad = cfg.fecha_caducidad || ''; tr.dataset.nup = cfg.nup || '';
+        tr.dataset.precios = JSON.stringify(cfg.id_producto ? [{ precio: precio, nombre: '' }] : []);
+        const etiqueta = cfg.id_producto ? ((cfg.producto_codigo ? cfg.producto_codigo + ' · ' : '') + (cfg.producto_nombre || '')) : '';
+        const badge = '<span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25" title="Ítem adicional: no viene de una consignación">Adicional</span>';
+        if (cfg.readonly) {
+            tr.dataset.ro = '1';
+            tr.innerHTML = `
+                <td class="ps-3 small">${badge}</td>
+                <td class="small">${esc(etiqueta)}</td>
+                <td class="small">${esc(textoLoteExtra(cfg)) || '—'}</td>
+                <td class="small">${esc(cfg.bodega_nombre || nombreBodega(cfg.id_bodega) || '—')}</td>
+                <td class="text-end small">${precio.toFixed(DEC_P)}</td>
+                <td class="text-end small">${cant.toFixed(2)}</td>
+                <td class="text-end small">${desc.toFixed(2)}</td>
+                <td class="text-center small">${fmtPct(porc)}</td>
+                <td class="text-end small pe-3 fw-semibold faccv-sub">${neto.toFixed(2)}</td>
+                <td></td>`;
+        } else {
+            const idBod = (cfg.id_bodega !== undefined && cfg.id_bodega !== null) ? cfg.id_bodega : bodegaPorDefecto();
+            tr.innerHTML = `
+                <td class="ps-3 small">${badge}</td>
+                <td style="min-width:260px;">
+                    <input type="text" class="form-control form-control-sm input-detalle faccv-extra-prod" placeholder="Buscar producto o servicio..." value="${esc(etiqueta)}" autocomplete="off"
+                           oninput="faccvExtraBuscar(this)" onkeydown="faccvExtraTecla(event, this)" ${cfg.id_producto ? 'readonly' : ''}>
+                    <div class="faccv-extra-stock x-small text-muted" style="font-size:.68rem;"></div>
+                </td>
+                <td class="faccv-extra-lote-td" style="min-width:120px;"></td>
+                <td><select class="form-select form-select-sm input-detalle faccv-extra-bodega" onchange="faccvExtraBodega(this)">${opcionesBodega(idBod)}</select></td>
+                <td class="text-end faccv-extra-precio-td"></td>
+                <td class="text-end"><input type="text" inputmode="decimal" class="form-control form-control-sm input-detalle text-end faccv-extra-cant faccv-num" style="width:70px;" value="${cant}" oninput="faccvExtraCalc(this)" onblur="faccvExtraCantBlur(this)"></td>
+                <td class="text-end faccv-extra-desc-td"></td>
+                <td class="text-center small faccv-extra-iva"></td>
+                <td class="text-end small pe-3 fw-semibold faccv-sub">${neto.toFixed(2)}</td>
+                <td class="text-center"><i class="bi bi-x-circle remove-row" role="button" onclick="faccvQuitar(this)" title="Quitar"></i></td>`;
+            tr.dataset.bodega = idBod || '';
+        }
+        body.appendChild(tr);
+        if (!cfg.readonly) pintarControlesExtra(tr);
+        $('faccv_lineas_info').textContent = contarLineas() + ' línea(s)';
+        return tr;
+    }
+
+    window.faccvAgregarItemExtra = function () {
+        const tr = addItemExtra({ cantidad: 1, precio: 0, descuento: 0, porc: 0 });
+        recalc();
+        const inp = tr.querySelector('.faccv-extra-prod');
+        if (inp) inp.focus();
+    };
+
+    // Precio o cantidad cambiados en la fila: actualiza data-*, capea el descuento y repinta.
+    window.faccvExtraCalc = function (inp) {
+        const tr = inp.closest('tr'); if (!tr) return;
+        const inpP = tr.querySelector('.faccv-extra-precio');
+        let precio = inpP ? num(inpP.value) : num(tr.dataset.precio); if (precio < 0) precio = 0;
+        let cant = num(tr.querySelector('.faccv-extra-cant')?.value); if (cant < 0) cant = 0;
+        tr.dataset.precio = precio; tr.dataset.cant = cant;
+        const inpDesc = tr.querySelector('.faccv-input-desc');
+        if (inpDesc) { faccvLineaDesc(inpDesc); return; } // capea el descuento al nuevo bruto y recalcula
+        const bruto = round2(precio * cant);
+        if (num(tr.dataset.desc) > bruto) tr.dataset.desc = bruto;
+        tr.querySelector('.faccv-sub').textContent = round2(Math.max(0, bruto - num(tr.dataset.desc))).toFixed(2);
+        recalc();
+    };
+
+    window.faccvExtraBodega = function (sel) {
+        const tr = sel.closest('tr'); if (!tr) return;
+        tr.dataset.bodega = sel.value || '';
+        const info = tr.querySelector('.faccv-extra-stock'); if (info) info.textContent = '';
+        tr._lotes = undefined; tr.dataset.lote = ''; tr.dataset.cad = '';
+        pintarLoteExtra(tr);
+    };
+
+    // Buscador de producto de la fila: lista flotante (position:fixed en <body>), si no el
+    // scroll de la tabla la recortaría.
+    let tProd = null, prodInput = null;
+    function prodDropdown() {
+        let dd = $('faccv_prod_dd');
+        if (!dd) {
+            dd = document.createElement('div');
+            dd.id = 'faccv_prod_dd';
+            dd.className = 'list-group shadow d-none';
+            document.body.appendChild(dd);
+        }
+        return dd;
+    }
+    function cerrarProdDropdown() { const dd = $('faccv_prod_dd'); if (dd) dd.classList.add('d-none'); }
+
+    window.faccvExtraBuscar = function (inp) {
+        clearTimeout(tProd);
+        prodInput = inp;
+        const q = inp.value.trim();
+        if (q.length < 2) { cerrarProdDropdown(); return; }
+        tProd = setTimeout(async () => {
+            const tr = inp.closest('tr');
+            const idBod = tr ? (tr.dataset.bodega || '') : '';
+            let data;
+            try {
+                const res = await fetch(`${RUTA}/getProductosAjax?q=${encodeURIComponent(q)}&id_bodega=${encodeURIComponent(idBod)}`);
+                data = await res.json();
+            } catch (e) { return; }
+            if (prodInput !== inp) return; // ya se está buscando en otra fila
+            const dd = prodDropdown();
+            dd.innerHTML = '';
+            const lista = (data && data.ok && data.data) ? data.data : [];
+            lista.forEach(p => {
+                const a = document.createElement('a'); a.href = '#'; a.className = 'list-group-item list-group-item-action py-1 small';
+                const stock = (p.es_bien && p.stock !== null && p.stock !== undefined) ? ` <span class="badge bg-light text-dark border ms-1">Stock ${num(p.stock).toFixed(2)}</span>` : (p.es_bien ? '' : ' <span class="badge bg-secondary bg-opacity-10 text-secondary ms-1">Servicio</span>');
+                a.innerHTML = `<span class="text-muted">${esc(p.codigo || '')}</span> <span class="fw-bold">${esc(p.nombre)}</span> <span class="text-primary ms-1">$${num(p.precio_base).toFixed(DEC_P)}</span>${stock}`;
+                a.onmousedown = (ev) => { ev.preventDefault(); faccvExtraSeleccionar(inp, p); };
+                dd.appendChild(a);
+            });
+            if (!lista.length) dd.innerHTML = '<span class="list-group-item small text-muted">Sin resultados.</span>';
+            const r = inp.getBoundingClientRect();
+            dd.style.left = r.left + 'px';
+            dd.style.top = (r.bottom + 2) + 'px';
+            dd.style.width = Math.max(r.width, 360) + 'px';
+            dd.classList.remove('d-none');
+        }, 300);
+    };
+
+    function faccvExtraSeleccionar(inp, p) {
+        const tr = inp.closest('tr'); if (!tr) return;
+        cerrarProdDropdown();
+        tr.dataset.idprod = p.id;
+        tr.dataset.esbien = p.es_bien ? '1' : '0';
+        tr.dataset.porc = num(p.porcentaje_impuesto);
+        tr.dataset.idimp = p.id_impuesto || '';
+        tr.dataset.precio = num(num(p.precio_base).toFixed(DEC_P));
+        // Precios que se pueden elegir aunque la serie no permita editar el precio: el base y los
+        // de su lista de precios (el servidor acepta solo esos: getPreciosPermitidos).
+        const precios = [{ precio: num(p.precio_base), nombre: 'Precio base' }];
+        (p.precios_lista || []).forEach(pl => {
+            const v = num(pl.precio);
+            if (!precios.some(x => Math.abs(x.precio - v) < 0.000001)) precios.push({ precio: v, nombre: pl.nombre_precio || '' });
+        });
+        tr.dataset.precios = JSON.stringify(precios);
+        tr._lotes = undefined; tr.dataset.lote = ''; tr.dataset.cad = ''; tr.dataset.nup = '';
+        inp.value = (p.codigo ? p.codigo + ' · ' : '') + (p.nombre || '');
+        inp.readOnly = true; // selección tipo "chip": Backspace/Delete la limpia entera
+        const info = tr.querySelector('.faccv-extra-stock');
+        if (info) info.textContent = (p.es_bien && p.stock !== null && p.stock !== undefined) ? 'Stock en la bodega: ' + num(p.stock).toFixed(2) : '';
+        pintarControlesExtra(tr);
+        faccvExtraCalc(tr.querySelector('.faccv-extra-cant'));
+        const inpCant = tr.querySelector('.faccv-extra-cant');
+        if (inpCant) { inpCant.focus(); inpCant.select(); }
+    }
+
+    window.faccvExtraTecla = function (ev, inp) {
+        const tr = inp.closest('tr'); if (!tr) return;
+        if (tr.dataset.idprod && (ev.key === 'Backspace' || ev.key === 'Delete')) {
+            ev.preventDefault();
+            tr.dataset.idprod = ''; tr.dataset.esbien = '0'; tr.dataset.porc = 0; tr.dataset.idimp = '';
+            tr.dataset.precios = '[]'; tr._lotes = undefined; tr.dataset.lote = ''; tr.dataset.cad = ''; tr.dataset.nup = '';
+            inp.value = ''; inp.readOnly = false;
+            pintarControlesExtra(tr);
+            const info = tr.querySelector('.faccv-extra-stock'); if (info) info.textContent = '';
+            cerrarProdDropdown();
+            recalc();
+        } else if (ev.key === 'Escape') {
+            cerrarProdDropdown();
+        }
+    };
+
+    // ── Configuración de facturación de la serie aplicada a los adicionales ──
+    // Igual que Factura de Venta: precio / descuento / IVA editables o no, y lote, caducidad
+    // y NUP obligatorios para bienes inventariables. El servidor lo vuelve a revisar.
+    function cfgFact() {
+        const id = $('faccv_id_punto_emision')?.value || '';
+        return Object.assign({ editar_precio: true, editar_descuento: true, editar_iva: true,
+                               obligatorio_lotes: false, obligatorio_cad: false, obligatorio_nup: false },
+                             window.FACCV_CFG_DEF || {}, (window.FACCV_CFG_PUNTO || {})[id] || {});
+    }
+    function fechaCorta(iso) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+        return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+    }
+    function textoLoteExtra(x) {
+        const partes = [];
+        if (x.lote) partes.push(x.lote === 'sin_lote' ? 'Sin lote' : 'Lote ' + x.lote);
+        if (x.fecha_caducidad) partes.push('Vence ' + fechaCorta(x.fecha_caducidad));
+        if (x.nup) partes.push('NUP ' + x.nup);
+        return partes.join(' · ');
+    }
+    function pintarControlesExtra(tr) {
+        if (!tr || tr.dataset.ro) return;
+        const c = cfgFact();
+        const precio = num(tr.dataset.precio), desc = num(tr.dataset.desc), porc = num(tr.dataset.porc);
+
+        // Precio
+        const tdP = tr.querySelector('.faccv-extra-precio-td');
+        if (tdP) {
+            let precios = []; try { precios = JSON.parse(tr.dataset.precios || '[]'); } catch (e) {}
+            if (c.editar_precio) {
+                tdP.innerHTML = `<input type="text" inputmode="decimal" class="form-control form-control-sm input-detalle text-end faccv-extra-precio faccv-num" style="width:86px;" value="${precio.toFixed(DEC_P)}" oninput="faccvExtraCalc(this)">`;
+            } else if (precios.length > 1) {
+                tdP.innerHTML = `<select class="form-select form-select-sm input-detalle text-end faccv-extra-precio-sel" style="min-width:96px;" onchange="faccvExtraPrecioSel(this)" title="La serie no permite editar el precio: elija uno de la lista del producto">`
+                    + precios.map(pp => `<option value="${pp.precio}" ${Math.abs(pp.precio - precio) < 0.000001 ? 'selected' : ''}>${num(pp.precio).toFixed(DEC_P)}${pp.nombre ? ' · ' + esc(pp.nombre) : ''}</option>`).join('')
+                    + `</select>`;
+            } else {
+                tdP.innerHTML = `<span class="small" title="La serie no permite editar el precio en la factura">${precio.toFixed(DEC_P)}</span>`;
+            }
+        }
+
+        // Descuento
+        const tdD = tr.querySelector('.faccv-extra-desc-td');
+        if (tdD) {
+            if (c.editar_descuento) {
+                tdD.innerHTML = `<div class="d-flex align-items-center justify-content-end">
+                        <input type="text" inputmode="decimal" class="form-control form-control-sm input-detalle text-end text-danger faccv-input-desc faccv-num" style="width:74px;" value="${desc.toFixed(2)}" oninput="faccvLineaDesc(this)" onblur="faccvLineaDescBlur(this)">
+                        <button type="button" class="btn btn-link btn-sm p-0 ps-1 text-primary shadow-none border-0" onclick="faccvAbrirDescuento(this)" title="Aplicar descuento rápido (% o $)"><i class="bi bi-plus-circle"></i></button>
+                    </div>`;
+            } else {
+                tr.dataset.desc = 0; // la serie no permite descuentos en la factura
+                tdD.innerHTML = `<span class="small" title="La serie no permite descuentos en la factura">0.00</span>`;
+            }
+        }
+
+        // IVA
+        const tdI = tr.querySelector('.faccv-extra-iva');
+        if (tdI) {
+            const tarifas = window.FACCV_TARIFAS || [];
+            if (c.editar_iva && tr.dataset.idprod && tarifas.length) {
+                const idSel = String(tr.dataset.idimp || '');
+                tdI.innerHTML = `<select class="form-select form-select-sm input-detalle text-center faccv-extra-iva-sel" style="min-width:70px;" onchange="faccvExtraIva(this)">`
+                    + tarifas.map(t => `<option value="${t.id}" data-porc="${t.porc}" ${String(t.id) === idSel ? 'selected' : ''}>${esc(t.nombre || fmtPct(t.porc))}</option>`).join('')
+                    + `</select>`;
+            } else {
+                tdI.textContent = fmtPct(porc);
+            }
+        }
+
+        pintarLoteExtra(tr);
+        const sub = tr.querySelector('.faccv-sub');
+        if (sub) sub.textContent = round2(Math.max(0, round2(num(tr.dataset.precio) * num(tr.dataset.cant)) - num(tr.dataset.desc))).toFixed(2);
+    }
+
+    // Lote / caducidad (selector con los lotes con saldo de la bodega) y NUP, solo para
+    // bienes inventariables y solo si la serie los exige.
+    function pintarLoteExtra(tr) {
+        const td = tr.querySelector('.faccv-extra-lote-td'); if (!td) return;
+        const c = cfgFact();
+        const esBien = tr.dataset.esbien === '1' && !!tr.dataset.idprod;
+        const pideLote = esBien && (c.obligatorio_lotes || c.obligatorio_cad);
+        const pideNup  = esBien && c.obligatorio_nup;
+        if (!pideLote && !pideNup) {
+            tr.dataset.lote = ''; tr.dataset.cad = ''; tr.dataset.nup = '';
+            td.innerHTML = '<span class="small text-muted">—</span>';
+            return;
+        }
+        let html = '';
+        if (pideLote) {
+            if (!tr.dataset.bodega) {
+                html += '<div class="small text-muted">Elija la bodega</div>';
+            } else if (tr._lotes === undefined) {
+                html += '<div class="small text-muted">Cargando lotes…</div>';
+                cargarLotesExtra(tr);
+            } else {
+                const lotes = tr._lotes || [];
+                const sel = tr.dataset.lote || '';
+                let opts = '<option value="">Lote…</option>';
+                let hay = false;
+                lotes.forEach(l => {
+                    const v = l.numero_lote || 'sin_lote';
+                    const cad = l.fecha_caducidad ? String(l.fecha_caducidad).substring(0, 10) : '';
+                    if (v === sel) hay = true;
+                    opts += `<option value="${esc(v)}" data-cad="${esc(cad)}" ${v === sel ? 'selected' : ''}>${esc(v === 'sin_lote' ? 'Sin lote' : v)}${cad ? ' · ' + fechaCorta(cad) : ''} (${num(l.stock_lote).toFixed(2)})</option>`;
+                });
+                // Lote guardado que ya no tiene saldo: se conserva para no perderlo al editar.
+                if (sel && !hay) opts += `<option value="${esc(sel)}" data-cad="${esc(tr.dataset.cad || '')}" selected>${esc(sel === 'sin_lote' ? 'Sin lote' : sel)}${tr.dataset.cad ? ' · ' + fechaCorta(tr.dataset.cad) : ''}</option>`;
+                html += `<select class="form-select form-select-sm input-detalle faccv-extra-lote" style="font-size:.72rem;" onchange="faccvExtraLote(this)">${opts}</select>`;
+                if (!lotes.length && !sel) html += '<div class="text-danger" style="font-size:.66rem;">Sin lotes con saldo en la bodega</div>';
+            }
+        }
+        if (pideNup) {
+            html += `<input type="text" class="form-control form-control-sm input-detalle faccv-extra-nup mt-1" style="font-size:.72rem;" placeholder="NUP / serie" maxlength="100" value="${esc(tr.dataset.nup || '')}" oninput="this.closest('tr').dataset.nup = this.value">`;
+        }
+        td.innerHTML = html;
+    }
+
+    async function cargarLotesExtra(tr) {
+        const idProd = tr.dataset.idprod, idBod = tr.dataset.bodega;
+        if (!idProd || !idBod) return;
+        const clave = idProd + '_' + idBod;
+        if (tr._lotesCargando === clave) return;
+        tr._lotesCargando = clave;
+        let lotes = [];
+        try {
+            const res = await fetch(`${RUTA}/getLotesAjax?id_producto=${encodeURIComponent(idProd)}&id_bodega=${encodeURIComponent(idBod)}`);
+            const data = await res.json();
+            lotes = (data && data.ok && Array.isArray(data.data)) ? data.data : [];
+        } catch (e) { lotes = []; }
+        tr._lotesCargando = null;
+        if (tr.dataset.idprod !== idProd || tr.dataset.bodega !== idBod) return; // la fila cambió mientras tanto
+        tr._lotes = lotes;
+        pintarLoteExtra(tr);
+    }
+
+    window.faccvExtraLote = function (sel) {
+        const tr = sel.closest('tr'); if (!tr) return;
+        const opt = sel.options[sel.selectedIndex];
+        tr.dataset.lote = sel.value || '';
+        tr.dataset.cad = (opt && opt.dataset.cad) || '';
+    };
+    window.faccvExtraPrecioSel = function (sel) {
+        const tr = sel.closest('tr'); if (!tr) return;
+        tr.dataset.precio = num(sel.value);
+        faccvExtraCalc(sel);
+    };
+    window.faccvExtraIva = function (sel) {
+        const tr = sel.closest('tr'); if (!tr) return;
+        const opt = sel.options[sel.selectedIndex];
+        tr.dataset.idimp = sel.value || '';
+        tr.dataset.porc = num(opt ? opt.dataset.porc : 0);
+        recalc();
+    };
+    // Cantidad con los decimales de la serie (CMG_decimalesPunto), como en Factura de Venta.
+    window.faccvExtraCantBlur = function (inp) {
+        const d = (typeof window.CMG_decimalesPunto === 'function')
+            ? (window.CMG_decimalesPunto($('faccv_id_punto_emision')?.value) || {}).cantidad : null;
+        if (d !== null && d !== undefined && inp.value !== '') {
+            inp.value = num(num(inp.value).toFixed(d));
+            faccvExtraCalc(inp);
+        }
+    };
+    // Serie cambiada: repintar los controles de cada adicional editable.
+    window.faccvExtraAplicarCfg = function () {
+        document.querySelectorAll('#faccv_lineas_body tr[data-extra]').forEach(tr => {
+            if (tr.querySelector('.faccv-extra-precio-td')) pintarControlesExtra(tr);
+        });
+        recalc();
+    };
+
+    function collectItemsExtra() {
+        const out = [];
+        let error = null;
+        document.querySelectorAll('#faccv_lineas_body tr[data-extra]').forEach(tr => {
+            if (error) return;
+            const idProd = parseInt(tr.dataset.idprod, 10) || 0;
+            if (!idProd) { error = 'Elija el producto de cada ítem adicional o quite la fila vacía.'; return; }
+            const cant = num(tr.dataset.cant);
+            if (cant <= 0) { error = 'Indique la cantidad de cada ítem adicional.'; return; }
+            const idBod = parseInt(tr.dataset.bodega, 10) || null;
+            if (tr.dataset.esbien === '1' && !idBod) { error = 'Elija la bodega de los ítems adicionales inventariables: la factura saca de ahí su stock.'; return; }
+            const c = cfgFact();
+            const nombre = (tr.querySelector('.faccv-extra-prod')?.value || 'ítem adicional');
+            if (tr.dataset.esbien === '1') {
+                if (c.obligatorio_lotes && !tr.dataset.lote) { error = `${nombre}: elija el lote (la configuración de facturación de la serie lo exige).`; return; }
+                if (c.obligatorio_cad && !tr.dataset.cad) { error = `${nombre}: elija un lote con fecha de caducidad (la configuración de facturación de la serie la exige).`; return; }
+                if (c.obligatorio_nup && !(tr.dataset.nup || '').trim()) { error = `${nombre}: escriba el NUP / número de serie (la configuración de facturación de la serie lo exige).`; return; }
+            }
+            out.push({
+                id_producto: idProd, id_bodega: idBod, cantidad: cant, precio_unitario: num(tr.dataset.precio), descuento: num(tr.dataset.desc),
+                id_impuesto: parseInt(tr.dataset.idimp, 10) || null,
+                lote: tr.dataset.lote || null, fecha_caducidad: tr.dataset.cad || null, nup: (tr.dataset.nup || '').trim() || null
+            });
+        });
+        return { items: out, error };
+    }
 
     // ── Descuento por línea en la tabla principal ───────────────────────────
     // El descuento se capea al subtotal bruto de la línea (precio × cantidad), igual
@@ -1075,7 +1486,7 @@
     function descFilas(tr) {
         return tr && tr.querySelector('.cg-desc')
             ? document.querySelectorAll('#faccv_cg_body tr[data-idcd]')
-            : document.querySelectorAll('#faccv_lineas_body tr[data-idcd]');
+            : document.querySelectorAll(SEL_FILAS);
     }
 
     window.faccvAbrirDescuento = function (btn) {
@@ -1117,9 +1528,10 @@
     };
 
     window.faccvQuitar = function (btn) {
-        const tr = btn.closest('tr'); const idcd = parseInt(tr.dataset.idcd, 10); tr.remove();
+        const tr = btn.closest('tr'); const esExtra = !!tr.dataset.extra; const idcd = parseInt(tr.dataset.idcd, 10); tr.remove();
+        if (esExtra) cerrarProdDropdown();
         // Solo se libera el id_consignacion_detalle si ya no queda ninguna otra fila con él.
-        if (!document.querySelector(`#faccv_lineas_body tr[data-idcd="${idcd}"]`)) added.delete(idcd);
+        else if (!document.querySelector(`#faccv_lineas_body tr[data-idcd="${idcd}"]`)) added.delete(idcd);
         if (!$('faccv_lineas_body').children.length) $('faccv_lineas_body').innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">Use <b>Cargar consignación</b> para agregar productos.</td></tr>';
         const n = contarLineas();
         $('faccv_lineas_info').textContent = n ? n + ' línea(s)' : '';
@@ -1131,7 +1543,7 @@
     function recalc() {
         let bruto = 0, desc = 0, netTotal = 0;
         const grupos = {}; // pct -> { pct, base(net), iva }
-        document.querySelectorAll('#faccv_lineas_body tr[data-idcd]').forEach(tr => {
+        document.querySelectorAll(SEL_FILAS).forEach(tr => {
             const cant = num(tr.dataset.cant), precio = num(tr.dataset.precio), d = num(tr.dataset.desc), pct = num(tr.dataset.porc);
             // Mismo orden de redondeo que el servidor: bruto -> neto (bruto-desc) -> iva,
             // cada uno a centavos, ANTES de acumular. Sumar primero y redondear al final
@@ -1184,7 +1596,14 @@
     document.addEventListener('click', (e) => {
         if (!e.target.closest('#faccv_cliente_busqueda') && !e.target.closest('#faccv_clientes_dd')) $('faccv_clientes_dd').classList.add('d-none');
         if (!e.target.closest('#faccv_cg_busqueda') && !e.target.closest('#faccv_cg_dd')) { const dd = $('faccv_cg_dd'); if (dd) dd.classList.add('d-none'); }
+        if (!e.target.closest('.faccv-extra-prod') && !e.target.closest('#faccv_prod_dd')) cerrarProdDropdown();
     });
+    // La lista flotante del buscador de producto no sigue al input si la tabla o el modal hacen scroll.
+    document.addEventListener('scroll', (e) => {
+        if (e.target && e.target.closest && e.target.closest('#faccv_prod_dd')) return;
+        cerrarProdDropdown();
+    }, true);
+    document.getElementById('modalFacturacionCv').addEventListener('hidden.bs.modal', cerrarProdDropdown);
 
     // ── Info. Adicional ──────────────────────────────────────────────────────
     window.faccvAgregarInfo = function (concepto, detalle, readonly) {
@@ -1242,8 +1661,11 @@
                 descuento: num(tr.dataset.desc)
             });
         });
-        if (!detalles.length) { Swal.fire('Atención', 'Indique la cantidad a facturar en al menos una línea.', 'warning'); return null; }
+        if (!detalles.length) { Swal.fire('Atención', 'Indique la cantidad a facturar en al menos una línea de consignación.', 'warning'); return null; }
+        const extras = collectItemsExtra();
+        if (extras.error) { Swal.fire('Atención', extras.error, 'warning'); return null; }
         return {
+            items_extra: extras.items,
             id: $('faccv_id').value || null, fecha_emision: $('faccv_fecha').value,
             serie: $('faccv_serie').value, secuencial: $('faccv_secuencial').dataset.sec || $('faccv_secuencial').value,
             id_punto_emision: $('faccv_id_punto_emision').value, establecimiento: $('faccv_establecimiento').value, punto_emision: $('faccv_punto_emision').value,
@@ -1384,45 +1806,35 @@
     };
 
     // ── Pestaña Asiento contable (reversa de la consignación, a costo) ────────
-    function resetAsiento() {
-        // Sin permiso sobre Asientos Contables la pestaña no se renderiza: nada que limpiar.
-        // Sin esta guarda, resetForm() reventaba al abrir el modal ("Cannot set properties
-        // of null") y dejaba el formulario a medio inicializar para esos usuarios.
-        const tb = $('faccv-tbody-asiento');
-        if (!tb) return;
-        tb.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted">Guarde el documento para ver el asiento (se calcula a costo).</td></tr>';
-        $('faccv-asiento-total-debe').textContent = '0.00';
-        $('faccv-asiento-total-haber').textContent = '0.00';
-        const b = $('faccv-asiento-badge'); b.textContent = '—'; b.className = 'badge bg-secondary bg-opacity-10 text-secondary border px-2';
+    // Componente compartido (public/js/modulos/asiento_contable_tab.js): muestra el asiento de
+    // reingreso registrado —también el histórico migrado enlazado en id_asiento_reingreso— y,
+    // con permiso de actualizar en Asientos Contables, deja corregirlo y guardarlo contra el
+    // módulo de asientos (período cerrado, cuadre, permisos y auditoría). Sin asiento registrado
+    // muestra la vista previa del reingreso o el motivo (getAsientoAjax), como antes.
+    let _faccvAsientoTab = null;
+    function faccvAsientoTab() {
+        // Sin permiso sobre Asientos Contables la pestaña no se renderiza: nada que inicializar.
+        if (!$('faccv-asiento-tbody')) return null;
+        if (!_faccvAsientoTab && typeof window.crearAsientoTab === 'function') {
+            _faccvAsientoTab = window.crearAsientoTab({
+                prefijo: 'faccv',
+                moduloOrigen: 'FACTURACION_CV',
+                previewUrl: `${RUTA}/getAsientoAjax`,
+                cuentasUrl: `${window.BASE_URL}/modulos/plan-cuentas/searchAjaxCuentas`,
+                asientosUrl: `${window.BASE_URL}/modulos/asientos-contables`
+            });
+        }
+        return _faccvAsientoTab;
     }
-    async function cargarAsiento() {
-        const id = $('faccv_id').value; const tb = $('faccv-tbody-asiento');
-        if (!tb) return;
-        if (!id) { resetAsiento(); return; }
-        tb.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted">Cargando asiento...</td></tr>';
-        try {
-            const res = await fetch(`${RUTA}/getAsientoAjax?id=${id}`); const data = await res.json();
-            if (data.ok && data.anulado) {
-                tb.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted"><i class="bi bi-x-octagon me-1"></i> Documento anulado: el asiento de reingreso fue reversado.</td></tr>';
-                $('faccv-asiento-total-debe').textContent = '0.00'; $('faccv-asiento-total-haber').textContent = '0.00';
-                const bA = $('faccv-asiento-badge'); bA.textContent = '—'; bA.className = 'badge bg-secondary bg-opacity-10 text-secondary border px-2';
-                return;
-            }
-            const dets = (data.ok && data.detalles) ? data.detalles : [];
-            if (!dets.length) { tb.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted">Sin asiento: el documento no tiene costo registrado o las cuentas de consignación no están configuradas.</td></tr>'; return; }
-            let tD = 0, tH = 0;
-            tb.innerHTML = dets.map(d => {
-                tD += num(d.debe); tH += num(d.haber);
-                const cuenta = (d.id_cuenta_contable > 0) ? `${d.cuenta_codigo ? esc(d.cuenta_codigo) + ' · ' : ''}${esc(d.cuenta_nombre || '')}` : '<span class="text-danger">— Cuenta sin configurar —</span>';
-                return `<tr><td class="ps-3 small">${cuenta}</td><td class="text-end pe-3 small">${num(d.debe) ? num(d.debe).toFixed(2) : ''}</td><td class="text-end pe-3 small">${num(d.haber) ? num(d.haber).toFixed(2) : ''}</td><td class="small text-muted">${esc(d.referencia_detalle || '')}</td></tr>`;
-            }).join('');
-            $('faccv-asiento-total-debe').textContent = tD.toFixed(2);
-            $('faccv-asiento-total-haber').textContent = tH.toFixed(2);
-            const cuadrado = Math.abs(tD - tH) < 0.005;
-            const b = $('faccv-asiento-badge');
-            b.textContent = cuadrado ? 'Cuadrado' : 'Descuadrado';
-            b.className = 'badge px-2 ' + (cuadrado ? 'bg-success bg-opacity-10 text-success border border-success border-opacity-25' : 'bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25');
-        } catch (e) { tb.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-danger">Error al cargar el asiento.</td></tr>'; }
+    function resetAsiento() {
+        if (_faccvAsientoTab) _faccvAsientoTab.limpiar();
+    }
+    function cargarAsiento() {
+        const tab = faccvAsientoTab();
+        if (!tab) return;
+        const id = $('faccv_id').value;
+        if (!id) { tab.limpiar(); return; }
+        tab.cargar(id);
     }
     const _faccvAsientoBtn = document.getElementById('faccv-tab-asiento-btn');
     if (_faccvAsientoBtn) _faccvAsientoBtn.addEventListener('shown.bs.tab', cargarAsiento);

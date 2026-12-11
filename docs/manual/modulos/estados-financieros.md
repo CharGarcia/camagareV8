@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/estados_financieros
 tipo: modulo
 visibilidad: todos
-etiquetas: estados financieros, cuadre con modulos, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto
-version: 1.25
+etiquetas: estados financieros, cuadre con modulos, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior
+version: 1.27
 orden: 50
 estado: activo
 ---
@@ -304,6 +304,20 @@ El **nombre** de la cuenta sigue abriendo el **mayor auxiliar**; el código abre
 la ficha. Si el usuario no tiene permiso de *actualizar* en Plan de Cuentas, la
 ficha se abre en modo consulta: se ven todos los datos pero sin botón Guardar.
 
+El mayor auxiliar abre con la fila **SALDO INICIAL**, el saldo de la cuenta al día
+anterior a la fecha inicial, calculado igual que en el módulo **Mayores**: parte
+de la última apertura del ejercicio y, en las cuentas de resultados, del 01-01
+del año. El saldo de cada movimiento parte de ahí. Al final van la fila
+**TOTALES** (Debe y Haber del rango) y la fila **SALDO FINAL**, el saldo de la
+cuenta a la fecha final. En una cuenta padre, los saldos suman los de todas sus
+cuentas.
+
+Si el rango empieza el día de la apertura (p. ej. desde el 01-01), el saldo
+inicial es cero y el saldo final es el mismo valor del reporte. Si empieza a
+mitad de año, el reporte muestra solo lo que se movió en el rango, mientras que
+el saldo final del auxiliar es el saldo real de la cuenta (saldo inicial +
+movimientos).
+
 ## Reportes por periodos (comparativo mensual)
 
 Además de los dos informes de un solo corte, el selector **Tipo de Reporte**
@@ -509,6 +523,8 @@ los otros módulos.
 
 ## Historial de cambios
 
+- **1.27** — El mayor auxiliar abre con la fila **SALDO INICIAL** (saldo al día anterior a la fecha inicial, con la regla del módulo Mayores) y el saldo de cada movimiento parte de él.
+- **1.26** — El mayor auxiliar termina con las filas **TOTALES** y **SALDO FINAL** (saldo de la cuenta a la fecha final).
 - **1.25** — El botón **Mostrar** pasa al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros.
 - **1.24** — En la ventana que abre **Revisar**, botón **Generar asiento de ajuste**: propone
   un asiento por la diferencia entre el módulo y la contabilidad; el usuario elige la

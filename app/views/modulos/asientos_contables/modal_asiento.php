@@ -69,8 +69,10 @@
                                     <th style="min-width: 150px;" class="asiento-col-proyecto">Proyecto</th>
                                     <th style="min-width: 150px;">Documento/Ref</th>
                                     <th style="min-width: 200px;">Detalle</th>
+                                    <th style="width: 120px;" class="text-end asiento-col-saldo d-none" title="Saldo de cada cuenta justo antes de este asiento, igual que en el Mayor">Saldo inicial</th>
                                     <th style="width: 130px;" class="text-end">Debe</th>
                                     <th style="width: 130px;" class="text-end">Haber</th>
+                                    <th style="width: 120px;" class="text-end asiento-col-saldo d-none" title="Saldo de cada cuenta después de este asiento, igual que en el Mayor">Saldo final</th>
                                     <th style="width: 40px;" class="text-center"></th>
                                 </tr>
                             </thead>
@@ -83,11 +85,13 @@
                                     <td class="text-end fw-bold text-success fs-6" id="asientoTotalDebe">$0.00</td>
                                     <td class="text-end fw-bold text-danger fs-6" id="asientoTotalHaber">$0.00</td>
                                     <td></td>
+                                    <td class="asiento-col-saldo d-none"></td>
                                 </tr>
                                 <tr>
                                     <td colspan="5" class="text-end fw-bold text-muted small asiento-colspan-etiqueta">DIFERENCIA</td>
                                     <td colspan="2" class="text-center fw-bold fs-6" id="asientoDiferencia">$0.00</td>
                                     <td></td>
+                                    <td class="asiento-col-saldo d-none"></td>
                                 </tr>
                                 <!-- Cuadre contra el documento origen: solo aparece en asientos que
                                      vienen de un documento (factura, compra, ingreso…). -->
@@ -95,6 +99,7 @@
                                     <td colspan="5" class="text-end fw-bold text-muted small asiento-colspan-etiqueta" id="asientoCuadreDocEtiqueta">TOTAL DOCUMENTO</td>
                                     <td class="text-end fw-bold fs-6" id="asientoCuadreDocTotal">$0.00</td>
                                     <td colspan="2" class="small" id="asientoCuadreDocEstado"></td>
+                                    <td class="asiento-col-saldo d-none"></td>
                                 </tr>
                             </tfoot>
                         </table>

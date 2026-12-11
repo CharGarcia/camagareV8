@@ -494,6 +494,23 @@ class AsientoContableRepository
      */
     public function getAsientoMigradoDeDocumento(string $tabla, string $colAsiento, int $idDocumento, int $idEmpresa): ?int
     {
+        return $this->asientoEnlazadoDeDocumento($tabla, $colAsiento, $idDocumento, $idEmpresa, true);
+    }
+
+    /**
+     * Asiento VIVO (no eliminado ni anulado) al que apunta el documento por su columna de enlace,
+     * sea cual sea su modulo_origen. Lo usa la pestaña «Asiento contable» para mostrar y dejar
+     * corregir el asiento de un documento migrado o vinculado cuando su modulo_origen /
+     * id_referencia_origen no coinciden con el documento (getAsientoPorOrigen no lo encuentra).
+     * Para decidir si se genera un asiento automático se sigue usando getAsientoMigradoDeDocumento().
+     */
+    public function getAsientoEnlazadoDeDocumento(string $tabla, string $colAsiento, int $idDocumento, int $idEmpresa): ?int
+    {
+        return $this->asientoEnlazadoDeDocumento($tabla, $colAsiento, $idDocumento, $idEmpresa, false);
+    }
+
+    private function asientoEnlazadoDeDocumento(string $tabla, string $colAsiento, int $idDocumento, int $idEmpresa, bool $soloMigrado): ?int
+    {
         if (!preg_match('/^[a-z_]+$/', $tabla) || !preg_match('/^[a-z_]+$/', $colAsiento) || $idDocumento <= 0) {
             return null;
         }
@@ -523,7 +540,7 @@ class AsientoContableRepository
                  WHERE t.id = :id_doc
                    AND t.id_empresa = :id_empresa
                    AND a.id_empresa = :id_empresa
-                   AND a.modulo_origen = 'migracion'
+                   " . ($soloMigrado ? "AND a.modulo_origen = 'migracion'" : '') . "
                    AND a.eliminado = false
                    AND a.estado <> 'anulado'
                  LIMIT 1";

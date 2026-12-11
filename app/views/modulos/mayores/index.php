@@ -20,6 +20,9 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
     .tabla-reporte td { padding: 5px 10px; border-bottom: 1px solid #e9ecef; color: #212529; }
     .tabla-reporte tr:hover td { background-color: #f8f9fa; }
     .tr-grupo td { font-weight: bold; background-color: rgba(0,0,0,0.02); }
+    .tr-saldo-inicial td { font-weight: 600; font-style: italic; color:#495057; background-color:#fcfcfd; }
+    /* Apertura del Cierre del Ejercicio dentro del rango: reinicia el saldo, no suma en los totales */
+    .tabla-reporte tr.fila-apertura td { font-style: italic; background-color:#fff8e1; }
     .tr-total td { font-weight: bold; background-color: rgba(13, 110, 253, 0.05); color: #0d6efd; border-top: 2px solid #dee2e6; }
     .tr-total-general td { font-weight: 800; background-color: #f8f9fa; border-top: 2px solid #343a40; font-size: 0.95rem; }
     .monto-negativo { color: #dc3545; }
@@ -495,6 +498,13 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
             // grupo completo al filtrar con el buscador, sin tocar el <thead>.
             html += `<tbody class="grupo-cuenta">`;
             html += `<tr class="tr-grupo"><td colspan="8"><i class="bi bi-journal-text me-2"></i> ${cuenta.codigo} - ${cuenta.nombre}</td></tr>`;
+            // Saldo de la cuenta al día anterior a la fecha inicial (parte de la última apertura).
+            html += `<tr class="tr-saldo-inicial">
+                        <td class="text-center text-nowrap">${data.fecha_saldo_inicial || ''}</td>
+                        <td colspan="4" class="text-end" title="Saldo de la cuenta al día anterior a la fecha inicial">SALDO INICIAL</td>
+                        <td></td><td></td>
+                        <td class="text-end">${formatMoney(cuenta.saldo_inicial || 0)}</td>
+                    </tr>`;
 
             cuenta.movimientos.forEach(mov => {
                 const de = parseFloat(mov.debe) || 0;
@@ -504,7 +514,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
                 const flecha = mov.desglosable
                     ? `<button type="button" class="btn-desglose" onclick="toggleDesglose(this)" title="Ver las líneas del documento que forman este valor"><i class="bi bi-caret-right-fill"></i></button>`
                     : '';
-                html += `<tr class="fila-mov" ${mov.desglosable ? `data-linea="${mov.id_linea}" data-lado="${de > 0 ? 'debe' : 'haber'}"` : ''}>
+                html += `<tr class="fila-mov${mov.apertura ? ' fila-apertura' : ''}" ${mov.desglosable ? `data-linea="${mov.id_linea}" data-lado="${de > 0 ? 'debe' : 'haber'}"` : ''}>
                     <td class="text-center text-nowrap">${flecha}${mov.fecha_asiento}</td>
                     <td class="text-center"><a href="#" onclick="event.preventDefault(); ASIENTO_abrirModal(${mov.id_asiento});" class="text-decoration-none fw-bold" title="Ver asiento contable">${mov.numero_comprobante || 'S/N'}</a></td>
                     <td>${docRefHtml(mov)}</td>
@@ -520,6 +530,13 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
                         <td colspan="5" class="text-end">SUBTOTAL ${cuenta.codigo}</td>
                         <td class="text-end">${formatMoney(cuenta.subtotal_debe)}</td>
                         <td class="text-end">${formatMoney(cuenta.subtotal_haber)}</td>
+                        <td></td>
+                    </tr>`;
+            // Saldo de la cuenta a la fecha final (cierra la cuenta como el SALDO INICIAL la abre).
+            html += `<tr class="tr-saldo-inicial">
+                        <td class="text-center text-nowrap">${data.fecha_saldo_final || ''}</td>
+                        <td colspan="4" class="text-end" title="Saldo de la cuenta a la fecha final">SALDO FINAL</td>
+                        <td></td><td></td>
                         <td class="text-end">${formatMoney(cuenta.saldo_final)}</td>
                     </tr>`;
             html += '<tr><td colspan="8" style="height:12px; border:none;"></td></tr>';

@@ -13,6 +13,9 @@
     let asientoCargado = null;
     // Mientras se arma una copia: { id, numero, fecha, concepto } del original.
     let duplicadoDe = null;
+    // Saldo de cada cuenta justo antes del asiento abierto (id_cuenta => saldo), calculado como en
+    // el Mayor. null = asiento nuevo, en borrador o de pruebas: la columna «Saldo inicial» no se ve.
+    let saldosIniciales = null;
 
     // Constantes de URLs
     const API_ASIENTOS = `${window.BASE_URL || ''}/modulos/asientos_contables`;
@@ -61,12 +64,15 @@
     function aplicarColumnasOpcionales() {
         const mostrarCentro = centrosCosto.length > 0;
         const mostrarProyecto = proyectos.length > 0;
+        const mostrarSaldo = saldosIniciales !== null;
         document.querySelectorAll('#tablaAsientoDetalles .asiento-col-centro')
             .forEach(el => el.classList.toggle('d-none', !mostrarCentro));
         document.querySelectorAll('#tablaAsientoDetalles .asiento-col-proyecto')
             .forEach(el => el.classList.toggle('d-none', !mostrarProyecto));
-        // Cuenta + Documento/Ref + Detalle, más las opcionales.
-        const colspan = 3 + (mostrarCentro ? 1 : 0) + (mostrarProyecto ? 1 : 0);
+        document.querySelectorAll('#tablaAsientoDetalles .asiento-col-saldo')
+            .forEach(el => el.classList.toggle('d-none', !mostrarSaldo));
+        // Cuenta + Documento/Ref + Detalle, más las opcionales (centro, proyecto, saldo inicial).
+        const colspan = 3 + (mostrarCentro ? 1 : 0) + (mostrarProyecto ? 1 : 0) + (mostrarSaldo ? 1 : 0);
         document.querySelectorAll('#tablaAsientoDetalles .asiento-colspan-etiqueta')
             .forEach(el => { el.colSpan = colspan; });
     }
@@ -114,6 +120,7 @@
         document.getElementById('btnVerDocumentoOrigenAsiento').classList.add('d-none');
         reiniciarDuplicado();
         cuadreDocumento = null;
+        saldosIniciales = null;
         aplicarModoLecturaAsiento(false);
         document.getElementById('asientoModalTitle').textContent = id > 0 ? 'Editar Asiento' : 'Nuevo Asiento';
         document.getElementById('asiento_fecha').value = getCurrentLocalDate();
@@ -194,6 +201,7 @@
         document.getElementById('btnVerDocumentoOrigenAsiento').classList.add('d-none');
         reiniciarDuplicado();
         cuadreDocumento = null;
+        saldosIniciales = null;
         aplicarModoLecturaAsiento(false);
         document.getElementById('asiento_fecha').value = getCurrentLocalDate();
 
@@ -271,6 +279,9 @@
         document.getElementById('btnDuplicarAsiento')
             .classList.toggle('d-none', !(window.ASIENTO_PUEDE_DUPLICAR && esDiario && data.id > 0));
 
+        const si = data.saldos_iniciales;
+        saldosIniciales = (si && typeof si === 'object' && Object.keys(si).length) ? si : null;
+
         if (data.detalles && data.detalles.length > 0) {
             data.detalles.forEach(d => window.ASIENTO_agregarFila(d));
         } else {
@@ -278,6 +289,7 @@
         }
 
         aplicarModoLecturaAsiento(soloLectura);
+        aplicarColumnasOpcionales();
     }
 
     /**
@@ -392,6 +404,8 @@
         document.getElementById('btnRestablecerAsiento').classList.add('d-none');
         document.getElementById('btnGuardarAsiento').classList.remove('d-none');
         cuadreDocumento = null;
+        saldosIniciales = null;
+        aplicarColumnasOpcionales(); // la copia es otro asiento: su saldo previo no se conoce
         aplicarModoLecturaAsiento(false);
         calcularTotales();
     };
@@ -434,6 +448,15 @@
         const refDet = datos ? (datos.referencia_detalle || '') : '';
         const debe = datos ? parseFloat(datos.debe).toFixed(2) : '0.00';
         const haber = datos ? parseFloat(datos.haber).toFixed(2) : '0.00';
+        // Saldo de la cuenta antes de este asiento (solo informativo; se borra si cambia la cuenta).
+        // El saldo final lo calcula actualizarSaldosFinales() con los valores de la pantalla.
+        const tieneSaldo = !!(saldosIniciales && idCuenta && saldosIniciales[idCuenta] !== undefined);
+        const saldoIni = tieneSaldo ? formatoSaldo(saldosIniciales[idCuenta]) : '';
+        if (tieneSaldo) {
+            tr.dataset.saldoIni = String(saldosIniciales[idCuenta]);
+            // Naturaleza, igual que en el Mayor: 1, 5 y 6 deudoras; el resto acreedoras.
+            tr.dataset.signo = ['1', '5', '6'].includes(String(datos.codigo_cuenta || '').charAt(0)) ? '1' : '-1';
+        }
 
         tr.innerHTML = `
             <td>
@@ -455,8 +478,10 @@
             </td>
             <td><input type="text" class="form-control form-control-sm doc-ref" value="${docRef}"></td>
             <td><input type="text" class="form-control form-control-sm ref-detalle" value="${refDet}" maxlength="500" placeholder="Detalle de la línea"></td>
+            <td class="asiento-col-saldo asiento-saldo-ini text-end small text-muted text-nowrap${saldosIniciales ? '' : ' d-none'}" title="Saldo de la cuenta antes de este asiento">${saldoIni}</td>
             <td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end input-debe" value="${debe}" onfocus="this.select()"></td>
             <td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end input-haber" value="${haber}" onfocus="this.select()"></td>
+            <td class="asiento-col-saldo asiento-saldo-fin text-end small fw-semibold text-nowrap${saldosIniciales ? '' : ' d-none'}" title="Saldo de la cuenta después de este asiento"></td>
             <td class="text-center">
                 <button type="button" class="btn btn-outline-danger btn-sm py-0 px-1 border-0 btn-eliminar-linea" title="Quitar línea"><i class="bi bi-x"></i></button>
             </td>
@@ -468,6 +493,14 @@
         const inputDebe = tr.querySelector('.input-debe');
         const inputHaber = tr.querySelector('.input-haber');
         const searchInput = tr.querySelector('.cuenta-search');
+        // Otra cuenta: los saldos mostrados ya no corresponden.
+        searchInput.addEventListener('input', () => {
+            if (tr.dataset.saldoIni === undefined) return;
+            delete tr.dataset.saldoIni;
+            delete tr.dataset.signo;
+            tr.querySelector('.asiento-saldo-ini').textContent = '';
+            actualizarSaldosFinales();
+        });
 
         // Quitar la línea. El listener va acá y no como onclick en el HTML porque los
         // manejadores en línea se evalúan en el ámbito global: calcularTotales() vive dentro
@@ -715,6 +748,39 @@
         }
 
         renderCuadreDocumento();
+        actualizarSaldosFinales();
+    }
+
+    function formatoSaldo(v) {
+        let n = parseFloat(v) || 0;
+        if (Math.abs(n) < 0.005) n = 0; // sin «-0.00» por residuos de coma flotante
+        return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    /**
+     * Columna «Saldo final»: saldo de la cuenta después del asiento = saldo inicial + lo que
+     * mueven TODAS las líneas de esa cuenta en el asiento (por su naturaleza). Se recalcula con
+     * los valores de la pantalla, así que acompaña la edición. Mismo valor que el Mayor tras la
+     * última línea del asiento en esa cuenta.
+     */
+    function actualizarSaldosFinales() {
+        const filas = [...document.querySelectorAll('#tbodyAsientoDetalles tr')];
+        const mov = {};
+        filas.forEach(tr => {
+            if (tr.dataset.saldoIni === undefined) return;
+            const cta = tr.querySelector('.cuenta-id')?.value || '';
+            const de = parseFloat(tr.querySelector('.input-debe')?.value || 0) || 0;
+            const ha = parseFloat(tr.querySelector('.input-haber')?.value || 0) || 0;
+            mov[cta] = (mov[cta] || 0) + (de - ha);
+        });
+        filas.forEach(tr => {
+            const celda = tr.querySelector('.asiento-saldo-fin');
+            if (!celda) return;
+            if (tr.dataset.saldoIni === undefined) { celda.textContent = ''; return; }
+            const cta = tr.querySelector('.cuenta-id')?.value || '';
+            const fin = parseFloat(tr.dataset.saldoIni) + parseInt(tr.dataset.signo, 10) * (mov[cta] || 0);
+            celda.textContent = formatoSaldo(fin);
+        });
     }
 
     window.ASIENTO_guardar = async function () {

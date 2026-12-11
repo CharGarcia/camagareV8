@@ -655,6 +655,133 @@ class ConsignacionFacturaRepository extends BaseRepository
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    // ─── Ítems adicionales (no vienen de una consignación) ────────────────────
+    // Tabla aparte (database/2026-12-11_facturacion_cv_items_adicionales.sql) para que no
+    // entren en el saldo facturable, retornos, cambios ni reportes de consignaciones.
+
+    /** ¿Ya se aplicó la migración de ítems adicionales? Sin ella el módulo funciona como antes. */
+    public function itemsExtraDisponible(): bool
+    {
+        return $this->tablaExiste('consignaciones_facturas_items_extra');
+    }
+
+    public function getItemsExtra(int $idDoc, int $idEmpresa): array
+    {
+        if (!$this->itemsExtraDisponible()) {
+            return [];
+        }
+        $sql = "SELECT x.*, p.nombre AS producto_nombre, p.codigo AS producto_codigo,
+                       p.inventariable, p.tipo_produccion,
+                       b.nombre AS bodega_nombre,
+                       ti.codigo AS tarifa_codigo_sri, ti.porcentaje_iva AS tarifa_porcentaje
+                FROM consignaciones_facturas_items_extra x
+                INNER JOIN productos p ON p.id = x.id_producto
+                LEFT JOIN tarifa_iva ti ON ti.id = x.id_impuesto
+                LEFT JOIN bodegas b ON b.id = x.id_bodega
+                WHERE x.id_consignacion_factura = :id AND x.id_empresa = :e AND x.eliminado = false
+                ORDER BY x.id ASC";
+        $st = $this->db->prepare($sql);
+        $st->execute([':id' => $idDoc, ':e' => $idEmpresa]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function insertItemExtra(array $d): int
+    {
+        $sql = "INSERT INTO consignaciones_facturas_items_extra (
+                    id_consignacion_factura, id_empresa, id_producto, id_bodega, cantidad, precio_unitario,
+                    descuento, id_impuesto, porcentaje_impuesto, valor_impuesto, subtotal, total,
+                    lote, fecha_caducidad, nup, created_by, updated_by, eliminado
+                ) VALUES (
+                    :cf, :e, :prod, :idb, :cant, :pu, :desc, :idi, :pi, :vi, :sub, :tot,
+                    :lote, :fc, :nup, :u, :u2, false
+                ) RETURNING id";
+        $st = $this->db->prepare($sql);
+        $st->execute([
+            ':cf'   => $d['id_consignacion_factura'],
+            ':e'    => $d['id_empresa'],
+            ':prod' => $d['id_producto'],
+            ':idb'  => !empty($d['id_bodega']) ? (int) $d['id_bodega'] : null,
+            ':cant' => $d['cantidad'],
+            ':pu'   => $d['precio_unitario'] ?? 0,
+            ':desc' => $d['descuento'] ?? 0,
+            ':idi'  => $d['id_impuesto'] ?? null,
+            ':pi'   => $d['porcentaje_impuesto'] ?? 0,
+            ':vi'   => $d['valor_impuesto'] ?? 0,
+            ':sub'  => $d['subtotal'] ?? 0,
+            ':tot'  => $d['total'] ?? 0,
+            ':lote' => (isset($d['lote']) && $d['lote'] !== '') ? $d['lote'] : null,
+            ':fc'   => (isset($d['fecha_caducidad']) && $d['fecha_caducidad'] !== '') ? $d['fecha_caducidad'] : null,
+            ':nup'  => (isset($d['nup']) && $d['nup'] !== '') ? $d['nup'] : null,
+            ':u'    => $d['id_usuario'] ?? null,
+            ':u2'   => $d['id_usuario'] ?? null,
+        ]);
+        return (int) $st->fetchColumn();
+    }
+
+    /** Eliminación lógica de los ítems adicionales de un documento (se reescriben al actualizar). */
+    public function deleteItemsExtra(int $idDoc, int $idEmpresa, int $idUsuario): void
+    {
+        if (!$this->itemsExtraDisponible()) {
+            return;
+        }
+        $st = $this->db->prepare("UPDATE consignaciones_facturas_items_extra
+                                  SET eliminado = true, deleted_at = CURRENT_TIMESTAMP, deleted_by = :u
+                                  WHERE id_consignacion_factura = :id AND id_empresa = :e AND eliminado = false");
+        $st->execute([':u' => $idUsuario, ':id' => $idDoc, ':e' => $idEmpresa]);
+    }
+
+    /** IVA y total de un ítem adicional (recalculados al generar la factura). */
+    public function updateImpuestoItemExtra(int $idItem, int $idEmpresa, float $valorImpuesto, float $total, int $idUsuario): void
+    {
+        $st = $this->db->prepare("UPDATE consignaciones_facturas_items_extra
+                                  SET valor_impuesto = :vi, total = :t, updated_at = CURRENT_TIMESTAMP, updated_by = :u
+                                  WHERE id = :id AND id_empresa = :e AND eliminado = false");
+        $st->execute([':vi' => $valorImpuesto, ':t' => $total, ':u' => $idUsuario, ':id' => $idItem, ':e' => $idEmpresa]);
+    }
+
+    /** Producto del catálogo para un ítem adicional (activo y de la empresa). */
+    public function getProductoParaItem(int $idProducto, int $idEmpresa): ?array
+    {
+        $st = $this->db->prepare("SELECT p.id, p.nombre, p.codigo, p.inventariable, p.tipo_produccion, p.tarifa_iva, p.precio_base
+                                  FROM productos p
+                                  WHERE p.id = :id AND p.id_empresa = :e AND p.eliminado = false
+                                  LIMIT 1");
+        $st->execute([':id' => $idProducto, ':e' => $idEmpresa]);
+        $row = $st->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    /**
+     * Precios que el usuario puede elegir sin editar el precio: el precio base del producto y
+     * los de su lista de precios vigentes. Para «¿Se puede editar el precio en la factura?» = No.
+     *
+     * @return float[]
+     */
+    public function getPreciosPermitidos(int $idProducto, int $idEmpresa): array
+    {
+        $st = $this->db->prepare("SELECT p.precio_base AS precio FROM productos p
+                                   WHERE p.id = :p AND p.id_empresa = :e AND p.eliminado = false
+                                  UNION ALL
+                                  SELECT pp.precio FROM productos_precios pp
+                                   WHERE pp.id_producto = :p2 AND pp.id_empresa = :e2 AND pp.eliminado = false");
+        $st->execute([':p' => $idProducto, ':e' => $idEmpresa, ':p2' => $idProducto, ':e2' => $idEmpresa]);
+        return array_map('floatval', $st->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /** Tipo de identificación del cliente (07 = consumidor final) y su marca de consumidor final. */
+    public function getTipoIdentificacionCliente(int $idCliente, int $idEmpresa): array
+    {
+        return (new FacturaVentaRepository())->getTipoIdCliente($idCliente, $idEmpresa) ?: [];
+    }
+
+    /** ¿La bodega es de la empresa y está vigente? */
+    public function bodegaDeEmpresa(int $idBodega, int $idEmpresa): bool
+    {
+        $st = $this->db->prepare("SELECT 1 FROM bodegas WHERE id = :id AND id_empresa = :e AND eliminado = false LIMIT 1");
+        $st->execute([':id' => $idBodega, ':e' => $idEmpresa]);
+        return (bool) $st->fetchColumn();
+    }
+
     public function update(int $id, int $idEmpresa, array $data): void
     {
         $fields = [];

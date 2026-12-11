@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/facturacion-cv
 tipo: modulo
 visibilidad: todos
-etiquetas: facturacion de consignacion, registro de cambio, cambio de productos, reposicion, etiqueta cambio, buscar facturacion, buscador, filtros, filtrar facturaciones, buscar por producto, buscar por lote, buscar por consignacion, chips, facturar consignacion, consignacion vendida, liquidacion de consignacion, cobrar consignacion, descuento en consignacion, descuento por linea, descuento porcentaje, aplicar descuento a todos, precio de lista en consignacion, generar factura, borrador, saldo facturable, observaciones en la factura, informacion adicional, info adicional, cajero, vendedor en la factura, vendedor obligatorio, exige vendedor, seleccione el vendedor, lento, demora al generar factura, tarda en guardar, iva del registro de cambio, iva del producto, iva al subtotal, iva linea por linea, calculo del iva, diferencia de centavos en el iva, iva 5%, exento, no objeto de iva, codigo de tarifa, aparecen documentos que no busque, resultados que no corresponden, buscar por producto en el listado, el descuento no se aplica, la factura sale sin descuento, se pierde el descuento, descuento en cero, coma decimal, punto decimal, separador de decimales, escribir con coma, cambios sin guardar, no se pudo generar la factura, observaciones largas, no me deja escribir mas, limite de caracteres, maximo 300 caracteres, value too long, asiento de reingreso, no contabilizar consignaciones, sin reingreso, modulos que contabilizan, acceso denegado a la bodega, bodega no asignada, otra bodega, no me deja facturar, imprimir, impresora, asiento de documento anulado, asiento sigue contabilizado, no se anulo el asiento, no se pudo anular el asiento contable
-version: 1.29
+etiquetas: facturacion de consignacion, registro de cambio, cambio de productos, reposicion, etiqueta cambio, buscar facturacion, buscador, filtros, filtrar facturaciones, buscar por producto, buscar por lote, buscar por consignacion, chips, facturar consignacion, consignacion vendida, liquidacion de consignacion, cobrar consignacion, descuento en consignacion, descuento por linea, descuento porcentaje, aplicar descuento a todos, precio de lista en consignacion, generar factura, borrador, saldo facturable, observaciones en la factura, informacion adicional, info adicional, cajero, vendedor en la factura, vendedor obligatorio, exige vendedor, seleccione el vendedor, lento, demora al generar factura, tarda en guardar, iva del registro de cambio, iva del producto, iva al subtotal, iva linea por linea, calculo del iva, diferencia de centavos en el iva, iva 5%, exento, no objeto de iva, codigo de tarifa, aparecen documentos que no busque, resultados que no corresponden, buscar por producto en el listado, el descuento no se aplica, la factura sale sin descuento, se pierde el descuento, descuento en cero, coma decimal, punto decimal, separador de decimales, escribir con coma, cambios sin guardar, no se pudo generar la factura, observaciones largas, no me deja escribir mas, limite de caracteres, maximo 300 caracteres, value too long, asiento de reingreso, no contabilizar consignaciones, sin reingreso, modulos que contabilizan, acceso denegado a la bodega, bodega no asignada, otra bodega, no me deja facturar, imprimir, impresora, asiento de documento anulado, asiento sigue contabilizado, no se anulo el asiento, no se pudo anular el asiento contable, item adicional, items adicionales, agregar item, agregar producto, agregar servicio, producto que no esta en la consignacion, cobrar transporte, flete, servicio adicional, otro producto en la factura, configuracion de facturacion, precio no editable, lote obligatorio, nup obligatorio, caducidad obligatoria, editar iva, lista de precios, facturacion migrada, asiento migrado, corregir asiento, editar asiento de reingreso, no deja modificar el asiento
+version: 1.31
 orden: 47
 estado: activo
 ---
@@ -28,6 +28,9 @@ factura de venta. Sirve para:
 - Facturar a un **cliente distinto** del que recibió la consignación.
 - Facturar **solo una parte** de lo consignado (el resto queda con saldo).
 - Ajustar el **precio** y aplicar **descuentos** antes de emitir la factura.
+- Agregar **ítems adicionales** que no vienen de una consignación (un servicio
+  como el transporte, o un producto vendido en el momento), para que salgan en
+  la misma factura.
 
 El saldo facturable de cada línea es
 `consignado − retornado − facturado − entregado a cambio`, y solo descuenta
@@ -87,6 +90,8 @@ y solo cuando está correcto se emite la factura.
    hay cliente, se toma el de la consignación junto con su vendedor, días de
    crédito, forma de pago y correo.
 4. Se completan Info. Adicional, Forma de pago SRI y Crédito en el pie, igual que en una factura de venta. *Info. Adicional* arranca con una fila cuyo concepto ya dice **Observaciones** y el detalle en blanco: ahí se escribe lo que debe salir en la factura bajo ese concepto (si se deja vacío, la fila no viaja). Aparecen además, con un candado, las líneas que el sistema mantiene solo (correo del cliente, vendedor y cajero): no se editan ahí, se cambian en su propio campo, y son las que viajarán a la factura.
+   Para cobrar algo que **no** salió en consignación, use **Agregar ítem adicional**
+   (ver *Ítems adicionales*).
 5. **Guardar** deja el documento en **Borrador**: todavía no toca inventario ni
    emite nada, y se puede seguir editando.
 6. **Generar factura** guarda primero los cambios que estén en pantalla (por si
@@ -155,6 +160,67 @@ búsqueda**. La **×** quita solo ese filtro, y con el cuadro vacío la tecla
 **Retroceso** quita el último. El PDF y el Excel del listado salen con los
 mismos filtros.
 
+## Ítems adicionales
+
+Además de las líneas que vienen de las consignaciones, el documento puede llevar
+**ítems adicionales**: productos o servicios del catálogo que no se dejaron en
+consignación, por ejemplo el transporte o un producto extra que el cliente compra
+en el momento. Salen en la misma factura de venta.
+
+1. Debajo de la tabla, pulse **Agregar ítem adicional**. Aparece una fila con la
+   etiqueta **Adicional** en la columna *Consignación*.
+2. En *Producto* escriba el código o el nombre y elíjalo de la lista. La lista
+   muestra el precio y, si es un bien, el stock de la bodega de la fila (los
+   servicios se marcan **Servicio**). Para cambiar de producto, pulse
+   **Retroceso** o **Suprimir** en el campo: se limpia la selección entera.
+3. Elija la **Bodega**. Es obligatoria si el producto es inventariable: la
+   factura saca de ahí su stock. Para un servicio puede quedar *Sin bodega*. Solo
+   se ofrecen las bodegas asignadas al usuario.
+4. Ajuste **Precio** (se propone el precio base del producto), **Cant.** y
+   **Desc.**: se editan en la misma fila y el descuento rápido funciona igual.
+   Lo que se puede cambiar depende de la configuración de facturación de la
+   serie (ver *Configuración de facturación en los ítems adicionales*).
+5. **Guardar** y **Generar factura** como siempre.
+
+### Configuración de facturación en los ítems adicionales
+
+Los ítems adicionales cumplen la **configuración de facturación del
+establecimiento de la serie** elegida en el documento (Empresas → pestaña
+Facturación), igual que una factura de venta. Si cambia de serie, la fila se
+ajusta sola a la configuración de la nueva serie.
+
+| Configuración | Qué pasa en el ítem adicional |
+|---|---|
+| ¿Se puede editar el precio en la factura? = No | El precio no se escribe: se usa el precio base del producto o se elige uno de su **lista de precios**. |
+| ¿Se puede editar el descuento? = No | La fila no admite descuento (queda en 0.00). |
+| ¿Se puede editar el IVA? = Sí | La columna IVA muestra un selector para cambiar la tarifa de esa fila. Con *No*, se usa siempre la del producto. |
+| Lote obligatorio / Fecha de caducidad obligatoria | En la columna *Lote* aparece un selector con los lotes que tienen saldo en la bodega de la fila (con su vencimiento). Hay que elegir uno. Solo para productos inventariables. |
+| NUP obligatorio | Aparece un campo para escribir el NUP o número de serie. Solo para productos inventariables. |
+| Decimales de precio y cantidad | El precio y la cantidad se redondean a los decimales de la serie. |
+| Facturar solo con stock positivo | Se revisa el stock de la bodega (y del lote, si se eligió) **al guardar** y otra vez **al generar la factura**. |
+| Valor límite para consumidor final | Si el cliente es Consumidor Final y el total llega a ese valor, no se deja guardar. |
+
+El servidor vuelve a revisar todas estas reglas al guardar, aunque la pantalla
+ya las haya aplicado.
+
+Reglas de los ítems adicionales:
+
+- El documento necesita **al menos una línea de consignación**: los ítems
+  adicionales no se facturan solos (para eso está Facturas de Venta).
+- **No afectan el saldo** de ninguna consignación ni aparecen en retornos,
+  cambios de productos o reportes de consignaciones.
+- El nombre y el **IVA** salen siempre del catálogo del producto; el IVA se
+  calcula junto con las líneas de consignación (en modo *al subtotal*, una misma
+  tarifa suma las bases de ambas).
+- **No tienen reingreso** ni entran al asiento de reingreso: no salieron en
+  consignación. Si el establecimiento afecta inventario, la factura saca su
+  stock de la bodega elegida, como cualquier venta.
+- Si el establecimiento tiene *Facturar solo con stock positivo*, se revisa el
+  stock de cada ítem adicional en su bodega al **Guardar** y otra vez al
+  **Generar factura**; si no alcanza, no se guarda o no se emite nada.
+- Se imprimen en el PDF y el Excel del documento, después de las líneas de
+  consignación, y **Crear nueva desde esta** los copia tal cual.
+
 ## Descuentos
 
 El descuento funciona igual que en [Facturas de Venta](modulos/factura-venta):
@@ -192,6 +258,10 @@ El descuento funciona igual que en [Facturas de Venta](modulos/factura-venta):
 | Precio | Sí | Precio de la consignación o uno de la lista de precios del producto. |
 | Cant. | Sí | Nunca mayor al saldo facturable de esa línea. |
 | Desc. | No | Descuento en dólares de la línea; tope = precio × cantidad. |
+| Ítem adicional: Producto | Sí, en cada fila agregada | Producto o servicio del catálogo. Una fila sin producto impide guardar: elíjalo o quite la fila. |
+| Ítem adicional: Bodega | Si es inventariable | De dónde sale el stock en la factura. Solo bodegas asignadas al usuario. |
+| Ítem adicional: Lote / caducidad / NUP | Según la configuración de la serie | Solo para productos inventariables. Viajan a la factura de venta. |
+| Ítem adicional: IVA | No | Tarifa del producto; se puede cambiar solo si la serie permite editar el IVA. |
 | Info. Adicional | No | Pares concepto/detalle que viajan a la factura. La primera fila trae el concepto **Observaciones** ya escrito y el detalle en blanco para completarlo a mano; si queda vacía no se guarda ni viaja. Las filas con candado (correo del cliente, vendedor, cajero) las completa el sistema. Concepto y detalle admiten **300 caracteres** cada uno. |
 | Forma de pago SRI | No | Una o varias formas con su valor. Si no se indica ninguna, se emite una sola por el total. |
 | Días de crédito / Plazo | No | Se precargan con el plazo del cliente. |
@@ -209,6 +279,8 @@ El descuento funciona igual que en [Facturas de Venta](modulos/factura-venta):
 - **Bodegas**: para facturar **no** hace falta tener asignada la bodega de la
   consignación. La bodega no la elige quien factura: es la de la consignación de
   origen, y el reingreso y la salida de la factura se hacen en esa misma bodega.
+  Los **ítems adicionales** sí usan una bodega elegida por el usuario, y solo
+  puede elegir las que tiene asignadas.
 
 ## Reglas de negocio
 
@@ -262,6 +334,11 @@ El descuento funciona igual que en [Facturas de Venta](modulos/factura-venta):
   contabilizan*), la mercadería nunca salió de *Inventario*, así que no hay
   reingreso que registrar: la factura de venta descarga el costo directo de
   *Inventario*. La pestaña lo explica y el documento no figura como pendiente.
+  El asiento de reingreso ya registrado (también el **migrado** del sistema
+  anterior enlazado al documento) se puede **corregir** en esa pestaña con
+  **Guardar asiento**, con permiso para modificar asientos contables y siempre que
+  su fecha (la actual y la nueva) no esté en un período contable cerrado; un
+  asiento corregido a mano ya no se regenera al guardar el documento.
 - **Facturas de Venta**: el documento genera una factura de venta normal, con su
   propia numeración, que sigue el circuito habitual de firma y envío al SRI.
 - **Consignaciones de venta**: la pestaña *Facturación* del modal de la
@@ -300,6 +377,24 @@ El descuento funciona igual que en [Facturas de Venta](modulos/factura-venta):
   y pulsar *Generar factura* sin guardar. Ambas cosas están corregidas desde la
   versión 1.17. Las facturas ya emitidas no se corrigen solas: hay que anularlas
   (el documento vuelve a quedar disponible) y volver a facturar.
+- **«Elija la bodega del ítem adicional …»**: el producto es inventariable y la
+  fila quedó *Sin bodega*. Elija la bodega de donde sale.
+- **«Stock insuficiente para el ítem adicional …»**: el establecimiento factura
+  solo con stock positivo y la bodega elegida no tiene suficiente. Cambie la
+  bodega o la cantidad, o registre primero el ingreso.
+- **«El precio del ítem adicional … no se puede modificar»**: la serie no
+  permite editar el precio. Use el precio base del producto o uno de su lista.
+- **«El establecimiento no permite aplicar descuentos en la factura»**: la serie
+  no permite descuentos; quite el descuento del ítem adicional.
+- **«…: el número de lote es obligatorio…»** / **«…la fecha de caducidad es
+  obligatoria…»** / **«…el número de serie (NUP) es obligatorio…»**: la serie
+  exige esos datos para los productos inventariables. Elija el lote en la fila
+  (si no aparece ninguno, la bodega no tiene saldo con lote) o escriba el NUP.
+- **«Para ventas mayores o iguales a $… no se permite el uso de Consumidor
+  Final»**: el total supera el límite de consumidor final del establecimiento;
+  cambie el cliente.
+- **«Para agregar ítems adicionales falta aplicar en la base de datos …»**: el
+  sistema se actualizó antes que su base de datos. Avise al administrador.
 - **Sin saldo facturable** al buscar una consignación: ya se facturó o se retornó
   toda su mercadería.
 - **«No se pudo generar la factura»** con un documento cuyas *Observaciones* eran
@@ -322,6 +417,8 @@ El descuento funciona igual que en [Facturas de Venta](modulos/factura-venta):
 
 ## Historial de cambios
 
+- **1.31** — Pestaña **Asiento contable**: el asiento de reingreso (también el de un documento **migrado**) ya se puede **corregir y guardar**; antes solo se mostraba. Líneas sin cuenta en rojo, número y PDF del asiento como en los demás documentos. Período contable cerrado lo sigue bloqueando.
+- **1.30** — **Ítems adicionales**: además de las líneas de las consignaciones, el documento admite productos o servicios del catálogo (transporte, un producto extra…) con su bodega, precio, cantidad y descuento. Viajan a la factura de venta como líneas normales, sin reingreso ni efecto en el saldo de las consignaciones. Cumplen la configuración de facturación del establecimiento de la serie (precio, descuento e IVA editables o no, lote, caducidad y NUP obligatorios, decimales, solo stock positivo y límite de consumidor final). Requiere el SQL `database/2026-12-11_facturacion_cv_items_adicionales.sql`.
 - **1.29** — **Generar factura** es un solo paso (reingreso, factura y marca *Facturada* juntos): un fallo ya no deja reingresos sin factura ni facturas sin consumir el saldo. La factura generada ya no admite cambiar productos ni cantidades desde Facturas de Venta, y ahora nace con su XML.
 - **1.28** — Corrección: al anular o eliminar la factura de venta de origen, si el
   asiento de reingreso no se puede anular, la factura tampoco se anula y se muestra el

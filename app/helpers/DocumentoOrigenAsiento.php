@@ -371,6 +371,27 @@ class DocumentoOrigenAsiento
     }
 
     /**
+     * Documentos SIN tercero identificable (por eso no están en DOCUMENTOS, que alimenta las
+     * columnas Tercero/Documento de los reportes) pero cuyo asiento sí se enlaza por una columna
+     * del documento. Solo se usan para encontrar ese asiento (p. ej. el histórico migrado) en la
+     * pestaña «Asiento contable»; nada más los lee.
+     */
+    private const ENLACES_SIN_TERCERO = [
+        'traspaso' => ['tabla' => 'traspasos_cabecera', 'col_asiento' => 'id_asiento_contable'],
+    ];
+
+    /**
+     * Tabla y columna con las que el documento apunta a su asiento (`tabla`, `col_asiento`), o
+     * null si el módulo no tiene ese enlace. Cubre DOCUMENTOS y ENLACES_SIN_TERCERO.
+     */
+    public static function enlaceAsiento(?string $moduloOrigen): ?array
+    {
+        $modulo = trim((string) $moduloOrigen);
+        $doc = self::DOCUMENTOS[$modulo] ?? self::ENLACES_SIN_TERCERO[$modulo] ?? null;
+        return $doc !== null ? ['tabla' => $doc['tabla'], 'col_asiento' => $doc['col_asiento']] : null;
+    }
+
+    /**
      * Nombre del documento para mostrarlo junto al asiento. En compras distingue el tipo de
      * comprobante (factura, nota de crédito o de débito recibida, nota de venta…); en ventas
      * aclara que la nota de crédito/débito es de ventas, para no confundirla con la de compras.

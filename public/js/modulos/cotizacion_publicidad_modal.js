@@ -47,6 +47,15 @@
 
     let _estadoActual = 'borrador';
 
+    // Un guardado = un registro (CLAUDE.md §8). La clave viaja en todos los intentos del mismo
+    // formulario nuevo y se renueva al abrir otro: un reintento tras «Error de conexión»
+    // devuelve lo ya creado. Las banderas cortan el doble clic antes del primer await.
+    let _tokenCotizacion = '';
+    let _tokenFactura    = '';
+    let _guardando       = false;
+    let _generando       = false;
+    const _nuevoToken = () => (typeof window.CMG_nuevoTokenGuardado === 'function' ? window.CMG_nuevoTokenGuardado() : '');
+
     function _aplicarEstado(estado) {
         _estadoActual = estado;
         const badge = $id('cp_estadoBadge');
@@ -929,6 +938,47 @@
         }
     }
 
+    /* ── Info. Adicional y Crédito de «Generar Factura» (mismo diseño que Factura de Venta) ── */
+    const _MAX_DIAS_CREDITO = 3650;   // = App\Helpers\PlazoCredito::MAX_DIAS
+    // Días que equivale una unidad de plazo (= PlazoCredito::enDias y Reporte de Cartera).
+    const _DIAS_POR_UNIDAD = { dias: 1, meses: 30, anos: 365 };
+    const _ETIQUETA_UNIDAD = { dias: 'días', meses: 'meses', anos: 'años' };
+
+    function _agregarInfoAdicionalFactura(nombre = '', valor = '', enfocar = true) {
+        const tbody = $id('cpf_tbodyInfoAdicional');
+        if (!tbody) return;
+        const tr = document.createElement('tr');
+        tr.className = 'row-info-adicional';
+        // maxlength 300: concepto y detalle van a ventas_adicional (VARCHAR(300)).
+        tr.innerHTML = `
+            <td class="p-0"><input type="text" class="form-control form-control-sm border-0 bg-transparent input-info-concepto" style="padding:0 4px;height:20px;font-size:0.78rem;" maxlength="300" placeholder="Concepto..."></td>
+            <td class="p-0"><input type="text" class="form-control form-control-sm border-0 bg-transparent input-info-detalle" style="padding:0 4px;height:20px;font-size:0.78rem;" maxlength="300" placeholder="Detalle..."></td>
+            <td class="p-0 text-center pe-1">
+                <button type="button" class="btn btn-link btn-sm p-0 m-0 text-danger shadow-none" title="Quitar línea" onclick="this.closest('tr').remove();">
+                    <i class="bi bi-x-circle-fill"></i>
+                </button>
+            </td>`;
+        tr.querySelector('.input-info-concepto').value = nombre || '';
+        tr.querySelector('.input-info-detalle').value  = valor || '';
+        tbody.appendChild(tr);
+        if (enfocar) tr.querySelector('.input-info-concepto').focus();
+    }
+
+    function _leerInfoAdicionalFactura() {
+        const filas = [];
+        document.querySelectorAll('#cpf_tbodyInfoAdicional .row-info-adicional').forEach(tr => {
+            const nombre = tr.querySelector('.input-info-concepto').value.trim();
+            const valor  = tr.querySelector('.input-info-detalle').value.trim();
+            if (nombre && valor) filas.push({ nombre, valor });
+        });
+        return filas;
+    }
+
+    function _mostrarSubtabFactura(selector) {
+        const btn = document.querySelector(`#cp_modalGenerarFactura [data-bs-target="${selector}"]`);
+        if (btn) bootstrap.Tab.getOrCreateInstance(btn).show();
+    }
+
     function _limpiarClienteFactura() {
         $id('cpf_idCliente').value = '';
         $id('cpf_clienteBuscar').value = '';
@@ -939,6 +989,11 @@
     function _seleccionarClienteFactura(c) {
         $id('cpf_idCliente').value = c.id;
         $id('cpf_clienteBuscar').value = c.nombre || c.razon_social || '';
+        // Días de crédito = plazo de la ficha del cliente, igual que en Factura de Venta.
+        const dias = $id('cpf_diasCredito');
+        if (dias) dias.value = Math.min(Math.max(parseInt(c.plazo, 10) || 0, 0), _MAX_DIAS_CREDITO);
+        const unidad = $id('cpf_unidadPlazo');
+        if (unidad) unidad.value = 'dias';   // el plazo de la ficha del cliente está en días
         const dd = $id('cpf_ddClientes');
         if (dd) dd.classList.add('d-none');
     }
@@ -1112,25 +1167,62 @@
     function _recalcFilaFactura(tr) {
         const cant   = parseFloat(tr.querySelector('.input-cantidad').value || 0);
         const precio = parseFloat(tr.querySelector('.input-precio').value || 0);
-        tr.querySelector('.subtotal-line').textContent = (cant * precio).toFixed(2);
+        tr.querySelector('.subtotal-line').textContent = fmt2(window.CMG_r2(cant * precio));
         _calcularTotalesFactura();
     }
 
+    /**
+     * Totales de «Generar Factura» con la MISMA regla que el servidor (CLAUDE.md §9): el modo
+     * de IVA es el del establecimiento de la serie elegida (CMG_modoIvaPunto) y, en
+     * 'subtotal', el IVA de cada tarifa es r2(Σ bases × %) repartido entre las líneas
+     * (CMG_repartirIvaSubtotal = IvaSubtotal::repartir()). Lo que se ve = lo que se factura.
+     */
     function _calcularTotalesFactura() {
-        let subtotal = 0, iva = 0;
+        const r2 = window.CMG_r2;
+        const modo = window.CMG_modoIvaPunto($id('cpf_punto')?.value, 'linea_linea');
+        const lineas = [];
+        let subtotal = 0;
         document.querySelectorAll('#cpf_tbodyDetalle .row-detalle-factura').forEach(tr => {
             const cant   = parseFloat(tr.querySelector('.input-cantidad').value || 0);
             const precio = parseFloat(tr.querySelector('.input-precio').value || 0);
             const idTar  = parseInt(tr.querySelector('.input-id-tarifa').value || 0);
-            const linea  = cant * precio;
-            subtotal += linea;
-            const t = tivas().find(x => parseInt(x.id) === idTar);
-            if (t) iva += linea * (parseFloat(t.porcentaje_iva || 0) / 100);
+            const base   = r2(cant * precio);
+            subtotal = r2(subtotal + base);
+            const t   = tivas().find(x => parseInt(x.id) === idTar);
+            const pct = t ? parseFloat(t.porcentaje_iva || 0) : 0;
+            lineas.push({ id_tarifa_iva: idTar, impuestos: [{ codigo_impuesto: '2', codigo_porcentaje: t ? t.codigo : '', tarifa: pct, base_imponible: base, valor: window.CMG_iva(base, pct) }] });
         });
+        window.CMG_repartirIvaSubtotal(lineas, modo);
+        const iva = r2(lineas.reduce((s, l) => s + (parseFloat(l.impuestos[0].valor) || 0), 0));
         $id('cpf_subtotal').textContent = fmt2(subtotal);
         $id('cpf_iva').textContent      = fmt2(iva);
-        $id('cpf_total').textContent    = fmt2(subtotal + iva);
+        $id('cpf_total').textContent    = fmt2(r2(subtotal + iva));
     }
+
+    /**
+     * Estrellas de favoritos del modal: rellena la de cada campo cuyo valor actual es el
+     * favorito del usuario. favoritos.js solo las sincroniza si el favorito ya existía al
+     * cargar la página y el valor cambia con un evento; al abrir otra cotización los
+     * valores se ponen por código y la estrella quedaba con el estado anterior.
+     */
+    function _refrescarEstrellas(selector = '#modalCotizacionPublicidad') {
+        const favs = (typeof APP_FAVORITOS !== 'undefined') ? APP_FAVORITOS : {};
+        document.querySelectorAll(`${selector} .btn-favorito`).forEach(estrella => {
+            const el  = document.querySelector(estrella.dataset.target);
+            const fav = favs[estrella.dataset.campo];
+            const activa = !!el && fav !== undefined && fav !== '' && String(el.value) === String(fav);
+            estrella.classList.toggle('bi-star-fill', activa);
+            estrella.classList.toggle('text-warning', activa);
+            estrella.classList.toggle('bi-star', !activa);
+            estrella.classList.toggle('text-muted', !activa);
+        });
+    }
+    // Al cambiar un campo con estrella, o al marcar/desmarcar una, se vuelve a pintar.
+    document.addEventListener('change', e => {
+        if (e.target.closest?.('#modalCotizacionPublicidad, #cp_modalGenerarFactura')) {
+            _refrescarEstrellas('#modalCotizacionPublicidad, #cp_modalGenerarFactura');
+        }
+    });
 
     /* ── API pública ─────────────────────────────────────────── */
     const CP = {
@@ -1138,21 +1230,27 @@
 
         nueva() {
             _reset();
+            _tokenCotizacion = _nuevoToken();
             _initClienteBuscar();
             getModal().show();
             if (typeof window.aplicarFavoritosModal === 'function') {
                 window.aplicarFavoritosModal('#modalCotizacionPublicidad');
             }
+            _calcularTotales();          // la comisión favorita cambia los totales
+            _refrescarEstrellas();
         },
 
         async verDetalle(id) {
             _reset();
+            _tokenCotizacion = '';   // editar no crea: sin clave de guardado único
             _initClienteBuscar();
             await _cargarCotizacion(id);
+            _refrescarEstrellas();
             getModal().show();
         },
 
         async guardar() {
+            if (_guardando) return;
             const payload = _buildPayload();
 
             if (!payload.fecha_emision) { toast('Ingrese la fecha de emisión', 'error'); return; }
@@ -1160,6 +1258,9 @@
             if (!payload.id_tarifa_iva) { toast('Seleccione la tarifa de IVA', 'error'); return; }
             if (!payload.detalles.length) { toast('Agregue al menos un ítem', 'error'); return; }
 
+            if (!payload.id) payload.token_guardado = _tokenCotizacion;
+
+            _guardando = true;
             const btn = $id('cp_btnGuardar');
             if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Guardando...'; }
 
@@ -1179,6 +1280,7 @@
                 console.error(e);
                 toast('Error de conexión', 'error');
             } finally {
+                _guardando = false;
                 if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Guardar'; }
             }
         },
@@ -1292,23 +1394,36 @@
 
                 $id('cpf_idCotizacion').value = id;
                 $id('cpf_fecha').value = CMG_fechaLocal();
+                _tokenFactura = _nuevoToken();   // nueva ventana = nueva factura
 
                 _cpfBloquearSecuencial = false;
                 const selPunto = $id('cpf_punto');
                 if (selPunto) {
                     selPunto.selectedIndex = 0;
+                    // Serie favorita del usuario (estrella junto a «Serie»), si sigue disponible.
+                    const favs = (typeof APP_FAVORITOS !== 'undefined') ? APP_FAVORITOS : {};
+                    const favPunto = String(favs.id_punto_emision || '');
+                    if (favPunto && [...selPunto.options].some(o => o.value === favPunto)) selPunto.value = favPunto;
+                    _refrescarEstrellas('#cp_modalGenerarFactura');
                     _syncEstabFactura(selPunto);
                     if (selPunto.value) _cargarSecuencialFactura(selPunto.value);
                 }
 
                 _limpiarClienteFactura();
+                $id('cpf_diasCredito').value = '0';
                 if (data.cotizacion?.id_cliente) {
                     _seleccionarClienteFactura({
                         id: data.cotizacion.id_cliente,
                         nombre: data.cotizacion.cliente_nombre,
                         identificacion: data.cotizacion.cliente_ruc,
+                        plazo: data.cotizacion.cliente_plazo,
                     });
                 }
+
+                // Info. Adicional: viene propuesta (Proyecto, cotización origen, Contacto) y se puede editar.
+                $id('cpf_tbodyInfoAdicional').innerHTML = '';
+                (data.info_adicional || []).forEach(ia => _agregarInfoAdicionalFactura(ia.nombre, ia.valor, false));
+                _mostrarSubtabFactura('#cpf_subtabInfo');
 
                 const tbody = $id('cpf_tbodyDetalle');
                 tbody.innerHTML = '';
@@ -1319,6 +1434,10 @@
                 if (!m) m = new bootstrap.Modal($id('cp_modalGenerarFactura'));
                 m.show();
             } catch (e) { console.error(e); toast('Error de conexión', 'error'); }
+        },
+
+        agregarInfoAdicionalFactura() {
+            _agregarInfoAdicionalFactura();
         },
 
         agregarFilaFactura() {
@@ -1337,6 +1456,7 @@
         },
 
         async generarFactura() {
+            if (_generando) return;
             const idCotizacion = $id('cpf_idCotizacion').value;
             const selPunto = $id('cpf_punto');
             const optPunto = selPunto?.selectedOptions[0];
@@ -1364,6 +1484,10 @@
                 punto_emision:       optPunto?.dataset.codPunto || '',
                 secuencial:          $id('cpf_secuencial').value.trim(),
                 id_cliente:          $id('cpf_idCliente').value,
+                dias_credito:        $id('cpf_diasCredito')?.value.trim() || '0',
+                unidad_plazo:        $id('cpf_unidadPlazo')?.value || 'dias',
+                info_adicional:      _leerInfoAdicionalFactura(),
+                token_guardado:      _tokenFactura,
                 detalles,
             };
 
@@ -1371,7 +1495,23 @@
             if (!payload.secuencial)   { toast('No se pudo cargar el secuencial', 'error'); return; }
             if (!detalles.length)      { toast('Agregue al menos un producto', 'error'); return; }
             if (detalles.some(d => !d.id_producto)) { toast('Seleccione un producto del catálogo en cada línea', 'error'); return; }
+            const plazo   = Number(payload.dias_credito);
+            const porUnid = _DIAS_POR_UNIDAD[payload.unidad_plazo] || 1;
+            if (!Number.isInteger(plazo) || plazo < 0 || plazo * porUnid > _MAX_DIAS_CREDITO) {
+                const maxUnid = Math.floor(_MAX_DIAS_CREDITO / porUnid);
+                toast(`El plazo debe ser un número entero entre 0 y ${maxUnid} ${_ETIQUETA_UNIDAD[payload.unidad_plazo] || 'días'} (máximo 10 años)`, 'error');
+                _mostrarSubtabFactura('#cpf_subtabCredito'); $id('cpf_diasCredito')?.focus();
+                return;
+            }
+            const infoIncompleta = [...document.querySelectorAll('#cpf_tbodyInfoAdicional .row-info-adicional')]
+                .find(tr => !tr.querySelector('.input-info-concepto').value.trim() !== !tr.querySelector('.input-info-detalle').value.trim());
+            if (infoIncompleta) {
+                toast('Complete el concepto y el detalle de cada línea de Info. Adicional (o quite la línea)', 'error');
+                _mostrarSubtabFactura('#cpf_subtabInfo'); infoIncompleta.querySelector('input')?.focus();
+                return;
+            }
 
+            _generando = true;
             const btn = $id('cpf_btnGenerar');
             if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Generando...'; }
 
@@ -1395,15 +1535,16 @@
                 if (typeof window.fetchSearch === 'function') window.fetchSearch(window.currentPage || 1);
 
                 Swal.fire({
-                    icon: 'success',
-                    title: 'Factura generada',
-                    text: 'Se ha generado una factura de venta para que sea revisada y autorizada.',
+                    icon: data.previo ? 'info' : 'success',
+                    title: data.previo ? 'Factura ya generada' : 'Factura generada',
+                    text: data.msg || 'Se ha generado una factura de venta para que sea revisada y autorizada.',
                     confirmButtonText: 'Aceptar'
                 });
             } catch (e) {
                 console.error(e);
                 toast('Error de conexión', 'error');
             } finally {
+                _generando = false;
                 if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Generar Factura'; }
             }
         },
@@ -1624,6 +1765,7 @@
             selPunto.addEventListener('change', () => {
                 _syncEstabFactura(selPunto);
                 _cargarSecuencialFactura(selPunto.value);
+                _calcularTotalesFactura();   // otra serie puede tener otro modo de IVA
             });
         }
     });

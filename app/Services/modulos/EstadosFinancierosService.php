@@ -1579,7 +1579,18 @@ class EstadosFinancierosService
     ): array {
         $movimientos = $this->repository->getMayorAuxiliar($idEmpresa, $codigoCuenta, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto);
 
-        $saldoArrastrado = 0.0;
+        // Saldo de la cuenta al día anterior a la fecha inicial, con la regla del módulo Mayores
+        // (parte de la última apertura; las cuentas de resultados, del 01-01 del año).
+        $saldoInicial = (new MayoresService(new \App\repositories\modulos\MayoresRepository(), new \App\Services\ReportService()))
+            ->saldoInicialAgregado($idEmpresa, [
+                'fecha_inicio'    => $fechaInicio,
+                'fecha_fin'       => $fechaFin,
+                'codigo_prefijo'  => $codigoCuenta,
+                'id_centro_costo' => $idCentroCosto,
+                'id_proyecto'     => $idProyecto,
+            ]);
+
+        $saldoArrastrado = $saldoInicial;
 
         foreach ($movimientos as &$mov) {
             $debe = (float)$mov['debe'];
@@ -1598,7 +1609,8 @@ class EstadosFinancierosService
 
             $mov['saldo_acumulado'] = $saldoArrastrado;
         }
+        unset($mov);
 
-        return $movimientos;
+        return ['saldo_inicial' => $saldoInicial, 'movimientos' => $movimientos];
     }
 }

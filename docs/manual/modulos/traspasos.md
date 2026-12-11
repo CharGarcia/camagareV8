@@ -5,8 +5,8 @@ categoria: Tesorería
 ruta_modulo: modulos/traspasos
 tipo: modulo
 visibilidad: todos
-etiquetas: traspaso, traspasos, transferencia interna, caja a banco, deposito, mover dinero, saldo, formas de pago, excel, exportar, numeracion por fecha, numero con el año, reiniciar numeracion, reinicio anual, reinicio mensual, correlativo por año, correlativo por mes, modo de numeracion, buscar traspaso, buscador, filtros, filtrar traspasos, chips, imprimir, impresora, asiento de documento anulado, asiento sigue contabilizado, no se anulo el asiento, no se pudo anular el asiento contable
-version: 1.7
+etiquetas: traspaso, traspasos, transferencia interna, caja a banco, deposito, mover dinero, saldo, formas de pago, excel, exportar, numeracion por fecha, numero con el año, reiniciar numeracion, reinicio anual, reinicio mensual, correlativo por año, correlativo por mes, modo de numeracion, buscar traspaso, buscador, filtros, filtrar traspasos, chips, imprimir, impresora, asiento de documento anulado, asiento sigue contabilizado, no se anulo el asiento, no se pudo anular el asiento contable, traspaso migrado, asiento migrado, corregir asiento migrado, no deja modificar el asiento, asiento duplicado
+version: 1.8
 orden: 30
 estado: activo
 ---
@@ -77,6 +77,13 @@ Un traspaso ya anulado no se puede volver a anular.
 Cada traspaso genera su asiento automáticamente: acredita la forma de pago de
 origen y debita la de destino, según la configuración contable de la empresa.
 
+**Traspasos migrados.** Un traspaso que vino de la **migración** conserva su asiento del
+sistema anterior, enlazado al traspaso. La pestaña **Asiento contable** lo muestra y se
+puede corregir allí con **Guardar asiento**, con permiso para modificar asientos
+contables y siempre que su fecha (la actual y la nueva) no esté en un **período contable
+cerrado**. Debe cuadrar (Debe = Haber) y el cambio queda en la auditoría. Volver a
+guardar el traspaso **no crea un segundo asiento**: conserva el histórico.
+
 ## Comprobante en PDF y Excel
 
 Al abrir un traspaso ya guardado, la barra de acciones superior del modal
@@ -125,6 +132,7 @@ como cualquier depósito o transferencia. Los traspasos anulados no aparecen.
 
 ## Historial de cambios
 
+- **1.8** — Pestaña **Asiento contable** de un **traspaso migrado**: su asiento del sistema anterior ya se puede ver, corregir y guardar. Además, volver a guardar un traspaso migrado ya no le crea un asiento nuevo junto al histórico. Período contable cerrado lo sigue bloqueando.
 - **1.7** — Corrección: al anular un traspaso, su asiento contable se anula en la
   misma operación (también el de un traspaso migrado, que antes no se encontraba).
   Antes, si el asiento fallaba, el traspaso quedaba anulado con el asiento todavía

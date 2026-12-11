@@ -90,6 +90,10 @@ class InformacionRegistro
             'tabla'  => 'proformas_cabecera',
             'nombre' => 'la proforma',
         ],
+        'modulos/cotizacion-publicidad' => [
+            'tabla'  => 'cotizacion_publicidad_cabecera',
+            'nombre' => 'la cotización',
+        ],
         'modulos/cotizador-planes' => [
             'tabla'  => 'cotizaciones_planes',
             'nombre' => 'la cotización',

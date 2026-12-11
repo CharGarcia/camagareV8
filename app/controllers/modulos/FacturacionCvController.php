@@ -87,6 +87,17 @@ class FacturacionCvController extends BaseModuloController
         $empresaRepo    = new \App\repositories\modulos\EmpresaRepository();
         $repoSecuencial = new \App\repositories\SecuencialRepository();
         $puntos = [];
+        // Configuración de facturación (Empresa → Facturación) por punto de emisión: los ítems
+        // adicionales la cumplen según la serie del documento, igual que Factura de Venta.
+        $cfgFactPunto = [];
+        $cfgEstCache  = [];
+        foreach ($empresaRepo->getPuntosEmision($idEmpresa) as $p) {
+            $idEstP = (int) ($p['id_establecimiento'] ?? 0);
+            if ($idEstP > 0 && !array_key_exists($idEstP, $cfgEstCache)) {
+                $cfgEstCache[$idEstP] = $empresaRepo->getEstablecimientoConfig($idEstP) ?? [];
+            }
+            $cfgFactPunto[(int) $p['id']] = self::configFacturacionJs($cfgEstCache[$idEstP] ?? []);
+        }
         foreach ($empresaRepo->getPuntosEmision($idEmpresa) as $p) {
             $cfg = $repoSecuencial->getConfigSecuencial((int) $p['id'], self::TIPO_SECUENCIAL);
             if (!empty($cfg['id'])) {
@@ -106,8 +117,17 @@ class FacturacionCvController extends BaseModuloController
             $formasPago = (new \App\repositories\modulos\FacturaVentaRepository())->getFormasPago();
         } catch (\Throwable $e) {}
 
+        // Bodegas que el usuario puede usar: los ítems adicionales (no vienen de una
+        // consignación) salen de la bodega que se elija en su fila.
+        $bodegas = (new \App\repositories\modulos\BodegaRepository())
+            ->getBodegasPermitidas((int) $_SESSION['id_usuario'], $idEmpresa, (int) ($_SESSION['nivel'] ?? 1));
+
         $this->viewWithLayout('layouts.main', 'modulos.facturacion_cv.index', [
             'titulo'      => 'Facturación de Consignaciones',
+            'bodegas'     => $bodegas,
+            'cfgFactPunto'    => $cfgFactPunto,
+            'cfgFactDefecto'  => self::configFacturacionJs($empresaData ?? []),
+            'tarifasIva'      => (new \App\repositories\modulos\FacturaVentaRepository())->getTarifasIva(),
             'perm'        => $perm,
             'rutaModulo'  => self::RUTA_MODULO,
             'empresa'     => $empresaData,
@@ -411,6 +431,8 @@ class FacturacionCvController extends BaseModuloController
             $input['id_empresa'] = (int) $_SESSION['id_empresa'];
             $input['id_usuario'] = (int) $_SESSION['id_usuario'];
             $input['empresa_config'] = $this->getEmpresaConfig($input['id_empresa']);
+            // Para validar el acceso a la bodega de los ítems adicionales.
+            $input['nivel_usuario'] = (int) ($_SESSION['nivel'] ?? 1);
 
             if (!empty($input['id'])) {
                 $this->docPropioOCortar((int) $input['id']);
@@ -578,6 +600,72 @@ class FacturacionCvController extends BaseModuloController
         exit;
     }
 
+    /**
+     * Buscador de productos del catálogo (bienes y servicios) para los ítems adicionales
+     * del documento. Con id_bodega devuelve también el stock de esa bodega.
+     */
+    public function getProductosAjax(): void
+    {
+        $this->requireLeer();
+        header('Content-Type: application/json');
+
+        try {
+            $q = trim((string) ($_GET['q'] ?? ''));
+            if (mb_strlen($q) < 2) { echo json_encode(['ok' => true, 'data' => []]); exit; }
+            $data = $this->service->buscarProductosItemExtra((int) $_SESSION['id_empresa'], $q, (int) ($_GET['id_bodega'] ?? 0));
+            echo json_encode(['ok' => true, 'data' => $data]);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+        }
+        exit;
+    }
+
+    /**
+     * Lotes con saldo de un producto en una bodega (para el lote / caducidad de los ítems
+     * adicionales cuando el establecimiento los exige). Mismo formato que Factura de Venta.
+     */
+    public function getLotesAjax(): void
+    {
+        $this->requireLeer();
+        header('Content-Type: application/json');
+
+        try {
+            $idProducto = (int) ($_GET['id_producto'] ?? 0);
+            $idBodega   = (int) ($_GET['id_bodega'] ?? 0);
+            if ($idProducto <= 0 || $idBodega <= 0) {
+                echo json_encode(['ok' => false, 'error' => 'Faltan parámetros']);
+                exit;
+            }
+            echo json_encode(['ok' => true] + $this->service->lotesItemExtra((int) $_SESSION['id_empresa'], $idProducto, $idBodega));
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+        }
+        exit;
+    }
+
+    /**
+     * Banderas de la configuración de facturación que la pantalla aplica a los ítems adicionales
+     * (el servidor las vuelve a revisar al guardar). Por defecto, las de Factura de Venta.
+     */
+    private static function configFacturacionJs(array $c): array
+    {
+        $b = static function (string $k, bool $def) use ($c): bool {
+            return (!isset($c[$k]) || $c[$k] === '') ? $def : \App\Helpers\Booleano::es($c[$k]);
+        };
+        return [
+            'editar_precio'     => $b('editar_precio_factura', true),
+            'editar_descuento'  => $b('editar_descuento_factura', true),
+            'editar_iva'        => $b('editar_iva_factura', true),
+            'obligatorio_lotes' => $b('obligatorio_lotes', false),
+            'obligatorio_cad'   => $b('obligatorio_caducidad', false),
+            'obligatorio_nup'   => $b('obligatorio_nup', false),
+            'afecta_inventario' => $b('facturacion_inventario', false),
+            'solo_stock_pos'    => $b('factura_solo_stock_positivo', false),
+        ];
+    }
+
     /** Asiento contable de reingreso: el guardado (si existe) o la sugerencia (a costo). */
     public function getAsientoAjax(): void
     {
@@ -595,7 +683,8 @@ class FacturacionCvController extends BaseModuloController
 
             // Documento anulado: el asiento de reingreso fue reversado, no se muestra.
             if (($doc['estado'] ?? '') === 'anulada') {
-                echo json_encode(['ok' => true, 'detalles' => [], 'es_guardado' => false, 'anulado' => true]);
+                echo json_encode(['ok' => true, 'detalles' => [], 'es_guardado' => false, 'anulado' => true,
+                                  'aviso' => 'Documento anulado: el asiento de reingreso fue reversado.']);
                 exit;
             }
 
@@ -752,9 +841,19 @@ class FacturacionCvController extends BaseModuloController
      * activa (tipo 'consignacion_factura'); si no hay una configurada, usa el
      * diseño original hardcodeado.
      */
+    /**
+     * Líneas a imprimir (PDF / Excel): las de consignación y, a continuación, los ítems
+     * adicionales. Estos traen las mismas columnas (producto, cantidad, precio, descuento,
+     * subtotal, IVA, total) y sin consignación, lote ni NUP.
+     */
+    private function lineasParaImprimir(array $doc): array
+    {
+        return array_merge($doc['detalles'] ?? [], $doc['items_extra'] ?? []);
+    }
+
     private function generarPdfConsignacionFactura(int $idEmpresa, array $doc, array $empresa, string $outputDest)
     {
-        $detalles = $doc['detalles'] ?? [];
+        $detalles = $this->lineasParaImprimir($doc);
         $renderer  = new \App\Services\PlantillasPdfRendererService();
         $plantilla = $renderer->getPlantillaActiva($idEmpresa, 'consignacion_factura');
         if ($plantilla) {
@@ -776,7 +875,7 @@ class FacturacionCvController extends BaseModuloController
             $doc = $this->service->getDetalleCompleto($id, $idEmpresa);
             if (!$doc) { http_response_code(404); echo 'Documento no encontrado'; exit; }
 
-            $detalles = $doc['detalles'] ?? [];
+            $detalles = $this->lineasParaImprimir($doc);
             $empresa  = $this->cargarEmpresaParaPdf($idEmpresa, $doc['id_punto_emision'] ?? null);
             $numero   = trim((string)($doc['serie'] ?? '') . '-' . (string)($doc['secuencial'] ?? ''), '-');
 

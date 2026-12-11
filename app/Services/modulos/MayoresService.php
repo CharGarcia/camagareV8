@@ -35,87 +35,299 @@ class MayoresService
     }
 
     /**
-     * Arma el Mayor agrupado por cuenta. El saldo acumulado arranca en 0 por cada cuenta
-     * dentro del rango filtrado (sin arrastre de periodos anteriores: el saldo inicial se
-     * registra manualmente como asiento de apertura, igual criterio que Estados Financieros).
+     * Arma el Mayor agrupado por cuenta. Cada cuenta abre con su SALDO INICIAL (el saldo al día
+     * anterior a fecha_inicio, ver calcularSaldosIniciales()) y el saldo acumulado parte de él.
+     * Aparecen también las cuentas con saldo inicial que no se movieron en el rango.
+     *
+     * Rango que cruza de año: la apertura que genera Cierre del Ejercicio es una foto completa de
+     * los saldos, así que en su fecha el saldo de cada cuenta se REINICIA al valor de la apertura
+     * (a cero si la cuenta no está en ella: resultados y Utilidad del Ejercicio) en lugar de
+     * sumarse, que duplicaría las cuentas de balance. Esas filas ('apertura' => true) no entran
+     * en los subtotales ni en los totales Debe/Haber. Con filtro por tercero, centro de costo o
+     * proyecto no aplica: las líneas de la apertura no llevan esos datos.
      */
     public function generarMayor(int $idEmpresa, array $filtros): array
     {
         $movimientos = $this->repository->getMovimientos($idEmpresa, $filtros);
         $desglosables = $this->documentosDesglosables($idEmpresa, $movimientos);
+        $filtrado = $this->esFiltroDetallado($filtros);
+        $saldosIniciales = $this->calcularSaldosIniciales($idEmpresa, $filtros, $filtrado);
 
+        // Aperturas del Cierre del Ejercicio dentro del rango (no en su primer día).
+        $aperturas = $filtrado ? [] : array_map(static fn (array $a): array => [
+            'id'     => (int) $a['id'],
+            'fecha'  => (string) $a['fecha_asiento'],
+            'numero' => (string) $a['numero_comprobante'],
+        ], $this->repository->getAperturasGeneradasEnRango($idEmpresa, $filtros['fecha_inicio'], $filtros['fecha_fin']));
+        $idsApertura = array_column($aperturas, 'id');
+
+        // Movimientos agrupados por cuenta (ya vienen ordenados por código, fecha y asiento).
         $cuentas = [];
+        foreach ($movimientos as $mov) {
+            $idCuenta = (int) $mov['id_cuenta'];
+            if (!isset($cuentas[$idCuenta])) {
+                $cuentas[$idCuenta] = ['id_cuenta' => $idCuenta, 'codigo' => (string) $mov['codigo_cuenta'],
+                    'nombre' => $mov['nombre_cuenta'], 'movs' => []];
+            }
+            $cuentas[$idCuenta]['movs'][] = $mov;
+        }
+        // Cuentas que solo tienen saldo inicial.
+        foreach ($saldosIniciales as $idCuenta => $si) {
+            if (!isset($cuentas[$idCuenta])) {
+                $cuentas[$idCuenta] = ['id_cuenta' => $idCuenta, 'codigo' => $si['codigo'], 'nombre' => $si['nombre'], 'movs' => []];
+            }
+        }
+        uasort($cuentas, static fn (array $a, array $b): int => strcmp($a['codigo'], $b['codigo']) ?: $a['id_cuenta'] <=> $b['id_cuenta']);
+
+        $resultado = [];
         $totalDebe = 0.0;
         $totalHaber = 0.0;
 
-        foreach ($movimientos as $mov) {
-            $idCuenta = (int) $mov['id_cuenta'];
-            $codigo = (string) $mov['codigo_cuenta'];
-
-            if (!isset($cuentas[$idCuenta])) {
-                $cuentas[$idCuenta] = [
-                    'id_cuenta' => $idCuenta,
-                    'codigo' => $codigo,
-                    'nombre' => $mov['nombre_cuenta'],
-                    'movimientos' => [],
-                    'saldo_arrastrado' => 0.0,
-                    'subtotal_debe' => 0.0,
-                    'subtotal_haber' => 0.0,
-                ];
-            }
-
-            $debe = (float) $mov['debe'];
-            $haber = (float) $mov['haber'];
+        foreach ($cuentas as $idCuenta => $c) {
+            $codigo = $c['codigo'];
             $prefijo = $codigo !== '' ? $codigo[0] : '1';
             // 1=Activo (Deudora), 2=Pasivo (Acreedora), 3=Patrimonio (Acreedora), 4=Ingresos (Acreedora), 5=Costos (Deudora), 6=Gastos (Deudora)
-            $naturaleza = in_array($prefijo, ['1', '5', '6']) ? 'deudora' : 'acreedora';
+            $signo = in_array($prefijo, ['1', '5', '6'], true) ? 1.0 : -1.0;
 
-            $cuentas[$idCuenta]['saldo_arrastrado'] += $naturaleza === 'deudora' ? ($debe - $haber) : ($haber - $debe);
-            $cuentas[$idCuenta]['subtotal_debe'] += $debe;
-            $cuentas[$idCuenta]['subtotal_haber'] += $haber;
+            $saldoInicial = round($signo * ($saldosIniciales[$idCuenta]['saldo'] ?? 0.0), 2);
+            $saldo = $saldoInicial;
+            $subDebe = 0.0;
+            $subHaber = 0.0;
+            $filas = [];
+            $pendientes = $aperturas; // aperturas del rango que esta cuenta aún no cruzó
 
-            $cuentas[$idCuenta]['movimientos'][] = [
-                'id_asiento' => $mov['id_asiento'],
-                'fecha_asiento' => $mov['fecha_asiento'],
-                'numero_comprobante' => $mov['numero_comprobante'],
-                'documento_referencia' => $mov['documento_referencia'],
-                'referencia_detalle' => $mov['referencia_detalle'],
-                'concepto' => $mov['concepto'],
-                'tercero' => $mov['nombre_entidad'],
-                // Documento origen: con esto la vista enlaza "Documento Ref." a su modal.
-                'modulo_documento' => $mov['modulo_documento'],
-                'id_documento' => $mov['id_documento'],
-                // Línea del asiento + si se puede abrir el desglose por líneas del documento.
-                'id_linea' => (int) $mov['id_linea'],
-                'desglosable' => $this->esDesglosable($mov, $desglosables),
-                'debe' => $debe,
-                'haber' => $haber,
-                'saldo_acumulado' => $cuentas[$idCuenta]['saldo_arrastrado'],
-            ];
+            // Cruza las aperturas anteriores a $fecha (o todas, con null) en las que la cuenta no
+            // tuvo línea: su saldo vuelve a cero.
+            $aCero = function () use (&$pendientes, &$saldo, &$filas): void {
+                $ap = array_shift($pendientes);
+                if (abs($saldo) >= 0.005) {
+                    $filas[] = $this->filaApertura($ap, 0.0, 0.0, 0.0);
+                }
+                $saldo = 0.0;
+            };
+            $cruzar = function (?string $fecha) use (&$pendientes, $aCero): void {
+                while ($pendientes && ($fecha === null || $pendientes[0]['fecha'] <= $fecha)) {
+                    $aCero();
+                }
+            };
 
-            $totalDebe += $debe;
-            $totalHaber += $haber;
-        }
+            foreach ($c['movs'] as $mov) {
+                $debe = (float) $mov['debe'];
+                $haber = (float) $mov['haber'];
+                $idAsiento = (int) $mov['id_asiento'];
 
-        $resultado = [];
-        foreach ($cuentas as $c) {
+                if ($pendientes && in_array($idAsiento, $idsApertura, true)) {
+                    // Línea de una apertura generada: las anteriores que no tocaron la cuenta la
+                    // dejan en cero y esta fija el saldo (no se suma).
+                    while ($pendientes && $pendientes[0]['id'] !== $idAsiento) {
+                        $aCero();
+                    }
+                    if ($pendientes) {
+                        $ap = array_shift($pendientes);
+                        $saldo = round($signo * ($debe - $haber), 2);
+                        $filas[] = $this->filaApertura($ap, $debe, $haber, $saldo);
+                        continue;
+                    }
+                }
+                $cruzar((string) $mov['fecha_asiento']);
+
+                $saldo = round($saldo + $signo * ($debe - $haber), 2);
+                $subDebe += $debe;
+                $subHaber += $haber;
+
+                $filas[] = [
+                    'id_asiento' => $mov['id_asiento'],
+                    'fecha_asiento' => $mov['fecha_asiento'],
+                    'numero_comprobante' => $mov['numero_comprobante'],
+                    'documento_referencia' => $mov['documento_referencia'],
+                    'referencia_detalle' => $mov['referencia_detalle'],
+                    'concepto' => $mov['concepto'],
+                    'tercero' => $mov['nombre_entidad'],
+                    // Documento origen: con esto la vista enlaza "Documento Ref." a su modal.
+                    'modulo_documento' => $mov['modulo_documento'],
+                    'id_documento' => $mov['id_documento'],
+                    // Línea del asiento + si se puede abrir el desglose por líneas del documento.
+                    'id_linea' => (int) $mov['id_linea'],
+                    'desglosable' => $this->esDesglosable($mov, $desglosables),
+                    'apertura' => false,
+                    'debe' => $debe,
+                    'haber' => $haber,
+                    'saldo_acumulado' => $saldo,
+                ];
+            }
+            $cruzar(null);
+
+            // Una cuenta que no tiene saldo inicial, ni movimientos propios, ni saldo final (solo
+            // la tocó una apertura que la dejó en cero) no aporta nada.
+            if (!$c['movs'] && abs($saldoInicial) < 0.005 && abs($saldo) < 0.005) {
+                continue;
+            }
+
+            $totalDebe += $subDebe;
+            $totalHaber += $subHaber;
             $resultado[] = [
                 'id_cuenta' => $c['id_cuenta'],
-                'codigo' => $c['codigo'],
+                'codigo' => $codigo,
                 'nombre' => $c['nombre'],
-                'movimientos' => $c['movimientos'],
-                'subtotal_debe' => $c['subtotal_debe'],
-                'subtotal_haber' => $c['subtotal_haber'],
-                'saldo_final' => $c['saldo_arrastrado'],
+                'saldo_inicial' => $saldoInicial,
+                'movimientos' => $filas,
+                'subtotal_debe' => $subDebe,
+                'subtotal_haber' => $subHaber,
+                'saldo_final' => $saldo,
             ];
         }
 
         return [
             'cuentas' => $resultado,
+            'fecha_saldo_inicial' => $filtros['fecha_inicio'],
+            'fecha_saldo_final' => $filtros['fecha_fin'],
             'totales' => [
                 'debe' => $totalDebe,
                 'haber' => $totalHaber,
             ],
+        ];
+    }
+
+    /**
+     * Saldo de cada cuenta del asiento JUSTO ANTES de él, para el modal del asiento: id_cuenta
+     * => saldo (según la naturaleza de la cuenta, como en el Mayor). Es el mismo valor que el
+     * Mayor tiene en la fila anterior a la primera línea de este asiento en esa cuenta: saldo
+     * inicial del día + lo que se registró ese día antes que el asiento.
+     *
+     * Solo para asientos contabilizados de producción (lo único que mayoriza); para los demás
+     * devuelve [] y el modal no muestra la columna.
+     *
+     * @param int[] $idsCuenta
+     */
+    public function saldosAntesDeAsiento(int $idEmpresa, array $asiento, array $idsCuenta): array
+    {
+        $idAsiento = (int) ($asiento['id'] ?? 0);
+        $fecha = substr((string) ($asiento['fecha_asiento'] ?? ''), 0, 10);
+        $idsCuenta = array_values(array_unique(array_filter(array_map('intval', $idsCuenta))));
+        if ($idAsiento <= 0 || $fecha === '' || !$idsCuenta
+            || strtolower((string) ($asiento['estado'] ?? '')) !== 'contabilizado'
+            || (string) ($asiento['tipo_ambiente'] ?? '') !== '2') {
+            return [];
+        }
+
+        $mayor = $this->generarMayor($idEmpresa, ['fecha_inicio' => $fecha, 'fecha_fin' => $fecha, 'ids_cuenta' => $idsCuenta]);
+
+        $res = [];
+        foreach ($mayor['cuentas'] as $c) {
+            $anterior = (float) $c['saldo_inicial'];
+            foreach ($c['movimientos'] as $m) {
+                if ((int) $m['id_asiento'] === $idAsiento) {
+                    $res[(int) $c['id_cuenta']] = round($anterior, 2) + 0.0; // + 0.0: sin «-0»
+                    break;
+                }
+                $anterior = (float) $m['saldo_acumulado'];
+            }
+        }
+        return $res;
+    }
+
+    /**
+     * Saldo de cada cuenta DESPUÉS del asiento: saldo antes (saldosAntesDeAsiento()) + lo que
+     * mueven todas sus líneas en el asiento, según la naturaleza de la cuenta (1, 5 y 6
+     * deudoras). Mismo valor que el Mayor tras el asiento y que la columna «Saldo final» del
+     * modal (actualizarSaldosFinales()). Lo usan el PDF y el Excel del asiento.
+     *
+     * @param array $detalles líneas del asiento (id_cuenta_contable, codigo_cuenta, debe, haber)
+     * @param array $saldosAntes id_cuenta => saldo antes del asiento
+     * @return array id_cuenta => saldo después
+     */
+    public static function saldosDespuesDeAsiento(array $detalles, array $saldosAntes): array
+    {
+        $mov = [];
+        $signo = [];
+        foreach ($detalles as $d) {
+            $cta = (int) ($d['id_cuenta_contable'] ?? 0);
+            $mov[$cta] = ($mov[$cta] ?? 0.0) + (float) ($d['debe'] ?? 0) - (float) ($d['haber'] ?? 0);
+            $signo[$cta] = in_array(substr((string) ($d['codigo_cuenta'] ?? ''), 0, 1), ['1', '5', '6'], true) ? 1.0 : -1.0;
+        }
+        $res = [];
+        foreach ($saldosAntes as $cta => $ini) {
+            if (isset($mov[$cta])) {
+                $res[$cta] = round((float) $ini + $signo[$cta] * $mov[$cta], 2) + 0.0; // + 0.0: sin «-0»
+            }
+        }
+        return $res;
+    }
+
+    /**
+     * Saldo inicial (al día anterior a fecha_inicio) de una cuenta o de todas las que cuelgan de
+     * un código padre, sumado según la naturaleza de cada cuenta. Misma regla que el SALDO
+     * INICIAL del Mayor (calcularSaldosIniciales()). Lo usa el mayor auxiliar de Estados
+     * Financieros.
+     *
+     * $filtros: fecha_inicio, codigo_prefijo y, opcionales, id_centro_costo / id_proyecto.
+     */
+    public function saldoInicialAgregado(int $idEmpresa, array $filtros): float
+    {
+        $saldos = $this->calcularSaldosIniciales($idEmpresa, $filtros, $this->esFiltroDetallado($filtros));
+        $total = 0.0;
+        foreach ($saldos as $s) {
+            $signo = in_array(substr((string) $s['codigo'], 0, 1), ['1', '5', '6'], true) ? 1.0 : -1.0;
+            $total += $signo * (float) $s['saldo'];
+        }
+        return round($total, 2) + 0.0; // + 0.0: sin «-0»
+    }
+
+    /** Filtro por tercero, centro de costo o proyecto: datos que las aperturas no detallan. */
+    private function esFiltroDetallado(array $filtros): bool
+    {
+        return (!empty($filtros['tipo_entidad']) && !empty($filtros['id_entidad']))
+            || !empty($filtros['id_centro_costo'])
+            || !empty($filtros['id_proyecto']);
+    }
+
+    /**
+     * Saldo de cada cuenta al día anterior a fecha_inicio (id_cuenta => Σ debe − haber).
+     *
+     * Punto de partida = la última apertura hasta fecha_inicio: la de Cierre del Ejercicio o la
+     * primera del último grupo de aperturas manuales/migradas (misma regla que usa el cierre,
+     * CierreEjercicioRepository::getPuntoPartidaApertura()), la que sea más reciente. Lo anterior
+     * a ella no se suma, porque la apertura ya lo resume; sumarlo duplicaría los saldos. Si la
+     * apertura cae justo en fecha_inicio, el saldo inicial es cero y la apertura se ve como
+     * primer movimiento. Sin aperturas, se suma todo el histórico.
+     *
+     * Las cuentas de resultados (4/5/6/7) nunca suman antes del 01-01 del año consultado.
+     */
+    private function calcularSaldosIniciales(int $idEmpresa, array $filtros, bool $filtrado): array
+    {
+        $fi = (string) $filtros['fecha_inicio'];
+        $inicioAnio = substr($fi, 0, 4) . '-01-01';
+
+        $desde = null;
+        if (!$filtrado) {
+            $grupo = (new \App\repositories\modulos\CierreEjercicioRepository())->getPuntoPartidaApertura($idEmpresa, $fi);
+            $generada = $this->repository->getUltimaAperturaGenerada($idEmpresa, $fi);
+            $desde = max((string) $grupo, (string) $generada) ?: null;
+        }
+        $desdeResultados = max((string) $desde, $inicioAnio);
+
+        return $this->repository->getSaldosIniciales($idEmpresa, $filtros, $desde, $desdeResultados, $filtrado);
+    }
+
+    /** Fila del mayor para una apertura de Cierre del Ejercicio que reinicia el saldo. */
+    private function filaApertura(array $ap, float $debe, float $haber, float $saldo): array
+    {
+        return [
+            'id_asiento' => $ap['id'],
+            'fecha_asiento' => $ap['fecha'],
+            'numero_comprobante' => $ap['numero'],
+            'documento_referencia' => '',
+            'referencia_detalle' => 'Saldo de apertura (reinicia el saldo; no suma en los totales)',
+            'concepto' => '',
+            'tercero' => '',
+            'modulo_documento' => null,
+            'id_documento' => null,
+            'id_linea' => 0,
+            'desglosable' => false,
+            'apertura' => true,
+            'debe' => $debe,
+            'haber' => $haber,
+            'saldo_acumulado' => $saldo,
         ];
     }
 
@@ -414,7 +626,7 @@ class MayoresService
         };
 
         $data  = [];
-        $tipos = []; // índice de fila de $data => 'grp' | 'sub' | 'tot'
+        $tipos = []; // índice de fila de $data => 'grp' | 'ini' | 'sub' | 'fin' | 'tot'
         $nMovs = 0;
         foreach ($datos['cuentas'] as $k => $cuenta) {
             if ($k > 0) {
@@ -422,6 +634,8 @@ class MayoresService
             }
             $tipos[count($data)] = 'grp';
             $data[] = [$cuenta['codigo'] . ' - ' . $cuenta['nombre'], null, null, null, null, null, null, null];
+            $tipos[count($data)] = 'ini';
+            $data[] = [$fecha($filtros['fecha_inicio']), null, null, null, 'SALDO INICIAL', null, null, (float) ($cuenta['saldo_inicial'] ?? 0)];
 
             foreach ($cuenta['movimientos'] as $mov) {
                 $nMovs++;
@@ -437,9 +651,13 @@ class MayoresService
                 ];
             }
 
+            // Subtotal con Debe y Haber; el saldo va en su propia fila SALDO FINAL (a la fecha
+            // final), igual que el SALDO INICIAL abre la cuenta.
             $tipos[count($data)] = 'sub';
             $data[] = [null, null, null, null, 'SUBTOTAL ' . $cuenta['codigo'],
-                (float) $cuenta['subtotal_debe'], (float) $cuenta['subtotal_haber'], (float) $cuenta['saldo_final']];
+                (float) $cuenta['subtotal_debe'], (float) $cuenta['subtotal_haber'], null];
+            $tipos[count($data)] = 'fin';
+            $data[] = [$fecha($filtros['fecha_fin']), null, null, null, 'SALDO FINAL', null, null, (float) $cuenta['saldo_final']];
         }
         if ($data) {
             $data[] = array_fill(0, 8, null);
@@ -491,6 +709,10 @@ class MayoresService
                     'font' => ['bold' => true], 'fill' => $relleno('D9E2F3'),
                     'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT],
                 ]);
+            } elseif ($tipo === 'ini' || $tipo === 'fin') {
+                $hoja->getStyle("A{$fila}:H{$fila}")->applyFromArray(['font' => ['bold' => true, 'italic' => true], 'fill' => $relleno('FBFBFB')]);
+                $hoja->getStyle("E{$fila}")->getAlignment()
+                     ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
             } else {
                 $hoja->getStyle("A{$fila}:H{$fila}")->applyFromArray([
                     'font' => ['bold' => true], 'fill' => $relleno($tipo === 'tot' ? 'BDD7EE' : 'F2F2F2'),
@@ -540,12 +762,21 @@ class MayoresService
         foreach ($datos['cuentas'] as $k => $cuenta) {
             $grp = "<tr class='grp'><td style='width:100%;'>" . $e($cuenta['codigo'] . ' - ' . $cuenta['nombre']) . '</td></tr>';
             $sep = $k > 0 ? ["<tr class='sep'><td style='width:100%;'>&nbsp;</td></tr>"] : [];
-            $pendiente = [$grp];
+            $ini = "<tr class='ini'>"
+                . "<td class='text-center' style='width:{$an[0]}%;'>" . $fecha($filtros['fecha_inicio']) . '</td>'
+                . "<td class='text-end' style='width:" . ($anTexto - $an[0]) . "%;'>SALDO INICIAL</td>"
+                . "<td style='width:{$an[5]}%;'></td><td style='width:{$an[6]}%;'></td>"
+                . "<td class='text-end' style='width:{$an[7]}%;'>" . $m($cuenta['saldo_inicial'] ?? 0) . '</td>'
+                . '</tr>';
+            $pendiente = [$grp, $ini];
 
             $i = 0;
             foreach ($cuenta['movimientos'] as $mov) {
                 $nMovs++;
                 $z = (++$i % 2 === 0) ? 'background:#f6f8fa;' : '';
+                if (!empty($mov['apertura'])) {
+                    $z = 'background:#fff8e1;font-style:italic;';
+                }
                 $glosa = (string) ($mov['referencia_detalle'] ?: $mov['concepto']);
                 $tr = '<tr>'
                     . "<td class='text-center' style='width:{$an[0]}%;{$z}'>" . $fecha($mov['fecha_asiento']) . '</td>'
@@ -558,7 +789,7 @@ class MayoresService
                     . "<td class='text-end' style='width:{$an[7]}%;{$z}font-weight:bold;'>" . $m($mov['saldo_acumulado']) . '</td>'
                     . '</tr>';
                 if ($pendiente) {
-                    $filas[] = ['html' => array_merge($sep, $pendiente, [$tr]), 'html_salto' => array_merge($pendiente, [$tr]), 'alto' => 21.0];
+                    $filas[] = ['html' => array_merge($sep, $pendiente, [$tr]), 'html_salto' => array_merge($pendiente, [$tr]), 'alto' => 28.0];
                     $pendiente = [];
                 } else {
                     $filas[] = $tr;
@@ -569,11 +800,18 @@ class MayoresService
                 . "<td class='text-end' style='width:{$anTexto}%;'>SUBTOTAL " . $e($cuenta['codigo']) . ':</td>'
                 . "<td class='text-end' style='width:{$an[5]}%;'>" . $m($cuenta['subtotal_debe']) . '</td>'
                 . "<td class='text-end' style='width:{$an[6]}%;'>" . $m($cuenta['subtotal_haber']) . '</td>'
+                . "<td style='width:{$an[7]}%;'></td>"
+                . '</tr>';
+            $fin = "<tr class='ini'>"
+                . "<td class='text-center' style='width:{$an[0]}%;'>" . $fecha($filtros['fecha_fin']) . '</td>'
+                . "<td class='text-end' style='width:" . ($anTexto - $an[0]) . "%;'>SALDO FINAL</td>"
+                . "<td style='width:{$an[5]}%;'></td><td style='width:{$an[6]}%;'></td>"
                 . "<td class='text-end' style='width:{$an[7]}%;'>" . $m($cuenta['saldo_final']) . '</td>'
                 . '</tr>';
+            // Subtotal y saldo final viajan juntos (nunca el saldo solo al inicio de una hoja).
             $filas[] = $pendiente
-                ? ['html' => array_merge($sep, $pendiente, [$sub]), 'html_salto' => array_merge($pendiente, [$sub]), 'alto' => 21.0]
-                : $sub;
+                ? ['html' => array_merge($sep, $pendiente, [$sub, $fin]), 'html_salto' => array_merge($pendiente, [$sub, $fin]), 'alto' => 35.0]
+                : ['html' => [$sub, $fin], 'html_salto' => [$sub, $fin], 'alto' => 14.0];
         }
 
         if (!$filas) {
@@ -601,6 +839,7 @@ class MayoresService
 
         $subtitulo = 'Del ' . $fecha($filtros['fecha_inicio']) . ' al ' . $fecha($filtros['fecha_fin']);
         $css = "tr.grp td { background:#eaf1fb; border:1px solid #9aa7b4; font-weight:bold; font-size:8pt; padding:3px 5px; color:#1b2a3a; }
+                tr.ini td { background:#fbfbfb; font-weight:bold; font-style:italic; color:#444; }
                 tr.sub td { background:#f1f4f8; font-weight:bold; color:#2c4a6b; }
                 tr.sep td { border:none; background:#fff; padding:0; font-size:4.5pt; }";
 

@@ -552,7 +552,11 @@
                     estado: d.estado || 'contabilizado',
                     observaciones: d.observaciones || '',
                     modulo_origen: d.modulo_origen || cfg.moduloOrigen,
-                    id_referencia_origen: d.id_referencia_origen || idDocumento,
+                    // Un asiento de OTRO origen (p. ej. el histórico 'migracion' enlazado al
+                    // documento) conserva su referencia tal cual: no se le escribe el id del
+                    // documento al guardarlo.
+                    id_referencia_origen: d.id_referencia_origen
+                        || ((d.modulo_origen && d.modulo_origen !== cfg.moduloOrigen) ? '' : idDocumento),
                     editado_manual: esVerdadero(d.editado_manual),
                     // Un asiento anulado solo se modifica si es de tipo Diario: misma regla que
                     // aplica AsientosContablesController::update().
@@ -1085,7 +1089,12 @@
                 setStatus('');
             },
             isManual: () => manual,
-            esEditable: () => editable
+            esEditable: () => editable,
+            // ¿Lo cargado es un asiento registrado de OTRO origen (p. ej. el histórico
+            // 'migracion' enlazado al documento)? Guardar el documento no lo regenera, así que
+            // el módulo no debe taparlo con la vista previa mientras se edita el documento.
+            esAsientoDeOtroOrigen: () => !!(cabecera && cabecera.id && cfg.moduloOrigen
+                && cabecera.modulo_origen && cabecera.modulo_origen !== cfg.moduloOrigen)
         };
     };
 })();

@@ -489,6 +489,7 @@ if (!defined('LEAFLET_LOADED')) {
                                 'evento'          => 'proveedorGuardado',
                                 'entidad'         => 'el proveedor',
                                 'sin_barra'       => true,
+                                'rehacer'         => true,
                                 'tipos'           => [
                                     'adquisiciones_compras' => 'Adquisiciones de Compras/Servicios (compras y liquidaciones)',
                                 ],

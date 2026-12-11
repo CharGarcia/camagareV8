@@ -47,8 +47,9 @@ class CotizacionPublicidadController extends BaseModuloController
         $perm = $this->getPermisos();
         $idUsuarioFiltro = empty($perm['todo']) ? (int) $_SESSION['id_usuario'] : null;
 
-        $result     = $this->repository->getListado($idEmpresa, $buscar, $page, $perPage, $ordenCol, $ordenDir, $idUsuarioFiltro, $orden);
-        $total      = $result['total'];
+        $agrupada   = $this->modoAgrupado($prefsVista);
+        $listado    = $this->datosListado($agrupada, $idEmpresa, $buscar, $page, $perPage, $ordenCol, $ordenDir, $idUsuarioFiltro, $orden);
+        $total      = $listado['total'];
         $totalPages = (int) ceil($total / $perPage);
 
         $vendedorRepo = new \App\repositories\modulos\VendedorRepository();
@@ -71,7 +72,9 @@ class CotizacionPublicidadController extends BaseModuloController
             'perm'          => $perm,
             'permClientes'  => $permClientes,
             'permProductos' => $permProductos,
-            'rows'         => $result['rows'],
+            // Mismas filas que devuelve searchAjax: una sola forma de pintarlas.
+            'filasHtml'    => $listado['html'],
+            'agrupada'     => $agrupada,
             'total'        => $total,
             'page'         => $page,
             'totalPages'   => $totalPages,
@@ -158,21 +161,14 @@ class CotizacionPublicidadController extends BaseModuloController
         $perm = $this->getPermisos();
         $idUsuarioFiltro = empty($perm['todo']) ? (int) $_SESSION['id_usuario'] : null;
 
-        $result     = $this->repository->getListado($idEmpresa, $buscar, $page, $perPage, $ordenCol, $ordenDir, $idUsuarioFiltro, $orden);
-        $total      = $result['total'];
+        $agrupada   = $this->modoAgrupado($prefsVista);
+        $listado    = $this->datosListado($agrupada, $idEmpresa, $buscar, $page, $perPage, $ordenCol, $ordenDir, $idUsuarioFiltro, $orden);
+        $total      = $listado['total'];
         $totalPages = (int) ceil($total / $perPage);
         $from       = $total > 0 ? (($page - 1) * $perPage) + 1 : 0;
         $to         = $total > 0 ? min($page * $perPage, $total) : 0;
 
-        ob_start();
-        if (empty($result['rows'])) {
-            echo '<tr><td colspan="10" class="text-center py-5 text-muted"><i class="bi bi-megaphone fs-3 d-block mb-2"></i>No se encontraron cotizaciones.</td></tr>';
-        } else {
-            foreach ($result['rows'] as $r) {
-                echo $this->renderFilaHtml($r);
-            }
-        }
-        $rowsHtml = ob_get_clean();
+        $rowsHtml = $listado['html'];
 
         ob_start();
         $prevDisabled = ($page <= 1)           ? 'disabled' : '';
@@ -184,14 +180,18 @@ class CotizacionPublicidadController extends BaseModuloController
         $urlBase = rtrim(BASE_URL, '/') . '/' . $this->getRutaModulo();
         $bEnc    = urlencode($buscar);
         $oEnc    = urlencode(\App\Helpers\OrdenListado::aCadena($orden));
+        $aEnc    = $agrupada ? '1' : '0';
 
         echo json_encode([
             'ok'         => true,
             'rows'       => $rowsHtml,
             'pagination' => $paginationHtml,
-            'info'       => "$from-$to/$total",
+            // En la vista agrupada se pagina por cliente.
+            'info'       => "$from-$to/$total" . ($agrupada ? ' clientes' : ''),
             'total'      => $total,
-            'excel_url'  => "{$urlBase}/exportExcelAjax?b={$bEnc}&orden={$oEnc}",
+            'agrupada'   => $agrupada,
+            'excel_url'  => "{$urlBase}/export-excel?b={$bEnc}&orden={$oEnc}&agrupada={$aEnc}",
+            'pdf_url'    => "{$urlBase}/export-pdf?b={$bEnc}&orden={$oEnc}&agrupada={$aEnc}",
         ]);
         exit;
     }
@@ -246,8 +246,10 @@ class CotizacionPublicidadController extends BaseModuloController
                 $msg = 'Cotización actualizada correctamente.';
             } else {
                 $this->requireCrear();
-                $id = $this->service->crear($data);
-                $msg = 'Cotización creada correctamente.';
+                $id = $this->service->crear($data);   // usa $data['token_guardado'] (guardado único)
+                $msg = $this->service->ultimoGuardadoPrevio
+                    ? 'La cotización ya estaba registrada; no se creó otra.'
+                    : 'Cotización creada correctamente.';
             }
 
             $cotizacion = $this->repository->getPorId($id);
@@ -402,8 +404,11 @@ class CotizacionPublicidadController extends BaseModuloController
                 'id_cliente'          => $cotizacion['id_cliente'],
                 'cliente_nombre'      => $cotizacion['cliente_nombre'],
                 'cliente_ruc'         => $cotizacion['cliente_ruc'],
+                'cliente_plazo'       => (int) ($cotizacion['cliente_plazo'] ?? 0),
                 'total_sin_impuestos' => (float) $cotizacion['total_sin_impuestos'],
             ],
+            // Info. Adicional propuesta para la factura (editable en la ventana).
+            'info_adicional' => $this->service->infoAdicionalPropuesta($cotizacion),
             'puede_generar' => $puedeGenerar,
             'mensaje'       => $mensaje,
         ]);
@@ -426,7 +431,14 @@ class CotizacionPublicidadController extends BaseModuloController
 
             $res = $this->service->convertirAFactura($id, $idEmpresa, $idUsuario, $data);
 
-            echo json_encode(['ok' => true, 'id_factura' => (int) ($res['id_factura'] ?? 0)]);
+            echo json_encode([
+                'ok'         => true,
+                'id_factura' => (int) ($res['id_factura'] ?? 0),
+                'previo'     => $this->service->ultimoGuardadoPrevio,
+                'msg'        => $this->service->ultimoGuardadoPrevio
+                    ? 'La factura ya estaba generada; no se creó otra.'
+                    : 'Se ha generado una factura de venta para que sea revisada y autorizada.',
+            ]);
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
@@ -659,21 +671,97 @@ class CotizacionPublicidadController extends BaseModuloController
         exit;
     }
 
-    public function exportExcelAjax(): void
+    /**
+     * Filas para exportar (Excel/PDF del listado): mismo filtro (`b=`), mismo orden que la
+     * pantalla (`orden=`; si no viene, el guardado del usuario) y mismos registros propios (§6).
+     */
+    /**
+     * Vista del listado: agrupada por cliente (carpetas Cliente → Cotización → Versiones)
+     * o lista plana. Manda el parámetro `agrupada` (botones de la vista, PDF/Excel); si no
+     * viene, la preferencia del usuario (`__agrupada__` de la vista, CMG_guardarVista).
+     * Por defecto, agrupada.
+     */
+    private function modoAgrupado(array $prefsVista): bool
     {
-        $this->requireLeer();
-        $idEmpresa = (int) $_SESSION['id_empresa'];
-        $buscar    = trim($_GET['b'] ?? '');
-        // Mismo orden que la pantalla (`orden=` del enlace); si no viene, el guardado del usuario.
+        if (isset($_GET['agrupada'])) {
+            return (string) $_GET['agrupada'] === '1';
+        }
+        return !array_key_exists('__agrupada__', $prefsVista) || !empty($prefsVista['__agrupada__']);
+    }
+
+    /**
+     * Filas del listado (carga inicial y searchAjax) en el modo pedido.
+     * Agrupada: `total` cuenta clientes (se pagina por cliente). Plana: cuenta versiones.
+     *
+     * @return array{html:string, total:int}
+     */
+    private function datosListado(bool $agrupada, int $idEmpresa, string $buscar, int $page, int $perPage, string $ordenCol, string $ordenDir, ?int $idUsuarioFiltro, array $orden): array
+    {
+        if ($agrupada) {
+            $r = $this->repository->getListadoAgrupado($idEmpresa, $buscar, $page, $perPage, $idUsuarioFiltro, $orden);
+            // Con búsqueda o filtros, las carpetas salen abiertas: se ve dónde está lo encontrado.
+            return ['html' => $this->renderAgrupadoHtml($r['clientes'], $buscar !== ''), 'total' => $r['total']];
+        }
+        $r = $this->repository->getListado($idEmpresa, $buscar, $page, $perPage, $ordenCol, $ordenDir, $idUsuarioFiltro, $orden);
+        return ['html' => $this->renderFilasHtml($r['rows']), 'total' => $r['total']];
+    }
+
+    /** Árbol para exportar (todas las páginas), mismo filtro y orden que la pantalla. */
+    private function arbolExportacion(): array
+    {
+        $idEmpresa  = (int) $_SESSION['id_empresa'];
+        $buscar     = trim($_GET['b'] ?? '');
         $prefsVista = \App\Helpers\PreferenciasHelper::getPreferenciasVista($this->getRutaModulo());
-        $orden     = \App\Helpers\OrdenListado::leer($prefsVista, 'fecha_emision', 'DESC');
-        $ordenCol  = \App\Helpers\OrdenListado::primeraCol($orden, 'fecha_emision');
-        $ordenDir  = \App\Helpers\OrdenListado::primeraDir($orden, 'DESC');
+        $orden      = \App\Helpers\OrdenListado::leer($prefsVista, 'fecha_emision', 'DESC');
+        $perm = $this->getPermisos();
+        $idUsuarioFiltro = empty($perm['todo']) ? (int) $_SESSION['id_usuario'] : null;
+        return $this->repository->getListadoAgrupado($idEmpresa, $buscar, 1, 0, $idUsuarioFiltro, $orden)['clientes'];
+    }
+
+    /** Número visible sin versión (001-2026) y con versión (001-2026 V2). */
+    private static function numeroCotizacion(array $r, bool $conVersion = true): string
+    {
+        $n = str_pad((string) $r['numero'], 3, '0', STR_PAD_LEFT) . '-' . date('Y', strtotime((string) $r['fecha_emision']));
+        return $conVersion ? $n . ' V' . $r['version'] : $n;
+    }
+
+    private function filasExportacion(): array
+    {
+        $idEmpresa  = (int) $_SESSION['id_empresa'];
+        $buscar     = trim($_GET['b'] ?? '');
+        $prefsVista = \App\Helpers\PreferenciasHelper::getPreferenciasVista($this->getRutaModulo());
+        $orden      = \App\Helpers\OrdenListado::leer($prefsVista, 'fecha_emision', 'DESC');
+        $ordenCol   = \App\Helpers\OrdenListado::primeraCol($orden, 'fecha_emision');
+        $ordenDir   = \App\Helpers\OrdenListado::primeraDir($orden, 'DESC');
 
         $perm = $this->getPermisos();
         $idUsuarioFiltro = empty($perm['todo']) ? (int) $_SESSION['id_usuario'] : null;
 
-        $result = $this->repository->getListado($idEmpresa, $buscar, 1, 100000, $ordenCol, $ordenDir, $idUsuarioFiltro, $orden);
+        return $this->repository->getListado($idEmpresa, $buscar, 1, 100000, $ordenCol, $ordenDir, $idUsuarioFiltro, $orden)['rows'];
+    }
+
+    private function nombreEmpresaActual(): string
+    {
+        $empresa = (new Empresa())->getPorId((int) $_SESSION['id_empresa']);
+        return (string) ($empresa['nombre'] ?? '');
+    }
+
+    /** Enlace antiguo: se mantiene por si quedó guardado en favoritos o historial. */
+    public function exportExcelAjax(): void
+    {
+        $this->exportExcel();
+    }
+
+    /** `/export-excel`: el listener global de app.js lo descarga con aviso y manejo de errores. */
+    public function exportExcel(): void
+    {
+        $this->requireLeer();
+        if ($this->modoAgrupado(\App\Helpers\PreferenciasHelper::getPreferenciasVista($this->getRutaModulo()))) {
+            $this->exportExcelAgrupado();
+            exit;
+        }
+        $rows = $this->filasExportacion();
+        $result = ['rows' => $rows];
 
         $headers = ['Número', 'Fecha', 'Cliente', 'RUC/CI', 'Contacto', 'Proyecto', 'Vendedor', 'Presupuesto', 'Comisión %', 'Total', 'Estado', 'Observaciones'];
         $exportData = [];
@@ -700,9 +788,207 @@ class CotizacionPublicidadController extends BaseModuloController
             $headers,
             $exportData,
             'Cotizaciones de Publicidad',
-            'Empresa ID ' . $idEmpresa
+            trim($this->nombreEmpresaActual() . ' — Cotizaciones de Publicidad', ' —')
         );
         exit;
+    }
+
+    /** `/export-pdf`: PDF del listado (Html2Pdf, horizontal), mismo filtro y orden que la pantalla. */
+    public function exportPdf(): void
+    {
+        $this->requireLeer();
+        try {
+            if ($this->modoAgrupado(\App\Helpers\PreferenciasHelper::getPreferenciasVista($this->getRutaModulo()))) {
+                $this->exportPdfAgrupado();
+                exit;
+            }
+            $rows = $this->filasExportacion();
+            $e = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+
+            $html = '<style>
+                table { width:100%; border-collapse:collapse; font-family:Arial, sans-serif; font-size:7.5pt; }
+                th { background:#f2f2f2; border:1px solid #ccc; padding:3px; text-align:left; }
+                td { border:1px solid #ccc; padding:3px; }
+                .r { text-align:right; }
+                .header { text-align:center; margin-bottom:10px; width:100%; }
+                h1 { margin:0; font-size:13pt; color:#333; }
+                h2 { margin:3px 0 0 0; color:#666; font-size:9pt; text-transform:uppercase; }
+            </style>
+            <page backtop="8mm" backbottom="8mm" backleft="8mm" backright="8mm">
+            <div class="header"><h1>' . $e($this->nombreEmpresaActual()) . '</h1><h2>Cotizaciones de Publicidad</h2></div>
+            <table><thead><tr>
+                <th style="width:9%">Número</th>
+                <th style="width:7%">Fecha</th>
+                <th style="width:20%">Cliente</th>
+                <th style="width:16%">Proyecto</th>
+                <th style="width:13%">Ejecutivo</th>
+                <th style="width:9%" class="r">Presupuesto</th>
+                <th style="width:7%" class="r">Comisión %</th>
+                <th style="width:10%" class="r">Total</th>
+                <th style="width:9%">Estado</th>
+            </tr></thead><tbody>';
+
+            $suma = 0.0;
+            foreach ($rows as $r) {
+                $numero = str_pad((string) $r['numero'], 3, '0', STR_PAD_LEFT) . '-' . date('Y', strtotime($r['fecha_emision'])) . ' V' . $r['version'];
+                $suma  += (float) ($r['importe_total'] ?? 0);
+                $html .= '<tr>'
+                    . '<td style="width:9%">' . $e($numero) . '</td>'
+                    . '<td style="width:7%">' . (!empty($r['fecha_emision']) ? date('d-m-Y', strtotime($r['fecha_emision'])) : '') . '</td>'
+                    . '<td style="width:20%">' . $e($r['cliente_nombre'] ?? '') . '</td>'
+                    . '<td style="width:16%">' . $e($r['proyecto'] ?? '') . '</td>'
+                    . '<td style="width:13%">' . $e($r['vendedor_nombre'] ?? '') . '</td>'
+                    . '<td style="width:9%" class="r">' . number_format((float) ($r['presupuesto'] ?? 0), 2) . '</td>'
+                    . '<td style="width:7%" class="r">' . number_format((float) ($r['comision'] ?? 0), 2) . '</td>'
+                    . '<td style="width:10%" class="r">' . number_format((float) ($r['importe_total'] ?? 0), 2) . '</td>'
+                    . '<td style="width:9%">' . $e(ucfirst((string) ($r['estado'] ?? ''))) . '</td>'
+                    . '</tr>';
+            }
+            $html .= '<tr><td colspan="7" class="r"><b>TOTAL (' . count($rows) . ')</b></td>'
+                . '<td class="r"><b>' . number_format($suma, 2) . '</b></td><td></td></tr>';
+            $html .= '</tbody></table></page>';
+
+            $html2pdf = new \Spipu\Html2Pdf\Html2Pdf('L', 'A4', 'es');
+            $html2pdf->writeHTML($html);
+            $html2pdf->output('CotizacionesPublicidad_' . date('Ymd_His') . '.pdf', 'D');
+            exit;
+        } catch (\Throwable $ex) {
+            http_response_code(500);
+            header('Content-Type: application/json');
+            echo json_encode(['error' => 'Error al generar el PDF: ' . $ex->getMessage()]);
+            exit;
+        }
+    }
+
+    /**
+     * Excel de la vista agrupada: una fila por cliente, por cotización (datos de su última
+     * versión) y por versión, con la columna «Tipo» para filtrar en Excel. El TOTAL suma
+     * solo la última versión de cada cotización, igual que la pantalla.
+     */
+    private function exportExcelAgrupado(): void
+    {
+        $clientes = $this->arbolExportacion();
+        $headers  = ['Tipo', 'Número', 'Fecha', 'Cliente', 'RUC/CI', 'Contacto', 'Proyecto', 'Vendedor', 'Presupuesto', 'Comisión %', 'Total', 'Estado', 'Observaciones'];
+        $formatos = array_fill_keys([9, 10, 11], '#,##0.00');
+        $fecha    = fn(array $r) => !empty($r['fecha_emision']) ? date('d-m-Y', strtotime($r['fecha_emision'])) : '';
+        $fila     = fn(string $tipo, string $numero, array $r) => [
+            $tipo, $numero, $fecha($r), $r['cliente_nombre'] ?? '', $r['cliente_ruc'] ?? '',
+            $r['contacto'] ?? '', $r['proyecto'] ?? '', $r['vendedor_nombre'] ?? '',
+            round((float) ($r['presupuesto'] ?? 0), 2), round((float) ($r['comision'] ?? 0), 2),
+            round((float) ($r['importe_total'] ?? 0), 2), ucfirst((string) ($r['estado'] ?? '')), $r['observaciones'] ?? '',
+        ];
+
+        $data  = [];
+        $suma  = 0.0;
+        $nCots = 0;
+        foreach ($clientes as $c) {
+            $nc = count($c['cotizaciones']);
+            $data[] = ['Cliente', $nc . ' ' . ($nc === 1 ? 'cotización' : 'cotizaciones'), '', $c['nombre'], $c['identificacion'], '', '', '', '', '', $c['total'], '', ''];
+            $suma  += (float) $c['total'];
+            $nCots += $nc;
+            foreach ($c['cotizaciones'] as $cot) {
+                $nv  = (int) $cot['num_versiones'];
+                $row = $fila('Cotización', self::numeroCotizacion($cot['ultima'], false) . ' (' . $nv . ' ' . ($nv === 1 ? 'versión' : 'versiones') . ')', $cot['ultima']);
+                $row[11] .= ' (V' . (int) $cot['ultima']['version'] . ')';
+                $data[] = $row;
+                foreach ($cot['versiones'] as $v) {
+                    $data[] = $fila('Versión', '    ' . self::numeroCotizacion($v), $v);
+                }
+            }
+        }
+        $filaTotal = null;
+        if ($clientes) {
+            $filaTotal = array_fill(0, count($headers), '');
+            $filaTotal[10] = round($suma, 2);
+            \App\Services\ReportService::etiquetaTotal($filaTotal, $formatos, 'TOTAL (' . count($clientes) . ' clientes, ' . $nCots . ' cotizaciones; última versión)');
+        }
+        (new \App\Services\ReportService())->exportToExcelConTotal(
+            'CotizacionesPublicidad_por_cliente',
+            $headers,
+            $data,
+            $filaTotal,
+            'Cotizaciones por cliente',
+            trim($this->nombreEmpresaActual() . ' — Cotizaciones de Publicidad por cliente', ' —'),
+            [],
+            $formatos
+        );
+    }
+
+    /** PDF de la vista agrupada (Html2Pdf, horizontal): cliente → cotización → versiones. */
+    private function exportPdfAgrupado(): void
+    {
+        $clientes = $this->arbolExportacion();
+        $e  = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        $fe = fn(array $r) => !empty($r['fecha_emision']) ? date('d-m-Y', strtotime($r['fecha_emision'])) : '';
+        // Anchos en cada <td> (Html2Pdf no los hereda del <th>).
+        $w = ['num' => 14, 'fec' => 8, 'pro' => 20, 'eje' => 13, 'pre' => 10, 'com' => 7, 'tot' => 10, 'est' => 18];
+        $td = fn(string $k, string $v, string $extra = '') => '<td style="width:' . $w[$k] . '%;' . $extra . '">' . $v . '</td>';
+
+        $html = '<style>
+            table { width:100%; border-collapse:collapse; font-family:Arial, sans-serif; font-size:7.5pt; }
+            th { background:#f2f2f2; border:1px solid #ccc; padding:3px; text-align:left; }
+            td { border:1px solid #ccc; padding:3px; }
+            .header { text-align:center; margin-bottom:10px; width:100%; }
+            h1 { margin:0; font-size:13pt; color:#333; }
+            h2 { margin:3px 0 0 0; color:#666; font-size:9pt; text-transform:uppercase; }
+        </style>
+        <page backtop="8mm" backbottom="8mm" backleft="8mm" backright="8mm">
+        <div class="header"><h1>' . $e($this->nombreEmpresaActual()) . '</h1><h2>Cotizaciones de Publicidad por cliente</h2></div>
+        <table><thead><tr>
+            <th style="width:14%">Número</th><th style="width:8%">Fecha</th><th style="width:20%">Proyecto</th>
+            <th style="width:13%">Ejecutivo</th><th style="width:10%; text-align:right">Presupuesto</th>
+            <th style="width:7%; text-align:right">Comisión %</th><th style="width:10%; text-align:right">Total</th><th style="width:18%">Estado</th>
+        </tr></thead><tbody>';
+
+        $suma = 0.0;
+        $nCots = 0;
+        foreach ($clientes as $c) {
+            $nc = count($c['cotizaciones']);
+            $suma += (float) $c['total'];
+            $nCots += $nc;
+            $html .= '<tr><td colspan="6" style="width:72%; background:#e9ecef;"><b>' . $e($c['nombre']) . '</b>'
+                . ($c['identificacion'] !== '' ? ' &nbsp;' . $e($c['identificacion']) : '')
+                . ' &nbsp;(' . $nc . ' ' . ($nc === 1 ? 'cotización' : 'cotizaciones') . ')</td>'
+                . $td('tot', '<b>' . number_format((float) $c['total'], 2) . '</b>', 'text-align:right; background:#e9ecef;')
+                . $td('est', '', 'background:#e9ecef;') . '</tr>';
+            foreach ($c['cotizaciones'] as $cot) {
+                $u  = $cot['ultima'];
+                $nv = (int) $cot['num_versiones'];
+                $bg = 'background:#f5f8ff;';
+                $html .= '<tr>'
+                    . $td('num', '&nbsp;&nbsp;<b>' . $e(self::numeroCotizacion($u, false)) . '</b> (' . $nv . ' ' . ($nv === 1 ? 'versión' : 'versiones') . ')', $bg)
+                    . $td('fec', $fe($u), $bg)
+                    . $td('pro', $e($u['proyecto'] ?? ''), $bg)
+                    . $td('eje', $e($u['vendedor_nombre'] ?? ''), $bg)
+                    . $td('pre', number_format((float) ($u['presupuesto'] ?? 0), 2), 'text-align:right;' . $bg)
+                    . $td('com', number_format((float) ($u['comision'] ?? 0), 2), 'text-align:right;' . $bg)
+                    . $td('tot', '<b>' . number_format((float) ($u['importe_total'] ?? 0), 2) . '</b>', 'text-align:right;' . $bg)
+                    . $td('est', $e(ucfirst((string) ($u['estado'] ?? ''))) . ' (última V' . (int) $u['version'] . ')', $bg)
+                    . '</tr>';
+                foreach ($cot['versiones'] as $v) {
+                    $html .= '<tr style="color:#555;">'
+                        . $td('num', '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' . $e(self::numeroCotizacion($v)))
+                        . $td('fec', $fe($v))
+                        . $td('pro', $e($v['proyecto'] ?? ''))
+                        . $td('eje', $e($v['vendedor_nombre'] ?? ''))
+                        . $td('pre', number_format((float) ($v['presupuesto'] ?? 0), 2), 'text-align:right;')
+                        . $td('com', number_format((float) ($v['comision'] ?? 0), 2), 'text-align:right;')
+                        . $td('tot', number_format((float) ($v['importe_total'] ?? 0), 2), 'text-align:right;')
+                        . $td('est', $e(ucfirst((string) ($v['estado'] ?? ''))))
+                        . '</tr>';
+                }
+            }
+        }
+        if (!$clientes) {
+            $html .= '<tr><td colspan="8" style="width:100%; text-align:center;">No se encontraron cotizaciones.</td></tr>';
+        }
+        $html .= '<tr><td colspan="6" style="width:72%; text-align:right;"><b>TOTAL (' . count($clientes) . ' clientes, ' . $nCots . ' cotizaciones; última versión de cada una)</b></td>'
+            . $td('tot', '<b>' . number_format($suma, 2) . '</b>', 'text-align:right;') . $td('est', '') . '</tr>';
+        $html .= '</tbody></table></page>';
+
+        $html2pdf = new \Spipu\Html2Pdf\Html2Pdf('L', 'A4', 'es');
+        $html2pdf->writeHTML($html);
+        $html2pdf->output('CotizacionesPublicidad_por_cliente_' . date('Ymd_His') . '.pdf', 'D');
     }
 
     public function exportarPdfAjax(): void
@@ -819,7 +1105,102 @@ class CotizacionPublicidadController extends BaseModuloController
         return (new \App\repositories\SecuencialRepository())->getPuntosEmisionSerie($idEmpresa);
     }
 
-    private function renderFilaHtml(array $r): string
+    /** Clase y etiqueta del badge de estado (misma pinta en la lista y en la vista agrupada). */
+    private static function badgeEstado(string $estado): string
+    {
+        $clase = match ($estado) {
+            'aprobada'   => 'bg-success bg-opacity-10 text-success border border-success border-opacity-25',
+            'anulada'    => 'bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25',
+            'convertida' => 'bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25',
+            'rechazada'  => 'bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25',
+            default      => 'bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25',
+        };
+        $etiqueta = match ($estado) {
+            'borrador'   => 'Borrador',
+            'aprobada'   => 'Aprobada',
+            'rechazada'  => 'Rechazada',
+            'convertida' => 'Convertida',
+            'anulada'    => 'Anulada',
+            default      => ucfirst($estado),
+        };
+        return '<span class="badge ' . $clase . '">' . htmlspecialchars($etiqueta) . '</span>';
+    }
+
+    /**
+     * Vista agrupada (carpetas): fila de cliente → fila de cada cotización (datos de su
+     * última versión y cuántas versiones tiene) → filas de sus versiones (las de siempre,
+     * se abren con CP.verDetalle). Cliente y cotización se abren/cierran con
+     * CP_toggleGrupo() (index.php). Con $abiertas todas las carpetas salen desplegadas.
+     */
+    private function renderAgrupadoHtml(array $clientes, bool $abiertas): string
+    {
+        if ($clientes === []) {
+            return $this->renderFilasHtml([]);
+        }
+        $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        $oculta  = $abiertas ? '' : ' d-none';
+        $abierta = $abiertas ? ' abierto' : '';
+        $out = '';
+
+        foreach ($clientes as $c) {
+            $keyCli = 'c' . (int) $c['id'];
+            $nCot   = count($c['cotizaciones']);
+            $out .= '<tr class="cotpub-grupo cotpub-cli' . $abierta . '" data-key="' . $keyCli . '" data-anulado="0" role="button" tabindex="0" onclick="CP_toggleGrupo(this)">'
+                . '<td colspan="11" class="ps-2 py-2">'
+                . '<div class="d-flex align-items-center gap-2">'
+                . '<i class="bi bi-chevron-right cotpub-chev"></i>'
+                . '<i class="bi bi-folder-fill text-warning cotpub-fold-cerrada"></i><i class="bi bi-folder2-open text-warning cotpub-fold-abierta"></i>'
+                . '<span class="fw-semibold">' . $h($c['nombre']) . '</span>'
+                . ($c['identificacion'] !== '' ? '<small class="text-muted">' . $h($c['identificacion']) . '</small>' : '')
+                . '<span class="badge rounded-pill bg-secondary bg-opacity-10 text-secondary border">' . $nCot . ' ' . ($nCot === 1 ? 'cotización' : 'cotizaciones') . '</span>'
+                . '<span class="ms-auto pe-3 fw-semibold" title="Suma de la última versión de cada cotización">$' . number_format((float) $c['total'], 2) . '</span>'
+                . '</div></td></tr>';
+
+            foreach ($c['cotizaciones'] as $cot) {
+                $u      = $cot['ultima'];
+                $keyCot = 'k' . preg_replace('/[^0-9-]/', '', (string) $cot['clave']);
+                $nVer   = (int) $cot['num_versiones'];
+                $out .= '<tr class="cotpub-grupo cotpub-cot' . $oculta . $abierta . '" data-key="' . $keyCot . '" data-padre="' . $keyCli . '" role="button" tabindex="0" onclick="CP_toggleGrupo(this)">'
+                    . '<td class="cotpub-pad-cot fw-medium text-nowrap" data-col="numero">'
+                    . '<i class="bi bi-chevron-right cotpub-chev me-1"></i>'
+                    . '<i class="bi bi-folder-fill text-primary text-opacity-50 cotpub-fold-cerrada me-1"></i><i class="bi bi-folder2-open text-primary cotpub-fold-abierta me-1"></i>'
+                    . '<code class="text-dark">' . $h(self::numeroCotizacion($u, false)) . '</code> '
+                    . '<span class="badge rounded-pill bg-light text-secondary border" title="Última: V' . (int) $u['version'] . '">' . $nVer . ' ' . ($nVer === 1 ? 'versión' : 'versiones') . '</span>'
+                    . '</td>'
+                    . '<td data-col="fecha_emision">' . (!empty($u['fecha_emision']) ? date('d-m-Y', strtotime($u['fecha_emision'])) : '-') . '</td>'
+                    . '<td data-col="cliente_nombre"></td>'
+                    . '<td data-col="contacto">' . $h($u['contacto'] ?? '') . '</td>'
+                    . '<td class="text-truncate" style="max-width:180px;" data-col="proyecto">' . $h($u['proyecto'] ?? '') . '</td>'
+                    . '<td data-col="vendedor_nombre">' . $h($u['vendedor_nombre'] ?? '') . '</td>'
+                    . '<td class="text-end" data-col="presupuesto">$' . number_format((float) ($u['presupuesto'] ?? 0), 2) . '</td>'
+                    . '<td class="text-end" data-col="comision">' . number_format((float) ($u['comision'] ?? 0), 2) . '%</td>'
+                    . '<td class="text-end fw-semibold" data-col="importe_total">$' . number_format((float) ($u['importe_total'] ?? 0), 2) . '</td>'
+                    . '<td class="text-center" data-col="estado">' . self::badgeEstado((string) ($u['estado'] ?? 'borrador')) . '</td>'
+                    . '<td class="text-truncate text-muted small pe-3" style="max-width:180px;" data-col="observaciones">' . $h(mb_substr((string) ($u['observaciones'] ?? ''), 0, 60)) . '</td>'
+                    . '</tr>';
+
+                foreach ($cot['versiones'] as $v) {
+                    $out .= $this->renderFilaHtml($v, 'cotpub-ver' . $oculta, 'data-padre="' . $keyCot . '"', 'cotpub-pad-ver');
+                }
+            }
+        }
+        return $out;
+    }
+
+    /** Filas del listado (carga inicial y searchAjax), o la fila de «sin resultados». */
+    private function renderFilasHtml(array $rows): string
+    {
+        if ($rows === []) {
+            return '<tr><td colspan="11" class="text-center py-5 text-muted"><i class="bi bi-megaphone fs-3 d-block mb-2"></i>No se encontraron cotizaciones.</td></tr>';
+        }
+        return implode('', array_map(fn(array $r) => $this->renderFilaHtml($r), $rows));
+    }
+
+    /**
+     * Fila de una versión. En la vista agrupada va bajo su cotización: $extraTr agrega
+     * clases/atributos al <tr> (data-padre, d-none) y $padNumero la sangría del Número.
+     */
+    private function renderFilaHtml(array $r, string $claseTr = '', string $attrsTr = '', string $padNumero = 'ps-3'): string
     {
         $rowData = htmlspecialchars(json_encode($r), ENT_QUOTES, 'UTF-8');
         $numero  = htmlspecialchars(str_pad((string) $r['numero'], 3, '0', STR_PAD_LEFT) . '-' . date('Y', strtotime($r['fecha_emision'])) . ' V' . $r['version']);
@@ -853,9 +1234,9 @@ class CotizacionPublicidadController extends BaseModuloController
         $id        = (int) $r['id'];
 
         return "
-        <tr class=\"cotpub-row\" role=\"button\" tabindex=\"0\" data-id=\"{$id}\"
+        <tr class=\"cotpub-row {$claseTr}\" role=\"button\" tabindex=\"0\" data-id=\"{$id}\" {$attrsTr}
             data-row=\"{$rowData}\" onclick=\"CP.verDetalle({$id})\">
-            <td class=\"ps-3 fw-medium\" data-col=\"numero\"><code class=\"text-secondary\">{$numero}</code></td>
+            <td class=\"{$padNumero} fw-medium\" data-col=\"numero\"><code class=\"text-secondary\">{$numero}</code></td>
             <td data-col=\"fecha_emision\">{$fecha}</td>
             <td class=\"text-truncate\" style=\"max-width:200px;\" data-col=\"cliente_nombre\">{$cliente}</td>
             <td data-col=\"contacto\">{$contacto}</td>
@@ -867,7 +1248,7 @@ class CotizacionPublicidadController extends BaseModuloController
             <td class=\"text-center\" data-col=\"estado\">
                 <span class=\"badge {$estadoClass}\">{$estadoLabel}</span>
             </td>
-            <td class=\"text-truncate text-muted small\" style=\"max-width:180px;\" data-col=\"observaciones\">{$obs}</td>
+            <td class=\"text-truncate text-muted small pe-3\" style=\"max-width:180px;\" data-col=\"observaciones\">{$obs}</td>
         </tr>";
     }
 

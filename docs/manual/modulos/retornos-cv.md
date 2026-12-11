@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/retornos-cv
 tipo: modulo
 visibilidad: todos
-etiquetas: retorno, retornos, actualizar retorno, editar retorno, se queda en borrador, el modal se cierra, saldo negativo, consignacion en negativo, ya no esta en bodega, no se puede quitar la entrada, dos usuarios a la vez, observaciones, columna observaciones, ver observaciones, notas del retorno, comentarios, columnas del listado, ordenar listado, ocultar columnas, buscar retorno, buscador, filtros, filtrar retornos, buscar por producto, buscar por lote, buscar por NUP, chips, devolucion de consignacion, mercaderia no vendida, reingreso, saldo consignado, numeracion por fecha, numero con el año, reiniciar numeracion, reinicio anual, reinicio mensual, correlativo por año, correlativo por mes, modo de numeracion, buscar por numero de consignacion, agregar consignacion, numero de consignacion, serie inactiva, punto de emision inactivo, permiso actualizar, no puedo guardar, no tengo permiso para esta accion, costo del retorno, costo promedio, retorno a costo cero, aparecen documentos que no busque, resultados que no corresponden, buscar por producto en el listado, cambiar estado, estado del retorno, anular retorno, pasar a borrador, emitir retorno, selector de estado, columna bodega en el pdf, bodega del retorno, a que bodega regresa, total de cantidades, suma de cantidades, total del pdf, fila total, vencimiento, fecha de vencimiento, caducidad, fecha de caducidad, columna vencimiento, vence, lote vencido, no se ve el vencimiento, asiento sigue a la consignacion, no contabilizar consignaciones, retorno sin asiento, modulos que contabilizan, imprimir, impresora, asiento de documento anulado, asiento sigue contabilizado, no se anulo el asiento, no se pudo anular el asiento contable
-version: 1.27
+etiquetas: retorno, retornos, actualizar retorno, editar retorno, se queda en borrador, el modal se cierra, saldo negativo, consignacion en negativo, ya no esta en bodega, no se puede quitar la entrada, dos usuarios a la vez, observaciones, columna observaciones, ver observaciones, notas del retorno, comentarios, columnas del listado, ordenar listado, ocultar columnas, buscar retorno, buscador, filtros, filtrar retornos, buscar por producto, buscar por lote, buscar por NUP, chips, devolucion de consignacion, mercaderia no vendida, reingreso, saldo consignado, numeracion por fecha, numero con el año, reiniciar numeracion, reinicio anual, reinicio mensual, correlativo por año, correlativo por mes, modo de numeracion, buscar por numero de consignacion, agregar consignacion, numero de consignacion, serie inactiva, punto de emision inactivo, permiso actualizar, no puedo guardar, no tengo permiso para esta accion, costo del retorno, costo promedio, retorno a costo cero, aparecen documentos que no busque, resultados que no corresponden, buscar por producto en el listado, cambiar estado, estado del retorno, anular retorno, pasar a borrador, emitir retorno, selector de estado, columna bodega en el pdf, bodega del retorno, a que bodega regresa, total de cantidades, suma de cantidades, total del pdf, fila total, vencimiento, fecha de vencimiento, caducidad, fecha de caducidad, columna vencimiento, vence, lote vencido, no se ve el vencimiento, asiento sigue a la consignacion, no contabilizar consignaciones, retorno sin asiento, modulos que contabilizan, imprimir, impresora, asiento de documento anulado, asiento sigue contabilizado, no se anulo el asiento, no se pudo anular el asiento contable, retorno migrado, asiento migrado, corregir asiento migrado, no deja modificar el asiento
+version: 1.28
 orden: 46
 estado: activo
 ---
@@ -45,6 +45,12 @@ Si la empresa no contabiliza las consignaciones (Configuración contable →
 *Módulos que contabilizan*), la mercadería nunca salió de *Inventario* y el retorno
 no genera asiento. La pestaña *Asiento contable* lo explica y el retorno no
 aparece como pendiente en el aviso de Balance ni de Estados Financieros.
+
+**Retornos migrados.** Un retorno que vino de la **migración** y está enlazado a su
+asiento del sistema anterior muestra ese asiento en la pestaña **Asiento contable**, y se
+puede corregir allí con **Guardar asiento**, siempre que la fecha del asiento (la actual y
+la nueva) no esté en un **período contable cerrado**. Debe cuadrar (Debe = Haber) y el
+cambio queda en la auditoría. Guardar el retorno no regenera ese asiento.
 
 ## Agregar la consignación por su número
 
@@ -285,6 +291,7 @@ Contables**; reabrir el período permite la operación de inmediato.
 
 ## Historial de cambios
 
+- **1.28** — Pestaña **Asiento contable** de un **retorno migrado**: su asiento del sistema anterior ya se puede ver, corregir y guardar. Período contable cerrado lo sigue bloqueando. Ver *Retornos migrados* en *El asiento sigue a la consignación de origen*.
 - **1.27** — El retorno ingresa a la bodega **exactamente lo que su consignación sacó**, y al anularlo o eliminarlo saca a lo sumo lo que ingresó. Antes decidía con la configuración del primer establecimiento de la empresa, distinta de la regla de la consignación: en esos casos la consignación descontaba y el retorno no devolvía.
 - **1.26** — Al **actualizar** un retorno en *Borrador* ahora queda **Emitido** en el
   mismo guardado (antes seguía en Borrador y había que cambiarle el estado aparte,

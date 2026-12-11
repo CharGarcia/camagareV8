@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/nota_debito
 tipo: modulo
 visibilidad: todos
-etiquetas: nota de debito, notas de debito, cargo adicional, interes por mora, sri, buscar nota de debito, buscador, filtros, filtrar notas de debito, buscar por motivo, filtro de fechas, documento modificado, chips, aparecen notas que no busque, resultados que no corresponden, buscar por clave de acceso, imprimir, impresora, pdf en dos hojas, segunda hoja casi vacia, totales en otra pagina, el pdf corta la pagina, hoja de mas, numero saltado, se salto un numero, falta un numero, no sigue el secuencial, secuencial no consecutivo, error 45, secuencial registrado, no autorizada, reusar numero, estado:eliminada, ver notas eliminadas, nota de debito eliminada, nota borrada, restaurar nota de debito, recuperar nota eliminada, deshacer eliminar
-version: 1.19
+etiquetas: nota de debito, notas de debito, cargo adicional, interes por mora, sri, buscar nota de debito, buscador, filtros, filtrar notas de debito, buscar por motivo, filtro de fechas, documento modificado, chips, aparecen notas que no busque, resultados que no corresponden, buscar por clave de acceso, imprimir, impresora, pdf en dos hojas, segunda hoja casi vacia, totales en otra pagina, el pdf corta la pagina, hoja de mas, numero saltado, se salto un numero, falta un numero, no sigue el secuencial, secuencial no consecutivo, error 45, secuencial registrado, no autorizada, reusar numero, estado:eliminada, ver notas eliminadas, nota de debito eliminada, nota borrada, restaurar nota de debito, recuperar nota eliminada, deshacer eliminar, nota de debito migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento
+version: 1.20
 orden: 31
 estado: activo
 ---
@@ -207,7 +207,19 @@ mes cerrado a uno abierto lo alteraría igual. Los períodos se abren y se
 cierran en **Contabilidad → Períodos Contables**; reabrir el período permite
 la operación de inmediato.
 
+## Corregir el asiento de una nota de débito migrada
+
+Las notas de débito que vinieron de la **migración** del sistema anterior conservan su
+asiento histórico, enlazado a la nota. Ese asiento se puede corregir desde la pestaña
+**Asiento contable** con el botón **Guardar asiento**, igual que el de cualquier otra nota
+de débito, siempre que la fecha del asiento (la actual y la nueva) **no esté en un período
+contable cerrado**. Aplican las reglas de siempre: debe cuadrar (Debe = Haber), se avisa si
+deja de coincidir con el total de la nota y el cambio queda en la auditoría. Guardar la
+nota de débito **no regenera** ese asiento: queda como lo deja el usuario.
+
 ## Historial de cambios
+
+- **1.20** — Pestaña **Asiento contable** de una **nota de débito migrada**: su asiento histórico ya se puede corregir y guardar (antes se veía como vista previa, sin poder editarlo). Período contable cerrado lo sigue bloqueando. Ver *Corregir el asiento de una nota de débito migrada*.
 
 - **1.19** — Al **enviar al SRI**, si en la misma serie hay números **anteriores sin autorizar** (borradores, devueltos o no autorizados) o números libres por debajo, aparece el aviso *Hay secuenciales anteriores sin autorizar* con la lista (los del mismo mes, resaltados). Solo avisa: se puede continuar o cancelar. Ver el artículo *Comprobantes eliminados y números del SRI*.
 - **1.18** — En el listado, la columna que muestra el estado ante el SRI (borrador, autorizado, anulado…) se llama ahora **Estado SRI** (antes solo «Estado»), igual en el selector de columnas, el filtro y las exportaciones a PDF y Excel, para no confundirla con el estado de pago o de correo.

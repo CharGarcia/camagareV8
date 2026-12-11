@@ -603,7 +603,7 @@ class EstadosFinancierosController extends BaseModuloController
                 $idProyecto
             );
 
-            echo json_encode(['success' => true, 'data' => $datos]);
+            echo json_encode(['success' => true, 'data' => $datos['movimientos'], 'saldo_inicial' => $datos['saldo_inicial']]);
         } catch (Exception $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);

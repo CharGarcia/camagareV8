@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/mayores
 tipo: modulo
 visibilidad: todos
-etiquetas: mayor, mayores, libro mayor, movimientos de cuenta, saldo de cuenta, auxiliar, cuadre, pdf mayor, imprimir mayor, mayor detallado, detalle del asiento, desglose, lineas agrupadas, expandir detalle
-version: 1.7
+etiquetas: mayor, mayores, libro mayor, movimientos de cuenta, saldo de cuenta, auxiliar, cuadre, pdf mayor, imprimir mayor, mayor detallado, detalle del asiento, desglose, lineas agrupadas, expandir detalle, saldo inicial, saldo anterior, saldo de apertura, arrastre de saldo, cierre del ejercicio, saldo final, saldo al cierre del rango
+version: 1.9
 orden: 40
 estado: activo
 ---
@@ -33,6 +33,49 @@ Al pie de la tarjeta se resume el informe generado: número de **cuentas** y de
 
 En el buscador de cuenta, si ya hay una seleccionada, pulsar **Retroceso** o
 **Suprimir** limpia toda la selección de una vez.
+
+## Saldo inicial de cada cuenta
+
+Cada cuenta abre con una fila **SALDO INICIAL**: el saldo que tenía la cuenta el
+día anterior a la fecha inicial del rango. El saldo de cada movimiento parte de
+ese valor. Al final de la cuenta, el **SUBTOTAL** suma el Debe y el Haber del
+rango y la fila **SALDO FINAL** muestra el saldo de la cuenta a la fecha final. Aparecen también las cuentas que tienen saldo pero no se movieron en el
+rango (solo con su saldo inicial).
+
+**De dónde sale el saldo inicial**
+
+- Se suma a partir de la **última apertura** anterior al rango: la que genera
+  **Cierre del Ejercicio** al 01-01, o la apertura registrada a mano o migrada
+  del sistema anterior. Lo anterior a la apertura no se suma, porque la apertura
+  ya lo resume (sumarlo duplicaría los saldos). Sin ninguna apertura, se suma
+  todo el histórico.
+- Las cuentas de **resultados** (ingresos, costos y gastos) nunca suman antes del
+  01-01 del año consultado: su saldo es del ejercicio.
+- Si el rango empieza justo el día de la apertura (p. ej. desde el 01-01), el
+  saldo inicial es **cero** y la apertura aparece como primer movimiento, con su
+  comprobante.
+
+**Rangos que cruzan de año**
+
+Si el rango incluye una apertura generada por Cierre del Ejercicio (p. ej. de
+junio a marzo del año siguiente), en esa fecha el saldo de cada cuenta **vuelve
+al valor de la apertura**, en lugar de sumarse a lo que ya traía. Se ve como una
+fila resaltada *Saldo de apertura*: las cuentas de balance siguen con su saldo,
+las de resultados y la Utilidad del Ejercicio vuelven a cero, y Resultados
+Acumulados recibe el resultado del año. Esas filas **no suman** en los subtotales
+ni en el total Debe/Haber. Una apertura registrada a mano dentro del rango se
+suma como un movimiento más.
+
+**Con filtro de tercero, centro de costo o proyecto**
+
+Las aperturas no detallan terceros, centros de costo ni proyectos. Con esos
+filtros el saldo inicial suma los movimientos de ese tercero (o centro de costo,
+o proyecto) en todo el histórico, sin contar aperturas ni cierres; las cuentas de
+resultados, desde el 01-01 del año. En un rango que cruza de año, las cuentas de
+resultados de un tercero siguen acumulando: consulte un año a la vez.
+
+El PDF y el Excel llevan las mismas filas **SALDO INICIAL** y **SALDO FINAL** en
+cada cuenta.
 
 ## Exportar a PDF y Excel
 
@@ -110,12 +153,17 @@ exportaciones quedan bloqueados.
 
 - **El saldo no coincide con el balance**: puede haber asientos pendientes de
   generar; acepte la generación al abrir el módulo.
+- **El saldo inicial sale duplicado**: hay dos aperturas para el mismo año (p. ej.
+  una manual y otra del Cierre del Ejercicio). Anule la que sobra en Asientos
+  Contables.
 - **Una línea sin tercero ni documento**: los movimientos migrados de otro
   sistema pueden no traer ese dato; el resto se resuelve desde el documento de
   origen.
 
 ## Historial de cambios
 
+- **1.9** — Cada cuenta cierra con una fila **SALDO FINAL** (saldo a la fecha final), en pantalla, PDF y Excel; el subtotal queda solo con Debe y Haber.
+- **1.8** — Cada cuenta abre con su **saldo inicial** (saldo al día anterior a la fecha inicial, desde la última apertura) y aparecen las cuentas con saldo que no se movieron en el rango. En un rango que cruza de año, la apertura del Cierre del Ejercicio reinicia los saldos en vez de duplicarlos. También en PDF y Excel.
 - **1.7** — Los botones **Limpiar** y **Mostrar** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros. El botón «Generar» pasa a llamarse «Mostrar».
 - **1.6** — Botón **Descargar PDF** en el aviso que queda al terminar de generar asientos pendientes: lista completa de lo que falta configurar.
 - **1.5** — Flecha **▸** para ver, debajo de la fila, las líneas del ingreso o

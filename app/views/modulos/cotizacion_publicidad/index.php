@@ -26,13 +26,36 @@ $perPage    = $perPage ?? 20;
 $ordenCol   = $ordenCol ?? 'fecha_emision';
 $ordenDir   = $ordenDir ?? 'DESC';
 $buscar     = $buscar ?? '';
+$agrupada   = $agrupada ?? true;
 $from = $total > 0 ? (($page - 1) * $perPage) + 1 : 0;
 $to   = $total > 0 ? min($page * $perPage, $total) : 0;
 ?>
+
+<style>
+    .cotizacion-publicidad-header { flex-shrink: 0; }
+    .cotizacion-publicidad-scroll { max-height: calc(100dvh - 240px); overflow-y: auto; }
+    .cotizacion-publicidad-scroll thead th { position: sticky; top: 0; z-index: 1; background: #f8f9fa; box-shadow: 0 1px 0 #dee2e6; white-space: nowrap; }
+    .cotpub-row { cursor: pointer; }
+    .cotpub-row:hover { background-color: rgba(0, 0, 0, .04); }
+    /* Vista agrupada (carpetas): Cliente → Cotización → Versiones */
+    .cotpub-grupo { cursor: pointer; user-select: none; }
+    .cotpub-cli > td { background: #f1f3f5 !important; border-top: 1px solid #dee2e6; }
+    .cotpub-cli:hover > td { background: #e9ecef !important; }
+    .cotpub-cot > td { background: #f8f9ff; }
+    .cotpub-cot:hover > td { background: #eef2ff; }
+    .cotpub-chev { display: inline-block; transition: transform .15s; font-size: .75rem; color: #6c757d; }
+    .cotpub-grupo.abierto .cotpub-chev { transform: rotate(90deg); }
+    .cotpub-fold-abierta { display: none; }
+    .cotpub-grupo.abierto .cotpub-fold-abierta { display: inline; }
+    .cotpub-grupo.abierto .cotpub-fold-cerrada { display: none; }
+    .cotpub-pad-cot { padding-left: 1.75rem !important; }
+    .cotpub-pad-ver { padding-left: 3.75rem !important; }
+</style>
+
 <?= \App\Helpers\PreferenciasHelper::renderEstilosColumnasOcultas($vistaConfig ?? []) ?>
 <?= \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfig ?? []) ?>
 
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+<div class="cotizacion-publicidad-header d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <h5 class="mb-0 fw-bold"><i class="bi bi-megaphone me-1 text-primary"></i><?= htmlspecialchars($titulo) ?></h5>
     <?php if (!empty($perm['crear'])): ?>
         <button type="button" class="btn btn-primary btn-sm px-3" onclick="CP.nueva()">
@@ -155,15 +178,26 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
                 ?>
                 <?= \App\Helpers\PreferenciasHelper::renderDropdownColumnas($columnasTabla, $vistaConfig ?? [], $rutaModulo) ?>
 
-                <a id="btnExportExcel" href="<?= $urlBase ?>/exportExcelAjax?b=<?= urlencode($buscar) ?>&orden=<?= urlencode($ordenParam ?? '') ?>"
-                    class="btn btn-outline-success" title="Exportar Excel">
-                    <i class="bi bi-file-earmark-spreadsheet"></i><span class="d-none d-md-inline"> Excel</span>
-                </a>
+                <a id="btnExportPdf" href="<?= $urlBase ?>/export-pdf?b=<?= urlencode($buscar) ?>&orden=<?= urlencode($ordenParam ?? '') ?>&agrupada=<?= $agrupada ? '1' : '0' ?>" class="btn btn-outline-danger" title="Descargar PDF"><i class="bi bi-file-earmark-pdf"></i><span class="d-none d-md-inline"> PDF</span></a>
+                <a id="btnExportExcel" href="<?= $urlBase ?>/export-excel?b=<?= urlencode($buscar) ?>&orden=<?= urlencode($ordenParam ?? '') ?>&agrupada=<?= $agrupada ? '1' : '0' ?>" class="btn btn-outline-success" title="Descargar Excel"><i class="bi bi-file-earmark-spreadsheet"></i><span class="d-none d-md-inline"> Excel</span></a>
             </div>
         </div>
 
-        <div class="d-flex align-items-center gap-3">
-            <span id="paginationInfo" class="text-muted small fw-medium"><?= $from ?>-<?= $to ?>/<?= $total ?></span>
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <?php // Vista agrupada por cliente (carpetas) o lista plana; se recuerda por usuario. ?>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Vista del listado">
+                <button type="button" id="btnVistaAgrupada" class="btn btn-outline-secondary<?= $agrupada ? ' active' : '' ?>" onclick="CP_cambiarVista(true)" title="Agrupar por cliente y cotización (carpetas)">
+                    <i class="bi bi-diagram-3"></i><span class="d-none d-lg-inline"> Agrupada</span>
+                </button>
+                <button type="button" id="btnVistaLista" class="btn btn-outline-secondary<?= $agrupada ? '' : ' active' ?>" onclick="CP_cambiarVista(false)" title="Lista de todas las versiones">
+                    <i class="bi bi-list-ul"></i><span class="d-none d-lg-inline"> Lista</span>
+                </button>
+            </div>
+            <div id="grpExpandir" class="btn-group btn-group-sm<?= $agrupada ? '' : ' d-none' ?>" role="group">
+                <button type="button" class="btn btn-outline-secondary" onclick="CP_expandirTodo(true)" title="Abrir todas las carpetas"><i class="bi bi-arrows-expand"></i></button>
+                <button type="button" class="btn btn-outline-secondary" onclick="CP_expandirTodo(false)" title="Cerrar todas las carpetas"><i class="bi bi-arrows-collapse"></i></button>
+            </div>
+            <span id="paginationInfo" class="text-muted small fw-medium"><?= $from ?>-<?= $to ?>/<?= $total ?><?= $agrupada ? ' clientes' : '' ?></span>
             <div id="paginationContainer" class="btn-group btn-group-sm">
                 <button type="button" class="btn btn-outline-secondary" <?= $page <= 1 ? 'disabled' : '' ?> onclick="cambiarPaginaAjax(<?= $page - 1 ?>)"><i class="bi bi-chevron-left"></i></button>
                 <button type="button" class="btn btn-outline-secondary" <?= $page >= $totalPages ? 'disabled' : '' ?> onclick="cambiarPaginaAjax(<?= $page + 1 ?>)"><i class="bi bi-chevron-right"></i></button>
@@ -172,64 +206,26 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
     </div>
 
     <div class="card-body p-0">
-        <div class="cotizacion-publicidad-scroll w-100" style="max-height:calc(100dvh - 240px);overflow-y:auto;">
+        <div class="cotizacion-publicidad-scroll w-100">
             <table id="tablaCotizacionesPublicidad" class="table table-hover table-sm mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th class="ps-3 sortable-header" role="button" data-sort="numero"          data-col="numero">          Número        <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                        <th class="sortable-header"       role="button" data-sort="fecha_emision"  data-col="fecha_emision">   Fecha         <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                        <th class="sortable-header"       role="button" data-sort="cliente_nombre" data-col="cliente_nombre">  Cliente       <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                        <th data-col="contacto">Contacto</th>
-                        <th class="sortable-header"       role="button" data-sort="proyecto"       data-col="proyecto">        Proyecto      <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                        <th class="sortable-header"       role="button" data-sort="vendedor_nombre" data-col="vendedor_nombre">Ejecutivo     <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                        <th class="sortable-header text-end" role="button" data-sort="presupuesto"    data-col="presupuesto">    Presupuesto   <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                        <th class="sortable-header text-end" role="button" data-sort="comision"      data-col="comision">      Comisión %    <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                        <th class="sortable-header text-end" role="button" data-sort="importe_total" data-col="importe_total"> Total         <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                        <th class="sortable-header text-center" role="button" data-sort="estado"    data-col="estado">         Estado        <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                        <th data-col="observaciones">Observaciones</th>
+                        <th class="ps-3 sortable-header" role="button" data-sort="numero" data-col="numero">Número <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header" role="button" data-sort="fecha_emision" data-col="fecha_emision">Fecha <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header" role="button" data-sort="cliente_nombre" data-col="cliente_nombre">Cliente <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header" role="button" data-sort="contacto" data-col="contacto">Contacto <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header" role="button" data-sort="proyecto" data-col="proyecto">Proyecto <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header" role="button" data-sort="vendedor_nombre" data-col="vendedor_nombre">Ejecutivo <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header text-end" role="button" data-sort="presupuesto" data-col="presupuesto">Presupuesto <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header text-end" role="button" data-sort="comision" data-col="comision">Comisión % <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header text-end" role="button" data-sort="importe_total" data-col="importe_total">Total <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header text-center" role="button" data-sort="estado" data-col="estado">Estado <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header pe-3" role="button" data-sort="observaciones" data-col="observaciones">Observaciones <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
                     </tr>
                 </thead>
                 <tbody id="tbodyCotizaciones">
-                    <?php if (empty($rows)): ?>
-                        <tr><td colspan="11" class="text-center py-5 text-muted">
-                            <i class="bi bi-megaphone fs-3 d-block mb-2"></i>No se encontraron cotizaciones.
-                        </td></tr>
-                    <?php else: ?>
-                        <?php foreach ($rows as $r):
-                            $estado = $r['estado'] ?? 'borrador';
-                            $estadoClass = match($estado) {
-                                'aprobada'   => 'bg-success bg-opacity-10 text-success border border-success border-opacity-25',
-                                'anulada'    => 'bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25',
-                                'convertida' => 'bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25',
-                                'rechazada'  => 'bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25',
-                                default      => 'bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25',
-                            };
-                            $estadoLabel = match($estado) {
-                                'borrador' => 'Borrador', 'aprobada' => 'Aprobada', 'rechazada' => 'Rechazada',
-                                'convertida' => 'Convertida', 'anulada' => 'Anulada', default => ucfirst($estado),
-                            };
-                            $numero = str_pad((string)$r['numero'], 3, '0', STR_PAD_LEFT) . '-' . date('Y', strtotime($r['fecha_emision'])) . ' V' . $r['version'];
-                            $fecha  = !empty($r['fecha_emision']) ? date('d-m-Y', strtotime($r['fecha_emision'])) : '-';
-                        ?>
-                        <tr class="cotpub-row" role="button" tabindex="0"
-                            data-row='<?= htmlspecialchars(json_encode($r), ENT_QUOTES, 'UTF-8') ?>'
-                            onclick="CP.verDetalle(<?= (int)$r['id'] ?>)">
-                            <td class="ps-3 fw-medium" data-col="numero"><code class="text-secondary"><?= htmlspecialchars($numero) ?></code></td>
-                            <td data-col="fecha_emision"><?= $fecha ?></td>
-                            <td class="text-truncate" style="max-width:200px;" data-col="cliente_nombre"><?= htmlspecialchars($r['cliente_nombre'] ?? '-') ?></td>
-                            <td data-col="contacto"><?= htmlspecialchars($r['contacto'] ?? '-') ?></td>
-                            <td class="text-truncate" style="max-width:180px;" data-col="proyecto"><?= htmlspecialchars($r['proyecto'] ?? '-') ?></td>
-                            <td data-col="vendedor_nombre"><?= htmlspecialchars($r['vendedor_nombre'] ?? '-') ?></td>
-                            <td class="text-end" data-col="presupuesto">$<?= number_format((float)($r['presupuesto'] ?? 0), 2) ?></td>
-                            <td class="text-end" data-col="comision"><?= number_format((float)($r['comision'] ?? 0), 2) ?>%</td>
-                            <td class="text-end fw-semibold" data-col="importe_total">$<?= number_format((float)($r['importe_total'] ?? 0), 2) ?></td>
-                            <td class="text-center" data-col="estado">
-                                <span class="badge <?= $estadoClass ?>"><?= $estadoLabel ?></span>
-                            </td>
-                            <td class="text-truncate text-muted small" style="max-width:180px;" data-col="observaciones"><?= htmlspecialchars(mb_substr($r['observaciones'] ?? '', 0, 60)) ?></td>
-                        </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
+                    <?php // Filas armadas por el controlador (renderFilasHtml): las mismas que devuelve searchAjax. ?>
+                    <?= $filasHtml ?? '' ?>
                 </tbody>
             </table>
         </div>
@@ -252,6 +248,8 @@ window.CP_CONFIG   = {
 };
 </script>
 
+<?php // Modo de IVA por serie (CMG_modoIvaPunto) para los totales de «Generar Factura» (CLAUDE.md §9). ?>
+<?php require MVC_APP . '/views/partials/iva_modos_punto.php'; ?>
 <?php include __DIR__ . '/modal_cotizacion_publicidad.php'; ?>
 <script src="<?= $base ?>/js/modulos/cotizacion_publicidad_modal.js?v=<?= asset_ver('/js/modulos/cotizacion_publicidad_modal.js') ?>"></script>
 
@@ -304,6 +302,56 @@ $totalPages = $totalPagesOriginal;
     window.currentDir  = '<?= $ordenDir ?>';
     window.currentSorts = <?= $ordenJson ?? '[]' ?>;
     window.currentPage = <?= $page ?>;
+    window.CP_agrupada = <?= $agrupada ? 'true' : 'false' ?>;
+
+    // ── Vista agrupada: abrir/cerrar carpetas (cliente → cotización → versiones) ──
+    // Las carpetas abiertas se recuerdan al recargar la tabla (guardar, paginar, ordenar),
+    // salvo con búsqueda/filtros: ahí el servidor las manda abiertas para ver lo encontrado.
+    const abiertas = new Set();
+    const tbodyEl  = () => document.getElementById('tbodyCotizaciones');
+    function fijarAbierto(tr, abrir, recordar = true) {
+        const key = tr.dataset.key;
+        tr.classList.toggle('abierto', abrir);
+        if (recordar) { abrir ? abiertas.add(key) : abiertas.delete(key); }
+        tbodyEl().querySelectorAll(`tr[data-padre="${CSS.escape(key)}"]`).forEach(hijo => {
+            hijo.classList.toggle('d-none', !abrir);
+            // Al cerrar un cliente se ocultan también las versiones de sus cotizaciones,
+            // sin olvidar qué cotizaciones estaban abiertas.
+            if (hijo.dataset.key && hijo.classList.contains('abierto')) {
+                tbodyEl().querySelectorAll(`tr[data-padre="${CSS.escape(hijo.dataset.key)}"]`)
+                    .forEach(v => v.classList.toggle('d-none', !abrir));
+            }
+        });
+    }
+    window.CP_toggleGrupo = (tr) => fijarAbierto(tr, !tr.classList.contains('abierto'));
+    window.CP_expandirTodo = (abrir) => {
+        tbodyEl().querySelectorAll('tr.cotpub-cli').forEach(tr => fijarAbierto(tr, abrir));
+        tbodyEl().querySelectorAll('tr.cotpub-cot').forEach(tr => fijarAbierto(tr, abrir));
+    };
+    function restaurarAbiertas() {
+        tbodyEl().querySelectorAll('tr.cotpub-grupo.abierto').forEach(tr => abiertas.add(tr.dataset.key));
+        tbodyEl().querySelectorAll('tr.cotpub-cli').forEach(tr => { if (abiertas.has(tr.dataset.key)) fijarAbierto(tr, true, false); });
+        tbodyEl().querySelectorAll('tr.cotpub-cot').forEach(tr => {
+            const padre = tbodyEl().querySelector(`tr[data-key="${CSS.escape(tr.dataset.padre)}"]`);
+            if (abiertas.has(tr.dataset.key) && padre && padre.classList.contains('abierto')) fijarAbierto(tr, true, false);
+        });
+    }
+    // Enter/Espacio en una carpeta la abre o cierra (las filas son role=button).
+    document.getElementById('tbodyCotizaciones')?.addEventListener('keydown', ev => {
+        const tr = ev.target.closest && ev.target.closest('tr.cotpub-grupo');
+        if (tr && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); CP_toggleGrupo(tr); }
+    });
+
+    window.CP_cambiarVista = (agrupada) => {
+        if (window.CP_agrupada === agrupada) return;
+        window.CP_agrupada = agrupada;
+        document.getElementById('btnVistaAgrupada').classList.toggle('active', agrupada);
+        document.getElementById('btnVistaLista').classList.toggle('active', !agrupada);
+        document.getElementById('grpExpandir').classList.toggle('d-none', !agrupada);
+        // Preferencia del usuario (__agrupada__ de la vista), sin recargar la página.
+        if (window.CMG_guardarVista) window.CMG_guardarVista('<?= $rutaModulo ?>', { '__agrupada__': agrupada }, { reload: false });
+        window.fetchSearch(1);
+    };
 
     let timerId;
     const debounce = (fn, ms = 350) => (...a) => { clearTimeout(timerId); timerId = setTimeout(() => fn(...a), ms); };
@@ -312,7 +360,7 @@ $totalPages = $totalPagesOriginal;
 
     window.fetchSearch = async (page = 1) => {
         const b = inputBusc ? inputBusc.value.trim() : '';
-        const uri = `${urlBase}/searchAjax?b=${encodeURIComponent(b)}&page=${page}&orden=${encodeURIComponent(window.CMG_ordenParam(window.currentSorts))}`;
+        const uri = `${urlBase}/searchAjax?b=${encodeURIComponent(b)}&page=${page}&orden=${encodeURIComponent(window.CMG_ordenParam(window.currentSorts))}&agrupada=${window.CP_agrupada ? 1 : 0}`;
         // Mismo indicador que el buscador (FiltrosModal): la tabla se atenúa mientras se
         // busca, también al paginar u ordenar (que llaman a esta función directo).
         const tbody = document.getElementById('tbodyCotizaciones');
@@ -325,6 +373,8 @@ $totalPages = $totalPagesOriginal;
             document.getElementById('paginationContainer').innerHTML    = data.pagination;
             document.getElementById('paginationInfo').textContent       = data.info;
             if (data.excel_url) document.getElementById('btnExportExcel').href = data.excel_url;
+            if (data.pdf_url)   document.getElementById('btnExportPdf').href   = data.pdf_url;
+            if (window.CP_agrupada && !b) restaurarAbiertas();
         } catch (e) { console.error('Error búsqueda cotizaciones:', e); }
         finally { if (tbody) tbody.classList.remove('fm-cargando-target'); }
     };
@@ -343,9 +393,3 @@ $totalPages = $totalPagesOriginal;
     if (inputBusc) inputBusc.addEventListener('input', debounce(() => fetchSearch(1), 400));
 })();
 </script>
-
-<style>
-.cotpub-row { cursor: pointer; }
-.cotpub-row:hover { background-color: rgba(0,0,0,.04); }
-.cotizacion-publicidad-scroll thead th { position: sticky; top: 0; z-index: 1; }
-</style>

@@ -102,24 +102,9 @@ class SriEmisorHelper
 
         $nombre = '';
         try {
-            $db = \App\core\Database::getConnection();
-            // La PK del catálogo es id_tipo_regimen o id según la versión del esquema.
-            foreach (
-                ['SELECT nombre FROM tipo_regimen WHERE id_tipo_regimen = ?',
-                 'SELECT nombre FROM tipo_regimen WHERE id = ?'] as $sql
-            ) {
-                try {
-                    $st = $db->prepare($sql);
-                    $st->execute([$id]);
-                    $v = $st->fetchColumn();
-                    if ($v !== false && $v !== null) {
-                        $nombre = (string)$v;
-                        break;
-                    }
-                } catch (\Throwable $e) {
-                    continue;
-                }
-            }
+            // La columna id del catálogo se resuelve por information_schema: nunca un SELECT
+            // que falle, porque abortaría la transacción en curso (XML generado dentro de una).
+            $nombre = TipoRegimenCatalogo::nombre(\App\core\Database::getConnection(), $id);
         } catch (\Throwable $e) {
             // Sin BD disponible: se deja vacío (no se muestra el régimen).
         }

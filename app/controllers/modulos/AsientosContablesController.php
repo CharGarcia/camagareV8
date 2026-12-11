@@ -330,9 +330,30 @@ class AsientosContablesController extends BaseModuloController
                 (int) ($data['id_referencia_origen'] ?? 0),
                 $idEmpresa
             );
+            // Saldo de cada cuenta justo antes de este asiento (columna «Saldo inicial»).
+            $data['saldos_iniciales'] = $this->saldosInicialesAsiento($idEmpresa, $data);
             echo json_encode(['ok' => true, 'data' => $data]);
         }
         exit;
+    }
+
+    /**
+     * id_cuenta => saldo de la cuenta antes del asiento (lo calcula el Mayor). Un error aquí no
+     * debe impedir abrir el asiento: se registra y la columna simplemente no aparece.
+     */
+    private function saldosInicialesAsiento(int $idEmpresa, array $data): array
+    {
+        try {
+            $mayores = new \App\Services\modulos\MayoresService(
+                new \App\repositories\modulos\MayoresRepository(),
+                new \App\Services\ReportService()
+            );
+            $saldos = $mayores->saldosAntesDeAsiento($idEmpresa, $data, array_column($data['detalles'] ?? [], 'id_cuenta_contable'));
+            return $saldos;
+        } catch (\Throwable $th) {
+            \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            return [];
+        }
     }
 
     public function getSelectDataAjax(): void
@@ -416,6 +437,9 @@ class AsientosContablesController extends BaseModuloController
             $empresaModel = new Empresa();
             $empresa = $empresaModel->getPorId($idEmpresa) ?? [];
 
+            // Saldo inicial y final de cada cuenta (mismo cálculo que el modal).
+            $asiento['saldos_iniciales'] = $this->saldosInicialesAsiento($idEmpresa, $asiento);
+
             $pdfService = new \App\Services\modulos\AsientoContablePdfService();
             $pdfService->generar($asiento, $empresa);
         } catch (\Throwable $e) {
@@ -465,8 +489,21 @@ class AsientosContablesController extends BaseModuloController
             $sheet->setCellValue('A4', 'Concepto: ' . (string)($asiento['concepto'] ?? ''));
             $sheet->mergeCells('A4:G4');
 
+            // Saldo inicial (antes de Debe) y final (después de Haber) de cada cuenta, como en el
+            // modal y el PDF; solo si el asiento mayoriza (contabilizado de producción).
+            $saldosIni = $this->saldosInicialesAsiento($idEmpresa, $asiento);
+            $conSaldos = !empty($saldosIni);
+            $saldosFin = $conSaldos
+                ? \App\Services\modulos\MayoresService::saldosDespuesDeAsiento($asiento['detalles'] ?? [], $saldosIni)
+                : [];
+            // Columnas de montos: sin saldos F=Debe, G=Haber (como siempre); con saldos
+            // F=Saldo inicial, G=Debe, H=Haber, I=Saldo final.
+            [$cDebe, $cHaber, $ultima] = $conSaldos ? ['G', 'H', 'I'] : ['F', 'G', 'G'];
+
             $headerRow = 6;
-            $headers = ['Cuenta Contable', 'Centro Costo', 'Proyecto', 'Documento/Ref', 'Detalle', 'Debe', 'Haber'];
+            $headers = $conSaldos
+                ? ['Cuenta Contable', 'Centro Costo', 'Proyecto', 'Documento/Ref', 'Detalle', 'Saldo inicial', 'Debe', 'Haber', 'Saldo final']
+                : ['Cuenta Contable', 'Centro Costo', 'Proyecto', 'Documento/Ref', 'Detalle', 'Debe', 'Haber'];
             $col = 'A';
             foreach ($headers as $h) {
                 $sheet->setCellValue($col . $headerRow, $h);
@@ -476,7 +513,7 @@ class AsientosContablesController extends BaseModuloController
                 'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
                 'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '3C465A']],
             ];
-            $sheet->getStyle('A' . $headerRow . ':G' . $headerRow)->applyFromArray($headerStyle);
+            $sheet->getStyle('A' . $headerRow . ':' . $ultima . $headerRow)->applyFromArray($headerStyle);
 
             $row = $headerRow + 1;
             $totDebe = 0.0;
@@ -493,19 +530,25 @@ class AsientosContablesController extends BaseModuloController
                 $sheet->setCellValueExplicit('C' . $row, (string)($d['nombre_proyecto'] ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                 $sheet->setCellValueExplicit('D' . $row, (string)($d['documento_referencia'] ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                 $sheet->setCellValueExplicit('E' . $row, (string)($d['referencia_detalle'] ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-                $sheet->setCellValue('F' . $row, $debe > 0 ? $debe : null);
-                $sheet->setCellValue('G' . $row, $haber > 0 ? $haber : null);
+                $sheet->setCellValue($cDebe . $row, $debe > 0 ? $debe : null);
+                $sheet->setCellValue($cHaber . $row, $haber > 0 ? $haber : null);
+                if ($conSaldos) {
+                    $cta = (int) ($d['id_cuenta_contable'] ?? 0);
+                    $sheet->setCellValue('F' . $row, $saldosIni[$cta] ?? null);
+                    $sheet->setCellValue('I' . $row, $saldosFin[$cta] ?? null);
+                }
                 $row++;
             }
 
-            $sheet->setCellValue('E' . $row, 'TOTALES');
-            $sheet->getStyle('E' . $row)->getFont()->setBold(true);
-            $sheet->setCellValue('F' . $row, $totDebe);
-            $sheet->setCellValue('G' . $row, $totHaber);
-            $sheet->getStyle('F' . $row . ':G' . $row)->getFont()->setBold(true);
+            $lblTot = $conSaldos ? 'F' : 'E';
+            $sheet->setCellValue($lblTot . $row, 'TOTALES');
+            $sheet->getStyle($lblTot . $row)->getFont()->setBold(true);
+            $sheet->setCellValue($cDebe . $row, $totDebe);
+            $sheet->setCellValue($cHaber . $row, $totHaber);
+            $sheet->getStyle($cDebe . $row . ':' . $cHaber . $row)->getFont()->setBold(true);
 
-            $sheet->getStyle('F' . ($headerRow + 1) . ':G' . $row)->getNumberFormat()->setFormatCode('#,##0.00');
-            foreach (['A', 'B', 'C', 'D', 'E', 'F', 'G'] as $c) {
+            $sheet->getStyle('F' . ($headerRow + 1) . ':' . $ultima . $row)->getNumberFormat()->setFormatCode('#,##0.00');
+            foreach (range('A', $ultima) as $c) {
                 $sheet->getColumnDimension($c)->setAutoSize(true);
             }
 

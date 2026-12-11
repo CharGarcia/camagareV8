@@ -1524,6 +1524,11 @@
         const form = document.getElementById('formRetencion');
         if (!form) return;
         form.querySelectorAll('input:not([type=hidden]), select, textarea, button').forEach(el => {
+            // La pestaña «Asiento contable» no se bloquea con la retención: su asiento (también el
+            // histórico de una retención migrada) se corrige y guarda contra el módulo de asientos,
+            // que valida permisos, período contable cerrado, cuadre y auditoría. Sus botones los
+            // gestiona el propio componente (asiento_contable_tab.js).
+            if (el.closest('#tab-ret-asiento')) return;
             el.disabled = bloquear;
         });
         form.classList.toggle('ret-bloqueada', bloquear);

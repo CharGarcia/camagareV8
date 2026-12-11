@@ -1,43 +1,55 @@
 <?php
 /**
  * Modelo TipoRegimen - CRUD de tipos de régimen SRI
- * Tabla: tipo_regimen
- * Campos: codigo, nombre, status
+ * Tabla: tipo_regimen (catálogo global, sin id_empresa)
+ * Campos: id | id_tipo_regimen (según la versión del esquema), codigo, nombre, status
+ *
+ * La columna id se resuelve UNA vez con TipoRegimenCatalogo::columnaId() (information_schema).
+ * Antes se probaba un SQL con id_tipo_regimen y, si fallaba, otro con id: en PostgreSQL
+ * el que falla aborta la transacción en curso (25P02). Consultas preparadas (PDO).
  */
 
 declare(strict_types=1);
 
 namespace App\models;
 
+use App\Helpers\TipoRegimenCatalogo;
+
 class TipoRegimen extends BaseModel
 {
     /** Columnas ordenables */
     public const COLUMNAS_ORDEN = ['codigo', 'nombre', 'status'];
+
+    /** Columna id del catálogo ('id' o 'id_tipo_regimen'). */
+    private function pk(): string
+    {
+        return TipoRegimenCatalogo::columnaId($this->db);
+    }
 
     /**
      * Lista todos los tipos de régimen con orden y búsqueda
      */
     public function getAll(string $ordenCol = 'codigo', string $ordenDir = 'ASC', string $buscar = ''): array
     {
+        // Columna y dirección salen de una whitelist: lo único interpolado en el SQL.
         $col = in_array($ordenCol, self::COLUMNAS_ORDEN, true) ? $ordenCol : 'codigo';
         $dir = strtoupper($ordenDir) === 'DESC' ? 'DESC' : 'ASC';
-        $where = '';
-        if ($buscar !== '') {
-            $b = $this->escape($buscar);
-            $where = " WHERE (codigo LIKE '%{$b}%' OR nombre LIKE '%{$b}%')";
-        }
-        $queries = [
-            "SELECT id_tipo_regimen AS id, codigo, nombre, status FROM tipo_regimen{$where} ORDER BY {$col} {$dir}",
-            "SELECT id AS id, codigo, nombre, status FROM tipo_regimen{$where} ORDER BY {$col} {$dir}",
-        ];
-        foreach ($queries as $sql) {
-            try {
-                return $this->query($sql);
-            } catch (\Throwable $e) {
-                continue;
+        try {
+            $pk     = $this->pk();
+            $where  = '';
+            $params = [];
+            if ($buscar !== '') {
+                $where = ' WHERE (CAST(codigo AS text) LIKE :b OR nombre LIKE :b2)'; // codigo es entero
+                $params = [':b' => '%' . $buscar . '%', ':b2' => '%' . $buscar . '%'];
             }
+            $st = $this->db->prepare(
+                "SELECT {$pk} AS id, codigo, nombre, status FROM tipo_regimen{$where} ORDER BY {$col} {$dir}, {$pk}"
+            );
+            $st->execute($params);
+            return $st->fetchAll(\PDO::FETCH_ASSOC);
+        } catch (\Throwable $e) {
+            return [];
         }
-        return [];
     }
 
     /**
@@ -45,21 +57,20 @@ class TipoRegimen extends BaseModel
      */
     public function existeCodigo(string $codigo, ?int $excluirId = null): bool
     {
-        $cod = $this->escape(trim($codigo));
-        $excluir = $excluirId !== null ? ' AND id_tipo_regimen != ' . (int) $excluirId : '';
-        $excluirAlt = $excluirId !== null ? ' AND id != ' . (int) $excluirId : '';
-        $queries = [
-            "SELECT 1 FROM tipo_regimen WHERE codigo = '{$cod}'{$excluir}",
-            "SELECT 1 FROM tipo_regimen WHERE codigo = '{$cod}'{$excluirAlt}",
-        ];
-        foreach ($queries as $sql) {
-            try {
-                return !empty($this->query($sql));
-            } catch (\Throwable $e) {
-                continue;
+        try {
+            $pk     = $this->pk();
+            $sql    = 'SELECT 1 FROM tipo_regimen WHERE CAST(codigo AS text) = :c'; // codigo es entero
+            $params = [':c' => trim($codigo)];
+            if ($excluirId !== null) {
+                $sql .= " AND {$pk} <> :id";
+                $params[':id'] = $excluirId;
             }
+            $st = $this->db->prepare($sql . ' LIMIT 1');
+            $st->execute($params);
+            return (bool) $st->fetchColumn();
+        } catch (\Throwable $e) {
+            return false;
         }
-        return false;
     }
 
     /**
@@ -67,19 +78,12 @@ class TipoRegimen extends BaseModel
      */
     public function eliminar(int $id): bool
     {
-        $id = (int) $id;
-        $queries = [
-            "DELETE FROM tipo_regimen WHERE id_tipo_regimen = {$id}",
-            "DELETE FROM tipo_regimen WHERE id = {$id}",
-        ];
-        foreach ($queries as $sql) {
-            try {
-                return $this->execute($sql);
-            } catch (\Throwable $e) {
-                continue;
-            }
+        try {
+            $st = $this->db->prepare("DELETE FROM tipo_regimen WHERE {$this->pk()} = :id");
+            return $st->execute([':id' => $id]);
+        } catch (\Throwable $e) {
+            return false;
         }
-        return false;
     }
 
     /**
@@ -87,12 +91,12 @@ class TipoRegimen extends BaseModel
      */
     public function crear(string $codigo, string $nombre, int $status): int
     {
-        $cod = $this->escape($codigo);
-        $nom = $this->escape($nombre);
-        $st = $status ? 1 : 0;
-        $sql = "INSERT INTO tipo_regimen (codigo, nombre, status) VALUES ('{$cod}', '{$nom}', {$st})";
-        $this->execute($sql);
-        return $this->lastInsertId();
+        $pk = $this->pk();
+        $st = $this->db->prepare(
+            "INSERT INTO tipo_regimen (codigo, nombre, status) VALUES (:c, :n, :s) RETURNING {$pk}"
+        );
+        $st->execute([':c' => $codigo, ':n' => $nombre, ':s' => $status ? 1 : 0]);
+        return (int) $st->fetchColumn();
     }
 
     /**
@@ -100,21 +104,13 @@ class TipoRegimen extends BaseModel
      */
     public function actualizar(int $id, string $codigo, string $nombre, int $status): bool
     {
-        $id = (int) $id;
-        $cod = $this->escape($codigo);
-        $nom = $this->escape($nombre);
-        $st = $status ? 1 : 0;
-        $queries = [
-            "UPDATE tipo_regimen SET codigo='{$cod}', nombre='{$nom}', status={$st} WHERE id_tipo_regimen={$id}",
-            "UPDATE tipo_regimen SET codigo='{$cod}', nombre='{$nom}', status={$st} WHERE id={$id}",
-        ];
-        foreach ($queries as $sql) {
-            try {
-                return $this->execute($sql);
-            } catch (\Throwable $e) {
-                continue;
-            }
+        try {
+            $st = $this->db->prepare(
+                "UPDATE tipo_regimen SET codigo = :c, nombre = :n, status = :s WHERE {$this->pk()} = :id"
+            );
+            return $st->execute([':c' => $codigo, ':n' => $nombre, ':s' => $status ? 1 : 0, ':id' => $id]);
+        } catch (\Throwable $e) {
+            return false;
         }
-        return false;
     }
 }

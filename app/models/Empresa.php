@@ -536,21 +536,21 @@ class Empresa extends BaseModel
     }
 
     /**
-     * Id del régimen "General" del catálogo tipo_regimen. La PK del catálogo es
-     * id_tipo_regimen o id según la versión del esquema; se prueba primero por
-     * código '1' y luego por nombre. Fallback 1 (General suele ser el primero).
+     * Id del régimen "General" del catálogo tipo_regimen (código '1' o nombre «General»).
+     * La PK del catálogo (id_tipo_regimen o id) se resuelve por information_schema: probar
+     * un SELECT y que falle abortaría la transacción del alta de la empresa (25P02).
+     * Fallback 1 (General suele ser el primero).
      */
     private function idRegimenGeneral(): int
     {
-        foreach (['id_tipo_regimen', 'id'] as $pk) {
-            try {
-                $r = $this->query("SELECT {$pk} AS id FROM tipo_regimen WHERE codigo = '1' OR LOWER(nombre) = 'general' ORDER BY {$pk} LIMIT 1");
-                if (!empty($r[0]['id'])) {
-                    return (int) $r[0]['id'];
-                }
-            } catch (\Throwable $e) {
-                // Esquema con otra PK: probar la siguiente.
+        try {
+            $pk = \App\Helpers\TipoRegimenCatalogo::columnaId($this->db);
+            $r  = $this->query("SELECT {$pk} AS id FROM tipo_regimen WHERE codigo = '1' OR LOWER(nombre) = 'general' ORDER BY {$pk} LIMIT 1");
+            if (!empty($r[0]['id'])) {
+                return (int) $r[0]['id'];
             }
+        } catch (\Throwable $e) {
+            // Sin catálogo: se usa el fallback.
         }
         return 1;
     }

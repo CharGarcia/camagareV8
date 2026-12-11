@@ -6422,6 +6422,13 @@ $totalPages = $totalPagesOriginal;
     // aún se está editando el recibo, siempre se pide la VISTA PREVIA.
     window.fvDebouncedRecalcularAsiento = debounce(function() {
         const tab = rvAsientoTab();
+        // Un recibo guardado que ya no es borrador (emitido —p. ej. migrado—, facturado, anulado)
+        // tiene su asiento registrado: la vista previa con los importes de pantalla lo tapaba y
+        // dejaba de poder corregirse. Lo mismo con un asiento enlazado de otro origen (histórico
+        // migrado), que guardar el recibo no regenera.
+        const idRv = parseInt(RV_ID_ACTIVO) || 0;
+        if (idRv > 0 && RV_ESTADO_ACTIVO && RV_ESTADO_ACTIVO !== 'borrador') return;
+        if (tab && idRv > 0 && tab.esAsientoDeOtroOrigen()) return;
         if (tab) tab.cargar(window.RV_ID_ACTIVO || 0, { vistaPrevia: true });
     }, 600);
 

@@ -103,11 +103,16 @@ class AsientoContableService
      */
     public function getAsientoMigradoParaMostrar(string $modulo, int $idRef, int $idEmpresa): ?array
     {
-        $doc = \App\Helpers\DocumentoOrigenAsiento::paraModulo($modulo);
+        // enlaceAsiento(): también los documentos sin tercero (traspasos), que paraModulo() no lista.
+        $doc = \App\Helpers\DocumentoOrigenAsiento::enlaceAsiento($modulo);
         if ($doc === null || $idRef <= 0) {
             return null;
         }
-        $id = $this->repository->getAsientoMigradoDeDocumento($doc['tabla'], $doc['col_asiento'], $idRef, $idEmpresa);
+        // Cualquier asiento vivo enlazado por el documento, no solo modulo_origen 'migracion': un
+        // documento migrado o vinculado puede apuntar a un asiento cuyo origen no coincide con él
+        // (otro módulo u otro id de referencia). Sin esto la pestaña caía en la vista previa, que
+        // muestra ese mismo asiento pero sin dejar corregirlo.
+        $id = $this->repository->getAsientoEnlazadoDeDocumento($doc['tabla'], $doc['col_asiento'], $idRef, $idEmpresa);
         return $id !== null ? ($this->repository->getDetalleAsiento($id, $idEmpresa) ?: null) : null;
     }
 
@@ -483,7 +488,8 @@ class AsientoContableService
             // documentos que el mapa no protege: los NATIVOS que la migración solo enlazó
             // (vinculado = true) y los que perdieron su fila del mapa.
             if ($idAsiento === 0 && $idRefOrigen !== null && $moduloOrigen !== 'manual') {
-                $doc = \App\Helpers\DocumentoOrigenAsiento::paraModulo($moduloOrigen);
+                // enlaceAsiento(): incluye los documentos sin tercero (traspasos migrados).
+                $doc = \App\Helpers\DocumentoOrigenAsiento::enlaceAsiento($moduloOrigen);
                 $idMigrado = $doc !== null
                     ? $this->repository->getAsientoMigradoDeDocumento($doc['tabla'], $doc['col_asiento'], $idRefOrigen, $idEmpresa)
                     : null;

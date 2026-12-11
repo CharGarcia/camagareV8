@@ -5,8 +5,8 @@ categoria: Compras
 ruta_modulo: modulos/importaciones
 tipo: modulo
 visibilidad: todos
-etiquetas: importaciones, importacion, importar mercaderia, nacionalizacion, nacionalizar, costeo, costo de importacion, costo nacionalizado, landed cost, costo real, prorrateo, prorratear gastos, repartir gastos, dai, declaracion aduanera, aduana, senae, arancel, ad valorem, fodinfa, isd, salida de divisas, iva de importacion, iva aduana, flete internacional, seguro, agente afianzado, agente de aduana, almacenaje, transporte interno, incoterm, fob, cif, proveedor del exterior, proveedor extranjero, factura del exterior, factura comercial, materia prima, producto terminado, activo fijo, cargar excel, cargar csv, plantilla excel, lote, caducidad, nup, bodega destino, kardex, entrada de inventario, asiento de importacion, declaracion de iva, formulario 104, credito tributario, registrada, borrador, pendiente de aprobacion, aprobar nacionalizacion, rechazar nacionalizacion, vincular compra, vincular liquidacion, cuentas por pagar exterior
-version: 1.0
+etiquetas: importaciones, importacion, importar mercaderia, nacionalizacion, nacionalizar, costeo, costo de importacion, costo nacionalizado, landed cost, costo real, prorrateo, prorratear gastos, repartir gastos, dai, declaracion aduanera, aduana, senae, arancel, ad valorem, fodinfa, isd, salida de divisas, iva de importacion, iva aduana, flete internacional, seguro, agente afianzado, agente de aduana, almacenaje, transporte interno, incoterm, fob, cif, proveedor del exterior, proveedor extranjero, factura del exterior, factura comercial, materia prima, producto terminado, activo fijo, cargar excel, cargar csv, plantilla excel, lote, caducidad, nup, bodega destino, kardex, entrada de inventario, asiento de importacion, declaracion de iva, formulario 104, credito tributario, registrada, borrador, pendiente de aprobacion, aprobar nacionalizacion, rechazar nacionalizacion, vincular compra, vincular liquidacion, cuentas por pagar exterior, importacion migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento
+version: 1.1
 orden: 0
 estado: activo
 ---
@@ -340,6 +340,13 @@ registró.
 - El botón **Eliminar** solo aparece en Borrador. Una importación Registrada,
   Pendiente aprobación o Nacionalizada no se puede eliminar.
 
+**Corregir el asiento de una importación migrada.** Una importación que vino de la
+**migración** y está enlazada a su asiento del sistema anterior muestra ese asiento en la
+pestaña **Asiento contable** y se puede corregir allí con **Guardar asiento**, siempre que
+la fecha del asiento (la actual y la nueva) no esté en un **período contable cerrado**.
+Debe cuadrar (Debe = Haber), se avisa si deja de coincidir con el documento y el cambio
+queda en la auditoría. Guardar la importación no regenera ese asiento.
+
 ## Errores frecuentes
 
 - **El proveedor de una importación debe tener identificación del exterior. "…"
@@ -378,4 +385,5 @@ registró.
 
 ## Historial de cambios
 
+- **1.1** — Pestaña **Asiento contable** de una **importación migrada**: su asiento del sistema anterior ya se puede corregir y guardar. Período contable cerrado lo sigue bloqueando. Ver *Corregir el asiento de una importación migrada* en *Reglas de negocio*.
 - **1.0** — Versión inicial del manual.

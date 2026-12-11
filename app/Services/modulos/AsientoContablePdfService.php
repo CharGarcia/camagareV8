@@ -9,7 +9,8 @@ use TCPDF;
 /**
  * PDF de un Asiento Contable individual (Libro Diario). A4 vertical: encabezado
  * empresa + datos del comprobante, tabla de líneas (cuenta, centro costo,
- * proyecto, documento/ref, debe, haber) y totales.
+ * proyecto, documento/ref, debe, haber; y saldo inicial/final de cada cuenta si el
+ * asiento está contabilizado en producción) y totales.
  */
 class AsientoContablePdfService
 {
@@ -36,8 +37,13 @@ class AsientoContablePdfService
 
         $y = $this->dibujarEncabezado($empresa, $asiento);
         $y = $this->dibujarDatosAsiento($asiento, $y + 3);
-        $y = $this->dibujarTablaDetalle($asiento['detalles'] ?? [], $y + 3);
-        $this->dibujarTotales($asiento, $y + 2);
+        // Saldo de cada cuenta antes del asiento (id_cuenta => saldo), lo entrega el controlador
+        // desde el Mayor; vacío si el asiento no mayoriza (borrador, anulado, pruebas).
+        $saldosIniciales = (array) ($asiento['saldos_iniciales'] ?? []);
+        $conSaldos = !empty($saldosIniciales);
+        $cols = $this->columnas($asiento['detalles'] ?? [], $conSaldos);
+        $y = $this->dibujarTablaDetalle($asiento['detalles'] ?? [], $y + 3, $cols, $saldosIniciales);
+        $this->dibujarTotales($asiento, $y + 2, $cols, $conSaldos);
 
         $nombre = 'Asiento_' . ($asiento['numero_comprobante'] ?: 'comprobante') . '.pdf';
         if ($outputDest === 'S') {
@@ -143,26 +149,55 @@ class AsientoContablePdfService
         return max($pdf->GetY(), $y + 14);
     }
 
-    private function dibujarTablaDetalle(array $detalles, float $y): float
+    /**
+     * Columnas de la tabla de líneas. Con saldos (asiento contabilizado de producción) se suman
+     * «Saldo inicial» antes de Debe y «Saldo final» después de Haber; para que quepan, Centro
+     * Costo y Proyecto solo se imprimen si alguna línea los usa. Sin saldos, la tabla de siempre.
+     */
+    private function columnas(array $detalles, bool $conSaldos): array
+    {
+        if (!$conSaldos) {
+            $cols = [
+                ['k' => 'cuenta',   't' => 'Cuenta Contable', 'w' => 0,  'a' => 'L'],
+                // Anchos fijos: 142 mm de los 186 disponibles; la cuenta toma el resto (44 mm).
+                ['k' => 'centro',   't' => 'Centro Costo',    'w' => 20, 'a' => 'L'],
+                ['k' => 'proyecto', 't' => 'Proyecto',        'w' => 20, 'a' => 'L'],
+                ['k' => 'doc',      't' => 'Documento/Ref',   'w' => 32, 'a' => 'L'],
+                ['k' => 'detalle',  't' => 'Detalle',         'w' => 30, 'a' => 'L'],
+                ['k' => 'debe',     't' => 'Debe',            'w' => 20, 'a' => 'R'],
+                ['k' => 'haber',    't' => 'Haber',           'w' => 20, 'a' => 'R'],
+            ];
+        } else {
+            $usa = static fn (string $campo): bool => (bool) array_filter($detalles, static fn ($d) => trim((string) ($d[$campo] ?? '')) !== '');
+            $cols = [['k' => 'cuenta', 't' => 'Cuenta Contable', 'w' => 0, 'a' => 'L']];
+            if ($usa('nombre_centro_costo')) {
+                $cols[] = ['k' => 'centro', 't' => 'Centro Costo', 'w' => 16, 'a' => 'L'];
+            }
+            if ($usa('nombre_proyecto')) {
+                $cols[] = ['k' => 'proyecto', 't' => 'Proyecto', 'w' => 16, 'a' => 'L'];
+            }
+            array_push($cols,
+                ['k' => 'doc',       't' => 'Documento/Ref', 'w' => 24, 'a' => 'L'],
+                ['k' => 'detalle',   't' => 'Detalle',       'w' => 26, 'a' => 'L'],
+                ['k' => 'saldo_ini', 't' => 'Saldo inicial', 'w' => 19, 'a' => 'R'],
+                ['k' => 'debe',      't' => 'Debe',          'w' => 18, 'a' => 'R'],
+                ['k' => 'haber',     't' => 'Haber',         'w' => 18, 'a' => 'R'],
+                ['k' => 'saldo_fin', 't' => 'Saldo final',   'w' => 19, 'a' => 'R'],
+            );
+        }
+        $fixed = 0.0;
+        foreach ($cols as $c) { $fixed += $c['w']; }
+        $flex = max(28.0, $this->contentW - $fixed);
+        foreach ($cols as &$c) { if ($c['w'] === 0) { $c['w'] = $flex; } }
+        unset($c);
+        return $cols;
+    }
+
+    private function dibujarTablaDetalle(array $detalles, float $y, array $cols, array $saldosIniciales): float
     {
         $pdf = $this->pdf;
         $mL  = $this->marginL;
-
-        $cols = [
-            ['t' => 'Cuenta Contable', 'w' => 0,  'a' => 'L'],
-            // Anchos fijos: 142 mm de los 186 disponibles; la cuenta toma el resto (44 mm).
-            ['t' => 'Centro Costo',    'w' => 20, 'a' => 'L'],
-            ['t' => 'Proyecto',        'w' => 20, 'a' => 'L'],
-            ['t' => 'Documento/Ref',   'w' => 32, 'a' => 'L'],
-            ['t' => 'Detalle',         'w' => 30, 'a' => 'L'],
-            ['t' => 'Debe',            'w' => 20, 'a' => 'R'],
-            ['t' => 'Haber',           'w' => 20, 'a' => 'R'],
-        ];
-        $fixed = 0.0;
-        foreach ($cols as $c) { $fixed += $c['w']; }
-        $flex = max(40.0, $this->contentW - $fixed);
-        foreach ($cols as &$c) { if ($c['w'] === 0) { $c['w'] = $flex; } }
-        unset($c);
+        $saldosFinales = MayoresService::saldosDespuesDeAsiento($detalles, $saldosIniciales);
 
         $pdf->SetXY($mL, $y);
         $pdf->SetFont('helvetica', 'B', 7.5);
@@ -187,16 +222,19 @@ class AsientoContablePdfService
             $alt = !$alt;
             $pdf->SetFillColor(...$bg);
 
-            $cuenta = trim((string)($d['codigo_cuenta'] ?? '') . ' - ' . (string)($d['nombre_cuenta'] ?? ''), ' -');
-            $vals = [
-                $cuenta,
-                (string)($d['nombre_centro_costo'] ?? ''),
-                (string)($d['nombre_proyecto'] ?? ''),
-                (string)($d['documento_referencia'] ?? ''),
-                (string)($d['referencia_detalle'] ?? ''),
-                (float)($d['debe'] ?? 0) > 0 ? number_format((float)$d['debe'], 2) : '',
-                (float)($d['haber'] ?? 0) > 0 ? number_format((float)$d['haber'], 2) : '',
+            $cta = (int) ($d['id_cuenta_contable'] ?? 0);
+            $todos = [
+                'cuenta'    => trim((string)($d['codigo_cuenta'] ?? '') . ' - ' . (string)($d['nombre_cuenta'] ?? ''), ' -'),
+                'centro'    => (string)($d['nombre_centro_costo'] ?? ''),
+                'proyecto'  => (string)($d['nombre_proyecto'] ?? ''),
+                'doc'       => (string)($d['documento_referencia'] ?? ''),
+                'detalle'   => (string)($d['referencia_detalle'] ?? ''),
+                'saldo_ini' => isset($saldosIniciales[$cta]) ? number_format((float) $saldosIniciales[$cta], 2) : '',
+                'debe'      => (float)($d['debe'] ?? 0) > 0 ? number_format((float)$d['debe'], 2) : '',
+                'haber'     => (float)($d['haber'] ?? 0) > 0 ? number_format((float)$d['haber'], 2) : '',
+                'saldo_fin' => isset($saldosFinales[$cta]) ? number_format($saldosFinales[$cta], 2) : '',
             ];
+            $vals = array_map(static fn (array $c): string => $todos[$c['k']], $cols);
 
             // Altura de fila = la mayor cantidad de líneas que necesite cualquier
             // columna (cuenta, centro costo, proyecto o documento/ref), para que el
@@ -220,21 +258,40 @@ class AsientoContablePdfService
         return $pdf->GetY();
     }
 
-    private function dibujarTotales(array $asiento, float $y): void
+    private function dibujarTotales(array $asiento, float $y, array $cols, bool $conSaldos): void
     {
         $pdf = $this->pdf;
         $mL  = $this->marginL;
         $totDebe  = (float)($asiento['total_debe'] ?? 0);
         $totHaber = (float)($asiento['total_haber'] ?? 0);
 
-        $wLbl = $this->contentW - 26 - 26;
         $pdf->SetXY($mL, $y);
         $pdf->SetFont('helvetica', 'B', 8);
         $pdf->SetFillColor(235, 238, 242);
         $pdf->SetDrawColor(60, 70, 90);
+
+        if (!$conSaldos) {
+            // Formato de siempre.
+            $wLbl = $this->contentW - 26 - 26;
+            $pdf->Cell($wLbl, 6, 'TOTALES', 1, 0, 'R', true);
+            $pdf->Cell(26, 6, number_format($totDebe, 2), 1, 0, 'R', true);
+            $pdf->Cell(26, 6, number_format($totHaber, 2), 1, 1, 'R', true);
+            return;
+        }
+
+        // Con saldos: los totales van justo debajo de Debe y Haber.
+        $wLbl = 0.0;
+        $wDebe = $wHaber = $wResto = 0.0;
+        foreach ($cols as $c) {
+            if ($c['k'] === 'debe') { $wDebe = $c['w']; }
+            elseif ($c['k'] === 'haber') { $wHaber = $c['w']; }
+            elseif ($wDebe === 0.0) { $wLbl += $c['w']; }
+            else { $wResto += $c['w']; }
+        }
         $pdf->Cell($wLbl, 6, 'TOTALES', 1, 0, 'R', true);
-        $pdf->Cell(26, 6, number_format($totDebe, 2), 1, 0, 'R', true);
-        $pdf->Cell(26, 6, number_format($totHaber, 2), 1, 1, 'R', true);
+        $pdf->Cell($wDebe, 6, number_format($totDebe, 2), 1, 0, 'R', true);
+        $pdf->Cell($wHaber, 6, number_format($totHaber, 2), 1, 0, 'R', true);
+        $pdf->Cell($wResto, 6, '', 1, 1, 'R', true);
     }
 
     private function resolverLogo(array $empresa): string

@@ -814,41 +814,76 @@ class ReporteInventarioRepository extends BaseRepository
         // Antes el consignado se cruzaba movimiento a movimiento del kardex con
         // IS NOT DISTINCT FROM, que era cuadrático por producto: con la clave normalizada
         // (24-11-2026) "Lote + caducidad" dejó de terminar. Ver claveSql().
-        // El consignado va con las subconsultas por línea y NO con cteConsignadoPorGrupo()
-        // (medido: 4,8 s → 9 s; ver sqlRetornadoCv()).
+        //
+        // RENDIMIENTO (11-12-2026, medido con el volumen de una empresa real: 553.000
+        // movimientos, 244.000 líneas de consignación; 26 s en local):
+        //  - El kardex se agrupa SOLO por sus columnas (producto, bodega, lote, NUP,
+        //    caducidad) y los nombres de producto/bodega/categoría/marca se cruzan después,
+        //    una vez por fila del reporte. Agruparlos junto con el kardex obligaba a ordenar
+        //    los 553.000 movimientos por esos textos (con la intercalación es_EC, a disco).
+        //  - Último costo con MAX(ARRAY[fecha, id, costo])[3], igual que baseExistencias():
+        //    elige la misma fila que ORDER BY fecha DESC, id DESC sin ordenar cada grupo.
+        //  - Lo consignado ya no hace tres subconsultas por cada línea de consignación:
+        //    entregado, retornado, facturado y cambiado se suman directo por clave (UNION ALL
+        //    con signo), como en cteConsignadoPorGrupo(). Una forma agrupada anterior
+        //    (4,8 → 9 s, sep-2026) cruzaba por IS NOT DISTINCT FROM; ahora el
+        //    cruce es por la clave única, por hash.
         $sql = "WITH " . ($ctesNorm !== '' ? $ctesNorm . ",\n" : '') . "existencias_grupo AS MATERIALIZED (
                   SELECT g.*, " . self::claveSql($claveK) . " AS clave FROM (
-                    SELECT k.id_producto, k.id_bodega,
-                           {$selLote} AS lote, {$selNup} AS nup, {$selCad} AS fecha_caducidad,
+                    SELECT a.id_producto, a.id_bodega, a.lote, a.nup, a.fecha_caducidad,
                            p.codigo AS producto_codigo, p.nombre AS producto_nombre,
                            COALESCE(cat.nombre, 'Sin categoría') AS categoria_nombre,
                            COALESCE(mar.nombre, 'Sin marca') AS marca_nombre,
                            b.nombre AS bodega_nombre,
-                           SUM(k.cantidad) AS stock_actual,
-                           COALESCE(NULLIF((ARRAY_AGG(k.costo_unitario ORDER BY k.fecha_movimiento DESC, k.id DESC))[1], 0),
-                                    p.costo_producto, 0) AS costo_unitario
-                    FROM {$fromKardex}
-                    INNER JOIN productos p ON p.id = k.id_producto AND p.id_empresa = k.id_empresa
-                    INNER JOIN bodegas b ON b.id = k.id_bodega
+                           a.stock_actual,
+                           COALESCE(NULLIF(a.ultimo_costo, 0), p.costo_producto, 0) AS costo_unitario
+                    FROM (
+                        SELECT k.id_producto, k.id_bodega,
+                               {$selLote} AS lote, {$selNup} AS nup, {$selCad} AS fecha_caducidad,
+                               SUM(k.cantidad) AS stock_actual,
+                               (MAX(ARRAY[EXTRACT(EPOCH FROM k.fecha_movimiento), k.id, k.costo_unitario]))[3] AS ultimo_costo
+                        FROM {$fromKardex}
+                        INNER JOIN productos p ON p.id = k.id_producto AND p.id_empresa = k.id_empresa
+                        INNER JOIN bodegas b ON b.id = k.id_bodega
+                        WHERE {$where}
+                        GROUP BY k.id_empresa, k.id_producto, k.id_bodega{$groupExtra}
+                    ) a
+                    INNER JOIN productos p ON p.id = a.id_producto
+                    INNER JOIN bodegas b ON b.id = a.id_bodega
                     LEFT JOIN categorias cat ON cat.id = p.id_categoria
                     LEFT JOIN marcas mar ON mar.id = p.id_marca
-                    WHERE {$where}
-                    GROUP BY k.id_empresa, k.id_producto, k.id_bodega{$groupExtra},
-                             p.codigo, p.nombre, p.costo_producto, cat.nombre, mar.nombre, b.nombre
                   ) g
                 ),
-                consignado_desglose AS (
-                    SELECT {$claveLinea} AS clave,
-                           SUM(cvd.cantidad
-                               - COALESCE((" . $this->sqlRetornadoCv() . "), 0)
-                               - COALESCE((" . $this->sqlFacturadoCv() . "), 0)
-                               - COALESCE((" . $this->sqlCambiadoCv() . "), 0)) AS consignado
+                consignado_lineas AS NOT MATERIALIZED (
+                    SELECT cvd.id, cvd.cantidad, {$claveLinea} AS clave
                     FROM consignaciones_ventas_detalles cvd
                     INNER JOIN consignaciones_ventas cv ON cv.id = cvd.id_consignacion{$joinsCvd}
                     WHERE cvd.id_empresa = :id_empresa AND cvd.eliminado = false
                       AND cv.eliminado = false AND " . self::COND_CV_NO_ANULADA . "{$condCorteCv}
                       AND {$claveLinea} IN (SELECT eg.clave FROM existencias_grupo eg)
-                    GROUP BY 1
+                ),
+                consignado_desglose AS (
+                    SELECT clave, SUM(movimiento) AS consignado
+                    FROM (
+                        SELECT l.clave, l.cantidad AS movimiento
+                        FROM consignado_lineas l
+                        UNION ALL
+                        SELECT l.clave, -rcd.cantidad
+                        FROM retornos_cv_detalles rcd
+                        INNER JOIN retornos_cv rc ON rc.id = rcd.id_retorno
+                        INNER JOIN consignado_lineas l ON l.id = rcd.id_consignacion_detalle
+                        WHERE " . self::COND_RETORNO_VIGENTE . "
+                        UNION ALL
+                        SELECT l.clave, -cfd.cantidad
+                        FROM consignaciones_facturas_detalles cfd
+                        INNER JOIN consignaciones_facturas cf ON cf.id = cfd.id_consignacion_factura
+                        INNER JOIN consignado_lineas l ON l.id = cfd.id_consignacion_detalle
+                        WHERE " . self::COND_FACTURA_VIGENTE . "
+                        UNION ALL
+                        SELECT l.clave, -cd.cantidad
+                        " . \App\repositories\modulos\CambioProductoCvRepository::sqlEntregasVigentesDeLineas('consignado_lineas') . "
+                    ) mov
+                    GROUP BY clave
                 )
                 SELECT *, (stock_actual * costo_unitario) AS valor_total,
                        (stock_actual + consignado) AS stock_total
@@ -1812,32 +1847,6 @@ class ReporteInventarioRepository extends BaseRepository
                 GROUP BY cfd.id_consignacion_detalle";
     }
 
-    /** Cantidad retornada activa de UNA línea (correlacionada con cvd.id). */
-    private function sqlRetornadoCv(): string
-    {
-        return "SELECT SUM(rcd.cantidad) AS total
-                FROM retornos_cv_detalles rcd
-                INNER JOIN retornos_cv rc ON rc.id = rcd.id_retorno
-                WHERE rcd.id_consignacion_detalle = cvd.id
-                  AND " . self::COND_RETORNO_VIGENTE;
-    }
-
-    /** Cantidad facturada de UNA línea (correlacionada con cvd.id). */
-    private function sqlFacturadoCv(): string
-    {
-        return "SELECT SUM(cfd.cantidad) AS total
-                FROM consignaciones_facturas_detalles cfd
-                INNER JOIN consignaciones_facturas cf ON cf.id = cfd.id_consignacion_factura
-                WHERE cfd.id_consignacion_detalle = cvd.id
-                  AND " . self::COND_FACTURA_VIGENTE;
-    }
-
-    /** Cantidad entregada a cambio de UNA línea (correlacionada con cvd.id). */
-    private function sqlCambiadoCv(): string
-    {
-        return \App\repositories\modulos\CambioProductoCvRepository::sqlEntregadoEnCambios('cvd.id') . " ";
-    }
-
     /** Cantidad ENTREGADA A CAMBIO por línea (Cambios de productos Emitida): la unidad pasó a ser
      *  del cliente como reposición, así que sale del saldo consignado igual que una facturación.
      *  La definición vive en CambioProductoCvRepository, junto a la versión por línea que usan
@@ -1855,6 +1864,19 @@ class ReporteInventarioRepository extends BaseRepository
      * lote/caducidad; comparten así una sola definición del saldo en poder del cliente.
      *
      * Devuelve el texto de los CTE sin la palabra WITH.
+     *
+     * RENDIMIENTO (11-12-2026): el saldo de un grupo es lo entregado menos lo retornado,
+     * facturado y cambiado de sus líneas, y como la resta se suma igual en cualquier orden,
+     * cada parte se suma DIRECTO por grupo (UNION ALL con signo) en lugar de calcular antes
+     * un total por cada línea y cruzarlo con las líneas. El paso por línea era el cuello de
+     * botella: en producción, una empresa con 244.000 líneas, 98.000 retornos y 145.000
+     * facturaciones tardaba 7 de los 11,2 s del reporte, con tablas hash de una fila por
+     * línea que no cabían en memoria (work_mem 2 MB) y se volcaban a disco. Ahora solo se
+     * agrupa en una fila por producto×bodega (unas mil). Mismo resultado: la cantidad de
+     * cada línea es NOT NULL y cada retorno/facturación/cambio cuenta para una sola línea.
+     * Las líneas van NOT MATERIALIZED: se leen cuatro veces, pero materializadas no caben en
+     * 2 MB y se escriben a disco (medido en local con ese volumen: 3,5 s antes, 2,8 s
+     * materializadas, 1,7 s sin materializar).
      */
     private function cteConsignadoPorGrupo(string $nombre, array $columnasLinea, string $condCorteCv, string $condCvd): string
     {
@@ -1862,9 +1884,11 @@ class ReporteInventarioRepository extends BaseRepository
         foreach ($columnasLinea as $columna) {
             $columnas .= ', l.' . $columna;
         }
-        $idsLineas = "SELECT id FROM {$nombre}_lineas";
+        $grupo = "l.id_empresa, l.id_producto, l.id_bodega{$columnas}";
+        $sinAliasL = str_replace('l.', '', $grupo);
+        $lineas = "{$nombre}_lineas";
 
-        return "{$nombre}_lineas AS MATERIALIZED (
+        return "{$lineas} AS NOT MATERIALIZED (
                     SELECT cvd.id, cvd.id_empresa, cvd.id_producto, cvd.id_bodega, cvd.cantidad,
                            cvd.lote, cvd.nup, cvd.fecha_caducidad
                     FROM consignaciones_ventas_detalles cvd
@@ -1873,13 +1897,27 @@ class ReporteInventarioRepository extends BaseRepository
                       AND cv.eliminado = false AND " . self::COND_CV_NO_ANULADA . "{$condCorteCv}{$condCvd}
                 ),
                 {$nombre} AS (
-                    SELECT l.id_empresa, l.id_producto, l.id_bodega{$columnas},
-                           SUM(l.cantidad - COALESCE(ret.total, 0) - COALESCE(fac.total, 0) - COALESCE(cam.total, 0)) AS consignado
-                    FROM {$nombre}_lineas l
-                    LEFT JOIN (" . $this->sqlRetornadoPorLinea($idsLineas) . ") ret ON ret.id = l.id
-                    LEFT JOIN (" . $this->sqlFacturadoPorLinea($idsLineas) . ") fac ON fac.id = l.id
-                    LEFT JOIN (" . $this->sqlCambiadoPorLinea($idsLineas) . ") cam ON cam.id = l.id
-                    GROUP BY l.id_empresa, l.id_producto, l.id_bodega{$columnas}
+                    SELECT {$sinAliasL}, SUM(movimiento) AS consignado
+                    FROM (
+                        SELECT {$grupo}, l.cantidad AS movimiento
+                        FROM {$lineas} l
+                        UNION ALL
+                        SELECT {$grupo}, -rcd.cantidad
+                        FROM retornos_cv_detalles rcd
+                        INNER JOIN retornos_cv rc ON rc.id = rcd.id_retorno
+                        INNER JOIN {$lineas} l ON l.id = rcd.id_consignacion_detalle
+                        WHERE " . self::COND_RETORNO_VIGENTE . "
+                        UNION ALL
+                        SELECT {$grupo}, -cfd.cantidad
+                        FROM consignaciones_facturas_detalles cfd
+                        INNER JOIN consignaciones_facturas cf ON cf.id = cfd.id_consignacion_factura
+                        INNER JOIN {$lineas} l ON l.id = cfd.id_consignacion_detalle
+                        WHERE " . self::COND_FACTURA_VIGENTE . "
+                        UNION ALL
+                        SELECT {$grupo}, -cd.cantidad
+                        " . \App\repositories\modulos\CambioProductoCvRepository::sqlEntregasVigentesDeLineas($lineas) . "
+                    ) mov
+                    GROUP BY {$sinAliasL}
                 )";
     }
 

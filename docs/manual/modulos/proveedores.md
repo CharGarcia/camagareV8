@@ -5,8 +5,8 @@ categoria: Compras
 ruta_modulo: modulos/proveedores
 tipo: modulo
 visibilidad: todos
-etiquetas: proveedores, contable, cuenta contable, cuentas contables, asiento contable, configuracion contable, cuenta por pagar del proveedor, cuenta de gasto del proveedor, buscar proveedor, buscador, filtros, filtrar proveedores, proveedores sin correo, proveedores por banco, proveedores por ciudad, chips, ordenar por dos columnas, ordenar por ciudad y razon social, proveedor, acreedor, ruc, retencion, quitar retencion, borrar concepto de retencion, serie de la retencion, punto de emision de la retencion, secuencial de la retencion, retencion automatica, cuenta bancaria, plazo, credito, parte relacionada, pago automatico, cheque, egreso automatico, pagos pendientes, resumen comercial, por pagar, buscar, buscador, filtrar, copiar a otra empresa, replicar, duplicar, multiempresa, valores de terceros, otros conceptos, valores adicionales, bomberos, tasa de basura, planilla de luz, transacciones, productos comprados, servicios comprados, historial de compras, que le compre, ultimo precio, precio de compra, estado de cuenta, kardex, saldo del proveedor, historial de pagos, pagos realizados, egresos, ver egreso, cedula y ruc, cliente duplicado, proveedor duplicado, identificacion repetida, ruc es la cedula mas 001, mismo tercero dos fichas, estado de cuenta partido, cedula falsa, cedula invalida, cedula incorrecta, ruc invalido, digito verificador, validar cedula, comprobar cedula, imprimir, impresora, pestaña informacion, quien creo el proveedor, quien modifico el proveedor, historial del proveedor, detalle adicional, det adicional, informacion adicional, info adicional, por documento, ver compra, ver documento, detalle de la compra, lote, observacion del item
-version: 2.21
+etiquetas: proveedores, contable, rehacer asientos, regenerar asientos, regenerar asiento contable, corregir asientos de compras, aplicar cuentas a compras anteriores, actualizar asientos, recontabilizar, aplicar a documentos ya contabilizados, cuenta contable, cuentas contables, asiento contable, configuracion contable, cuenta por pagar del proveedor, cuenta de gasto del proveedor, buscar proveedor, buscador, filtros, filtrar proveedores, proveedores sin correo, proveedores por banco, proveedores por ciudad, chips, ordenar por dos columnas, ordenar por ciudad y razon social, proveedor, acreedor, ruc, retencion, quitar retencion, borrar concepto de retencion, serie de la retencion, punto de emision de la retencion, secuencial de la retencion, retencion automatica, cuenta bancaria, plazo, credito, parte relacionada, pago automatico, cheque, egreso automatico, pagos pendientes, resumen comercial, por pagar, buscar, buscador, filtrar, copiar a otra empresa, replicar, duplicar, multiempresa, valores de terceros, otros conceptos, valores adicionales, bomberos, tasa de basura, planilla de luz, transacciones, productos comprados, servicios comprados, historial de compras, que le compre, ultimo precio, precio de compra, estado de cuenta, kardex, saldo del proveedor, historial de pagos, pagos realizados, egresos, ver egreso, cedula y ruc, cliente duplicado, proveedor duplicado, identificacion repetida, ruc es la cedula mas 001, mismo tercero dos fichas, estado de cuenta partido, cedula falsa, cedula invalida, cedula incorrecta, ruc invalido, digito verificador, validar cedula, comprobar cedula, imprimir, impresora, pestaña informacion, quien creo el proveedor, quien modifico el proveedor, historial del proveedor, detalle adicional, det adicional, informacion adicional, info adicional, por documento, ver compra, ver documento, detalle de la compra, lote, observacion del item
+version: 2.22
 orden: 10
 estado: activo
 ---
@@ -418,6 +418,42 @@ Proveedores*: lo que cambie aquí se ve allá y viceversa.
 
 Con la ficha nueva (sin guardar) la pestaña pide primero guardar el proveedor.
 
+## Rehacer los asientos ya contabilizados del proveedor
+
+Cambiar una cuenta en la pestaña **Contable** afecta a los documentos que se
+contabilicen desde ahora. Para llevar el cambio a las compras **ya
+contabilizadas**, al pie de la misma pestaña está **Aplicar a documentos ya
+contabilizados**:
+
+1. Elija el rango **Desde / Hasta** (fecha de emisión del documento). De entrada
+   va del 1 de enero del año en curso a hoy.
+2. Pulse **Mostrar**. Se arma el asiento de cada compra y liquidación de compra
+   del proveedor con la configuración contable de hoy y se compara con el
+   guardado. La lista muestra solo los que **cambian**, con cada cuenta *antes →
+   después* (Debe y Haber). Todavía no se ha modificado nada.
+3. Desmarque lo que no quiera rehacer y pulse **Rehacer N asiento(s)**. Tras
+   confirmar, cada asiento se actualiza (es el mismo asiento, no se crea otro) y
+   la lista se vuelve a calcular.
+
+Tenga en cuenta:
+
+- El asiento se rehace **completo**, igual que al volver a guardar la compra:
+  si desde que se contabilizó cambió otra cuenta (por pagar, IVA, la General),
+  también cambia. Por eso conviene revisar la lista antes de confirmar.
+- **Se dejan como están**, con su motivo: los asientos de un **período
+  cerrado**, los **corregidos a mano** (use *Restaurar automático* en el
+  documento si quiere rehacerlo), los documentos **migrados del sistema
+  anterior** y los que tienen el asiento en el otro ambiente (pruebas o
+  producción) o más de un asiento (revíselos en *Auditoría Contable*).
+- **No se pueden rehacer** los documentos cuyo asiento no se arma con la
+  configuración de hoy (falta una cuenta, descuadre por redondeo sin cuenta de
+  ajuste, etc.): se listan con el error.
+- Se revisan hasta **300 documentos** por vez; si son más, acorte el rango.
+- Queda registrado en el historial del sistema con cada documento y las
+  cuentas que cambiaron.
+- Es la misma herramienta que *Aplicar a compras ya contabilizadas* de las
+  reglas por palabra clave de Configuración Contable, aplicada a un proveedor.
+
 ## Buscar y filtrar el listado
 
 Arriba de la tabla hay un solo grupo: el botón del **embudo**, el cuadro de
@@ -534,6 +570,9 @@ sus datos:
   cuentas hace falta permiso de **crear** en ese módulo (sin él, la pestaña es
   de solo lectura), y para quitarlas, permiso de **eliminar**. La búsqueda de
   cuentas usa el **Plan de Cuentas**, que también debe poder ver.
+  El bloque **Aplicar a documentos ya contabilizados** aparece solo con
+  permiso de **modificar** en Configuración Contable y, además, de **ver** y
+  **modificar** en **Asientos Contables** (rehace asientos).
 
 ## Eliminar
 
@@ -596,9 +635,16 @@ lo referencian se conservan intactas. Si solo quiere dejar de usarlo, cámbielo 
   Contable, o la ocultó con el botón de configurar pestañas.
 - **En la pestaña Contable no puedo escribir**: tiene permiso de ver, pero no de
   crear, en Configuración Contable.
+- **No veo «Aplicar a documentos ya contabilizados»**: le falta permiso de
+  modificar en Configuración Contable, o de ver y modificar en Asientos
+  Contables.
+- **Cambié la cuenta y un asiento no aparece en la lista**: o ya tiene la cuenta
+  nueva, o está entre los que se dejan (período cerrado, corregido a mano,
+  migrado, otro ambiente). Despliegue *Se dejan como están* para ver el motivo.
 
 ## Historial de cambios
 
+- **2.22** (11-12-2026) — Pestaña **Contable**: nuevo bloque **Aplicar a documentos ya contabilizados** para rehacer, con la configuración de hoy, los asientos de las compras y liquidaciones del proveedor en un rango de fechas, con vista previa de lo que cambia en cada asiento antes de confirmar. Requiere modificar en Configuración Contable y ver y modificar en Asientos Contables.
 - **2.21** (11-12-2026) — Corregido el **Estado de cuenta**: las compras con **valores de terceros** (planillas de luz y agua: bomberos, tasa de basura) entraban sin esos valores, así que al pagarlas completas el saldo quedaba por debajo del real o negativo; y las **facturas del proveedor del exterior** registradas en pruebas se sumaban a la deuda. Ahora el saldo coincide con **Cuentas por Pagar**.
 - **2.20** (02-12-2026) — Pestaña **Retenciones**: botón **X** para quitar el concepto de renta o de IVA (también con Retroceso/Supr sobre el concepto elegido), y nuevo campo **Serie de la retención** para elegir de qué serie sale la retención automática. Corregido: la retención automática tomaba la primera serie del primer establecimiento aunque no emitiera retenciones (p. ej. una serie solo de reembolsos), y el consecutivo salía de esa serie; ahora usa la serie elegida o la primera con el secuencial de *Retenciones de compras*. Corregido: un proveedor nuevo podía quedar con los conceptos de retención del último proveedor abierto.
 - **2.19** (24-11-2026) — Pestaña **Estado de cuenta**: nuevo botón **Mostrar** junto a Limpiar; los datos ya no se cargan al abrir la pestaña ni al cambiar una fecha, sino al pulsarlo. Con *Historial de pagos* activo, el resumen del pie muestra solo el total de pagos. Enlaces **Este mes / Mes pasado / Este año / Año pasado** debajo de las fechas para llenar el período. El **Excel** respeta *Historial de pagos*. Nueva fila fija de **totales y saldo final** al pie de la tabla. Un egreso que paga varias facturas sale ahora en una fila por factura (antes una sola), para que la columna **Saldo** coincida fila por fila con el PDF. La tabla ya no se corta de 20 en 20: muestra todo el período (hasta 500 movimientos por página), para que la última fila sea el saldo final. Nuevo botón **PDF** junto a Excel. *Todos los movimientos / Historial de pagos* pasa a ser el selector **Movimientos**, junto a las fechas.

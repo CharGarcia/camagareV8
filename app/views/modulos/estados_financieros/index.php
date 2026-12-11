@@ -1573,12 +1573,17 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
             loader.classList.add('d-none');
             
             if (json.success) {
+                // Saldo de la cuenta al día anterior a la fecha inicial (misma regla que Mayores).
+                const saldoInicial = parseFloat(json.saldo_inicial) || 0;
+                const sinCero = v => (Math.abs(v) < 0.005 ? 0 : v);
+                let html = `<tr class="fw-bold fst-italic" style="background-color:#f1f4f8;">
+                        <td class="text-center">${fInicio}</td>
+                        <td colspan="5" class="text-end" title="Saldo de la cuenta al día anterior a la fecha inicial">SALDO INICIAL</td>
+                        <td class="text-end">${formatMoney(sinCero(saldoInicial))}</td>
+                    </tr>`;
                 if (json.data.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No hay movimientos en este rango de fechas.</td></tr>';
-                    return;
+                    html += '<tr><td colspan="7" class="text-center text-muted">No hay movimientos en este rango de fechas.</td></tr>';
                 }
-                
-                let html = '';
                 json.data.forEach(item => {
                     const de = parseFloat(item.debe) || 0;
                     const ha = parseFloat(item.haber) || 0;
@@ -1595,6 +1600,24 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                         <td class="text-end fw-bold">${formatMoney(item.saldo_acumulado)}</td>
                     </tr>`;
                 });
+                // Cierre: totales del rango y saldo de la cuenta a la fecha final (el saldo del
+                // último movimiento, que ya parte del saldo inicial).
+                const totDe = json.data.reduce((s, it) => s + (parseFloat(it.debe) || 0), 0);
+                const totHa = json.data.reduce((s, it) => s + (parseFloat(it.haber) || 0), 0);
+                const saldoFinal = json.data.length
+                    ? (parseFloat(json.data[json.data.length - 1].saldo_acumulado) || 0)
+                    : saldoInicial;
+                html += `<tr class="table-light fw-bold">
+                        <td colspan="4" class="text-end">TOTALES</td>
+                        <td class="text-end">${formatMoney(totDe)}</td>
+                        <td class="text-end">${formatMoney(totHa)}</td>
+                        <td></td>
+                    </tr>
+                    <tr class="fw-bold fst-italic" style="background-color:#f1f4f8;">
+                        <td class="text-center">${fFin}</td>
+                        <td colspan="5" class="text-end" title="Saldo de la cuenta a la fecha final del reporte">SALDO FINAL</td>
+                        <td class="text-end">${formatMoney(sinCero(saldoFinal))}</td>
+                    </tr>`;
                 tbody.innerHTML = html;
             } else {
                 tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">${json.error || 'Error al obtener el mayor'}</td></tr>`;

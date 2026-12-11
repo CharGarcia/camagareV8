@@ -8026,6 +8026,9 @@ $totalPages = $totalPagesOriginal;
         const estadoFv = (window.FV_ESTADO_ACTIVO || '').toLowerCase();
         if ((parseInt(FV_ID_ACTIVO) || 0) > 0 && (estadoFv.includes('autorizad') || estadoFv.includes('anulad'))) return;
         const tab = fvAsientoTab();
+        // Factura migrada en borrador: su asiento es el histórico enlazado y guardar la factura no
+        // lo regenera; la vista previa lo tapaba y dejaba de poder corregirse.
+        if (tab && (parseInt(FV_ID_ACTIVO) || 0) > 0 && tab.esAsientoDeOtroOrigen()) return;
         if (tab) tab.cargar(window.FV_ID_ACTIVO || 0, { vistaPrevia: true });
     }, 600);
 

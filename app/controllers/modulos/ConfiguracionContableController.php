@@ -1720,6 +1720,41 @@ class ConfiguracionContableController extends BaseModuloController
                 $this->anioDe((string) ($_POST['anio'] ?? '')), is_array($claves) ? $claves : [])]);
     }
 
+    /**
+     * Pestaña Contable del proveedor → «Aplicar a documentos ya contabilizados»: qué asientos de sus
+     * compras y liquidaciones (por fecha de emisión) cambiarían con la configuración de hoy. No escribe.
+     */
+    public function vistaPreviaAplicarProveedorAjax(): void
+    {
+        $this->requireRehacerAsientosProveedor();
+        $this->responderPalabraClave(fn() => ['data' => (new \App\Services\modulos\AplicarConfiguracionProveedorService())
+            ->vistaPrevia((int) ($_POST['id_proveedor'] ?? 0), (int) $_SESSION['id_empresa'],
+                (string) ($_POST['desde'] ?? ''), (string) ($_POST['hasta'] ?? ''))]);
+    }
+
+    /** Pestaña Contable del proveedor: rehace los asientos confirmados en la vista previa. */
+    public function aplicarProveedorAjax(): void
+    {
+        $this->requireRehacerAsientosProveedor();
+        $claves = json_decode((string) ($_POST['claves'] ?? '[]'), true);
+        $this->responderPalabraClave(fn() => ['data' => (new \App\Services\modulos\AplicarConfiguracionProveedorService())
+            ->aplicar((int) ($_POST['id_proveedor'] ?? 0), (int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario'],
+                (string) ($_POST['desde'] ?? ''), (string) ($_POST['hasta'] ?? ''), is_array($claves) ? $claves : [])]);
+    }
+
+    /**
+     * «Aplicar a documentos ya contabilizados» del proveedor rehace asientos: exige modificar en
+     * Configuración Contable y, además, ver y modificar en Asientos Contables (la misma regla que
+     * editar el asiento desde un documento: App\Helpers\AsientoPestana::puedeEditar()).
+     */
+    private function requireRehacerAsientosProveedor(): void
+    {
+        $this->requireActualizar();
+        if (!\App\Helpers\AsientoPestana::puedeEditar()) {
+            $this->json(['ok' => false, 'error' => 'Para rehacer asientos necesita permiso de ver y modificar en Asientos Contables.'], 403);
+        }
+    }
+
     public function probarPalabraClaveAjax(): void
     {
         $this->requireLeer();

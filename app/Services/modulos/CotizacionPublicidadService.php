@@ -6,11 +6,18 @@ namespace App\Services\modulos;
 
 use App\repositories\modulos\CotizacionPublicidadRepository;
 use App\Rules\modulos\CotizacionPublicidadRules;
+use App\Services\GuardadoUnicoService;
 use App\Services\LogSistemaService;
 use App\core\Database;
 
 class CotizacionPublicidadService
 {
+    /** Módulo con que se registra el guardado único de una cotización nueva (guardados_formulario). */
+    private const MODULO_GUARDADO = 'cotizacion_publicidad';
+
+    /** true si el último crear()/convertirAFactura() devolvió un registro ya creado por un intento anterior. */
+    public bool $ultimoGuardadoPrevio = false;
+
     private CotizacionPublicidadRepository $repository;
     private CotizacionPublicidadRules $rules;
     private LogSistemaService $log;
@@ -41,16 +48,32 @@ class CotizacionPublicidadService
         $idCliente = (int) $data['id_cliente'];
         $anio      = (int) date('Y', strtotime($data['fecha_emision']));
 
-        $data['numero']  = $this->repository->siguienteNumero($idEmpresa, $idCliente, $anio);
         $data['version'] = 1;
-
         $this->calcularTotales($data);
+
+        $this->ultimoGuardadoPrevio = false;
+        $guardado = new GuardadoUnicoService();
+        $token    = $data['token_guardado'] ?? '';
 
         $db = Database::getConnection();
         $db->beginTransaction();
         try {
+            // Guardado único (CLAUDE.md §8): un reintento del mismo formulario (doble clic,
+            // respuesta perdida) devuelve la cotización ya creada en vez de crear otra.
+            if ($previo = $guardado->previo($token, $idEmpresa, self::MODULO_GUARDADO)) {
+                $db->rollBack();
+                $this->ultimoGuardadoPrevio = true;
+                return (int) $previo['id_registro'];
+            }
+
+            // El número sale de MAX()+1 por cliente y año: se calcula bajo candado y dentro
+            // de esta transacción, o dos guardados a la vez obtienen el mismo número.
+            $this->repository->lockNumeracion($idEmpresa, $idCliente, $anio);
+            $data['numero'] = $this->repository->siguienteNumero($idEmpresa, $idCliente, $anio);
+
             $idCotizacion = $this->repository->insertCabecera($data);
             $this->guardarDetalles($idCotizacion, $data['detalles']);
+            $guardado->registrar($token, $idEmpresa, self::MODULO_GUARDADO, $idCotizacion, $this->formatearNumero($data), $idUsuario);
             $db->commit();
 
             try {
@@ -137,8 +160,7 @@ class CotizacionPublicidadService
             throw new \RuntimeException('La cotización no tiene líneas para clonar.');
         }
 
-        $anio          = (int) date('Y', strtotime($original['fecha_emision']));
-        $nuevaVersion  = $this->repository->siguienteVersion($idEmpresa, (int) $original['id_cliente'], (int) $original['numero'], $anio);
+        $anio = (int) date('Y', strtotime($original['fecha_emision']));
 
         $data = [
             'id_empresa'          => $idEmpresa,
@@ -149,7 +171,7 @@ class CotizacionPublicidadService
             'fecha_emision'       => date('Y-m-d'),
             'proyecto'            => $original['proyecto'],
             'numero'              => (int) $original['numero'],
-            'version'             => $nuevaVersion,
+            'version'             => 0, // se asigna abajo, bajo candado
             'presupuesto'         => (float) $original['presupuesto'],
             'id_tarifa_iva'       => (int) $original['id_tarifa_iva'],
             'comision'            => (float) $original['comision'],
@@ -165,6 +187,12 @@ class CotizacionPublicidadService
         $db = Database::getConnection();
         $db->beginTransaction();
         try {
+            // La versión sale de MAX()+1: se calcula bajo candado y dentro de la transacción
+            // (CLAUDE.md §8), o un doble clic en «Nueva versión» repite el número de versión.
+            $this->repository->lockNumeracion($idEmpresa, (int) $original['id_cliente'], $anio);
+            $nuevaVersion    = $this->repository->siguienteVersion($idEmpresa, (int) $original['id_cliente'], (int) $original['numero'], $anio);
+            $data['version'] = $nuevaVersion;
+
             $idNueva = $this->repository->insertCabecera($data);
             foreach ($detallesOriginal as $det) {
                 $this->repository->insertDetalle([
@@ -329,6 +357,88 @@ class CotizacionPublicidadService
      */
     public function convertirAFactura(int $id, int $idEmpresa, int $idUsuario, array $data): array
     {
+        $this->ultimoGuardadoPrevio = false;
+        $token = $data['token_guardado'] ?? '';
+
+        // Una sola transacción para la factura y la marca «convertida» de la cotización
+        // (FacturaVentaService::crear() se anida en ella y no hace su propio commit).
+        $db = Database::getConnection();
+        $db->beginTransaction();
+        try {
+            // Guardado único (CLAUDE.md §8), ANTES de la regla «una sola factura activa»:
+            // un reintento de la misma ventana devuelve la factura ya creada en vez de
+            // rechazarse con «Ya existe una factura activa».
+            if ($previo = (new GuardadoUnicoService())->previo($token, $idEmpresa, 'factura_venta')) {
+                $db->rollBack();
+                $this->ultimoGuardadoPrevio = true;
+                return ['id_factura' => (int) $previo['id_registro']];
+            }
+
+            // Dos ventanas distintas no pueden facturar la misma cotización a la vez: la
+            // regla «una sola factura activa» se revalida dentro, bajo este candado.
+            $this->repository->lockFacturacion($id);
+            $res = $this->crearFacturaDesdeCotizacion($id, $idEmpresa, $idUsuario, $data);
+            $db->commit();
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            throw $e;
+        }
+
+        // XML y RIDE fuera de la transacción: crear() anidado no los genera (ver su comentario).
+        try {
+            $res['servicio']->generarYGuardarXml($res['id_factura'], $res['empresa_config']);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => 'generarYGuardarXml', 'id_factura' => $res['id_factura']]);
+        }
+
+        return ['id_factura' => $res['id_factura']];
+    }
+
+    /**
+     * Info. Adicional que se propone para la factura generada desde la cotización
+     * (la ventana «Generar Factura» la muestra y el usuario puede editarla o quitarla).
+     *
+     * @return array<int, array{nombre:string, valor:string}>
+     */
+    public function infoAdicionalPropuesta(array $cotizacion): array
+    {
+        $info = [];
+        if (trim((string) ($cotizacion['proyecto'] ?? '')) !== '') {
+            $info[] = ['nombre' => 'Proyecto', 'valor' => trim((string) $cotizacion['proyecto'])];
+        }
+        $info[] = ['nombre' => 'Cotización de publicidad origen', 'valor' => $this->formatearNumero($cotizacion)];
+        if (trim((string) ($cotizacion['contacto'] ?? '')) !== '') {
+            $info[] = ['nombre' => 'Contacto', 'valor' => trim((string) $cotizacion['contacto'])];
+        }
+        return $info;
+    }
+
+    /**
+     * Limpia la Info. Adicional enviada desde la ventana: solo filas con concepto y detalle,
+     * recortadas a 300 caracteres (ventas_adicional es VARCHAR(300)). Los límites del SRI
+     * los valida FacturaVentaRules al crear la factura.
+     */
+    private function normalizarInfoAdicional($filas): array
+    {
+        $out = [];
+        foreach (is_array($filas) ? $filas : [] as $f) {
+            $nombre = trim((string) ($f['nombre'] ?? ''));
+            $valor  = trim((string) ($f['valor'] ?? ''));
+            if ($nombre === '' || $valor === '') {
+                continue;
+            }
+            $out[] = ['nombre' => mb_substr($nombre, 0, 300), 'valor' => mb_substr($valor, 0, 300)];
+        }
+        return $out;
+    }
+
+    /**
+     * Arma y crea la factura dentro de la transacción de convertirAFactura().
+     *
+     * @return array{id_factura:int, servicio:FacturaVentaService, empresa_config:array}
+     */
+    private function crearFacturaDesdeCotizacion(int $id, int $idEmpresa, int $idUsuario, array $data): array
+    {
         $cotizacion = $this->repository->getPorId($id);
         if (!$cotizacion || (int) $cotizacion['id_empresa'] !== $idEmpresa) {
             throw new \RuntimeException('Cotización no encontrada.');
@@ -396,16 +506,17 @@ class CotizacionPublicidadService
             }
 
             $tarifaIva = $this->repository->getTarifaIva((int) ($det['id_tarifa_iva'] ?? 0));
-            $pct       = (float) ($tarifaIva['porcentaje_iva'] ?? 0);
-            $codPct    = '0';
-            if ($pct > 0) {
-                $codPct = (abs($pct - 12) < 0.01) ? '2' : ((abs($pct - 15) < 0.01) ? '4' : '3');
+            if (!$tarifaIva) {
+                throw new \RuntimeException("Fila {$fila}: el producto no tiene una tarifa de IVA válida.");
             }
+            $pct = (float) $tarifaIva['porcentaje_iva'];
+            // codigoPorcentaje del SRI = tarifa_iva.codigo (0, 2, 3, 4, 5, 6 no objeto,
+            // 7 exento, 8, 10). Antes se deducía del % y 5 %, 13 %, 8 %, exento y no objeto
+            // salían con un código equivocado.
+            $codPct = (string) $tarifaIva['codigo'];
 
             $subtotalLinea = round($cantidad * $precio, 2);
-            $ivaLinea      = round($subtotalLinea * $pct / 100, 2);
             $subtotalTotal += $subtotalLinea;
-            $ivaTotal      += $ivaLinea;
 
             $idProducto = !empty($det['id_producto']) ? (int) $det['id_producto'] : null;
 
@@ -429,43 +540,56 @@ class CotizacionPublicidadService
                     'codigo_porcentaje' => $codPct,
                     'tarifa'            => $pct,
                     'base_imponible'    => $subtotalLinea,
-                    'valor'             => $ivaLinea,
+                    'valor'             => 0.0, // lo fija IvaSubtotal::repartir(), abajo
                 ]],
             ];
         }
 
-        // IVA según la configuración de facturación del establecimiento del punto con
-        // que se emite la factura: en 'subtotal' el IVA de cada tarifa es
-        // round(Σ bases × %) y sus centavos se reparten entre las líneas.
-        $modoIva = \App\Helpers\IvaSubtotal::modoPunto((int) $data['id_punto_emision'], $idEmpresa, $empresaData);
-        if ($modoIva === 'subtotal') {
-            $lineasIva = [];
-            foreach ($detallesFac as $k => $l) {
-                $imp = $l['impuestos'][0];
-                $lineasIva[$k] = ['grupo' => $imp['codigo_porcentaje'] . ':' . $imp['tarifa'], 'base' => (float) $imp['base_imponible'], 'pct' => (float) $imp['tarifa']];
-            }
-            $ivaTotal = 0.0;
-            foreach (\App\Helpers\IvaSubtotal::repartir($lineasIva, $modoIva) as $k => $ivaLinea) {
-                $detallesFac[$k]['impuestos'][0]['valor'] = $ivaLinea;
-                $ivaTotal += $ivaLinea;
-            }
+        // IVA (CLAUDE.md §9) según la configuración de facturación del establecimiento de la
+        // serie elegida, siempre con IvaSubtotal: en 'subtotal' el IVA de cada tarifa es
+        // round(Σ bases × %) repartido entre las líneas; en 'linea_linea', round(base × %)
+        // por línea. FacturaVentaService::crear() lo vuelve a comprobar antes de guardar.
+        $modoIva   = \App\Helpers\IvaSubtotal::modoPunto((int) $data['id_punto_emision'], $idEmpresa, $empresaData);
+        $lineasIva = [];
+        foreach ($detallesFac as $k => $l) {
+            $imp = $l['impuestos'][0];
+            $lineasIva[$k] = ['grupo' => $imp['codigo_porcentaje'] . ':' . $imp['tarifa'], 'base' => (float) $imp['base_imponible'], 'pct' => (float) $imp['tarifa']];
         }
+        $ivaTotal = 0.0;
+        foreach (\App\Helpers\IvaSubtotal::repartir($lineasIva, $modoIva) as $k => $ivaLinea) {
+            $detallesFac[$k]['impuestos'][0]['valor'] = $ivaLinea;
+            $ivaTotal += $ivaLinea;
+        }
+
+        // Plazo de crédito elegido en la ventana: número + unidad (dias | meses | anos; por
+        // defecto, el plazo del cliente en días). La forma de pago guarda el plazo tal cual
+        // (es lo que va en <pagos> del XML) y la factura sus días equivalentes (30 por mes,
+        // 365 por año, como el Reporte de Cartera): de ahí sale el vencimiento en CxC.
+        // Mismo tope que Factura de Venta (10 años); FacturaVentaRules lo vuelve a validar.
+        $unidadPlazo = in_array($data['unidad_plazo'] ?? 'dias', ['dias', 'meses', 'anos'], true)
+            ? (string) ($data['unidad_plazo'] ?? 'dias')
+            : 'dias';
+        $plazoCredito = $data['dias_credito'] ?? 0;
+        $plazoCredito = ($plazoCredito === '' || $plazoCredito === null) ? 0 : $plazoCredito;
+        if ($err = \App\Helpers\PlazoCredito::validar($plazoCredito, $unidadPlazo, 'El plazo de crédito')) {
+            throw new \RuntimeException($err);
+        }
+        $plazoCredito = (int) $plazoCredito;
+        $diasCredito  = \App\Helpers\PlazoCredito::enDias($plazoCredito, $unidadPlazo);
 
         $importeTotal = round($subtotalTotal + $ivaTotal, 2);
         $pagos = [[
             'forma_pago'    => '01',
             'total'         => $importeTotal,
-            'plazo'         => 0,
-            'unidad_tiempo' => 'dias',
+            'plazo'         => $plazoCredito,
+            'unidad_tiempo' => $unidadPlazo,
         ]];
 
-        $infoAdic = [
-            ['nombre' => 'Proyecto', 'valor' => (string) ($cotizacion['proyecto'] ?? '')],
-            ['nombre' => 'Cotización de publicidad origen', 'valor' => $this->formatearNumero($cotizacion)],
-        ];
-        if (!empty($cotizacion['contacto'])) {
-            $infoAdic[] = ['nombre' => 'Contacto', 'valor' => (string) $cotizacion['contacto']];
-        }
+        // Info. Adicional: la que el usuario dejó en la ventana; si no envía ninguna lista
+        // (llamada antigua), la propuesta de siempre (Proyecto, cotización origen, Contacto).
+        $infoAdic = array_key_exists('info_adicional', $data)
+            ? $this->normalizarInfoAdicional($data['info_adicional'])
+            : $this->infoAdicionalPropuesta($cotizacion);
 
         $dataFactura = [
             'id_empresa'               => $idEmpresa,
@@ -478,6 +602,8 @@ class CotizacionPublicidadService
             'establecimiento'           => (string) $data['establecimiento'],
             'punto_emision'             => (string) $data['punto_emision'],
             'secuencial'                => (string) $data['secuencial'],
+            'dias_credito'              => $diasCredito,
+            'plazo'                     => $diasCredito,
             'fecha_emision'             => $data['fecha_emision'],
             'id_bodega'                 => $idBodega,
             'moneda'                    => $cotizacion['moneda'] ?? 'DOLAR',
@@ -491,9 +617,12 @@ class CotizacionPublicidadService
             'detalles'                  => $detallesFac,
             'info_adicional'            => $infoAdic,
             'pagos'                     => $pagos,
+            // Guardado único de la factura (la misma clave de la ventana «Generar Factura»).
+            'token_guardado'            => $data['token_guardado'] ?? '',
         ];
 
-        // crear() maneja su propia transacción, inventario, XML y asiento; no se envuelve aquí.
+        // crear() se anida en la transacción de convertirAFactura(): no hace commit ni genera
+        // el XML; eso lo hace convertirAFactura() después de su commit.
         $facService = new FacturaVentaService(
             $facturaRepo,
             new \App\Rules\modulos\FacturaVentaRules(),
@@ -503,19 +632,18 @@ class CotizacionPublicidadService
 
         $this->repository->marcarConvertida($id, $idFactura, $idUsuario);
 
-        try {
-            $this->log->registrar(
-                $idUsuario,
-                $idEmpresa,
-                'convertir_a_factura',
-                'cotizacion_publicidad_cabecera',
-                $id,
-                null,
-                ['id_factura' => $idFactura]
-            );
-        } catch (\Throwable $e) { /* log no crítico */ }
+        // Auditoría con la misma conexión y dentro de la transacción: queda junto con la factura.
+        $this->log->registrar(
+            $idUsuario,
+            $idEmpresa,
+            'convertir_a_factura',
+            'cotizacion_publicidad_cabecera',
+            $id,
+            null,
+            ['id_factura' => $idFactura]
+        );
 
-        return ['id_factura' => $idFactura];
+        return ['id_factura' => $idFactura, 'servicio' => $facService, 'empresa_config' => $empresaData];
     }
 
     /**

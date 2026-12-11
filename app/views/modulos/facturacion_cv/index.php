@@ -237,6 +237,7 @@ $permCli = ['crear' => true, 'actualizar' => true, 'eliminar' => false, 'todo' =
 include dirname(__DIR__) . '/clientes/modal_cliente.php';
 ?>
 <script src="<?= BASE_URL ?>/js/modulos/clientes_modal.js?v=<?= asset_ver('/js/modulos/clientes_modal.js') ?>"></script>
+<script src="<?= rtrim(BASE_URL, "/") ?>/js/modulos/asiento_contable_tab.js?v=<?= asset_ver('/js/modulos/asiento_contable_tab.js') ?>"></script>
 
 <script>
     let g_ordenCol = '<?= addslashes($ordenCol) ?>';
