@@ -6,7 +6,7 @@ ruta_modulo: modulos/proveedores
 tipo: modulo
 visibilidad: todos
 etiquetas: proveedores, contable, cuenta contable, cuentas contables, asiento contable, configuracion contable, cuenta por pagar del proveedor, cuenta de gasto del proveedor, buscar proveedor, buscador, filtros, filtrar proveedores, proveedores sin correo, proveedores por banco, proveedores por ciudad, chips, ordenar por dos columnas, ordenar por ciudad y razon social, proveedor, acreedor, ruc, retencion, quitar retencion, borrar concepto de retencion, serie de la retencion, punto de emision de la retencion, secuencial de la retencion, retencion automatica, cuenta bancaria, plazo, credito, parte relacionada, pago automatico, cheque, egreso automatico, pagos pendientes, resumen comercial, por pagar, buscar, buscador, filtrar, copiar a otra empresa, replicar, duplicar, multiempresa, valores de terceros, otros conceptos, valores adicionales, bomberos, tasa de basura, planilla de luz, transacciones, productos comprados, servicios comprados, historial de compras, que le compre, ultimo precio, precio de compra, estado de cuenta, kardex, saldo del proveedor, historial de pagos, pagos realizados, egresos, ver egreso, cedula y ruc, cliente duplicado, proveedor duplicado, identificacion repetida, ruc es la cedula mas 001, mismo tercero dos fichas, estado de cuenta partido, cedula falsa, cedula invalida, cedula incorrecta, ruc invalido, digito verificador, validar cedula, comprobar cedula, imprimir, impresora, pestaña informacion, quien creo el proveedor, quien modifico el proveedor, historial del proveedor, detalle adicional, det adicional, informacion adicional, info adicional, por documento, ver compra, ver documento, detalle de la compra, lote, observacion del item
-version: 2.20
+version: 2.21
 orden: 10
 estado: activo
 ---
@@ -239,7 +239,12 @@ deuda con el proveedor (**cargos**: compras, liquidaciones, facturas del
 exterior, notas de débito y saldos iniciales) y todo lo que la baja (**abonos**:
 pagos, retenciones y notas de crédito), con el **saldo corriendo** fila por fila.
 Es el mismo cálculo del *Reporte de Cartera*, que sigue las reglas de **Cuentas
-por Pagar**.
+por Pagar**: cada compra entra por lo que se paga, con los **valores de
+terceros** de las planillas de luz y agua (bomberos, tasa de basura), y solo
+cuentan los documentos de **producción** (las importaciones de pruebas no).
+
+Los datos **no se cargan solos** al abrir la pestaña: elija el período (o déjelo
+en blanco para ver todo) y pulse **Mostrar**.
 
 La pestaña **solo aparece** si se cumplen dos cosas: que el usuario tenga acceso
 al **Reporte de Cartera** (de donde sale el cálculo) y que el proveedor tenga
@@ -594,6 +599,7 @@ lo referencian se conservan intactas. Si solo quiere dejar de usarlo, cámbielo 
 
 ## Historial de cambios
 
+- **2.21** (11-12-2026) — Corregido el **Estado de cuenta**: las compras con **valores de terceros** (planillas de luz y agua: bomberos, tasa de basura) entraban sin esos valores, así que al pagarlas completas el saldo quedaba por debajo del real o negativo; y las **facturas del proveedor del exterior** registradas en pruebas se sumaban a la deuda. Ahora el saldo coincide con **Cuentas por Pagar**.
 - **2.20** (02-12-2026) — Pestaña **Retenciones**: botón **X** para quitar el concepto de renta o de IVA (también con Retroceso/Supr sobre el concepto elegido), y nuevo campo **Serie de la retención** para elegir de qué serie sale la retención automática. Corregido: la retención automática tomaba la primera serie del primer establecimiento aunque no emitiera retenciones (p. ej. una serie solo de reembolsos), y el consecutivo salía de esa serie; ahora usa la serie elegida o la primera con el secuencial de *Retenciones de compras*. Corregido: un proveedor nuevo podía quedar con los conceptos de retención del último proveedor abierto.
 - **2.19** (24-11-2026) — Pestaña **Estado de cuenta**: nuevo botón **Mostrar** junto a Limpiar; los datos ya no se cargan al abrir la pestaña ni al cambiar una fecha, sino al pulsarlo. Con *Historial de pagos* activo, el resumen del pie muestra solo el total de pagos. Enlaces **Este mes / Mes pasado / Este año / Año pasado** debajo de las fechas para llenar el período. El **Excel** respeta *Historial de pagos*. Nueva fila fija de **totales y saldo final** al pie de la tabla. Un egreso que paga varias facturas sale ahora en una fila por factura (antes una sola), para que la columna **Saldo** coincida fila por fila con el PDF. La tabla ya no se corta de 20 en 20: muestra todo el período (hasta 500 movimientos por página), para que la última fila sea el saldo final. Nuevo botón **PDF** junto a Excel. *Todos los movimientos / Historial de pagos* pasa a ser el selector **Movimientos**, junto a las fechas.
 - **2.18** — El **Estado** de la ficha pasa a ser un interruptor (*Activo*), igual que en Productos y Clientes; la estrella de favorito sigue funcionando. Al guardar aparece el aviso *Guardando / Actualizando proveedor...* mientras el servidor responde.

@@ -831,7 +831,8 @@ class ReporteCarteraRepository extends BaseRepository
                            c.fecha_emision::date AS fecha_emision,
                            {$diasC} AS dias_documento,
                            NULL::date AS vence_documento,
-                           c.importe_total AS monto
+                           -- + valores de terceros (planillas de luz/agua): es lo que se paga, como en CxP
+                           c.importe_total + COALESCE(c.total_terceros, 0) AS monto
                     FROM compras_cabecera c
                     WHERE c.id_empresa = :qe1 AND c.eliminado = false
                       AND {$esCargo} AND {$compraVigente}
@@ -856,7 +857,8 @@ class ReporteCarteraRepository extends BaseRepository
                            ({$emisionImp})::date, {$diasI}, NULL::date, fe.monto_usd
                     FROM importaciones_factura_exterior fe
                     JOIN importaciones_cabecera ic ON ic.id = fe.id_importacion
-                    WHERE ic.id_empresa = :qe3 AND fe.eliminado = false AND ic.eliminado = false {$wI} {$fI} {$dI}
+                    WHERE ic.id_empresa = :qe3 AND fe.eliminado = false AND ic.eliminado = false
+                      AND ic.tipo_ambiente = '{$amb}' {$wI} {$fI} {$dI}
 
                     UNION ALL
 
@@ -1038,7 +1040,11 @@ class ReporteCarteraRepository extends BaseRepository
                 -- COMPRAS (CARGO): facturas, notas de venta y demás comprobantes con deuda — solo el ambiente actual, como CxP
                 SELECT c.fecha_emision::date AS fecha, 'CARGO'::text AS tipo_movimiento, 1 AS signo, 'COMPRA'::text AS origen,
                        CONCAT(c.establecimiento_prov,'-',c.punto_emision_prov,'-',c.secuencial_prov) AS numero_documento,
-                       ({$nombreTipo})::text AS detalle, c.importe_total AS monto, c.id AS id_orden,
+                       ({$nombreTipo})::text AS detalle,
+                       -- + valores de terceros (bomberos, tasa de basura de las planillas de luz/agua):
+                       -- es lo que se paga y lo que suma Cuentas por Pagar; sin ellos, el pago completo
+                       -- dejaba el saldo por debajo del real (o negativo)
+                       c.importe_total + COALESCE(c.total_terceros, 0) AS monto, c.id AS id_orden,
                        {$eCompra} AS id_entidad
                 FROM compras_cabecera c
                 WHERE c.id_empresa = :emp1 AND c.eliminado = false
@@ -1064,7 +1070,9 @@ class ReporteCarteraRepository extends BaseRepository
                        'Factura Proveedor Exterior', fe.monto_usd, fe.id, {$eImport}
                 FROM importaciones_factura_exterior fe
                 JOIN importaciones_cabecera ic ON ic.id = fe.id_importacion
-                WHERE ic.id_empresa = :emp3 AND fe.eliminado = false AND ic.eliminado = false {$wImport} {$fImport} {$dImport}
+                WHERE ic.id_empresa = :emp3 AND fe.eliminado = false AND ic.eliminado = false
+                  -- solo el ambiente del reporte, como Cuentas por Pagar (sin esto entraban las de pruebas)
+                  AND ic.tipo_ambiente = '{$amb}' {$wImport} {$fImport} {$dImport}
 
                 UNION ALL
 
