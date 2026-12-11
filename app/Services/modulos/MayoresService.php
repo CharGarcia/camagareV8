@@ -7,6 +7,7 @@ namespace App\Services\modulos;
 use App\repositories\modulos\MayoresRepository;
 use App\Services\ReportService;
 use App\Helpers\ReportePdf;
+use App\Helpers\ColumnasReporte;
 
 class MayoresService
 {
@@ -611,18 +612,66 @@ class MayoresService
         return [$detalles, $porCuenta];
     }
 
+    /** Ruta y vista del Mayor en el catálogo de personalización (App\Helpers\ColumnasReporte). */
+    private const RUTA_PERSONALIZAR  = 'modulos/mayores';
+    private const VISTA_PERSONALIZAR = 'MOVIMIENTOS';
+
+    /** Columnas de texto del Mayor, en su orden: a su izquierda va todo lo que no es importe. */
+    private const COLUMNAS_TEXTO = ['fecha', 'comprobante', 'documento', 'tercero', 'glosa'];
+
+    /**
+     * Columnas visibles de un medio (clave => definición del catálogo, en su orden). Sin
+     * personalización recibida, todas: el reporte sale como siempre.
+     */
+    private static function columnasVisibles(?array $columnas): array
+    {
+        $todas = ColumnasReporte::columnas(self::RUTA_PERSONALIZAR, self::VISTA_PERSONALIZAR);
+        if ($columnas === null) {
+            return $todas;
+        }
+        $vis = array_intersect_key($todas, $columnas);
+        return $vis ?: $todas;
+    }
+
+    /**
+     * Columna de texto que lleva las etiquetas (SALDO INICIAL, SUBTOTAL…): la última columna
+     * de texto visible (Glosa, o la que quede a su izquierda). Comprobante nunca se oculta.
+     */
+    private static function columnaEtiqueta(array $claves): string
+    {
+        $texto = array_values(array_intersect(self::COLUMNAS_TEXTO, $claves));
+        return (string) end($texto);
+    }
+
     /**
      * Excel del Mayor con el formato común de los reportes (ReportService::construirSpreadsheet):
      * nombre de la empresa, filtros aplicados + totales + fecha de generación, un único
      * encabezado (fijo al desplazarse) y montos con formato numérico. Cada cuenta abre con
      * una fila de título resaltada y cierra con su subtotal; al final, el TOTAL GENERAL.
+     *
+     * $columnas: las visibles en el Excel según «Personalizar» (clave => definición); null =
+     * todas. Las etiquetas van en la última columna de texto visible; sin la columna Fecha, la
+     * fecha del saldo va en la etiqueta, y sin la columna Saldo, el saldo también.
      */
-    public function exportarExcel(int $idEmpresa, array $datos, array $filtros, string $empresaNombre): void
+    public function exportarExcel(int $idEmpresa, array $datos, array $filtros, string $empresaNombre, ?array $columnas = null): void
     {
-        $headers = ['Fecha', 'Comprobante', 'Documento Ref.', 'Tercero', 'Glosa', 'Debe', 'Haber', 'Saldo'];
+        $cols    = self::columnasVisibles($columnas);
+        $claves  = array_keys($cols);
+        $n       = count($claves);
+        $headers = array_map(static fn (array $c): string => $c['titulo'], array_values($cols));
+        $lbl     = self::columnaEtiqueta($claves);
+        $hay     = static fn (string $k): bool => isset($cols[$k]);
         $fecha = static function ($v): string {
             $ts = strtotime((string) $v);
             return $ts ? date('d-m-Y', $ts) : (string) $v;
+        };
+        $m = static fn ($v): string => number_format((float) $v, 2, '.', ',');
+        // Fila del Excel a partir de clave => valor, en el orden de las columnas visibles.
+        $fila = static fn (array $v): array => array_map(static fn (string $k) => $v[$k] ?? null, $claves);
+        // SALDO INICIAL / SALDO FINAL: fecha y saldo en su columna o, si está oculta, en la etiqueta.
+        $saldo = static function (string $texto, string $dia, float $valor) use ($hay, $lbl, $fila, $m): array {
+            $etq = $texto . ($hay('fecha') ? '' : ' AL ' . $dia) . ($hay('saldo') ? '' : ': ' . $m($valor));
+            return $fila(['fecha' => $dia, $lbl => $etq, 'saldo' => $valor]);
         };
 
         $data  = [];
@@ -630,39 +679,39 @@ class MayoresService
         $nMovs = 0;
         foreach ($datos['cuentas'] as $k => $cuenta) {
             if ($k > 0) {
-                $data[] = array_fill(0, 8, null);
+                $data[] = array_fill(0, $n, null);
             }
             $tipos[count($data)] = 'grp';
-            $data[] = [$cuenta['codigo'] . ' - ' . $cuenta['nombre'], null, null, null, null, null, null, null];
+            $data[] = $fila([$claves[0] => $cuenta['codigo'] . ' - ' . $cuenta['nombre']]);
             $tipos[count($data)] = 'ini';
-            $data[] = [$fecha($filtros['fecha_inicio']), null, null, null, 'SALDO INICIAL', null, null, (float) ($cuenta['saldo_inicial'] ?? 0)];
+            $data[] = $saldo('SALDO INICIAL', $fecha($filtros['fecha_inicio']), (float) ($cuenta['saldo_inicial'] ?? 0));
 
             foreach ($cuenta['movimientos'] as $mov) {
                 $nMovs++;
-                $data[] = [
-                    $fecha($mov['fecha_asiento']),
-                    $mov['numero_comprobante'] ?: 'S/N',
-                    (string) ($mov['documento_referencia'] ?: ''),
-                    (string) ($mov['tercero'] ?: ''),
-                    (string) ($mov['referencia_detalle'] ?: $mov['concepto'] ?: ''),
-                    (float) $mov['debe'],
-                    (float) $mov['haber'],
-                    (float) $mov['saldo_acumulado'],
-                ];
+                $data[] = $fila([
+                    'fecha'       => $fecha($mov['fecha_asiento']),
+                    'comprobante' => $mov['numero_comprobante'] ?: 'S/N',
+                    'documento'   => (string) ($mov['documento_referencia'] ?: ''),
+                    'tercero'     => (string) ($mov['tercero'] ?: ''),
+                    'glosa'       => (string) ($mov['referencia_detalle'] ?: $mov['concepto'] ?: ''),
+                    'debe'        => (float) $mov['debe'],
+                    'haber'       => (float) $mov['haber'],
+                    'saldo'       => (float) $mov['saldo_acumulado'],
+                ]);
             }
 
             // Subtotal con Debe y Haber; el saldo va en su propia fila SALDO FINAL (a la fecha
             // final), igual que el SALDO INICIAL abre la cuenta.
             $tipos[count($data)] = 'sub';
-            $data[] = [null, null, null, null, 'SUBTOTAL ' . $cuenta['codigo'],
-                (float) $cuenta['subtotal_debe'], (float) $cuenta['subtotal_haber'], null];
+            $data[] = $fila([$lbl => 'SUBTOTAL ' . $cuenta['codigo'],
+                'debe' => (float) $cuenta['subtotal_debe'], 'haber' => (float) $cuenta['subtotal_haber']]);
             $tipos[count($data)] = 'fin';
-            $data[] = [$fecha($filtros['fecha_fin']), null, null, null, 'SALDO FINAL', null, null, (float) $cuenta['saldo_final']];
+            $data[] = $saldo('SALDO FINAL', $fecha($filtros['fecha_fin']), (float) $cuenta['saldo_final']);
         }
         if ($data) {
-            $data[] = array_fill(0, 8, null);
+            $data[] = array_fill(0, $n, null);
             $tipos[count($data)] = 'tot';
-            $data[] = [null, null, null, null, 'TOTAL GENERAL', (float) $datos['totales']['debe'], (float) $datos['totales']['haber'], null];
+            $data[] = $fila([$lbl => 'TOTAL GENERAL', 'debe' => (float) $datos['totales']['debe'], 'haber' => (float) $datos['totales']['haber']]);
         }
 
         $debe   = (float) $datos['totales']['debe'];
@@ -677,7 +726,19 @@ class MayoresService
                 'Generado' => date('d-m-Y H:i:s'),
             ];
 
-        $formatos = [6 => '#,##0.00', 7 => '#,##0.00', 8 => '#,##0.00'];
+        // Letra de la columna de cada clave visible.
+        $letra = [];
+        foreach ($claves as $i => $k) {
+            $letra[$k] = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i + 1);
+        }
+        $ultimaLetra = $letra[$claves[$n - 1]];
+
+        $formatos = [];
+        foreach (['debe', 'haber', 'saldo'] as $k) {
+            if ($hay($k)) {
+                $formatos[array_search($k, $claves, true) + 1] = '#,##0.00';
+            }
+        }
         $libro = $this->reportService->construirSpreadsheet($headers, $data, 'Mayores', $empresaNombre, $info, $formatos);
 
         // Ajustes sobre las filas de datos (las últimas count($data) filas de la hoja).
@@ -687,39 +748,49 @@ class MayoresService
         $hoja->freezePane('A' . $primera); // el encabezado queda visible al bajar
 
         // Glosa y Tercero: ancho fijo con ajuste de texto en lugar del ancho automático.
-        foreach (['D' => 35, 'E' => 55] as $letra => $ancho) {
-            $hoja->getColumnDimension($letra)->setAutoSize(false)->setWidth($ancho);
+        foreach (['tercero' => 35, 'glosa' => 55] as $k => $ancho) {
+            if (!$hay($k)) {
+                continue;
+            }
+            $hoja->getColumnDimension($letra[$k])->setAutoSize(false)->setWidth($ancho);
+            if ($data) {
+                $hoja->getStyle("{$letra[$k]}{$primera}:{$letra[$k]}{$ultima}")->getAlignment()
+                     ->setWrapText(true)->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_TOP);
+            }
         }
         if ($data) {
-            $hoja->getStyle("D{$primera}:E{$ultima}")->getAlignment()
-                 ->setWrapText(true)->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_TOP);
-            $hoja->getStyle("A{$primera}:C{$ultima}")->getAlignment()
-                 ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            foreach (['fecha', 'comprobante', 'documento'] as $k) {
+                if ($hay($k)) {
+                    $hoja->getStyle("{$letra[$k]}{$primera}:{$letra[$k]}{$ultima}")->getAlignment()
+                         ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+                }
+            }
         }
 
         $relleno = static fn (string $rgb): array => [
             'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $rgb],
         ];
+        $derecha = \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT;
         foreach ($tipos as $i => $tipo) {
-            $fila = $primera + $i;
+            $f = $primera + $i;
             if ($tipo === 'grp') {
                 // La fila de la cuenta ocupa todo el ancho (como en el PDF).
-                $hoja->mergeCells("A{$fila}:H{$fila}");
-                $hoja->getStyle("A{$fila}:H{$fila}")->applyFromArray([
+                if ($n > 1) {
+                    $hoja->mergeCells("A{$f}:{$ultimaLetra}{$f}");
+                }
+                $hoja->getStyle("A{$f}:{$ultimaLetra}{$f}")->applyFromArray([
                     'font' => ['bold' => true], 'fill' => $relleno('D9E2F3'),
                     'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT],
                 ]);
             } elseif ($tipo === 'ini' || $tipo === 'fin') {
-                $hoja->getStyle("A{$fila}:H{$fila}")->applyFromArray(['font' => ['bold' => true, 'italic' => true], 'fill' => $relleno('FBFBFB')]);
-                $hoja->getStyle("E{$fila}")->getAlignment()
-                     ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+                $hoja->getStyle("A{$f}:{$ultimaLetra}{$f}")->applyFromArray(['font' => ['bold' => true, 'italic' => true], 'fill' => $relleno('FBFBFB')]);
+                $hoja->getStyle("{$letra[$lbl]}{$f}")->getAlignment()->setHorizontal($derecha);
             } else {
-                $hoja->getStyle("A{$fila}:H{$fila}")->applyFromArray([
+                $hoja->getStyle("A{$f}:{$ultimaLetra}{$f}")->applyFromArray([
                     'font' => ['bold' => true], 'fill' => $relleno($tipo === 'tot' ? 'BDD7EE' : 'F2F2F2'),
                     'borders' => ['top' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
                 ]);
-                $hoja->getStyle("E{$fila}")->getAlignment()
-                     ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+                $hoja->getStyle("{$letra[$lbl]}{$f}")->getAlignment()->setHorizontal($derecha);
             }
         }
 
@@ -734,8 +805,11 @@ class MayoresService
      * con la cabecera de columnas repetida en cada hoja. En un solo writeHTML el tiempo crece
      * al cuadrado de los movimientos. La cabecera de cada cuenta viaja con su primer
      * movimiento, para no quedar sola al pie de una hoja.
+     *
+     * $columnas: las visibles en el PDF según «Personalizar» (null = todas); el ancho se
+     * reparte entre ellas. $horizontal: orientación de la hoja (por defecto, horizontal).
      */
-    public function exportarPdf(int $idEmpresa, array $datos, array $filtros, string $empresaNombre): void
+    public function exportarPdf(int $idEmpresa, array $datos, array $filtros, string $empresaNombre, ?array $columnas = null, bool $horizontal = true): void
     {
         $pt = 7.0;
         $e  = static fn ($v): string => htmlspecialchars((string) $v);
@@ -745,15 +819,41 @@ class MayoresService
             return $ts ? date('d-m-Y', $ts) : (string) $v;
         };
 
-        // Fecha | Comprobante | Documento Ref. | Tercero | Glosa | Debe | Haber | Saldo
-        $an = [7, 10, 13, 17, 26, 9, 9, 9];
-        $texto = static fn (string $t, int $i): string => ReportePdf::texto($t, ReportePdf::anchoPt($an[$i], true), $pt);
-        $anTexto = array_sum(array_slice($an, 0, 5));
+        $cols   = self::columnasVisibles($columnas);
+        $claves = array_keys($cols);
+        $hay    = static fn (string $k): bool => isset($cols[$k]);
+        // Ancho (%) de cada columna visible, repartido según su peso en el catálogo.
+        $an = ColumnasReporte::anchosPdf(array_map(static fn (array $c): float => $c['ancho'], $cols));
+        $texto = static fn (string $t, string $k): string => ReportePdf::texto($t, ReportePdf::anchoPt($an[$k], $horizontal), $pt);
+        $anTexto = array_sum(array_intersect_key($an, array_flip(self::COLUMNAS_TEXTO)));
 
         $th = '';
-        foreach (['Fecha', 'Comprobante', 'Documento Ref.', 'Tercero', 'Glosa', 'Debe', 'Haber', 'Saldo'] as $i => $lbl) {
-            $th .= "<th style='width:{$an[$i]}%;'>{$lbl}</th>";
+        foreach ($cols as $k => $c) {
+            $th .= "<th style='width:{$an[$k]}%;'>" . $e($c['titulo']) . '</th>';
         }
+
+        // Celdas de importes (Debe, Haber, Saldo) de una fila especial, solo las visibles.
+        $importes = static function (array $valores, string $estilo = '') use ($hay, $an): string {
+            $html = '';
+            foreach (['debe', 'haber', 'saldo'] as $k) {
+                if ($hay($k)) {
+                    $v = $valores[$k] ?? '';
+                    $html .= "<td" . ($v !== '' ? " class='text-end'" : '') . " style='width:{$an[$k]}%;{$estilo}'>{$v}</td>";
+                }
+            }
+            return $html;
+        };
+        // SALDO INICIAL / FINAL: fecha en su columna (o en la etiqueta) y el saldo en la suya
+        // (o junto a la etiqueta, si la columna Saldo no sale).
+        $filaSaldo = static function (string $texto, string $dia, float $valor) use ($hay, $an, $anTexto, $m, $importes): string {
+            $etq  = $texto . ($hay('fecha') ? '' : ' AL ' . $dia) . ($hay('saldo') ? '' : ': ' . $m($valor));
+            $html = "<tr class='ini'>";
+            if ($hay('fecha')) {
+                $html .= "<td class='text-center' style='width:{$an['fecha']}%;'>{$dia}</td>";
+            }
+            $html .= "<td class='text-end' style='width:" . ($anTexto - ($hay('fecha') ? $an['fecha'] : 0)) . "%;'>{$etq}</td>";
+            return $html . $importes(['saldo' => $m($valor)]) . '</tr>';
+        };
 
         // Filas para PdfPorBloques: la cabecera de cada cuenta va junto con su primer
         // movimiento (nunca sola al pie de una hoja) y, si abre hoja, sin el separador.
@@ -762,12 +862,7 @@ class MayoresService
         foreach ($datos['cuentas'] as $k => $cuenta) {
             $grp = "<tr class='grp'><td style='width:100%;'>" . $e($cuenta['codigo'] . ' - ' . $cuenta['nombre']) . '</td></tr>';
             $sep = $k > 0 ? ["<tr class='sep'><td style='width:100%;'>&nbsp;</td></tr>"] : [];
-            $ini = "<tr class='ini'>"
-                . "<td class='text-center' style='width:{$an[0]}%;'>" . $fecha($filtros['fecha_inicio']) . '</td>'
-                . "<td class='text-end' style='width:" . ($anTexto - $an[0]) . "%;'>SALDO INICIAL</td>"
-                . "<td style='width:{$an[5]}%;'></td><td style='width:{$an[6]}%;'></td>"
-                . "<td class='text-end' style='width:{$an[7]}%;'>" . $m($cuenta['saldo_inicial'] ?? 0) . '</td>'
-                . '</tr>';
+            $ini = $filaSaldo('SALDO INICIAL', $fecha($filtros['fecha_inicio']), (float) ($cuenta['saldo_inicial'] ?? 0));
             $pendiente = [$grp, $ini];
 
             $i = 0;
@@ -777,17 +872,22 @@ class MayoresService
                 if (!empty($mov['apertura'])) {
                     $z = 'background:#fff8e1;font-style:italic;';
                 }
-                $glosa = (string) ($mov['referencia_detalle'] ?: $mov['concepto']);
-                $tr = '<tr>'
-                    . "<td class='text-center' style='width:{$an[0]}%;{$z}'>" . $fecha($mov['fecha_asiento']) . '</td>'
-                    . "<td class='text-center' style='width:{$an[1]}%;{$z}'>" . $texto((string) ($mov['numero_comprobante'] ?: 'S/N'), 1) . '</td>'
-                    . "<td style='width:{$an[2]}%;{$z}'>" . $texto((string) $mov['documento_referencia'], 2) . '</td>'
-                    . "<td style='width:{$an[3]}%;{$z}'>" . $texto((string) $mov['tercero'], 3) . '</td>'
-                    . "<td style='width:{$an[4]}%;{$z}'>" . $texto($glosa, 4) . '</td>'
-                    . "<td class='text-end' style='width:{$an[5]}%;{$z}'>" . $m($mov['debe']) . '</td>'
-                    . "<td class='text-end' style='width:{$an[6]}%;{$z}'>" . $m($mov['haber']) . '</td>'
-                    . "<td class='text-end' style='width:{$an[7]}%;{$z}font-weight:bold;'>" . $m($mov['saldo_acumulado']) . '</td>'
-                    . '</tr>';
+                $celdas = [
+                    'fecha'       => ['text-center', $fecha($mov['fecha_asiento'])],
+                    'comprobante' => ['text-center', $texto((string) ($mov['numero_comprobante'] ?: 'S/N'), 'comprobante')],
+                    'documento'   => ['', $hay('documento') ? $texto((string) $mov['documento_referencia'], 'documento') : ''],
+                    'tercero'     => ['', $hay('tercero') ? $texto((string) $mov['tercero'], 'tercero') : ''],
+                    'glosa'       => ['', $hay('glosa') ? $texto((string) ($mov['referencia_detalle'] ?: $mov['concepto']), 'glosa') : ''],
+                    'debe'        => ['text-end', $m($mov['debe'])],
+                    'haber'       => ['text-end', $m($mov['haber'])],
+                    'saldo'       => ['text-end', $m($mov['saldo_acumulado']), 'font-weight:bold;'],
+                ];
+                $tr = '<tr>';
+                foreach ($claves as $c) {
+                    [$cls, $val] = $celdas[$c];
+                    $tr .= '<td' . ($cls !== '' ? " class='{$cls}'" : '') . " style='width:{$an[$c]}%;{$z}" . ($celdas[$c][2] ?? '') . "'>{$val}</td>";
+                }
+                $tr .= '</tr>';
                 if ($pendiente) {
                     $filas[] = ['html' => array_merge($sep, $pendiente, [$tr]), 'html_salto' => array_merge($pendiente, [$tr]), 'alto' => 28.0];
                     $pendiente = [];
@@ -798,16 +898,9 @@ class MayoresService
 
             $sub = "<tr class='sub'>"
                 . "<td class='text-end' style='width:{$anTexto}%;'>SUBTOTAL " . $e($cuenta['codigo']) . ':</td>'
-                . "<td class='text-end' style='width:{$an[5]}%;'>" . $m($cuenta['subtotal_debe']) . '</td>'
-                . "<td class='text-end' style='width:{$an[6]}%;'>" . $m($cuenta['subtotal_haber']) . '</td>'
-                . "<td style='width:{$an[7]}%;'></td>"
+                . $importes(['debe' => $m($cuenta['subtotal_debe']), 'haber' => $m($cuenta['subtotal_haber'])])
                 . '</tr>';
-            $fin = "<tr class='ini'>"
-                . "<td class='text-center' style='width:{$an[0]}%;'>" . $fecha($filtros['fecha_fin']) . '</td>'
-                . "<td class='text-end' style='width:" . ($anTexto - $an[0]) . "%;'>SALDO FINAL</td>"
-                . "<td style='width:{$an[5]}%;'></td><td style='width:{$an[6]}%;'></td>"
-                . "<td class='text-end' style='width:{$an[7]}%;'>" . $m($cuenta['saldo_final']) . '</td>'
-                . '</tr>';
+            $fin = $filaSaldo('SALDO FINAL', $fecha($filtros['fecha_fin']), (float) $cuenta['saldo_final']);
             // Subtotal y saldo final viajan juntos (nunca el saldo solo al inicio de una hoja).
             $filas[] = $pendiente
                 ? ['html' => array_merge($sep, $pendiente, [$sub, $fin]), 'html_salto' => array_merge($pendiente, [$sub, $fin]), 'alto' => 35.0]
@@ -821,9 +914,7 @@ class MayoresService
             // El total general va en tabla aparte: un <tfoot> se repetiría al pie de cada hoja.
             $final = "<table class='tot'><tr>"
                 . "<td class='text-end' style='width:{$anTexto}%;'>TOTAL GENERAL:</td>"
-                . "<td class='text-end' style='width:{$an[5]}%;'>" . $m($datos['totales']['debe']) . '</td>'
-                . "<td class='text-end' style='width:{$an[6]}%;'>" . $m($datos['totales']['haber']) . '</td>'
-                . "<td style='width:{$an[7]}%;'></td>"
+                . $importes(['debe' => $m($datos['totales']['debe']), 'haber' => $m($datos['totales']['haber'])])
                 . '</tr></table>';
         }
 
@@ -851,7 +942,7 @@ class MayoresService
 
         $autoload = \MVC_ROOT . '/vendor/autoload.php';
         if (file_exists($autoload)) require_once $autoload;
-        $pdf = new \Spipu\Html2Pdf\Html2Pdf('L', 'A4', 'es');
+        $pdf = new \Spipu\Html2Pdf\Html2Pdf($horizontal ? 'L' : 'P', 'A4', 'es');
         // Por bloques: con un solo writeHTML el tiempo crece al cuadrado de los movimientos.
         \App\Helpers\PdfPorBloques::escribir($pdf, $inicio, "<tr>{$th}</tr>", $filas, $final);
         if (ob_get_length()) ob_end_clean();

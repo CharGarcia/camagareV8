@@ -50,8 +50,9 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
 
     <!-- ── Tarjeta de control fija (título + filtros + KPIs) ── -->
     <div class="card cmg-control-card border-0 shadow-sm rounded-3 mb-3">
-        <div class="card-header bg-white border-bottom py-2 px-3">
+        <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center gap-2">
             <h5 class="mb-0 fw-bold"><i class="bi bi-journal-text me-2 text-primary"></i><?= htmlspecialchars($titulo) ?></h5>
+            <?= \App\Helpers\ColumnasReporte::boton($rutaModulo) ?>
         </div>
         <div class="card-body p-3">
             <form id="formFiltros" onsubmit="event.preventDefault(); generarReporte();" class="d-flex flex-wrap align-items-start gap-2">
@@ -254,6 +255,61 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
 
 <script>
     const urlBase = '<?= $urlBaseReporte ?>';
+
+    // ── Columnas de la tabla según «Personalizar» (por empresa) ─────────────────────
+    // `visible` viene de App\Helpers\ColumnasReporte; las filas de la cuenta, SALDO INICIAL /
+    // FINAL, SUBTOTAL y TOTAL GENERAL se acomodan a las columnas visibles (colspan).
+    let MAYOR_COLS = <?= json_encode($columnasMayor, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+    const MAYOR_ANCHOS = { fecha: '9%', comprobante: '11%', documento: '12%', tercero: '16%', glosa: '24%', debe: '9%', haber: '9%', saldo: '10%' };
+    const MAYOR_TEXTO  = ['fecha', 'comprobante', 'documento', 'tercero', 'glosa'];
+    let ultimoMayor = null; // último reporte en pantalla, para repintarlo al personalizar
+
+    function mayorVisibles() {
+        const v = MAYOR_COLS.filter(c => c.visible).map(c => c.clave);
+        return v.length ? v : MAYOR_COLS.map(c => c.clave);
+    }
+    // Celdas de una fila en el orden de las columnas visibles (celdas: clave => <td>; falta = vacía).
+    function mayorCeldas(celdas, vis) {
+        return vis.map(k => celdas[k] ?? '<td></td>').join('');
+    }
+    // Columnas de texto visibles (todo lo que va a la izquierda de los importes).
+    function mayorNTexto(vis) {
+        return vis.filter(k => MAYOR_TEXTO.includes(k)).length;
+    }
+    // Fila de saldo (inicial o final): fecha en su columna o en la etiqueta; el saldo en su
+    // columna o, si está oculta, junto a la etiqueta.
+    function mayorFilaSaldo(vis, fecha, etiqueta, title, valor) {
+        const hay = k => vis.includes(k);
+        const span = Math.max(1, mayorNTexto(vis) - (hay('fecha') ? 1 : 0));
+        const etq = etiqueta + (hay('fecha') ? '' : ' AL ' + (fecha || '')) + (hay('saldo') ? '' : ': ' + formatMoney(valor));
+        return '<tr class="tr-saldo-inicial">'
+            + (hay('fecha') ? `<td class="text-center text-nowrap">${fecha || ''}</td>` : '')
+            + `<td colspan="${span}" class="text-end" title="${title}">${etq}</td>`
+            + (hay('debe') ? '<td></td>' : '') + (hay('haber') ? '<td></td>' : '')
+            + (hay('saldo') ? `<td class="text-end">${formatMoney(valor)}</td>` : '')
+            + '</tr>';
+    }
+    // Fila de totales (SUBTOTAL / TOTAL GENERAL): etiqueta sobre las columnas de texto.
+    function mayorFilaTotal(vis, clase, etiqueta, debe, haber) {
+        return `<tr class="${clase}"><td colspan="${mayorNTexto(vis)}" class="text-end">${etiqueta}</td>`
+            + (vis.includes('debe') ? `<td class="text-end">${formatMoney(debe)}</td>` : '')
+            + (vis.includes('haber') ? `<td class="text-end">${formatMoney(haber)}</td>` : '')
+            + (vis.includes('saldo') ? '<td></td>' : '')
+            + '</tr>';
+    }
+
+    // «Personalizar»: el reporte tiene una sola vista. Tras guardar, se repinta lo que esté
+    // en pantalla con las columnas nuevas (Excel y PDF las toman al descargar).
+    window.CMG_vistaReporteActual = () => 'MOVIMIENTOS';
+    document.addEventListener('reportePersonalizado', function (e) {
+        const vistas = e.detail && e.detail.vistas;
+        const v = Array.isArray(vistas) ? vistas.find(x => x.vista === 'MOVIMIENTOS') : null;
+        if (v) {
+            const vis = Object.fromEntries(v.columnas.map(c => [c.clave, !!c.pantalla]));
+            MAYOR_COLS = MAYOR_COLS.map(c => ({ ...c, visible: vis[c.clave] ?? c.visible }));
+        }
+        if (ultimoMayor) renderMayor(ultimoMayor);
+    });
 
     function actualizarFechas() {
         const anio = document.getElementById('filtro_anio').value;
@@ -458,6 +514,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
     }
 
     function limpiarFiltros() {
+        ultimoMayor = null; // sin reporte en pantalla: «Personalizar» no repinta nada
         const form = document.getElementById('formFiltros');
         form.reset();
         // Los hidden no vuelven a vacío con reset(): su valor por defecto es el atributo, que cambia al asignarlo.
@@ -473,6 +530,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
     }
 
     function renderMayor(data) {
+        ultimoMayor = data;
         actualizarStats(data);
         document.getElementById('btnExpandirTodo').classList.add('d-none');
         if (!data.cuentas || !data.cuentas.length) {
@@ -481,74 +539,54 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
             return;
         }
 
+        // Columnas visibles («Personalizar»): todas las filas usan su número para los colspan.
+        const vis = mayorVisibles();
+        const n = vis.length;
         let html = '<table class="tabla-reporte">';
-        html += `<thead><tr>
-                    <th width="9%">Fecha</th>
-                    <th width="11%">Comprobante</th>
-                    <th width="12%">Documento Ref.</th>
-                    <th width="16%">Tercero</th>
-                    <th width="24%">Glosa</th>
-                    <th width="9%" class="text-end">Debe</th>
-                    <th width="9%" class="text-end">Haber</th>
-                    <th width="10%" class="text-end">Saldo</th>
-                </tr></thead>`;
+        html += '<thead><tr>' + MAYOR_COLS.filter(c => vis.includes(c.clave)).map(c =>
+            `<th width="${MAYOR_ANCHOS[c.clave] || ''}" data-col="${c.clave}"${c.clase === 'text-end' ? ' class="text-end"' : ''}>${c.titulo}</th>`
+        ).join('') + '</tr></thead>';
 
         data.cuentas.forEach(cuenta => {
             // Un <tbody> por cuenta (HTML permite varios) para poder mostrar/ocultar el
             // grupo completo al filtrar con el buscador, sin tocar el <thead>.
             html += `<tbody class="grupo-cuenta">`;
-            html += `<tr class="tr-grupo"><td colspan="8"><i class="bi bi-journal-text me-2"></i> ${cuenta.codigo} - ${cuenta.nombre}</td></tr>`;
+            html += `<tr class="tr-grupo"><td colspan="${n}"><i class="bi bi-journal-text me-2"></i> ${cuenta.codigo} - ${cuenta.nombre}</td></tr>`;
             // Saldo de la cuenta al día anterior a la fecha inicial (parte de la última apertura).
-            html += `<tr class="tr-saldo-inicial">
-                        <td class="text-center text-nowrap">${data.fecha_saldo_inicial || ''}</td>
-                        <td colspan="4" class="text-end" title="Saldo de la cuenta al día anterior a la fecha inicial">SALDO INICIAL</td>
-                        <td></td><td></td>
-                        <td class="text-end">${formatMoney(cuenta.saldo_inicial || 0)}</td>
-                    </tr>`;
+            html += mayorFilaSaldo(vis, data.fecha_saldo_inicial, 'SALDO INICIAL', 'Saldo de la cuenta al día anterior a la fecha inicial', cuenta.saldo_inicial || 0);
 
             cuenta.movimientos.forEach(mov => {
                 const de = parseFloat(mov.debe) || 0;
                 const ha = parseFloat(mov.haber) || 0;
                 const glosa = mov.referencia_detalle || mov.concepto || '';
                 // Flecha ▸: el asiento sumó en esta cuenta varias líneas del ingreso/egreso.
+                // Va con la fecha o, si esa columna no se muestra, con el comprobante.
                 const flecha = mov.desglosable
                     ? `<button type="button" class="btn-desglose" onclick="toggleDesglose(this)" title="Ver las líneas del documento que forman este valor"><i class="bi bi-caret-right-fill"></i></button>`
                     : '';
-                html += `<tr class="fila-mov${mov.apertura ? ' fila-apertura' : ''}" ${mov.desglosable ? `data-linea="${mov.id_linea}" data-lado="${de > 0 ? 'debe' : 'haber'}"` : ''}>
-                    <td class="text-center text-nowrap">${flecha}${mov.fecha_asiento}</td>
-                    <td class="text-center"><a href="#" onclick="event.preventDefault(); ASIENTO_abrirModal(${mov.id_asiento});" class="text-decoration-none fw-bold" title="Ver asiento contable">${mov.numero_comprobante || 'S/N'}</a></td>
-                    <td>${docRefHtml(mov)}</td>
-                    <td>${mov.tercero || ''}</td>
-                    <td><small>${glosa}</small></td>
-                    <td class="text-end ${de > 0 ? 'text-dark' : 'text-muted'}">${formatMoney(de)}</td>
-                    <td class="text-end ${ha > 0 ? 'text-dark' : 'text-muted'}">${formatMoney(ha)}</td>
-                    <td class="text-end fw-bold">${formatMoney(mov.saldo_acumulado)}</td>
-                </tr>`;
+                const conFecha = vis.includes('fecha');
+                html += `<tr class="fila-mov${mov.apertura ? ' fila-apertura' : ''}" ${mov.desglosable ? `data-linea="${mov.id_linea}" data-lado="${de > 0 ? 'debe' : 'haber'}"` : ''}>`
+                    + mayorCeldas({
+                        fecha:       `<td class="text-center text-nowrap">${flecha}${mov.fecha_asiento}</td>`,
+                        comprobante: `<td class="text-center${conFecha ? '' : ' text-nowrap'}">${conFecha ? '' : flecha}<a href="#" onclick="event.preventDefault(); ASIENTO_abrirModal(${mov.id_asiento});" class="text-decoration-none fw-bold" title="Ver asiento contable">${mov.numero_comprobante || 'S/N'}</a></td>`,
+                        documento:   `<td>${docRefHtml(mov)}</td>`,
+                        tercero:     `<td>${mov.tercero || ''}</td>`,
+                        glosa:       `<td><small>${glosa}</small></td>`,
+                        debe:        `<td class="text-end ${de > 0 ? 'text-dark' : 'text-muted'}">${formatMoney(de)}</td>`,
+                        haber:       `<td class="text-end ${ha > 0 ? 'text-dark' : 'text-muted'}">${formatMoney(ha)}</td>`,
+                        saldo:       `<td class="text-end fw-bold">${formatMoney(mov.saldo_acumulado)}</td>`,
+                    }, vis)
+                    + '</tr>';
             });
 
-            html += `<tr class="tr-total">
-                        <td colspan="5" class="text-end">SUBTOTAL ${cuenta.codigo}</td>
-                        <td class="text-end">${formatMoney(cuenta.subtotal_debe)}</td>
-                        <td class="text-end">${formatMoney(cuenta.subtotal_haber)}</td>
-                        <td></td>
-                    </tr>`;
+            html += mayorFilaTotal(vis, 'tr-total', `SUBTOTAL ${cuenta.codigo}`, cuenta.subtotal_debe, cuenta.subtotal_haber);
             // Saldo de la cuenta a la fecha final (cierra la cuenta como el SALDO INICIAL la abre).
-            html += `<tr class="tr-saldo-inicial">
-                        <td class="text-center text-nowrap">${data.fecha_saldo_final || ''}</td>
-                        <td colspan="4" class="text-end" title="Saldo de la cuenta a la fecha final">SALDO FINAL</td>
-                        <td></td><td></td>
-                        <td class="text-end">${formatMoney(cuenta.saldo_final)}</td>
-                    </tr>`;
-            html += '<tr><td colspan="8" style="height:12px; border:none;"></td></tr>';
+            html += mayorFilaSaldo(vis, data.fecha_saldo_final, 'SALDO FINAL', 'Saldo de la cuenta a la fecha final', cuenta.saldo_final);
+            html += `<tr><td colspan="${n}" style="height:12px; border:none;"></td></tr>`;
             html += '</tbody>';
         });
 
-        html += `<tbody><tr class="tr-total-general">
-                    <td colspan="5" class="text-end">TOTAL GENERAL</td>
-                    <td class="text-end">${formatMoney(data.totales.debe)}</td>
-                    <td class="text-end">${formatMoney(data.totales.haber)}</td>
-                    <td></td>
-                </tr></tbody>`;
+        html += '<tbody>' + mayorFilaTotal(vis, 'tr-total-general', 'TOTAL GENERAL', data.totales.debe, data.totales.haber) + '</tbody>';
 
         html += '</table>';
         document.getElementById('content-reporte').innerHTML = html;
@@ -648,33 +686,44 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
     }
 
     function htmlDesglose(tr, d) {
+        // Mismas columnas visibles que el reporte («Personalizar»).
+        const vis = mayorVisibles();
+        const n = vis.length;
         const lado = tr.dataset.lado;
-        const celdaMonto = (v) => lado === 'debe'
-            ? `<td class="text-end">${formatMoney(v)}</td><td></td>`
-            : `<td></td><td class="text-end">${formatMoney(v)}</td>`;
+        const monto = (v) => lado === 'debe'
+            ? { debe: `<td class="text-end">${formatMoney(v)}</td>` }
+            : { haber: `<td class="text-end">${formatMoney(v)}</td>` };
+        // Nota a lo ancho de la fila: una celda vacía de sangría y el texto en el resto.
+        const nota = (texto, spanTexto, montos) => {
+            const sangria = n > 1 ? '<td></td>' : '';
+            if (spanTexto === null) {
+                return `<tr class="fila-desglose ajuste">${sangria}<td colspan="${Math.max(1, n - (n > 1 ? 1 : 0))}"><small>${texto}</small></td></tr>`;
+            }
+            const nTexto = mayorNTexto(vis);
+            const span = Math.max(1, nTexto - (nTexto > 1 ? 1 : 0));
+            return `<tr class="fila-desglose ajuste">${nTexto > 1 ? '<td></td>' : ''}<td colspan="${span}"><small>${texto}</small></td>`
+                + ['debe', 'haber', 'saldo'].filter(k => vis.includes(k)).map(k => montos[k] ?? '<td></td>').join('') + '</tr>';
+        };
         if (!d || (!d.lineas.length && !d.ajuste)) {
-            return `<tr class="fila-desglose ajuste"><td></td><td colspan="7">No se encontraron líneas del documento para esta cuenta.</td></tr>`;
+            return nota('No se encontraron líneas del documento para esta cuenta.', null);
         }
         let html = '';
         d.lineas.forEach(l => {
-            html += `<tr class="fila-desglose">
-                <td></td>
-                <td class="text-center"><small>${escDesglose(l.tipo)}</small></td>
-                <td><small>${escDesglose(l.numero)}</small></td>
-                <td></td>
-                <td><small>${escDesglose(l.descripcion)}</small></td>
-                ${celdaMonto(l.monto)}
-                <td></td>
-            </tr>`;
+            html += '<tr class="fila-desglose">' + mayorCeldas({
+                comprobante: `<td class="text-center"><small>${escDesglose(l.tipo)}</small></td>`,
+                documento:   `<td><small>${escDesglose(l.numero)}</small></td>`,
+                glosa:       `<td><small>${escDesglose(l.descripcion)}</small></td>`,
+                ...monto(l.monto),
+            }, vis) + '</tr>';
         });
         if (Math.abs(d.ajuste) >= 0.005) {
             const motivo = d.lineas.length
                 ? 'Ajuste del asiento (redondeo o valor sin línea propia en el documento)'
                 : 'Valor del asiento sin línea identificable en el documento';
-            html += `<tr class="fila-desglose ajuste"><td></td><td colspan="4"><small>${motivo}</small></td>${celdaMonto(d.ajuste)}<td></td></tr>`;
+            html += nota(motivo, true, monto(d.ajuste));
         }
         if (d.lineas_asiento > 1) {
-            html += `<tr class="fila-desglose ajuste"><td></td><td colspan="7"><small>Esta cuenta tiene ${d.lineas_asiento} líneas en el mismo asiento: el detalle corresponde al total de la cuenta (${formatMoney(d.total_cuenta)}).</small></td></tr>`;
+            html += nota(`Esta cuenta tiene ${d.lineas_asiento} líneas en el mismo asiento: el detalle corresponde al total de la cuenta (${formatMoney(d.total_cuenta)}).`, null);
         }
         return html;
     }
@@ -780,3 +829,5 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
 <script>window.DOCORIGEN_URL = '<?= $urlBaseReporte ?>/getDocumentoOrigenAjax';</script>
 <script src="<?= $base ?>/js/modulos/documento_origen_modal.js?v=<?= asset_ver('/js/modulos/documento_origen_modal.js') ?>"></script>
 <script src="<?= $base ?>/js/modulos/asientos_pendientes.js?v=<?= asset_ver('/js/modulos/asientos_pendientes.js') ?>"></script>
+
+<?= \App\Helpers\ColumnasReporte::modal($rutaModulo) ?>

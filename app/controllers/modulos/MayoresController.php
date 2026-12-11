@@ -47,6 +47,9 @@ class MayoresController extends BaseModuloController
             'centrosCosto' => $this->service->getCentrosCostoActivos($idEmpresa),
             'proyectos' => $this->service->getProyectosActivos($idEmpresa),
             'rutaModulo' => $this->getRutaModulo(),
+            // Columnas de la tabla en pantalla según «Personalizar» (visible por columna).
+            'columnasMayor' => \App\Services\modulos\ReportePersonalizacionService::crear()
+                ->pantallaJs($idEmpresa, $this->getRutaModulo(), 'MOVIMIENTOS'),
             'perm' => $this->getPermisos(),
             'fullWidth' => true,
         ]);
@@ -291,6 +294,16 @@ class MayoresController extends BaseModuloController
         $this->json(['success' => true, 'data' => $data]);
     }
 
+    /**
+     * Personalización de la empresa («Personalizar», App\Helpers\ColumnasReporte): columnas
+     * visibles de cada medio (clave => definición, en su orden) y orientación del PDF.
+     */
+    private function personalizacion(): array
+    {
+        return \App\Services\modulos\ReportePersonalizacionService::crear()
+            ->resolver((int) $_SESSION['id_empresa'], $this->getRutaModulo(), 'MOVIMIENTOS');
+    }
+
     public function exportExcel(): void
     {
         $this->requireLeer();
@@ -303,7 +316,7 @@ class MayoresController extends BaseModuloController
 
         try {
             $datos = $this->service->generarMayor($idEmpresa, $filtros);
-            $this->service->exportarExcel($idEmpresa, $datos, $filtros, (string) $empresaNombre);
+            $this->service->exportarExcel($idEmpresa, $datos, $filtros, (string) $empresaNombre, $this->personalizacion()['excel']);
         } catch (\Throwable $th) {
             \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['success' => false, 'error' => 'Error al generar Excel: ' . $th->getMessage()]);
@@ -322,7 +335,8 @@ class MayoresController extends BaseModuloController
 
         try {
             $datos = $this->service->generarMayor($idEmpresa, $filtros);
-            $this->service->exportarPdf($idEmpresa, $datos, $filtros, (string) $empresaNombre);
+            $pers = $this->personalizacion();
+            $this->service->exportarPdf($idEmpresa, $datos, $filtros, (string) $empresaNombre, $pers['pdf'], (bool) $pers['horizontal']);
         } catch (\Throwable $th) {
             \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['success' => false, 'error' => 'Error al generar PDF: ' . $th->getMessage()]);

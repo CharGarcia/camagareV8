@@ -5,8 +5,8 @@ categoria: Reportes
 ruta_modulo: modulos/reporte_ingresos_egresos
 tipo: modulo
 visibilidad: todos
-etiquetas: reporte de ingresos y egresos, proyecto, por proyecto, ingresos y egresos de un proyecto, obra, anulados, ingresos anulados, egresos anulados, vigentes, movimiento de dinero, cobros y pagos, por tercero, forma de pago, formas de pago, forma de cobro, con qué pagó, efectivo o transferencia, concepto, vendedor, asesor, cobros por vendedor, comisiones, asesor del cliente, otros conceptos, saldo inicial, saldos iniciales, exportar, excel detallado, pdf, imprimir, logo en el pdf, totales en el pdf, reporte de ingresos por vendedor, reporte de egresos, pdf por vendedor, anticipo, anticipos, anticipo aplicado, cruce de anticipo, ingresos repetidos, ingreso duplicado, doble conteo, saldo de anticipos, anticipos por cliente, anticipos de proveedores, anticipos recibidos, anticipos entregados, entrada de dinero, salida de dinero, flujo de caja, monetario, no monetario, solo monetarios, cruces, compensaciones, favoritos, filtro favorito, detalle del ingreso, ver comprobante, clic en la fila, agrupado, por comprobante, una fila por ingreso, sin detallar facturas, como en el ingreso
-version: 1.15
+etiquetas: reporte de ingresos y egresos, proyecto, por proyecto, ingresos y egresos de un proyecto, obra, anulados, ingresos anulados, egresos anulados, vigentes, movimiento de dinero, cobros y pagos, por tercero, forma de pago, formas de pago, forma de cobro, con qué pagó, efectivo o transferencia, concepto, vendedor, asesor, cobros por vendedor, comisiones, asesor del cliente, otros conceptos, saldo inicial, saldos iniciales, exportar, excel detallado, pdf, imprimir, logo en el pdf, totales en el pdf, reporte de ingresos por vendedor, reporte de egresos, pdf por vendedor, anticipo, anticipos, anticipo aplicado, cruce de anticipo, ingresos repetidos, ingreso duplicado, doble conteo, saldo de anticipos, anticipos por cliente, anticipos de proveedores, anticipos recibidos, anticipos entregados, entrada de dinero, salida de dinero, flujo de caja, monetario, no monetario, solo monetarios, cruces, compensaciones, favoritos, filtro favorito, detalle del ingreso, ver comprobante, clic en la fila, agrupado, por comprobante, una fila por ingreso, sin detallar facturas, como en el ingreso, personalizar, personalizar reporte, ocultar columnas, columnas del pdf, columnas del excel, pdf horizontal, colspan
+version: 1.16
 orden: 30
 estado: activo
 ---
@@ -289,13 +289,42 @@ Reporte de Ventas:
 - Al final, la fila **TOTALES** con la suma de cada columna de valores y de
   conteos (en *Forma de cobro/pago* no se suman los comprobantes, porque uno
   cobrado con dos formas se contaría dos veces; sí los pagos).
-- Todas las vistas salen en hoja **vertical** (A4). Las vistas Documento (agrupado
+- Todas las vistas salen en hoja **vertical** (A4), salvo que el administrador
+  elija horizontal con **Personalizar**. Las vistas Documento (agrupado
   y detalle) y los movimientos de anticipos usan una letra algo más pequeña para
   que quepan todas las columnas; un texto largo pasa a la línea siguiente dentro de
   su celda. La cabecera de la tabla se repite en cada página y abajo va
   *Página X/Y*.
 - El PDF se arma fila por fila, así que sale en segundos aunque traiga miles de
   líneas (1.000 líneas, unos 7 segundos).
+
+## Personalizar las columnas del reporte (por empresa)
+
+Un administrador (nivel 2 o 3) ve el botón **Personalizar** en el encabezado de la
+tarjeta de filtros. Ahí decide, **para todos los usuarios de la empresa**, qué
+columnas salen en **pantalla**, en el **Excel** y en el **PDF** de cada forma de
+ver, y si el PDF sale **vertical u horizontal**. La ventana se abre en la vista
+que está elegida en *Ver por* (con *Anticipos* y un cliente o proveedor elegido,
+en la vista de sus movimientos); arriba se puede cambiar a otra vista.
+
+- Cada formato conserva sus columnas de siempre y solo se eligen las que se
+  ocultan. Una **raya (—)** indica que esa columna no existe en ese formato (por
+  ejemplo, *No monetario* de la vista agrupada solo existe en el Excel, y *Estado*
+  no va en el PDF).
+- Las columnas con **candado** (el número del comprobante, el tercero, la forma,
+  la fecha o el mes…) identifican la fila y siempre se muestran.
+- **Qué hoja del Excel sigue a qué vista**: la hoja *Ingresos y Egresos* sigue a
+  la vista **Documento (agrupado)** y la hoja *Detalle completo* a **Documento
+  (detalle)**, sea cual sea la vista elegida al exportar; la hoja de cada resumen
+  (por tercero, forma, día, mes, anticipos) sigue a su vista. La hoja *Cobros y
+  pagos* no se personaliza.
+- En el PDF, el importe con ingresos y egresos juntos sigue yendo en dos columnas
+  (Ingreso y Egreso): ocultar *Valor* / *Monto* quita las dos. Las columnas que
+  un filtro deja con un único valor se siguen quitando solas.
+- Sin personalizar, el reporte sale exactamente como antes. **Restablecer** vuelve
+  todas las vistas a sus valores por defecto.
+
+Más detalle en la guía *Personalizar un reporte para toda la empresa*.
 
 ## Para qué se usa
 
@@ -334,6 +363,7 @@ cobró cada vendedor, qué movimientos hubo por encima de cierto monto.
 
 ## Historial de cambios
 
+- **1.16** — Botón **Personalizar** (administradores): la empresa elige qué columnas salen en pantalla, Excel y PDF de cada vista y la orientación del PDF. La cabecera de la tabla y los avisos (sin resultados, generando…) ocupan siempre el ancho exacto de las columnas visibles.
 - **1.15** — Los botones **Limpiar** y **Mostrar** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros. El botón «Buscar» pasa a llamarse «Mostrar».
 - **1.14** — Columna **Forma de cobro/pago** en las vistas Documento (agrupado y detalle), en pantalla y en el PDF; en la primera hoja del Excel van detalladas (una por renglón, con operación bancaria, cheque y referencia).
 - **1.13** — El PDF sale siempre en hoja **vertical**, también en las vistas Documento (agrupado y detalle) y en los movimientos de anticipos, que antes salían en horizontal.

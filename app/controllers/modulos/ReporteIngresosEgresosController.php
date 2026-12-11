@@ -6,6 +6,8 @@ namespace App\controllers\modulos;
 
 use App\repositories\modulos\ReporteIngresosEgresosRepository;
 use App\repositories\modulos\VendedorRepository;
+use App\Helpers\ColumnasReporte;
+use App\Services\modulos\ReportePersonalizacionService;
 
 class ReporteIngresosEgresosController extends BaseModuloController
 {
@@ -46,6 +48,9 @@ class ReporteIngresosEgresosController extends BaseModuloController
             'proyectos'   => $this->repository->getProyectos($idEmpresa),
             'vendedores'  => (new VendedorRepository())->getVendedoresActivos($idEmpresa),
             'anios'       => $this->repository->getAnios($idEmpresa),
+            // Cabecera de la vista por defecto (Documento agrupado) antes de la primera consulta:
+            // la dibuja el navegador con estas columnas (y la rehace si se personaliza).
+            'cabInicio'   => ReportePersonalizacionService::crear()->pantallaJs($idEmpresa, $this->getRutaModulo(), 'COMPROBANTE'),
             'fullWidth'   => true,
             'base'        => BASE_URL,
         ]);
@@ -85,47 +90,51 @@ class ReporteIngresosEgresosController extends BaseModuloController
             $f = $this->getFiltros();
 
             $stats = $this->repository->getEstadisticas($idEmpresa, $f);
+            // Columnas de la vista en pantalla, sin las que la empresa ocultó («Personalizar»).
+            $vista = $this->vistaPersonalizacion($f);
+            $oc    = $this->ocultas($vista, 'pantalla');
+            $n     = $this->nColumnas($vista, $oc);
 
-            switch ($f['ver_por']) {
+            switch ($vista) {
                 case 'COMPROBANTE':
                     $rows = $this->repository->getReporteAgrupadoComprobante($idEmpresa, $f);
-                    $rowsHtml = $this->renderComprobante($rows);
+                    $rowsHtml = $this->renderComprobante($rows, $oc, $n);
                     break;
                 case 'TERCERO':
                     $rows = $this->repository->getReporteAgrupadoTercero($idEmpresa, $f);
-                    $rowsHtml = $this->renderAgrupado($rows);
+                    $rowsHtml = $this->renderAgrupado($rows, $oc, $n);
                     break;
                 case 'FORMA':
                     $rows = $this->repository->getReporteAgrupadoForma($idEmpresa, $f);
-                    $rowsHtml = $this->renderForma($rows);
+                    $rowsHtml = $this->renderForma($rows, $oc, $n);
                     break;
                 case 'FECHA':
-                    $rows = $this->repository->getReporteAgrupadoFecha($idEmpresa, $f);
-                    $rowsHtml = $this->renderPeriodo($rows, 'FECHA');
-                    break;
                 case 'MES':
-                    $rows = $this->repository->getReporteAgrupadoMes($idEmpresa, $f);
-                    $rowsHtml = $this->renderPeriodo($rows, 'MES');
+                    $rows = $vista === 'MES' ? $this->repository->getReporteAgrupadoMes($idEmpresa, $f)
+                                             : $this->repository->getReporteAgrupadoFecha($idEmpresa, $f);
+                    $rowsHtml = $this->renderPeriodo($rows, $vista, $oc, $n);
+                    break;
+                case 'ANTICIPOS_MOV':
+                    $mov  = $this->repository->getAnticiposMovimientos($idEmpresa, $f);
+                    $rows = $mov['movimientos'];
+                    $rowsHtml = $this->renderAnticiposMovimientos($mov, $oc, $n);
                     break;
                 case 'ANTICIPOS':
-                    if ($this->anticiposDeUnTercero($f)) {
-                        $mov  = $this->repository->getAnticiposMovimientos($idEmpresa, $f);
-                        $rows = $mov['movimientos'];
-                        $rowsHtml = $this->renderAnticiposMovimientos($mov);
-                    } else {
-                        $rows = $this->repository->getAnticiposResumen($idEmpresa, $f);
-                        $rowsHtml = $this->renderAnticipos($rows);
-                    }
+                    $rows = $this->repository->getAnticiposResumen($idEmpresa, $f);
+                    $rowsHtml = $this->renderAnticipos($rows, $oc, $n);
                     break;
                 default:
                     $rows = $this->repository->getReporteDetallado($idEmpresa, $f);
-                    $rowsHtml = $this->renderDetalle($rows);
+                    $rowsHtml = $this->renderDetalle($rows, $oc, $n);
             }
 
             $urlBase = BASE_URL . '/' . $this->getRutaModulo();
             $qs      = http_build_query($f);
             echo json_encode([
                 'ok'        => true,
+                'vista'     => $vista,
+                'head'      => $this->theadHtml($vista, $oc),
+                'columnas'  => $n,
                 'rows'      => $rowsHtml,
                 'total'     => count($rows),
                 'ver_por'   => $f['ver_por'],
@@ -192,6 +201,91 @@ class ReporteIngresosEgresosController extends BaseModuloController
         return $f['tercero_id'] > 0 && in_array($f['tercero_tipo'], ['CLIENTE', 'PROVEEDOR'], true);
     }
 
+    // ── Personalización por empresa (botón «Personalizar») ────────────────────
+    // Catálogo: App\Helpers\ColumnasReporte. Cada medio (pantalla, Excel, PDF) conserva sus
+    // columnas de siempre y aquí solo se quitan las que la empresa ocultó.
+
+    /** Columnas ocultas por vista y medio ya resueltas en esta petición. */
+    private array $ocultasCache = [];
+
+    /** Vista del catálogo que corresponde a los filtros («Ver por» y, en Anticipos, si hay un tercero). */
+    private function vistaPersonalizacion(array $f): string
+    {
+        if ($f['ver_por'] === 'ANTICIPOS' && $this->anticiposDeUnTercero($f)) {
+            return 'ANTICIPOS_MOV';
+        }
+        return isset(ColumnasReporte::vistas($this->getRutaModulo())[$f['ver_por']]) ? $f['ver_por'] : 'DETALLE';
+    }
+
+    /** Configuración resuelta de una vista (columnas por medio y orientación). */
+    private function personalizacion(string $vista): array
+    {
+        return ReportePersonalizacionService::crear()
+            ->resolver((int) $_SESSION['id_empresa'], $this->getRutaModulo(), $vista);
+    }
+
+    /** Columnas ocultas de una vista en un medio ('pantalla' | 'excel' | 'pdf'): clave => true. */
+    private function ocultas(string $vista, string $medio): array
+    {
+        if (!isset($this->ocultasCache[$vista])) {
+            $res   = $this->personalizacion($vista);
+            $todas = ColumnasReporte::columnas($this->getRutaModulo(), $vista);
+            foreach (['pantalla', 'excel', 'pdf'] as $m) {
+                $this->ocultasCache[$vista][$m] = array_fill_keys(array_keys(array_diff_key($todas, $res[$m])), true);
+            }
+        }
+        return $this->ocultasCache[$vista][$medio];
+    }
+
+    /** Columnas de la vista en pantalla (catálogo, en su orden), sin las ocultas. */
+    private function columnasPantalla(string $vista, array $ocultas): array
+    {
+        return array_filter(
+            ColumnasReporte::columnas($this->getRutaModulo(), $vista),
+            static fn (array $c, string $clave): bool => !isset($ocultas[$clave]) && !in_array('pantalla', $c['no'], true),
+            ARRAY_FILTER_USE_BOTH
+        );
+    }
+
+    /** Número de columnas visibles en pantalla (para los colspan de las filas de aviso). */
+    private function nColumnas(string $vista, array $ocultas): int
+    {
+        return max(1, count($this->columnasPantalla($vista, $ocultas)));
+    }
+
+    /** Fila de encabezado de la tabla en pantalla para la vista. */
+    private function theadHtml(string $vista, array $ocultas): string
+    {
+        $cols  = $this->columnasPantalla($vista, $ocultas);
+        $claves = array_keys($cols);
+        $html  = '<tr>';
+        foreach ($cols as $clave => $c) {
+            $cls = trim(ColumnasReporte::claseAlinear($c['alinear'])
+                . ($clave === $claves[0] ? ' ps-3' : '')
+                . ($clave === end($claves) ? ' pe-3' : ''));
+            $html .= '<th data-col="' . $clave . '"' . ($cls !== '' ? ' class="' . $cls . '"' : '') . '>' . htmlspecialchars($c['titulo']) . '</th>';
+        }
+        return $html . '</tr>';
+    }
+
+    /** Une las celdas de una fila, sin las columnas ocultas ($celdas: clave => <td>). */
+    private static function unirCeldas(array $celdas, array $ocultas): string
+    {
+        $html = '';
+        foreach ($celdas as $clave => $td) {
+            if (!isset($ocultas[$clave])) {
+                $html .= $td;
+            }
+        }
+        return $html;
+    }
+
+    /** Fila de aviso (sin resultados) que ocupa todo el ancho de la tabla. */
+    private static function filaVacia(int $n, string $icono, string $texto): string
+    {
+        return '<tr><td colspan="' . $n . '" class="text-center py-5 text-muted"><i class="bi ' . $icono . ' fs-3 d-block mb-2"></i>' . $texto . '</td></tr>';
+    }
+
     // ── Render de filas ───────────────────────────────────────────────────────
 
     private function badgeFlujo(string $flujo): string
@@ -201,32 +295,45 @@ class ReporteIngresosEgresosController extends BaseModuloController
             : '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">Egreso</span>';
     }
 
-    private function renderDetalle(array $rows): string
+    /** Badge del estado del comprobante (Anulado en rojo; el resto en gris). */
+    private static function badgeEstado(?string $estado): string
+    {
+        $estado = strtolower((string) $estado);
+        return $estado === 'anulado'
+            ? '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">Anulado</span>'
+            : '<span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">' . htmlspecialchars(ucfirst($estado ?: 'registrado')) . '</span>';
+    }
+
+    /** Celda de texto recortada con el texto completo en el tooltip. */
+    private static function tdRecortado(mixed $texto, int $maxPx, string $extra = '', mixed $title = null, string $prefijoHtml = ''): string
+    {
+        return '<td class="text-truncate' . ($extra !== '' ? ' ' . $extra : '') . '" style="max-width:' . $maxPx . 'px" title="'
+             . htmlspecialchars((string) ($title ?? $texto)) . '">' . $prefijoHtml . htmlspecialchars((string) $texto) . '</td>';
+    }
+
+    private function renderDetalle(array $rows, array $oc, int $n): string
     {
         if (empty($rows)) {
-            return '<tr><td colspan="11" class="text-center py-5 text-muted"><i class="bi bi-search fs-3 d-block mb-2"></i>Sin resultados para los filtros seleccionados.</td></tr>';
+            return self::filaVacia($n, 'bi-search', 'Sin resultados para los filtros seleccionados.');
         }
         $h = '';
         foreach ($rows as $r) {
-            $fecha = !empty($r['fecha']) ? date('d-m-Y', strtotime($r['fecha'])) : '—';
             $signo = $r['tipo_flujo'] === 'INGRESO' ? 'text-success' : 'text-danger';
-            $estado = strtolower($r['estado'] ?? '');
-            $estBadge = $estado === 'anulado'
-                ? '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">Anulado</span>'
-                : '<span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">' . htmlspecialchars(ucfirst($estado ?: 'registrado')) . '</span>';
             $h .= self::trComprobante($r['tipo_flujo'], (int) $r['id_comprobante'], (string) ($r['numero'] ?? ''), (string) ($r['tercero_nombre'] ?? ''))
-                . '<td>' . $this->badgeFlujo($r['tipo_flujo']) . '</td>'
-                . '<td><code class="text-secondary">' . htmlspecialchars($r['numero'] ?? '') . '</code></td>'
-                . '<td>' . $fecha . '</td>'
-                . '<td class="text-truncate" style="max-width:200px" title="' . htmlspecialchars($r['tercero_nombre'] ?? '') . '">' . htmlspecialchars($r['tercero_nombre'] ?? '—') . '</td>'
-                . '<td class="text-truncate" style="max-width:140px" title="' . htmlspecialchars($r['vendedor'] ?? '') . '">' . htmlspecialchars($r['vendedor'] ?? '') . '</td>'
-                . '<td><span class="badge bg-light text-dark border">' . htmlspecialchars($r['tipo_documento'] ?? '') . '</span> ' . htmlspecialchars($r['numero_documento'] ?? '') . '</td>'
-                . '<td class="text-truncate text-muted" style="max-width:220px" title="' . htmlspecialchars($r['descripcion'] ?? '') . '">' . htmlspecialchars($r['descripcion'] ?? '') . '</td>'
-                . '<td>' . htmlspecialchars($r['concepto'] ?? '') . '</td>'
-                . '<td class="text-truncate" style="max-width:180px" title="' . htmlspecialchars($r['formas'] ?? '') . '">' . htmlspecialchars($r['formas_nombres'] ?? '') . '</td>'
-                . '<td class="text-center">' . $estBadge . '</td>'
-                . '<td class="text-end fw-bold ' . $signo . '">$' . number_format((float)($r['monto'] ?? 0), 2)
-                . self::notaNoMonetario((float)($r['monto_anticipo'] ?? 0), (float)($r['monto_otros'] ?? 0)) . '</td>'
+                . self::unirCeldas([
+                    'flujo'            => '<td>' . $this->badgeFlujo($r['tipo_flujo']) . '</td>',
+                    'numero'           => '<td><code class="text-secondary">' . htmlspecialchars($r['numero'] ?? '') . '</code></td>',
+                    'fecha'            => '<td>' . (!empty($r['fecha']) ? date('d-m-Y', strtotime($r['fecha'])) : '—') . '</td>',
+                    'tercero'          => self::tdRecortado($r['tercero_nombre'] ?? '—', 200, '', $r['tercero_nombre'] ?? ''),
+                    'asesor'           => self::tdRecortado($r['vendedor'] ?? '', 140),
+                    'numero_documento' => '<td><span class="badge bg-light text-dark border">' . htmlspecialchars($r['tipo_documento'] ?? '') . '</span> ' . htmlspecialchars($r['numero_documento'] ?? '') . '</td>',
+                    'descripcion'      => self::tdRecortado($r['descripcion'] ?? '', 220, 'text-muted'),
+                    'concepto'         => '<td>' . htmlspecialchars($r['concepto'] ?? '') . '</td>',
+                    'formas'           => self::tdRecortado($r['formas_nombres'] ?? '', 180, '', $r['formas'] ?? ''),
+                    'estado'           => '<td class="text-center">' . self::badgeEstado($r['estado'] ?? '') . '</td>',
+                    'monto'           => '<td class="text-end fw-bold ' . $signo . '">$' . number_format((float)($r['monto'] ?? 0), 2)
+                        . self::notaNoMonetario((float)($r['monto_anticipo'] ?? 0), (float)($r['monto_otros'] ?? 0)) . '</td>',
+                ], $oc)
                 . '</tr>';
         }
         return $h;
@@ -236,35 +343,31 @@ class ReporteIngresosEgresosController extends BaseModuloController
      * Vista Documento (agrupado): una fila por ingreso/egreso, como se registró; los
      * documentos que cancela van juntos en una sola celda.
      */
-    private function renderComprobante(array $rows): string
+    private function renderComprobante(array $rows, array $oc, int $n): string
     {
         if (empty($rows)) {
-            return '<tr><td colspan="11" class="text-center py-5 text-muted"><i class="bi bi-search fs-3 d-block mb-2"></i>Sin resultados para los filtros seleccionados.</td></tr>';
+            return self::filaVacia($n, 'bi-search', 'Sin resultados para los filtros seleccionados.');
         }
         $h = '';
         foreach ($rows as $r) {
-            $fecha = !empty($r['fecha']) ? date('d-m-Y', strtotime($r['fecha'])) : '—';
-            $signo = $r['tipo_flujo'] === 'INGRESO' ? 'text-success' : 'text-danger';
-            $estado = strtolower($r['estado'] ?? '');
-            $estBadge = $estado === 'anulado'
-                ? '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">Anulado</span>'
-                : '<span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">' . htmlspecialchars(ucfirst($estado ?: 'registrado')) . '</span>';
+            $signo  = $r['tipo_flujo'] === 'INGRESO' ? 'text-success' : 'text-danger';
             $lineas = (int) ($r['lineas'] ?? 0);
             $h .= self::trComprobante($r['tipo_flujo'], (int) $r['id_comprobante'], (string) ($r['numero'] ?? ''), (string) ($r['tercero_nombre'] ?? ''))
-                . '<td>' . $this->badgeFlujo($r['tipo_flujo']) . '</td>'
-                . '<td><code class="text-secondary">' . htmlspecialchars($r['numero'] ?? '') . '</code></td>'
-                . '<td>' . $fecha . '</td>'
-                . '<td class="text-truncate" style="max-width:220px" title="' . htmlspecialchars($r['tercero_nombre'] ?? '') . '">' . htmlspecialchars($r['tercero_nombre'] ?? '—') . '</td>'
-                . '<td class="text-truncate" style="max-width:140px" title="' . htmlspecialchars($r['asesor'] ?? '') . '">' . htmlspecialchars($r['asesor'] ?? '') . '</td>'
-                . '<td class="text-truncate" style="max-width:320px" title="' . htmlspecialchars($r['detalle'] ?? '') . '">'
-                . ($lineas > 1 ? '<span class="badge bg-light text-dark border me-1">' . $lineas . ' doc.</span>' : '')
-                . htmlspecialchars($r['documentos'] ?? '') . '</td>'
-                . '<td class="text-truncate text-muted" style="max-width:200px" title="' . htmlspecialchars($r['observaciones'] ?? '') . '">' . htmlspecialchars($r['observaciones'] ?? '') . '</td>'
-                . '<td>' . htmlspecialchars($r['concepto'] ?? '') . '</td>'
-                . '<td class="text-truncate" style="max-width:220px" title="' . htmlspecialchars($r['formas'] ?? '') . '">' . htmlspecialchars($r['formas'] ?? '') . '</td>'
-                . '<td class="text-center">' . $estBadge . '</td>'
-                . '<td class="text-end fw-bold ' . $signo . '">$' . number_format((float)($r['valor'] ?? 0), 2)
-                . self::notaNoMonetario((float)($r['monto_anticipo'] ?? 0), (float)($r['monto_otros'] ?? 0)) . '</td>'
+                . self::unirCeldas([
+                    'flujo'         => '<td>' . $this->badgeFlujo($r['tipo_flujo']) . '</td>',
+                    'numero'        => '<td><code class="text-secondary">' . htmlspecialchars($r['numero'] ?? '') . '</code></td>',
+                    'fecha'         => '<td>' . (!empty($r['fecha']) ? date('d-m-Y', strtotime($r['fecha'])) : '—') . '</td>',
+                    'tercero'       => self::tdRecortado($r['tercero_nombre'] ?? '—', 220, '', $r['tercero_nombre'] ?? ''),
+                    'asesor'        => self::tdRecortado($r['asesor'] ?? '', 140),
+                    'documentos'    => self::tdRecortado($r['documentos'] ?? '', 320, '', $r['detalle'] ?? '',
+                        $lineas > 1 ? '<span class="badge bg-light text-dark border me-1">' . $lineas . ' doc.</span>' : ''),
+                    'observaciones' => self::tdRecortado($r['observaciones'] ?? '', 200, 'text-muted'),
+                    'concepto'      => '<td>' . htmlspecialchars($r['concepto'] ?? '') . '</td>',
+                    'formas'        => self::tdRecortado($r['formas'] ?? '', 220),
+                    'estado'        => '<td class="text-center">' . self::badgeEstado($r['estado'] ?? '') . '</td>',
+                    'valor'         => '<td class="text-end fw-bold ' . $signo . '">$' . number_format((float)($r['valor'] ?? 0), 2)
+                        . self::notaNoMonetario((float)($r['monto_anticipo'] ?? 0), (float)($r['monto_otros'] ?? 0)) . '</td>',
+                ], $oc)
                 . '</tr>';
         }
         return $h;
@@ -293,33 +396,35 @@ class ReporteIngresosEgresosController extends BaseModuloController
             : '<span class="text-muted">—</span>') . '</td>';
     }
 
-    private function renderAgrupado(array $rows): string
+    private function renderAgrupado(array $rows, array $oc, int $n): string
     {
         if (empty($rows)) {
-            return '<tr><td colspan="8" class="text-center py-5 text-muted"><i class="bi bi-people fs-3 d-block mb-2"></i>Sin resultados para los filtros seleccionados.</td></tr>';
+            return self::filaVacia($n, 'bi-people', 'Sin resultados para los filtros seleccionados.');
         }
         $h = '';
         foreach ($rows as $r) {
             $signo = $r['tipo_flujo'] === 'INGRESO' ? 'text-success' : 'text-danger';
             $tterc = match ($r['tercero_tipo']) { 'PROVEEDOR' => 'Proveedor', 'EMPLEADO' => 'Empleado', default => 'Cliente' };
             $h .= '<tr>'
-                . '<td>' . $this->badgeFlujo($r['tipo_flujo']) . '</td>'
-                . '<td><span class="badge bg-light text-dark border">' . $tterc . '</span></td>'
-                . '<td class="fw-medium">' . htmlspecialchars($r['tercero_nombre'] ?? '—') . '<div class="small text-muted">' . htmlspecialchars($r['tercero_ident'] ?? '') . '</div></td>'
-                . '<td class="text-center">' . (int)($r['comprobantes'] ?? 0) . '</td>'
-                . '<td class="text-center">' . (int)($r['documentos'] ?? 0) . '</td>'
-                . '<td class="text-end">$' . number_format((float)($r['total'] ?? 0), 2) . '</td>'
-                . self::celdaNoMonetario((float)($r['no_monetario'] ?? 0))
-                . '<td class="text-end fw-bold ' . $signo . '">$' . number_format((float)($r['caja'] ?? 0), 2) . '</td>'
+                . self::unirCeldas([
+                    'flujo'        => '<td>' . $this->badgeFlujo($r['tipo_flujo']) . '</td>',
+                    'tipo'         => '<td><span class="badge bg-light text-dark border">' . $tterc . '</span></td>',
+                    'tercero'      => '<td class="fw-medium">' . htmlspecialchars($r['tercero_nombre'] ?? '—') . '<div class="small text-muted">' . htmlspecialchars($r['tercero_ident'] ?? '') . '</div></td>',
+                    'comprobantes' => '<td class="text-center">' . (int)($r['comprobantes'] ?? 0) . '</td>',
+                    'documentos'   => '<td class="text-center">' . (int)($r['documentos'] ?? 0) . '</td>',
+                    'total'        => '<td class="text-end">$' . number_format((float)($r['total'] ?? 0), 2) . '</td>',
+                    'no_monetario' => self::celdaNoMonetario((float)($r['no_monetario'] ?? 0)),
+                    'dinero'       => '<td class="text-end fw-bold ' . $signo . '">$' . number_format((float)($r['caja'] ?? 0), 2) . '</td>',
+                ], $oc)
                 . '</tr>';
         }
         return $h;
     }
 
-    private function renderForma(array $rows): string
+    private function renderForma(array $rows, array $oc, int $n): string
     {
         if (empty($rows)) {
-            return '<tr><td colspan="6" class="text-center py-5 text-muted"><i class="bi bi-credit-card fs-3 d-block mb-2"></i>Sin resultados para los filtros seleccionados.</td></tr>';
+            return self::filaVacia($n, 'bi-credit-card', 'Sin resultados para los filtros seleccionados.');
         }
         $h = '';
         foreach ($rows as $r) {
@@ -332,34 +437,38 @@ class ReporteIngresosEgresosController extends BaseModuloController
                   . $total . '<div class="small fw-normal text-muted">no es entrada/salida de dinero</div></td>'
                 : '<td class="text-end fw-bold ' . $signo . '">' . $total . '</td>';
             $h .= '<tr>'
-                . '<td>' . $this->badgeFlujo($r['tipo_flujo']) . '</td>'
-                . '<td class="fw-medium">' . htmlspecialchars($r['forma_nombre'] ?? '—') . '</td>'
-                . '<td><span class="badge bg-light text-dark border">' . htmlspecialchars($r['forma_tipo'] ?? '') . '</span></td>'
-                . '<td class="text-center">' . (int)($r['comprobantes'] ?? 0) . '</td>'
-                . '<td class="text-center">' . (int)($r['pagos_n'] ?? 0) . '</td>'
-                . $celdaTotal
+                . self::unirCeldas([
+                    'flujo'        => '<td>' . $this->badgeFlujo($r['tipo_flujo']) . '</td>',
+                    'forma'        => '<td class="fw-medium">' . htmlspecialchars($r['forma_nombre'] ?? '—') . '</td>',
+                    'tipo'         => '<td><span class="badge bg-light text-dark border">' . htmlspecialchars($r['forma_tipo'] ?? '') . '</span></td>',
+                    'comprobantes' => '<td class="text-center">' . (int)($r['comprobantes'] ?? 0) . '</td>',
+                    'pagos'        => '<td class="text-center">' . (int)($r['pagos_n'] ?? 0) . '</td>',
+                    'total'        => $celdaTotal,
+                ], $oc)
                 . '</tr>';
         }
         return $h;
     }
 
-    private function renderPeriodo(array $rows, string $modo): string
+    private function renderPeriodo(array $rows, string $modo, array $oc, int $n): string
     {
         if (empty($rows)) {
-            return '<tr><td colspan="8" class="text-center py-5 text-muted"><i class="bi bi-calendar3 fs-3 d-block mb-2"></i>Sin resultados para los filtros seleccionados.</td></tr>';
+            return self::filaVacia($n, 'bi-calendar3', 'Sin resultados para los filtros seleccionados.');
         }
         $h = '';
         foreach ($rows as $r) {
             $neto = (float)($r['neto'] ?? 0);
             $h .= '<tr>'
-                . '<td class="fw-medium">' . htmlspecialchars(self::etiquetaPeriodo((string)($r['periodo'] ?? ''), $modo)) . '</td>'
-                . '<td class="text-end text-success">$' . number_format((float)($r['ingresos'] ?? 0), 2) . '</td>'
-                . self::celdaNoMonetario((float)($r['ingresos_no_monetario'] ?? 0))
-                . '<td class="text-center text-muted">' . (int)($r['n_ing'] ?? 0) . '</td>'
-                . '<td class="text-end text-danger">$' . number_format((float)($r['egresos'] ?? 0), 2) . '</td>'
-                . self::celdaNoMonetario((float)($r['egresos_no_monetario'] ?? 0))
-                . '<td class="text-center text-muted">' . (int)($r['n_egr'] ?? 0) . '</td>'
-                . '<td class="text-end fw-bold ' . ($neto >= 0 ? 'text-primary' : 'text-danger') . '">$' . number_format($neto, 2) . '</td>'
+                . self::unirCeldas([
+                    'periodo'          => '<td class="fw-medium">' . htmlspecialchars(self::etiquetaPeriodo((string)($r['periodo'] ?? ''), $modo)) . '</td>',
+                    'ingresos'         => '<td class="text-end text-success">$' . number_format((float)($r['ingresos'] ?? 0), 2) . '</td>',
+                    'ing_no_monetario' => self::celdaNoMonetario((float)($r['ingresos_no_monetario'] ?? 0)),
+                    'n_ing'            => '<td class="text-center text-muted">' . (int)($r['n_ing'] ?? 0) . '</td>',
+                    'egresos'          => '<td class="text-end text-danger">$' . number_format((float)($r['egresos'] ?? 0), 2) . '</td>',
+                    'egr_no_monetario' => self::celdaNoMonetario((float)($r['egresos_no_monetario'] ?? 0)),
+                    'n_egr'            => '<td class="text-center text-muted">' . (int)($r['n_egr'] ?? 0) . '</td>',
+                    'neto'             => '<td class="text-end fw-bold ' . ($neto >= 0 ? 'text-primary' : 'text-danger') . '">$' . number_format($neto, 2) . '</td>',
+                ], $oc)
                 . '</tr>';
         }
         return $h;
@@ -376,39 +485,44 @@ class ReporteIngresosEgresosController extends BaseModuloController
     }
 
     /** Vista Anticipos: saldo por cliente/proveedor. */
-    private function renderAnticipos(array $rows): string
+    private function renderAnticipos(array $rows, array $oc, int $n): string
     {
         if (empty($rows)) {
-            return '<tr><td colspan="8" class="text-center py-5 text-muted"><i class="bi bi-piggy-bank fs-3 d-block mb-2"></i>Sin anticipos para los filtros seleccionados.</td></tr>';
+            return self::filaVacia($n, 'bi-piggy-bank', 'Sin anticipos para los filtros seleccionados.');
         }
         $h = '';
         foreach ($rows as $r) {
             $fin = (float)($r['saldo_final'] ?? 0);
             $h .= '<tr>'
-                . '<td>' . $this->badgeFlujo($r['tipo_flujo']) . '</td>'
-                . '<td class="fw-medium">' . htmlspecialchars($r['tercero_nombre'] ?? '—') . '<div class="small text-muted">' . htmlspecialchars($r['tercero_ident'] ?? '') . '</div></td>'
-                . '<td class="text-end">$' . number_format((float)($r['saldo_anterior'] ?? 0), 2) . '</td>'
-                . '<td class="text-end text-success">$' . number_format((float)($r['recibido'] ?? 0), 2) . '</td>'
-                . '<td class="text-end text-warning-emphasis">$' . number_format((float)($r['aplicado'] ?? 0), 2) . '</td>'
-                . '<td class="text-end fw-bold ' . ($fin < 0 ? 'text-danger' : 'text-primary') . '">$' . number_format($fin, 2) . '</td>'
+                . self::unirCeldas([
+                    'flujo'          => '<td>' . $this->badgeFlujo($r['tipo_flujo']) . '</td>',
+                    'tercero'        => '<td class="fw-medium">' . htmlspecialchars($r['tercero_nombre'] ?? '—') . '<div class="small text-muted">' . htmlspecialchars($r['tercero_ident'] ?? '') . '</div></td>',
+                    'saldo_anterior' => '<td class="text-end">$' . number_format((float)($r['saldo_anterior'] ?? 0), 2) . '</td>',
+                    'recibido'       => '<td class="text-end text-success">$' . number_format((float)($r['recibido'] ?? 0), 2) . '</td>',
+                    'aplicado'       => '<td class="text-end text-warning-emphasis">$' . number_format((float)($r['aplicado'] ?? 0), 2) . '</td>',
+                    'saldo_final'    => '<td class="text-end fw-bold ' . ($fin < 0 ? 'text-danger' : 'text-primary') . '">$' . number_format($fin, 2) . '</td>',
+                ], $oc)
                 . '</tr>';
         }
         return $h;
     }
 
     /** Vista Anticipos con un tercero elegido: saldo anterior y cada movimiento con su saldo. */
-    private function renderAnticiposMovimientos(array $mov): string
+    private function renderAnticiposMovimientos(array $mov, array $oc, int $n): string
     {
         // Las filas de un ingreso/egreso (recibido, aplicado) abren su detalle al hacer clic.
         $fila = static fn (string $fecha, string $movimiento, string $num, string $forma, string $detalle, string $rec, string $apl, float $saldo, string $cls = '', array $m = []): string =>
             self::trComprobante((string) ($m['tipo_flujo'] ?? ''), (int) ($m['id_doc'] ?? 0), $num, '', $cls)
-            . '<td>' . $fecha . '</td><td>' . $movimiento . '</td>'
-            . '<td><code class="text-secondary">' . htmlspecialchars($num) . '</code></td>'
-            . '<td>' . htmlspecialchars($forma) . '</td>'
-            . '<td class="text-truncate text-muted" style="max-width:260px" title="' . htmlspecialchars($detalle) . '">' . htmlspecialchars($detalle) . '</td>'
-            . '<td class="text-end text-success">' . $rec . '</td>'
-            . '<td class="text-end text-warning-emphasis">' . $apl . '</td>'
-            . '<td class="text-end fw-bold ' . ($saldo < 0 ? 'text-danger' : 'text-primary') . '">$' . number_format($saldo, 2) . '</td>'
+            . self::unirCeldas([
+                'fecha'      => '<td>' . $fecha . '</td>',
+                'movimiento' => '<td>' . $movimiento . '</td>',
+                'numero'     => '<td><code class="text-secondary">' . htmlspecialchars($num) . '</code></td>',
+                'forma'      => '<td>' . htmlspecialchars($forma) . '</td>',
+                'detalle'    => self::tdRecortado($detalle, 260, 'text-muted'),
+                'recibido'   => '<td class="text-end text-success">' . $rec . '</td>',
+                'aplicado'   => '<td class="text-end text-warning-emphasis">' . $apl . '</td>',
+                'saldo'      => '<td class="text-end fw-bold ' . ($saldo < 0 ? 'text-danger' : 'text-primary') . '">$' . number_format($saldo, 2) . '</td>',
+            ], $oc)
             . '</tr>';
         $h = $fila('', '<span class="fw-medium">Saldo anterior</span>', '', '', 'Saldos iniciales y movimientos antes del periodo', '', '', (float) $mov['saldo_anterior'], 'table-light');
         foreach ($mov['movimientos'] as $m) {
@@ -425,7 +539,7 @@ class ReporteIngresosEgresosController extends BaseModuloController
             );
         }
         if (empty($mov['movimientos'])) {
-            $h .= '<tr><td colspan="8" class="text-center py-3 text-muted">Sin movimientos de anticipo en el periodo.</td></tr>';
+            $h .= '<tr><td colspan="' . $n . '" class="text-center py-3 text-muted">Sin movimientos de anticipo en el periodo.</td></tr>';
         }
         return $h;
     }
@@ -472,25 +586,25 @@ class ReporteIngresosEgresosController extends BaseModuloController
             $hoja   = $libro->getActiveSheet();
             $ultima = $hoja->getHighestRow();
             $primera = $ultima - count($resumen['data']) + 1;
-            foreach ($resumen['ajustar'] as $col => $ancho) {
-                $letra = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($col);
-                $hoja->getColumnDimension($letra)->setAutoSize(false)->setWidth($ancho);
-                if ($resumen['data']) {
-                    $hoja->getStyle("$letra$primera:$letra$ultima")->getAlignment()
-                         ->setWrapText(true)->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_TOP);
+            foreach (['documentos' => 60, 'formas' => 45, 'observaciones' => 40] as $clave => $ancho) {
+                foreach ($resumen['pos'][$clave] ?? [] as $col) {
+                    $letra = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($col);
+                    $hoja->getColumnDimension($letra)->setAutoSize(false)->setWidth($ancho);
+                    if ($resumen['data']) {
+                        $hoja->getStyle("$letra$primera:$letra$ultima")->getAlignment()
+                             ->setWrapText(true)->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_TOP);
+                    }
                 }
             }
 
-            $modo = in_array($f['ver_por'], self::VISTAS_RESUMEN, true) ? $f['ver_por'] : 'DETALLE';
-            if ($modo !== 'DETALLE') {
-                $exp = $this->datosExport($idEmpresa, $f);
-                $formatos = [];
-                foreach ($exp['money'] as $i) { $formatos[$i + 1] = self::XL_DINERO; }
-                $hojaModo = match ($modo) {
+            $vista = $this->vistaPersonalizacion($f);
+            if (in_array($vista, [...self::VISTAS_RESUMEN, 'ANTICIPOS_MOV'], true)) {
+                $exp = $this->hojaVista($idEmpresa, $f, $vista);
+                $hojaModo = match ($vista) {
                     'TERCERO' => 'Por tercero', 'FORMA' => 'Por forma de pago', 'FECHA' => 'Por día',
-                    'ANTICIPOS' => 'Anticipos', default => 'Por mes',
+                    'ANTICIPOS', 'ANTICIPOS_MOV' => 'Anticipos', default => 'Por mes',
                 };
-                $svc->agregarHoja($libro, $exp['headers'], $exp['data'], $hojaModo, $formatos);
+                $svc->agregarHoja($libro, $exp['headers'], $exp['data'], $hojaModo, $exp['formatos']);
             }
             $detalle = $this->hojaDetalle($idEmpresa, $f);
             $svc->agregarHoja($libro, $detalle['headers'], $detalle['data'], 'Detalle completo', $detalle['formatos']);
@@ -515,30 +629,44 @@ class ReporteIngresosEgresosController extends BaseModuloController
     {
         // "Valor" es el comprobante completo; aparte, cuánto se pagó con formas no monetarias
         // (anticipo, otros) y cuánto fue entrada/salida de dinero.
-        $headers = ['Tipo', 'N° Ingreso/Egreso', 'Fecha', 'Cliente / Proveedor / Empleado', 'Valor', 'No monetario',
-                    'Entrada/salida de dinero', 'Detalle', 'Formas de cobro/pago', 'Observaciones', 'Asesor'];
-        $data = [];
-        foreach ($this->repository->getResumenExport($idEmpresa, $f) as $r) {
-            $data[] = [
-                $r['tipo_flujo'] === 'INGRESO' ? 'Ingreso' : 'Egreso',
-                $r['numero'],
-                self::xlFecha($r['fecha']),
-                $r['tercero_nombre'],
-                (float) $r['valor'],
-                self::noMonetarioXl($r['no_monetario']),
-                (float) $r['caja'],
-                $r['detalle'],
-                $r['formas_detalle'],
-                $r['observaciones'],
-                $r['asesor'],
-            ];
+        // Esta hoja sigue la personalización de la vista Documento (agrupado), en cualquier vista.
+        return self::hojaExcel([
+            ['flujo',         'Tipo',                           null,            static fn ($r) => $r['tipo_flujo'] === 'INGRESO' ? 'Ingreso' : 'Egreso'],
+            ['numero',        'N° Ingreso/Egreso',              null,            static fn ($r) => $r['numero']],
+            ['fecha',         'Fecha',                          self::XL_FECHA,  static fn ($r) => self::xlFecha($r['fecha'])],
+            ['tercero',       'Cliente / Proveedor / Empleado', null,            static fn ($r) => $r['tercero_nombre']],
+            ['valor',         'Valor',                          self::XL_DINERO, static fn ($r) => (float) $r['valor']],
+            ['no_monetario',  'No monetario',                   self::XL_DINERO, static fn ($r) => self::noMonetarioXl($r['no_monetario'])],
+            ['dinero',        'Entrada/salida de dinero',       self::XL_DINERO, static fn ($r) => (float) $r['caja']],
+            ['documentos',    'Detalle',                        null,            static fn ($r) => $r['detalle']],
+            ['formas',        'Formas de cobro/pago',           null,            static fn ($r) => $r['formas_detalle']],
+            ['observaciones', 'Observaciones',                  null,            static fn ($r) => $r['observaciones']],
+            ['asesor',        'Asesor',                         null,            static fn ($r) => $r['asesor']],
+        ], $this->repository->getResumenExport($idEmpresa, $f), $this->ocultas('COMPROBANTE', 'excel'));
+    }
+
+    /**
+     * Arma una hoja de Excel desde columnas con clave del catálogo, sin las que la empresa
+     * ocultó. $defs: [clave, encabezado, formato|null, fn(fila) => valor] en el orden de la
+     * hoja (una clave puede ocupar varias columnas). Devuelve headers, data, formatos
+     * (columna 1-based => formato) y pos (clave => columnas 1-based).
+     */
+    private static function hojaExcel(array $defs, array $rows, array $ocultas): array
+    {
+        $defs = array_values(array_filter($defs, static fn (array $d): bool => !isset($ocultas[$d[0]])));
+        $formatos = [];
+        $pos = [];
+        foreach ($defs as $i => $d) {
+            if ($d[2] !== null) {
+                $formatos[$i + 1] = $d[2];
+            }
+            $pos[$d[0]][] = $i + 1;
         }
-        return [
-            'headers'  => $headers,
-            'data'     => $data,
-            'formatos' => [3 => self::XL_FECHA, 5 => self::XL_DINERO, 6 => self::XL_DINERO, 7 => self::XL_DINERO],
-            'ajustar'  => [8 => 60, 9 => 45, 10 => 40], // columna (1-based) => ancho
-        ];
+        $data = [];
+        foreach ($rows as $r) {
+            $data[] = array_map(static fn (array $d) => ($d[3])($r), $defs);
+        }
+        return ['headers' => array_column($defs, 1), 'data' => $data, 'formatos' => $formatos, 'pos' => $pos];
     }
 
     /**
@@ -548,48 +676,35 @@ class ReporteIngresosEgresosController extends BaseModuloController
      */
     private function hojaDetalle(int $idEmpresa, array $f): array
     {
-        $headers = ['Flujo', 'N° Comprobante', 'Fecha', 'Estado', 'Concepto', 'Tipo tercero', 'Tercero', 'Identificación',
-                    'Vendedor', 'Tipo doc.', 'N° Documento', 'Fecha doc.', 'Descripción', 'Valor doc.', 'Saldo anterior',
-                    'Ingreso', 'Egreso', 'No monetario', 'Saldo actual', 'Total comprobante', 'Formas de cobro/pago',
-                    'Cuenta contable', 'Observaciones', 'Registrado por', 'Fecha registro'];
-        $data = [];
-        foreach ($this->repository->getDetalleExport($idEmpresa, $f) as $r) {
-            $esIng = $r['tipo_flujo'] === 'INGRESO';
-            $data[] = [
-                $esIng ? 'Ingreso' : 'Egreso',
-                $r['numero'],
-                self::xlFecha($r['fecha']),
-                ucfirst(strtolower((string) $r['estado'])),
-                $r['concepto'],
-                ucfirst(strtolower((string) $r['tercero_tipo'])),
-                $r['tercero_nombre'],
-                $r['tercero_ident'],
-                $r['vendedor'],
-                $r['tipo_documento'],
-                $r['numero_documento'],
-                self::xlFecha($r['fecha_documento']),
-                $r['descripcion'],
-                self::num($r['monto_documento']),
-                self::num($r['saldo_anterior']),
-                $esIng ? (float) $r['monto'] : null,
-                $esIng ? null : (float) $r['monto'],
-                self::noMonetarioXl((float) $r['monto_anticipo'] + (float) $r['monto_otros']),
-                self::num($r['saldo_actual']),
-                (float) $r['monto_comprobante'],
-                $r['formas_pago'],
-                trim(($r['cuenta_codigo'] ?? '') . ' ' . ($r['cuenta_nombre'] ?? '')),
-                $r['observaciones'],
-                $r['registrado_por'],
-                self::xlFecha($r['registrado_el']),
-            ];
-        }
-        return [
-            'headers'  => $headers,
-            'data'     => $data,
-            'formatos' => [3 => self::XL_FECHA, 12 => self::XL_FECHA, 14 => self::XL_DINERO, 15 => self::XL_DINERO,
-                           16 => self::XL_DINERO, 17 => self::XL_DINERO, 18 => self::XL_DINERO, 19 => self::XL_DINERO,
-                           20 => self::XL_DINERO, 25 => self::XL_FECHA_HORA],
-        ];
+        // Esta hoja sigue la personalización de la vista Documento (detalle), en cualquier vista.
+        $ing = static fn ($r): bool => $r['tipo_flujo'] === 'INGRESO';
+        return self::hojaExcel([
+            ['flujo',             'Flujo',                null,                 static fn ($r) => $ing($r) ? 'Ingreso' : 'Egreso'],
+            ['numero',            'N° Comprobante',       null,                 static fn ($r) => $r['numero']],
+            ['fecha',             'Fecha',                self::XL_FECHA,       static fn ($r) => self::xlFecha($r['fecha'])],
+            ['estado',            'Estado',               null,                 static fn ($r) => ucfirst(strtolower((string) $r['estado']))],
+            ['concepto',          'Concepto',             null,                 static fn ($r) => $r['concepto']],
+            ['tercero_tipo',      'Tipo tercero',         null,                 static fn ($r) => ucfirst(strtolower((string) $r['tercero_tipo']))],
+            ['tercero',           'Tercero',              null,                 static fn ($r) => $r['tercero_nombre']],
+            ['identificacion',    'Identificación',       null,                 static fn ($r) => $r['tercero_ident']],
+            ['asesor',            'Vendedor',             null,                 static fn ($r) => $r['vendedor']],
+            ['tipo_documento',    'Tipo doc.',            null,                 static fn ($r) => $r['tipo_documento']],
+            ['numero_documento',  'N° Documento',         null,                 static fn ($r) => $r['numero_documento']],
+            ['fecha_documento',   'Fecha doc.',           self::XL_FECHA,       static fn ($r) => self::xlFecha($r['fecha_documento'])],
+            ['descripcion',       'Descripción',          null,                 static fn ($r) => $r['descripcion']],
+            ['valor_documento',   'Valor doc.',           self::XL_DINERO,      static fn ($r) => self::num($r['monto_documento'])],
+            ['saldo_anterior',    'Saldo anterior',       self::XL_DINERO,      static fn ($r) => self::num($r['saldo_anterior'])],
+            ['monto',             'Ingreso',              self::XL_DINERO,      static fn ($r) => $ing($r) ? (float) $r['monto'] : null],
+            ['monto',             'Egreso',               self::XL_DINERO,      static fn ($r) => $ing($r) ? null : (float) $r['monto']],
+            ['no_monetario',      'No monetario',         self::XL_DINERO,      static fn ($r) => self::noMonetarioXl((float) $r['monto_anticipo'] + (float) $r['monto_otros'])],
+            ['saldo_actual',      'Saldo actual',         self::XL_DINERO,      static fn ($r) => self::num($r['saldo_actual'])],
+            ['total_comprobante', 'Total comprobante',    self::XL_DINERO,      static fn ($r) => (float) $r['monto_comprobante']],
+            ['formas',            'Formas de cobro/pago', null,                 static fn ($r) => $r['formas_pago']],
+            ['cuenta',            'Cuenta contable',      null,                 static fn ($r) => trim(($r['cuenta_codigo'] ?? '') . ' ' . ($r['cuenta_nombre'] ?? ''))],
+            ['observaciones',     'Observaciones',        null,                 static fn ($r) => $r['observaciones']],
+            ['registrado_por',    'Registrado por',       null,                 static fn ($r) => $r['registrado_por']],
+            ['registrado_el',     'Fecha registro',       self::XL_FECHA_HORA,  static fn ($r) => self::xlFecha($r['registrado_el'])],
+        ], $this->repository->getDetalleExport($idEmpresa, $f), $this->ocultas('DETALLE', 'excel'));
     }
 
     /**
@@ -732,62 +847,81 @@ class ReporteIngresosEgresosController extends BaseModuloController
         return ($valor === null || $valor === '') ? null : (float) $valor;
     }
 
-    /** Construye [headers, data, right] según el modo (ver_por), reutilizado por Excel y PDF. */
-    private function datosExport(int $idEmpresa, array $f): array
+    /**
+     * Hoja de la vista de resumen que está en pantalla (por tercero, forma, día, mes,
+     * anticipos o movimientos de anticipo de un tercero), sin las columnas que la empresa
+     * ocultó en el Excel de esa vista.
+     */
+    private function hojaVista(int $idEmpresa, array $f, string $vista): array
     {
-        $fl = fn($t) => $t === 'INGRESO' ? 'Ingreso' : 'Egreso';
-        switch ($f['ver_por']) {
+        $fl  = static fn ($r): string => ($r['tipo_flujo'] ?? '') === 'INGRESO' ? 'Ingreso' : 'Egreso';
+        $din = static fn (string $campo): \Closure => static fn ($r) => (float) ($r[$campo] ?? 0);
+        $ent = static fn (string $campo): \Closure => static fn ($r) => (int) ($r[$campo] ?? 0);
+        $oc  = $this->ocultas($vista, 'excel');
+        switch ($vista) {
             case 'TERCERO':
-                $rows = $this->repository->getReporteAgrupadoTercero($idEmpresa, $f);
-                $headers = ['Flujo', 'Tipo', 'Tercero', 'Identificación', 'Comprobantes', 'Documentos', 'Total', 'No monetario', 'Entrada/salida de dinero'];
-                $data = array_map(fn($r) => [$fl($r['tipo_flujo']), ucfirst(strtolower($r['tercero_tipo'] ?? '')),
-                    $r['tercero_nombre'], $r['tercero_ident'], (int)$r['comprobantes'], (int)$r['documentos'], (float)$r['total'],
-                    (float)$r['no_monetario'], (float)$r['caja']], $rows);
-                return ['headers' => $headers, 'data' => $data, 'right' => [4,5,6,7,8], 'money' => [6,7,8]];
+                return self::hojaExcel([
+                    ['flujo',          'Flujo',                    null,            $fl],
+                    ['tipo',           'Tipo',                     null,            static fn ($r) => ucfirst(strtolower((string) ($r['tercero_tipo'] ?? '')))],
+                    ['tercero',        'Tercero',                  null,            static fn ($r) => $r['tercero_nombre']],
+                    ['identificacion', 'Identificación',           null,            static fn ($r) => $r['tercero_ident']],
+                    ['comprobantes',   'Comprobantes',             null,            $ent('comprobantes')],
+                    ['documentos',     'Documentos',               null,            $ent('documentos')],
+                    ['total',          'Total',                    self::XL_DINERO, $din('total')],
+                    ['no_monetario',   'No monetario',             self::XL_DINERO, $din('no_monetario')],
+                    ['dinero',         'Entrada/salida de dinero', self::XL_DINERO, $din('caja')],
+                ], $this->repository->getReporteAgrupadoTercero($idEmpresa, $f), $oc);
             case 'FORMA':
-                $rows = $this->repository->getReporteAgrupadoForma($idEmpresa, $f);
-                $headers = ['Flujo', 'Forma', 'Tipo', 'Comprobantes', 'Pagos', 'Total', 'Entrada/salida de dinero'];
-                $data = array_map(fn($r) => [$fl($r['tipo_flujo']), $r['forma_nombre'], $r['forma_tipo'],
-                    (int)$r['comprobantes'], (int)$r['pagos_n'], (float)$r['total'],
-                    empty($r['es_no_monetario']) ? 'Sí' : 'No (anticipo u otros)'], $rows);
-                return ['headers' => $headers, 'data' => $data, 'right' => [3,4,5], 'money' => [5]];
+                return self::hojaExcel([
+                    ['flujo',        'Flujo',                    null,            $fl],
+                    ['forma',        'Forma',                    null,            static fn ($r) => $r['forma_nombre']],
+                    ['tipo',         'Tipo',                     null,            static fn ($r) => $r['forma_tipo']],
+                    ['comprobantes', 'Comprobantes',             null,            $ent('comprobantes')],
+                    ['pagos',        'Pagos',                    null,            $ent('pagos_n')],
+                    ['total',        'Total',                    self::XL_DINERO, $din('total')],
+                    ['dinero',       'Entrada/salida de dinero', null,            static fn ($r) => empty($r['es_no_monetario']) ? 'Sí' : 'No (anticipo u otros)'],
+                ], $this->repository->getReporteAgrupadoForma($idEmpresa, $f), $oc);
             case 'FECHA':
             case 'MES':
-                $esMes = $f['ver_por'] === 'MES';
-                $rows = $esMes ? $this->repository->getReporteAgrupadoMes($idEmpresa, $f)
-                               : $this->repository->getReporteAgrupadoFecha($idEmpresa, $f);
-                $headers = [$esMes ? 'Mes' : 'Fecha', 'Ingresos', 'Ing. no monetario', 'N° Ing.', 'Egresos', 'Egr. no monetario', 'N° Egr.', 'Neto (dinero)'];
-                $data = array_map(fn($r) => [self::etiquetaPeriodo((string)$r['periodo'], $esMes ? 'MES' : 'FECHA'),
-                    (float)$r['ingresos'], (float)$r['ingresos_no_monetario'], (int)$r['n_ing'],
-                    (float)$r['egresos'], (float)$r['egresos_no_monetario'], (int)$r['n_egr'], (float)$r['neto']], $rows);
-                return ['headers' => $headers, 'data' => $data, 'right' => [1,2,3,4,5,6,7], 'money' => [1,2,4,5,7]];
-            case 'ANTICIPOS':
-                if ($this->anticiposDeUnTercero($f)) {
-                    $mov = $this->repository->getAnticiposMovimientos($idEmpresa, $f);
-                    $headers = ['Fecha', 'Movimiento', 'N° Comprobante', 'Forma / concepto', 'Detalle', 'Recibido/entregado', 'Aplicado', 'Saldo'];
-                    $data = [['', 'Saldo anterior', '', '', 'Saldos iniciales y movimientos antes del periodo', null, null, (float)$mov['saldo_anterior']]];
-                    foreach ($mov['movimientos'] as $m) {
-                        $data[] = [!empty($m['fecha']) ? date('d-m-Y', strtotime((string)$m['fecha'])) : '',
-                            self::nombreMovAnticipo($m), $m['numero'], $m['forma'], $m['detalle'],
-                            $m['origen'] === 'APLICADO' ? null : (float)$m['recibido'],
-                            $m['origen'] === 'APLICADO' ? (float)$m['aplicado'] : null, (float)$m['saldo']];
-                    }
-                    return ['headers' => $headers, 'data' => $data, 'right' => [5,6,7], 'money' => [5,6,7]];
-                }
-                $rows = $this->repository->getAnticiposResumen($idEmpresa, $f);
-                $headers = ['Flujo', 'Tercero', 'Identificación', 'Saldo anterior', 'Recibido/entregado', 'Aplicado', 'Saldo final'];
-                $data = array_map(fn($r) => [$fl($r['tipo_flujo']), $r['tercero_nombre'], $r['tercero_ident'],
-                    (float)$r['saldo_anterior'], (float)$r['recibido'], (float)$r['aplicado'], (float)$r['saldo_final']], $rows);
-                return ['headers' => $headers, 'data' => $data, 'right' => [3,4,5,6], 'money' => [3,4,5,6]];
-            default:
-                $rows = $this->repository->getReporteDetallado($idEmpresa, $f, 0);
-                $headers = ['Flujo', 'Número', 'Fecha', 'Tercero', 'Asesor', 'Tipo Doc.', 'N° Documento', 'Descripción', 'Concepto', 'Forma de cobro/pago', 'Estado', 'Monto', 'No monetario'];
-                $data = array_map(fn($r) => [$fl($r['tipo_flujo']), $r['numero'],
-                    !empty($r['fecha']) ? date('d-m-Y', strtotime($r['fecha'])) : '',
-                    $r['tercero_nombre'], $r['vendedor'], $r['tipo_documento'], $r['numero_documento'],
-                    $r['descripcion'], $r['concepto'], $r['formas_nombres'], ucfirst(strtolower($r['estado'] ?? '')), (float)$r['monto'],
-                    self::noMonetarioXl((float)$r['monto_anticipo'] + (float)$r['monto_otros'])], $rows);
-                return ['headers' => $headers, 'data' => $data, 'right' => [11,12], 'money' => [11,12]];
+                $esMes = $vista === 'MES';
+                $rows  = $esMes ? $this->repository->getReporteAgrupadoMes($idEmpresa, $f)
+                                : $this->repository->getReporteAgrupadoFecha($idEmpresa, $f);
+                return self::hojaExcel([
+                    ['periodo',          $esMes ? 'Mes' : 'Fecha', null,           static fn ($r) => self::etiquetaPeriodo((string) $r['periodo'], $vista)],
+                    ['ingresos',         'Ingresos',          self::XL_DINERO, $din('ingresos')],
+                    ['ing_no_monetario', 'Ing. no monetario', self::XL_DINERO, $din('ingresos_no_monetario')],
+                    ['n_ing',            'N° Ing.',           null,            $ent('n_ing')],
+                    ['egresos',          'Egresos',           self::XL_DINERO, $din('egresos')],
+                    ['egr_no_monetario', 'Egr. no monetario', self::XL_DINERO, $din('egresos_no_monetario')],
+                    ['n_egr',            'N° Egr.',           null,            $ent('n_egr')],
+                    ['neto',             'Neto (dinero)',     self::XL_DINERO, $din('neto')],
+                ], $rows, $oc);
+            case 'ANTICIPOS_MOV':
+                // Primero la fila del saldo anterior; luego cada movimiento con su saldo.
+                $mov  = $this->repository->getAnticiposMovimientos($idEmpresa, $f);
+                $rows = array_merge([['fecha' => null, 'origen' => 'SALDO_ANTERIOR', 'tipo_flujo' => '', 'numero' => '', 'forma' => '',
+                    'detalle' => 'Saldos iniciales y movimientos antes del periodo', 'recibido' => null, 'aplicado' => null,
+                    'saldo' => $mov['saldo_anterior']]], $mov['movimientos']);
+                return self::hojaExcel([
+                    ['fecha',      'Fecha',              null,            static fn ($r) => !empty($r['fecha']) ? date('d-m-Y', strtotime((string) $r['fecha'])) : ''],
+                    ['movimiento', 'Movimiento',         null,            static fn ($r) => $r['origen'] === 'SALDO_ANTERIOR' ? 'Saldo anterior' : self::nombreMovAnticipo($r)],
+                    ['numero',     'N° Comprobante',     null,            static fn ($r) => $r['numero']],
+                    ['forma',      'Forma / concepto',   null,            static fn ($r) => $r['forma']],
+                    ['detalle',    'Detalle',            null,            static fn ($r) => $r['detalle']],
+                    ['recibido',   'Recibido/entregado', self::XL_DINERO, static fn ($r) => in_array($r['origen'], ['APLICADO', 'SALDO_ANTERIOR'], true) ? null : (float) $r['recibido']],
+                    ['aplicado',   'Aplicado',           self::XL_DINERO, static fn ($r) => $r['origen'] === 'APLICADO' ? (float) $r['aplicado'] : null],
+                    ['saldo',      'Saldo',              self::XL_DINERO, $din('saldo')],
+                ], $rows, $oc);
+            default: // ANTICIPOS
+                return self::hojaExcel([
+                    ['flujo',          'Flujo',              null,            $fl],
+                    ['tercero',        'Tercero',            null,            static fn ($r) => $r['tercero_nombre']],
+                    ['identificacion', 'Identificación',     null,            static fn ($r) => $r['tercero_ident']],
+                    ['saldo_anterior', 'Saldo anterior',     self::XL_DINERO, $din('saldo_anterior')],
+                    ['recibido',       'Recibido/entregado', self::XL_DINERO, $din('recibido')],
+                    ['aplicado',       'Aplicado',           self::XL_DINERO, $din('aplicado')],
+                    ['saldo_final',    'Saldo final',        self::XL_DINERO, $din('saldo_final')],
+                ], $this->repository->getAnticiposResumen($idEmpresa, $f), $oc);
         }
     }
 
@@ -836,10 +970,17 @@ class ReporteIngresosEgresosController extends BaseModuloController
                 ? $this->indicadoresAnticiposPdf($modo, $filas, $mov ?? null)
                 : $this->indicadoresPdf($this->repository->getEstadisticas($idEmpresa, $f), $f['tipo_flujo']);
 
-            // Todas las vistas en A4 vertical; las de muchas columnas, con letra más pequeña.
-            $horizontal = false;
+            // A4 vertical salvo que la empresa elija horizontal («Personalizar»); las vistas de
+            // muchas columnas, con letra más pequeña. Sin las columnas que la empresa ocultó en
+            // el PDF: su ancho pasa a las columnas descriptivas (`flex`).
+            $vista      = $this->vistaPersonalizacion($f);
+            $horizontal = (bool) $this->personalizacion($vista)['horizontal'];
             $pt         = in_array($modo, ['DETALLE', 'COMPROBANTE', 'ANTICIPOS_MOV'], true) ? 6.5 : 8.0;
-            $cols       = \App\Helpers\ReportePdf::completarAnchos($this->columnasPdf($modo, $f, $horizontal, $pt));
+            $ocultasPdf = $this->ocultas($vista, 'pdf');
+            $cols       = \App\Helpers\ReportePdf::completarAnchos(array_values(array_filter(
+                $this->columnasPdf($modo, $f, $horizontal, $pt),
+                static fn (array $c): bool => !isset($ocultasPdf[$c['k']])
+            )));
 
             [$titulo, $subtitulo] = $this->tituloPdf($idEmpresa, $modo, $f);
             $sustantivo = match ($modo) {
@@ -955,27 +1096,27 @@ class ReporteIngresosEgresosController extends BaseModuloController
                 . ($ant > 0.004 ? '<br><i>ant. ' . $num($ant) . '</i>' : '')
                 . ($otro > 0.004 ? '<br><i>otros ' . $num($otro) . '</i>' : '');
         };
-        $montos = static function (string $campo, float $w, string $sufijo = '', bool $negrita = true) use ($ambos, $f, $sumar, $celda): array {
+        $montos = static function (string $campo, float $w, string $sufijo = '', bool $negrita = true, string $k = '') use ($ambos, $f, $sumar, $celda): array {
             if (!$ambos) {
-                return [['lbl' => ($f['tipo_flujo'] === 'INGRESO' ? 'Ingreso' : 'Egreso') . $sufijo, 'w' => $w * 2, 'cls' => 'text-end',
+                return [['k' => $k !== '' ? $k : $campo, 'lbl' => ($f['tipo_flujo'] === 'INGRESO' ? 'Ingreso' : 'Egreso') . $sufijo, 'w' => $w * 2, 'cls' => 'text-end',
                          'tot' => $sumar(static fn ($r) => (float) ($r[$campo] ?? 0)),
                          'val' => static fn (array $r): string => $celda($r, $campo, $negrita)]];
             }
-            $col = static fn (string $flujo, string $lbl) => ['lbl' => $lbl . $sufijo, 'w' => $w, 'cls' => 'text-end',
+            $col = static fn (string $flujo, string $lbl) => ['k' => $k !== '' ? $k : $campo, 'lbl' => $lbl . $sufijo, 'w' => $w, 'cls' => 'text-end',
                 'tot' => $sumar(static fn ($r) => ($r['tipo_flujo'] ?? '') === $flujo ? (float) ($r[$campo] ?? 0) : 0.0),
                 'val' => static fn (array $r): string => ($r['tipo_flujo'] ?? '') === $flujo ? $celda($r, $campo, $negrita) : ''];
             return [$col('INGRESO', 'Ingreso'), $col('EGRESO', 'Egreso')];
         };
-        $dinero = static fn (string $campo, string $lbl, float $w, bool $neg = false): array => ['lbl' => $lbl, 'w' => $w, 'cls' => 'text-end',
+        $dinero = static fn (string $campo, string $lbl, float $w, bool $neg = false, string $k = ''): array => ['k' => $k !== '' ? $k : $campo, 'lbl' => $lbl, 'w' => $w, 'cls' => 'text-end',
             'tot' => $sumar(static fn ($r) => (float) ($r[$campo] ?? 0)),
             'val' => static fn (array $r): string => $neg ? '<b>' . $num($r[$campo] ?? 0) . '</b>' : $num($r[$campo] ?? 0)];
 
         if ($modo === 'ANTICIPOS') {
             return [
-                ['lbl' => 'Flujo', 'w' => 9, 'cls' => '',
+                ['k' => 'flujo', 'lbl' => 'Flujo', 'w' => 9, 'cls' => '',
                  'val' => static fn (array $r): string => ($r['tipo_flujo'] ?? '') === 'INGRESO' ? 'Cliente' : 'Proveedor'],
-                ['lbl' => 'Cliente / Proveedor', 'w' => 31, 'cls' => '', 'flex' => true, 'val' => $txt('tercero_nombre', 31)],
-                ['lbl' => 'Identificación', 'w' => 12, 'cls' => '', 'val' => $txt('tercero_ident', 12)],
+                ['k' => 'tercero', 'lbl' => 'Cliente / Proveedor', 'w' => 31, 'cls' => '', 'flex' => true, 'val' => $txt('tercero_nombre', 31)],
+                ['k' => 'identificacion', 'lbl' => 'Identificación', 'w' => 12, 'cls' => '', 'val' => $txt('tercero_ident', 12)],
                 $dinero('saldo_anterior', 'Saldo anterior', 12),
                 $dinero('recibido', 'Recibido / entregado', 12),
                 $dinero('aplicado', 'Aplicado', 12),
@@ -987,13 +1128,13 @@ class ReporteIngresosEgresosController extends BaseModuloController
             $saldo = $dinero('saldo', 'Saldo', 9, true);
             unset($saldo['tot']); // el saldo es corrido, no se suma
             return [
-                ['lbl' => 'Fecha', 'w' => 8, 'cls' => 'text-center',
+                ['k' => 'fecha', 'lbl' => 'Fecha', 'w' => 8, 'cls' => 'text-center',
                  'val' => static fn (array $r): string => !empty($r['fecha']) ? date('d-m-Y', strtotime((string) $r['fecha'])) : ''],
-                ['lbl' => 'Movimiento', 'w' => 10, 'cls' => '',
+                ['k' => 'movimiento', 'lbl' => 'Movimiento', 'w' => 10, 'cls' => '',
                  'val' => static fn (array $r): string => $r['origen'] === 'SALDO_ANTERIOR' ? '<b>Saldo anterior</b>' : self::nombreMovAnticipo($r)],
-                ['lbl' => 'N° Comprobante', 'w' => 12, 'cls' => '', 'val' => $txt('numero', 12)],
-                ['lbl' => 'Forma / concepto', 'w' => 13, 'cls' => '', 'val' => $txt('forma', 13)],
-                ['lbl' => 'Detalle', 'w' => 24, 'cls' => '', 'flex' => true, 'val' => $txt('detalle', 24)],
+                ['k' => 'numero', 'lbl' => 'N° Comprobante', 'w' => 12, 'cls' => '', 'val' => $txt('numero', 12)],
+                ['k' => 'forma', 'lbl' => 'Forma / concepto', 'w' => 13, 'cls' => '', 'val' => $txt('forma', 13)],
+                ['k' => 'detalle', 'lbl' => 'Detalle', 'w' => 24, 'cls' => '', 'flex' => true, 'val' => $txt('detalle', 24)],
                 $dinero('recibido', 'Recibido / entregado', 11),
                 $dinero('aplicado', 'Aplicado', 11),
                 $saldo,
@@ -1002,28 +1143,28 @@ class ReporteIngresosEgresosController extends BaseModuloController
 
         if ($modo === 'TERCERO') {
             return array_merge([
-                ['lbl' => 'Tipo', 'w' => 8, 'cls' => '',
+                ['k' => 'tipo', 'lbl' => 'Tipo', 'w' => 8, 'cls' => '',
                  'val' => static fn (array $r): string => htmlspecialchars(ucfirst(strtolower((string) ($r['tercero_tipo'] ?? ''))))],
-                ['lbl' => 'Tercero', 'w' => 24, 'cls' => '', 'flex' => true, 'val' => $txt('tercero_nombre', 24)],
-                ['lbl' => 'Identificación', 'w' => 11, 'cls' => '', 'val' => $txt('tercero_ident', 11)],
-                ['lbl' => 'Comprob.', 'w' => 7, 'cls' => 'text-center', 'fmt' => $ent,
+                ['k' => 'tercero', 'lbl' => 'Tercero', 'w' => 24, 'cls' => '', 'flex' => true, 'val' => $txt('tercero_nombre', 24)],
+                ['k' => 'identificacion', 'lbl' => 'Identificación', 'w' => 11, 'cls' => '', 'val' => $txt('tercero_ident', 11)],
+                ['k' => 'comprobantes', 'lbl' => 'Comprob.', 'w' => 7, 'cls' => 'text-center', 'fmt' => $ent,
                  'tot' => $sumar(static fn ($r) => (float) ($r['comprobantes'] ?? 0)),
                  'val' => static fn (array $r): string => (string) (int) ($r['comprobantes'] ?? 0)],
-                ['lbl' => 'Docs.', 'w' => 6, 'cls' => 'text-center', 'fmt' => $ent,
+                ['k' => 'documentos', 'lbl' => 'Docs.', 'w' => 6, 'cls' => 'text-center', 'fmt' => $ent,
                  'tot' => $sumar(static fn ($r) => (float) ($r['documentos'] ?? 0)),
                  'val' => static fn (array $r): string => (string) (int) ($r['documentos'] ?? 0)],
-            ], $montos('total', 7, '', false), $montos('no_monetario', 7, ' no monet.', false), $montos('caja', 7, ' dinero'));
+            ], $montos('total', 7, '', false), $montos('no_monetario', 7, ' no monet.', false), $montos('caja', 7, ' dinero', true, 'dinero'));
         }
 
         if ($modo === 'FORMA') {
             // Un comprobante puede cobrarse con varias formas: la suma de "Comprobantes" lo
             // contaría varias veces, así que esa columna no totaliza (los pagos sí).
             return array_merge([
-                ['lbl' => 'Forma de cobro/pago', 'w' => 38, 'cls' => '', 'flex' => true, 'val' => $txt('forma_nombre', 38)],
-                ['lbl' => 'Tipo', 'w' => 16, 'cls' => '', 'val' => $txt('forma_tipo', 16)],
-                ['lbl' => 'Comprobantes', 'w' => 12, 'cls' => 'text-center',
+                ['k' => 'forma', 'lbl' => 'Forma de cobro/pago', 'w' => 38, 'cls' => '', 'flex' => true, 'val' => $txt('forma_nombre', 38)],
+                ['k' => 'tipo', 'lbl' => 'Tipo', 'w' => 16, 'cls' => '', 'val' => $txt('forma_tipo', 16)],
+                ['k' => 'comprobantes', 'lbl' => 'Comprobantes', 'w' => 12, 'cls' => 'text-center',
                  'val' => static fn (array $r): string => (string) (int) ($r['comprobantes'] ?? 0)],
-                ['lbl' => 'Pagos', 'w' => 10, 'cls' => 'text-center', 'fmt' => $ent,
+                ['k' => 'pagos', 'lbl' => 'Pagos', 'w' => 10, 'cls' => 'text-center', 'fmt' => $ent,
                  'tot' => $sumar(static fn ($r) => (float) ($r['pagos_n'] ?? 0)),
                  'val' => static fn (array $r): string => (string) (int) ($r['pagos_n'] ?? 0)],
             ], $montos('total', 12));
@@ -1031,7 +1172,7 @@ class ReporteIngresosEgresosController extends BaseModuloController
 
         if ($modo === 'FECHA' || $modo === 'MES') {
             $meses = ['01'=>'Enero','02'=>'Febrero','03'=>'Marzo','04'=>'Abril','05'=>'Mayo','06'=>'Junio','07'=>'Julio','08'=>'Agosto','09'=>'Septiembre','10'=>'Octubre','11'=>'Noviembre','12'=>'Diciembre'];
-            $cols = [['lbl' => $modo === 'MES' ? 'Mes' : 'Fecha', 'w' => 22, 'cls' => $modo === 'MES' ? '' : 'text-center', 'flex' => true,
+            $cols = [['k' => 'periodo', 'lbl' => $modo === 'MES' ? 'Mes' : 'Fecha', 'w' => 22, 'cls' => $modo === 'MES' ? '' : 'text-center', 'flex' => true,
                 'val' => static function (array $r) use ($modo, $meses): string {
                     $p = (string) ($r['periodo'] ?? '');
                     if ($modo === 'MES') {
@@ -1040,24 +1181,24 @@ class ReporteIngresosEgresosController extends BaseModuloController
                     }
                     return '<b>' . ($p !== '' ? date('d-m-Y', strtotime($p)) : '—') . '</b>';
                 }]];
-            $flujo = static fn (string $campo, string $campoN, string $lbl, string $lblN) => [
-                ['lbl' => $lbl, 'w' => 14, 'cls' => 'text-end', 'tot' => $sumar(static fn ($r) => (float) ($r[$campo] ?? 0)),
+            $flujo = static fn (string $campo, string $campoN, string $lbl, string $lblN, string $k) => [
+                ['k' => $k === 'ing' ? 'ingresos' : 'egresos', 'lbl' => $lbl, 'w' => 14, 'cls' => 'text-end', 'tot' => $sumar(static fn ($r) => (float) ($r[$campo] ?? 0)),
                  'val' => static fn (array $r): string => $num($r[$campo] ?? 0)],
-                ['lbl' => 'No monet.', 'w' => 11, 'cls' => 'text-end', 'tot' => $sumar(static fn ($r) => (float) ($r[$campo . '_no_monetario'] ?? 0)),
+                ['k' => $k . '_no_monetario', 'lbl' => 'No monet.', 'w' => 11, 'cls' => 'text-end', 'tot' => $sumar(static fn ($r) => (float) ($r[$campo . '_no_monetario'] ?? 0)),
                  'val' => static fn (array $r): string => $num($r[$campo . '_no_monetario'] ?? 0)],
-                ['lbl' => $lblN, 'w' => 8, 'cls' => 'text-center', 'fmt' => $ent, 'tot' => $sumar(static fn ($r) => (float) ($r[$campoN] ?? 0)),
+                ['k' => 'n_' . $k, 'lbl' => $lblN, 'w' => 8, 'cls' => 'text-center', 'fmt' => $ent, 'tot' => $sumar(static fn ($r) => (float) ($r[$campoN] ?? 0)),
                  'val' => static fn (array $r): string => (string) (int) ($r[$campoN] ?? 0)],
             ];
             if ($f['tipo_flujo'] !== 'EGRESO') {
-                $cols = array_merge($cols, $flujo('ingresos', 'n_ing', 'Ingresos', 'N° Ing.'));
+                $cols = array_merge($cols, $flujo('ingresos', 'n_ing', 'Ingresos', 'N° Ing.', 'ing'));
             }
             if ($f['tipo_flujo'] !== 'INGRESO') {
-                $cols = array_merge($cols, $flujo('egresos', 'n_egr', 'Egresos', 'N° Egr.'));
+                $cols = array_merge($cols, $flujo('egresos', 'n_egr', 'Egresos', 'N° Egr.', 'egr'));
             }
             // Columna de dinero: el neto con ambos flujos; la entrada o salida con uno solo.
             $cols[] = match ($f['tipo_flujo']) {
-                'INGRESO' => $dinero('ingresos_caja', 'Entrada de dinero', 14, true),
-                'EGRESO'  => $dinero('egresos_caja', 'Salida de dinero', 14, true),
+                'INGRESO' => $dinero('ingresos_caja', 'Entrada de dinero', 14, true, 'neto'),
+                'EGRESO'  => $dinero('egresos_caja', 'Salida de dinero', 14, true, 'neto'),
                 default   => $dinero('neto', 'Neto (dinero)', 14, true),
             };
             return $cols;
@@ -1066,49 +1207,49 @@ class ReporteIngresosEgresosController extends BaseModuloController
         if ($modo === 'COMPROBANTE') {
             // A4 vertical: una fila por ingreso/egreso; sus documentos juntos en una celda.
             $cols = [
-                ['lbl' => 'Número', 'w' => 12, 'cls' => '', 'val' => $txt('numero', 12)],
-                ['lbl' => 'Fecha', 'w' => 8, 'cls' => 'text-center',
+                ['k' => 'numero', 'lbl' => 'Número', 'w' => 12, 'cls' => '', 'val' => $txt('numero', 12)],
+                ['k' => 'fecha', 'lbl' => 'Fecha', 'w' => 8, 'cls' => 'text-center',
                  'val' => static fn (array $r): string => !empty($r['fecha']) ? date('d-m-Y', strtotime((string) $r['fecha'])) : '—'],
             ];
             if ($f['tercero_id'] <= 0) {
-                $cols[] = ['lbl' => 'Cliente / Proveedor / Empleado', 'w' => 15, 'cls' => '', 'flex' => true, 'val' => $txt('tercero_nombre', 15)];
+                $cols[] = ['k' => 'tercero', 'lbl' => 'Cliente / Proveedor / Empleado', 'w' => 15, 'cls' => '', 'flex' => true, 'val' => $txt('tercero_nombre', 15)];
             }
             if ($f['id_vendedor'] <= 0) {
-                $cols[] = ['lbl' => 'Asesor', 'w' => 10, 'cls' => '', 'val' => $txt('asesor', 10)];
+                $cols[] = ['k' => 'asesor', 'lbl' => 'Asesor', 'w' => 10, 'cls' => '', 'val' => $txt('asesor', 10)];
             }
-            $cols[] = ['lbl' => 'Documentos', 'w' => 14, 'cls' => '', 'flex' => true,
+            $cols[] = ['k' => 'documentos', 'lbl' => 'Documentos', 'w' => 14, 'cls' => '', 'flex' => true,
                        'val' => static fn (array $r): string => htmlspecialchars((string) ($r['documentos'] ?? ''))];
             if ($f['id_concepto'] <= 0) {
-                $cols[] = ['lbl' => 'Concepto', 'w' => 9, 'cls' => '', 'val' => $txt('concepto', 9)];
+                $cols[] = ['k' => 'concepto', 'lbl' => 'Concepto', 'w' => 9, 'cls' => '', 'val' => $txt('concepto', 9)];
             }
-            $cols[] = ['lbl' => 'Forma de cobro/pago', 'w' => 14, 'cls' => '', 'val' => $txt('formas', 14)];
+            $cols[] = ['k' => 'formas', 'lbl' => 'Forma de cobro/pago', 'w' => 14, 'cls' => '', 'val' => $txt('formas', 14)];
             return array_merge($cols, $montos('valor', 8));
         }
 
         // DETALLE (A4 vertical): una fila por línea del comprobante. Se omiten las
         // columnas que un filtro deja con un único valor.
         $cols = [
-            ['lbl' => 'Número', 'w' => 11, 'cls' => '', 'val' => $txt('numero', 11)],
-            ['lbl' => 'Fecha', 'w' => 8, 'cls' => 'text-center',
+            ['k' => 'numero', 'lbl' => 'Número', 'w' => 11, 'cls' => '', 'val' => $txt('numero', 11)],
+            ['k' => 'fecha', 'lbl' => 'Fecha', 'w' => 8, 'cls' => 'text-center',
              'val' => static fn (array $r): string => !empty($r['fecha']) ? date('d-m-Y', strtotime((string) $r['fecha'])) : '—'],
         ];
         if ($f['tercero_id'] <= 0) {
-            $cols[] = ['lbl' => 'Cliente / Proveedor / Empleado', 'w' => 13, 'cls' => '', 'flex' => true, 'val' => $txt('tercero_nombre', 13)];
+            $cols[] = ['k' => 'tercero', 'lbl' => 'Cliente / Proveedor / Empleado', 'w' => 13, 'cls' => '', 'flex' => true, 'val' => $txt('tercero_nombre', 13)];
         }
         if ($f['id_vendedor'] <= 0) {
-            $cols[] = ['lbl' => 'Asesor', 'w' => 9, 'cls' => '', 'val' => $txt('vendedor', 9)];
+            $cols[] = ['k' => 'asesor', 'lbl' => 'Asesor', 'w' => 9, 'cls' => '', 'val' => $txt('vendedor', 9)];
         }
         if ($f['tipo_documento'] === '') {
-            $cols[] = ['lbl' => 'Tipo doc.', 'w' => 6, 'cls' => 'text-center', 'val' => $txt('tipo_documento', 6)];
+            $cols[] = ['k' => 'tipo_documento', 'lbl' => 'Tipo doc.', 'w' => 6, 'cls' => 'text-center', 'val' => $txt('tipo_documento', 6)];
         }
-        $cols[] = ['lbl' => 'N° Documento', 'w' => 10, 'cls' => '', 'val' => $txt('numero_documento', 10)];
-        $cols[] = ['lbl' => 'Descripción', 'w' => 10, 'cls' => '', 'flex' => true, 'val' => $txt('descripcion', 10)];
+        $cols[] = ['k' => 'numero_documento', 'lbl' => 'N° Documento', 'w' => 10, 'cls' => '', 'val' => $txt('numero_documento', 10)];
+        $cols[] = ['k' => 'descripcion', 'lbl' => 'Descripción', 'w' => 10, 'cls' => '', 'flex' => true, 'val' => $txt('descripcion', 10)];
         if ($f['id_concepto'] <= 0) {
-            $cols[] = ['lbl' => 'Concepto', 'w' => 8, 'cls' => '', 'val' => $txt('concepto', 8)];
+            $cols[] = ['k' => 'concepto', 'lbl' => 'Concepto', 'w' => 8, 'cls' => '', 'val' => $txt('concepto', 8)];
         }
         // Detalle: solo los nombres de las formas (el monto de cada una es del comprobante
         // entero, no de la línea).
-        $cols[] = ['lbl' => 'Forma de cobro/pago', 'w' => 9, 'cls' => '', 'val' => $txt('formas_nombres', 9)];
+        $cols[] = ['k' => 'formas', 'lbl' => 'Forma de cobro/pago', 'w' => 9, 'cls' => '', 'val' => $txt('formas_nombres', 9)];
         return array_merge($cols, $montos('monto', 7.5));
     }
 }

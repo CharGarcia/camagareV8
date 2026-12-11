@@ -1,11 +1,11 @@
 ---
 titulo: Personalizar un reporte para toda la empresa
-resumen: El administrador elige qué columnas muestra un reporte en pantalla, Excel y PDF, y si el PDF sale vertical u horizontal. Aplica a todos los usuarios de la empresa. Disponible en Reporte de Ventas, Reporte de Compras, Cuentas por Cobrar, Cuentas por Pagar, Reporte de Cartera, Reporte Consolidado, Reportes de producción y Flujo de Caja.
+resumen: El administrador elige qué columnas muestra un reporte en pantalla, Excel y PDF, y si el PDF sale vertical u horizontal. Aplica a todos los usuarios de la empresa. Disponible en Reporte de Ventas, Reporte de Compras, Cuentas por Cobrar, Cuentas por Pagar, Reporte de Cartera, Reporte Consolidado, Reportes de producción, Flujo de Caja, Reporte de Ingresos y Egresos y Mayores.
 categoria: Reportes
 tipo: guia
 visibilidad: todos
 etiquetas: personalizar reporte, reportes de produccion, personalizar, columnas del reporte, ocultar columnas, mostrar columnas, quitar columna, no quiero ver una columna, columnas del pdf, columnas del excel, orientación del pdf, pdf horizontal, pdf vertical, hoja horizontal, hoja vertical, apaisado, retrato, configurar reporte, reporte por empresa, botón personalizar, no veo el botón personalizar, restablecer reporte, solo administradores, nivel 2, nivel 3, reporte de compras, reporte de ventas, cuentas por cobrar, cuentas por pagar, cartera, agregar columna, columna ruc, columna vendedor, raya, columna no disponible, reporte de cartera, estado de cuenta, reporte consolidado, flujo de caja, saldo acumulado, sin saldo
-version: 1.8
+version: 1.10
 orden: 37
 estado: activo
 ---
@@ -38,6 +38,8 @@ tal como lo dejó el administrador.
 | Reportes de producción | Sí | Las cuatro pestañas (producción por producto, consumo de insumos, órdenes cerradas y costo por mes) |
 | Recorrido de usuarios | Sí | La lista de paradas (pantalla, Excel y PDF por separado). El mapa no cambia |
 | Flujo de Caja | Sí | La tabla por período (pantalla, Excel y PDF por separado). Sin la columna Saldo en pantalla, el gráfico muestra barras de entradas y salidas |
+| Reporte de Ingresos y Egresos | Sí | Todas las formas de ver (documento agrupado y detalle, tercero, forma, día, mes, anticipos y los movimientos de anticipo de un cliente o proveedor); cada formato conserva sus columnas y se eligen las que se ocultan. La hoja *Cobros y pagos* del Excel no se personaliza |
+| Mayores | Sí | Las ocho columnas de los movimientos (pantalla, Excel y PDF por separado) y la orientación del PDF; las filas de saldo, subtotal y total se acomodan solas |
 
 En Cuentas por Cobrar y Cuentas por Pagar las vistas *Por cliente / Por
 proveedor*, *Por producto* y *Por antigüedad* tienen una estructura propia y no
@@ -128,6 +130,8 @@ confirmación antes de hacerlo.
 
 ## Historial de cambios
 
+- **1.10** (11-12-2026) — Disponible en **Mayores** (sin la columna Fecha o Saldo, ese dato pasa a la etiqueta de SALDO INICIAL / FINAL).
+- **1.9** (11-12-2026) — Disponible en el **Reporte de Ingresos y Egresos** (todas sus vistas; las hojas *Ingresos y Egresos* y *Detalle completo* del Excel siguen a las vistas Documento agrupado y detalle).
 - **1.8** (10-12-2026) — Disponible en **Flujo de Caja**: se puede quitar la columna *Saldo* (saldo acumulado) y activar *Neto*.
 - **1.7** (09-12-2026) — Disponible en la pestaña **Comportamiento de pago** del Reporte de Cartera (la columna *Días prom. por monto* viene apagada en el PDF).
 - **1.6** (05-12-2026) — Disponible en **Recorrido de usuarios** (lista de paradas; las coordenadas vienen apagadas en pantalla y encendidas en Excel y PDF).

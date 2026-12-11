@@ -123,6 +123,21 @@ final class ColumnasReporte
         'comprobantes' => ['titulo' => 'Nro Comp.', 'excel' => 'Nro Comprobantes', 'alinear' => 'centro', 'ancho' => 9, 'suma' => 'cantidad_comprobantes'],
     ];
 
+    /** Vistas por día y por mes del Reporte de Ingresos y Egresos (mismas columnas). */
+    private const RIE_PERIODO_COLS = [
+        'ingresos'          => ['titulo' => 'Ingresos', 'alinear' => 'der'],
+        'ing_no_monetario'  => ['titulo' => 'No monetario', 'nombre' => 'Ingresos no monetarios (anticipo y otros)', 'excel' => 'Ing. no monetario', 'alinear' => 'der'],
+        'n_ing'             => ['titulo' => 'N° Ing.', 'nombre' => 'Número de ingresos', 'alinear' => 'centro'],
+        'egresos'           => ['titulo' => 'Egresos', 'alinear' => 'der'],
+        'egr_no_monetario'  => ['titulo' => 'No monetario', 'nombre' => 'Egresos no monetarios (anticipo y otros)', 'excel' => 'Egr. no monetario', 'alinear' => 'der'],
+        'n_egr'             => ['titulo' => 'N° Egr.', 'nombre' => 'Número de egresos', 'alinear' => 'centro'],
+        'neto'              => ['titulo' => 'Neto (dinero)', 'nombre' => 'Neto de dinero (en el PDF con un solo flujo: entrada o salida de dinero)', 'alinear' => 'der'],
+    ];
+    private const RIE_PERIODO = [
+        'FECHA' => ['periodo' => ['titulo' => 'Fecha', 'fija' => true]] + self::RIE_PERIODO_COLS,
+        'MES'   => ['periodo' => ['titulo' => 'Mes', 'fija' => true]] + self::RIE_PERIODO_COLS,
+    ];
+
     /** @var array<string, array{titulo:string, icono:string, vistas: array<string, array{titulo:string, auto:string, columnas: array<string, array<string,mixed>>}>}> */
     public const CATALOGO = [
         'modulos/reporte_compras' => [
@@ -504,6 +519,151 @@ final class ColumnasReporte
                         'salidas'  => ['titulo' => 'Salidas', 'alinear' => 'der', 'ancho' => 16],
                         'neto'     => ['titulo' => 'Neto', 'nombre' => 'Neto del período (entradas − salidas)', 'alinear' => 'der', 'ancho' => 16, 'pantalla' => false, 'pdf' => false],
                         'saldo'    => ['titulo' => 'Saldo', 'nombre' => 'Saldo acumulado (historial del saldo)', 'alinear' => 'der', 'ancho' => 16],
+                    ],
+                ],
+            ],
+        ],
+        // Reporte de Ingresos y Egresos: una vista por «Ver por» (más los movimientos de
+        // anticipo de un cliente/proveedor). Cada medio conserva sus columnas de siempre y la
+        // empresa solo decide cuáles ocultar (`no` = la columna no existe en ese medio). El
+        // orden del catálogo es el de la pantalla. En el PDF, el importe va en dos columnas
+        // (Ingreso / Egreso) con ambos flujos, y las columnas que un filtro deja con un solo
+        // valor (asesor, tercero, concepto…) se siguen omitiendo solas.
+        // Excel: la hoja «Ingresos y Egresos» sigue a la vista Documento (agrupado), la hoja
+        // «Detalle completo» a la vista Documento (detalle), y la hoja de cada resumen (por
+        // tercero, forma, día, mes, anticipos) a su vista. «Cobros y pagos» no se personaliza.
+        'modulos/reporte_ingresos_egresos' => [
+            'titulo' => 'Reporte de Ingresos y Egresos',
+            'icono'  => 'bi-arrow-down-up',
+            'vistas' => [
+                'COMPROBANTE' => [
+                    'titulo' => 'Documento (agrupado)', 'auto' => 'P', 'excel_propio' => true,
+                    'columnas' => [
+                        'flujo'         => ['titulo' => 'Flujo', 'nombre' => 'Flujo (Ingreso / Egreso)', 'excel' => 'Tipo', 'no' => ['pdf']],
+                        'numero'        => ['titulo' => 'Número', 'excel' => 'N° Ingreso/Egreso', 'fija' => true],
+                        'fecha'         => ['titulo' => 'Fecha'],
+                        'tercero'       => ['titulo' => 'Tercero', 'nombre' => 'Cliente / Proveedor / Empleado'],
+                        'asesor'        => ['titulo' => 'Asesor'],
+                        'documentos'    => ['titulo' => 'Documentos', 'nombre' => 'Documentos (en Excel, el detalle del comprobante)', 'excel' => 'Detalle'],
+                        'observaciones' => ['titulo' => 'Observaciones', 'no' => ['pdf']],
+                        'concepto'      => ['titulo' => 'Concepto', 'no' => ['excel']],
+                        'formas'        => ['titulo' => 'Forma de cobro/pago'],
+                        'estado'        => ['titulo' => 'Estado', 'alinear' => 'centro', 'no' => ['excel', 'pdf']],
+                        'valor'         => ['titulo' => 'Valor', 'nombre' => 'Valor (en el PDF, Ingreso / Egreso)', 'alinear' => 'der'],
+                        'no_monetario'  => ['titulo' => 'No monetario', 'nombre' => 'No monetario (anticipo y otros)', 'alinear' => 'der', 'no' => ['pantalla', 'pdf']],
+                        'dinero'        => ['titulo' => 'Entrada/salida de dinero', 'alinear' => 'der', 'no' => ['pantalla', 'pdf']],
+                    ],
+                ],
+                'DETALLE' => [
+                    'titulo' => 'Documento (detalle)', 'auto' => 'P', 'excel_propio' => true,
+                    'columnas' => [
+                        'flujo'             => ['titulo' => 'Flujo', 'nombre' => 'Flujo (Ingreso / Egreso)', 'no' => ['pdf']],
+                        'numero'            => ['titulo' => 'Número', 'excel' => 'N° Comprobante', 'fija' => true],
+                        'fecha'             => ['titulo' => 'Fecha'],
+                        'tercero_tipo'      => ['titulo' => 'Tipo tercero', 'no' => ['pantalla', 'pdf']],
+                        'tercero'           => ['titulo' => 'Tercero', 'nombre' => 'Cliente / Proveedor / Empleado'],
+                        'identificacion'    => ['titulo' => 'Identificación', 'nombre' => 'Identificación del tercero', 'no' => ['pantalla', 'pdf']],
+                        'asesor'            => ['titulo' => 'Asesor', 'excel' => 'Vendedor'],
+                        'tipo_documento'    => ['titulo' => 'Tipo doc.', 'nombre' => 'Tipo de documento (en pantalla va junto al número)', 'no' => ['pantalla']],
+                        'numero_documento'  => ['titulo' => 'Documento', 'nombre' => 'N° de documento', 'excel' => 'N° Documento'],
+                        'fecha_documento'   => ['titulo' => 'Fecha doc.', 'no' => ['pantalla', 'pdf']],
+                        'descripcion'       => ['titulo' => 'Descripción'],
+                        'concepto'          => ['titulo' => 'Concepto'],
+                        'valor_documento'   => ['titulo' => 'Valor doc.', 'alinear' => 'der', 'no' => ['pantalla', 'pdf']],
+                        'saldo_anterior'    => ['titulo' => 'Saldo anterior', 'alinear' => 'der', 'no' => ['pantalla', 'pdf']],
+                        'formas'            => ['titulo' => 'Forma de cobro/pago', 'excel' => 'Formas de cobro/pago'],
+                        'estado'            => ['titulo' => 'Estado', 'alinear' => 'centro', 'no' => ['pdf']],
+                        'monto'            => ['titulo' => 'Monto', 'nombre' => 'Monto (en el PDF y el Excel, Ingreso / Egreso)', 'excel' => ['Ingreso', 'Egreso'], 'alinear' => 'der'],
+                        'no_monetario'      => ['titulo' => 'No monetario', 'nombre' => 'No monetario (anticipo y otros)', 'alinear' => 'der', 'no' => ['pantalla', 'pdf']],
+                        'saldo_actual'      => ['titulo' => 'Saldo actual', 'alinear' => 'der', 'no' => ['pantalla', 'pdf']],
+                        'total_comprobante' => ['titulo' => 'Total comprobante', 'alinear' => 'der', 'no' => ['pantalla', 'pdf']],
+                        'cuenta'            => ['titulo' => 'Cuenta contable', 'no' => ['pantalla', 'pdf']],
+                        'observaciones'     => ['titulo' => 'Observaciones', 'no' => ['pantalla', 'pdf']],
+                        'registrado_por'    => ['titulo' => 'Registrado por', 'no' => ['pantalla', 'pdf']],
+                        'registrado_el'     => ['titulo' => 'Fecha registro', 'no' => ['pantalla', 'pdf']],
+                    ],
+                ],
+                'TERCERO' => [
+                    'titulo' => 'Tercero (resumen)', 'auto' => 'P', 'excel_propio' => true,
+                    'columnas' => [
+                        'flujo'          => ['titulo' => 'Flujo', 'nombre' => 'Flujo (Ingreso / Egreso)', 'no' => ['pdf']],
+                        'tipo'           => ['titulo' => 'Tipo', 'nombre' => 'Tipo de tercero'],
+                        'tercero'        => ['titulo' => 'Tercero', 'fija' => true],
+                        'identificacion' => ['titulo' => 'Identificación', 'nombre' => 'Identificación (en pantalla va bajo el nombre)', 'no' => ['pantalla']],
+                        'comprobantes'   => ['titulo' => 'Comprobantes', 'alinear' => 'centro'],
+                        'documentos'     => ['titulo' => 'Documentos', 'alinear' => 'centro'],
+                        'total'          => ['titulo' => 'Total', 'alinear' => 'der'],
+                        'no_monetario'   => ['titulo' => 'No monetario', 'nombre' => 'No monetario (anticipo y otros)', 'alinear' => 'der'],
+                        'dinero'         => ['titulo' => 'Entrada/salida de dinero', 'alinear' => 'der'],
+                    ],
+                ],
+                'FORMA' => [
+                    'titulo' => 'Forma de cobro/pago', 'auto' => 'P', 'excel_propio' => true,
+                    'columnas' => [
+                        'flujo'        => ['titulo' => 'Flujo', 'nombre' => 'Flujo (Ingreso / Egreso)', 'no' => ['pdf']],
+                        'forma'        => ['titulo' => 'Forma', 'nombre' => 'Forma de cobro/pago', 'fija' => true],
+                        'tipo'         => ['titulo' => 'Tipo', 'nombre' => 'Tipo de forma'],
+                        'comprobantes' => ['titulo' => 'Comprobantes', 'alinear' => 'centro'],
+                        'pagos'        => ['titulo' => 'Pagos', 'alinear' => 'centro'],
+                        'total'        => ['titulo' => 'Total', 'alinear' => 'der'],
+                        'dinero'       => ['titulo' => 'Entrada/salida de dinero', 'nombre' => '¿Es entrada/salida de dinero? (Sí / No)', 'no' => ['pantalla', 'pdf']],
+                    ],
+                ],
+                'FECHA' => [
+                    'titulo' => 'Fecha (total por día)', 'auto' => 'P', 'excel_propio' => true,
+                    'columnas' => self::RIE_PERIODO['FECHA'],
+                ],
+                'MES' => [
+                    'titulo' => 'Mes', 'auto' => 'P', 'excel_propio' => true,
+                    'columnas' => self::RIE_PERIODO['MES'],
+                ],
+                'ANTICIPOS' => [
+                    'titulo' => 'Anticipos (saldos)', 'auto' => 'P', 'excel_propio' => true,
+                    'columnas' => [
+                        'flujo'          => ['titulo' => 'Flujo', 'nombre' => 'Flujo (Cliente / Proveedor)'],
+                        'tercero'        => ['titulo' => 'Cliente / Proveedor', 'fija' => true],
+                        'identificacion' => ['titulo' => 'Identificación', 'nombre' => 'Identificación (en pantalla va bajo el nombre)', 'no' => ['pantalla']],
+                        'saldo_anterior' => ['titulo' => 'Saldo anterior', 'alinear' => 'der'],
+                        'recibido'       => ['titulo' => 'Recibido / entregado', 'alinear' => 'der'],
+                        'aplicado'       => ['titulo' => 'Aplicado', 'alinear' => 'der'],
+                        'saldo_final'    => ['titulo' => 'Saldo final', 'alinear' => 'der'],
+                    ],
+                ],
+                // «Anticipos» con un cliente o proveedor elegido: sus movimientos.
+                'ANTICIPOS_MOV' => [
+                    'titulo' => 'Anticipos de un cliente/proveedor', 'auto' => 'P', 'excel_propio' => true,
+                    'columnas' => [
+                        'fecha'      => ['titulo' => 'Fecha'],
+                        'movimiento' => ['titulo' => 'Movimiento', 'fija' => true],
+                        'numero'     => ['titulo' => 'N° Comprobante'],
+                        'forma'      => ['titulo' => 'Forma / concepto'],
+                        'detalle'    => ['titulo' => 'Detalle'],
+                        'recibido'   => ['titulo' => 'Recibido / entregado', 'alinear' => 'der'],
+                        'aplicado'   => ['titulo' => 'Aplicado', 'alinear' => 'der'],
+                        'saldo'      => ['titulo' => 'Saldo', 'alinear' => 'der'],
+                    ],
+                ],
+            ],
+        ],
+        // Mayores: los movimientos de cada cuenta. Una sola vista; pantalla, Excel y PDF llevan
+        // las mismas ocho columnas y la empresa decide cuáles ocultar en cada medio. Las filas
+        // de la cuenta, SALDO INICIAL / FINAL, SUBTOTAL y TOTAL GENERAL se acomodan solas a las
+        // columnas visibles (sin la columna Saldo, el saldo va junto a su etiqueta).
+        'modulos/mayores' => [
+            'titulo' => 'Mayores',
+            'icono'  => 'bi-journal-text',
+            'vistas' => [
+                'MOVIMIENTOS' => [
+                    'titulo' => 'Movimientos por cuenta', 'auto' => 'L', 'excel_propio' => true,
+                    'columnas' => [
+                        'fecha'       => ['titulo' => 'Fecha', 'alinear' => 'centro', 'ancho' => 7],
+                        'comprobante' => ['titulo' => 'Comprobante', 'nombre' => 'Comprobante (asiento)', 'alinear' => 'centro', 'ancho' => 10, 'fija' => true],
+                        'documento'   => ['titulo' => 'Documento Ref.', 'nombre' => 'Documento de referencia', 'ancho' => 13],
+                        'tercero'     => ['titulo' => 'Tercero', 'ancho' => 17],
+                        'glosa'       => ['titulo' => 'Glosa', 'ancho' => 26],
+                        'debe'        => ['titulo' => 'Debe', 'alinear' => 'der', 'ancho' => 9],
+                        'haber'       => ['titulo' => 'Haber', 'alinear' => 'der', 'ancho' => 9],
+                        'saldo'       => ['titulo' => 'Saldo', 'nombre' => 'Saldo acumulado', 'alinear' => 'der', 'ancho' => 9],
                     ],
                 ],
             ],

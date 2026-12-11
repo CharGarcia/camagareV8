@@ -6,7 +6,7 @@ ruta_modulo: modulos/mayores
 tipo: modulo
 visibilidad: todos
 etiquetas: mayor, mayores, libro mayor, movimientos de cuenta, saldo de cuenta, auxiliar, cuadre, pdf mayor, imprimir mayor, mayor detallado, detalle del asiento, desglose, lineas agrupadas, expandir detalle, saldo inicial, saldo anterior, saldo de apertura, arrastre de saldo, cierre del ejercicio, saldo final, saldo al cierre del rango
-version: 1.9
+version: 1.10
 orden: 40
 estado: activo
 ---
@@ -79,7 +79,7 @@ cada cuenta.
 
 ## Exportar a PDF y Excel
 
-El **PDF** sale en hoja horizontal con el formato de los demás reportes del
+El **PDF** sale en hoja horizontal (salvo que el administrador elija vertical con **Personalizar**) con el formato de los demás reportes del
 sistema: logo del establecimiento, nombre de la empresa, período, recuadro de
 **Filtros aplicados**, banda de totales (cuentas, movimientos, debe, haber y
 diferencia), el detalle por cuenta con su subtotal, el **total general** al
@@ -91,6 +91,27 @@ filtros aplicados, totales y fecha de generación arriba; luego un solo
 encabezado de columnas (queda fijo al desplazarse), cada cuenta con su fila de
 título resaltada y su subtotal, y el **total general** al final. Debe, Haber y
 Saldo son números, así que se pueden sumar o filtrar directamente.
+
+## Personalizar las columnas (por empresa)
+
+Un administrador (nivel 2 o 3) ve el botón **Personalizar** en el encabezado de la
+tarjeta de filtros. Ahí decide, **para todos los usuarios de la empresa**, cuáles
+de las ocho columnas (Fecha, Comprobante, Documento Ref., Tercero, Glosa, Debe,
+Haber y Saldo) salen en **pantalla**, en el **Excel** y en el **PDF**, por separado,
+y si el PDF sale **horizontal** (como siempre) o **vertical**.
+
+- **Comprobante** lleva candado: identifica el movimiento y siempre se muestra.
+- Las filas de la cuenta, **SALDO INICIAL**, **SUBTOTAL**, **SALDO FINAL** y
+  **TOTAL GENERAL** se acomodan solas a las columnas que quedan. Sin la columna
+  **Fecha**, la fecha del saldo va en su etiqueta (*SALDO INICIAL AL 01-01-2026*);
+  sin la columna **Saldo**, el saldo también (*SALDO FINAL: 1.250,00*). Sin
+  **Debe** o **Haber**, su subtotal y su total dejan de mostrarse.
+- En pantalla, la flecha **▸** del desglose pasa a la columna Comprobante si la
+  Fecha no se muestra, y el desglose usa las mismas columnas.
+- Sin personalizar, el reporte sale igual que siempre. **Restablecer** vuelve a
+  los valores por defecto.
+
+Más detalle en la guía *Personalizar un reporte para toda la empresa*.
 
 ## Llegar al documento de origen
 
@@ -162,6 +183,7 @@ exportaciones quedan bloqueados.
 
 ## Historial de cambios
 
+- **1.10** — Botón **Personalizar** (administradores): la empresa elige qué columnas salen en pantalla, Excel y PDF, y la orientación del PDF. Las filas de saldo, subtotal y total se acomodan a las columnas visibles.
 - **1.9** — Cada cuenta cierra con una fila **SALDO FINAL** (saldo a la fecha final), en pantalla, PDF y Excel; el subtotal queda solo con Debe y Haber.
 - **1.8** — Cada cuenta abre con su **saldo inicial** (saldo al día anterior a la fecha inicial, desde la última apertura) y aparecen las cuentas con saldo que no se movieron en el rango. En un rango que cruza de año, la apertura del Cierre del Ejercicio reinicia los saldos en vez de duplicarlos. También en PDF y Excel.
 - **1.7** — Los botones **Limpiar** y **Mostrar** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros. El botón «Generar» pasa a llamarse «Mostrar».

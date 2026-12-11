@@ -18,8 +18,9 @@
 
     <!-- ── Tarjeta de control fija (título + filtros + KPIs) ── -->
     <div class="card cmg-control-card border-0 shadow-sm rounded-3 mb-3">
-        <div class="card-header bg-white border-bottom py-2 px-3">
+        <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center gap-2">
             <h5 class="mb-0 fw-bold"><i class="bi bi-arrow-down-up me-2 text-primary"></i>Reporte de Ingresos y Egresos</h5>
+            <?= \App\Helpers\ColumnasReporte::boton($rutaModulo) ?>
         </div>
         <div class="card-body p-3">
             <form id="form-filtros-rie" onsubmit="return false;">
@@ -229,48 +230,10 @@
         <div class="card-body p-0">
             <div class="rie-scroll">
                 <table class="table table-sm table-hover table-striped mb-0" style="font-size:0.82rem;">
-                    <thead class="table-light">
-                        <tr id="rie-head-detalle" class="d-none">
-                            <th class="ps-3">Flujo</th><th>Número</th><th>Fecha</th><th>Tercero</th><th>Asesor</th>
-                            <th>Documento</th><th>Descripción</th><th>Concepto</th><th>Forma de cobro/pago</th><th class="text-center">Estado</th>
-                            <th class="text-end pe-3">Monto</th>
-                        </tr>
-                        <tr id="rie-head-comprobante">
-                            <th class="ps-3">Flujo</th><th>Número</th><th>Fecha</th><th>Tercero</th><th>Asesor</th>
-                            <th>Documentos</th><th>Observaciones</th><th>Concepto</th><th>Forma de cobro/pago</th><th class="text-center">Estado</th>
-                            <th class="text-end pe-3">Valor</th>
-                        </tr>
-                        <tr id="rie-head-tercero" class="d-none">
-                            <th class="ps-3">Flujo</th><th>Tipo</th><th>Tercero</th>
-                            <th class="text-center">Comprobantes</th><th class="text-center">Documentos</th>
-                            <th class="text-end">Total</th><th class="text-end">No monetario</th>
-                            <th class="text-end pe-3">Entrada/salida de dinero</th>
-                        </tr>
-                        <tr id="rie-head-forma" class="d-none">
-                            <th class="ps-3">Flujo</th><th>Forma</th><th>Tipo</th>
-                            <th class="text-center">Comprobantes</th><th class="text-center">Pagos</th>
-                            <th class="text-end pe-3">Total</th>
-                        </tr>
-                        <tr id="rie-head-periodo" class="d-none">
-                            <th class="ps-3" id="rie-th-periodo">Fecha</th>
-                            <th class="text-end">Ingresos</th><th class="text-end">No monetario</th><th class="text-center">N° Ing.</th>
-                            <th class="text-end">Egresos</th><th class="text-end">No monetario</th><th class="text-center">N° Egr.</th>
-                            <th class="text-end pe-3">Neto (dinero)</th>
-                        </tr>
-                        <tr id="rie-head-anticipos" class="d-none">
-                            <th class="ps-3">Flujo</th><th>Cliente / Proveedor</th>
-                            <th class="text-end">Saldo anterior</th><th class="text-end">Recibido / entregado</th>
-                            <th class="text-end">Aplicado</th><th class="text-end pe-3">Saldo final</th>
-                        </tr>
-                        <tr id="rie-head-anticipos-mov" class="d-none">
-                            <th class="ps-3">Fecha</th><th>Movimiento</th><th>N° Comprobante</th><th>Forma / concepto</th>
-                            <th>Detalle</th><th class="text-end">Recibido / entregado</th><th class="text-end">Aplicado</th>
-                            <th class="text-end pe-3">Saldo</th>
-                        </tr>
-                    </thead>
-                    <tbody id="rie-tbody">
-                        <tr><td colspan="10" class="text-center py-5 text-muted"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Ajuste los filtros y presione <strong>Mostrar</strong>.</td></tr>
-                    </tbody>
+                    <?php // La cabecera la arma el servidor según la vista y las columnas que la empresa
+                          // dejó visibles («Personalizar»); los colspan usan ese número de columnas. ?>
+                    <thead class="table-light" id="rie-thead"></thead>
+                    <tbody id="rie-tbody"></tbody>
                 </table>
             </div>
         </div>
@@ -283,6 +246,25 @@
     const BASE = '<?= $base ?>';
     const $ = id => document.getElementById(id);
     const money = n => '$' + (parseFloat(n) || 0).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    // Columnas de la vista Documento (agrupado) para la cabecera antes de la primera consulta
+    // (visible = según «Personalizar»). Después, la cabecera la entrega el servidor con las filas.
+    let CAB_INICIO = <?= json_encode($cabInicio, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+    let nCols = 1;          // columnas visibles de la tabla: colspan de las filas de aviso
+    let hayReporte = false; // ¿hay un reporte en pantalla? (para rehacerlo tras personalizar)
+
+    const filaAviso = html => `<tr><td colspan="${nCols}" class="text-center py-4">${html}</td></tr>`;
+
+    function cabeceraInicio() {
+        const cols = CAB_INICIO.filter(c => c.visible);
+        nCols = Math.max(1, cols.length);
+        $('rie-thead').innerHTML = '<tr>' + cols.map((c, i) => {
+            const cls = [c.clase, i === 0 ? 'ps-3' : '', i === cols.length - 1 ? 'pe-3' : ''].filter(Boolean).join(' ');
+            return `<th data-col="${esc(c.clave)}"${cls ? ` class="${cls}"` : ''}>${esc(c.titulo)}</th>`;
+        }).join('') + '</tr>';
+        $('rie-tbody').innerHTML = `<tr><td colspan="${nCols}" class="text-center py-5 text-muted"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Ajuste los filtros y presione <strong>Mostrar</strong>.</td></tr>`;
+    }
 
     function filtros() {
         return {
@@ -310,30 +292,22 @@
         const f = filtros();
         const tbody = $('rie-tbody');
         const vp = f.ver_por;
-        $('rie-head-detalle').classList.toggle('d-none', vp !== 'DETALLE');
-        $('rie-head-comprobante').classList.toggle('d-none', vp !== 'COMPROBANTE');
-        $('rie-head-tercero').classList.toggle('d-none', vp !== 'TERCERO');
-        $('rie-head-forma').classList.toggle('d-none', vp !== 'FORMA');
-        const esPeriodo = (vp === 'FECHA' || vp === 'MES');
-        $('rie-head-periodo').classList.toggle('d-none', !esPeriodo);
-        if (esPeriodo) $('rie-th-periodo').textContent = (vp === 'MES') ? 'Mes' : 'Fecha';
-        // Anticipos: resumen por tercero o, con un cliente/proveedor elegido, sus movimientos
-        // (lo decide el servidor; se muestra el encabezado al llegar la respuesta).
-        $('rie-head-anticipos').classList.add('d-none');
-        $('rie-head-anticipos-mov').classList.add('d-none');
         $('rie-nota-anticipos').classList.toggle('d-none', vp !== 'ANTICIPOS');
-        tbody.innerHTML = `<tr><td colspan="10" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Generando…</td></tr>`;
+        // Mientras llega la respuesta se conserva la cabecera anterior: el aviso ocupa sus columnas.
+        tbody.innerHTML = filaAviso('<span class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Generando…</span>');
         $('rieBtnPdf').disabled = true; $('rieBtnExcel').disabled = true;
 
         try {
             const params = new URLSearchParams(f);
             const res = await fetch(`${BASE}/${RUTA}/generarAjax?${params.toString()}`);
             const json = await res.json();
-            if (!json.ok) { tbody.innerHTML = `<tr><td colspan="10" class="text-center text-danger py-4">${json.mensaje || 'Error'}</td></tr>`; return; }
+            if (!json.ok) { tbody.innerHTML = filaAviso(`<span class="text-danger">${esc(json.mensaje || 'Error')}</span>`); return; }
 
-            if (vp === 'ANTICIPOS') {
-                $(json.movimientos_tercero ? 'rie-head-anticipos-mov' : 'rie-head-anticipos').classList.remove('d-none');
-            }
+            // Cabecera de la vista (Anticipos: resumen o movimientos de un tercero), con las
+            // columnas que la empresa dejó visibles; las filas traen las mismas.
+            $('rie-thead').innerHTML = json.head;
+            nCols = json.columnas || 1;
+            hayReporte = true;
             tbody.innerHTML = json.rows;
             const s = json.stats;
             $('rie-kpi-ing').textContent  = money(s.total_ingresos);
@@ -355,7 +329,7 @@
             $('rieBtnPdf').onclick   = () => CMG_descargar(json.pdf_url);
             $('rieBtnExcel').onclick = () => CMG_descargar(json.excel_url);
         } catch (e) {
-            tbody.innerHTML = `<tr><td colspan="10" class="text-center text-danger py-4">Error de comunicación.</td></tr>`;
+            tbody.innerHTML = filaAviso('<span class="text-danger">Error de comunicación.</span>');
         }
     }
 
@@ -423,17 +397,40 @@
     // Sin carga automática: el reporte se consulta solo al presionar Mostrar (o Enter
     // en el buscador). Limpiar deja la tabla y los indicadores en blanco.
     function vaciar() {
-        ['rie-head-detalle', 'rie-head-tercero', 'rie-head-forma', 'rie-head-periodo', 'rie-head-anticipos', 'rie-head-anticipos-mov', 'rie-nota-anticipos']
-            .forEach(id => $(id).classList.add('d-none'));
-        $('rie-head-comprobante').classList.remove('d-none');
-        $('rie-tbody').innerHTML = '<tr><td colspan="10" class="text-center py-5 text-muted"><i class="bi bi-funnel fs-3 d-block mb-2"></i>Ajuste los filtros y presione <strong>Mostrar</strong>.</td></tr>';
+        hayReporte = false;
+        $('rie-nota-anticipos').classList.add('d-none');
+        cabeceraInicio();
         ['rie-kpi-ing', 'rie-kpi-egr', 'rie-kpi-ant', 'rie-kpi-dinero', 'rie-kpi-neto'].forEach(id => $(id).textContent = money(0));
         $('rie-kpi-neto').classList.add('text-primary'); $('rie-kpi-neto').classList.remove('text-danger');
         $('rie-n-ing').textContent = ''; $('rie-n-egr').textContent = ''; $('rie-kpi-ant-det').textContent = '';
         $('rieBtnPdf').disabled = true; $('rieBtnExcel').disabled = true;
     }
+    cabeceraInicio();
+
+    // «Personalizar»: la ventana se abre en la vista que está en pantalla (Anticipos con un
+    // cliente/proveedor elegido tiene su propia vista: sus movimientos).
+    window.CMG_vistaReporteActual = function () {
+        const vp = $('rie-ver-por').value;
+        if (vp === 'ANTICIPOS' && $('rie-tercero-id').value && ['CLIENTE', 'PROVEEDOR'].includes($('rie-tercero-tipo').value)) {
+            return 'ANTICIPOS_MOV';
+        }
+        return vp;
+    };
+    // Tras guardar la personalización: si hay un reporte en pantalla se vuelve a consultar
+    // (cabecera y filas las arma el servidor); si no, se rehace la cabecera inicial.
+    document.addEventListener('reportePersonalizado', function (e) {
+        const vistas = e.detail && e.detail.vistas;
+        const comp = Array.isArray(vistas) ? vistas.find(v => v.vista === 'COMPROBANTE') : null;
+        if (comp) {
+            const vis = Object.fromEntries(comp.columnas.map(c => [c.clave, !!c.pantalla && !(c.no || []).includes('pantalla')]));
+            CAB_INICIO = CAB_INICIO.map(c => ({ ...c, visible: vis[c.clave] ?? c.visible }));
+        }
+        if (hayReporte) generar(); else cabeceraInicio();
+    });
 })();
 </script>
 
 <?php // Panel lateral con el detalle del ingreso/egreso (clic sobre una fila)
 require_once MVC_APP . '/views/partials/offcanvas_doc_preview.php'; ?>
+
+<?= \App\Helpers\ColumnasReporte::modal($rutaModulo) ?>
