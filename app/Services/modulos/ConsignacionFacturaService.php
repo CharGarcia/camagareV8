@@ -151,6 +151,7 @@ class ConsignacionFacturaService
             $out[] = [
                 'id'                  => (int) $p['id'],
                 'codigo'              => $p['codigo'] ?? '',
+                'codigo_barras'       => $p['codigo_barras'] ?? '',
                 'nombre'              => $p['nombre'] ?? '',
                 'precio_base'         => (float) ($p['precio_base'] ?? 0),
                 'precios_lista'       => $precios[(int) $p['id']] ?? [],

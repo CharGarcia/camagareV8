@@ -26,7 +26,9 @@
     /* Ítems adicionales (no vienen de una consignación): controles en la fila */
     .modal-factura .faccv-extra .input-detalle { height: 26px !important; }
     .modal-factura .faccv-extra select.input-detalle { padding-right: 22px !important; min-width: 120px; }
-    #faccv_prod_dd { position: fixed; z-index: 2000; max-height: 260px; overflow-y: auto; min-width: 360px; }
+    /* Lista flotante del buscador de ítems adicionales: va en <body> (position:fixed) y debe quedar
+       SOBRE el modal, que en este sistema usa z-index 5060 (public/css/app.css). */
+    #faccv_prod_dd { position: fixed; z-index: 6000; max-height: 260px; overflow-y: auto; min-width: 360px; background:#fff; }
 </style>
 
 <div class="modal fade modal-factura" id="modalFacturacionCv" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
@@ -1162,7 +1164,7 @@ window.FACCV_TARIFAS   = <?= json_encode(array_map(static fn($t) => [
         if (!dd) {
             dd = document.createElement('div');
             dd.id = 'faccv_prod_dd';
-            dd.className = 'list-group shadow d-none';
+            dd.className = 'list-group shadow d-none'; // mismo contenedor que la lista de Factura de Venta
             document.body.appendChild(dd);
         }
         return dd;
@@ -1174,32 +1176,63 @@ window.FACCV_TARIFAS   = <?= json_encode(array_map(static fn($t) => [
         prodInput = inp;
         const q = inp.value.trim();
         if (q.length < 2) { cerrarProdDropdown(); return; }
+        const dd = prodDropdown();
+        const posicionar = () => {
+            const r = inp.getBoundingClientRect();
+            dd.style.left = r.left + 'px';
+            dd.style.top = (r.bottom + 2) + 'px';
+            dd.style.width = Math.max(r.width, 400) + 'px';
+        };
         tProd = setTimeout(async () => {
             const tr = inp.closest('tr');
             const idBod = tr ? (tr.dataset.bodega || '') : '';
+            posicionar();
+            dd.innerHTML = '<div class="list-group-item small text-muted">Buscando...</div>';
+            dd.classList.remove('d-none');
             let data;
             try {
                 const res = await fetch(`${RUTA}/getProductosAjax?q=${encodeURIComponent(q)}&id_bodega=${encodeURIComponent(idBod)}`);
                 data = await res.json();
-            } catch (e) { return; }
-            if (prodInput !== inp) return; // ya se está buscando en otra fila
-            const dd = prodDropdown();
+            } catch (e) {
+                if (prodInput === inp) dd.innerHTML = '<div class="list-group-item small text-danger">No se pudo buscar (conexión). Vuelva a escribir para reintentar.</div>';
+                return;
+            }
+            if (prodInput !== inp || inp.value.trim() !== q) return; // ya se busca otra cosa u otra fila
             dd.innerHTML = '';
             const lista = (data && data.ok && data.data) ? data.data : [];
+            // Misma tarjeta que la lista de productos de Factura de Venta: nombre en negrita,
+            // código (y código de barras) debajo; a la derecha el saldo en la bodega de la fila
+            // (verde con stock, rojo sin stock; solo bienes) y el precio.
             lista.forEach(p => {
-                const a = document.createElement('a'); a.href = '#'; a.className = 'list-group-item list-group-item-action py-1 small';
-                const stock = (p.es_bien && p.stock !== null && p.stock !== undefined) ? ` <span class="badge bg-light text-dark border ms-1">Stock ${num(p.stock).toFixed(2)}</span>` : (p.es_bien ? '' : ' <span class="badge bg-secondary bg-opacity-10 text-secondary ms-1">Servicio</span>');
-                a.innerHTML = `<span class="text-muted">${esc(p.codigo || '')}</span> <span class="fw-bold">${esc(p.nombre)}</span> <span class="text-primary ms-1">$${num(p.precio_base).toFixed(DEC_P)}</span>${stock}`;
-                a.onmousedown = (ev) => { ev.preventDefault(); faccvExtraSeleccionar(inp, p); };
-                dd.appendChild(a);
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'list-group-item list-group-item-action small py-1 border-bottom';
+                let saldoHtml = '';
+                if (p.es_bien && p.stock !== null && p.stock !== undefined) {
+                    const saldo = num(p.stock);
+                    const cls = saldo > 0 ? 'success' : 'danger';
+                    saldoHtml = `<span class="badge bg-${cls} bg-opacity-10 text-${cls} border border-${cls} border-opacity-10" title="Saldo disponible en la bodega de la fila">
+                                    <i class="bi bi-box-seam me-1"></i>${saldo.toFixed(2)}
+                                 </span>`;
+                }
+                b.innerHTML = `
+                    <div class="d-flex justify-content-between align-items-center text-start">
+                        <div class="pe-3">
+                            <div class="fw-bold text-dark">${esc(p.nombre)}</div>
+                            <div class="x-small text-muted">${esc(p.codigo || '')} ${p.codigo_barras ? '| ' + esc(p.codigo_barras) : ''}</div>
+                        </div>
+                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                            ${saldoHtml}
+                            <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-10">$${num(p.precio_base).toFixed(2)}</span>
+                        </div>
+                    </div>`;
+                b.onmousedown = (ev) => { ev.preventDefault(); faccvExtraSeleccionar(inp, p); };
+                dd.appendChild(b);
             });
-            if (!lista.length) dd.innerHTML = '<span class="list-group-item small text-muted">Sin resultados.</span>';
-            const r = inp.getBoundingClientRect();
-            dd.style.left = r.left + 'px';
-            dd.style.top = (r.bottom + 2) + 'px';
-            dd.style.width = Math.max(r.width, 360) + 'px';
+            if (!lista.length) dd.innerHTML = '<div class="list-group-item small text-muted">Sin coincidencias en el catálogo</div>';
+            posicionar();
             dd.classList.remove('d-none');
-        }, 300);
+        }, 400);
     };
 
     function faccvExtraSeleccionar(inp, p) {
@@ -1242,6 +1275,11 @@ window.FACCV_TARIFAS   = <?= json_encode(array_map(static fn($t) => [
             recalc();
         } else if (ev.key === 'Escape') {
             cerrarProdDropdown();
+        } else if (ev.key === 'Enter') {
+            ev.preventDefault();
+            const dd = $('faccv_prod_dd');
+            const b = (dd && !dd.classList.contains('d-none') && prodInput === inp) ? dd.querySelector('button') : null;
+            if (b && b.onmousedown) b.onmousedown(new MouseEvent('mousedown'));
         }
     };
 
