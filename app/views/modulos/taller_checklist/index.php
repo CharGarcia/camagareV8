@@ -54,12 +54,44 @@ foreach ($rows as $r) {
 
 <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
     <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div class="d-flex align-items-center gap-2">
-            <form method="GET" action="<?= $urlBase ?>" class="d-flex gap-2">
-                <input type="text" name="b" class="form-control form-control-sm" style="width:260px"
-                       placeholder="Buscar punto de revisión..." value="<?= htmlspecialchars($buscar) ?>">
-                <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-search"></i></button>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <?php
+            // Buscador estándar (FiltrosModal). Las claves deben existir en
+            // TallerChecklistRepository::getListado(). La búsqueda recarga la página (?b=).
+            $filtrosChk = [
+                ['tab' => 'Checklist', 'key' => 'item',   'label' => 'Qué se revisa', 'icon' => 'bi-list-check', 'type' => 'text',   'grupo' => 'Checklist'],
+                ['tab' => 'Checklist', 'key' => 'grupo',  'label' => 'Grupo',         'icon' => 'bi-collection', 'type' => 'select', 'grupo' => 'Checklist',
+                    'options' => array_map(fn($k, $l) => ['v' => $k, 'l' => $l], array_keys($grupos ?? []), array_values($grupos ?? []))],
+                ['tab' => 'Checklist', 'key' => 'activo', 'label' => 'Estado',        'icon' => 'bi-flag',       'type' => 'select', 'grupo' => 'Checklist', 'options' => [
+                    ['v' => 'true',  'l' => 'Activo'],
+                    ['v' => 'false', 'l' => 'Inactivo'],
+                ]],
+            ];
+            ?>
+            <link rel="stylesheet" href="<?= rtrim(BASE_URL, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
+            <script src="<?= rtrim(BASE_URL, '/') ?>/js/components/filtros_modal.js?v=<?= asset_ver('/js/components/filtros_modal.js') ?>"></script>
+            <form method="GET" action="<?= $urlBase ?>" id="frmBuscarChk" class="m-0">
+                <input type="hidden" name="b" id="buscarChk" value="<?= htmlspecialchars($buscar) ?>">
             </form>
+            <div id="fmBuscadorChk"></div>
+            <script>
+                document.addEventListener('DOMContentLoaded', () => {
+                    if (!window.FiltrosModal) return;
+                    new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados (filtros_modal.js).
+                        estable: true,
+                        secciones: 'catalogo',   // solo bloques, anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/taller_checklist') ?>,
+                        containerId: 'fmBuscadorChk',
+                        hiddenInputId: 'buscarChk',
+                        placeholder: 'Buscar punto de revisión...',
+                        titulo: 'Filtros del checklist',
+                        inputWidth: 280,
+                        fields: <?= json_encode($filtrosChk, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>,
+                        onApply: () => document.getElementById('frmBuscarChk').submit(),
+                    }).init();
+                });
+            </script>
         </div>
         <span class="text-muted small fw-medium"><?= (int) $total ?> punto(s)</span>
     </div>

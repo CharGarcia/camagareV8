@@ -33,10 +33,20 @@ class MarcaRepository extends BaseRepository
             $params[':id_usuario_filtro'] = $idUsuarioFiltro;
         }
 
-        if ($buscar !== '') {
-            $whereSql .= " AND (m.nombre ILIKE :b)";
-            $params[':b'] = '%' . $buscar . '%';
+        // Buscador estándar (FiltrosModal): texto libre + filtros clave:valor.
+        $productos = "(SELECT COUNT(*) FROM productos p WHERE p.id_marca = m.id AND p.id_empresa = m.id_empresa AND p.status = 1)";
+        $parsed = \App\Helpers\FiltrosBusqueda::parsear($buscar);
+        if ($parsed['texto_libre'] !== '') {
+            $condicion = \App\Helpers\FiltrosBusqueda::condicionTexto(['m.nombre'], $parsed['texto_libre'], $params, 'tl');
+            if ($condicion !== '') {
+                $whereSql .= " AND {$condicion}";
+            }
         }
+        \App\Helpers\FiltrosBusqueda::aplicarFiltros($whereSql, $params, $parsed['filtros'], [
+            'texto'    => ['nombre' => 'm.nombre'],
+            'exacto'   => ['status' => 'm.status', 'estado' => 'm.status'],
+            'numerico' => ['productos' => $productos],
+        ]);
 
         // Validación de columnas permitidas para order by
         $cols = ['nombre' => 'm.nombre', 'status' => 'm.status'];
@@ -52,7 +62,7 @@ class MarcaRepository extends BaseRepository
         // 2. Obtener filas
         $offset = ($page - 1) * $perPage;
         
-        $sqlRows = "SELECT m.id, m.nombre, m.status
+        $sqlRows = "SELECT m.id, m.nombre, m.status, {$productos} AS productos_count
                     FROM {$this->table} m
                     {$whereSql}
                     ORDER BY {$col} {$dir}, m.id DESC";

@@ -75,7 +75,9 @@ class PlantillasWhatsappController extends BaseModuloController
         $data = [
             'titulo' => 'WhatsApp y Plantillas',
             'config' => $config,
-            'permisos' => $permisos
+            'permisos' => $permisos,
+            // Opciones del filtro Idioma del embudo de filtros.
+            'idiomasFiltro' => (new \App\models\WhatsappPlantilla())->getIdiomas($idEmpresa),
         ];
 
         // Usar render para que envuelva la vista en el layout principal

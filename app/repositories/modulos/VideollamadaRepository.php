@@ -113,6 +113,7 @@ class VideollamadaRepository extends BaseRepository
                 'estado'    => 's.estado',
                 'tipo'      => 's.tipo',
                 'proveedor' => 's.proveedor',
+                'id_anfitrion' => 's.id_anfitrion',
             ],
             'fecha' => [
                 'fecha'        => 's.fecha_inicio',
@@ -122,6 +123,8 @@ class VideollamadaRepository extends BaseRepository
             'numerico' => [
                 'participantes' => 's.max_participantes',
                 'duracion'      => 's.duracion_minutos',
+                // Participantes invitados (la columna «Participantes» del listado).
+                'invitados'     => '(SELECT COUNT(*) FROM videollamadas_participantes vp WHERE vp.id_sala = s.id AND vp.eliminado = FALSE)',
             ],
         ]);
 

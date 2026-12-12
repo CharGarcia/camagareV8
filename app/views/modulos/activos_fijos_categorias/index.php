@@ -30,12 +30,43 @@ $buscar = $buscar ?? '';
 
 <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
     <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <form id="frmBuscarAFC" class="d-flex align-items-center m-0" onsubmit="event.preventDefault(); window.AFC_buscar();">
-            <div class="input-group input-group-sm" style="width: 320px;">
-                <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
-                <input type="text" id="txtBuscarAFC" class="form-control border-start-0 ps-0 shadow-none border" placeholder="Buscar por nombre..." value="<?= htmlspecialchars($buscar) ?>" autocomplete="off">
-            </div>
-        </form>
+        <?php
+        // Buscador estándar (FiltrosModal): texto libre + embudo + filtros fijados por el usuario.
+        // Las claves deben existir en ActivoFijoCategoriaRepository::getListado().
+        $filtrosAFC = [
+            ['tab' => 'Categoría', 'key' => 'nombre',        'label' => 'Nombre',                 'icon' => 'bi-diagram-3',      'type' => 'text',         'grupo' => 'Categoría'],
+            ['tab' => 'Categoría', 'key' => 'porcentaje',    'label' => '% anual de depreciación', 'icon' => 'bi-percent',        'type' => 'number_range', 'grupo' => 'Categoría'],
+            ['tab' => 'Categoría', 'key' => 'observaciones', 'label' => 'Observaciones',          'icon' => 'bi-chat-left-text', 'type' => 'text',         'grupo' => 'Categoría'],
+            ['tab' => 'Categoría', 'key' => 'estado',        'label' => 'Estado',                 'icon' => 'bi-flag',           'type' => 'select',       'grupo' => 'Categoría', 'options' => [
+                ['v' => 'true',  'l' => 'Activa'],
+                ['v' => 'false', 'l' => 'Inactiva'],
+            ]],
+        ];
+        ?>
+        <link rel="stylesheet" href="<?= rtrim(BASE_URL, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
+        <script src="<?= rtrim(BASE_URL, '/') ?>/js/components/filtros_modal.js?v=<?= asset_ver('/js/components/filtros_modal.js') ?>"></script>
+        <div id="fmBuscadorAFC"></div>
+        <?php // El JS del módulo (AFC_buscar) lee el filtro serializado de este input oculto. ?>
+        <input type="hidden" id="txtBuscarAFC" value="<?= htmlspecialchars($buscar) ?>">
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                if (!window.FiltrosModal) return;
+                new FiltrosModal({
+                    // Barra personalizable por usuario: filtros fijados (filtros_modal.js).
+                    estable: true,
+                    secciones: 'catalogo',   // solo bloques, anchos uniformes
+                    fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/activos_fijos_categorias') ?>,
+                    containerId: 'fmBuscadorAFC',
+                    hiddenInputId: 'txtBuscarAFC',
+                    placeholder: 'Buscar en todas las columnas...',
+                    titulo: 'Filtros de categorías de activos fijos',
+                    inputWidth: 320,
+                    fields: <?= json_encode($filtrosAFC, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>,
+                    loadingTarget: '#tbodyAFC',
+                    onApply: () => window.AFC_buscar && window.AFC_buscar(),
+                }).init();
+            });
+        </script>
     </div>
 
     <div class="card-body p-0">

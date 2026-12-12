@@ -61,15 +61,62 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
 
 <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
     <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div class="d-flex align-items-center gap-2">
-            <form id="frmBuscarAF" class="d-flex align-items-center m-0" onsubmit="event.preventDefault(); window.AF_buscar(1);">
-                <div class="input-group input-group-sm" style="width: 320px;">
-                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
-                    <input type="text" id="txtBuscarAF" class="form-control border-start-0 ps-0 shadow-none border" placeholder="Buscar por nombre, código, categoría..." value="<?= htmlspecialchars($buscar) ?>" autocomplete="off">
-                </div>
-            </form>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <?php
+            // Buscador estándar (FiltrosModal): texto libre + embudo con los filtros en
+            // secciones + filtros fijados por el usuario + Año / Mes / Día sobre la fecha de
+            // adquisición. Las claves deben existir en ActivoFijoRepository::getListado().
+            $tAF = 'Activo';
+            $filtrosAF = [
+                ['tab' => $tAF, 'key' => 'fecha',        'label' => 'Fecha de adquisición', 'icon' => 'bi-calendar-event', 'type' => 'date_range', 'grupo' => 'Activo', 'atajos' => true],
+                ['tab' => $tAF, 'key' => 'estado',       'label' => 'Estado',               'icon' => 'bi-flag',           'type' => 'select',     'grupo' => 'Activo', 'seccion' => 'Activo', 'options' => [
+                    ['v' => 'activo',           'l' => 'Activo'],
+                    ['v' => 'depreciado_total', 'l' => 'Depreciado total'],
+                ]],
+                ['tab' => $tAF, 'key' => 'codigo',       'label' => 'Código',               'icon' => 'bi-upc',            'type' => 'text',       'grupo' => 'Activo'],
+                ['tab' => $tAF, 'key' => 'nombre',       'label' => 'Nombre',               'icon' => 'bi-building',       'type' => 'text',       'grupo' => 'Activo'],
+                ['tab' => $tAF, 'key' => 'id_categoria', 'label' => 'Categoría',            'icon' => 'bi-tags',           'type' => 'select',     'grupo' => 'Activo',
+                    'options' => array_map(fn($c) => ['v' => (string) $c['id'], 'l' => $c['nombre']], $categoriasFiltro ?? [])],
+                ['tab' => $tAF, 'key' => 'origen',       'label' => 'Origen',               'icon' => 'bi-signpost',       'type' => 'select',     'grupo' => 'Activo', 'options' => [
+                    ['v' => 'compra', 'l' => 'Compra'],
+                    ['v' => 'manual', 'l' => 'Manual'],
+                ]],
+                ['tab' => $tAF, 'key' => 'valor',        'label' => 'Valor de adquisición', 'icon' => 'bi-currency-dollar', 'type' => 'number_range', 'grupo' => 'Valores'],
+                ['tab' => $tAF, 'key' => 'libros',       'label' => 'Valor en libros',      'icon' => 'bi-journal-text',   'type' => 'number_range', 'grupo' => 'Valores'],
+                ['tab' => $tAF, 'key' => 'depreciacion', 'label' => 'Depreciación acumulada', 'icon' => 'bi-graph-down-arrow', 'type' => 'number_range', 'grupo' => 'Valores'],
+                ['tab' => $tAF, 'key' => 'proveedor',    'label' => 'Proveedor',            'icon' => 'bi-truck',          'type' => 'text',       'grupo' => 'Proveedor y registro'],
+                ['tab' => $tAF, 'key' => 'id_usuario',   'label' => 'Usuario que registró', 'icon' => 'bi-person-gear',    'type' => 'select',     'grupo' => 'Proveedor y registro',
+                    'options' => array_map(fn($u) => ['v' => (string) $u['id'], 'l' => $u['nombre']], $usuariosFiltro ?? [])],
+            ];
+            ?>
+            <link rel="stylesheet" href="<?= rtrim(BASE_URL, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
+            <script src="<?= rtrim(BASE_URL, '/') ?>/js/components/filtros_modal.js?v=<?= asset_ver('/js/components/filtros_modal.js') ?>"></script>
+            <div id="fmBuscadorAF"></div>
+            <?php // El JS del módulo (AF_fetchSearch) lee el filtro serializado de este input oculto. ?>
+            <input type="hidden" id="txtBuscarAF" value="<?= htmlspecialchars($buscar) ?>">
+            <script>
+                document.addEventListener('DOMContentLoaded', () => {
+                    if (!window.FiltrosModal) return;
+                    new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                        estable: true,
+                        secciones: true,   // Fecha · Estados · bloques, anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/activos_fijos') ?>,
+                        containerId: 'fmBuscadorAF',
+                        hiddenInputId: 'txtBuscarAF',
+                        placeholder: 'Buscar en todas las columnas...',
+                        titulo: 'Filtros de activos fijos',
+                        inputWidth: 320,
+                        extraId: 'fmExtraAF',   // columnas + PDF + Excel, pegados al final del grupo
+                        fields: <?= json_encode($filtrosAF, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>,
+                        loadingTarget: '#tbodyAF',
+                        onApply: () => window.AF_fetchSearch && window.AF_fetchSearch(1),
+                    }).init();
+                });
+            </script>
 
-            <div class="btn-group btn-group-sm">
+            <?php // FiltrosModal (extraId) mueve estos botones dentro del grupo del buscador; si el JS no corre, quedan aquí. ?>
+            <div id="fmExtraAF" class="btn-group btn-group-sm">
                 <?php
                 $columnasTabla = [
                     'codigo'                 => 'Código',

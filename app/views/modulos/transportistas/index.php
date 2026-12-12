@@ -46,24 +46,53 @@ $tiposId = ['04' => 'RUC', '05' => 'Cédula', '06' => 'Pasaporte'];
 
 <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
     <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div class="d-flex align-items-center gap-2">
-            <form method="POST" action="<?= $urlBase ?>" class="d-flex align-items-center m-0" onsubmit="event.preventDefault(); TR_fetchSearch(1);">
-                <input type="hidden" name="page" value="1">
-                <input type="hidden" name="sort" value="<?= htmlspecialchars($ordenCol) ?>">
-                <input type="hidden" name="dir"  value="<?= htmlspecialchars($ordenDir) ?>">
-                <div class="input-group input-group-sm" style="width:300px">
-                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
-                    <input type="text" name="b" id="buscarTransportista" class="form-control border-start-0 ps-0 shadow-none border"
-                           placeholder="Buscar nombre, identificación, placa…"
-                           value="<?= htmlspecialchars($buscar) ?>" autocomplete="off">
-                    <?php if ($buscar !== ''): ?>
-                        <a href="<?= $urlBase ?>" class="btn border border-start-0 text-muted" title="Limpiar"><i class="bi bi-x-lg"></i></a>
-                    <?php endif; ?>
-                </div>
-                <button type="submit" class="d-none">Buscar</button>
-            </form>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <?php
+            // Buscador estándar (FiltrosModal): texto libre + embudo + filtros fijados por el
+            // usuario. Las claves deben existir en TransportistaRepository::getListado().
+            $tTR = 'Transportista';
+            $filtrosTR = [
+                ['tab' => $tTR, 'key' => 'nombre',         'label' => 'Nombre / Razón social', 'icon' => 'bi-person',        'type' => 'text',   'grupo' => 'Transportista'],
+                ['tab' => $tTR, 'key' => 'tipo_id',        'label' => 'Tipo de identificación', 'icon' => 'bi-card-list',    'type' => 'select', 'grupo' => 'Transportista',
+                    'options' => array_map(fn($v, $l) => ['v' => (string) $v, 'l' => $l], array_keys($tiposId), $tiposId)],
+                ['tab' => $tTR, 'key' => 'identificacion', 'label' => 'Identificación',        'icon' => 'bi-person-vcard',  'type' => 'text',   'grupo' => 'Transportista'],
+                ['tab' => $tTR, 'key' => 'placa',          'label' => 'Placa',                 'icon' => 'bi-truck',         'type' => 'text',   'grupo' => 'Transportista'],
+                ['tab' => $tTR, 'key' => 'estado',         'label' => 'Estado',                'icon' => 'bi-flag',          'type' => 'select', 'grupo' => 'Transportista', 'options' => [
+                    ['v' => 'activo',   'l' => 'Activo'],
+                    ['v' => 'inactivo', 'l' => 'Inactivo'],
+                ]],
+                ['tab' => $tTR, 'key' => 'telefono',       'label' => 'Teléfono',              'icon' => 'bi-telephone',     'type' => 'text',   'grupo' => 'Contacto'],
+                ['tab' => $tTR, 'key' => 'email',          'label' => 'Email',                 'icon' => 'bi-envelope',      'type' => 'text',   'grupo' => 'Contacto'],
+            ];
+            ?>
+            <link rel="stylesheet" href="<?= rtrim(BASE_URL, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
+            <script src="<?= rtrim(BASE_URL, '/') ?>/js/components/filtros_modal.js?v=<?= asset_ver('/js/components/filtros_modal.js') ?>"></script>
+            <div id="fmBuscadorTR"></div>
+            <?php // TR_fetchSearch lee el filtro serializado de este input oculto. ?>
+            <input type="hidden" id="buscarTransportista" value="<?= htmlspecialchars($buscar) ?>">
+            <script>
+                document.addEventListener('DOMContentLoaded', () => {
+                    if (!window.FiltrosModal) return;
+                    new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados (filtros_modal.js).
+                        estable: true,
+                        secciones: 'catalogo',   // solo bloques, anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/transportistas') ?>,
+                        containerId: 'fmBuscadorTR',
+                        hiddenInputId: 'buscarTransportista',
+                        placeholder: 'Buscar en todas las columnas...',
+                        titulo: 'Filtros de transportistas',
+                        inputWidth: 320,
+                        extraId: 'fmExtraTR',   // columnas + PDF + Excel, pegados al final del grupo
+                        fields: <?= json_encode($filtrosTR, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>,
+                        loadingTarget: '#tbodyTransportistas',
+                        onApply: () => window.TR_fetchSearch && window.TR_fetchSearch(1),
+                    }).init();
+                });
+            </script>
 
-            <div class="btn-group btn-group-sm">
+            <?php // FiltrosModal (extraId) mueve estos botones dentro del grupo del buscador; si el JS no corre, quedan aquí. ?>
+            <div id="fmExtraTR" class="btn-group btn-group-sm">
                 <?php
                 $columnasTabla = [
                     'nombre'         => 'Nombre / Razón Social',
@@ -161,8 +190,6 @@ $tiposId = ['04' => 'RUC', '05' => 'Cédula', '06' => 'Pasaporte'];
     window.TR_currentDir  = '<?= $ordenDir ?>';
     window.TR_currentPage = <?= $page ?>;
 
-    let timerBuscar;
-
     // ── Fetch tabla ─────────────────────────────────────────────────────────
     window.TR_fetchSearch = async function (page = 1) {
         const term = inputBuscar ? inputBuscar.value.trim() : '';
@@ -199,12 +226,6 @@ $tiposId = ['04' => 'RUC', '05' => 'Cédula', '06' => 'Pasaporte'];
         window.TR_currentDir  = dir;
         window.TR_fetchSearch(1);
     }, { col: window.TR_currentSort, dir: window.TR_currentDir });
-
-    if (inputBuscar) {
-        inputBuscar.addEventListener('input', () => {
-            clearTimeout(timerBuscar);
-            timerBuscar = setTimeout(() => window.TR_fetchSearch(1), 400);
-        });
-    }
+    // El buscador (FiltrosModal) escribe el filtro en #buscarTransportista (oculto) y llama a TR_fetchSearch(1).
 })();
 </script>

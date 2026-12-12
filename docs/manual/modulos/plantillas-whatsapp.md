@@ -5,8 +5,8 @@ categoria: Herramientas
 ruta_modulo: modulos/plantillas-whatsapp
 tipo: modulo
 visibilidad: todos
-etiquetas: whatsapp, plantillas, meta, mensajes aprobados, link de pago, enlace de pago, payphone, nuvei, enviar factura por whatsapp, enviar proforma por whatsapp, variables, aprobacion, estado de cuenta, estado_cuenta_cliente, resumen de deuda, facturas pendientes, detalle de lo que se cobra, por concepto de, factura_por_cobrar, cuenta_por_cobrar, texto sugerido, editar plantilla, no guarda la plantilla editada
-version: 1.5
+etiquetas: whatsapp, plantillas, meta, mensajes aprobados, link de pago, enlace de pago, payphone, nuvei, enviar factura por whatsapp, enviar proforma por whatsapp, variables, aprobacion, estado de cuenta, estado_cuenta_cliente, resumen de deuda, facturas pendientes, detalle de lo que se cobra, por concepto de, factura_por_cobrar, cuenta_por_cobrar, texto sugerido, editar plantilla, no guarda la plantilla editada, buscar plantilla, filtrar plantillas, filtros, embudo, plantilla aprobada, plantilla rechazada
+version: 1.6
 orden: 21
 estado: activo
 ---
@@ -25,6 +25,19 @@ documento, el monto o el enlace que corresponda. Meta revisa el texto y le pone
 un estado: **APPROVED** (aprobada, ya se puede usar), **PENDING** (en revisión) o
 **REJECTED** (rechazada). Solo las aprobadas aparecen en los selectores de los
 demás módulos.
+
+## Buscar y filtrar plantillas
+
+El cuadro de búsqueda encuentra lo que escriba en el nombre, la categoría, el
+idioma o el estado de la plantilla en Meta.
+
+El **embudo** junto al cuadro abre la ventana de filtros: nombre, categoría
+(marketing, utilidad o autenticación), idioma y estado en Meta (aprobada,
+pendiente, rechazada, pausada…).
+
+Los filtros que use a diario se pueden **fijar** en la barra del buscador; ver
+[Filtros fijos en la barra del buscador](../guias/filtros-fijos-buscador.md).
+El PDF y el Excel salen con los mismos filtros.
 
 ## Requisitos previos
 
@@ -211,6 +224,7 @@ Sin **acceso total**, el usuario ve solo las plantillas que él mismo registró.
 
 ## Historial de cambios
 
+- **1.6** — El buscador del listado pasa al diseño estándar: embudo con filtros (nombre, categoría, idioma y estado en Meta) y filtros fijos en la barra; el texto libre busca también en idioma y estado.
 - **1.5** — Nueva plantilla rápida **`iniciar_conversacion`** (solo texto): *Hola
   {{1}}, te saludamos de {{2}}. Nos comunicamos contigo para brindarte atención
   personalizada. Responde este mensaje para continuar la conversación.* Se usa en el

@@ -6,7 +6,6 @@
     'use strict';
 
     const urlBase = window.RT_URL_BASE || '';
-    let timerBuscar = null;
 
     // ── Listado ─────────────────────────────────────────────────────────────
 
@@ -501,13 +500,7 @@
     // ── Arranque ────────────────────────────────────────────────────────────
 
     function init() {
-        const input = document.getElementById('buscarResponsable');
-        if (input) {
-            input.addEventListener('input', function () {
-                clearTimeout(timerBuscar);
-                timerBuscar = setTimeout(function () { window.RT_fetchSearch(1); }, 400);
-            });
-        }
+        // El buscador (FiltrosModal) escribe el filtro en #buscarResponsable (oculto) y llama a RT_fetchSearch(1).
 
         const campoNombre = document.getElementById('rt-nombre');
         if (campoNombre) {

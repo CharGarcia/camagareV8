@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/presupuestos
 tipo: modulo
 visibilidad: todos
-etiquetas: presupuesto, presupuestos, presupuesto anual, presupuesto mensual, presupuesto vs real, ejecucion presupuestaria, presupuestado vs ejecutado, control presupuestario, reforma presupuestaria, version del presupuesto, aprobar presupuesto, acta, rubros, centro de costo, proyecto, semaforo, cuanto llevamos gastado, nos pasamos del presupuesto, plan de gastos, proyeccion de gastos, cargar presupuesto excel
-version: 1.0
+etiquetas: presupuesto, presupuestos, presupuesto anual, presupuesto mensual, presupuesto vs real, ejecucion presupuestaria, presupuestado vs ejecutado, control presupuestario, reforma presupuestaria, version del presupuesto, aprobar presupuesto, acta, rubros, centro de costo, proyecto, semaforo, cuanto llevamos gastado, nos pasamos del presupuesto, plan de gastos, proyeccion de gastos, cargar presupuesto excel, buscar presupuesto, filtrar presupuestos, filtros, embudo, filtro por año, filtro por mes, filtro por estado
+version: 1.1
 orden: 0
 estado: activo
 ---
@@ -65,6 +65,23 @@ con su acta.
 
 Ninguna de estas herramientas graba por sí sola: reemplazan lo que hay en la grilla y hay que
 pulsar **Guardar presupuesto**.
+
+## Buscar y filtrar presupuestos
+
+El cuadro de búsqueda encuentra lo que escriba en el nombre, las observaciones, el centro de
+costo o el proyecto. El **embudo** junto al cuadro abre la ventana de filtros, ordenada en secciones:
+
+| Sección | Filtros |
+|---|---|
+| Fecha | Inicio y fin del período (con atajos y Año / Mes / Día) y tipo de período |
+| Estados | Estado del presupuesto (borrador, aprobado, cerrado) y estado de la versión vigente |
+| Presupuesto | Nombre, alcance, centro de costo y proyecto |
+| Valores | N.º de versión, ingresos y gastos de la versión vigente (desde / hasta) |
+
+*Ejecutado* y *% de ejecución* no se pueden filtrar: se calculan al mostrar cada fila.
+Los filtros que use a diario se pueden **fijar** en la barra del buscador; ver
+[Filtros fijos en la barra del buscador](../guias/filtros-fijos-buscador.md). El PDF y el Excel del
+listado salen con los filtros aplicados.
 
 ## Campos del formulario
 
@@ -148,6 +165,7 @@ descarta: si no sirve, se elimina el presupuesto completo (solo mientras nada es
 
 ## Historial de cambios
 
+- **1.1** — El buscador del listado pasa al diseño estándar: embudo con filtros por secciones (período con Año / Mes / Día, estados, alcance, centro de costo, proyecto, versión, ingresos y gastos) y filtros fijos en la barra.
 - **1.0** — Versión inicial: presupuestos por año, mes o período; alcance por empresa, centro de
   costo o proyecto; versiones con aprobación y reformas; ejecución desde los asientos con
   semáforo; copiar de otra versión, partir de lo ejecutado y carga por Excel; PDF y Excel.

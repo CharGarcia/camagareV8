@@ -90,10 +90,23 @@ class WhatsappPlantilla extends BaseModel
         $where = "WHERE id_empresa = :id_empresa AND eliminado = FALSE";
         $params = [':id_empresa' => $idEmpresa];
 
-        if ($buscar !== '') {
-            $where .= " AND (nombre ILIKE :buscar OR categoria ILIKE :buscar)";
-            $params[':buscar'] = "%$buscar%";
+        // Buscador estándar (FiltrosModal): texto libre sobre las columnas visibles + claves clave:valor.
+        $parsed = \App\Helpers\FiltrosBusqueda::parsear($buscar);
+        if ($parsed['texto_libre'] !== '') {
+            $condicion = \App\Helpers\FiltrosBusqueda::condicionTexto(
+                ['nombre', 'categoria', 'idioma', 'estado_meta'],
+                $parsed['texto_libre'],
+                $params,
+                'tl'
+            );
+            if ($condicion !== '') {
+                $where .= " AND {$condicion}";
+            }
         }
+        \App\Helpers\FiltrosBusqueda::aplicarFiltros($where, $params, $parsed['filtros'], [
+            'texto'  => ['nombre' => 'nombre'],
+            'exacto' => ['categoria' => 'categoria', 'idioma' => 'idioma', 'estado' => 'estado_meta'],
+        ]);
 
         $columnasPermitidas = ['nombre', 'categoria', 'idioma', 'estado_meta'];
         $ordenColFinal = in_array($ordenCol, $columnasPermitidas) ? $ordenCol : 'nombre';
@@ -122,6 +135,18 @@ class WhatsappPlantilla extends BaseModel
             'total' => $total,
             'rows' => $rows
         ];
+    }
+
+    /** Idiomas de las plantillas de la empresa (opciones del filtro Idioma del listado). */
+    public function getIdiomas(int $idEmpresa): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT DISTINCT idioma FROM {$this->table}
+             WHERE id_empresa = :id_empresa AND eliminado = FALSE AND COALESCE(idioma, '') <> ''
+             ORDER BY idioma"
+        );
+        $stmt->execute([':id_empresa' => $idEmpresa]);
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
     }
 
     /**

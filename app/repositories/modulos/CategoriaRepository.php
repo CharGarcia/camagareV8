@@ -33,10 +33,20 @@ class CategoriaRepository extends BaseRepository
             $params[':id_usuario_filtro'] = $idUsuarioFiltro;
         }
 
-        if ($buscar !== '') {
-            $whereSql .= " AND (c.nombre ILIKE :b)";
-            $params[':b'] = '%' . $buscar . '%';
+        // Buscador estándar (FiltrosModal): texto libre + filtros clave:valor.
+        $productos = "(SELECT COUNT(*) FROM productos p WHERE p.id_categoria = c.id AND p.id_empresa = c.id_empresa AND p.status = 1)";
+        $parsed = \App\Helpers\FiltrosBusqueda::parsear($buscar);
+        if ($parsed['texto_libre'] !== '') {
+            $condicion = \App\Helpers\FiltrosBusqueda::condicionTexto(['c.nombre'], $parsed['texto_libre'], $params, 'tl');
+            if ($condicion !== '') {
+                $whereSql .= " AND {$condicion}";
+            }
         }
+        \App\Helpers\FiltrosBusqueda::aplicarFiltros($whereSql, $params, $parsed['filtros'], [
+            'texto'    => ['nombre' => 'c.nombre'],
+            'exacto'   => ['status' => 'c.status', 'estado' => 'c.status'],
+            'numerico' => ['productos' => $productos],
+        ]);
 
         // Validación de columnas permitidas para order by
         $cols = ['nombre' => 'c.nombre', 'status' => 'c.status'];

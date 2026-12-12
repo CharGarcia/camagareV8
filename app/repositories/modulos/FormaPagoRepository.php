@@ -104,16 +104,49 @@ class FormaPagoRepository extends BaseRepository
             [['col' => $ordenCol, 'dir' => $ordenDir]], $mapaOrden, 'fp.nombre', 'fp.id DESC'
         );
 
-        $params = [':id_empresa' => $idEmpresa];
+        // Los joins de cuentas por flujo van también en el conteo: el buscador filtra por ellas.
+        $params = [':id_empresa' => $idEmpresa, ':emp_ap_cobro' => $idEmpresa, ':emp_ap_pago' => $idEmpresa];
         $whereSql = "WHERE fp.id_empresa = :id_empresa AND fp.eliminado = FALSE";
 
-        if ($buscar !== '') {
-            $whereSql .= " AND (fp.nombre ILIKE :b OR b.nombre_banco ILIKE :b OR fp.numero_cuenta ILIKE :b)";
-            $params[':b'] = '%' . $buscar . '%';
+        // Buscador estándar (FiltrosModal): texto libre sobre las columnas visibles + claves clave:valor.
+        $parsed = \App\Helpers\FiltrosBusqueda::parsear($buscar);
+        if ($parsed['texto_libre'] !== '') {
+            $condicion = \App\Helpers\FiltrosBusqueda::condicionTexto(
+                [
+                    'fp.nombre', 'fp.tipo', 'fp.aplica_en', 'b.nombre_banco', 'fp.tipo_cuenta', 'fp.numero_cuenta',
+                    'pcc.codigo', 'pcc.nombre', 'pcp.codigo', 'pcp.nombre',
+                ],
+                $parsed['texto_libre'],
+                $params,
+                'tl'
+            );
+            if ($condicion !== '') {
+                $whereSql .= " AND {$condicion}";
+            }
         }
+        $exactos = [
+            'tipo'      => 'fp.tipo',
+            'aplica_en' => 'fp.aplica_en',
+            'activo'    => 'fp.activo',
+        ];
+        if ($this->tieneColumnasPresentacion()) {
+            $exactos['mostrar_saldo'] = 'fp.mostrar_saldo';
+        }
+        \App\Helpers\FiltrosBusqueda::aplicarFiltros($whereSql, $params, $parsed['filtros'], [
+            'texto'  => [
+                'nombre'       => 'fp.nombre',
+                'banco'        => "CONCAT_WS(' ', b.nombre_banco, fp.tipo_cuenta, fp.numero_cuenta)",
+                'cuenta_cobro' => "CONCAT_WS(' ', pcc.codigo, pcc.nombre)",
+                'cuenta_pago'  => "CONCAT_WS(' ', pcp.codigo, pcp.nombre)",
+            ],
+            'exacto' => $exactos,
+        ]);
 
         // 1. Count
-        $sqlCount = "SELECT COUNT(*) FROM {$this->table} fp LEFT JOIN bancos_ecuador b ON fp.id_banco = b.id {$whereSql}";
+        $sqlCount = "SELECT COUNT(*) FROM {$this->table} fp
+                     LEFT JOIN bancos_ecuador b ON fp.id_banco = b.id
+                     " . self::JOIN_CUENTAS_FLUJO . "
+                     {$whereSql}";
         $stCount = $this->db->prepare($sqlCount);
         $stCount->execute($params);
         $total = (int) $stCount->fetchColumn();

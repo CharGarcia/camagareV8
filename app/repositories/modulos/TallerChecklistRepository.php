@@ -40,8 +40,11 @@ class TallerChecklistRepository extends BaseRepository
 
         $parsed = \App\Helpers\FiltrosBusqueda::parsear($buscar);
         if ($parsed['texto_libre'] !== '') {
-            $where .= " AND (c.item ILIKE :b OR c.grupo ILIKE :b)";
-            $params[':b'] = '%' . $parsed['texto_libre'] . '%';
+            // Texto libre (varias palabras, sin tildes) sobre lo que se revisa y su grupo.
+            $condicion = \App\Helpers\FiltrosBusqueda::condicionTexto(['c.item', 'c.grupo'], $parsed['texto_libre'], $params, 'tl');
+            if ($condicion !== '') {
+                $where .= " AND {$condicion}";
+            }
         }
         \App\Helpers\FiltrosBusqueda::aplicarFiltros($where, $params, $parsed['filtros'], [
             'texto'  => ['item' => 'c.item'],

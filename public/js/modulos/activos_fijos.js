@@ -135,9 +135,7 @@
         window.AF_fetchSearch(1);
     };
 
-    document.getElementById('txtBuscarAF')?.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); window.AF_buscar(1); }
-    });
+    // El buscador (FiltrosModal) escribe el filtro en #txtBuscarAF (oculto) y llama a AF_fetchSearch(1).
 
     // ── Categorías (select del modal) ──────────────────────────────────────
 

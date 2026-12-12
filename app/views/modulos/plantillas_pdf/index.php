@@ -28,20 +28,50 @@ $ruta = $base . '/modulos/plantillas-pdf';
 </div>
 
 <!-- Buscador y filtros -->
+<?php
+// Buscador estándar (FiltrosModal): texto libre + embudo + filtros fijados por el usuario.
+// Las claves deben existir en PlantillasPdfRepository::getListado(). El antiguo ?tipo= de la
+// URL se pasa al buscador como tipo:… para que se vea como un filtro más.
+$buscarInicial = trim($buscar . ($tipoFiltro !== '' && !preg_match('/(^|\s)tipo:/', $buscar) ? ' tipo:' . $tipoFiltro : ''));
+$tPDF = 'Filtros';
+$filtrosPDF = [
+    ['tab' => $tPDF, 'key' => 'nombre',      'label' => 'Nombre',            'icon' => 'bi-file-earmark-pdf', 'type' => 'text',   'grupo' => 'Plantilla'],
+    ['tab' => $tPDF, 'key' => 'tipo',        'label' => 'Tipo de documento', 'icon' => 'bi-files',            'type' => 'select', 'grupo' => 'Plantilla',
+        'options' => array_map(fn($k, $v) => ['v' => (string) $k, 'l' => $v], array_keys($tiposDoc), $tiposDoc)],
+    ['tab' => $tPDF, 'key' => 'banco',       'label' => 'Banco',             'icon' => 'bi-bank',             'type' => 'text',   'grupo' => 'Plantilla'],
+    ['tab' => $tPDF, 'key' => 'estado',      'label' => 'Estado',            'icon' => 'bi-flag',             'type' => 'select', 'grupo' => 'Plantilla', 'options' => [
+        ['v' => 'activa', 'l' => 'Activa'], ['v' => 'borrador', 'l' => 'Borrador'],
+    ]],
+    ['tab' => $tPDF, 'key' => 'descripcion', 'label' => 'Descripción',       'icon' => 'bi-card-text',        'type' => 'text',   'grupo' => 'Plantilla'],
+];
+?>
+<link rel="stylesheet" href="<?= rtrim(BASE_URL, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
+<script src="<?= rtrim(BASE_URL, '/') ?>/js/components/filtros_modal.js?v=<?= asset_ver('/js/components/filtros_modal.js') ?>"></script>
 <div class="d-flex gap-2 flex-wrap mb-3 align-items-center">
-    <div class="input-group input-group-sm" style="max-width:280px">
-        <span class="input-group-text bg-white border-end-0 py-0" style="height:28px"><i class="bi bi-search text-muted"></i></span>
-        <input type="search" id="inp-buscar" class="form-control border-start-0" placeholder="Buscar plantilla…"
-               value="<?= htmlspecialchars($buscar) ?>" autocomplete="off" style="height:28px;font-size:0.8rem">
-    </div>
-    <select id="sel-tipo" class="form-select form-select-sm" style="max-width:200px;height:28px;font-size:0.8rem">
-        <option value="">Todos los tipos</option>
-        <?php foreach ($tiposDoc as $k => $v): ?>
-        <option value="<?= htmlspecialchars($k) ?>" <?= $tipoFiltro === $k ? 'selected' : '' ?>><?= htmlspecialchars($v) ?></option>
-        <?php endforeach; ?>
-    </select>
+    <div id="fmBuscadorPDF"></div>
+    <input type="hidden" id="inp-buscar" value="<?= htmlspecialchars($buscarInicial) ?>">
     <small class="text-muted ms-auto"><?= $from ?>–<?= $to ?> de <?= $total ?></small>
 </div>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        if (!window.FiltrosModal) return;
+        new FiltrosModal({
+            // Barra personalizable por usuario: filtros fijados (filtros_modal.js).
+            estable: true,
+            secciones: 'catalogo',   // solo bloques, anchos uniformes
+            fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/plantillas_pdf') ?>,
+            containerId: 'fmBuscadorPDF',
+            hiddenInputId: 'inp-buscar',
+            placeholder: 'Buscar en todas las columnas...',
+            titulo: 'Filtros de plantillas de documentos',
+            inputWidth: 320,
+            fields: <?= json_encode($filtrosPDF, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>,
+            loadingTarget: '#tbody-plantillas',
+            // El listado se pinta en el servidor: se recarga con el filtro en ?b= (sin el ?tipo= antiguo).
+            onApply: () => { location.href = '<?= $ruta ?>?b=' + encodeURIComponent(document.getElementById('inp-buscar').value); },
+        }).init();
+    });
+</script>
 
 <!-- Tabla -->
 <div class="table-responsive">
@@ -123,11 +153,11 @@ $ruta = $base . '/modulos/plantillas-pdf';
 <?php if ($totalPages > 1): ?>
 <div class="d-flex justify-content-center gap-2 mt-3">
     <?php if ($page > 1): ?>
-    <a href="<?= $ruta ?>?b=<?= urlencode($buscar) ?>&tipo=<?= urlencode($tipoFiltro) ?>&page=<?= $page - 1 ?>" class="btn btn-outline-secondary btn-sm"><i class="bi bi-chevron-left"></i></a>
+    <a href="<?= $ruta ?>?b=<?= urlencode($buscarInicial) ?>&page=<?= $page - 1 ?>" class="btn btn-outline-secondary btn-sm"><i class="bi bi-chevron-left"></i></a>
     <?php endif; ?>
     <span class="btn btn-sm disabled">Página <?= $page ?> de <?= $totalPages ?></span>
     <?php if ($page < $totalPages): ?>
-    <a href="<?= $ruta ?>?b=<?= urlencode($buscar) ?>&tipo=<?= urlencode($tipoFiltro) ?>&page=<?= $page + 1 ?>" class="btn btn-outline-secondary btn-sm"><i class="bi bi-chevron-right"></i></a>
+    <a href="<?= $ruta ?>?b=<?= urlencode($buscarInicial) ?>&page=<?= $page + 1 ?>" class="btn btn-outline-secondary btn-sm"><i class="bi bi-chevron-right"></i></a>
     <?php endif; ?>
 </div>
 <?php endif; ?>
@@ -382,20 +412,6 @@ $ruta = $base . '/modulos/plantillas-pdf';
         else toast(r.mensaje, 'danger');
     });
 
-    // Buscador y filtro tipo en tiempo real
-    let timerBuscar;
-    document.getElementById('inp-buscar')?.addEventListener('input', () => {
-        clearTimeout(timerBuscar);
-        timerBuscar = setTimeout(() => {
-            const b    = document.getElementById('inp-buscar').value;
-            const tipo = document.getElementById('sel-tipo').value;
-            location.href = RUTA + '?b=' + encodeURIComponent(b) + '&tipo=' + encodeURIComponent(tipo);
-        }, 400);
-    });
-    document.getElementById('sel-tipo')?.addEventListener('change', () => {
-        const b    = document.getElementById('inp-buscar').value;
-        const tipo = document.getElementById('sel-tipo').value;
-        location.href = RUTA + '?b=' + encodeURIComponent(b) + '&tipo=' + encodeURIComponent(tipo);
-    });
+    // El buscador (FiltrosModal) recarga la página con ?b=… al aplicar filtros.
 })();
 </script>

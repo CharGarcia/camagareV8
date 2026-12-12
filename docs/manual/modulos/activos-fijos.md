@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/activos-fijos
 tipo: modulo
 visibilidad: todos
-etiquetas: activos fijos, comprobar con contabilidad, cuadre de activos fijos, depreciacion no cuadra, activo, depreciacion, bienes, maquinaria, vehiculos, muebles, vida util, linea recta
-version: 1.4
+etiquetas: activos fijos, comprobar con contabilidad, cuadre de activos fijos, depreciacion no cuadra, activo, depreciacion, bienes, maquinaria, vehiculos, muebles, vida util, linea recta, buscar activo, filtrar activos, filtros, embudo, filtro por categoria, filtro por año, filtro por mes, valor en libros
+version: 1.5
 orden: 60
 estado: activo
 ---
@@ -25,6 +25,25 @@ Hay dos caminos:
 
 En ambos casos hay que elegir la **categoría** del activo, que debe existir y
 estar **activa**.
+
+## Buscar y filtrar activos
+
+El cuadro de búsqueda encuentra lo que escriba en cualquier columna del listado:
+código, nombre, categoría, proveedor, fecha de adquisición (como se ve en pantalla,
+por ejemplo *15-03-2026*), valores y cuentas contables.
+
+El **embudo** junto al cuadro abre la ventana de filtros, ordenada en secciones:
+
+| Sección | Filtros |
+|---|---|
+| Fecha | Fecha de adquisición (con atajos como *Este mes* o *Este año*) y Año / Mes / Día |
+| Activo | Estado (activo o depreciado total), código, nombre, categoría y origen (compra o manual) |
+| Valores | Valor de adquisición, valor en libros y depreciación acumulada (desde / hasta) |
+| Proveedor y registro | Proveedor y usuario que registró el activo |
+
+Los filtros que use a diario se pueden **fijar** en la barra del buscador con la
+chincheta de cada uno; ver [Filtros fijos en la barra del buscador](../guias/filtros-fijos-buscador.md).
+Los archivos PDF y Excel salen con los mismos filtros que tenga aplicados.
 
 ## Las cuentas contables van en el activo
 
@@ -105,6 +124,7 @@ Contables**; reabrir el período permite la operación de inmediato.
 
 ## Historial de cambios
 
+- **1.5** — El buscador del listado pasa al diseño estándar: embudo con filtros por secciones (fecha con Año / Mes / Día, estado, categoría, origen, valores, proveedor y usuario), filtros fijos en la barra, y el texto libre busca también en fecha, valores y cuentas.
 - **1.4** — Nuevo botón **Comprobar con Contabilidad** (costo y depreciación
   acumulada contra sus cuentas).
 - **1.3** — Asiento de **alta** de los activos manuales: si faltaba una cuenta o el período estaba cerrado, el documento quedaba sin asiento y nada lo volvía a intentar. Ahora, al completar la configuración contable, el asiento se genera solo la próxima vez que alguien abra el módulo (igual que en Facturas de Venta), o desde la sincronización de Asientos Contables. Respeta el interruptor *Módulos que contabilizan*.

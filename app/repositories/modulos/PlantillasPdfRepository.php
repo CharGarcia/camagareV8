@@ -7,33 +7,66 @@ use App\models\BaseModel;
 
 class PlantillasPdfRepository extends BaseModel
 {
+    /**
+     * Listado con el buscador estándar (FiltrosModal): texto libre sobre las columnas visibles
+     * y claves clave:valor (nombre, tipo, banco, descripcion, estado). `$tipo` es el filtro
+     * anterior por URL (?tipo=), que se sigue aceptando. Consultas preparadas.
+     */
     public function getListado(int $idEmpresa, string $buscar = '', string $tipo = '', int $page = 1, int $perPage = 20): array
     {
-        $offset  = ($page - 1) * $perPage;
-        $where   = "WHERE p.eliminado = false AND p.id_empresa = {$idEmpresa}";
+        $offset = max(0, ($page - 1) * $perPage);
+        $params = [':id_empresa' => $idEmpresa];
+        $where  = "WHERE p.eliminado = false AND p.id_empresa = :id_empresa";
 
         if ($tipo !== '') {
-            $where .= " AND p.tipo_documento = '" . $this->escape($tipo) . "'";
-        }
-        if ($buscar !== '') {
-            $b      = $this->escape($buscar);
-            $where .= " AND (p.nombre ILIKE '%{$b}%' OR p.descripcion ILIKE '%{$b}%')";
+            $where .= " AND p.tipo_documento = :tipo_url";
+            $params[':tipo_url'] = $tipo;
         }
 
-        $total = (int)($this->query("SELECT COUNT(*) AS t FROM plantillas_pdf p {$where}")[0]['t'] ?? 0);
+        $parsed = \App\Helpers\FiltrosBusqueda::parsear($buscar);
+        if ($parsed['texto_libre'] !== '') {
+            $condicion = \App\Helpers\FiltrosBusqueda::condicionTexto(
+                ['p.nombre', 'p.descripcion', 'p.tipo_documento', 'b.nombre_banco'],
+                $parsed['texto_libre'],
+                $params,
+                'tl'
+            );
+            if ($condicion !== '') {
+                $where .= " AND {$condicion}";
+            }
+        }
+        \App\Helpers\FiltrosBusqueda::aplicarFiltros($where, $params, $parsed['filtros'], [
+            'texto'  => [
+                'nombre'      => 'p.nombre',
+                'descripcion' => 'p.descripcion',
+                'banco'       => "COALESCE(b.nombre_banco, '')",
+            ],
+            'exacto' => [
+                'tipo'   => 'p.tipo_documento',
+                'estado' => "CASE WHEN p.es_activa THEN 'activa' ELSE 'borrador' END",
+            ],
+        ]);
 
-        $rows = $this->query(
+        $from = "FROM plantillas_pdf p
+                 LEFT JOIN usuarios u ON u.id = p.created_by
+                 LEFT JOIN bancos_ecuador b ON b.id = p.id_banco
+                 {$where}";
+
+        $st = $this->db->prepare("SELECT COUNT(*) {$from}");
+        $st->execute($params);
+        $total = (int) $st->fetchColumn();
+
+        $st = $this->db->prepare(
             "SELECT p.id, p.tipo_documento, p.nombre, p.descripcion, p.es_activa, p.estado,
                     p.id_banco, b.nombre_banco AS banco_nombre,
                     p.created_at, p.updated_at,
                     u.nombre AS creado_por
-             FROM plantillas_pdf p
-             LEFT JOIN usuarios u ON u.id = p.created_by
-             LEFT JOIN bancos_ecuador b ON b.id = p.id_banco
-             {$where}
+             {$from}
              ORDER BY p.tipo_documento ASC, p.nombre ASC, p.id DESC
-             LIMIT {$perPage} OFFSET {$offset}"
+             LIMIT " . (int) $perPage . " OFFSET " . (int) $offset
         );
+        $st->execute($params);
+        $rows = $st->fetchAll(\PDO::FETCH_ASSOC);
 
         return ['rows' => $rows, 'total' => $total];
     }

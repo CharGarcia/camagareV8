@@ -89,6 +89,9 @@ class ActivosFijosController extends BaseModuloController
             'vistaConfig' => $prefsVista,
             'rutaModulo'  => $this->getRutaModulo(),
             'puedeComprobarContabilidad' => $this->puedeComprobarContabilidad(),
+            // Opciones de las listas del embudo de filtros.
+            'categoriasFiltro' => $this->repository->getCategoriasConActivos($idEmpresa),
+            'usuariosFiltro'   => $this->repository->getUsuariosConActivos($idEmpresa),
         ]);
     }
 

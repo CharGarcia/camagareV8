@@ -17,9 +17,7 @@
         });
     };
 
-    document.getElementById('txtBuscarAFC')?.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); window.AFC_buscar(); }
-    });
+    // El buscador (FiltrosModal) escribe el filtro en #txtBuscarAFC (oculto) y llama a AFC_buscar().
 
     function resetForm() {
         const f = document.getElementById('formAFC');

@@ -57,21 +57,56 @@ $columnasTabla = [
 
 <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
     <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div class="d-flex align-items-center gap-2">
-            <form class="d-flex align-items-center m-0" onsubmit="event.preventDefault(); RT_fetchSearch(1);">
-                <div class="input-group input-group-sm" style="width:320px">
-                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
-                    <input type="text" id="buscarResponsable" class="form-control border-start-0 ps-0 shadow-none border"
-                           placeholder="Buscar nombre, identificación, teléfono…"
-                           value="<?= htmlspecialchars($buscar) ?>" autocomplete="off">
-                    <?php if ($buscar !== ''): ?>
-                        <a href="<?= $urlBase ?>" class="btn border border-start-0 text-muted" title="Limpiar"><i class="bi bi-x-lg"></i></a>
-                    <?php endif; ?>
-                </div>
-                <button type="submit" class="d-none">Buscar</button>
-            </form>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <?php
+            // Buscador estándar (FiltrosModal): texto libre + embudo + filtros fijados por el
+            // usuario + Año / Mes / Día sobre la fecha de creación. Las claves deben existir en
+            // ResponsableTrasladoRepository::getListado().
+            $tRT = 'Responsable';
+            $filtrosRT = [
+                ['tab' => $tRT, 'key' => 'nombre',         'label' => 'Nombre',         'icon' => 'bi-person',       'type' => 'text',   'grupo' => 'Responsable'],
+                ['tab' => $tRT, 'key' => 'identificacion', 'label' => 'Identificación', 'icon' => 'bi-person-vcard', 'type' => 'text',   'grupo' => 'Responsable'],
+                ['tab' => $tRT, 'key' => 'estado',         'label' => 'Estado',         'icon' => 'bi-flag',         'type' => 'select', 'grupo' => 'Responsable', 'options' => [
+                    ['v' => 'activo',   'l' => 'Activo'],
+                    ['v' => 'inactivo', 'l' => 'Inactivo'],
+                ]],
+                ['tab' => $tRT, 'key' => 'con_usuarios',   'label' => 'Tiene usuarios vinculados', 'icon' => 'bi-people', 'type' => 'select', 'grupo' => 'Responsable', 'options' => [
+                    ['v' => 'si', 'l' => 'Sí'],
+                    ['v' => 'no', 'l' => 'No'],
+                ]],
+                ['tab' => $tRT, 'key' => 'telefono',       'label' => 'Teléfono',       'icon' => 'bi-telephone',    'type' => 'text',   'grupo' => 'Contacto'],
+                ['tab' => $tRT, 'key' => 'email',          'label' => 'Correo',         'icon' => 'bi-envelope',     'type' => 'text',   'grupo' => 'Contacto'],
+                ['tab' => $tRT, 'key' => 'creado',         'label' => 'Fecha de creación', 'icon' => 'bi-calendar-plus', 'type' => 'date_range', 'grupo' => 'Registro', 'atajos' => true],
+            ];
+            ?>
+            <link rel="stylesheet" href="<?= rtrim(BASE_URL, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
+            <script src="<?= rtrim(BASE_URL, '/') ?>/js/components/filtros_modal.js?v=<?= asset_ver('/js/components/filtros_modal.js') ?>"></script>
+            <div id="fmBuscadorRT"></div>
+            <?php // RT_fetchSearch (responsables_traslados.js) lee el filtro serializado de este input oculto. ?>
+            <input type="hidden" id="buscarResponsable" value="<?= htmlspecialchars($buscar) ?>">
+            <script>
+                document.addEventListener('DOMContentLoaded', () => {
+                    if (!window.FiltrosModal) return;
+                    new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                        estable: true,
+                        secciones: 'catalogo',   // solo bloques, Registro al final, anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/responsables_traslados') ?>,
+                        containerId: 'fmBuscadorRT',
+                        hiddenInputId: 'buscarResponsable',
+                        placeholder: 'Buscar en todas las columnas...',
+                        titulo: 'Filtros de responsables de traslado',
+                        inputWidth: 320,
+                        extraId: 'fmExtraRT',   // columnas + PDF + Excel, pegados al final del grupo
+                        fields: <?= json_encode($filtrosRT, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>,
+                        loadingTarget: '#tbodyResponsables',
+                        onApply: () => window.RT_fetchSearch && window.RT_fetchSearch(1),
+                    }).init();
+                });
+            </script>
 
-            <div class="btn-group btn-group-sm">
+            <?php // FiltrosModal (extraId) mueve estos botones dentro del grupo del buscador; si el JS no corre, quedan aquí. ?>
+            <div id="fmExtraRT" class="btn-group btn-group-sm">
                 <?= \App\Helpers\PreferenciasHelper::renderDropdownColumnas($columnasTabla, $vistaConfig, $rutaModulo) ?>
                 <a id="btnExportPdf" href="<?= $urlBase ?>/export-pdf<?= $qsExport ?>"
                    class="btn btn-outline-danger" title="Descargar PDF">

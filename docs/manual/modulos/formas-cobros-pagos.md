@@ -5,8 +5,8 @@ categoria: Tesorería
 ruta_modulo: modulos/formas_cobros_pagos
 tipo: modulo
 visibilidad: todos
-etiquetas: formas de pago, formas de cobro, efectivo, caja, banco, tarjeta, payphone, anticipo, transferencia, cheque, orden, ordenar formas de pago, primera forma de pago, orden en ingresos, orden en egresos, saldo, mostrar saldo, ocultar saldo, saldo disponible, saldo de caja, saldo del banco, mueve dinero, monetario, no monetario, otros, cruce, compensación, nuvei, bancaria, cuentas bancarias, datos bancarios, número de cuenta, a qué cuenta depositar, depósito, enviar cuenta al cliente, pdf cuentas bancarias, copiar cuenta
-version: 1.9
+etiquetas: formas de pago, formas de cobro, efectivo, caja, banco, tarjeta, payphone, anticipo, transferencia, cheque, orden, ordenar formas de pago, primera forma de pago, orden en ingresos, orden en egresos, saldo, mostrar saldo, ocultar saldo, saldo disponible, saldo de caja, saldo del banco, mueve dinero, monetario, no monetario, otros, cruce, compensación, nuvei, bancaria, cuentas bancarias, datos bancarios, número de cuenta, a qué cuenta depositar, depósito, enviar cuenta al cliente, pdf cuentas bancarias, copiar cuenta, buscar forma de pago, filtrar formas de pago, filtros, embudo
+version: 2.0
 orden: 70
 estado: activo
 ---
@@ -60,6 +60,23 @@ medida que se aplica a documentos.
 
 Su saldo es lo recibido menos lo ya aplicado. Por eso una forma de tipo anticipo
 no sirve como origen de un traspaso.
+
+## Buscar y filtrar formas de pago
+
+El cuadro de búsqueda encuentra lo que escriba en cualquier columna del listado:
+nombre, tipo, aplica en, banco y número de cuenta, y las cuentas contables de
+cobros y de pagos.
+
+El **embudo** junto al cuadro abre la ventana de filtros:
+
+| Sección | Filtros |
+|---|---|
+| Forma de pago | Nombre, tipo, aplica en (ingresos, egresos o ambos), muestra saldo (sí / no) y estado (activo / inactivo) |
+| Banco y cuentas contables | Banco / cuenta, cuenta contable de cobros y cuenta contable de pagos |
+
+Los filtros que use a diario se pueden **fijar** en la barra del buscador; ver
+[Filtros fijos en la barra del buscador](../guias/filtros-fijos-buscador.md).
+El PDF y el Excel salen con los mismos filtros.
 
 ## Orden y saldo en Ingresos y Egresos
 
@@ -211,6 +228,7 @@ por dos medios (p. ej. "Cheques Pichincha" y "Transferencias Pichincha").
 
 ## Historial de cambios
 
+- **2.0** — El buscador del listado pasa al diseño estándar: embudo con filtros (tipo, aplica en, muestra saldo, estado, banco y cuentas contables de cobros y pagos) y filtros fijos en la barra; el texto libre busca también en tipo y cuentas contables.
 - **1.9** — Nuevo botón **Cuentas**, junto a PDF y Excel: arma el mensaje con los datos de las cuentas bancarias de la empresa (banco, tipo, número, titular y RUC) para sacarlo en **PDF con el logo de la empresa** o copiarlo como texto, y enviarlo al cliente que pregunta a qué cuenta depositar.
 - **1.8** — Cada tipo indica si **mueve dinero**: el modal lo muestra debajo del selector y el listado marca con un ícono las formas que no lo mueven (Anticipo y Otros). El Reporte de Ingresos y Egresos usa esa marca para separar lo no monetario de la entrada y salida de dinero. Se agregan Bancaria y Nuvei a la tabla de tipos.
 - **1.7** — Se documenta que la cuenta de una forma **inactiva** que ya se usa se asigna

@@ -94,17 +94,60 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
 
 <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
     <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div class="d-flex align-items-center gap-2">
-            <form id="frmBuscarVC" class="d-flex align-items-center m-0" onsubmit="event.preventDefault(); window.VC_buscar(1);">
-                <div class="input-group input-group-sm" style="width: 320px;">
-                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
-                    <input type="text" id="txtBuscarVC" class="form-control border-start-0 ps-0 shadow-none border"
-                           placeholder="Buscar por título, código o anfitrión..."
-                           value="<?= htmlspecialchars($buscar) ?>" autocomplete="off">
-                </div>
-            </form>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <?php
+            // Buscador estándar (FiltrosModal): texto libre + embudo con los filtros en secciones +
+            // filtros fijados por el usuario + Año / Mes / Día sobre la fecha de inicio.
+            // Las claves deben existir en VideollamadaRepository::getListado().
+            $tVC = 'Reunión';
+            $filtrosVC = [
+                ['tab' => $tVC, 'key' => 'fecha',  'label' => 'Fecha de inicio', 'icon' => 'bi-calendar-event', 'type' => 'date_range', 'grupo' => 'Reunión', 'atajos' => true],
+                ['tab' => $tVC, 'key' => 'estado', 'label' => 'Estado',          'icon' => 'bi-flag',           'type' => 'select',     'grupo' => 'Reunión', 'options' => [
+                    ['v' => 'programada', 'l' => 'Programada'], ['v' => 'en_curso', 'l' => 'En curso'],
+                    ['v' => 'finalizada', 'l' => 'Finalizada'], ['v' => 'cancelada', 'l' => 'Cancelada'],
+                ]],
+                ['tab' => $tVC, 'key' => 'tipo',   'label' => 'Tipo',            'icon' => 'bi-tag',            'type' => 'select',     'grupo' => 'Reunión', 'seccion' => 'Estados', 'options' => [
+                    ['v' => 'instantanea', 'l' => 'Instantánea'], ['v' => 'programada', 'l' => 'Programada'], ['v' => 'permanente', 'l' => 'Permanente'],
+                ]],
+                ['tab' => $tVC, 'key' => 'titulo', 'label' => 'Título',          'icon' => 'bi-fonts',          'type' => 'text',       'grupo' => 'Reunión'],
+                ['tab' => $tVC, 'key' => 'codigo', 'label' => 'Código',          'icon' => 'bi-upc',            'type' => 'text',       'grupo' => 'Reunión'],
+                ['tab' => $tVC, 'key' => 'desc',   'label' => 'Descripción',     'icon' => 'bi-text-paragraph', 'type' => 'text',       'grupo' => 'Reunión'],
+                ['tab' => $tVC, 'key' => 'id_anfitrion', 'label' => 'Anfitrión', 'icon' => 'bi-person-video3',  'type' => 'select',     'grupo' => 'Reunión',
+                    'options' => array_map(fn($u) => ['v' => (string) $u['id'], 'l' => $u['nombre']], $usuarios ?? [])],
+                ['tab' => $tVC, 'key' => 'invitados',     'label' => 'Participantes invitados', 'icon' => 'bi-people',  'type' => 'number_range', 'grupo' => 'Cupo y duración'],
+                ['tab' => $tVC, 'key' => 'participantes', 'label' => 'Cupo máximo',            'icon' => 'bi-person-plus', 'type' => 'number_range', 'grupo' => 'Cupo y duración'],
+                ['tab' => $tVC, 'key' => 'duracion',      'label' => 'Duración (minutos)',     'icon' => 'bi-stopwatch',   'type' => 'number_range', 'grupo' => 'Cupo y duración'],
+                ['tab' => $tVC, 'key' => 'creado',        'label' => 'Fecha de creación',      'icon' => 'bi-clock-history', 'type' => 'date_range', 'grupo' => 'Registro', 'seccion' => 'Fecha'],
+            ];
+            ?>
+            <link rel="stylesheet" href="<?= rtrim(BASE_URL, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
+            <script src="<?= rtrim(BASE_URL, '/') ?>/js/components/filtros_modal.js?v=<?= asset_ver('/js/components/filtros_modal.js') ?>"></script>
+            <div id="fmBuscadorVC"></div>
+            <?php // videollamadas.js (VC_fetchSearch) lee el filtro serializado de este input oculto. ?>
+            <input type="hidden" id="txtBuscarVC" value="<?= htmlspecialchars($buscar) ?>">
+            <script>
+                document.addEventListener('DOMContentLoaded', () => {
+                    if (!window.FiltrosModal) return;
+                    new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                        estable: true,
+                        secciones: true,   // Fecha · Estados · bloques, anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/videollamadas') ?>,
+                        containerId: 'fmBuscadorVC',
+                        hiddenInputId: 'txtBuscarVC',
+                        placeholder: 'Buscar por título, código, descripción o anfitrión...',
+                        titulo: 'Filtros de videollamadas',
+                        inputWidth: 320,
+                        extraId: 'fmExtraVC',   // selector de columnas, pegado al final del grupo
+                        fields: <?= json_encode($filtrosVC, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>,
+                        loadingTarget: '#tbodyVideollamadas',
+                        onApply: () => window.VC_fetchSearch && window.VC_fetchSearch(1),
+                    }).init();
+                });
+            </script>
 
-            <div class="btn-group btn-group-sm">
+            <?php // FiltrosModal (extraId) mueve estos botones dentro del grupo del buscador; si el JS no corre, quedan aquí. ?>
+            <div id="fmExtraVC" class="btn-group btn-group-sm">
                 <?php
                 $columnasTabla = [
                     'titulo'              => 'Reunión',

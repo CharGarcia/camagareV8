@@ -74,18 +74,48 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosColumnasOcultas($vistaConfig 
 
 <div class="card cmg-table-card border-0 shadow-sm rounded-3 w-100">
     <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
-        <div class="d-flex align-items-center gap-2">
-            <form id="frmBuscar" class="d-flex align-items-center m-0" onsubmit="event.preventDefault(); OIE_buscar(1);">
-                <div class="input-group input-group-sm" style="width: 300px;">
-                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
-                    <input type="text" id="txtBuscar" class="form-control border-start-0 ps-0 shadow-none border" placeholder="Buscar por nombre..." value="<?= htmlspecialchars($buscar ?? '') ?>" autocomplete="off">
-                    <?php if (!empty($buscar)): ?>
-                        <a href="javascript:void(0)" onclick="OIE_limpiar()" class="btn border border-start-0 text-muted" title="Limpiar"><i class="bi bi-x-lg"></i></a>
-                    <?php endif; ?>
-                </div>
-            </form>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <?php
+            // Buscador estándar (FiltrosModal). Las claves deben existir en
+            // OpcionIngresoEgresoRepository::getListado(). OIE_buscar() guarda el filtro en sesión y recarga.
+            $siNo = [['v' => 'true', 'l' => 'Sí'], ['v' => 'false', 'l' => 'No']];
+            $filtrosOIE = [
+                ['tab' => 'Concepto', 'key' => 'nombre',          'label' => 'Nombre',            'icon' => 'bi-tag',            'type' => 'text',   'grupo' => 'Concepto'],
+                ['tab' => 'Concepto', 'key' => 'aplica_ingresos', 'label' => 'Aplica en ingresos', 'icon' => 'bi-box-arrow-in-down', 'type' => 'select', 'grupo' => 'Concepto', 'options' => $siNo],
+                ['tab' => 'Concepto', 'key' => 'aplica_egresos',  'label' => 'Aplica en egresos', 'icon' => 'bi-box-arrow-up',   'type' => 'select', 'grupo' => 'Concepto', 'options' => $siNo],
+                ['tab' => 'Concepto', 'key' => 'cuenta',          'label' => 'Cuenta contable',   'icon' => 'bi-journal-text',   'type' => 'text',   'grupo' => 'Concepto'],
+                ['tab' => 'Concepto', 'key' => 'estado',          'label' => 'Estado',            'icon' => 'bi-flag',           'type' => 'select', 'grupo' => 'Concepto', 'options' => [
+                    ['v' => 'ACTIVO',   'l' => 'Activo'],
+                    ['v' => 'INACTIVO', 'l' => 'Inactivo'],
+                ]],
+            ];
+            ?>
+            <link rel="stylesheet" href="<?= rtrim(BASE_URL, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
+            <script src="<?= rtrim(BASE_URL, '/') ?>/js/components/filtros_modal.js?v=<?= asset_ver('/js/components/filtros_modal.js') ?>"></script>
+            <div id="fmBuscadorOIE"></div>
+            <?php // OIE_buscar() lee el filtro serializado de este input oculto. ?>
+            <input type="hidden" id="txtBuscar" value="<?= htmlspecialchars($buscar ?? '') ?>">
+            <script>
+                document.addEventListener('DOMContentLoaded', () => {
+                    if (!window.FiltrosModal) return;
+                    new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados (filtros_modal.js).
+                        estable: true,
+                        secciones: 'catalogo',   // solo bloques, anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/opciones_ingreso_egreso') ?>,
+                        containerId: 'fmBuscadorOIE',
+                        hiddenInputId: 'txtBuscar',
+                        placeholder: 'Buscar por nombre o cuenta...',
+                        titulo: 'Filtros de opciones de ingreso/egreso',
+                        inputWidth: 300,
+                        extraId: 'fmExtraOIE',   // columnas + PDF + Excel, pegados al final del grupo
+                        fields: <?= json_encode($filtrosOIE, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>,
+                        onApply: () => OIE_buscar(1),
+                    }).init();
+                });
+            </script>
 
-            <div class="btn-group btn-group-sm">
+            <div id="fmExtraOIE" class="btn-group btn-group-sm">
                 <?php
                 $columnasTabla = [
                     'nombre' => 'Nombre',

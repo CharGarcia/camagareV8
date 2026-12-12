@@ -110,9 +110,7 @@
         window.VC_fetchSearch(1);
     };
 
-    document.getElementById('txtBuscarVC')?.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); window.VC_buscar(1); }
-    });
+    // El buscador (FiltrosModal) escribe el filtro en #txtBuscarVC (oculto) y llama a VC_fetchSearch(1).
 
     // ── Modal ────────────────────────────────────────────────────────────────
 

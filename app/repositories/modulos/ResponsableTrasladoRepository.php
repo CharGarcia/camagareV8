@@ -86,7 +86,16 @@ class ResponsableTrasladoRepository extends BaseRepository
                 'telefono'       => 'r.telefono',
                 'email'          => 'r.email',
             ],
-            'exacto' => ['estado' => 'r.estado'],
+            'exacto' => [
+                'estado'       => 'r.estado',
+                // Filtro "Tiene usuarios vinculados" (si / no) del embudo.
+                'con_usuarios' => $this->tablaExiste('usuarios_responsables_traslado')
+                    ? "CASE WHEN EXISTS (SELECT 1 FROM usuarios_responsables_traslado ur
+                                          WHERE ur.id_responsable_traslado = r.id
+                                            AND ur.id_empresa = r.id_empresa
+                                            AND ur.eliminado = false) THEN 'si' ELSE 'no' END"
+                    : "'no'",
+            ],
             'fecha'  => ['creado' => 'r.created_at'],
         ]);
 

@@ -129,15 +129,59 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
 <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
     <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
         <!-- Buscador y Exportación -->
-        <div class="d-flex align-items-center gap-2">
-            <!-- Si deseas filtros avanzados, aquí puedes usar FiltrosBusqueda. Por ahora, un buscador simple. -->
-            <form id="formBuscarPlantilla" method="POST" action="#" onsubmit="event.preventDefault(); fetchSearch(1);" style="width: 480px;">
-                <div id="fbBuscadorWA">
-                    <input type="text" id="buscarPlantilla" class="form-control form-control-sm w-100" placeholder="Buscar plantilla..." value="<?= htmlspecialchars($buscar) ?>">
-                </div>
-            </form>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <?php
+            // Buscador estándar (FiltrosModal): texto libre + embudo + filtros fijados por el usuario.
+            // Las claves deben existir en WhatsappPlantilla::getFiltradas().
+            $tWA = 'Filtros';
+            $filtrosWA = [
+                ['tab' => $tWA, 'key' => 'nombre',    'label' => 'Nombre',        'icon' => 'bi-chat-left-text', 'type' => 'text',   'grupo' => 'Plantilla'],
+                ['tab' => $tWA, 'key' => 'categoria', 'label' => 'Categoría',     'icon' => 'bi-tags',           'type' => 'select', 'grupo' => 'Plantilla', 'options' => [
+                    ['v' => 'MARKETING',      'l' => 'Marketing'],
+                    ['v' => 'UTILITY',        'l' => 'Utilidad'],
+                    ['v' => 'AUTHENTICATION', 'l' => 'Autenticación'],
+                ]],
+                ['tab' => $tWA, 'key' => 'idioma',    'label' => 'Idioma',        'icon' => 'bi-translate',      'type' => 'select', 'grupo' => 'Plantilla',
+                    'options' => array_map(fn($i) => ['v' => (string) $i, 'l' => (string) $i], $idiomasFiltro ?? [])],
+                ['tab' => $tWA, 'key' => 'estado',    'label' => 'Estado (Meta)', 'icon' => 'bi-flag',           'type' => 'select', 'grupo' => 'Plantilla', 'options' => [
+                    ['v' => 'APPROVED',  'l' => 'Aprobada (APPROVED)'],
+                    ['v' => 'PENDING',   'l' => 'Pendiente (PENDING)'],
+                    ['v' => 'IN_APPEAL', 'l' => 'En apelación (IN_APPEAL)'],
+                    ['v' => 'REJECTED',  'l' => 'Rechazada (REJECTED)'],
+                    ['v' => 'PAUSED',    'l' => 'Pausada (PAUSED)'],
+                    ['v' => 'DISABLED',  'l' => 'Desactivada (DISABLED)'],
+                    ['v' => 'DELETED',   'l' => 'Eliminada (DELETED)'],
+                ]],
+            ];
+            ?>
+            <link rel="stylesheet" href="<?= rtrim(BASE_URL, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
+            <script src="<?= rtrim(BASE_URL, '/') ?>/js/components/filtros_modal.js?v=<?= asset_ver('/js/components/filtros_modal.js') ?>"></script>
+            <div id="fmBuscadorWA"></div>
+            <?php // fetchSearch() (plantillas_whatsapp.js) lee el filtro serializado de este input oculto. ?>
+            <input type="hidden" id="buscarPlantilla" value="<?= htmlspecialchars($buscar) ?>">
+            <script>
+                document.addEventListener('DOMContentLoaded', () => {
+                    if (!window.FiltrosModal) return;
+                    new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados (filtros_modal.js).
+                        estable: true,
+                        secciones: 'catalogo',   // solo bloques, anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/plantillas_whatsapp') ?>,
+                        containerId: 'fmBuscadorWA',
+                        hiddenInputId: 'buscarPlantilla',
+                        placeholder: 'Buscar en todas las columnas...',
+                        titulo: 'Filtros de plantillas de WhatsApp',
+                        inputWidth: 320,
+                        extraId: 'fmExtraWA',   // columnas + PDF + Excel, pegados al final del grupo
+                        fields: <?= json_encode($filtrosWA, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>,
+                        loadingTarget: '#tbodyPlantillas',
+                        onApply: () => window.fetchSearch && window.fetchSearch(1),
+                    }).init();
+                });
+            </script>
 
-            <div class="btn-group btn-group-sm">
+            <?php // FiltrosModal (extraId) mueve estos botones dentro del grupo del buscador; si el JS no corre, quedan aquí. ?>
+            <div id="fmExtraWA" class="btn-group btn-group-sm">
                 <?php
                 $columnasTabla = [
                     'nombre'   => 'Nombre',

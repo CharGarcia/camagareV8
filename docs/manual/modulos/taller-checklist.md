@@ -5,8 +5,8 @@ categoria: Operaciones
 ruta_modulo: modulos/taller-checklist
 tipo: modulo
 visibilidad: todos
-etiquetas: checklist, recepcion, inventario del vehiculo, accesorios, carroceria, documentos, niveles, taller, mecanica, llanta de emergencia, gata, evidencia, estado del vehiculo
-version: 1.0
+etiquetas: checklist, recepcion, inventario del vehiculo, accesorios, carroceria, documentos, niveles, taller, mecanica, llanta de emergencia, gata, evidencia, estado del vehiculo, buscar punto de revision, filtrar checklist, filtros, embudo, filtro por grupo
+version: 1.1
 orden: 4
 estado: activo
 ---
@@ -44,6 +44,12 @@ Ninguno. Conviene configurarlo antes de empezar a recibir vehículos, junto con
 También se puede agregar un punto **sin salir de la orden**: el botón con el
 ícono de lista en la barra de la orden de trabajo lo crea aquí y lo suma al
 checklist de esa orden. Requiere permiso de creación sobre este módulo.
+
+## Buscar y filtrar puntos de revisión
+
+El cuadro de búsqueda encuentra lo que escriba en el punto de revisión o en su grupo, aunque escriba varias palabras o sin tildes. El **embudo** junto al cuadro abre la ventana de filtros: **qué se revisa**, **grupo** (accesorios, carrocería, documentos o niveles) y **estado** (activo o inactivo).
+
+Los filtros que use a diario se pueden **fijar** en la barra del buscador con la chincheta de cada uno; ver [Filtros fijos en la barra del buscador](../guias/filtros-fijos-buscador.md).
 
 ## Campos del formulario
 
@@ -91,6 +97,7 @@ checklist de esa orden. Requiere permiso de creación sobre este módulo.
 
 ## Historial de cambios
 
+- **1.1** — El buscador del listado pasa al diseño estándar: embudo con filtros por punto de revisión, grupo y estado, y filtros fijos en la barra.
 - **1.0** — Versión inicial como módulo propio. Antes se administraba dentro de
   Departamentos del taller; se separó porque son cosas distintas y cada una
   necesita sus propios permisos.

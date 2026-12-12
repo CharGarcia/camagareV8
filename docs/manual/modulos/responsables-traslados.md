@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/responsables-traslados
 tipo: modulo
 visibilidad: todos
-etiquetas: responsables de traslado, responsable de entrega, repartidor, chofer, conductor, entregador, asesor, mensajero, transportista interno, pedidos, consignaciones, entregas, app movil, usuarios vinculados, quien ve las entregas
-version: 1.2
+etiquetas: responsables de traslado, responsable de entrega, repartidor, chofer, conductor, entregador, asesor, mensajero, transportista interno, pedidos, consignaciones, entregas, app movil, usuarios vinculados, quien ve las entregas, buscar responsable, filtros, embudo, filtro por fecha
+version: 1.3
 orden: 62
 estado: activo
 ---
@@ -59,7 +59,13 @@ usuario guarda su propia vista.
 
 ### Buscar
 
-Escriba texto suelto para buscar por nombre, identificación, teléfono o correo —
+El **embudo** junto al cuadro de búsqueda abre la ventana de filtros: nombre,
+identificación, estado, *Tiene usuarios vinculados* (sí / no), teléfono, correo y
+fecha de creación (con Año / Mes / Día). Los que use a diario se pueden fijar en la
+barra con su chincheta; ver [Filtros fijos en la barra del buscador](../guias/filtros-fijos-buscador.md).
+El PDF y el Excel salen con los filtros aplicados.
+
+En el cuadro, escriba texto suelto para buscar por nombre, identificación, teléfono o correo —
 palabras sueltas, en cualquier orden y sin importar las tildes. También admite
 filtros con `clave:valor`:
 
@@ -71,6 +77,7 @@ filtros con `clave:valor`:
 | `identificacion:0102030405` | Por número de identificación |
 | `creado:>=2026-01-01` | Registrados desde esa fecha |
 | `-estado:inactivo` | Todos menos los inactivos |
+| `con_usuarios:no` | Sin usuarios vinculados |
 
 ## Usuarios vinculados: quién ve las entregas
 
@@ -214,6 +221,7 @@ validaciones que este módulo: son el mismo proceso por dentro.
 
 ## Historial de cambios
 
+- **1.3** — El buscador del listado pasa al diseño estándar: embudo con filtros (incluido *Tiene usuarios vinculados* y la fecha de creación con Año / Mes / Día) y filtros fijos en la barra.
 - **1.2** — En el módulo web **Entregas de Consignaciones** el alcance lo define
   el vínculo, no el permiso: un usuario vinculado ve solo lo de sus responsables;
   sin vínculo (o nivel 3) ve todas las entregas. La misma regla rige en la app

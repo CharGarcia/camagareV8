@@ -41,12 +41,63 @@ $columnasTabla = [
 <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
     <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div class="d-flex align-items-center gap-2 flex-wrap">
-            <div class="input-group input-group-sm" style="width: 420px; max-width: 100%;">
-                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                <input type="search" class="form-control" id="pre-buscar" value="<?= htmlspecialchars($buscar) ?>"
-                       placeholder="Buscar… (estado:aprobado, alcance:proyecto, anio:2027)" autocomplete="off">
-            </div>
-            <div class="btn-group btn-group-sm">
+            <?php
+            // Buscador estándar (FiltrosModal): texto libre + embudo con los filtros en secciones +
+            // filtros fijados por el usuario + Año / Mes / Día sobre el inicio del período.
+            // Las claves deben existir en PresupuestoRepository::getListado(). Ejecutado y % de
+            // ejecución no son filtrables: el service los calcula fila por fila.
+            $tPRE = 'Presupuesto';
+            $opcs = fn(array $lista) => array_map(fn($x) => ['v' => (string) $x['id'], 'l' => trim(($x['codigo'] ?? '') . ' ' . $x['nombre'])], $lista);
+            $filtrosPRE = [
+                ['tab' => $tPRE, 'key' => 'desde',   'label' => 'Inicio del período', 'icon' => 'bi-calendar-event', 'type' => 'date_range', 'grupo' => 'Período', 'atajos' => true],
+                ['tab' => $tPRE, 'key' => 'hasta',   'label' => 'Fin del período',    'icon' => 'bi-calendar-check', 'type' => 'date_range', 'grupo' => 'Período'],
+                ['tab' => $tPRE, 'key' => 'periodo', 'label' => 'Tipo de período',    'icon' => 'bi-calendar3',      'type' => 'select',     'grupo' => 'Período', 'seccion' => 'Fecha', 'options' => [
+                    ['v' => 'anual', 'l' => 'Anual'], ['v' => 'mensual', 'l' => 'Mensual'], ['v' => 'personalizado', 'l' => 'Personalizado'],
+                ]],
+                ['tab' => $tPRE, 'key' => 'estado',  'label' => 'Estado',             'icon' => 'bi-flag',           'type' => 'select',     'grupo' => 'Presupuesto', 'seccion' => 'Estados', 'options' => [
+                    ['v' => 'borrador', 'l' => 'Borrador'], ['v' => 'aprobado', 'l' => 'Aprobado'], ['v' => 'cerrado', 'l' => 'Cerrado'],
+                ]],
+                ['tab' => $tPRE, 'key' => 'version_estado', 'label' => 'Estado de la versión', 'icon' => 'bi-layers', 'type' => 'select', 'grupo' => 'Presupuesto', 'seccion' => 'Estados', 'options' => [
+                    ['v' => 'borrador', 'l' => 'Borrador'], ['v' => 'aprobada', 'l' => 'Aprobada'],
+                ]],
+                ['tab' => $tPRE, 'key' => 'nombre',  'label' => 'Nombre',             'icon' => 'bi-fonts',          'type' => 'text',       'grupo' => 'Presupuesto'],
+                ['tab' => $tPRE, 'key' => 'alcance', 'label' => 'Alcance',            'icon' => 'bi-diagram-3',      'type' => 'select',     'grupo' => 'Presupuesto', 'options' => [
+                    ['v' => 'empresa', 'l' => 'Toda la empresa'], ['v' => 'centro_costo', 'l' => 'Centro de costo'], ['v' => 'proyecto', 'l' => 'Proyecto'],
+                ]],
+                ['tab' => $tPRE, 'key' => 'id_centro_costo', 'label' => 'Centro de costo', 'icon' => 'bi-bullseye', 'type' => 'select', 'grupo' => 'Presupuesto', 'options' => $opcs($centrosCosto ?? [])],
+                ['tab' => $tPRE, 'key' => 'id_proyecto',     'label' => 'Proyecto',        'icon' => 'bi-kanban',   'type' => 'select', 'grupo' => 'Presupuesto', 'options' => $opcs($proyectos ?? [])],
+                ['tab' => $tPRE, 'key' => 'version',  'label' => 'N.º de versión',    'icon' => 'bi-123',            'type' => 'number_range', 'grupo' => 'Valores'],
+                ['tab' => $tPRE, 'key' => 'ingresos', 'label' => 'Ingresos',          'icon' => 'bi-graph-up-arrow', 'type' => 'number_range', 'grupo' => 'Valores'],
+                ['tab' => $tPRE, 'key' => 'gastos',   'label' => 'Gastos',            'icon' => 'bi-graph-down-arrow', 'type' => 'number_range', 'grupo' => 'Valores'],
+            ];
+            ?>
+            <link rel="stylesheet" href="<?= rtrim($base, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
+            <script src="<?= rtrim($base, '/') ?>/js/components/filtros_modal.js?v=<?= asset_ver('/js/components/filtros_modal.js') ?>"></script>
+            <div id="fmBuscadorPRE"></div>
+            <?php // presupuestos.js (cargarListado) lee el filtro serializado de este input oculto. ?>
+            <input type="hidden" id="pre-buscar" value="<?= htmlspecialchars($buscar) ?>">
+            <script>
+                document.addEventListener('DOMContentLoaded', () => {
+                    if (!window.FiltrosModal) return;
+                    new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                        estable: true,
+                        secciones: true,   // Fecha · Estados · bloques, anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/presupuestos') ?>,
+                        containerId: 'fmBuscadorPRE',
+                        hiddenInputId: 'pre-buscar',
+                        placeholder: 'Buscar en todas las columnas...',
+                        titulo: 'Filtros de presupuestos',
+                        inputWidth: 320,
+                        extraId: 'fmExtraPRE',   // columnas + PDF + Excel, pegados al final del grupo
+                        fields: <?= json_encode($filtrosPRE, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>,
+                        loadingTarget: '#pre-tbody',
+                        onApply: () => window.PRE && window.PRE.buscar(),
+                    }).init();
+                });
+            </script>
+            <?php // FiltrosModal (extraId) mueve estos botones dentro del grupo del buscador; si el JS no corre, quedan aquí. ?>
+            <div id="fmExtraPRE" class="btn-group btn-group-sm">
                 <?= \App\Helpers\PreferenciasHelper::renderDropdownColumnas($columnasTabla, $vistaConfig ?? [], $rutaModulo) ?>
                 <a id="pre-btn-pdf" href="<?= $urlBase ?>/exportPdf?b=<?= urlencode($buscar) ?>&orden=<?= urlencode($ordenParam) ?>" class="btn btn-outline-danger" title="PDF del listado">
                     <i class="bi bi-file-earmark-pdf"></i><span class="d-none d-md-inline"> PDF</span>

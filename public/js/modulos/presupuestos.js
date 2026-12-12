@@ -528,7 +528,7 @@ window.PRE = (function () {
     // ═══════════════════════ INICIO ═══════════════════════
     document.addEventListener('DOMContentLoaded', () => {
         $('formPre').addEventListener('submit', guardarDatos);
-        $('pre-buscar').addEventListener('input', () => { clearTimeout(L.timer); L.timer = setTimeout(() => cargarListado(1), 400); });
+        // El buscador (FiltrosModal) escribe el filtro en #pre-buscar (oculto) y llama a PRE.buscar().
         $('pre-paginacion').addEventListener('click', e => { const b = e.target.closest('[data-pag]'); if (b && !b.disabled) cargarListado(L.page + parseInt(b.dataset.pag, 10)); });
         if (window.CMG_initSort) {
             window.CMG_initSort(CFG.modulo, (col, dir, sorts) => { L.sorts = sorts; cargarListado(1); }, { sorts: L.sorts, multi: true });
@@ -543,5 +543,6 @@ window.PRE = (function () {
 
     return { nuevo, abrir, eliminar, cambiarEstado, onTipoPeriodo, onAlcance, guardarGrilla, setMonto, repartirTotal, setRubro, quitar,
              abrirCopiar, abrirDesdeEjecutado, aplicarOrigen, plantilla, importar, gestionarRubros,
-             abrirAprobar, aprobar, abrirReforma, crearReforma, descartarReforma, ejecVista, verAsientos, pdf, excel };
+             abrirAprobar, aprobar, abrirReforma, crearReforma, descartarReforma, ejecVista, verAsientos, pdf, excel,
+             buscar: () => cargarListado(1) };
 })();

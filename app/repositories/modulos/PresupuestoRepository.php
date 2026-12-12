@@ -69,8 +69,13 @@ class PresupuestoRepository extends BaseRepository
         FiltrosBusqueda::aplicarFiltros($where, $params, $parsed['filtros'], [
             'texto'  => ['nombre' => 'p.nombre', 'centro' => 'cc.nombre', 'proyecto' => 'pr.nombre'],
             'exacto' => ['estado' => 'p.estado', 'alcance' => 'p.alcance', 'periodo' => 'p.tipo_periodo',
-                         'anio' => "EXTRACT(YEAR FROM p.periodo_desde)::text"],
+                         'anio' => "EXTRACT(YEAR FROM p.periodo_desde)::text",
+                         'id_centro_costo' => 'p.id_centro_costo', 'id_proyecto' => 'p.id_proyecto',
+                         'version_estado' => 'vv.estado'],
             'fecha'  => ['desde' => 'p.periodo_desde', 'hasta' => 'p.periodo_hasta'],
+            // Columnas de la versión vigente y sus totales (LATERAL de abajo, presente también en el COUNT).
+            // Ejecutado y % de ejecución los calcula el service por fila: no son filtrables en SQL.
+            'numerico' => ['version' => 'vv.numero', 'ingresos' => 'tot.ingresos', 'gastos' => 'tot.gastos'],
         ]);
 
         // Versión que se muestra: la última aprobada; si no hay, el borrador.

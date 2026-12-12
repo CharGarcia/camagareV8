@@ -5,8 +5,8 @@ categoria: Inventario
 ruta_modulo: modulos/categorias
 tipo: modulo
 visibilidad: todos
-etiquetas: categorias, categoria, grupos, familias, clasificar productos, agrupar
-version: 1.1
+etiquetas: categorias, categoria, grupos, familias, clasificar productos, agrupar, buscar categoría, filtrar categorías, filtros, embudo
+version: 1.2
 orden: 40
 estado: activo
 ---
@@ -34,6 +34,16 @@ Es un catálogo deliberadamente simple: lo importante es acordar los nombres ant
 de empezar a cargar productos, porque reorganizar categorías después obliga a
 tocar producto por producto.
 
+## Buscar y filtrar categorías
+
+El cuadro de búsqueda encuentra categorías por su nombre. El **embudo** junto al cuadro
+abre la ventana de filtros: nombre, estado (activo o inactivo) y número de productos
+activos (desde / hasta; por ejemplo *0* para ver las categorías sin productos).
+
+Los filtros que use a diario se pueden **fijar** en la barra del buscador con la
+chincheta de cada uno; ver [Filtros fijos en la barra del buscador](../guias/filtros-fijos-buscador.md).
+El PDF y el Excel salen con los mismos filtros.
+
 ## Recomendación
 
 Use pocas categorías y bien diferenciadas. Una lista de cincuenta categorías con
@@ -50,5 +60,6 @@ conservan, así que conviene reasignarlos antes de eliminarla.
 
 ## Historial de cambios
 
+- **1.2** — El buscador del listado pasa al diseño estándar: embudo con filtros (nombre, estado y número de productos) y filtros fijos en la barra.
 - **1.1** — El **Estado** pasa a ser un interruptor (*Activo*), igual que en Productos, Clientes y demás catálogos; la estrella de favorito sigue funcionando. Al guardar, la ventana ya no se cierra (salvo al crear la categoría desde un producto) y muestra el aviso *Guardando / Actualizando categoría...* mientras el servidor responde.
 - **1.0** — Versión inicial.

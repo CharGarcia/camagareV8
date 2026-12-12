@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/transportistas
 tipo: modulo
 visibilidad: todos
-etiquetas: transportistas, transportista, transporte, chofer, conductor, guia de remision, placa, correo, email, varios correos
-version: 1.2
+etiquetas: transportistas, transportista, transporte, chofer, conductor, guia de remision, placa, correo, email, varios correos, buscar transportista, filtros, embudo, filtrar por placa
+version: 1.3
 orden: 60
 estado: activo
 ---
@@ -33,6 +33,19 @@ Mientras se guarda aparece el aviso **Guardando transportista...** (o
 
 El mismo formulario se abre desde la guía de remisión con el botón
 **Registrar nuevo transportista**; al guardarlo queda seleccionado en la guía.
+
+## Buscar y filtrar transportistas
+
+El cuadro de búsqueda encuentra lo que escriba en nombre, identificación, placa,
+teléfono o correo. El **embudo** junto al cuadro abre la ventana de filtros:
+
+| Sección | Filtros |
+|---|---|
+| Transportista | Nombre o razón social, tipo de identificación, identificación, placa, estado |
+| Contacto | Teléfono, correo |
+
+Los filtros que use a diario se pueden fijar en la barra con su chincheta; ver
+[Filtros fijos en la barra del buscador](../guias/filtros-fijos-buscador.md).
 
 ## Correo electrónico: uno o varios
 
@@ -68,6 +81,7 @@ Si elige otro, el sistema lo rechaza indicando estos tres.
 
 ## Historial de cambios
 
+- **1.3** — El buscador del listado pasa al diseño estándar: embudo con filtros (tipo de identificación, placa, estado, contacto) y filtros fijos en la barra; la búsqueda libre también encuentra el correo.
 - **1.2** — El **Estado** de la ficha pasa a ser un interruptor (*Activo*), igual que en Productos, Clientes, Proveedores, Vendedores y Empleados. Al guardar aparece el aviso *Guardando / Actualizando transportista...* mientras el servidor responde.
 - **1.1** — El campo **Correo electrónico** admite **varios correos** (coma,
   punto y coma o espacio). Antes el formulario lo permitía, pero al guardar el

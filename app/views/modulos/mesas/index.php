@@ -64,15 +64,47 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
 
 <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
     <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div class="d-flex align-items-center gap-2">
-            <form method="POST" action="<?= $urlBaseMesas ?>" class="d-flex align-items-center m-0" onsubmit="event.preventDefault(); fetchSearch(1);">
-                <div class="input-group input-group-sm" style="width: 250px;">
-                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
-                    <input type="text" name="b" id="buscarMesa" class="form-control border-start-0 ps-0 shadow-none border" placeholder="Buscar mesa..." value="<?= htmlspecialchars($buscar) ?>" autocomplete="off">
-                </div>
-            </form>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <?php
+            // Buscador estándar (FiltrosModal). Las claves deben existir en MesaRepository::getListado().
+            $filtrosMesas = [
+                ['tab' => 'Mesa', 'key' => 'nombre',    'label' => 'Nombre',    'icon' => 'bi-grid-3x3-gap', 'type' => 'text',   'grupo' => 'Mesa'],
+                ['tab' => 'Mesa', 'key' => 'ubicacion', 'label' => 'Ubicación', 'icon' => 'bi-geo-alt',      'type' => 'text',   'grupo' => 'Mesa'],
+                ['tab' => 'Mesa', 'key' => 'estado',    'label' => 'Estado',    'icon' => 'bi-flag',         'type' => 'select', 'grupo' => 'Mesa', 'options' => [
+                    ['v' => 'disponible',    'l' => 'Disponible'],
+                    ['v' => 'ocupada',       'l' => 'Ocupada'],
+                    ['v' => 'mantenimiento', 'l' => 'Mantenimiento'],
+                ]],
+                ['tab' => 'Mesa', 'key' => 'creado',    'label' => 'Fecha de registro', 'icon' => 'bi-calendar-plus', 'type' => 'date_range', 'grupo' => 'Registro', 'atajos' => true],
+            ];
+            ?>
+            <link rel="stylesheet" href="<?= rtrim(BASE_URL, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
+            <script src="<?= rtrim(BASE_URL, '/') ?>/js/components/filtros_modal.js?v=<?= asset_ver('/js/components/filtros_modal.js') ?>"></script>
+            <div id="fmBuscadorMesas"></div>
+            <?php // fetchSearch() lee el filtro serializado de este input oculto. ?>
+            <input type="hidden" name="b" id="buscarMesa" value="<?= htmlspecialchars($buscar) ?>">
+            <script>
+                document.addEventListener('DOMContentLoaded', () => {
+                    if (!window.FiltrosModal) return;
+                    new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                        estable: true,
+                        secciones: 'catalogo',   // solo bloques, anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/mesas') ?>,
+                        containerId: 'fmBuscadorMesas',
+                        hiddenInputId: 'buscarMesa',
+                        placeholder: 'Buscar en todas las columnas...',
+                        titulo: 'Filtros de mesas',
+                        inputWidth: 280,
+                        extraId: 'fmExtraMesas',   // columnas + PDF + Excel, pegados al final del grupo
+                        fields: <?= json_encode($filtrosMesas, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>,
+                        loadingTarget: '#tbodyMesas',
+                        onApply: () => window.fetchSearch && window.fetchSearch(1),
+                    }).init();
+                });
+            </script>
 
-            <div class="btn-group btn-group-sm">
+            <div id="fmExtraMesas" class="btn-group btn-group-sm">
                 <?php
                 $columnasTabla = [
                     'nombre' => 'Nombre',
@@ -358,6 +390,11 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
                     document.getElementById('tbodyMesas').innerHTML = data.rows;
                     document.getElementById('paginationContainer').innerHTML = data.pagination;
                     document.getElementById('paginationInfo').textContent = data.info;
+                    // PDF / Excel con el mismo filtro del buscador.
+                    const btnPdf = document.getElementById('btnExportPdf');
+                    if (btnPdf && data.pdf_url) btnPdf.href = data.pdf_url;
+                    const btnXls = document.getElementById('btnExportExcel');
+                    if (btnXls && data.excel_url) btnXls.href = data.excel_url;
                     document.querySelectorAll('.sortable-header').forEach(th => {
                         const icon = th.querySelector('i');
                         if (th.dataset.sort === window.currentSort) {
@@ -388,12 +425,6 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
             });
         });
 
-        let timerId;
-        if (inputBuscar) {
-            inputBuscar.addEventListener('input', () => {
-                clearTimeout(timerId);
-                timerId = setTimeout(() => fetchSearch(1), 400);
-            });
-        }
+        // El buscador (FiltrosModal) escribe en #buscarMesa (oculto) y llama a fetchSearch(1).
     })();
 </script>

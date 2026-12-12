@@ -20,6 +20,32 @@ class ActivoFijoRepository extends BaseRepository
         return $st;
     }
 
+    /** Categorías que tienen activos (opciones del filtro Categoría del listado). */
+    public function getCategoriasConActivos(int $idEmpresa): array
+    {
+        return $this->query(
+            "SELECT DISTINCT cat.id, cat.nombre
+             FROM activos_fijos a
+             JOIN activos_fijos_categorias cat ON cat.id = a.id_categoria
+             WHERE a.id_empresa = :id_empresa AND a.eliminado = false
+             ORDER BY cat.nombre",
+            [':id_empresa' => $idEmpresa]
+        )->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    /** Usuarios que registraron activos (opciones del filtro Usuario que registró). */
+    public function getUsuariosConActivos(int $idEmpresa): array
+    {
+        return $this->query(
+            "SELECT DISTINCT u.id, u.nombre
+             FROM activos_fijos a
+             JOIN usuarios u ON u.id = a.created_by
+             WHERE a.id_empresa = :id_empresa AND a.eliminado = false
+             ORDER BY u.nombre",
+            [':id_empresa' => $idEmpresa]
+        )->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
     public function getListado(
         int $idEmpresa,
         string $buscar = '',
@@ -37,7 +63,14 @@ class ActivoFijoRepository extends BaseRepository
         $parsed = \App\Helpers\FiltrosBusqueda::parsear($buscar);
         if ($parsed['texto_libre'] !== '') {
             $condicion = \App\Helpers\FiltrosBusqueda::condicionTexto(
-                ['a.nombre', 'a.codigo', 'cat.nombre', 'p.razon_social', 'a.proveedor_texto'],
+                // Texto libre: columnas visibles del listado (sin Estado ni Origen, que se
+                // filtran desde el embudo). Fecha en el formato de pantalla y montos como texto.
+                [
+                    'a.nombre', 'a.codigo', 'cat.nombre', 'p.razon_social', 'a.proveedor_texto',
+                    "to_char(a.fecha_adquisicion, 'DD-MM-YYYY')",
+                    'a.valor_adquisicion::text', 'a.valor_en_libros::text',
+                    'pa.codigo', 'pa.nombre', 'pd.codigo', 'pd.nombre', 'pg.codigo', 'pg.nombre',
+                ],
                 $parsed['texto_libre'],
                 $params,
                 'tl'
@@ -46,11 +79,28 @@ class ActivoFijoRepository extends BaseRepository
                 $where .= " AND {$condicion}";
             }
         }
+        // Claves del buscador (embudo de la vista). `proveedor` busca también el proveedor
+        // escrito a mano (activos manuales sin proveedor del catálogo).
         \App\Helpers\FiltrosBusqueda::aplicarFiltros($where, $params, $parsed['filtros'], [
-            'texto'    => ['nombre' => 'a.nombre', 'codigo' => 'a.codigo', 'categoria' => 'cat.nombre', 'proveedor' => 'p.razon_social'],
-            'exacto'   => ['estado' => 'a.estado', 'origen' => 'a.origen'],
+            'texto'    => [
+                'nombre'    => 'a.nombre',
+                'codigo'    => 'a.codigo',
+                'categoria' => 'cat.nombre',
+                'proveedor' => "COALESCE(p.razon_social, a.proveedor_texto, '')",
+            ],
+            'exacto'   => [
+                'estado'       => 'a.estado',
+                'origen'       => 'a.origen',
+                'id_categoria' => 'a.id_categoria',
+                'id_usuario'   => 'a.created_by',
+            ],
             'fecha'    => ['fecha' => 'a.fecha_adquisicion', 'fecha_adquisicion' => 'a.fecha_adquisicion'],
-            'numerico' => ['valor' => 'a.valor_adquisicion', 'monto' => 'a.valor_adquisicion'],
+            'numerico' => [
+                'valor'        => 'a.valor_adquisicion',
+                'monto'        => 'a.valor_adquisicion',
+                'libros'       => 'a.valor_en_libros',
+                'depreciacion' => 'a.depreciacion_acumulada',
+            ],
         ]);
 
         if ($idUsuario !== null) {
@@ -62,6 +112,9 @@ class ActivoFijoRepository extends BaseRepository
                      FROM activos_fijos a
                      INNER JOIN activos_fijos_categorias cat ON a.id_categoria = cat.id
                      LEFT  JOIN proveedores p ON a.id_proveedor = p.id
+                     LEFT  JOIN plan_cuentas pa ON pa.id = a.id_cuenta_activo
+                     LEFT  JOIN plan_cuentas pd ON pd.id = a.id_cuenta_depreciacion_acumulada
+                     LEFT  JOIN plan_cuentas pg ON pg.id = a.id_cuenta_gasto_depreciacion
                      $where";
         $total = $this->query($sqlCount, $params)->fetchColumn();
 

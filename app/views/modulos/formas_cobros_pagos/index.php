@@ -42,18 +42,58 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosColumnasOcultas($vistaConfig 
 <!-- CONTENEDOR DE TABLA PRINCIPAL -->
 <div class="card cmg-table-card border-0 shadow-sm rounded-3 w-100">
     <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
-        <div class="d-flex align-items-center gap-2">
-            <form id="frmBuscarFP" class="d-flex align-items-center m-0" onsubmit="event.preventDefault(); FP_buscar(1);">
-                <div class="input-group input-group-sm" style="width: 300px;">
-                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
-                    <input type="text" id="txtBuscarFP" class="form-control border-start-0 ps-0 shadow-none border" placeholder="Buscar por nombre o banco..." value="<?= htmlspecialchars($buscar ?? '') ?>" autocomplete="off">
-                    <?php if (!empty($buscar)): ?>
-                        <a href="javascript:void(0)" onclick="FP_limpiar()" class="btn border border-start-0 text-muted" title="Limpiar"><i class="bi bi-x-lg"></i></a>
-                    <?php endif; ?>
-                </div>
-            </form>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <?php
+            // Buscador estándar (FiltrosModal): texto libre + embudo + filtros fijados por el usuario.
+            // Las claves deben existir en FormaPagoRepository::getListado().
+            $tFP = 'Filtros';
+            $siNo = [['v' => 'true', 'l' => 'Sí'], ['v' => 'false', 'l' => 'No']];
+            $filtrosFP = [
+                ['tab' => $tFP, 'key' => 'nombre',        'label' => 'Nombre',       'icon' => 'bi-credit-card', 'type' => 'text',   'grupo' => 'Forma de pago'],
+                ['tab' => $tFP, 'key' => 'tipo',          'label' => 'Tipo',         'icon' => 'bi-tag',         'type' => 'select', 'grupo' => 'Forma de pago',
+                    'options' => array_map(fn($k, $v) => ['v' => $k, 'l' => $v['nombre']], array_keys(\App\Helpers\TiposFormaPago::CATALOGO), \App\Helpers\TiposFormaPago::CATALOGO)],
+                ['tab' => $tFP, 'key' => 'aplica_en',     'label' => 'Aplica en',    'icon' => 'bi-arrow-left-right', 'type' => 'select', 'grupo' => 'Forma de pago', 'options' => [
+                    ['v' => 'INGRESO', 'l' => 'Ingresos (cobros)'],
+                    ['v' => 'EGRESO',  'l' => 'Egresos (pagos)'],
+                    ['v' => 'AMBAS',   'l' => 'Ambos'],
+                ]],
+                ['tab' => $tFP, 'key' => 'mostrar_saldo', 'label' => 'Muestra saldo', 'icon' => 'bi-eye',        'type' => 'select', 'grupo' => 'Forma de pago', 'options' => $siNo],
+                ['tab' => $tFP, 'key' => 'activo',        'label' => 'Estado',       'icon' => 'bi-flag',        'type' => 'select', 'grupo' => 'Forma de pago', 'options' => [
+                    ['v' => 'true', 'l' => 'Activo'], ['v' => 'false', 'l' => 'Inactivo'],
+                ]],
+                ['tab' => $tFP, 'key' => 'banco',         'label' => 'Banco / Cuenta', 'icon' => 'bi-bank',      'type' => 'text',   'grupo' => 'Banco y cuentas contables'],
+                ['tab' => $tFP, 'key' => 'cuenta_cobro',  'label' => 'Cta. contable (Cobros)', 'icon' => 'bi-journal-plus',  'type' => 'text', 'grupo' => 'Banco y cuentas contables'],
+                ['tab' => $tFP, 'key' => 'cuenta_pago',   'label' => 'Cta. contable (Pagos)',  'icon' => 'bi-journal-minus', 'type' => 'text', 'grupo' => 'Banco y cuentas contables'],
+            ];
+            ?>
+            <link rel="stylesheet" href="<?= rtrim(BASE_URL, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
+            <script src="<?= rtrim(BASE_URL, '/') ?>/js/components/filtros_modal.js?v=<?= asset_ver('/js/components/filtros_modal.js') ?>"></script>
+            <div id="fmBuscadorFP"></div>
+            <?php // FP_buscar() lee el filtro serializado de este input oculto. ?>
+            <input type="hidden" id="txtBuscarFP" value="<?= htmlspecialchars($buscar ?? '') ?>">
+            <script>
+                document.addEventListener('DOMContentLoaded', () => {
+                    if (!window.FiltrosModal) return;
+                    new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados (filtros_modal.js).
+                        estable: true,
+                        secciones: 'catalogo',   // solo bloques, anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/formas_cobros_pagos') ?>,
+                        containerId: 'fmBuscadorFP',
+                        hiddenInputId: 'txtBuscarFP',
+                        placeholder: 'Buscar en todas las columnas...',
+                        titulo: 'Filtros de formas de pago',
+                        inputWidth: 300,
+                        extraId: 'fmExtraFP',   // columnas + PDF + Excel + Cuentas, pegados al final del grupo
+                        fields: <?= json_encode($filtrosFP, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>,
+                        loadingTarget: '#tbodyFP',
+                        onApply: () => FP_buscar(1),
+                    }).init();
+                });
+            </script>
 
-            <div class="btn-group btn-group-sm">
+            <?php // FiltrosModal (extraId) mueve estos botones dentro del grupo del buscador; si el JS no corre, quedan aquí. ?>
+            <div id="fmExtraFP" class="btn-group btn-group-sm">
                 <?php
                 $columnasTabla = [
                     'nombre' => 'Nombre',

@@ -53,11 +53,44 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
 <div class="card cmg-table-card border-0 shadow-sm rounded-3">
     <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div class="d-flex align-items-center gap-2">
-            <div class="input-group input-group-sm" style="width: 250px;">
-                <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
-                <input type="text" id="buscarMarca" class="form-control border-start-0 ps-0 shadow-none" placeholder="Buscar marca..." value="<?= htmlspecialchars($buscar) ?>" autocomplete="off">
-            </div>
-            <div class="btn-group btn-group-sm">
+            <?php
+            // Buscador estándar (FiltrosModal): texto libre + embudo + filtros fijados por el usuario.
+            // Las claves deben existir en el getListado() del repositorio del módulo.
+            $filtrosMAR = [
+                ['tab' => 'Marca', 'key' => 'nombre',    'label' => 'Nombre',               'icon' => 'bi-award',     'type' => 'text',         'grupo' => 'Marca'],
+                ['tab' => 'Marca', 'key' => 'status',    'label' => 'Estado',               'icon' => 'bi-flag',      'type' => 'select',       'grupo' => 'Marca', 'options' => [
+                    ['v' => '1', 'l' => 'Activo'],
+                    ['v' => '0', 'l' => 'Inactivo'],
+                ]],
+                ['tab' => 'Marca', 'key' => 'productos', 'label' => 'N.º de productos activos', 'icon' => 'bi-box-seam', 'type' => 'number_range', 'grupo' => 'Marca'],
+            ];
+            ?>
+            <link rel="stylesheet" href="<?= rtrim(BASE_URL, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
+            <script src="<?= rtrim(BASE_URL, '/') ?>/js/components/filtros_modal.js?v=<?= asset_ver('/js/components/filtros_modal.js') ?>"></script>
+            <div id="fmBuscadorMAR"></div>
+            <?php // fetchSearch() de esta vista lee el filtro serializado de este input oculto. ?>
+            <input type="hidden" id="buscarMarca" value="<?= htmlspecialchars($buscar) ?>">
+            <script>
+                document.addEventListener('DOMContentLoaded', () => {
+                    if (!window.FiltrosModal) return;
+                    new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados (filtros_modal.js).
+                        estable: true,
+                        secciones: 'catalogo',   // solo bloques, anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/marcas') ?>,
+                        containerId: 'fmBuscadorMAR',
+                        hiddenInputId: 'buscarMarca',
+                        placeholder: 'Buscar en todas las columnas...',
+                        titulo: 'Filtros de marcas',
+                        inputWidth: 320,
+                        extraId: 'fmExtraMAR',   // columnas + PDF + Excel, pegados al final del grupo
+                        fields: <?= json_encode($filtrosMAR, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>,
+                        loadingTarget: '#tbodyMarcas',
+                        onApply: () => window.fetchSearchMar && window.fetchSearchMar(1),
+                    }).init();
+                });
+            </script>
+            <div id="fmExtraMAR" class="btn-group btn-group-sm">
                 <?php
                 $columnasTabla = [
                     'nombre'          => 'Nombre',
@@ -126,7 +159,6 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
         const inputB = document.getElementById('buscarMarca');
         let currentSort = '<?= $ordenCol ?>';
         let currentDir = '<?= $ordenDir ?>';
-        let timer;
 
         window.cambiarPaginaAjax = (p) => fetchSearch(p);
 
@@ -161,9 +193,6 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
             fetchSearch(1);
         }, { col: currentSort, dir: currentDir });
 
-        if (inputB) inputB.addEventListener('input', () => {
-            clearTimeout(timer);
-            timer = setTimeout(() => fetchSearch(1), 400);
-        });
+        // El buscador (FiltrosModal) escribe el filtro en el input oculto y llama a window.fetchSearchMar(1).
     })();
 </script>

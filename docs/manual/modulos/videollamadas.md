@@ -5,8 +5,8 @@ categoria: Comunicaciones
 ruta_modulo: modulos/videollamadas
 tipo: modulo
 visibilidad: todos
-etiquetas: videollamada, video llamada, videoconferencia, reunion, reuniones, meet, zoom, llamada, conferencia, camara, microfono, sala, sala de espera, juntas, capacitacion, compartir pantalla, chat, levantar la mano, reunion abierta, en curso, finalizar, cerrar reunion, se quedo abierta, reunion colgada, inactividad, volver a entrar, reingresar, se me cayo la reunion
-version: 1.7
+etiquetas: videollamada, video llamada, videoconferencia, reunion, reuniones, meet, zoom, llamada, conferencia, camara, microfono, sala, sala de espera, juntas, capacitacion, compartir pantalla, chat, levantar la mano, reunion abierta, en curso, finalizar, cerrar reunion, se quedo abierta, reunion colgada, inactividad, volver a entrar, reingresar, se me cayo la reunion, buscar reunion, filtrar reuniones, filtros, embudo, filtro por fecha, filtro por anfitrion
+version: 1.8
 orden: 0
 estado: activo
 ---
@@ -56,6 +56,21 @@ negocio*).
 6. La primera vez, el navegador pide permiso para usar la cámara y el micrófono.
    Hay que aceptarlo: sin permiso no se puede participar con video.
 7. Al terminar, el anfitrión pulsa **Finalizar** para cerrar la reunión.
+
+## Buscar y filtrar reuniones
+
+El cuadro de búsqueda encuentra lo que escriba en el título, el código, la descripción o el
+nombre del anfitrión. El **embudo** junto al cuadro abre la ventana de filtros, ordenada en secciones:
+
+| Sección | Filtros |
+|---|---|
+| Fecha | Fecha de inicio (con atajos y Año / Mes / Día) y fecha de creación |
+| Estados | Estado (programada, en curso, finalizada, cancelada) y tipo (instantánea, programada, permanente) |
+| Reunión | Título, código, descripción y anfitrión |
+| Cupo y duración | Participantes invitados, cupo máximo y duración en minutos (desde / hasta) |
+
+Los filtros que use a diario se pueden **fijar** en la barra del buscador; ver
+[Filtros fijos en la barra del buscador](../guias/filtros-fijos-buscador.md).
 
 ## Invitar a personas de fuera
 
@@ -360,6 +375,7 @@ El nivel 3 (superadministrador) siempre ve todo.
 
 ## Historial de cambios
 
+- **1.8** — El buscador del listado pasa al diseño estándar: embudo con filtros por secciones (fechas con Año / Mes / Día, estado, tipo, anfitrión, participantes, cupo y duración) y filtros fijos en la barra.
 - **1.7** — El modal ya no tiene pestaña *Información*: el código de sala, estado, creador,
   fecha y el enlace para usuarios del sistema están al pie de la pestaña **General**.
 - **1.6** — Las reuniones que quedan en curso sin nadie dentro se finalizan solas

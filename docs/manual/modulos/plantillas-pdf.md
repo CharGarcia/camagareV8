@@ -5,8 +5,8 @@ categoria: Configuración de empresa
 ruta_modulo: modulos/plantillas-pdf
 tipo: modulo
 visibilidad: admin
-etiquetas: plantillas pdf, diseno de factura, formato de impresion, cheques, calibrar, membrete, personalizar documento, banco, plantilla por banco, plantilla original, tipos de documento, diseñador
-version: 1.3
+etiquetas: plantillas pdf, diseno de factura, formato de impresion, cheques, calibrar, membrete, personalizar documento, banco, plantilla por banco, plantilla original, tipos de documento, diseñador, buscar plantilla, filtrar plantillas, filtros, embudo, plantilla activa, borrador
+version: 1.4
 orden: 30
 estado: activo
 ---
@@ -50,6 +50,18 @@ retenciones, guía de remisión, y más — ver la lista completa más abajo).
 Si una empresa no tiene ninguna plantilla activa para un tipo, el sistema usa
 el diseño de fábrica de siempre (nada cambia hasta que se crea y activa una
 plantilla propia).
+
+## Buscar y filtrar plantillas
+
+El cuadro de búsqueda encuentra lo que escriba en el nombre, la descripción, el
+tipo de documento o el banco de la plantilla.
+
+El **embudo** junto al cuadro abre la ventana de filtros: nombre, tipo de
+documento, banco, estado (activa o borrador) y descripción. El filtro de tipo de
+documento reemplaza a la lista «Todos los tipos» que había junto al buscador.
+
+Los filtros que use a diario se pueden **fijar** en la barra del buscador; ver
+[Filtros fijos en la barra del buscador](../guias/filtros-fijos-buscador.md).
 
 ## Calibrar un cheque
 
@@ -123,6 +135,7 @@ este diseñador directamente. Ver [Egresos](modulos/egresos).
 
 ## Historial de cambios
 
+- **1.4** — El buscador pasa al diseño estándar: embudo con filtros (nombre, tipo de documento, banco, estado y descripción) y filtros fijos en la barra. El tipo de documento, que era una lista aparte, es ahora un filtro del embudo.
 - **1.3** — En la tabla de ítems, la columna **Det. Adicional** se oculta
   automáticamente cuando ningún ítem del documento trae ese dato; su espacio
   pasa a la descripción.

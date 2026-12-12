@@ -33,10 +33,24 @@ class MesaRepository extends BaseRepository
             $params[':id_usuario_filtro'] = $idUsuarioFiltro;
         }
 
-        if ($buscar !== '') {
-            $whereSql .= " AND (m.nombre ILIKE :b)";
-            $params[':b'] = '%' . $buscar . '%';
+        // Buscador estándar (FiltrosModal): texto libre en las columnas visibles + claves del embudo.
+        $parsed = \App\Helpers\FiltrosBusqueda::parsear($buscar);
+        if ($parsed['texto_libre'] !== '') {
+            $condicion = \App\Helpers\FiltrosBusqueda::condicionTexto(
+                ['m.nombre', "COALESCE(m.ubicacion, '')", "to_char(m.created_at, 'DD-MM-YYYY')"],
+                $parsed['texto_libre'],
+                $params,
+                'tl'
+            );
+            if ($condicion !== '') {
+                $whereSql .= " AND {$condicion}";
+            }
         }
+        \App\Helpers\FiltrosBusqueda::aplicarFiltros($whereSql, $params, $parsed['filtros'], [
+            'texto'  => ['nombre' => 'm.nombre', 'ubicacion' => "COALESCE(m.ubicacion, '')"],
+            'exacto' => ['estado' => 'm.estado'],
+            'fecha'  => ['creado' => 'm.created_at'],
+        ]);
 
         $cols = [
             'id'     => 'm.id',

@@ -5,8 +5,8 @@ categoria: Tesorería
 ruta_modulo: modulos/opciones_ingreso_egreso
 tipo: modulo
 visibilidad: todos
-etiquetas: opciones de ingreso, opciones de egreso, conceptos, motivos, concepto del ingreso, concepto del egreso, cuenta contable del concepto, anticipos, prestamo empleado, relacionado con modulos
-version: 1.3
+etiquetas: opciones de ingreso, opciones de egreso, conceptos, motivos, concepto del ingreso, concepto del egreso, cuenta contable del concepto, anticipos, prestamo empleado, relacionado con modulos, buscar concepto, filtrar conceptos, filtros, embudo, filtro por cuenta contable
+version: 1.4
 orden: 71
 estado: activo
 ---
@@ -82,6 +82,14 @@ aparece en ese bloque.
 5. Guarde. El concepto queda disponible en el combo de conceptos de Ingresos o
    de Egresos.
 
+## Buscar y filtrar conceptos
+
+El cuadro de búsqueda encuentra lo que escriba en el nombre del concepto o en el código o nombre de su cuenta contable. El **embudo** junto al cuadro abre la ventana de filtros: **nombre**, **aplica en ingresos** (sí / no), **aplica en egresos** (sí / no), **cuenta contable** y **estado**.
+
+El filtro de cuenta busca la cuenta propia del concepto y la de sus asientos programados. Los conceptos atados a un módulo, cuya cuenta la fija ese módulo, no se encuentran por cuenta.
+
+Los filtros que use a diario se pueden **fijar** en la barra del buscador con la chincheta de cada uno; ver [Filtros fijos en la barra del buscador](../guias/filtros-fijos-buscador.md).
+
 ## Campos del formulario
 
 | Campo | Obligatorio | Qué significa |
@@ -136,6 +144,7 @@ empresa; sin él, solo los creados por el propio usuario.
 
 ## Historial de cambios
 
+- **1.4** — El buscador del listado pasa al diseño estándar: embudo con filtros por nombre, aplica en ingresos / egresos, cuenta contable y estado, y filtros fijos en la barra. El texto libre busca también en la cuenta contable.
 - **1.3** — El **Nombre / Concepto** admite hasta **50 caracteres** (antes 20), tanto en este módulo como en el modal que se abre desde Ingresos y Egresos.
 - **1.2** — Se documenta que la cuenta de un concepto **inactivo** que ya se usa se asigna
   desde este módulo (Configuración Contable solo muestra los activos).

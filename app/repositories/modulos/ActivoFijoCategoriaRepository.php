@@ -28,7 +28,7 @@ class ActivoFijoCategoriaRepository extends BaseRepository
         $parsed = \App\Helpers\FiltrosBusqueda::parsear($buscar);
         if ($parsed['texto_libre'] !== '') {
             $condicion = \App\Helpers\FiltrosBusqueda::condicionTexto(
-                ['c.nombre'],
+                ['c.nombre', 'c.observaciones', 'c.porcentaje_depreciacion_anual::text'],
                 $parsed['texto_libre'],
                 $params,
                 'tl'
@@ -38,8 +38,9 @@ class ActivoFijoCategoriaRepository extends BaseRepository
             }
         }
         \App\Helpers\FiltrosBusqueda::aplicarFiltros($where, $params, $parsed['filtros'], [
-            'texto'  => ['nombre' => 'c.nombre'],
-            'exacto' => ['estado' => 'c.estado'],
+            'texto'    => ['nombre' => 'c.nombre', 'observaciones' => 'c.observaciones'],
+            'exacto'   => ['estado' => 'c.estado'],
+            'numerico' => ['porcentaje' => 'c.porcentaje_depreciacion_anual'],
         ]);
 
         $sql = "SELECT c.*,

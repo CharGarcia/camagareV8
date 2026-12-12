@@ -51,10 +51,30 @@ class TransportistaRepository extends BaseRepository
             $params[':id_usuario_filtro'] = $idUsuarioFiltro;
         }
 
-        if ($buscar !== '') {
-            $whereSql .= " AND (t.nombre ILIKE :b OR t.identificacion ILIKE :b OR t.placa ILIKE :b OR t.telefono ILIKE :b)";
-            $params[':b'] = '%' . $buscar . '%';
+        // Buscador estándar (FiltrosModal): texto libre en las columnas visibles + claves del embudo.
+        $parsed = \App\Helpers\FiltrosBusqueda::parsear($buscar);
+        if ($parsed['texto_libre'] !== '') {
+            $condicion = \App\Helpers\FiltrosBusqueda::condicionTexto(
+                ['t.nombre', 't.identificacion', 't.placa', 't.telefono', 't.email'],
+                $parsed['texto_libre'],
+                $params,
+                'tl'
+            );
+            if ($condicion !== '') {
+                $whereSql .= " AND {$condicion}";
+            }
         }
+        \App\Helpers\FiltrosBusqueda::aplicarFiltros($whereSql, $params, $parsed['filtros'], [
+            'texto'  => [
+                'nombre'         => 't.nombre',
+                'identificacion' => 't.identificacion',
+                'placa'          => 't.placa',
+                'telefono'       => 't.telefono',
+                'email'          => 't.email',
+            ],
+            'exacto' => ['tipo_id' => 't.tipo_id', 'estado' => 't.estado'],
+            'fecha'  => ['creado' => 't.created_at'],
+        ]);
 
         $cols = [
             'id'             => 't.id',

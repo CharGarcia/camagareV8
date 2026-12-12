@@ -96,14 +96,34 @@ class OpcionIngresoEgresoRepository extends BaseRepository
         $params = [':id_empresa' => $idEmpresa];
 
         $where = "WHERE t.id_empresa = :id_empresa AND t.eliminado = FALSE";
-        if ($buscar !== '') {
-            $where .= " AND (t.nombre ILIKE :buscar)";
-            $params[':buscar'] = "%$buscar%";
-        }
 
-        $sqlCount = "SELECT COUNT(*) FROM empresa_opciones_ingreso_egreso t $where";
+        // Buscador estándar (FiltrosModal). La cuenta se busca en la columna del concepto y en
+        // sus asientos programados de ingreso y egreso (lo que muestra el listado para los
+        // conceptos libres); las cuentas "oficiales" de un módulo se resuelven en el Service.
+        $cuentas = "CONCAT_WS(' ', pc.codigo, pc.nombre, pci.codigo, pci.nombre, pce.codigo, pce.nombre)";
+        $parsed = \App\Helpers\FiltrosBusqueda::parsear($buscar);
+        if ($parsed['texto_libre'] !== '') {
+            $condicion = \App\Helpers\FiltrosBusqueda::condicionTexto(['t.nombre', $cuentas], $parsed['texto_libre'], $params, 'tl');
+            if ($condicion !== '') {
+                $where .= " AND {$condicion}";
+            }
+        }
+        \App\Helpers\FiltrosBusqueda::aplicarFiltros($where, $params, $parsed['filtros'], [
+            'texto'  => ['nombre' => 't.nombre', 'cuenta' => $cuentas],
+            'exacto' => [
+                'estado'          => 'UPPER(t.estado)',
+                'aplica_ingresos' => 'COALESCE(t.aplica_ingresos, false)',
+                'aplica_egresos'  => 'COALESCE(t.aplica_egresos, false)',
+            ],
+        ]);
+
+        $sqlCount = "SELECT COUNT(*)
+                     FROM empresa_opciones_ingreso_egreso t
+                     LEFT JOIN plan_cuentas pc ON t.id_cuenta_contable = pc.id
+                     " . self::JOIN_CUENTAS_PROGRAMADAS . "
+                     $where";
         $stCount = $this->db->prepare($sqlCount);
-        $stCount->execute($params);
+        $stCount->execute($params + [':emp_ap_ing' => $idEmpresa, ':emp_ap_egr' => $idEmpresa]);
         $total = (int) $stCount->fetchColumn();
 
         $validCols = ['id', 'nombre', 'aplica_ingresos', 'aplica_egresos', 'estado', 'created_at'];

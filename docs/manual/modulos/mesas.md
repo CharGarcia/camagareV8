@@ -5,8 +5,8 @@ categoria: Restaurante
 ruta_modulo: modulos/mesas
 tipo: modulo
 visibilidad: todos
-etiquetas: mesas, mesa, restaurante, salon, comanda, ocupada, disponible, tablero, cocina, barra, pantalla de preparacion, kds, turno de caja, punto de emision, no hay caja abierta, mesa ocupada por otro usuario
-version: 1.2
+etiquetas: mesas, mesa, restaurante, salon, comanda, ocupada, disponible, tablero, cocina, barra, pantalla de preparacion, kds, turno de caja, punto de emision, no hay caja abierta, mesa ocupada por otro usuario, buscar mesa, filtrar mesas, filtros, embudo, filtro por ubicacion
+version: 1.3
 orden: 10
 estado: activo
 ---
@@ -23,6 +23,12 @@ y qué está libre.
 
 Conviene usar nombres que el personal reconozca de inmediato: `Mesa 1`,
 `Terraza 3`, `Barra 2`.
+
+## Buscar y filtrar mesas
+
+El cuadro de búsqueda encuentra lo que escriba en el nombre, la ubicación o la fecha de registro (por ejemplo *15-03-2026*). El **embudo** junto al cuadro abre la ventana de filtros: **nombre**, **ubicación**, **estado** (disponible, ocupada o en mantenimiento) y **fecha de registro**, con Año / Mes / Día. Los archivos PDF y Excel salen con los mismos filtros.
+
+Los filtros que use a diario se pueden **fijar** en la barra del buscador con la chincheta de cada uno; ver [Filtros fijos en la barra del buscador](../guias/filtros-fijos-buscador.md).
 
 ## Disponible u ocupada
 
@@ -133,6 +139,7 @@ requiriendo su propio permiso.
 
 ## Historial de cambios
 
+- **1.3** — El buscador del listado pasa al diseño estándar: embudo con filtros por nombre, ubicación, estado y fecha de registro (con Año / Mes / Día), filtros fijos en la barra, y PDF / Excel con el filtro aplicado.
 - **1.2** — El tablero exige un turno de caja abierto y se abre en pestaña nueva
   también desde el menú. La cabecera muestra el punto de emisión activo, y las
   mesas se facturan por el punto que eligió cada usuario. Aviso cuando otra
