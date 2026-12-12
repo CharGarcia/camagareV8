@@ -208,11 +208,60 @@ $totalIncidencias = array_sum($resumen);
 
 <div class="card w-100 border-0 shadow-sm rounded-3 rounded-top-0">
     <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div class="d-flex align-items-center gap-2">
-            <input type="text" id="audBuscar" class="form-control form-control-sm" style="width:360px"
-                   placeholder="Buscar… (p. ej. tipo:faltante origen:factura_venta revision:pendiente)"
-                   value="<?= htmlspecialchars($buscar) ?>">
-            <div class="btn-group btn-group-sm">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <?php
+            // Buscador estándar (FiltrosModal) sobre los hallazgos. Las claves existen en
+            // AuditoriaContableRepository (aplicarFiltros). El período y los orígenes de arriba
+            // siguen siendo los de la auditoría y de las acciones masivas.
+            $tAud = 'Hallazgos';
+            $opc = fn(array $vals, array $labels) => array_map(fn($v) => ['v' => (string) $v, 'l' => $labels[$v] ?? $v], $vals);
+            $filtrosAud = [
+                ['tab' => $tAud, 'key' => 'fecha',      'label' => 'Fecha del documento', 'icon' => 'bi-calendar-event', 'type' => 'date_range', 'grupo' => 'Fechas', 'atajos' => true],
+                ['tab' => $tAud, 'key' => 'detectado',  'label' => 'Detectado el',        'icon' => 'bi-search',         'type' => 'date_range', 'grupo' => 'Fechas'],
+                ['tab' => $tAud, 'key' => 'tipo',       'label' => 'Tipo de hallazgo',    'icon' => 'bi-exclamation-diamond', 'type' => 'select', 'grupo' => 'Hallazgo',
+                    'options' => $opc($tipoOrden ?? array_keys($tipoLabels), $tipoLabels)],
+                ['tab' => $tAud, 'key' => 'origen',     'label' => 'Origen (módulo)',     'icon' => 'bi-diagram-3',      'type' => 'select', 'grupo' => 'Hallazgo',
+                    'options' => $opc($origenes, $origenLabels)],
+                ['tab' => $tAud, 'key' => 'revision',   'label' => 'Revisión',            'icon' => 'bi-check2-square',  'type' => 'select', 'grupo' => 'Hallazgo', 'options' => [
+                    ['v' => 'pendiente',   'l' => 'Pendiente'],
+                    ['v' => 'revisada',    'l' => 'Revisada'],
+                    ['v' => 'justificada', 'l' => 'Justificada'],
+                    ['v' => 'resuelta',    'l' => 'Resuelta'],
+                ]],
+                ['tab' => $tAud, 'key' => 'numero',     'label' => 'N° de documento',     'icon' => 'bi-hash',           'type' => 'text', 'grupo' => 'Documento'],
+                ['tab' => $tAud, 'key' => 'nombre',     'label' => 'Cliente / Proveedor', 'icon' => 'bi-person',         'type' => 'text', 'grupo' => 'Documento'],
+                ['tab' => $tAud, 'key' => 'detalle',    'label' => 'Detalle',             'icon' => 'bi-card-text',      'type' => 'text', 'grupo' => 'Documento'],
+                ['tab' => $tAud, 'key' => 'diferencia', 'label' => 'Diferencia',          'icon' => 'bi-plus-slash-minus', 'type' => 'number_range', 'grupo' => 'Documento'],
+                ['tab' => $tAud, 'key' => 'asiento',    'label' => 'ID de asiento',       'icon' => 'bi-journal',        'type' => 'number_range', 'grupo' => 'Documento'],
+            ];
+            ?>
+            <link rel="stylesheet" href="<?= rtrim(BASE_URL, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
+            <script src="<?= rtrim(BASE_URL, '/') ?>/js/components/filtros_modal.js?v=<?= asset_ver('/js/components/filtros_modal.js') ?>"></script>
+            <div id="fmBuscadorAud"></div>
+            <?php // auditoria_contable.js lee el filtro serializado de este input oculto. ?>
+            <input type="hidden" id="audBuscar" value="<?= htmlspecialchars($buscar) ?>">
+            <script>
+                document.addEventListener('DOMContentLoaded', () => {
+                    if (!window.FiltrosModal) return;
+                    window.AUD_filtros = new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                        estable: true,
+                        secciones: true,   // Fecha · Estados · bloques, anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/auditoria_contable') ?>,
+                        containerId: 'fmBuscadorAud',
+                        hiddenInputId: 'audBuscar',
+                        placeholder: 'Buscar en documento, cliente/proveedor o detalle...',
+                        titulo: 'Filtros de hallazgos',
+                        inputWidth: 320,
+                        extraId: 'fmExtraAud',
+                        fields: <?= json_encode($filtrosAud, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>,
+                        loadingTarget: '#audTbody',
+                        onApply: () => window.AUD_buscarDesdeFiltros && window.AUD_buscarDesdeFiltros(),
+                    });
+                    window.AUD_filtros.init();
+                });
+            </script>
+            <div id="fmExtraAud" class="btn-group btn-group-sm">
                 <?php
                 $columnasTabla = [
                     'tipo'            => 'Tipo',

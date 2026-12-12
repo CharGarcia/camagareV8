@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/auditoria_contable
 tipo: modulo
 visibilidad: admin
-etiquetas: auditoria contable, revisar asientos, documentos sin asiento, descuadres, regenerar contabilidad, hallazgos, monto no coincide, cartera del asiento, diferencia asiento documento, ingresos diferidos, devengo de suscripciones, meses sin devengar, cuadre con el mayor
-version: 1.3
+etiquetas: auditoria contable, revisar asientos, documentos sin asiento, descuadres, regenerar contabilidad, hallazgos, monto no coincide, cartera del asiento, diferencia asiento documento, ingresos diferidos, devengo de suscripciones, meses sin devengar, cuadre con el mayor, buscar hallazgo, filtrar hallazgos, filtros, embudo, filtro por origen, filtro por revision
+version: 1.4
 orden: 70
 estado: activo
 ---
@@ -23,6 +23,29 @@ por dónde empezar.
 1. Ejecute la revisión sobre el periodo que le interese.
 2. Revise los **hallazgos** agrupados por tipo.
 3. Corrija los que correspondan, en masa o uno a uno.
+
+## Buscar y filtrar hallazgos
+
+El cuadro junto al listado busca lo que escriba en el número de documento, el
+cliente o proveedor, el detalle y el módulo de origen.
+
+El **embudo** abre la ventana de filtros:
+
+| Sección | Filtros |
+|---|---|
+| Fechas | Fecha del documento (con atajos y Año / Mes / Día) y fecha en que se detectó |
+| Hallazgo | Tipo de hallazgo, origen (módulo) y revisión (pendiente, revisada, justificada, resuelta) |
+| Documento | N° de documento, cliente / proveedor, detalle, diferencia e ID de asiento |
+
+Las tarjetas de resumen por tipo siguen funcionando: al pulsar una se enciende el
+filtro *Tipo de hallazgo* sin quitar los demás; al pulsarla otra vez se apaga.
+
+Los filtros del buscador solo cambian lo que se ve en el listado. El **período** y
+los **orígenes** de la parte de arriba son los que usa la auditoría y las acciones
+*Generar asientos*, *Eliminar asientos* y *Eliminar huérfanos*.
+
+Los filtros que use a diario se pueden fijar en la barra; ver
+[Filtros fijos en la barra del buscador](../guias/filtros-fijos-buscador.md).
 
 ## Monto no coincide
 
@@ -91,6 +114,7 @@ aparecerán como "documentos sin asiento".
 
 ## Historial de cambios
 
+- **1.4** — El buscador del listado pasa al diseño estándar: embudo con filtros (fechas, tipo, origen, revisión, documento, diferencia), filtros fijos en la barra; ya no hace falta escribir `tipo:` u `origen:` a mano.
 - **1.3** — Nuevo hallazgo **Devengo de suscripción**: asiento vs cronograma, meses cumplidos sin devengar y cuadre con el mayor de las cuentas de ingresos diferidos.
 
 - **1.2** — *Monto no coincide* en ventas, recibos, compras y liquidaciones compara la Cuenta por Cobrar o por Pagar del asiento, no el Debe total: antes marcaba como error toda factura con costo de ventas.

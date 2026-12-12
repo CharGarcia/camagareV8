@@ -12,7 +12,8 @@
         page: cfg.page || 1,
         sort: cfg.ordenCol || 'detectado_at',
         dir: cfg.ordenDir || 'DESC',
-        buscar: '',
+        // Filtro serializado del buscador (FiltrosModal escribe en #audBuscar, oculto).
+        buscar: (document.getElementById('audBuscar')?.value || '').trim(),
         vista: cfg.vista || 'pendientes', // pendientes | corregidas | todas
     };
 
@@ -748,13 +749,15 @@
         document.getElementById('audPrev')?.addEventListener('click', () => fetchSearch(state.page - 1));
         document.getElementById('audNext')?.addEventListener('click', () => fetchSearch(state.page + 1));
 
-        // Buscador (debounce)
-        let t = null;
-        document.getElementById('audBuscar')?.addEventListener('input', (e) => {
-            clearTimeout(t);
-            state.buscar = e.target.value.trim();
-            t = setTimeout(() => fetchSearch(1), 350);
-        });
+        // Buscador estándar (FiltrosModal): al aplicar, lee el filtro del input oculto.
+        window.AUD_buscarDesdeFiltros = () => {
+            state.buscar = (document.getElementById('audBuscar')?.value || '').trim();
+            const fm = window.AUD_filtros;
+            const tipo = fm && fm.getFiltro ? fm.getFiltro('tipo') : null;
+            document.querySelectorAll('#audResumen .aud-card-resumen').forEach((c) =>
+                c.classList.toggle('activa', !!tipo && String(tipo.value) === c.dataset.tipo));
+            fetchSearch(1);
+        };
 
         // Pestañas: por corregir / corregidas / todas
         document.querySelectorAll('#audTabs [data-vista]').forEach((btn) => {
@@ -798,13 +801,12 @@
         // Tarjetas-resumen → filtran por tipo
         document.querySelectorAll('#audResumen .aud-card-resumen').forEach((card) => {
             card.addEventListener('click', () => {
+                // Enciende/apaga el filtro Tipo del buscador sin borrar los demás filtros.
                 const tipo = card.dataset.tipo;
-                const input = document.getElementById('audBuscar');
-                const ya = card.classList.contains('activa');
-                document.querySelectorAll('#audResumen .aud-card-resumen').forEach((c) => c.classList.remove('activa'));
-                if (ya) { input.value = ''; state.buscar = ''; }
-                else { card.classList.add('activa'); input.value = 'tipo:' + tipo; state.buscar = 'tipo:' + tipo; }
-                fetchSearch(1);
+                const fm = window.AUD_filtros;
+                if (!fm) return;
+                if (card.classList.contains('activa')) fm.quitarFiltro('tipo');
+                else fm.aplicarFiltro({ key: 'tipo', op: '=', value: tipo }, false);
             });
         });
 
