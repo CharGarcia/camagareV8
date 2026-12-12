@@ -110,6 +110,10 @@ $decimalesPrec = $decimalesPrec ?? 2;
                 document.addEventListener('DOMContentLoaded', () => {
                     if (!window.FiltrosModal) return;
                     new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                        estable: true,
+                        secciones: true,   // Fecha · Estados · bloques (o solo bloques en catálogos), anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/factura-express-solicitudes') ?>,
                         containerId: 'fmBuscadorFEXSOL',
                         hiddenInputId: 'fexsolBuscar',
                         placeholder: 'Buscar solicitud...',

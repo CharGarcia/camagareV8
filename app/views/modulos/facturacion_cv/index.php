@@ -100,6 +100,10 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
                 document.addEventListener('DOMContentLoaded', () => {
                     if (!window.FiltrosModal) return;
                     new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                        estable: true,
+                        secciones: true,   // Fecha · Estados · bloques (o solo bloques en catálogos), anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/facturacion_cv') ?>,
                         containerId: 'fmBuscadorFAC',
                         hiddenInputId: 'b',
                         placeholder: 'Buscar en todas las columnas...',

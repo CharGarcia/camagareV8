@@ -200,6 +200,10 @@ $to      = $total > 0 ? min($page * $perPage, $total) : 0;
                     if (!window.FiltrosModal) return;
                     // Instancia global: abrirFirmaPorNombre() limpia la búsqueda a través de ella.
                     window.FIRMAS_fm = new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                        estable: true,
+                        secciones: 'catalogo',   // Fecha · Estados · bloques (o solo bloques en catálogos), anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/firmas_electronicas') ?>,
                         containerId: 'fmBuscadorFIRMAS',
                         hiddenInputId: 'buscarFirma',
                         placeholder: 'Buscar en todas las columnas...',

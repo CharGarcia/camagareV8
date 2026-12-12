@@ -165,6 +165,10 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
                 document.addEventListener('DOMContentLoaded', () => {
                     if (!window.FiltrosModal) return;
                     window.RET_filtros = new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                        estable: true,
+                        secciones: true,   // Fecha · Estados · bloques (o solo bloques en catálogos), anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/retenciones_compras') ?>,
                         containerId: 'fmBuscadorRet',
                         hiddenInputId: 'buscarRet',
                         placeholder: 'Buscar en todas las columnas...',

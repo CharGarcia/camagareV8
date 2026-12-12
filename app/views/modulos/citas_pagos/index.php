@@ -409,6 +409,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Buscador (FiltrosModal)
     if (window.FiltrosModal && document.getElementById('fmBuscadorPAGOS')) {
         new FiltrosModal({
+            // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+            estable: true,
+            secciones: true,   // Fecha · Estados · bloques (o solo bloques en catálogos), anchos uniformes
+            fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/citas_pagos') ?>,
             containerId:   'fmBuscadorPAGOS',
             hiddenInputId: 'buscarPagosHidden',
             placeholder:   'Buscar en todas las columnas...',

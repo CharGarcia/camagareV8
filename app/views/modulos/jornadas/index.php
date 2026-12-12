@@ -103,6 +103,10 @@ $estadoColor = ['completa' => 'success', 'incompleta' => 'warning', 'falta' => '
                     if (!window.FiltrosModal) return;
                     // Instancia global: la usa el botón "Requieren revisión" de la cabecera.
                     window.jornFiltros = new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                        estable: true,
+                        secciones: true,   // Fecha · Estados · bloques (o solo bloques en catálogos), anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/jornadas') ?>,
                         containerId: 'fmBuscadorJORN',
                         hiddenInputId: 'buscarJorn',
                         placeholder: 'Buscar en todas las columnas...',

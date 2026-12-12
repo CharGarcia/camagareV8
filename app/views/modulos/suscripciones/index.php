@@ -137,6 +137,10 @@ $estadoClases = [
                         } catch (e) { console.error(e); }
                     };
                     window.SUSC_filtros = new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                        estable: true,
+                        secciones: true,   // Fecha · Estados · bloques (o solo bloques en catálogos), anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/suscripciones') ?>,
                         containerId: 'fmBuscadorSUSC',
                         hiddenInputId: 'buscarSusc',
                         placeholder: 'Buscar en todas las columnas...',

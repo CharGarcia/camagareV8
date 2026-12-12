@@ -684,6 +684,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Sin pestaña "Detalles": son catálogos sin líneas propias.
     if (window.FiltrosModal && document.getElementById('fmBuscadorTIPOS')) {
         new FiltrosModal({
+            // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+            estable: true,
+            secciones: 'catalogo',   // Fecha · Estados · bloques (o solo bloques en catálogos), anchos uniformes
+            fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/citas_configuracion', '__filtros_fijados_tipos__') ?>,
             containerId:   'fmBuscadorTIPOS',
             hiddenInputId: 'buscarTiposHidden',
             placeholder:   'Buscar en todas las columnas...',
@@ -699,6 +703,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // ── Buscador (FiltrosModal): Recursos ────────────────────────────────────
     if (window.FiltrosModal && document.getElementById('fmBuscadorRECURSOS')) {
         new FiltrosModal({
+            // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+            estable: true,
+            secciones: 'catalogo',   // Fecha · Estados · bloques (o solo bloques en catálogos), anchos uniformes
+            fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/citas_configuracion', '__filtros_fijados_recursos__') ?>,
             containerId:   'fmBuscadorRECURSOS',
             hiddenInputId: 'buscarRecursosHidden',
             placeholder:   'Buscar en todas las columnas...',

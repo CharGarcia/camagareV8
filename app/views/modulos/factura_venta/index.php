@@ -234,73 +234,85 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
             $opcionesSerie    = array_map(fn($s) => ['v' => $s['establecimiento'] . '-' . $s['punto_emision'], 'l' => $s['establecimiento'] . '-' . $s['punto_emision']], $seriesFiltro ?? []);
             $opcionesVendedor = array_map(fn($x) => ['v' => (string) $x['id'], 'l' => $x['nombre']], $vendedoresFiltro ?? []);
             $opcionesUsuario  = array_map(fn($x) => ['v' => (string) $x['id'], 'l' => $x['nombre']], $usuariosFiltro ?? []);
-            $tF = 'Factura';
-            // Orden pensado en filas de 12 columnas:
-            //   Documento: [Fecha de emisión 6][Estado 2][Estado de pago 2][Correo 2]
-            //              [Serie 2][Nº factura 3][Secuencial 2][Fecha de autorización 5]
-            //              [Origen 3][Asiento 3][Ambiente 3][Días de crédito 3]
-            //   Valores:   [Total 4][Saldo 4][Subtotal 4]
-            //              [Descuento 3][IVA 3][ICE 3][Propina 3]
-            //   Tercero:   [Cliente 3][RUC 3][Vendedor 3][Usuario 3]
-            //              [Observaciones 4][Placa 2][Guía de remisión 3][Clave de acceso 3]
+            // Filtros clasificados en secciones (una pestaña cada una) para no tenerlos todos
+            // amontonados. Cada sección llena filas completas de 12 columnas:
+            //   Fecha:     [Año / Mes / Día 6][Fecha de emisión 6]
+            //              [Fecha de autorización 6][Días de crédito 6]
+            //   Estados:   [Estado SRI 4][Novedad SRI 4][Estado de pago 4]
+            //              [Correo 4][Asiento contable 4][Ambiente 4]
+            //   Documento: [Serie 4][Nº factura 4][Secuencial 4]
+            //              [Origen 4][Guía de remisión 4][Placa 4]
+            //              [Clave de acceso 6][Observaciones 6]
+            //   Valores:   [Total 6][Saldo pendiente 6]
+            //              [Subtotal 6][Descuento 6]
+            //              [IVA 4][ICE 4][Propina 4]
+            //   Cliente:   [Cliente 6][RUC / Cédula 6]
+            //              [Vendedor 6][Usuario que registró 6]
+            // «Año / Mes / Día» (tipo periodo) escribe en el mismo filtro `fecha` que el rango
+            // de emisión: en el modal se llenan uno al otro.
+            $tFecha = 'Fecha'; $tEst = 'Estados'; $tDoc = 'Documento'; $tVal = 'Valores'; $tCli = 'Cliente';
             $filtrosFacturas = [
-                ['tab' => $tF, 'key' => 'fecha',   'label' => 'Fecha de emisión', 'icon' => 'bi-calendar-event', 'type' => 'date_range', 'grupo' => 'Documento', 'col' => 6, 'atajos' => true],
-                ['tab' => $tF, 'key' => 'estado',  'label' => 'Estado SRI',           'icon' => 'bi-flag',           'type' => 'select',     'grupo' => 'Documento', 'col' => 2, 'options' => [
+                // Fecha
+                ['tab' => $tFecha, 'key' => 'periodo_fecha', 'label' => 'Año / Mes / Día de emisión', 'icon' => 'bi-calendar3', 'type' => 'periodo', 'campo' => 'fecha', 'col' => 6],
+                ['tab' => $tFecha, 'key' => 'fecha',   'label' => 'Fecha de emisión', 'icon' => 'bi-calendar-event', 'type' => 'date_range', 'col' => 6, 'atajos' => true],
+                ['tab' => $tFecha, 'key' => 'fecha_autorizacion', 'label' => 'Fecha de autorización', 'icon' => 'bi-patch-check', 'type' => 'date_range', 'col' => 6],
+                ['tab' => $tFecha, 'key' => 'dias_credito', 'label' => 'Días de crédito', 'icon' => 'bi-hourglass-split', 'type' => 'number_range', 'col' => 6],
+                // Estados
+                ['tab' => $tEst, 'key' => 'estado',  'label' => 'Estado SRI',       'icon' => 'bi-flag',     'type' => 'select', 'col' => 4, 'options' => [
                     ['v' => 'borrador',   'l' => 'Borrador'],
                     ['v' => 'autorizado', 'l' => 'Autorizado'],
                     ['v' => 'anulado',    'l' => 'Anulado'],
                 ]],
                 // Aviso "Documentos con novedad del SRI" del navbar: último envío devuelto / no autorizado / con error.
-                ['tab' => $tF, 'key' => 'sri',        'label' => 'Novedad SRI',      'icon' => 'bi-exclamation-octagon', 'type' => 'select', 'grupo' => 'Documento', 'col' => 2, 'options' => [
+                ['tab' => $tEst, 'key' => 'sri',     'label' => 'Novedad SRI',      'icon' => 'bi-exclamation-octagon', 'type' => 'select', 'col' => 4, 'options' => [
                     ['v' => 'novedad', 'l' => 'Devuelto / no autorizado / con error'],
                 ]],
-                ['tab' => $tF, 'key' => 'pago',    'label' => 'Estado de pago',   'icon' => 'bi-wallet2',        'type' => 'select',     'grupo' => 'Documento', 'col' => 2, 'options' => [
+                ['tab' => $tEst, 'key' => 'pago',    'label' => 'Estado de pago',   'icon' => 'bi-wallet2',  'type' => 'select', 'col' => 4, 'options' => [
                     ['v' => 'pendiente', 'l' => 'Pendiente'],
                     ['v' => 'abonada',   'l' => 'Abonada'],
                     ['v' => 'pagada',    'l' => 'Pagada'],
                     ['v' => 'favor',     'l' => 'Saldo a favor'],
                 ]],
-                ['tab' => $tF, 'key' => 'correo',  'label' => 'Correo',           'icon' => 'bi-envelope',       'type' => 'select',     'grupo' => 'Documento', 'col' => 2, 'options' => [
+                ['tab' => $tEst, 'key' => 'correo',  'label' => 'Correo',           'icon' => 'bi-envelope', 'type' => 'select', 'col' => 4, 'options' => [
                     ['v' => 'enviado',   'l' => 'Enviado'],
                     ['v' => 'pendiente', 'l' => 'Pendiente'],
                 ]],
-                ['tab' => $tF, 'key' => 'serie',      'label' => 'Serie',        'icon' => 'bi-upc-scan', 'type' => 'select', 'grupo' => 'Documento', 'col' => 2, 'options' => $opcionesSerie],
-                ['tab' => $tF, 'key' => 'numero',     'label' => 'Nº factura',   'icon' => 'bi-hash',     'type' => 'text',   'grupo' => 'Documento', 'col' => 3, 'placeholder' => '001-001-000000123'],
-                ['tab' => $tF, 'key' => 'secuencial', 'label' => 'Secuencial',   'icon' => 'bi-123',      'type' => 'text',   'grupo' => 'Documento', 'col' => 2, 'placeholder' => 'Sin ceros'],
-                ['tab' => $tF, 'key' => 'fecha_autorizacion', 'label' => 'Fecha de autorización', 'icon' => 'bi-patch-check', 'type' => 'date_range', 'grupo' => 'Documento', 'col' => 5],
-                ['tab' => $tF, 'key' => 'origen',  'label' => 'Origen',           'icon' => 'bi-signpost',       'type' => 'select',     'grupo' => 'Documento', 'col' => 3, 'options' => [
+                ['tab' => $tEst, 'key' => 'asiento', 'label' => 'Asiento contable', 'icon' => 'bi-journal-check', 'type' => 'select', 'col' => 4, 'options' => [
+                    ['v' => 'si', 'l' => 'Con asiento'],
+                    ['v' => 'no', 'l' => 'Sin asiento'],
+                ]],
+                ['tab' => $tEst, 'key' => 'ambiente', 'label' => 'Ambiente',        'icon' => 'bi-cloud',    'type' => 'select', 'col' => 4, 'options' => [
+                    ['v' => '1', 'l' => 'Pruebas'],
+                    ['v' => '2', 'l' => 'Producción'],
+                ]],
+                // Documento
+                ['tab' => $tDoc, 'key' => 'serie',      'label' => 'Serie',        'icon' => 'bi-upc-scan', 'type' => 'select', 'col' => 4, 'options' => $opcionesSerie],
+                ['tab' => $tDoc, 'key' => 'numero',     'label' => 'Nº factura',   'icon' => 'bi-hash',     'type' => 'text',   'col' => 4, 'placeholder' => '001-001-000000123'],
+                ['tab' => $tDoc, 'key' => 'secuencial', 'label' => 'Secuencial',   'icon' => 'bi-123',      'type' => 'text',   'col' => 4, 'placeholder' => 'Sin ceros'],
+                ['tab' => $tDoc, 'key' => 'origen',     'label' => 'Origen',       'icon' => 'bi-signpost', 'type' => 'select', 'col' => 4, 'options' => [
                     ['v' => 'directa',    'l' => 'Directa'],
                     ['v' => 'proforma',   'l' => 'Desde proforma'],
                     ['v' => 'pedido',     'l' => 'Desde pedido'],
                     ['v' => 'pos',        'l' => 'POS / caja'],
                     ['v' => 'publicidad', 'l' => 'Cotización de publicidad'],
                 ]],
-                ['tab' => $tF, 'key' => 'asiento', 'label' => 'Asiento contable', 'icon' => 'bi-journal-check',  'type' => 'select',     'grupo' => 'Documento', 'col' => 3, 'options' => [
-                    ['v' => 'si', 'l' => 'Con asiento'],
-                    ['v' => 'no', 'l' => 'Sin asiento'],
-                ]],
-                ['tab' => $tF, 'key' => 'ambiente', 'label' => 'Ambiente',        'icon' => 'bi-cloud',          'type' => 'select',     'grupo' => 'Documento', 'col' => 3, 'options' => [
-                    ['v' => '1', 'l' => 'Pruebas'],
-                    ['v' => '2', 'l' => 'Producción'],
-                ]],
-                ['tab' => $tF, 'key' => 'dias_credito', 'label' => 'Días de crédito', 'icon' => 'bi-hourglass-split', 'type' => 'number_range', 'grupo' => 'Documento', 'col' => 3],
+                ['tab' => $tDoc, 'key' => 'guia',  'label' => 'Guía de remisión', 'icon' => 'bi-box-seam', 'type' => 'text', 'col' => 4],
+                ['tab' => $tDoc, 'key' => 'placa', 'label' => 'Placa',            'icon' => 'bi-truck',    'type' => 'text', 'col' => 4],
+                ['tab' => $tDoc, 'key' => 'clave', 'label' => 'Clave de acceso',  'icon' => 'bi-key',      'type' => 'text', 'col' => 6],
+                ['tab' => $tDoc, 'key' => 'obs',   'label' => 'Observaciones',    'icon' => 'bi-chat-left-text', 'type' => 'text', 'col' => 6],
                 // Valores
-                ['tab' => $tF, 'key' => 'monto',     'label' => 'Total',     'icon' => 'bi-currency-dollar', 'type' => 'number_range', 'grupo' => 'Valores', 'col' => 4],
-                ['tab' => $tF, 'key' => 'saldo',     'label' => 'Saldo pendiente', 'icon' => 'bi-wallet',  'type' => 'number_range', 'grupo' => 'Valores', 'col' => 4],
-                ['tab' => $tF, 'key' => 'subtotal',  'label' => 'Subtotal',  'icon' => 'bi-receipt',         'type' => 'number_range', 'grupo' => 'Valores', 'col' => 4],
-                ['tab' => $tF, 'key' => 'descuento', 'label' => 'Descuento', 'icon' => 'bi-tag',             'type' => 'number_range', 'grupo' => 'Valores', 'col' => 3],
-                ['tab' => $tF, 'key' => 'iva',       'label' => 'IVA',       'icon' => 'bi-percent',         'type' => 'number_range', 'grupo' => 'Valores', 'col' => 3],
-                ['tab' => $tF, 'key' => 'ice',       'label' => 'ICE',       'icon' => 'bi-percent',         'type' => 'number_range', 'grupo' => 'Valores', 'col' => 3],
-                ['tab' => $tF, 'key' => 'propina',   'label' => 'Propina',   'icon' => 'bi-cash-coin',       'type' => 'number_range', 'grupo' => 'Valores', 'col' => 3],
-                // Tercero
-                ['tab' => $tF, 'key' => 'cliente',     'label' => 'Cliente',      'icon' => 'bi-person',        'type' => 'text',   'grupo' => 'Tercero', 'col' => 3],
-                ['tab' => $tF, 'key' => 'ruc',         'label' => 'RUC / Cédula', 'icon' => 'bi-card-text',     'type' => 'text',   'grupo' => 'Tercero', 'col' => 3],
-                ['tab' => $tF, 'key' => 'id_vendedor', 'label' => 'Vendedor',     'icon' => 'bi-person-badge',  'type' => 'select', 'grupo' => 'Tercero', 'col' => 3, 'options' => $opcionesVendedor],
-                ['tab' => $tF, 'key' => 'id_usuario',  'label' => 'Usuario que registró', 'icon' => 'bi-person-gear', 'type' => 'select', 'grupo' => 'Tercero', 'col' => 3, 'options' => $opcionesUsuario],
-                ['tab' => $tF, 'key' => 'obs',         'label' => 'Observaciones','icon' => 'bi-chat-left-text','type' => 'text',   'grupo' => 'Tercero', 'col' => 4],
-                ['tab' => $tF, 'key' => 'placa',       'label' => 'Placa',        'icon' => 'bi-truck',         'type' => 'text',   'grupo' => 'Tercero', 'col' => 2],
-                ['tab' => $tF, 'key' => 'guia',        'label' => 'Guía de remisión', 'icon' => 'bi-box-seam',  'type' => 'text',   'grupo' => 'Tercero', 'col' => 3],
-                ['tab' => $tF, 'key' => 'clave',       'label' => 'Clave de acceso', 'icon' => 'bi-key',        'type' => 'text',   'grupo' => 'Tercero', 'col' => 3],
+                ['tab' => $tVal, 'key' => 'monto',     'label' => 'Total',           'icon' => 'bi-currency-dollar', 'type' => 'number_range', 'col' => 6],
+                ['tab' => $tVal, 'key' => 'saldo',     'label' => 'Saldo pendiente', 'icon' => 'bi-wallet',          'type' => 'number_range', 'col' => 6],
+                ['tab' => $tVal, 'key' => 'subtotal',  'label' => 'Subtotal',        'icon' => 'bi-receipt',         'type' => 'number_range', 'col' => 6],
+                ['tab' => $tVal, 'key' => 'descuento', 'label' => 'Descuento',       'icon' => 'bi-tag',             'type' => 'number_range', 'col' => 6],
+                ['tab' => $tVal, 'key' => 'iva',       'label' => 'IVA',             'icon' => 'bi-percent',         'type' => 'number_range', 'col' => 4],
+                ['tab' => $tVal, 'key' => 'ice',       'label' => 'ICE',             'icon' => 'bi-percent',         'type' => 'number_range', 'col' => 4],
+                ['tab' => $tVal, 'key' => 'propina',   'label' => 'Propina',         'icon' => 'bi-cash-coin',       'type' => 'number_range', 'col' => 4],
+                // Cliente
+                ['tab' => $tCli, 'key' => 'cliente',     'label' => 'Cliente',      'icon' => 'bi-person',       'type' => 'text',   'col' => 6],
+                ['tab' => $tCli, 'key' => 'ruc',         'label' => 'RUC / Cédula', 'icon' => 'bi-card-text',    'type' => 'text',   'col' => 6],
+                ['tab' => $tCli, 'key' => 'id_vendedor', 'label' => 'Vendedor',     'icon' => 'bi-person-badge', 'type' => 'select', 'col' => 6, 'options' => $opcionesVendedor],
+                ['tab' => $tCli, 'key' => 'id_usuario',  'label' => 'Usuario que registró', 'icon' => 'bi-person-gear', 'type' => 'select', 'col' => 6, 'options' => $opcionesUsuario],
             ];
             ?>
             <link rel="stylesheet" href="<?= rtrim(BASE_URL, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
@@ -346,6 +358,11 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
                         fields: <?= json_encode($filtrosFacturas, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>,
                         loadingTarget: '#tbodyFacturas',   // se atenúa mientras se busca
                         onApply: () => window.FV_fetchSearch && window.FV_fetchSearch(1),
+                        // Filtros fijados por el usuario junto al buscador (pin en el modal o
+                        // menú «Barra del buscador»). Sin preferencia guardada: solo la caja de
+                        // texto, como siempre. Se guarda en __vista__.__filtros_fijados__.
+                        estable: true,   // el modal no salta al cambiar de sección
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/factura_venta') ?>,
                     }).init();
                 });
             </script>

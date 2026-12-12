@@ -272,6 +272,10 @@ $urlBase = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
                             if (!window.FiltrosModal) return;
                             // Sin pestaña Detalles: un movimiento bancario no tiene tablas hijas.
                             window.CB_filtros = new FiltrosModal({
+                                // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                                estable: true,
+                                secciones: true,   // Fecha · Estados · bloques (o solo bloques en catálogos), anchos uniformes
+                                fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/control_bancario') ?>,
                                 containerId: 'fmBuscadorCB',
                                 hiddenInputId: 'cb-buscar',
                                 placeholder: 'Buscar en todas las columnas...',

@@ -262,6 +262,10 @@ $to         = $to         ?? 0;
                     // Se guarda la instancia: el acceso "N pendientes de aprobación" del
                     // título aplica su filtro a través de ella (CMG_filtrarPendientesAprobacion).
                     window.CMG_filtros = new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                        estable: true,
+                        secciones: true,   // Fecha · Estados · bloques (o solo bloques en catálogos), anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/compras') ?>,
                         containerId: 'fmBuscadorCompras',
                         hiddenInputId: 'inputBuscarCompras',
                         placeholder: 'Buscar en todas las columnas...',

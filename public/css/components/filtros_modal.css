@@ -105,6 +105,83 @@
 .fm-input-group > .fm-extra .btn:hover,
 .fm-input-group > .fm-extra .btn:focus { z-index: 5; }
 
+/* ── Filtros fijados por el usuario (opción `fijables`): controles compactos dentro del
+ * mismo grupo, entre el embudo y la caja de texto. Mismo alto que .input-group-sm. ── */
+.fm-input-group > .fm-fijo {
+    flex: 0 0 auto;
+    width: auto;
+    font-size: .8rem;
+}
+.fm-input-group > select.fm-fijo { max-width: 180px; padding-right: 1.6rem; cursor: pointer; }
+.fm-input-group > .fm-fijo-anio { width: 78px; }
+.fm-input-group > .fm-fijo-mes  { width: 118px; }
+.fm-input-group > .fm-fijo-text { width: 150px; }
+.fm-input-group > .fm-fijo-fecha { width: 128px; }
+.fm-input-group > .fm-fijo-num  { width: 95px; }
+.fm-input-group > .fm-fijo-lbl  { padding: 0 .45rem; color: #6c757d; }
+/* Con valor: mismo tono que los chips, para que se note que está filtrando. */
+.fm-input-group > .fm-fijo.fm-fijo-activo {
+    background-color: #e7f1ff;
+    border-color: #b6d4fe;
+    color: #0d6efd;
+}
+
+/* Pin junto al nombre de cada filtro del modal y menú «Barra del buscador». */
+/* El pin va fijo a la derecha de la etiqueta y la etiqueta nunca se parte en dos líneas
+ * (si no cabe se corta con «…» y el nombre completo sale al pasar el cursor): así todas
+ * las etiquetas tienen el mismo alto y los controles quedan alineados, haya o no pin. */
+.fm-modal .fm-label-pin {
+    position: relative;
+    padding-right: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.fm-modal .fm-label-pin > .fm-pin {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 0;
+    background: none;
+    padding: 0 2px;
+    line-height: 1;
+}
+.fm-modal .fm-pin { color: #adb5bd; font-size: .8rem; }
+.fm-modal .fm-pin:hover { color: #6c757d; }
+.fm-modal .fm-pin.fm-pin-on { color: #0d6efd; }
+/* Año / Mes / Día automático debajo del rango de fechas principal (el pin es el último
+ * botón del grupo, con borde como los demás). */
+.fm-modal .fm-periodo-inline { margin-top: 4px; flex-wrap: nowrap; }
+.fm-modal .fm-periodo-inline > .fm-pin { padding: 0 .45rem; }
+.fm-modal .fm-periodo-inline > .fm-pin:hover { background: #f8f9fa; }
+.fm-modal .fm-fijar-dd .btn { font-size: .75rem; }
+/* La X de Bootstrap también lleva margin-left:auto; con dos «auto» el menú quedaría al centro. */
+.fm-modal .fm-fijar-dd + .btn-close { margin-left: 0; }
+.fm-modal .fm-fijar-menu { max-height: 60vh; overflow-y: auto; min-width: 270px; font-size: .8rem; }
+.fm-modal .fm-fijar-menu .dropdown-header { font-size: .68rem; text-transform: uppercase; letter-spacing: .4px; padding-top: 6px; }
+.fm-modal .fm-fijar-item { display: flex; align-items: center; cursor: pointer; padding-top: 3px; padding-bottom: 3px; }
+.fm-modal .fm-fijar-item .form-check-input { margin-top: 0; }
+
+/* Listas Año / Mes / Día: el mes más ancho que el año y el día. */
+.fm-modal .fm-periodo > .fm-per-anio { flex: 0 0 28%; min-width: 0; }
+.fm-modal .fm-periodo > .fm-per-mes  { flex: 1 1 auto; min-width: 0; }
+.fm-modal .fm-periodo > .fm-per-dia  { flex: 0 0 22%; min-width: 0; }
+.fm-input-group > .fm-fijo-dia { width: 66px; }
+
+/* Modal estable (opción `estable`): todas las pestañas ocupan la misma celda de una
+ * grilla, así el modal toma el alto de la más alta y no salta al cambiar de sección.
+ * Las inactivas siguen invisibles y fuera del Tab (visibility:hidden). */
+.fm-modal.fm-estable .tab-content { display: grid; }
+.fm-modal.fm-estable .tab-content > .tab-pane {
+    grid-area: 1 / 1;
+    display: block !important;
+    visibility: hidden;
+}
+.fm-modal.fm-estable .tab-content > .tab-pane.active { visibility: visible; }
+.fm-modal.fm-estable .fm-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+.fm-modal.fm-estable .fm-tabs .nav-link { white-space: nowrap; }
+
 .fm-chips {
     display: flex;
     flex-wrap: wrap;
@@ -196,6 +273,8 @@
         border-bottom-left-radius: var(--bs-border-radius-sm, .25rem);
     }
     .fm-chip { font-size: 0.72rem; padding: 1px 6px; }
+    .fm-input-group > .fm-fijo:not(.fm-fijo-lbl) { flex: 1 1 auto; }
+    .fm-modal .fm-fijar-dd .btn { padding: 2px 6px; }
 
     /* Modal: botones del pie a lo ancho y tabla de coincidencias más baja */
     .fm-modal .modal-footer { flex-wrap: wrap; gap: 6px; }

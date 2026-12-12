@@ -126,6 +126,10 @@ $puedeAbrir = !empty($perm['actualizar']) || !empty($perm['eliminar']);
                 document.addEventListener('DOMContentLoaded', () => {
                     if (!window.FiltrosModal) return;
                     new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                        estable: true,
+                        secciones: 'catalogo',   // Fecha · Estados · bloques (o solo bloques en catálogos), anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/aprobaciones_config') ?>,
                         containerId: 'fmBuscadorAPR',
                         hiddenInputId: 'buscarAprobacion',
                         placeholder: 'Buscar en todas las columnas...',

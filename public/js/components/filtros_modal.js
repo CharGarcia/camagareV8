@@ -38,7 +38,22 @@
  *       onOpen:   (row, fm) => { fm.hide(); abrirModalVer(row.id_ingreso); },
  *     },
  *     onApply: () => window.MIMODULO_fetchSearch(1),
+ *
+ *     // Opcional: filtros fijados por el usuario junto al buscador (ver «Filtros fijados»).
+ *     fijables: {
+ *       modulo:   'modulos/factura_venta',            // clave de preferencias (__vista__)
+ *       fijados:  <?= json_encode($vistaConfig['__filtros_fijados__'] ?? null) ?>,
+ *       defecto:  ['__texto__'],                      // sin preferencia guardada: como siempre
+ *       periodos: [{ id: 'periodo_fecha', campo: 'fecha', label: 'Año / Mes de emisión' }],
+ *     },
  *   }).init();
+ *
+ * Filtros fijados (`fijables`): cada usuario elige qué filtros ve siempre en la barra,
+ * pegados al embudo, sin abrir el modal (pin junto a cada filtro del modal o el menú
+ * «Barra del buscador» de su cabecera). La caja de texto libre es un elemento más
+ * (`__texto__`) que se puede mostrar u ocultar. Un «periodo» es un par Año + Mes que
+ * escribe un rango completo (mes o año) en el filtro de fecha `campo`. Se guarda por
+ * usuario y módulo en __vista__.__filtros_fijados__. Sin `fijables` nada cambia.
  */
 (function () {
     'use strict';
@@ -102,6 +117,55 @@
 
     let seq = 0;
 
+    // Elemento «caja de texto libre» dentro de los filtros fijados.
+    const TEXTO = '__texto__';
+    const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
+        'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
+    function ultimoDiaMes(anio, mes) { return new Date(anio, mes, 0).getDate(); }
+
+    /**
+     * Rango que equivale a un año, un mes o un día completos → { anio, mes, dia }
+     * ('' = sin ese nivel: mes '' = todo el año, dia '' = todo el mes); otro rango → null.
+     */
+    function parsePeriodo(f) {
+        if (!f || f.neg || f.op !== 'BETWEEN' || !Array.isArray(f.value)) return null;
+        const a = String(f.value[0]).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        const b = String(f.value[1]).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!a || !b || a[1] !== b[1]) return null;
+        const anio = +a[1];
+        if (a[2] === b[2] && a[3] === b[3]) return { anio, mes: +a[2], dia: +a[3] };
+        if (a[3] !== '01') return null;
+        if (a[2] === '01' && b[2] === '12' && b[3] === '31') return { anio, mes: '', dia: '' };
+        if (a[2] === b[2] && +b[3] === ultimoDiaMes(anio, +a[2])) return { anio, mes: +a[2], dia: '' };
+        return null;
+    }
+
+    function rangoPeriodo(anio, mes, dia) {
+        const p = n => String(n).padStart(2, '0');
+        if (!mes) return [`${anio}-01-01`, `${anio}-12-31`];
+        const ult = ultimoDiaMes(anio, mes);
+        if (dia) {
+            const d = `${anio}-${p(mes)}-${p(Math.min(dia, ult))}`;  // 31 en un mes de 30 → día 30
+            return [d, d];
+        }
+        return [`${anio}-${p(mes)}-01`, `${anio}-${p(mes)}-${p(ult)}`];
+    }
+
+    /**
+     * Valores de las listas Año / Mes / Día → rango, o null sin año ni mes ni día.
+     * Un mes sin año se entiende del año en curso; un día sin mes, del mes en curso.
+     */
+    function rangoDesdeListas(anio, mes, dia) {
+        const hoy = new Date();
+        mes = parseInt(mes, 10) || '';
+        dia = parseInt(dia, 10) || '';
+        if (dia && !mes) mes = hoy.getMonth() + 1;
+        if (!anio && mes) anio = hoy.getFullYear();
+        if (!anio) return null;
+        return rangoPeriodo(+anio, mes, dia);
+    }
+
     class FiltrosModal {
         constructor(opts) {
             this.opts = Object.assign({
@@ -127,6 +191,16 @@
                 // Opcional: selector CSS de lo que se atenúa mientras se busca (p. ej. el
                 // tbody del listado). Sin él, solo se muestra el spinner de la caja.
                 loadingTarget: null,
+                // Opcional: filtros fijados por el usuario en la barra (ver doc arriba).
+                // { modulo, fijados, defecto, periodos:[{id,campo,label,icon,anios}], claveVista }
+                fijables: null,
+                // true: el modal no cambia de alto al pasar de una pestaña a otra (toma el de la
+                // más alta) y los nombres de los filtros no se parten en dos líneas.
+                estable: false,
+                // Ordena la ventana en secciones con una regla común (ver organizarSecciones):
+                // true = documento (Fecha · Estados · bloques), 'catalogo' = solo sus bloques
+                // con Registro al final. false: los campos se pintan tal como llegan.
+                secciones: false,
             }, opts || {});
             this.state = { filters: [], inputText: '' };
             this.applySeq = 0;
@@ -179,6 +253,9 @@
                 }
             }
 
+            this.opts.fields = this.organizarSecciones(this.opts.fields || []);
+            this.periodoAuto = this.calcPeriodoAuto();
+            this.initFijables();
             this.buildModal();
 
             // Al recargar (F5) o volver atrás, el navegador restaura el valor que tenía el
@@ -194,6 +271,7 @@
             this.state.filters   = ini.filters;
             this.state.inputText = ini.texto;
             this.elInput.value   = ini.texto;
+            this.renderFijos();
             this.renderChips();
 
             this.bindEvents();
@@ -204,11 +282,12 @@
             const id = `${this.uid}-modal`;
             const wrap = document.createElement('div');
             wrap.innerHTML = `
-                <div class="modal fade fm-modal" id="${id}" tabindex="-1" aria-hidden="true">
+                <div class="modal fade fm-modal${this.opts.estable ? ' fm-estable' : ''}" id="${id}" tabindex="-1" aria-hidden="true">
                   <div class="modal-dialog modal-lg${this.opts.scrollable ? ' modal-dialog-scrollable' : ''}">
                     <div class="modal-content">
                       <div class="modal-header py-2">
                         <h6 class="modal-title fw-bold"><i class="bi bi-funnel me-2 text-primary"></i>${escapeHtml(this.opts.titulo)}</h6>
+                        ${this.renderMenuFijar()}
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                       </div>
                       <div class="modal-body">
@@ -232,6 +311,7 @@
                 : null;
 
             this.bindBusquedaDetalle();
+            this.bindFijar();
             this.elModal.querySelector('.fm-aplicar').addEventListener('click', () => this.applyFromModal());
             this.elModal.querySelector('.fm-limpiar').addEventListener('click', () => {
                 this.state.filters = this.state.filters.filter(f => f.neg || !this.field(f.key));
@@ -259,8 +339,10 @@
                     const [ini, fin] = atajo.rango();
                     this.ctrl(key, 'from').value = ini;
                     this.ctrl(key, 'to').value   = fin;
+                    this.syncPeriodoModal();
                 });
             });
+            this.bindPeriodoModal();
         }
 
         /** Pestañas del modal en orden de aparición (campo `tab`; sin él, todos van a una sola). */
@@ -470,7 +552,8 @@
                 }
                 const col = parseInt(f.col, 10) || 4;
                 const icon = f.icon ? `<i class="bi ${escapeHtml(f.icon)} me-1 text-muted"></i>` : '';
-                html += `<div class="col-md-${col} col-12"><label class="form-label fm-label d-block">${icon}${escapeHtml(f.label)}</label>`;
+                const pin = this.fijados ? `<button type="button" class="fm-pin" data-fm-pin="${escapeHtml(f.key)}" title="Mostrar siempre en la barra del buscador"><i class="bi bi-pin-angle"></i></button>` : '';
+                html += `<div class="col-md-${col} col-12"><label class="form-label fm-label d-block${pin ? ' fm-label-pin' : ''}" title="${escapeHtml(f.label)}">${icon}${escapeHtml(f.label)}${pin}</label>`;
                 if (f.type === 'text') {
                     html += `<input type="text" class="form-control form-control-sm" data-fm-key="${escapeHtml(f.key)}" data-fm-part="v" placeholder="${escapeHtml(f.placeholder || '')}">`;
                 } else if (f.type === 'select') {
@@ -489,12 +572,26 @@
                             `<button type="button" class="btn btn-link btn-sm p-0" data-fm-atajo="${a.id}" data-fm-key="${escapeHtml(f.key)}">${a.label}</button>`
                         ).join('<span class="text-muted mx-1">·</span>')}</div>`;
                     }
+                    const pa = this.periodoAuto;
+                    if (pa && pa.campo === f.key) {
+                        // Año / Mes / Día automático, en la misma celda: no corre la grilla.
+                        const pinPa = this.fijados ? `<button type="button" class="btn btn-outline-secondary fm-pin" data-fm-pin="${escapeHtml(pa.key)}"><i class="bi bi-pin-angle"></i></button>` : '';
+                        html += `<div class="input-group input-group-sm fm-periodo fm-periodo-inline">`
+                            + `<span class="input-group-text" title="Año / Mes / Día"><i class="bi bi-calendar3"></i></span>`
+                            + this.htmlPeriodo(pa, part => `fm-per-${part}`, part => `data-fm-key="${escapeHtml(pa.key)}" data-fm-part="${part}" title="${{ anio: 'Año', mes: 'Mes', dia: 'Día' }[part]}"`)
+                            + pinPa + '</div>';
+                    }
                 } else if (f.type === 'number_range') {
                     html += `<div class="input-group input-group-sm">
                         <input type="number" step="0.01" class="form-control" data-fm-key="${escapeHtml(f.key)}" data-fm-part="from" placeholder="Mín.">
                         <span class="input-group-text">a</span>
                         <input type="number" step="0.01" class="form-control" data-fm-key="${escapeHtml(f.key)}" data-fm-part="to" placeholder="Máx.">
                     </div>`;
+                } else if (f.type === 'periodo') {
+                    // Año / Mes / Día: escribe un rango completo en el filtro de fecha `campo`.
+                    html += `<div class="input-group input-group-sm fm-periodo">${this.htmlPeriodo(f,
+                        part => `fm-per-${part}`,
+                        part => `data-fm-key="${escapeHtml(f.key)}" data-fm-part="${part}"`)}</div>`;
                 }
                 html += '</div>';
             });
@@ -525,6 +622,78 @@
                     else if (cur.op === '=' || cur.op === 'ILIKE') { from.value = cur.value; to.value = cur.value; }
                 }
             });
+            this.syncPeriodoModal();
+        }
+
+        /** Campos Año / Mes / Día del modal. */
+        camposPeriodo() {
+            return this.opts.fields.filter(f => f.type === 'periodo' && f.campo)
+                .concat(this.periodoAuto ? [this.periodoAuto] : []);
+        }
+
+        /**
+         * Año / Mes / Día automático: con `fijables` (salvo `fijables.periodoAuto === false`),
+         * la fecha principal del módulo —el primer rango de fechas con atajos o, si no hay,
+         * el primero— lleva debajo las listas Año / Mes / Día, también fijables en la barra.
+         * No se agrega si el módulo ya declara un campo `type: 'periodo'` sobre esa fecha.
+         */
+        calcPeriodoAuto() {
+            const fj = this.opts.fijables;
+            if (!fj || fj.periodoAuto === false) return null;
+            const fechas = this.opts.fields.filter(f => f.type === 'date_range' && f.key);
+            const fecha = fechas.find(f => f.atajos) || fechas[0];
+            if (!fecha) return null;
+            if (this.opts.fields.some(f => f.type === 'periodo' && f.campo === fecha.key)) return null;
+            return {
+                key: 'periodo_' + fecha.key, type: 'periodo', campo: fecha.key,
+                label: 'Año / Mes / Día' + (fecha.label ? ' · ' + fecha.label : ''),
+                icon: 'bi-calendar3', tab: fecha.tab, anios: fj.anios,
+            };
+        }
+
+        /**
+         * Pone en las listas Año / Mes / Día del modal lo que hay en el rango de fechas de
+         * su `campo` (o en el filtro activo, si ese rango no está en el modal). Si el rango
+         * no es un año, un mes o un día completos, las listas quedan vacías.
+         */
+        syncPeriodoModal() {
+            if (!this.elForm) return;
+            this.camposPeriodo().forEach(f => {
+                const from = this.ctrl(f.campo, 'from'), to = this.ctrl(f.campo, 'to');
+                const flt = (from && to)
+                    ? { op: 'BETWEEN', value: [from.value, to.value] }
+                    : this.state.filters.find(x => x.key === f.campo && !x.neg);
+                const pp = parsePeriodo(flt);
+                ['anio', 'mes', 'dia'].forEach(part => {
+                    const el = this.ctrl(f.key, part);
+                    if (!el) return;
+                    const v = pp ? String(pp[part] ?? '') : '';
+                    if (v && !Array.from(el.options).some(o => o.value === v)) el.add(new Option(v, v));
+                    el.value = v;
+                });
+            });
+        }
+
+        /** Enlaza las listas Año / Mes / Día con el rango de fechas de su campo en el modal. */
+        bindPeriodoModal() {
+            this.camposPeriodo().forEach(f => {
+                ['anio', 'mes', 'dia'].forEach(part => {
+                    const el = this.ctrl(f.key, part);
+                    if (!el) return;
+                    el.addEventListener('change', () => {
+                        const from = this.ctrl(f.campo, 'from'), to = this.ctrl(f.campo, 'to');
+                        if (!from || !to) return;   // sin rango en el modal: se lee al Aplicar
+                        const r = rangoDesdeListas(this.ctrl(f.key, 'anio')?.value, this.ctrl(f.key, 'mes')?.value, this.ctrl(f.key, 'dia')?.value);
+                        from.value = r ? r[0] : '';
+                        to.value   = r ? r[1] : '';
+                        this.syncPeriodoModal();    // muestra el año/mes completado solo
+                    });
+                });
+                ['from', 'to'].forEach(part => {
+                    const el = this.ctrl(f.campo, part);
+                    if (el) el.addEventListener('change', () => this.syncPeriodoModal());
+                });
+            });
         }
 
         /** Lee los controles del modal y reconstruye los filtros. */
@@ -547,6 +716,13 @@
                     if (a && b) flt = { key: f.key, op: 'BETWEEN', value: [a, b] };
                     else if (a) flt = { key: f.key, op: '>=', value: a };
                     else if (b) flt = { key: f.key, op: '<=', value: b };
+                } else if (f.type === 'periodo' && f.campo && !this.ctrl(f.campo, 'from')) {
+                    // Periodo sin rango de fechas en el modal: escribe él mismo el filtro.
+                    const r = rangoDesdeListas(this.ctrl(f.key, 'anio')?.value, this.ctrl(f.key, 'mes')?.value, this.ctrl(f.key, 'dia')?.value);
+                    for (let i = conservar.length - 1; i >= 0; i--) {
+                        if (conservar[i].key === f.campo && !conservar[i].neg) conservar.splice(i, 1);
+                    }
+                    if (r) flt = { key: f.campo, op: 'BETWEEN', value: r };
                 }
                 if (flt) nuevos.push(flt);
             });
@@ -590,8 +766,13 @@
                     this.apply();
                 } else if (e.key === 'Backspace' && this.elInput.value === '' && this.state.filters.length > 0) {
                     // Con el input vacío, Backspace quita el último chip.
+                    // Con el input vacío, Backspace quita el último chip visible (no un
+                    // filtro que se está viendo en un control fijado de la barra).
+                    let i = this.state.filters.length - 1;
+                    while (i >= 0 && this.cubiertoPorBarra(this.state.filters[i])) i--;
+                    if (i < 0) return;
                     e.preventDefault();
-                    this.state.filters.pop();
+                    this.state.filters.splice(i, 1);
                     this.renderChips();
                     this.apply();
                 }
@@ -628,7 +809,11 @@
             this.elBtn.classList.toggle('btn-outline-secondary', n === 0);
             this.updateTabCounts();
 
+            let visibles = 0;
             this.state.filters.forEach((f, idx) => {
+                // Lo que ya se ve en un filtro fijado de la barra no se repite como chip.
+                if (this.cubiertoPorBarra(f)) return;
+                visibles++;
                 const fld = this.field(f.key);
                 const label = fld ? fld.label : f.key;
                 const chip = document.createElement('span');
@@ -644,7 +829,8 @@
                 });
                 this.elChips.appendChild(chip);
             });
-            this.elChips.classList.toggle('d-none', n === 0);
+            this.elChips.classList.toggle('d-none', visibles === 0);
+            this.syncFijos();
         }
 
         // ── Serialización (mismo formato que FiltrosBusqueda::parsear en PHP) ────
@@ -699,6 +885,366 @@
                 document.querySelectorAll(this.opts.loadingTarget)
                     .forEach(el => el.classList.toggle('fm-cargando-target', !!on));
             }
+        }
+
+        // ── Secciones de la ventana (opción `secciones`) ─────────────────────────
+        /**
+         * Regla común para que la ventana no tenga todos los filtros amontonados:
+         *
+         * - Más de 10 filtros: una pestaña por sección, en este orden —
+         *     Fecha   (rangos de fecha que no son del bloque «Registro», y Año / Mes del período)
+         *     Estados (estado, estado de pago, correo, novedad SRI, asiento, aprobación…)
+         *     los bloques (`grupo`) del módulo, en su orden, con «Registro» al final.
+         *   En modo 'catalogo' no hay Fecha ni Estados: solo los bloques.
+         * - 10 filtros o menos: una sola página; los bloques quedan como subtítulos y en
+         *   documentos las fechas van primero en un bloque «Fecha».
+         * - Un bloque de un solo filtro se une al anterior.
+         * - Anchos uniformes: rangos y Año / Mes / Día media fila, listas y textos cortos un
+         *   tercio, textos largos media fila; si una fila queda incompleta, el último filtro
+         *   se ensancha hasta cerrarla. Así ninguna fila queda desarmada.
+         * Un campo puede forzar su sección con `seccion: 'Nombre'`.
+         * La búsqueda por detalle sigue siendo la última pestaña.
+         */
+        organizarSecciones(fields) {
+            const modo = this.opts.secciones;
+            if (!modo || !fields.length) return fields;
+            const catalogo = modo === 'catalogo';
+            const fs = fields.map(f => Object.assign({}, f));
+            const pestanas = fs.length > 10;
+            const FECHA = 'Fecha', ESTADOS = 'Estados', REGISTRO = 'Registro';
+            const reEstado = /^(estado|estado_[a-z_]+|correo|pago|sri|asiento|aprobacion|aprobacion_cliente|aprobado|prioridad|departamento|retencion|facturada|facturado|cuadrado|con_error|resultado|vigencia)$/;
+            const esFecha = f => !catalogo && ((f.type === 'date_range' && f.grupo !== REGISTRO)
+                || (f.type === 'select' && /^(anio|mes|mes_factura)$/.test(f.key)));
+            const esEstado = f => !catalogo && pestanas && f.type === 'select' && reEstado.test(f.key);
+            fs.forEach(f => {
+                f._sec = f.seccion || (esFecha(f) ? FECHA : esEstado(f) ? ESTADOS : (f.grupo || 'Filtros'));
+            });
+
+            // Orden: Fecha, Estados, bloques en su orden de aparición, Registro al final.
+            let orden = [];
+            const agregar = s => { if (!orden.includes(s)) orden.push(s); };
+            if (fs.some(f => f._sec === FECHA)) agregar(FECHA);
+            if (fs.some(f => f._sec === ESTADOS)) agregar(ESTADOS);
+            fs.forEach(f => { if (f._sec !== REGISTRO) agregar(f._sec); });
+            if (fs.some(f => f._sec === REGISTRO)) agregar(REGISTRO);
+
+            // Un bloque de un solo filtro se une al bloque anterior (o al siguiente si es el primero).
+            orden.slice().forEach(s => {
+                if (s === FECHA || s === ESTADOS) return;
+                const miembros = fs.filter(f => f._sec === s);
+                if (miembros.length !== 1 || fs.some(f => f.seccion === s)) return;
+                const otros = orden.filter(x => x !== s && x !== FECHA && x !== ESTADOS);
+                if (!otros.length) return;
+                const i = orden.indexOf(s);
+                const destino = orden.slice(0, i).reverse().find(x => otros.includes(x)) || otros[0];
+                miembros[0]._sec = destino;
+                orden = orden.filter(x => x !== s);
+            });
+
+            const rango = s => orden.indexOf(s);
+            const ordenados = fs.map((f, i) => ({ f, i }))
+                .sort((a, b) => (rango(a.f._sec) - rango(b.f._sec)) || (a.i - b.i))
+                .map(x => x.f);
+            const unaPestana = (fields[0] && fields[0].tab) || this.opts.tabDefault;
+            ordenados.forEach(f => {
+                if (pestanas) { f.tab = f._sec; f.grupo = ''; }
+                else { f.tab = unaPestana; f.grupo = f._sec; }
+            });
+
+            // Anchos: cada sección (o bloque) arma sus filas de 12 columnas completas.
+            const largo = f => f.type === 'text' && /(obs|observ|descrip|clave|motivo|direccion|nota|detalle|concepto|glosa|referencia|autorizacion)/.test(f.key);
+            const base = f => (['date_range', 'number_range', 'periodo'].includes(f.type) || largo(f)) ? 6 : 4;
+            let actual = null, fila = [], suma = 0;
+            const cerrar = () => { if (fila.length && suma < 12) fila[fila.length - 1].col += 12 - suma; fila = []; suma = 0; };
+            ordenados.forEach(f => {
+                const seg = f._sec;
+                if (seg !== actual) { cerrar(); actual = seg; }
+                const w = base(f);
+                if (suma + w > 12) cerrar();
+                f.col = w; fila.push(f); suma += w;
+            });
+            cerrar();
+            ordenados.forEach(f => { delete f._sec; });
+            return ordenados;
+        }
+
+        // ── Filtros fijados en la barra (opción `fijables`) ──────────────────────
+        initFijables() {
+            this.fijados  = null;   // null = el módulo no usa filtros fijados
+            this.periodos = [];
+            const fj = this.opts.fijables;
+            if (!fj) return;
+            // Periodos: los campos `type: 'periodo'` del modal y, por compatibilidad, los
+            // declarados solo para la barra en `fijables.periodos`.
+            this.periodos = this.opts.fields.filter(f => f.type === 'periodo' && f.campo)
+                .map(f => ({ id: f.key, campo: f.campo, label: f.label, icon: f.icon, anios: f.anios }))
+                .concat(this.periodoAuto ? [{ id: this.periodoAuto.key, campo: this.periodoAuto.campo, label: this.periodoAuto.label, icon: this.periodoAuto.icon, anios: this.periodoAuto.anios }] : [])
+                .concat((fj.periodos || []).filter(p => p && p.id && p.campo && !this.field(p.id)));
+            const validos = new Set(this.itemsFijables().map(i => i.id));
+            const base = Array.isArray(fj.fijados) ? fj.fijados : (fj.defecto || [TEXTO]);
+            this.fijados = base.filter((id, i) => validos.has(id) && base.indexOf(id) === i);
+        }
+
+        /** Todo lo que se puede fijar: caja de texto, periodos y cada filtro del modal. */
+        itemsFijables() {
+            const varias = this.tabs().length > 1;
+            const pa = this.periodoAuto;
+            const grupoDe = f => [varias ? (f.tab || this.opts.tabDefault) : '', f.grupo || ''].filter(Boolean).join(' · ') || 'Filtros';
+            return [{ id: TEXTO, label: 'Buscador de texto', icon: 'bi-search', grupo: 'Búsqueda' }]
+                .concat(this.periodos.filter(p => !this.field(p.id) && !(pa && p.id === pa.key))
+                    .map(p => ({ id: p.id, label: p.label || 'Año / Mes / Día', icon: p.icon || 'bi-calendar3', grupo: 'Periodo' })))
+                .concat(this.opts.fields.flatMap(f => {
+                    const it = { id: f.key, label: f.label, icon: f.icon || '', grupo: grupoDe(f) };
+                    // El Año / Mes / Día automático va justo antes de su fecha, en su mismo grupo.
+                    return (pa && f.key === pa.campo)
+                        ? [{ id: pa.key, label: 'Año / Mes / Día', icon: pa.icon, grupo: grupoDe(f) }, it]
+                        : [it];
+                }));
+        }
+
+        esFijado(id) { return this.fijados ? this.fijados.includes(id) : id === TEXTO; }
+
+        /** ¿El filtro ya se ve (y se puede editar) en un control fijado de la barra? */
+        cubiertoPorBarra(f) {
+            if (!this.fijados || !f || f.neg) return false;
+            const fld = this.field(f.key);
+            if (fld && this.fijados.includes(f.key)) {
+                if (fld.type === 'select') return f.op !== 'IN' && (fld.options || []).some(o => String(o.v) === String(f.value));
+                if (fld.type === 'text') return !Array.isArray(f.value);
+                return ['BETWEEN', '>=', '<=', '>', '<', '=', 'ILIKE'].includes(f.op);
+            }
+            return this.periodos.some(p => p.campo === f.key && this.fijados.includes(p.id) && parsePeriodo(f));
+        }
+
+        renderMenuFijar() {
+            if (!this.fijados) return '';
+            let html = '', grupo = null;
+            this.itemsFijables().forEach(it => {
+                if (it.grupo !== grupo) {
+                    grupo = it.grupo;
+                    html += `<h6 class="dropdown-header">${escapeHtml(grupo)}</h6>`;
+                }
+                const icon = it.icon ? `<i class="bi ${escapeHtml(it.icon)} me-1 text-muted"></i>` : '';
+                html += `<label class="dropdown-item fm-fijar-item"><input type="checkbox" class="form-check-input me-2" data-fm-fijar="${escapeHtml(it.id)}">${icon}${escapeHtml(it.label)}</label>`;
+            });
+            return `<div class="dropdown ms-auto me-2 fm-fijar-dd">
+                <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" title="Elegir qué filtros se ven siempre junto al buscador">
+                    <i class="bi bi-pin-angle me-1"></i>Barra del buscador
+                </button>
+                <div class="dropdown-menu dropdown-menu-end fm-fijar-menu">
+                    <div class="px-3 pb-1 small text-muted">Se ven siempre junto al embudo, sin abrir esta ventana.</div>
+                    ${html}
+                    <div class="dropdown-divider"></div>
+                    <button type="button" class="dropdown-item small fm-fijar-reset"><i class="bi bi-arrow-counterclockwise me-1"></i>Restablecer</button>
+                </div>
+            </div>`;
+        }
+
+        bindFijar() {
+            if (!this.fijados) return;
+            this.elModal.addEventListener('click', e => {
+                const pin = e.target.closest('[data-fm-pin]');
+                if (pin) {
+                    // El pin vive dentro del <label>: que no enfoque ni cambie el control.
+                    e.preventDefault();
+                    this.toggleFijado(pin.dataset.fmPin, !this.esFijado(pin.dataset.fmPin));
+                    return;
+                }
+                if (e.target.closest('.fm-fijar-reset')) {
+                    this.fijados = (this.opts.fijables.defecto || [TEXTO]).slice();
+                    this.trasCambiarFijados();
+                }
+            });
+            this.elModal.addEventListener('change', e => {
+                const chk = e.target.closest('[data-fm-fijar]');
+                if (chk) this.toggleFijado(chk.dataset.fmFijar, chk.checked);
+            });
+            this.syncPins();
+        }
+
+        toggleFijado(id, on) {
+            if (!this.fijados) return;
+            this.fijados = this.fijados.filter(x => x !== id);
+            if (on) this.fijados.push(id);
+            this.trasCambiarFijados();
+        }
+
+        trasCambiarFijados() {
+            // Al ocultar la caja de texto no debe quedar una búsqueda libre invisible.
+            const textoOculto = !this.esFijado(TEXTO) && this.state.inputText.trim() !== '';
+            if (textoOculto) { this.state.inputText = ''; this.elInput.value = ''; }
+            this.renderFijos();
+            this.renderChips();
+            this.syncPins();
+            if (textoOculto) this.apply();
+            this.guardarFijados();
+        }
+
+        syncPins() {
+            if (!this.elModal) return;
+            this.elModal.querySelectorAll('[data-fm-pin]').forEach(b => {
+                const on = this.esFijado(b.dataset.fmPin);
+                b.classList.toggle('fm-pin-on', on);
+                b.title = on ? 'Quitar de la barra del buscador' : 'Mostrar siempre en la barra del buscador';
+                b.innerHTML = `<i class="bi ${on ? 'bi-pin-angle-fill' : 'bi-pin-angle'}"></i>`;
+            });
+            this.elModal.querySelectorAll('[data-fm-fijar]').forEach(c => { c.checked = this.esFijado(c.dataset.fmFijar); });
+        }
+
+        guardarFijados() {
+            const fj = this.opts.fijables;
+            if (!fj || !fj.modulo) return;
+            const payload = { [fj.claveVista || '__filtros_fijados__']: this.fijados.slice() };
+            if (typeof window.CMG_guardarVista === 'function') {
+                window.CMG_guardarVista(fj.modulo, payload, { reload: false });
+                return;
+            }
+            const fd = new FormData();
+            fd.append('modulo', String(fj.modulo).split('/').pop().replace(/-/g, '_'));
+            fd.append('vistaPayload', JSON.stringify(payload));
+            const url = typeof APP_VISTAS_URL !== 'undefined' ? APP_VISTAS_URL : '/Preferencias/guardarVistaAjax';
+            fetch(url, { method: 'POST', body: fd }).catch(err => console.error('Error guardando filtros fijados:', err));
+        }
+
+        /** Repinta los controles fijados dentro del grupo, entre el embudo y la caja de texto. */
+        renderFijos() {
+            if (!this.fijados) return;
+            this.elGroup.querySelectorAll('.fm-fijo').forEach(el => el.remove());
+            const extra = this.elGroup.querySelector(':scope > .fm-extra');
+            // La caja se saca del grupo (no solo se oculta) para que Bootstrap redondee bien
+            // el último control visible.
+            if (this.esFijado(TEXTO)) {
+                if (!this.elBox.isConnected) this.elGroup.insertBefore(this.elBox, extra);
+            } else if (this.elBox.isConnected) {
+                this.elBox.remove();
+            }
+            const antesDe = this.elBox.isConnected ? this.elBox : extra;
+            this.fijados.filter(id => id !== TEXTO).forEach(id => {
+                this.crearFijo(id).forEach(n => this.elGroup.insertBefore(n, antesDe));
+            });
+        }
+
+        crearFijo(id) {
+            const tpl = document.createElement('template');
+            const per = this.periodos.find(p => p.id === id);
+            const at = lbl => `data-fm-fijo="${escapeHtml(id)}" title="${escapeHtml(lbl)}"`;
+            if (per) {
+                const label = per.label || 'Año / Mes / Día';
+                tpl.innerHTML = this.htmlPeriodo(per,
+                    part => `fm-fijo fm-fijo-${part}`,
+                    part => `data-fm-part="${part}" ${at(label + ' · ' + { anio: 'año', mes: 'mes', dia: 'día' }[part])}`);
+            } else {
+                const f = this.field(id);
+                if (!f) return [];
+                const lbl = f.label;
+                if (f.type === 'select') {
+                    tpl.innerHTML = `<select class="form-select fm-fijo fm-fijo-select" data-fm-part="v" ${at(lbl)}>`
+                        + `<option value="">${escapeHtml(lbl)}</option>`
+                        + (f.options || []).map(o => `<option value="${escapeHtml(o.v)}">${escapeHtml(o.l)}</option>`).join('')
+                        + '</select>';
+                } else if (f.type === 'text') {
+                    tpl.innerHTML = `<input type="text" class="form-control fm-fijo fm-fijo-text" data-fm-part="v" placeholder="${escapeHtml(lbl)}" autocomplete="off" ${at(lbl)}>`;
+                } else if (f.type === 'date_range') {
+                    tpl.innerHTML = `<span class="input-group-text fm-fijo fm-fijo-lbl" ${at(lbl)}><i class="bi ${escapeHtml(f.icon || 'bi-calendar-event')}"></i></span>`
+                        + `<input type="date" class="form-control fm-fijo fm-fijo-fecha" data-fm-part="from" ${at(lbl + ' · desde')}>`
+                        + `<input type="date" class="form-control fm-fijo fm-fijo-fecha" data-fm-part="to" ${at(lbl + ' · hasta')}>`;
+                } else if (f.type === 'number_range') {
+                    tpl.innerHTML = `<input type="number" step="0.01" class="form-control fm-fijo fm-fijo-num" data-fm-part="from" placeholder="${escapeHtml(lbl)} mín." ${at(lbl + ' · mínimo')}>`
+                        + `<input type="number" step="0.01" class="form-control fm-fijo fm-fijo-num" data-fm-part="to" placeholder="máx." ${at(lbl + ' · máximo')}>`;
+                } else {
+                    return [];
+                }
+            }
+            const nodes = Array.from(tpl.content.children);
+            nodes.forEach(n => this.bindFijo(n, id, per));
+            return nodes;
+        }
+
+        /**
+         * Las tres listas Año / Mes / Día de un periodo (barra y modal).
+         * `cls(part)` y `attrs(part)` agregan las clases y atributos de cada lista.
+         */
+        htmlPeriodo(per, cls, attrs) {
+            const act = new Date().getFullYear();
+            const anios = Array.isArray(per.anios) && per.anios.length ? per.anios
+                : Array.from({ length: 10 }, (_, i) => act - i);
+            const sel = (part, vacio, opciones) =>
+                `<select class="form-select ${cls(part)}" ${attrs(part)}><option value="">${vacio}</option>${opciones}</select>`;
+            return sel('anio', 'Año', anios.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join(''))
+                + sel('mes', 'Mes', MESES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join(''))
+                + sel('dia', 'Día', Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join(''));
+        }
+
+        bindFijo(el, id, per) {
+            if (!el.matches('input, select')) return;
+            const hermano = part => Array.from(this.elGroup.querySelectorAll('.fm-fijo'))
+                .find(x => x.dataset.fmFijo === id && x.dataset.fmPart === part);
+            if (per) {
+                el.addEventListener('change', () => {
+                    const rango = rangoDesdeListas(hermano('anio')?.value, hermano('mes')?.value, hermano('dia')?.value);
+                    if (!rango) { this.quitarFiltro(per.campo); this.syncFijos(); return; }
+                    this.aplicarFiltro({ key: per.campo, op: 'BETWEEN', value: rango }, false);
+                });
+                return;
+            }
+            const f = this.field(id);
+            if (f.type === 'select') {
+                el.addEventListener('change', () => {
+                    if (el.value) this.aplicarFiltro({ key: id, op: '=', value: el.value }, false);
+                    else this.quitarFiltro(id);
+                });
+            } else if (f.type === 'text') {
+                let t;
+                const ir = () => {
+                    clearTimeout(t);
+                    const v = el.value.trim();
+                    if (v) this.aplicarFiltro({ key: id, op: 'ILIKE', value: v }, false);
+                    else if (this.tieneFiltro(id)) this.quitarFiltro(id);
+                    else this.setLoading(false);
+                };
+                el.addEventListener('input', () => { clearTimeout(t); this.setLoading(true); t = setTimeout(ir, this.opts.debounceMs); });
+                el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ir(); } });
+            } else {
+                el.addEventListener('change', () => {
+                    const a = (hermano('from')?.value || '').trim();
+                    const b = (hermano('to')?.value || '').trim();
+                    if (a && b) this.aplicarFiltro({ key: id, op: 'BETWEEN', value: [a, b] }, false);
+                    else if (a) this.aplicarFiltro({ key: id, op: '>=', value: a }, false);
+                    else if (b) this.aplicarFiltro({ key: id, op: '<=', value: b }, false);
+                    else this.quitarFiltro(id);
+                });
+            }
+        }
+
+        /** Pone en los controles fijados el estado actual de los filtros. */
+        syncFijos() {
+            if (!this.fijados || !this.elGroup) return;
+            const cur = key => this.state.filters.find(x => x.key === key && !x.neg) || null;
+            this.elGroup.querySelectorAll('.fm-fijo[data-fm-part]').forEach(el => {
+                const id = el.dataset.fmFijo, part = el.dataset.fmPart;
+                const per = this.periodos.find(p => p.id === id);
+                let v = '';
+                if (per) {
+                    const pp = parsePeriodo(cur(per.campo));
+                    v = pp ? String(pp[part] ?? '') : '';
+                    if (part === 'anio' && v && !Array.from(el.options).some(o => o.value === v)) el.add(new Option(v, v));
+                } else {
+                    const f = cur(id);
+                    if (f) {
+                        if (part === 'v') v = Array.isArray(f.value) ? f.value.join(',') : String(f.value);
+                        else if (f.op === 'BETWEEN' && Array.isArray(f.value)) v = part === 'from' ? f.value[0] : f.value[1];
+                        else if (f.op === '>=' || f.op === '>') v = part === 'from' ? f.value : '';
+                        else if (f.op === '<=' || f.op === '<') v = part === 'to' ? f.value : '';
+                        else if (f.op === '=' || f.op === 'ILIKE') v = f.value;
+                    }
+                    if (el.tagName === 'SELECT' && !Array.from(el.options).some(o => o.value === v)) v = '';
+                }
+                // No pisar lo que el usuario está escribiendo en un campo de texto.
+                if (el.tagName === 'SELECT' || document.activeElement !== el) el.value = v;
+                // Periodo «Todo el año» con un año elegido también está activo.
+                const activo = per ? !!parsePeriodo(cur(per.campo)) : v !== '';
+                el.classList.toggle('fm-fijo-activo', activo);
+            });
         }
 
         /** Valor serializado actual (por si un módulo lo necesita sin leer el hidden). */

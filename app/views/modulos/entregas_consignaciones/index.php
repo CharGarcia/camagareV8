@@ -185,6 +185,10 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
                     // Se guarda la instancia: los selects Estado / Año / Mes del encabezado
                     // aplican sus filtros a través de ella (entcAplicarEstado / entcAplicarAnioMes).
                     window.entcFiltros = new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                        estable: true,
+                        secciones: true,   // Fecha · Estados · bloques (o solo bloques en catálogos), anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/entregas_consignaciones') ?>,
                         containerId: 'fmBuscadorENTC',
                         hiddenInputId: 'b',
                         placeholder: 'Buscar en todas las columnas...',

@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/factura-venta
 tipo: modulo
 visibilidad: todos
-etiquetas: falta completar un campo, campo obligatorio, campo vacio, texto gris, cursor en el campo, lector de codigo de barras, escaner, pistola lectora, no sale la descripcion, reusar secuencial no autorizado, numero no autorizado, volver a usar numero, ver facturas eliminadas, estado:eliminada, listado de eliminadas, factura borrada, numero saltado, se salto un numero, falta un numero, no sigue el secuencial, secuencial no consecutivo, secuencial inicial, restaurar factura, recuperar factura eliminada, revivir factura, deshacer eliminar, factura eliminada, error 45, secuencial registrado, agregar item a factura de consignacion, servicio de envio, flete, agregar servicio, no me deja agregar producto, factura, facturar, venta, buscar factura, buscador, aparecen facturas que no busque, resultados que no corresponden, la busqueda trae otras facturas, buscar por clave de acceso, filtros, filtrar facturas, buscar por producto vendido, buscar por forma de pago, filtro de fechas, saldo pendiente, chips, ordenar por dos columnas, ordenar por estado de pago, ordenar por cliente y fecha, sri, comprobante electronico, xml, excel, anular, nota de credito, whatsapp, link de pago, payphone, nuvei, serie vacia, sin puntos de emision, secuencial repetido, secuencial ya existe, guardada con otro numero, cambio el numero de la factura, numero distinto, punto de emision, ambiente, pruebas, produccion, cambio de ambiente, clave de acceso en procesamiento, error 70, comprobante devuelto, reintento automatico, saldo, stock, existencias, cuanto queda, disponible, buscador de productos, lote, vencimiento, caducidad, fecha de vencimiento, lote y vencimiento, pdf, ride, columnas del pdf, subsidio, irbpnr, servicio, propina, codigo cortado, detalle adicional, forma de pago, plazo, dias credito, unidad de tiempo, meses, anios, informacion adicional, vendedor, cajero, no sale el vendedor, falta informacion en el pdf, se cierra el modal, autorizar, bloquear factura, no puedo editar, letra pequena, tamano de letra, fuente del pdf, letra del pdf, no se lee el pdf, ancho de columna, agrandar columna, ensanchar, codigo cortado en el modal, descripcion cortada, adicional cortado, columna adicional, ancho del adicional, no se ve la descripcion completa, redimensionar, precio con impuestos, precio con iva, sale en cero, columna descuento, tipo de identificacion, tipo de documento del cliente, ruc o cedula, es ruc o cedula, cedula o pasaporte, consumidor final, no se cual identificacion tiene el cliente, buscador de clientes, buscar cliente, elegir cliente, datos del cliente, informacion adicional larga, limite de caracteres, maximo 300 caracteres, value too long, no se pudo guardar la factura, imprimir, impresora, iva al subtotal, iva sobre el subtotal, iva linea por linea, calculo del iva, iva no cuadra, iva mal calculado, centavos de diferencia, factura grande, muchas lineas, muchos items, factura lenta, tarda en abrir, tarda en cargar, peso del xml, tamano del xml, 320 kb, crear cliente desde la factura, nuevo cliente, crear producto desde la factura, nuevo producto, no aparece el boton de crear cliente, falta el boton nuevo producto, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, iva del listado, iva diferente, iva no coincide, iva distinto al documento, iva con descuento, columna iva, filas por pagina, registros por pagina, cuantas filas, mostrar mas filas, paginador, 25 50 75 100, sin saldo, sin stock, producto sin existencias, productos similares, productos equivalentes, equivalencias, otra marca, sugerir otro producto, misma categoria, reemplazar producto, usar este, mantener el producto, pdf en dos hojas, segunda hoja casi vacia, espacio en blanco abajo, margen inferior, aprovechar la hoja, totales en otra pagina, el pdf corta la pagina, hoja de mas, direccion del cliente en el xml, xml sin direccion, direccion del comprador, direccionComprador, descuento global, descuento a toda la factura, descuento general, repartir descuento, prorratear descuento, aplicar a todos los items, no se puede anular la factura, tiene notas de credito vigentes, eliminar factura con nota de credito, stock duplicado al anular, abono, abonos, cobro parcial, registrar cobro, cobro duplicado, se cobro todo el saldo, factura pagada sola, cobro al autorizar, forma de pago sri por defecto, cambia la forma de pago, se cambio la forma de pago al cambiar de cliente, forma de pago equivocada, otros con utilizacion del sistema financiero, sin utilizacion del sistema financiero, dinero electronico, tarjeta de credito, anular fuera de plazo, plazo para anular, dia 7, consumidor final no se anula, fuera de las reglas de anulacion, motivo de la excepcion, direccion cortada, correo cortado, direccion muy larga, correo muy largo, editar cliente desde la factura, corregir datos del cliente, cambiar correo del cliente, abrir ficha del cliente, saldo a favor, saldo a favor del cliente, pago en exceso, cobrado de mas, pago supera la deuda, el pago supera el total, retencion y nota de credito, saldo negativo, devolver al cliente, enlace de pago por mas de lo que debe, pasar a anticipo, anticipo del cliente, saldo a favor a anticipo, registrar anticipo desde la factura, cliente por defecto, cliente predeterminado, cliente favorito, siempre el mismo cliente, consumidor final por defecto, cliente fijo, que salga el cliente solo, estrella del cliente, categoria del producto, marca del producto, ver marca, ver categoria, informacion del producto, ficha del producto, codigo de barras, ubicacion del producto, donde esta el producto, icono i, pasar el mouse, numero de asiento, numero del asiento contable, referencia del asiento cortada, pdf del asiento, imprimir asiento contable, descargar asiento, de donde sale el valor del asiento, desglose del asiento, que productos forman la cuenta, a que corresponde cada valor, detalle de la cuenta por cobrar, cambiar la descripcion del producto en la factura, editar descripcion, modificar descripcion del item, descripcion distinta al catalogo, cambiar nombre del producto solo en la factura, asiento manual, registrar asiento a mano, factura sin asiento, asiento no cuadra, el asiento no cuadra, supera el maximo de ajuste por redondeo, factura importada desde xml, factura de otro sistema, descuento solo en la cabecera, contabilizar factura autorizada, factura migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento
-version: 2.80
+etiquetas: falta completar un campo, campo obligatorio, campo vacio, texto gris, cursor en el campo, lector de codigo de barras, escaner, pistola lectora, no sale la descripcion, reusar secuencial no autorizado, numero no autorizado, volver a usar numero, ver facturas eliminadas, estado:eliminada, listado de eliminadas, factura borrada, numero saltado, se salto un numero, falta un numero, no sigue el secuencial, secuencial no consecutivo, secuencial inicial, restaurar factura, recuperar factura eliminada, revivir factura, deshacer eliminar, factura eliminada, error 45, secuencial registrado, agregar item a factura de consignacion, servicio de envio, flete, agregar servicio, no me deja agregar producto, factura, facturar, venta, buscar factura, buscador, aparecen facturas que no busque, resultados que no corresponden, la busqueda trae otras facturas, buscar por clave de acceso, filtros, filtrar facturas, buscar por producto vendido, buscar por forma de pago, filtro de fechas, saldo pendiente, chips, ordenar por dos columnas, ordenar por estado de pago, ordenar por cliente y fecha, sri, comprobante electronico, xml, excel, anular, nota de credito, whatsapp, link de pago, payphone, nuvei, serie vacia, sin puntos de emision, secuencial repetido, secuencial ya existe, guardada con otro numero, cambio el numero de la factura, numero distinto, punto de emision, ambiente, pruebas, produccion, cambio de ambiente, clave de acceso en procesamiento, error 70, comprobante devuelto, reintento automatico, saldo, stock, existencias, cuanto queda, disponible, buscador de productos, lote, vencimiento, caducidad, fecha de vencimiento, lote y vencimiento, pdf, ride, columnas del pdf, subsidio, irbpnr, servicio, propina, codigo cortado, detalle adicional, forma de pago, plazo, dias credito, unidad de tiempo, meses, anios, informacion adicional, vendedor, cajero, no sale el vendedor, falta informacion en el pdf, se cierra el modal, autorizar, bloquear factura, no puedo editar, letra pequena, tamano de letra, fuente del pdf, letra del pdf, no se lee el pdf, ancho de columna, agrandar columna, ensanchar, codigo cortado en el modal, descripcion cortada, adicional cortado, columna adicional, ancho del adicional, no se ve la descripcion completa, redimensionar, precio con impuestos, precio con iva, sale en cero, columna descuento, tipo de identificacion, tipo de documento del cliente, ruc o cedula, es ruc o cedula, cedula o pasaporte, consumidor final, no se cual identificacion tiene el cliente, buscador de clientes, buscar cliente, elegir cliente, datos del cliente, informacion adicional larga, limite de caracteres, maximo 300 caracteres, value too long, no se pudo guardar la factura, imprimir, impresora, iva al subtotal, iva sobre el subtotal, iva linea por linea, calculo del iva, iva no cuadra, iva mal calculado, centavos de diferencia, factura grande, muchas lineas, muchos items, factura lenta, tarda en abrir, tarda en cargar, peso del xml, tamano del xml, 320 kb, crear cliente desde la factura, nuevo cliente, crear producto desde la factura, nuevo producto, no aparece el boton de crear cliente, falta el boton nuevo producto, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, iva del listado, iva diferente, iva no coincide, iva distinto al documento, iva con descuento, columna iva, filas por pagina, registros por pagina, cuantas filas, mostrar mas filas, paginador, 25 50 75 100, sin saldo, sin stock, producto sin existencias, productos similares, productos equivalentes, equivalencias, otra marca, sugerir otro producto, misma categoria, reemplazar producto, usar este, mantener el producto, pdf en dos hojas, segunda hoja casi vacia, espacio en blanco abajo, margen inferior, aprovechar la hoja, totales en otra pagina, el pdf corta la pagina, hoja de mas, direccion del cliente en el xml, xml sin direccion, direccion del comprador, direccionComprador, descuento global, descuento a toda la factura, descuento general, repartir descuento, prorratear descuento, aplicar a todos los items, no se puede anular la factura, tiene notas de credito vigentes, eliminar factura con nota de credito, stock duplicado al anular, abono, abonos, cobro parcial, registrar cobro, cobro duplicado, se cobro todo el saldo, factura pagada sola, cobro al autorizar, forma de pago sri por defecto, cambia la forma de pago, se cambio la forma de pago al cambiar de cliente, forma de pago equivocada, otros con utilizacion del sistema financiero, sin utilizacion del sistema financiero, dinero electronico, tarjeta de credito, anular fuera de plazo, plazo para anular, dia 7, consumidor final no se anula, fuera de las reglas de anulacion, motivo de la excepcion, direccion cortada, correo cortado, direccion muy larga, correo muy largo, editar cliente desde la factura, corregir datos del cliente, cambiar correo del cliente, abrir ficha del cliente, saldo a favor, saldo a favor del cliente, pago en exceso, cobrado de mas, pago supera la deuda, el pago supera el total, retencion y nota de credito, saldo negativo, devolver al cliente, enlace de pago por mas de lo que debe, pasar a anticipo, anticipo del cliente, saldo a favor a anticipo, registrar anticipo desde la factura, cliente por defecto, cliente predeterminado, cliente favorito, siempre el mismo cliente, consumidor final por defecto, cliente fijo, que salga el cliente solo, estrella del cliente, categoria del producto, marca del producto, ver marca, ver categoria, informacion del producto, ficha del producto, codigo de barras, ubicacion del producto, donde esta el producto, icono i, pasar el mouse, numero de asiento, numero del asiento contable, referencia del asiento cortada, pdf del asiento, imprimir asiento contable, descargar asiento, de donde sale el valor del asiento, desglose del asiento, que productos forman la cuenta, a que corresponde cada valor, detalle de la cuenta por cobrar, cambiar la descripcion del producto en la factura, editar descripcion, modificar descripcion del item, descripcion distinta al catalogo, cambiar nombre del producto solo en la factura, asiento manual, registrar asiento a mano, factura sin asiento, asiento no cuadra, el asiento no cuadra, supera el maximo de ajuste por redondeo, factura importada desde xml, factura de otro sistema, descuento solo en la cabecera, contabilizar factura autorizada, factura migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento, filtros fijos, fijar filtro, pin, filtro siempre visible, filtro por anio, filtro por mes, anio y mes, periodo, personalizar buscador, barra del buscador, quitar buscador, ocultar buscador, filtro por dia, anio mes dia, secciones de filtros, filtros ordenados, ventana de filtros se desarma
+version: 2.82
 orden: 20
 estado: activo
 ---
@@ -725,10 +725,10 @@ en la ventana de filtros (botón del embudo):
 
 | Dato | Dónde se busca |
 |------|----------------|
-| Clave de acceso | Pestaña *Factura* → **Clave de acceso** |
-| Usuario que registró | Pestaña *Factura* → **Usuario que registró** |
+| Clave de acceso | Pestaña *Documento* → **Clave de acceso** |
+| Usuario que registró | Pestaña *Cliente* → **Usuario que registró** |
 | Productos vendidos (código, descripción, lote, NUP) | Pestaña *Búsqueda por detalle* |
-| Estado SRI, Estado correo, Estado de pago | Pestaña *Factura* |
+| Estado SRI, Estado correo, Estado de pago | Pestaña *Estados* |
 
 La clave de acceso son 49 dígitos que llevan dentro la fecha, el RUC y el número
 del documento, así que al escribir un número de factura en el cuadro aparecían
@@ -743,17 +743,30 @@ Para buscar por un saldo aproximado, use el rango *Saldo pendiente* de la
 ventana de filtros.
 
 **Filtros.** Pulse el **embudo** para abrir la ventana con todos los criterios,
-en dos pestañas. Llene los que necesite y pulse **Aplicar**; nada se aplica
+ordenados en secciones (una pestaña cada una). Llene los que necesite y pulse **Aplicar**; nada se aplica
 hasta ese momento. La ventana no se cierra con un clic fuera ni con Escape,
 solo con la X, Cancelar, Aplicar o Limpiar filtros.
 
-**Pestaña Factura** (datos de la cabecera):
-
-| Bloque | Filtros |
-|--------|---------|
-| Documento | Fecha de emisión (con atajos *Hoy*, *Esta semana*, *Este mes*, *Mes pasado*, *Este año*), estado, estado de pago (pendiente / abonada / pagada / saldo a favor), correo, serie, Nº de factura, secuencial, fecha de autorización, origen (directa, desde proforma, desde pedido, POS / caja, cotización de publicidad), con o sin asiento contable, ambiente, días de crédito |
+| Sección | Filtros |
+|---------|---------|
+| Fecha | **Año / Mes / Día de emisión**, fecha de emisión (con atajos *Hoy*, *Esta semana*, *Este mes*, *Mes pasado*, *Este año*), fecha de autorización, días de crédito |
+| Estados | Estado SRI, novedad SRI, estado de pago (pendiente / abonada / pagada / saldo a favor), correo, con o sin asiento contable, ambiente |
+| Documento | Serie, Nº de factura, secuencial, origen (directa, desde proforma, desde pedido, POS / caja, cotización de publicidad), guía de remisión, placa, clave de acceso, observaciones |
 | Valores | Total, saldo pendiente, subtotal, descuento, IVA, ICE, propina (cada uno con mínimo y máximo) |
-| Tercero | Cliente, RUC / cédula, vendedor, usuario que registró, observaciones, placa, guía de remisión, clave de acceso |
+| Cliente | Cliente, RUC / cédula, vendedor, usuario que registró |
+| Búsqueda por detalle | Búsqueda libre dentro de las facturas (ver abajo) |
+
+Cada pestaña muestra un número con los filtros que tiene activos. La ventana
+conserva siempre el mismo tamaño al pasar de una sección a otra, y los nombres de
+los filtros ocupan una sola línea (si uno no cabe, se corta con «…» y el nombre
+completo aparece al pasar el cursor).
+
+**Año / Mes / Día de emisión.** Tres listas para elegir un periodo sin escribir
+fechas: solo el año filtra todo el año; año y mes, ese mes; año, mes y día, ese
+día. Un mes sin año se toma del año en curso, y un día sin mes, del mes en curso.
+Llena automáticamente *Fecha de emisión* del primer al último día del periodo, y
+al revés: si escribe en *Fecha de emisión* un año, mes o día completos, las listas
+lo muestran; con otro rango quedan vacías.
 
 El *estado de pago* y el *saldo pendiente* se calculan con la misma regla que
 la columna Saldo: cobros de Ingresos, notas de crédito y retenciones.
@@ -776,6 +789,43 @@ hay activos, y el botón **Limpiar filtros** de la ventana los borra todos.
 La búsqueda libre y los filtros se combinan entre sí, y los botones **PDF** y
 **Excel** del listado exportan exactamente lo que se ve.
 
+### Filtros fijos en la barra del buscador (Año, Mes y otros)
+
+Funciona igual en todos los listados del sistema: ver la guía *Filtros fijos en la barra del buscador* (guias/filtros-fijos-buscador).
+
+Cada usuario puede dejar **siempre a la vista**, junto al embudo, los filtros que
+más usa, sin abrir la ventana de filtros. Por ejemplo, **Año** y **Mes** para
+cambiar de periodo con un clic (también se puede agregar el **Día**), o **Estado SRI** y **Vendedor**.
+
+**Cómo fijar un filtro.** Abra la ventana del embudo y elija una de estas formas:
+
+- Pulse el **pin** (📌) que aparece a la derecha del nombre de cada filtro. Queda
+  azul cuando está fijado; púlselo otra vez para quitarlo.
+- Use el menú **Barra del buscador** de la cabecera de la ventana: marque o
+  desmarque lo que quiere ver. Ahí también está el propio **Buscador de texto**.
+
+El cambio se ve al instante en la barra y queda guardado para usted (por usuario
+y por empresa): la próxima vez que entre a Facturas de Venta la barra sale igual.
+Los demás usuarios no se enteran del cambio.
+
+**Año / Mes / Día de emisión.** En la barra son tres listas pequeñas que funcionan
+igual que en la ventana (ver *Año / Mes / Día de emisión* más arriba). Para quitar
+el filtro, deje las tres vacías.
+
+**El buscador de texto también se puede quitar.** Si nunca escribe en el cuadro,
+desmarque **Buscador de texto** en el menú y la barra queda solo con sus filtros
+fijos. Al quitarlo, se borra lo que hubiera escrito. Sin el cuadro, los filtros
+que no están fijos se ven solo en el número del embudo.
+
+**Cómo se ven.** Cada filtro fijo se aplica en cuanto cambia su valor, sin pulsar
+Aplicar. Cuando tiene un valor se pinta en azul claro, y no se repite como
+etiqueta dentro del cuadro. Si un filtro fijo tiene un valor que la barra no
+puede mostrar (por ejemplo, un rango de fechas que no es un año, un mes o un
+día completos en *Año / Mes / Día*), sigue apareciendo como etiqueta.
+
+**Volver a como estaba.** En el menú **Barra del buscador**, pulse
+**Restablecer**: queda solo el cuadro de búsqueda, como al principio.
+
 ### Abrir el listado desde los avisos de la barra superior
 
 Los avisos de la barra superior llevan directo a los documentos de los que hablan,
@@ -791,7 +841,7 @@ con el listado ya filtrado:
 
 El filtro aparece como una etiqueta dentro del cuadro de búsqueda; quítela con la
 **×** para volver a ver todo el listado. El filtro **Novedad SRI** también se puede
-elegir a mano en la ventana de filtros (pestaña *Factura*, bloque *Documento*). Si su
+elegir a mano en la ventana de filtros (pestaña *Estados*). Si su
 usuario solo ve sus propios registros, el aviso cuenta los de toda la empresa pero el
 listado muestra solo los suyos.
 
@@ -997,6 +1047,8 @@ la operación de inmediato.
 
 ## Historial de cambios
 
+- **2.82** — Ventana de filtros ordenada en **secciones** (Fecha, Estados, Documento, Valores, Cliente y Búsqueda por detalle), con tamaño fijo al cambiar de sección y nombres de filtro en una sola línea. Nuevo filtro **Año / Mes / Día de emisión**, también fijable en la barra.
+- **2.81** — Listado: **filtros fijos en la barra del buscador**. Cada usuario elige con el pin de la ventana de filtros (o el menú *Barra del buscador*) qué filtros ve siempre junto al embudo, entre ellos **Año / Mes de emisión**. El cuadro de búsqueda de texto también se puede quitar. Ver *Filtros fijos en la barra del buscador*.
 - **2.80** — Pestaña **Asiento contable** de una **factura migrada**: su asiento histórico ya se puede corregir y guardar (antes se veía como vista previa, sin poder editarlo). Período contable cerrado lo sigue bloqueando. Ver *Corregir el asiento de una factura migrada*.
 - **2.79** — Pestaña **Asiento contable**: toda línea con valor que **no tiene cuenta contable** se ve **en rojo** (fondo rojo suave, franja roja a la izquierda y el texto *Falta la cuenta contable*), y vuelve a la normalidad al elegirle una cuenta. Aplica a todos los documentos que tienen esta pestaña.
 - **2.78** — Pestaña **Asiento contable**: una factura **autorizada** sin asiento (por ejemplo, registrada desde el XML de otro sistema con totales que no cuadran) permite **registrar el asiento a mano**, partiendo de las líneas que arma el sistema. La pestaña ya no reemplaza el asiento de una factura autorizada por una vista previa con los importes de pantalla al abrirla. Ver *Registrar a mano el asiento de una factura autorizada*.

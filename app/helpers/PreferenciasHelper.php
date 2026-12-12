@@ -256,6 +256,29 @@ class PreferenciasHelper
      * para el selector automático. Los controladores de módulo la usan vía
      * BaseModuloController::porPagina(); los globales la llaman directo con su clave.
      */
+    /**
+     * Opción `fijables` del buscador de listados (FiltrosModal), lista para imprimir dentro
+     * del <script> de la vista: `fijables: <?= PreferenciasHelper::fijablesFiltros('modulos/x') ?>,`
+     *
+     * Trae los filtros que el usuario fijó en la barra del buscador de ese módulo
+     * (__vista__.__filtros_fijados__ o la `$clave` indicada, para una segunda barra en la
+     * misma vista). Sin preferencia guardada devuelve `fijados: null` y el componente usa el
+     * defecto: solo la caja de texto, como siempre. Solo se aceptan textos (son claves de
+     * filtro); va con JSON_HEX_* porque se imprime dentro de un <script>.
+     */
+    public static function fijablesFiltros(string $modulo, string $clave = '__filtros_fijados__'): string
+    {
+        $vista   = self::getPreferenciasVista($modulo);
+        $fijados = (isset($vista[$clave]) && is_array($vista[$clave]))
+            ? array_values(array_filter($vista[$clave], fn($v) => is_string($v) && preg_match('/^[A-Za-z0-9_]{1,60}$/', $v)))
+            : null;
+        $config = ['modulo' => $modulo, 'fijados' => $fijados, 'defecto' => ['__texto__']];
+        if ($clave !== '__filtros_fijados__') {
+            $config['claveVista'] = $clave;
+        }
+        return json_encode($config, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    }
+
     public static function porPaginaModulo(string $modulo, int $defecto = 25): int
     {
         $clave = str_replace('-', '_', basename($modulo));

@@ -107,6 +107,10 @@ $th = static function (string $col, string $txt, string $clase = ''): string {
                 document.addEventListener('DOMContentLoaded', () => {
                     if (!window.FiltrosModal) return;
                     new FiltrosModal({
+                        // Barra personalizable por usuario: filtros fijados + Año / Mes / Día (filtros_modal.js).
+                        estable: true,
+                        secciones: true,   // Fecha · Estados · bloques (o solo bloques en catálogos), anchos uniformes
+                        fijables: <?= \App\Helpers\PreferenciasHelper::fijablesFiltros('modulos/red_contadores_supervision_tareas') ?>,
                         containerId: 'fmBuscadorRCT',
                         hiddenInputId: 'rct-buscar',
                         placeholder: 'Buscar en todas las columnas...',
