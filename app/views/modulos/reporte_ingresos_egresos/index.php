@@ -26,7 +26,7 @@
             <form id="form-filtros-rie" onsubmit="return false;">
 
                 <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'tipo_flujo') ?>>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Mostrar<?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rie-tipo-flujo', 'tipo_flujo') ?></label>
                         <select id="rie-tipo-flujo" class="form-select form-select-sm shadow-none border" style="width:150px;">
                             <option value="AMBOS">Ingresos y Egresos</option>
@@ -55,14 +55,14 @@
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'estado') ?>>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Estado<?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rie-estado', 'estado') ?></label>
                         <select id="rie-estado" class="form-select form-select-sm shadow-none border" style="width:110px;">
                             <option value="VIGENTES" selected>Vigentes</option>
                             <option value="ANULADO">Anulados</option>
                         </select>
                     </div>
-                    <div title="Solo monetarios: deja fuera lo cobrado o pagado con formas que no mueven dinero (Anticipo, Otros). Solo no monetarios: muestra únicamente eso">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'movimientos') ?> title="Solo monetarios: deja fuera lo cobrado o pagado con formas que no mueven dinero (Anticipo, Otros). Solo no monetarios: muestra únicamente eso">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Movimientos<?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rie-movimientos', 'movimientos') ?></label>
                         <select id="rie-movimientos" class="form-select form-select-sm shadow-none border" style="width:140px;">
                             <option value="TODOS" selected>Todos</option>
@@ -104,7 +104,7 @@
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Hasta</label>
                         <input type="date" id="rie-fecha-hasta" class="form-control form-control-sm shadow-none border" style="width:115px;" value="<?= date('Y-m-t') ?>">
                     </div>
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'tercero') ?>>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Tipo de tercero<?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rie-tercero-tipo', 'tercero_tipo') ?></label>
                         <select id="rie-tercero-tipo" class="form-select form-select-sm shadow-none border" style="width:130px;">
                             <option value="">Todos</option>
@@ -113,13 +113,13 @@
                             <option value="EMPLEADO">Empleado</option>
                         </select>
                     </div>
-                    <div class="position-relative" style="flex:1 1 170px;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'tercero') ?> class="position-relative" style="flex:1 1 170px;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Cliente/Proveedor/Empleado</label>
                         <input type="text" id="rie-tercero-txt" class="form-control form-control-sm shadow-none border" placeholder="Nombre / RUC…" autocomplete="off">
                         <input type="hidden" id="rie-tercero-id">
                         <div id="rie-tercero-drop" class="list-group shadow position-absolute w-100 d-none" style="z-index:1050;max-height:220px;overflow:auto;margin-top:2px;"></div>
                     </div>
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'vendedor') ?>>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Vendedor<?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rie-vendedor', 'vendedor') ?></label>
                         <select id="rie-vendedor" class="form-select form-select-sm shadow-none border" style="width:170px;"
                                 title="Cobros de las facturas y recibos de venta de este vendedor. Los egresos no tienen vendedor.">
@@ -132,7 +132,7 @@
                 </div>
 
                 <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'forma') ?>>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Forma de cobro/pago<?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rie-forma', 'forma') ?></label>
                         <select id="rie-forma" class="form-select form-select-sm shadow-none border" style="width:170px;">
                             <option value="0">Todas</option>
@@ -141,7 +141,7 @@
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'operacion_bancaria') ?>>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Operación bancaria<?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rie-opbanc', 'opbanc') ?></label>
                         <select id="rie-opbanc" class="form-select form-select-sm shadow-none border" style="width:150px;">
                             <option value="">Todas</option>
@@ -151,7 +151,7 @@
                             <option value="CHEQUE">Cheque</option>
                         </select>
                     </div>
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'concepto') ?>>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Concepto<?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rie-concepto', 'concepto') ?></label>
                         <select id="rie-concepto" class="form-select form-select-sm shadow-none border" style="width:170px;">
                             <option value="0">Todos</option>
@@ -161,7 +161,7 @@
                         </select>
                     </div>
                     <?php if (!empty($proyectos)): // solo si la empresa tiene proyectos ?>
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'proyecto') ?>>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Proyecto<?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rie-proyecto', 'proyecto') ?></label>
                         <select id="rie-proyecto" class="form-select form-select-sm shadow-none border" style="width:170px;">
                             <option value="0">Todos</option>
@@ -171,7 +171,7 @@
                         </select>
                     </div>
                     <?php endif; ?>
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'tipo_documento') ?>>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Tipo de documento<?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rie-tipo-doc', 'tipo_doc') ?></label>
                         <select id="rie-tipo-doc" class="form-select form-select-sm shadow-none border" style="width:140px;">
                             <option value="">Todos</option>
@@ -185,15 +185,15 @@
                             <option value="ROL">Rol</option>
                         </select>
                     </div>
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'monto_min') ?>>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Monto ≥</label>
                         <input type="number" id="rie-monto-min" class="form-control form-control-sm shadow-none border" style="width:90px;" step="0.01" placeholder="0">
                     </div>
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'monto_max') ?>>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Monto ≤</label>
                         <input type="number" id="rie-monto-max" class="form-control form-control-sm shadow-none border" style="width:90px;" step="0.01" placeholder="∞">
                     </div>
-                    <div style="flex:1 1 300px;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'buscar') ?> style="flex:1 1 300px;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Búsqueda libre</label>
                         <input type="text" id="rie-buscar" class="form-control form-control-sm shadow-none border" placeholder="Número, documento, descripción, observaciones, tercero…">
                     </div>

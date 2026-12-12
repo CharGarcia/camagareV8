@@ -56,7 +56,7 @@ class ReporteConsolidadoController extends BaseModuloController
     private function getFiltrosDesdeRequest(): array
     {
         // Sin selector de tipos: el reporte siempre trae TODOS los documentos del período.
-        return [
+        $filtros = [
             'fecha_desde'      => $_REQUEST['fecha_desde'] ?? date('Y-m-01'),
             'fecha_hasta'      => $_REQUEST['fecha_hasta'] ?? date('Y-m-d'),
             'incluir_anulados' => !empty($_REQUEST['incluir_anulados']),
@@ -65,6 +65,10 @@ class ReporteConsolidadoController extends BaseModuloController
             // solo se honra desde la matriz — ver resolverAlcance()).
             'alcance'          => strtoupper(trim((string) ($_REQUEST['alcance'] ?? ''))),
         ];
+        // Un filtro oculto con «Personalizar» (empresa o usuario) no filtra: vuelve a su valor
+        // por defecto aunque el navegador mande otro.
+        return ReportePersonalizacionService::crear()
+            ->aplicarFiltrosOcultos((int) $_SESSION['id_empresa'], $this->getRutaModulo(), $filtros);
     }
 
     /**

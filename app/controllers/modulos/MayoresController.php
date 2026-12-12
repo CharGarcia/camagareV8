@@ -57,7 +57,7 @@ class MayoresController extends BaseModuloController
 
     private function getFiltrosDesdeRequest(): array
     {
-        return [
+        $filtros = [
             'fecha_inicio' => $_GET['fecha_inicio'] ?? date('Y-01-01'),
             'fecha_fin' => $_GET['fecha_fin'] ?? date('Y-12-31'),
             'id_cuenta' => !empty($_GET['id_cuenta']) ? (int) $_GET['id_cuenta'] : null,
@@ -66,6 +66,11 @@ class MayoresController extends BaseModuloController
             'id_centro_costo' => !empty($_GET['centro_costo']) ? (int) $_GET['centro_costo'] : null,
             'id_proyecto' => !empty($_GET['proyecto']) ? (int) $_GET['proyecto'] : null,
         ];
+        // Un filtro oculto con «Personalizar» (empresa o usuario) no filtra: vuelve a su valor
+        // por defecto aunque el navegador mande otro (p. ej. el id oculto de una cuenta o un
+        // tercero elegidos antes de ocultarlo). Lo usan la pantalla, el Excel y el PDF.
+        return \App\Services\modulos\ReportePersonalizacionService::crear()
+            ->aplicarFiltrosOcultos((int) $_SESSION['id_empresa'], $this->getRutaModulo(), $filtros);
     }
 
     public function generarAjax(): void

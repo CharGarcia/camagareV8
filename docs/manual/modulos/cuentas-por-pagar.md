@@ -6,7 +6,7 @@ ruta_modulo: modulos/cuentas_por_pagar
 tipo: modulo
 visibilidad: todos
 etiquetas: cuentas por pagar, seleccionar proveedores, marcar proveedores, varios proveedores, grupo de proveedores, grupo de empresas, reporte de varios proveedores, ver solo seleccionados, casilla del proveedor, fila de totales, totales al final, suma de la tabla, total del listado, sumatoria, personalizar, personalizar columnas, ocultar columnas, columnas del pdf, columnas del excel, pdf horizontal, pdf vertical, comprobar con contabilidad, cuadrar con contabilidad, cartera vs contabilidad, no cuadra con contabilidad, cuenta por pagar contable, mayor de proveedores, cxp, deudas, proveedores, saldo pendiente, vencimiento, pagar, obligaciones, fecha de corte, saldo a una fecha, fecha hasta, consolidado, establecimientos, sucursales, matriz, mismo ruc, deudas consolidadas, todas las sucursales, valores de terceros, otros conceptos, valores adicionales, bomberos, tasa de basura, planilla de luz, supera el saldo pendiente, filtrar por proveedor, error de conexion, serie, punto de emision, serie inactiva, registrar pago, cedula y ruc, cliente duplicado, proveedor duplicado, mismo cliente dos veces, mismo proveedor dos veces, identificacion repetida, ruc es la cedula mas 001, unificar fichas, cartera partida en dos, tildes, acentos, eñe, buscar sin tildes, no encuentra al proveedor, no aparece el proveedor, buscar por apellido, buscar por varias palabras, mayor, mayor del proveedor, deuda como mayor, agrupado por proveedor, subtotal por proveedor, total general, seccion por proveedor, no carga al entrar, boton aplicar, aplicar filtros, listado vacio al entrar, detalle por proveedor, columnas del detalle, nc, abonos, retenciones, dias vencidos, ordenar, ordenamiento, orden alfabetico, a-z, z-a, ordenar por proveedor, ordenar por saldo, ordenar por vencimiento, clic en la columna, ordenar la tabla, ordenar el excel, ordenar el pdf, flecha de la columna, saldo junto al nombre, saldo del proveedor, pdf vertical, pdf horizontal, orientacion del pdf, hoja vertical, pdf apaisado, acceso total, permiso de ver todos, registros propios, solo mis compras, no veo las compras de otro, cada usuario ve lo suyo, documentos migrados no aparecen, filtros del pdf, filtros aplicados, quitar filtros del pdf, encabezado del pdf, menu del celular, menu bloqueado, menu no responde, lineas montadas, lineas encimadas, lineas pisadas, texto montado en el pdf, filas cortadas, fila partida entre paginas, paginas en blanco, hojas en blanco en el pdf, pdf descuadrado, encabezado de columnas en cada pagina, nota de debito, notas de debito, nd del proveedor, no cuadra el pdf, total menos pagado no da el saldo, totales repetidos, totales en cada hoja, letra del pdf, pdf se lee chiquito, cuadricula del pdf, columna documento cortada, numero de documento montado, documento se pasa a la otra columna, numero cortado en el pdf, pagar dos veces, doble pago, pago duplicado, importacion no se puede pagar, supera el saldo pendiente, vencimiento segun, plazo del proveedor, plazo del documento, vencer desde la emision, sin credito, antiguedad de cartera, aging, por antiguedad, tramos de dias, 15 30 60 90 dias, vencidos por dias, favoritos, filtro favorito, estrella, datos viejos, limpiar pantalla, pdf lento, pdf de un solo proveedor, sin columna proveedor
-version: 1.40
+version: 1.41
 orden: 50
 estado: activo
 ---
@@ -230,10 +230,12 @@ Con la vista **Detallado** activa (una fila por documento), los botones **PDF** 
 - Cada hoja del PDF —en esta vista y en *Por proveedor*— lleva al pie, a la
   derecha, su **número de página** sobre el total (*Página 2/5*).
 
-## Personalizar las columnas del Detallado (administradores)
+## Personalizar las columnas del Detallado (para ti o para la empresa)
 
-El botón **Personalizar**, arriba a la derecha del encabezado de filtros, permite
-al administrador (niveles 2 y 3) elegir para **toda la empresa** las columnas de
+El botón **Personalizar**, arriba a la derecha del encabezado de filtros, lo
+tiene todo usuario: con **Solo para mí** cada uno oculta columnas para sí mismo
+(sin poder mostrar lo que la empresa ocultó), y el administrador (niveles 2 y 3)
+elige con **Toda la empresa** para todos los usuarios las columnas de
 la vista **Detallado**, por separado para la **pantalla**, el **Excel** y el
 **PDF**, y si el PDF sale vertical u horizontal.
 
@@ -272,7 +274,7 @@ Reglas que se mantienen:
 - La fila **TOTALES** del PDF suma los importes que estén visibles.
 
 Las vistas **Por proveedor** y **Por antigüedad** no cambian. El paso a paso
-está en la guía *Personalizar un reporte para toda la empresa*.
+está en la guía *Personalizar un reporte (para ti o para toda la empresa)*.
 
 ## Buscar el proveedor: tildes, ñ y varias palabras
 
@@ -551,6 +553,7 @@ reporte, solo documentos de producción. El vencimiento se cuenta según el plaz
 del documento. Ver la guía *App móvil*.
 
 ## Historial de cambios
+- **1.41** (12-12-2026) — El botón **Personalizar** lo tiene ahora todo usuario: con *Solo para mí* oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó); los administradores eligen además *Toda la empresa*. También se pueden **ocultar filtros** de la tarjeta (un filtro oculto deja de filtrar); ver la guía *Personalizar un reporte*.
 - **1.40** (11-12-2026) — **Ver solo seleccionados** también desde la vista **Detallado**: casilla por documento y **Todos**; toma los proveedores de los documentos marcados. Corregido: el botón se veía siempre y no hacía nada sin marcas; ahora aparece solo con algo marcado. El selector de tramos se ve solo en *Por antigüedad*.
 - **1.39** (11-12-2026) — En la vista **Por proveedor**, cada proveedor lleva una **casilla**. Con el botón **Ver solo seleccionados** el listado, el PDF y el Excel salen solo con los proveedores marcados. Ver *Elegir varios proveedores de la lista para un solo reporte*.
 - **1.38** (11-12-2026) — La vista **Detallado** termina con una fila **TOTAL** en pantalla y el **Excel** con una fila **TOTALES** (el PDF ya la tenía). Ver *El PDF y el Excel de la vista Detallado*.

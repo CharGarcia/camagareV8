@@ -2729,7 +2729,7 @@ $plantillasFiltradas = [];
         if (!in_array($tipoDoc, ['TODOS', 'FACTURA', 'RECIBO', 'SALDO_INICIAL'], true)) {
             $tipoDoc = 'TODOS';
         }
-        return [
+        $filtros = [
             'estado'      => $_REQUEST['estado']      ?? 'PENDIENTES',
             'tipo_doc'    => $tipoDoc,
             'fecha_desde' => $_REQUEST['fecha_desde'] ?? '',
@@ -2761,6 +2761,10 @@ $plantillasFiltradas = [];
             // Al ir en los filtros lo heredan el listado, las tarjetas, el gráfico de
             // antigüedad y las exportaciones, que parten de este mismo arreglo.
         ];
+        // Un filtro oculto con «Personalizar» (empresa o usuario) no filtra: vuelve a su valor
+        // por defecto aunque el navegador mande otro (p. ej. un favorito guardado antes).
+        return \App\Services\modulos\ReportePersonalizacionService::crear()
+            ->aplicarFiltrosOcultos((int) $_SESSION['id_empresa'], $this->getRutaModulo(), $filtros);
     }
 
     /**

@@ -209,14 +209,28 @@ window.RC_limpiarDocumento = function (regenerar) {
     if (regenerar && habia) RC_filtrosCambiaron();
 };
 
+// Filtros ocultos con «Personalizar» que guardan su valor fuera de un control que
+// personalizar-reporte.js sepa devolver a su valor inicial (inputs hidden / chips): si el
+// usuario los oculta con una selección puesta, se sueltan aquí antes de consultar. Sin esto,
+// un documento elegido dejaría Año/Mes/Fechas bloqueados (deshabilitados no viajan) y el
+// servidor —que ya ignora el documento oculto— consultaría sin rango de fechas.
+function RC_soltarFiltrosOcultos() {
+    if (document.querySelector('[data-filtro="documento"][data-filtro-oculto]')) window.RC_limpiarDocumento(false);
+    if (document.querySelector('[data-filtro="entidad"][data-filtro-oculto]')) document.getElementById('rc-chips-entidad').innerHTML = '';
+}
+
 // Parámetros del formulario; con idEntidad, limita a ESA entidad (acciones
 // del encabezado de cada estado de cuenta) aunque no haya nadie elegido (= todos).
 function RC_paramsExport(idEntidad) {
+    RC_soltarFiltrosOcultos();
     const form = document.getElementById('form-filtros-reporte');
     const params = new URLSearchParams(new FormData(form));
     if (idEntidad) {
         params.delete('id_entidad[]');
         params.append('id_entidad[]', idEntidad);
+        // Acción de UNA tarjeta: el servidor la respeta aunque el filtro «Cliente(s)/Proveedor(es)»
+        // esté oculto con «Personalizar» (ese filtro oculto anula id_entidad[]).
+        params.set('id_entidad_accion', idEntidad);
     }
     return params;
 }
@@ -307,6 +321,7 @@ function RC_fijarCabeceras(cont) {
 
 window.RC_generarReporte = function () {
     if (RC_generacion) return; // ya hay una en curso: usar Cancelar
+    RC_soltarFiltrosOcultos();
     const form = document.getElementById('form-filtros-reporte');
     const params = new URLSearchParams(new FormData(form)).toString();
     const ctrl = new AbortController();

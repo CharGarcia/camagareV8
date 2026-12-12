@@ -60,7 +60,7 @@ class ReporteIngresosEgresosController extends BaseModuloController
 
     private function getFiltros(): array
     {
-        return [
+        $filtros = [
             'tipo_flujo'        => strtoupper(trim($_REQUEST['tipo_flujo'] ?? 'AMBOS')),
             'ver_por'           => strtoupper(trim($_REQUEST['ver_por'] ?? 'COMPROBANTE')), // DETALLE | COMPROBANTE | TERCERO | FORMA | FECHA | MES | ANTICIPOS | TIEMPO
             'fecha_desde'       => trim($_REQUEST['fecha_desde'] ?? ''),
@@ -83,6 +83,11 @@ class ReporteIngresosEgresosController extends BaseModuloController
             'tramos'            => implode(',', PuntualidadPagoService::tramos((string) ($_REQUEST['tramos'] ?? ''))),
             'movimientos'       => in_array($mov = strtoupper(trim($_REQUEST['movimientos'] ?? '')), ['MONETARIOS', 'NO_MONETARIOS'], true) ? $mov : 'TODOS',
         ];
+        // Un filtro oculto con «Personalizar» (empresa o usuario) no filtra: vuelve a su valor
+        // por defecto aunque el navegador mande otro (p. ej. un favorito guardado antes, o el
+        // id oculto del tercero). Lo usan la pantalla, el Excel y el PDF.
+        return ReportePersonalizacionService::crear()
+            ->aplicarFiltrosOcultos((int) $_SESSION['id_empresa'], $this->getRutaModulo(), $filtros);
     }
 
     public function generarAjax(): void

@@ -64,7 +64,7 @@
             <form id="form-filtros-cxp" onsubmit="event.preventDefault(); CXP_cargar();" class="d-flex flex-wrap align-items-start gap-2">
 
                 <!-- Estado -->
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'estado') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Estado <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'cxp-estado', 'estado') ?></label>
                     <select id="cxp-estado" name="estado" class="form-select form-select-sm shadow-none border" style="width:130px;"
                             onchange="CXP_recargar()">
@@ -77,7 +77,7 @@
                 </div>
 
                 <!-- Tipo de documento -->
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'tipo_fuente') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Tipo <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'cxp-tipo', 'tipo_fuente') ?></label>
                     <select id="cxp-tipo" name="tipo_fuente" class="form-select form-select-sm shadow-none border" style="width:130px;"
                             onchange="CXP_recargar()">
@@ -89,7 +89,7 @@
                 </div>
 
                 <!-- Desde cuándo cuenta como vencido: decide la mora, Vencidas / Al día y la vista Por antigüedad -->
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'vencimiento') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;"
                            title="Fecha desde la que un documento cuenta como vencido">Vencimiento según <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'cxp-vencimiento', 'vencimiento') ?></label>
                     <select id="cxp-vencimiento" name="vencimiento" class="form-select form-select-sm shadow-none border" style="width:150px;"
@@ -102,7 +102,7 @@
 
                 <?php if (!empty($puedeConsolidar)): ?>
                 <!-- Alcance: solo la MATRIZ del grupo RUC puede consolidar (fase 1: solo lectura de las hermanas) -->
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'alcance') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Establecimientos <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'cxp-alcance', 'alcance') ?></label>
                     <select id="cxp-alcance" name="alcance" class="form-select form-select-sm shadow-none border" style="width:180px;"
                             onchange="CXP_recargar()"
@@ -114,14 +114,14 @@
                 <?php endif; ?>
 
                 <!-- Fecha Desde -->
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'fecha_desde') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Fecha Desde</label>
                     <input type="date" id="cxp-fecha-desde" name="fecha_desde" onchange="CXP_filtroCambiado()"
                            class="form-control form-control-sm shadow-none border" style="width:115px;">
                 </div>
 
                 <!-- Fecha Hasta -->
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'fecha_hasta') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Fecha Hasta</label>
                     <input type="date" id="cxp-fecha-hasta" name="fecha_hasta" onchange="CXP_filtroCambiado()"
                            class="form-control form-control-sm shadow-none border" style="width:115px;"
@@ -131,7 +131,7 @@
                 <!-- Proveedor (los botones Limpiar/Mostrar están en el pie de la tarjeta) -->
                 <div class="d-flex flex-wrap align-items-start gap-2">
                     <!-- Buscador proveedor -->
-                    <div class="position-relative" style="width:440px;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'proveedor') ?> class="position-relative" style="width:440px;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Proveedor</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>

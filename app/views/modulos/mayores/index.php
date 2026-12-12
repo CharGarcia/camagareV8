@@ -103,7 +103,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
 
                 <!-- Centro de costo y Proyecto: solo si la empresa tiene alguno activo -->
                 <?php if (!empty($centrosCosto)): ?>
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'centro_costo') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">C. Costo</label>
                     <select class="form-select form-select-sm shadow-none border" id="filtro_centro_costo" style="width:140px;">
                         <option value="">Todos</option>
@@ -115,7 +115,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
                 <?php endif; ?>
 
                 <?php if (!empty($proyectos)): ?>
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'proyecto') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Proyecto</label>
                     <select class="form-select form-select-sm shadow-none border" id="filtro_proyecto" style="width:140px;">
                         <option value="">Todos</option>
@@ -127,7 +127,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
                 <?php endif; ?>
 
                 <!-- Tipo de tercero -->
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'tercero') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Tipo Tercero</label>
                     <select class="form-select form-select-sm shadow-none border" id="filtro_tipo_entidad" style="width:115px;" onchange="onTipoEntidadChange()">
                         <option value="">Todos</option>
@@ -142,7 +142,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
                      si no cabe, el grupo salta junto a la siguiente línea (nunca se separan). -->
                 <div class="d-flex flex-wrap align-items-start gap-2" style="flex:1 1 520px;min-width:0;">
                     <!-- Buscador cuenta -->
-                    <div class="position-relative" style="flex:1 1 200px;min-width:180px;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cuenta') ?> class="position-relative" style="flex:1 1 200px;min-width:180px;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Cuenta</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
@@ -155,7 +155,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
                     </div>
 
                     <!-- Buscador tercero (habilitado al elegir un tipo) -->
-                    <div class="position-relative" style="flex:1 1 200px;min-width:180px;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'tercero') ?> class="position-relative" style="flex:1 1 200px;min-width:180px;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Tercero</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-person"></i></span>

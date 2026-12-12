@@ -345,10 +345,12 @@ abstract class BaseModuloController extends Controller
         exit;
     }
 
-    // ─── Personalización del reporte por empresa (botón «Personalizar») ───────
-    // Común a los reportes del catálogo App\Helpers\ColumnasReporte. Solo niveles 2 y 3.
+    // ─── Personalización del reporte (botón «Personalizar») ──────────────────
+    // Común a los reportes del catálogo App\Helpers\ColumnasReporte. Todo usuario la
+    // usa para sí mismo (`ambito=usuario`); niveles 2 y 3, además, para toda la empresa
+    // (`ambito=empresa`).
 
-    /** Corta con 403 si el usuario no es administrador o el módulo no es personalizable. */
+    /** Corta con 403 si el módulo no es personalizable. */
     private function requirePersonalizarReporte(): void
     {
         $this->requireLeer();
@@ -356,19 +358,43 @@ abstract class BaseModuloController extends Controller
         if (!\App\Helpers\ColumnasReporte::puedePersonalizar()
             || \App\Helpers\ColumnasReporte::definicion($this->getRutaModulo()) === null) {
             http_response_code(403);
-            echo json_encode(['ok' => false, 'error' => 'Solo un administrador puede personalizar este reporte.']);
+            echo json_encode(['ok' => false, 'error' => 'Este reporte no se puede personalizar.']);
             exit;
         }
     }
 
-    /** AJAX: vistas del reporte con sus columnas (marcas pantalla/PDF) y orientación. */
+    /** Ámbito pedido (`usuario` por defecto); `empresa` solo para niveles 2 y 3. */
+    private function ambitoPersonalizacion(string $pedido): string
+    {
+        if ($pedido === \App\Helpers\ColumnasReporte::AMBITO_EMPRESA) {
+            if (!\App\Helpers\ColumnasReporte::puedePersonalizarEmpresa()) {
+                http_response_code(403);
+                echo json_encode(['ok' => false, 'error' => 'Solo un administrador puede personalizar el reporte para toda la empresa.']);
+                exit;
+            }
+            return \App\Helpers\ColumnasReporte::AMBITO_EMPRESA;
+        }
+        return \App\Helpers\ColumnasReporte::AMBITO_USUARIO;
+    }
+
+    /**
+     * AJAX: vistas del reporte con sus columnas (marcas por medio) y orientación, y sus
+     * filtros, en el ámbito pedido (GET `ambito` = usuario | empresa).
+     */
     public function getPersonalizacionReporteAjax(): void
     {
         $this->requirePersonalizarReporte();
+        $ambito = $this->ambitoPersonalizacion((string) ($_GET['ambito'] ?? ''));
         try {
-            $data = \App\Services\modulos\ReportePersonalizacionService::crear()
-                ->paraModal((int) $_SESSION['id_empresa'], $this->getRutaModulo());
-            echo json_encode(['ok' => true, 'data' => $data]);
+            $service   = \App\Services\modulos\ReportePersonalizacionService::crear();
+            $idEmpresa = (int) $_SESSION['id_empresa'];
+            echo json_encode([
+                'ok'            => true,
+                'ambito'        => $ambito,
+                'puede_empresa' => \App\Helpers\ColumnasReporte::puedePersonalizarEmpresa(),
+                'data'          => $service->paraModal($idEmpresa, $this->getRutaModulo(), $ambito),
+                'filtros'       => $service->filtrosParaModal($idEmpresa, $this->getRutaModulo(), $ambito),
+            ]);
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             echo json_encode(['ok' => false, 'error' => 'No se pudo cargar la personalización del reporte.']);
@@ -377,12 +403,14 @@ abstract class BaseModuloController extends Controller
     }
 
     /**
-     * AJAX: guarda la personalización. POST `vistas` = JSON {vista: {ocultas, ocultas_pdf,
-     * orientacion}}; con `restablecer=1` devuelve todo el reporte a sus valores por defecto.
+     * AJAX: guarda la personalización. POST `ambito` (usuario | empresa), `vistas` = JSON
+     * {vista: {ocultas, ocultas_excel, ocultas_pdf, orientacion}} y `filtros` = JSON con las
+     * claves de los filtros ocultos; con `restablecer=1` vuelve ese ámbito a lo de partida.
      */
     public function guardarPersonalizacionReporteAjax(): void
     {
         $this->requirePersonalizarReporte();
+        $ambito = $this->ambitoPersonalizacion((string) ($_POST['ambito'] ?? ''));
         try {
             if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
                 throw new \Exception('Método no permitido.');
@@ -393,13 +421,14 @@ abstract class BaseModuloController extends Controller
             $idEmpresa = (int) $_SESSION['id_empresa'];
 
             if (!empty($_POST['restablecer'])) {
-                $service->restablecer($idUsuario, $nivel, $idEmpresa, $this->getRutaModulo());
+                $service->restablecer($idUsuario, $nivel, $idEmpresa, $this->getRutaModulo(), $ambito);
             } else {
-                $vistas = json_decode((string) ($_POST['vistas'] ?? ''), true);
-                if (!is_array($vistas)) {
+                $vistas  = json_decode((string) ($_POST['vistas'] ?? ''), true);
+                $filtros = isset($_POST['filtros']) ? json_decode((string) $_POST['filtros'], true) : null;
+                if (!is_array($vistas) || (isset($_POST['filtros']) && !is_array($filtros))) {
                     throw new \Exception('Datos de personalización no válidos.');
                 }
-                $service->guardar($idUsuario, $nivel, $idEmpresa, $this->getRutaModulo(), $vistas);
+                $service->guardar($idUsuario, $nivel, $idEmpresa, $this->getRutaModulo(), $vistas, $filtros, $ambito);
             }
             echo json_encode(['ok' => true]);
         } catch (\PDOException $e) {

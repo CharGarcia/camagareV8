@@ -5,9 +5,15 @@ declare(strict_types=1);
 namespace App\Helpers;
 
 /**
- * Catálogo de reportes que un administrador puede PERSONALIZAR POR EMPRESA (botón
- * «Personalizar» del encabezado de filtros): qué columnas se muestran en pantalla y
- * Excel, cuáles salen en el PDF y la orientación de la hoja.
+ * Catálogo de reportes PERSONALIZABLES (botón «Personalizar» del encabezado de filtros):
+ * qué columnas se muestran en pantalla y Excel, cuáles salen en el PDF, la orientación de
+ * la hoja y qué filtros del formulario se ven. Cada usuario lo ajusta para sí mismo (solo
+ * puede ocultar más) y los niveles 2 y 3 también para toda la empresa; ver
+ * ReportePersonalizacionService.
+ *
+ * `filtros` (opcional, por reporte): filtros del formulario que se pueden ocultar, en su
+ * orden: clave => ['titulo', 'nombre', 'fija', 'param' => [parámetro => valor por defecto]].
+ * Un filtro oculto no filtra: el servidor fuerza su `param` (aplicarFiltrosOcultos()).
  *
  * Es la única fuente de verdad de las columnas de cada vista de un reporte: de aquí
  * salen la cabecera de la pantalla, las columnas del PDF y las del Excel, lo que ofrece
@@ -143,6 +149,14 @@ final class ColumnasReporte
         'modulos/reporte_compras' => [
             'titulo' => 'Reporte de Compras',
             'icono'  => 'bi-file-earmark-bar-graph',
+            // Filtros ocultables con «Personalizar» (`param` = valor cuando está oculto; lo fuerza el servidor).
+            'filtros' => [
+                'tipo_comprobante' => ['titulo' => 'Tipo de Documento', 'param' => ['tipo_comprobante' => '']],
+                'alcance'          => ['titulo' => 'Establecimientos', 'nombre' => 'Establecimientos (solo en la matriz)', 'param' => ['alcance' => '']],
+                'proveedor'        => ['titulo' => 'Proveedor', 'param' => ['id_proveedor' => '']],
+                'producto'         => ['titulo' => 'Producto', 'param' => ['producto_texto' => '', 'id_producto' => '']],
+                'info_adicional'   => ['titulo' => 'Buscar en info adicional', 'param' => ['buscar_info' => '']],
+            ],
             'vistas' => [
                 'NINGUNO' => [
                     'titulo'   => 'Detallado',
@@ -225,6 +239,19 @@ final class ColumnasReporte
                     ],
                 ],
             ],
+            // Filtros del formulario de la tarjeta de control. `param` = lo que el filtro
+            // vale cuando está oculto (parámetro => valor por defecto): el servidor lo fuerza.
+            'filtros' => [
+                'tipo_doc'    => ['titulo' => 'Documento', 'param' => ['tipo_doc' => 'TODOS']],
+                'estado'      => ['titulo' => 'Estado', 'param' => ['estado' => 'PENDIENTES']],
+                'vencimiento' => ['titulo' => 'Vencimiento según', 'param' => ['vencimiento' => 'DOCUMENTO']],
+                'vendedor'    => ['titulo' => 'Vendedor', 'param' => ['id_vendedor' => '']],
+                'alcance'     => ['titulo' => 'Establecimientos', 'nombre' => 'Establecimientos (solo en la matriz)', 'param' => ['alcance' => '']],
+                'fecha_desde' => ['titulo' => 'Fecha desde', 'param' => ['fecha_desde' => '']],
+                'fecha_hasta' => ['titulo' => 'Fecha hasta', 'param' => ['fecha_hasta' => '']],
+                'cliente'     => ['titulo' => 'Cliente', 'param' => ['id_cliente' => '']],
+                'producto'    => ['titulo' => 'Producto', 'param' => ['producto' => '', 'id_producto' => '']],
+            ],
         ],
         // Reporte de Ventas: cada medio conserva sus columnas propias y la empresa decide
         // cuáles ocultar (`no` = la columna no existe en ese medio). Las claves son las de
@@ -234,6 +261,22 @@ final class ColumnasReporte
         'modulos/reporte_ventas' => [
             'titulo' => 'Reporte de Ventas',
             'icono'  => 'bi-file-earmark-bar-graph',
+            // Filtros ocultables con «Personalizar» (`param` = valor cuando está oculto; lo fuerza el servidor).
+            'filtros' => [
+                'tipo_documento'  => ['titulo' => 'Tipo de documento', 'param' => ['tipo_documento' => 'FACTURA']],
+                'marca'           => ['titulo' => 'Marca', 'param' => ['id_marca' => 0]],
+                'categoria'       => ['titulo' => 'Categoría', 'param' => ['id_categoria' => 0]],
+                'tipo_produccion' => ['titulo' => 'Tipo', 'nombre' => 'Tipo (productos / servicios)', 'param' => ['tipo_produccion' => '']],
+                'alcance'         => ['titulo' => 'Establecimientos', 'nombre' => 'Establecimientos (solo en la matriz)', 'param' => ['alcance' => '']],
+                'cliente'         => ['titulo' => 'Cliente', 'param' => ['id_cliente' => '']],
+                'borradores'      => ['titulo' => 'Borradores', 'param' => ['borradores' => 'EXCLUIR']],
+                'anuladas'        => ['titulo' => 'Anuladas', 'param' => ['anuladas' => 'EXCLUIR']],
+                'vendedor'        => ['titulo' => 'Vendedor', 'param' => ['id_vendedor' => 0]],
+                'cajero'          => ['titulo' => 'Cajero', 'param' => ['id_cajero' => 0]],
+                'producto'        => ['titulo' => 'Producto', 'param' => ['producto_texto' => '', 'id_producto' => '']],
+                'variante'        => ['titulo' => 'Variante', 'param' => ['variante_texto' => '']],
+                'info_adicional'  => ['titulo' => 'Info adicional', 'param' => ['buscar_info' => '']],
+            ],
             'vistas' => [
                 'NINGUNO' => [
                     'titulo' => 'Detallado', 'auto' => 'L', 'excel_propio' => true,
@@ -376,6 +419,15 @@ final class ColumnasReporte
         'modulos/reporte_cartera' => [
             'titulo' => 'Reporte de Cartera',
             'icono'  => 'bi-wallet2',
+            // Filtros ocultables con «Personalizar» (`param` = valor cuando está oculto; lo fuerza el servidor).
+            // «Cliente(s) / Proveedor(es)» (data-filtro="entidad" en la vista) no se ofrece: es
+            // de quién es el estado de cuenta, y oculto con Documento visible dejaría buscar un
+            // documento en toda la empresa. El período (Año/Mes/fechas) tampoco: lo calcula el JS.
+            'filtros' => [
+                'vencimiento' => ['titulo' => 'Vencimiento según', 'nombre' => 'Vencimiento según (Comportamiento de pago)', 'param' => ['vencimiento' => 'DOCUMENTO']],
+                'vendedor'    => ['titulo' => 'Vendedor', 'nombre' => 'Vendedor (solo clientes)', 'param' => ['id_vendedor' => null]],
+                'documento'   => ['titulo' => 'Documento', 'param' => ['documento' => '']],
+            ],
             'vistas' => [
                 'ESTADO' => [
                     'titulo' => 'Estado de cuenta', 'auto' => 'P', 'excel_propio' => true,
@@ -422,6 +474,12 @@ final class ColumnasReporte
         'modulos/reporte_consolidado' => [
             'titulo' => 'Reporte Consolidado de Transacciones',
             'icono'  => 'bi-collection',
+            // Filtros ocultables con «Personalizar» (`param` = valor cuando está oculto; lo fuerza el servidor).
+            'filtros' => [
+                'alcance'  => ['titulo' => 'Establecimientos', 'nombre' => 'Establecimientos (solo en la matriz)', 'param' => ['alcance' => '']],
+                'buscar'   => ['titulo' => 'Buscar (tercero / número)', 'param' => ['buscar' => '']],
+                'anulados' => ['titulo' => 'Anulados', 'nombre' => 'Incluir anulados', 'param' => ['incluir_anulados' => false]],
+            ],
             'vistas' => [
                 'RESUMEN' => [
                     'titulo'       => 'Resumen por documento',
@@ -444,6 +502,16 @@ final class ColumnasReporte
         'modulos/cuentas_por_pagar' => [
             'titulo' => 'Cuentas por Pagar',
             'icono'  => 'bi-credit-card',
+            // Filtros ocultables con «Personalizar» (`param` = valor cuando está oculto; lo fuerza el servidor).
+            'filtros' => [
+                'estado'      => ['titulo' => 'Estado', 'param' => ['estado' => 'PENDIENTES']],
+                'tipo_fuente' => ['titulo' => 'Tipo', 'nombre' => 'Tipo de documento', 'param' => ['tipo_fuente' => '']],
+                'vencimiento' => ['titulo' => 'Vencimiento según', 'param' => ['vencimiento' => 'DOCUMENTO']],
+                'alcance'     => ['titulo' => 'Establecimientos', 'nombre' => 'Establecimientos (solo en la matriz)', 'param' => ['alcance' => '']],
+                'fecha_desde' => ['titulo' => 'Fecha desde', 'param' => ['fecha_desde' => '']],
+                'fecha_hasta' => ['titulo' => 'Fecha hasta', 'param' => ['fecha_hasta' => '']],
+                'proveedor'   => ['titulo' => 'Proveedor', 'param' => ['id_proveedor' => '']],
+            ],
             'vistas' => [
                 'DETALLE' => [
                     'titulo'       => 'Detallado',
@@ -479,6 +547,10 @@ final class ColumnasReporte
         'modulos/recorrido-usuarios' => [
             'titulo' => 'Recorrido de usuarios',
             'icono'  => 'bi-geo-alt',
+            // Filtros ocultables con «Personalizar» (`param` = valor cuando está oculto; lo fuerza el servidor).
+            'filtros' => [
+                'tipo' => ['titulo' => 'Tipo', 'nombre' => 'Tipo de acción', 'param' => ['tipo' => '']],
+            ],
             'vistas' => [
                 'PARADAS' => [
                     'titulo'   => 'Paradas',
@@ -507,6 +579,10 @@ final class ColumnasReporte
         'modulos/flujo-caja' => [
             'titulo' => 'Flujo de Caja',
             'icono'  => 'bi-graph-up-arrow',
+            // Filtros ocultables con «Personalizar» (`param` = valor cuando está oculto; lo fuerza el servidor).
+            'filtros' => [
+                'movimiento' => ['titulo' => 'Movimiento', 'nombre' => 'Movimiento (real / proyectado)', 'param' => ['movimiento' => 'todo']],
+            ],
             'vistas' => [
                 'PERIODOS' => [
                     'titulo'       => 'Flujo por período',
@@ -535,6 +611,22 @@ final class ColumnasReporte
         'modulos/reporte_ingresos_egresos' => [
             'titulo' => 'Reporte de Ingresos y Egresos',
             'icono'  => 'bi-arrow-down-up',
+            // Filtros ocultables con «Personalizar» (`param` = valor cuando está oculto; lo fuerza el servidor).
+            'filtros' => [
+                'tipo_flujo'         => ['titulo' => 'Mostrar', 'nombre' => 'Mostrar (ingresos / egresos)', 'param' => ['tipo_flujo' => 'AMBOS']],
+                'estado'             => ['titulo' => 'Estado', 'param' => ['estado' => 'VIGENTES']],
+                'movimientos'        => ['titulo' => 'Movimientos', 'nombre' => 'Movimientos (monetarios / no monetarios)', 'param' => ['movimientos' => 'TODOS']],
+                'tercero'            => ['titulo' => 'Tercero', 'nombre' => 'Tipo de tercero y Cliente/Proveedor/Empleado', 'param' => ['tercero_tipo' => '', 'tercero_id' => 0]],
+                'vendedor'           => ['titulo' => 'Vendedor', 'param' => ['id_vendedor' => 0]],
+                'forma'              => ['titulo' => 'Forma de cobro/pago', 'param' => ['id_forma' => 0]],
+                'operacion_bancaria' => ['titulo' => 'Operación bancaria', 'param' => ['operacion_bancaria' => '']],
+                'concepto'           => ['titulo' => 'Concepto', 'param' => ['id_concepto' => 0]],
+                'proyecto'           => ['titulo' => 'Proyecto', 'param' => ['id_proyecto' => 0]],
+                'tipo_documento'     => ['titulo' => 'Tipo de documento', 'param' => ['tipo_documento' => '']],
+                'monto_min'          => ['titulo' => 'Monto ≥', 'nombre' => 'Monto mínimo', 'param' => ['monto_min' => '']],
+                'monto_max'          => ['titulo' => 'Monto ≤', 'nombre' => 'Monto máximo', 'param' => ['monto_max' => '']],
+                'buscar'             => ['titulo' => 'Búsqueda libre', 'param' => ['buscar' => '']],
+            ],
             'vistas' => [
                 'COMPROBANTE' => [
                     'titulo' => 'Documento (agrupado)', 'auto' => 'P', 'excel_propio' => true,
@@ -670,6 +762,13 @@ final class ColumnasReporte
         'modulos/mayores' => [
             'titulo' => 'Mayores',
             'icono'  => 'bi-journal-text',
+            // Filtros ocultables con «Personalizar» (`param` = valor cuando está oculto; lo fuerza el servidor).
+            'filtros' => [
+                'centro_costo' => ['titulo' => 'C. Costo', 'nombre' => 'Centro de costo', 'param' => ['id_centro_costo' => null]],
+                'proyecto'     => ['titulo' => 'Proyecto', 'param' => ['id_proyecto' => null]],
+                'tercero'      => ['titulo' => 'Tercero', 'nombre' => 'Tercero (tipo y buscador)', 'param' => ['tipo_entidad' => '', 'id_entidad' => null]],
+                'cuenta'       => ['titulo' => 'Cuenta', 'param' => ['id_cuenta' => null]],
+            ],
             'vistas' => [
                 'MOVIMIENTOS' => [
                     'titulo' => 'Movimientos por cuenta', 'auto' => 'L', 'excel_propio' => true,
@@ -691,6 +790,15 @@ final class ColumnasReporte
         'modulos/produccion-reportes' => [
             'titulo' => 'Reportes de producción',
             'icono'  => 'bi-bar-chart-line',
+            // Filtros ocultables con «Personalizar» (`param` = valor cuando está oculto; lo fuerza el servidor).
+            'filtros' => [
+                'formula'     => ['titulo' => 'Fórmula', 'param' => ['id_formula' => 0]],
+                'bodega'      => ['titulo' => 'Bodega de destino', 'param' => ['id_bodega' => 0]],
+                'usuario'     => ['titulo' => 'Usuario', 'param' => ['id_usuario' => 0]],
+                'responsable' => ['titulo' => 'Responsable', 'param' => ['responsable' => '']],
+                'producto'    => ['titulo' => 'Producto fabricado', 'param' => ['id_producto' => 0]],
+                'insumo'      => ['titulo' => 'Insumo', 'param' => ['id_insumo' => 0]],
+            ],
             'vistas' => [
                 'producido' => [
                     'titulo'   => 'Producción por producto',
@@ -896,10 +1004,63 @@ final class ColumnasReporte
         return $nCols <= $comodo + 3 ? $base - 1.0 : $base - 1.5;
     }
 
-    /** ¿El usuario en sesión puede personalizar reportes? (niveles 2 y 3) */
+    /**
+     * ¿El usuario en sesión puede personalizar el reporte PARA SÍ MISMO? Todo usuario con
+     * sesión: solo puede ocultar más de lo que dejó la empresa (nunca mostrar lo que ella ocultó).
+     */
     public static function puedePersonalizar(): bool
     {
+        return (int) ($_SESSION['id_usuario'] ?? 0) > 0;
+    }
+
+    /** ¿Puede además personalizar el reporte para TODA LA EMPRESA? (niveles 2 y 3) */
+    public static function puedePersonalizarEmpresa(): bool
+    {
         return (int) ($_SESSION['nivel'] ?? 1) >= self::NIVEL_MINIMO;
+    }
+
+    /** Ámbitos de la personalización: lo de cada usuario y lo de toda la empresa. */
+    public const AMBITO_USUARIO = 'usuario';
+    public const AMBITO_EMPRESA = 'empresa';
+
+    /**
+     * Filtros del formulario del reporte que se pueden ocultar, en su orden:
+     * clave => ['titulo', 'nombre', 'fija', 'param' => [parámetro => valor cuando está oculto]].
+     *
+     * @return array<string, array<string,mixed>>
+     */
+    public static function filtros(string $modulo): array
+    {
+        $out = [];
+        foreach ((self::definicion($modulo)['filtros'] ?? []) as $clave => $def) {
+            $out[$clave] = [
+                'titulo' => (string) $def['titulo'],
+                'nombre' => (string) ($def['nombre'] ?? $def['titulo']),
+                'fija'   => !empty($def['fija']),
+                'param'  => (array) ($def['param'] ?? []),
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * Atributos del contenedor (<div>) de un filtro del formulario: lo marca con su clave y,
+     * si la empresa o el usuario lo ocultó, lo esconde. Uso en la vista:
+     *   <div<?= ColumnasReporte::filtro($rutaModulo, 'estado') ?>> … </div>
+     * Un filtro oculto deja de filtrar: el servidor lo fuerza a su valor por defecto
+     * (ReportePersonalizacionService::aplicarFiltrosOcultos()) y public/js/personalizar-reporte.js
+     * devuelve sus controles al valor inicial.
+     */
+    public static function filtro(string $modulo, string $clave): string
+    {
+        $oculto = in_array(
+            $clave,
+            \App\Services\modulos\ReportePersonalizacionService::crear()
+                ->filtrosOcultos((int) ($_SESSION['id_empresa'] ?? 0), $modulo),
+            true
+        );
+        return ' data-filtro="' . htmlspecialchars($clave, ENT_QUOTES) . '"'
+             . ($oculto ? ' data-filtro-oculto="1" hidden' : '');
     }
 
     /** Clase CSS de alineación de una columna (cabecera y celdas). */
@@ -937,22 +1098,25 @@ final class ColumnasReporte
     }
 
     /**
-     * Botón «Personalizar» para el card-header de la tarjeta de control. Vacío si el
-     * usuario no es administrador o el módulo no está en el catálogo.
+     * Botón «Personalizar» para el card-header de la tarjeta de control. Lo ve todo usuario
+     * (para sí mismo); vacío si el módulo no está en el catálogo.
      */
     public static function boton(string $modulo): string
     {
         if (!self::puedePersonalizar() || self::definicion($modulo) === null) {
             return '';
         }
+        $titulo = self::puedePersonalizarEmpresa()
+            ? 'Personalizar columnas, filtros y orientación del PDF: para ti o para toda la empresa'
+            : 'Personalizar para ti: columnas, filtros y orientación del PDF';
         return '<button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.CMG_personalizarReporte()"'
-             . ' title="Personalizar el reporte para toda la empresa: columnas y orientación del PDF">'
+             . ' title="' . $titulo . '">'
              . '<i class="bi bi-sliders me-1"></i>Personalizar</button>';
     }
 
     /**
      * Ventana de personalización y su JS. Incluir una vez, al final de la vista (fuera de
-     * cualquier otro modal). Vacío si el usuario no es administrador.
+     * cualquier otro modal). Trae también el JS que neutraliza los filtros ocultos.
      */
     public static function modal(string $modulo): string
     {
@@ -960,7 +1124,8 @@ final class ColumnasReporte
         if (!self::puedePersonalizar() || $def === null) {
             return '';
         }
-        $rutaModulo = self::normalizar($modulo);
+        $rutaModulo   = self::normalizar($modulo);
+        $puedeEmpresa = self::puedePersonalizarEmpresa();
         ob_start();
         require MVC_APP . '/views/partials/modal_personalizar_reporte.php';
         return (string) ob_get_clean();

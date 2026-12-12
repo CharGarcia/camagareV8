@@ -1214,7 +1214,7 @@ class CuentasPorPagarController extends BaseModuloController
 
     private function getFiltros(): array
     {
-        return [
+        $filtros = [
             'estado'       => $_REQUEST['estado']       ?? 'PENDIENTES',
             'fecha_desde'  => $_REQUEST['fecha_desde']  ?? '',
             'fecha_hasta'  => $_REQUEST['fecha_hasta']  ?? '',
@@ -1239,6 +1239,10 @@ class CuentasPorPagarController extends BaseModuloController
             // antigüedad y las exportaciones, que parten de este mismo arreglo.
             'id_usuario_filtro' => $this->idUsuarioFiltro(),
         ];
+        // Un filtro oculto con «Personalizar» (empresa o usuario) no filtra: vuelve a su valor
+        // por defecto aunque el navegador mande otro (p. ej. un favorito guardado antes).
+        return \App\Services\modulos\ReportePersonalizacionService::crear()
+            ->aplicarFiltrosOcultos((int) $_SESSION['id_empresa'], $this->getRutaModulo(), $filtros);
     }
 
     /**

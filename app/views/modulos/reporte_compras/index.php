@@ -30,7 +30,7 @@
             <form id="form-filtros-reporte" onsubmit="event.preventDefault(); window.RC_generarReporte();">
 
                 <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'tipo_comprobante') ?>>
                         <label class="form-label small fw-bold mb-1 text-muted text-uppercase d-flex align-items-center" style="font-size:.65rem;">
                             Tipo de Documento
                             <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rc_tipo_comprobante', 'tipo_comprobante') ?>
@@ -93,7 +93,7 @@
 
                     <?php if (!empty($puedeConsolidar)): ?>
                     <!-- Alcance: solo la MATRIZ del grupo RUC puede consolidar (mismo selector que Cuentas por Cobrar/Pagar) -->
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'alcance') ?>>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Establecimientos</label>
                         <select id="rc-alcance" name="alcance" class="form-select form-select-sm shadow-none border" style="width:180px;"
                                 onchange="window.RC_filtrosCambiados()"
@@ -117,7 +117,7 @@
                     </div>
 
                     <!-- Buscador Proveedor -->
-                    <div class="position-relative" style="flex:1 1 200px;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'proveedor') ?> class="position-relative" style="flex:1 1 200px;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Proveedor</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
@@ -133,7 +133,7 @@
                 <div class="d-flex flex-wrap align-items-start gap-2">
 
                     <!-- Producto: busca en los ítems de las compras -->
-                    <div class="position-relative" style="flex:1 1 180px;min-width:0;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'producto') ?> class="position-relative" style="flex:1 1 180px;min-width:0;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Producto</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
@@ -146,7 +146,7 @@
                              style="z-index:1050;width:100%;max-height:250px;overflow-y:auto;margin-top:2px;"></div>
                     </div>
 
-                    <div class="position-relative" style="flex:1 1 180px;min-width:0;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'info_adicional') ?> class="position-relative" style="flex:1 1 180px;min-width:0;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;"><i class="bi bi-card-text me-1"></i>Buscar en info adicional</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-card-text"></i></span>

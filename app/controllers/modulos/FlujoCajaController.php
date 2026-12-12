@@ -55,7 +55,7 @@ class FlujoCajaController extends BaseModuloController
     private function getFiltros(): array
     {
         $hoy = date('Y-m-d');
-        return [
+        $filtros = [
             'desde' => trim($_REQUEST['desde'] ?? date('Y-m-d', strtotime($hoy . ' -30 days'))),
             'hasta' => trim($_REQUEST['hasta'] ?? date('Y-m-d', strtotime($hoy . ' +30 days'))),
             'agrupacion' => trim($_REQUEST['agrupacion'] ?? 'dia'),
@@ -63,6 +63,10 @@ class FlujoCajaController extends BaseModuloController
             // Solo descriptivo (para el PDF): el rango ya llega resuelto en desde/hasta.
             'periodo_txt' => mb_substr(trim((string) ($_REQUEST['periodo_txt'] ?? '')), 0, 60),
         ];
+        // Un filtro oculto con «Personalizar» (empresa o usuario) no filtra: vuelve a su valor
+        // por defecto aunque el navegador mande otro (p. ej. un favorito guardado antes).
+        return ReportePersonalizacionService::crear()
+            ->aplicarFiltrosOcultos((int) $_SESSION['id_empresa'], $this->getRutaModulo(), $filtros);
     }
 
     private function lineaTiempo(int $idEmpresa, array $f): array

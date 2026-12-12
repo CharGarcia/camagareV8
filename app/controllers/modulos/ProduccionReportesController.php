@@ -65,7 +65,7 @@ class ProduccionReportesController extends BaseModuloController
     private function filtros(): array
     {
         $fecha = static fn(string $v, string $def): string => preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : $def;
-        return [
+        $filtros = [
             'desde'       => $fecha(trim((string) ($_GET['desde'] ?? '')), date('Y-m-01')),
             'hasta'       => $fecha(trim((string) ($_GET['hasta'] ?? '')), date('Y-m-d')),
             'id_producto' => max(0, (int) ($_GET['id_producto'] ?? 0)),
@@ -76,6 +76,10 @@ class ProduccionReportesController extends BaseModuloController
             // Filtro por usuario solo con acceso total: sin él ya ve únicamente sus órdenes.
             'id_usuario'  => empty($this->getPermisos()['todo']) ? 0 : max(0, (int) ($_GET['id_usuario'] ?? 0)),
         ];
+        // Un filtro oculto con «Personalizar» (empresa o usuario) no filtra: vuelve a su valor
+        // por defecto aunque el navegador mande otro. Lo heredan pantalla, resumen, Excel y PDF.
+        return ReportePersonalizacionService::crear()
+            ->aplicarFiltrosOcultos((int) $_SESSION['id_empresa'], self::RUTA_MODULO, $filtros);
     }
 
     private function idUsuarioFiltro(): ?int

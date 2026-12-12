@@ -6,7 +6,7 @@ ruta_modulo: modulos/produccion-reportes
 tipo: modulo
 visibilidad: todos
 etiquetas: filtros de produccion, personalizar reporte de produccion, pdf de produccion, reporte de produccion, cuanto se produjo, produccion por producto, consumo de materia prima, consumo teorico vs real, desperdicio, merma, rendimiento, costo de produccion, costo unitario, desvio de consumo, eficiencia, ordenes cerradas, excel de produccion, pdf de produccion, costo por mes, costo mensual, costos mensuales, costo de produccion mensual, comparativo mensual, mes a mes, tendencia de costos
-version: 1.61
+version: 1.62
 orden: 3
 estado: activo
 ---
@@ -44,7 +44,7 @@ La tarjeta de arriba resume el período filtrado: órdenes cerradas, materiales,
 
 ## Personalizar columnas y PDF
 
-Un administrador (niveles 2 y 3) ve el botón **Personalizar** junto al título: elige, para **toda la empresa**, qué columnas salen en pantalla, Excel y PDF de cada pestaña, y si el PDF sale vertical u horizontal. En *Órdenes cerradas* hay además columnas opcionales apagadas por defecto: **Fórmula**, **Responsable** y **Bodega**. Ver [Personalizar reportes](guias/personalizar-reportes).
+Todo usuario ve el botón **Personalizar** junto al título: con **Solo para mí** oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó). Un administrador (niveles 2 y 3), con **Toda la empresa**, elige para todos qué columnas salen en pantalla, Excel y PDF de cada pestaña, y si el PDF sale vertical u horizontal. En *Órdenes cerradas* hay además columnas opcionales apagadas por defecto: **Fórmula**, **Responsable** y **Bodega**. Ver [Personalizar reportes](guias/personalizar-reportes).
 
 ## El PDF
 
@@ -75,6 +75,7 @@ meses sin órdenes cerradas no aparecen.
 
 ## Historial de cambios
 
+- **1.62** (12-12-2026) — El botón **Personalizar** lo tiene ahora todo usuario: con *Solo para mí* oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó); los administradores eligen además *Toda la empresa*. También se pueden **ocultar filtros** de la tarjeta (un filtro oculto deja de filtrar); ver la guía *Personalizar un reporte*.
 - **1.0** — Versión inicial.
 - **1.1** — Nueva pestaña **Costo por mes**: costo de producción por concepto, mes a mes, con fila de total.
 - **1.2** — La pantalla ocupa todo el ancho de la ventana, como los demás módulos.

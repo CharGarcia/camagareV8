@@ -59,7 +59,7 @@ class ReporteComprasController extends BaseModuloController
 
     private function getFiltrosDesdeRequest(): array
     {
-        return [
+        $filtros = [
             'tipo_documento'    => $_REQUEST['tipo_documento']    ?? 'TODOS',
             'agrupar_por'       => $_REQUEST['agrupar_por']       ?? 'NINGUNO',
             'fecha_desde'       => $_REQUEST['fecha_desde']       ?? '',
@@ -73,6 +73,10 @@ class ReporteComprasController extends BaseModuloController
             // solo se honra desde la matriz — ver resolverAlcance()).
             'alcance'           => strtoupper(trim((string) ($_REQUEST['alcance'] ?? ''))),
         ];
+        // Un filtro oculto con «Personalizar» (empresa o usuario) no filtra: vuelve a su valor
+        // por defecto aunque el navegador mande otro (p. ej. un favorito o un chip de proveedor).
+        return ReportePersonalizacionService::crear()
+            ->aplicarFiltrosOcultos((int) $_SESSION['id_empresa'], $this->getRutaModulo(), $filtros);
     }
 
     /**

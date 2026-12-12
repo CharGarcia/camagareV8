@@ -89,7 +89,7 @@ $lbl = 'form-label small fw-bold mb-1 d-block text-muted text-uppercase';
                         <option value="mes">Mes</option>
                     </select>
                 </div>
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'movimiento') ?>>
                     <label class="<?= $lbl ?>" style="font-size:.65rem;">Movimiento <?= PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'fc-movimiento', 'movimiento') ?></label>
                     <select id="fc-movimiento" class="form-select form-select-sm shadow-none border" style="width:150px;"
                             title="Real: lo registrado hasta hoy. Proyectado: lo que se espera cobrar o pagar desde mañana.">

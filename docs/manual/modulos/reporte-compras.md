@@ -6,7 +6,7 @@ ruta_modulo: modulos/reporte_compras
 tipo: modulo
 visibilidad: todos
 etiquetas: reporte de compras, compras, cuanto compre, fila de totales, total al final de la tabla, no sale el total en pantalla, suma de la tabla, total en el excel, por proveedor, por producto, gasto, exportar, pdf, excel, establecimientos, sucursales, matriz, mismo ruc, consolidado por ruc, boton buscar, boton mostrar, no se actualiza, no cambia al elegir, hay que pulsar buscar, hay que pulsar mostrar, donde esta el boton mostrar, boton amarillo, filtros sin aplicar, grafico, ocultar grafico, acordeon, mostrar grafico, personalizar, columnas, ocultar columnas, pdf vertical, pdf horizontal, orientacion del pdf, detalle del documento, panel lateral, clic en la fila, otros rubros, propina, servicio 10%, tasa de pernoctacion, hotel, restaurante, valores de terceros, bomberos, tasa de basura, planilla de luz, el total no cuadra con las bases, base mas iva no da el total, liquidacion de compra, liquidaciones, no salen las liquidaciones, no aparecen las liquidaciones
-version: 1.11
+version: 1.12
 orden: 20
 estado: activo
 ---
@@ -138,16 +138,18 @@ proveedor y no se agrupan con las demás.
 Disponible en **PDF** y **Excel**. Cada hoja del PDF lleva al pie, a la derecha,
 su **número de página** sobre el total (*Página 2/5*).
 
-## Personalizar columnas y PDF (administradores)
+## Personalizar columnas y PDF (para ti o para la empresa)
 
-El botón **Personalizar**, arriba a la derecha del encabezado de filtros, permite
-al administrador (niveles 2 y 3) elegir para **toda la empresa** qué columnas
+El botón **Personalizar**, arriba a la derecha del encabezado de filtros, lo
+tiene todo usuario: con **Solo para mí** cada uno oculta columnas para sí mismo
+(sin poder mostrar lo que la empresa ocultó), y el administrador (niveles 2 y 3)
+elige con **Toda la empresa** para todos los usuarios qué columnas
 muestra cada vista del reporte (detallado, por proveedor, por producto, por
 fecha y por mes) en pantalla y Excel, cuáles salen en el PDF y si el PDF va
 vertical u horizontal. Sin personalizar, el reporte se ve como siempre: el PDF
 sale horizontal y, en el detallado, sin *F. Registro* ni *Nro Autorización*.
 
-El paso a paso está en la guía *Personalizar un reporte para toda la empresa*.
+El paso a paso está en la guía *Personalizar un reporte (para ti o para toda la empresa)*.
 
 ## Errores frecuentes
 
@@ -163,6 +165,7 @@ El paso a paso está en la guía *Personalizar un reporte para toda la empresa*.
 
 ## Historial de cambios
 
+- **1.12** (12-12-2026) — El botón **Personalizar** lo tiene ahora todo usuario: con *Solo para mí* oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó); los administradores eligen además *Toda la empresa*. También se pueden **ocultar filtros** de la tarjeta (un filtro oculto deja de filtrar); ver la guía *Personalizar un reporte*.
 - **1.11** — El botón **Mostrar** pasa al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros. El botón «Buscar» pasa a llamarse «Mostrar».
 - **1.10** (16-11-2026) — El reporte ahora incluye las **liquidaciones de compra** (antes no aparecían en ninguna vista): detallado, por proveedor, por producto, por fecha y por mes, tarjetas, Excel y PDF. Se puede filtrar por el tipo *Liquidación de compra* y, al hacer clic, se abre el detalle de la liquidación. Solo cuentan las autorizadas, aprobadas o contabilizadas.
 - **1.9** (11-11-2026) — Nuevas columnas **Otros rubros** (propina y otros rubros de terceros) y **Val. terceros** (valores de terceros de planillas) antes del Gran Total, en las vistas detallado, por proveedor, por fecha y por mes, en pantalla, Excel y PDF. El **Gran Total** (columna y tarjeta) ahora suma también los valores de terceros: es todo lo que se paga al proveedor. Antes esos valores no tenían columna y el total no coincidía con la suma de bases e impuestos. El **detalle del documento** (panel lateral) lista esos mismos rubros y su total los incluye.

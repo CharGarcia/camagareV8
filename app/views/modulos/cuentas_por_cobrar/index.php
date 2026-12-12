@@ -43,14 +43,14 @@
     <div class="card cmg-control-card border-0 shadow-sm rounded-3 mb-3">
         <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center gap-2">
             <h5 class="mb-0 fw-bold"><i class="bi bi-wallet2 me-2 text-success"></i>Cuentas por Cobrar</h5>
-            <?php // Botón «Personalizar» (columnas y orientación del PDF, por empresa): solo niveles 2 y 3. ?>
+            <?php // Botón «Personalizar» (columnas, filtros y orientación del PDF): cada usuario para sí; niveles 2 y 3 también para la empresa. ?>
             <?= \App\Helpers\ColumnasReporte::boton($rutaModulo) ?>
         </div>
         <div class="card-body p-3">
             <form id="form-filtros-cxc" onsubmit="event.preventDefault(); CXC_cargar();" class="d-flex flex-wrap align-items-start gap-2">
 
                 <!-- Tipo de documento -->
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'tipo_doc') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Documento <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'cxc-tipo-doc', 'tipo_doc') ?></label>
                     <select id="cxc-tipo-doc" name="tipo_doc" class="form-select form-select-sm shadow-none border" style="width:128px;"
                             onchange="CXC_recargar()">
@@ -62,7 +62,7 @@
                 </div>
 
                 <!-- Estado CxC -->
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'estado') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Estado <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'cxc-estado', 'estado') ?></label>
                     <select id="cxc-estado" name="estado" class="form-select form-select-sm shadow-none border" style="width:120px;"
                             onchange="CXC_recargar()">
@@ -76,7 +76,7 @@
                 </div>
 
                 <!-- Desde cuándo cuenta como vencido: decide la mora, Vencidas / Al día y la vista Por antigüedad -->
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'vencimiento') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;"
                            title="Fecha desde la que un documento cuenta como vencido">Vencimiento según <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'cxc-vencimiento', 'vencimiento') ?></label>
                     <select id="cxc-vencimiento" name="vencimiento" class="form-select form-select-sm shadow-none border" style="width:150px;"
@@ -88,7 +88,7 @@
                 </div>
 
                 <!-- Vendedor (asignado en la factura / recibo; los saldos iniciales no tienen vendedor) -->
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'vendedor') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Vendedor <?php if (empty($vendedorFijo)): ?><?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'cxc-vendedor', 'id_vendedor') ?><?php endif; ?></label>
                     <?php if (!empty($vendedorFijo)): ?>
                         <?php // Usuario restringido (§6): solo su propio vendedor; el servidor ignora el filtro. ?>
@@ -108,7 +108,7 @@
 
                 <?php if (!empty($puedeConsolidar)): ?>
                 <!-- Alcance: solo la MATRIZ del grupo RUC puede consolidar (fase 1: solo lectura de las hermanas) -->
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'alcance') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Establecimientos <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'cxc-alcance', 'alcance') ?></label>
                     <select id="cxc-alcance" name="alcance" class="form-select form-select-sm shadow-none border" style="width:150px;"
                             onchange="CXC_recargar()"
@@ -120,14 +120,14 @@
                 <?php endif; ?>
 
                 <!-- Fecha Desde -->
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'fecha_desde') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Fecha Desde</label>
                     <input type="date" id="cxc-fecha-desde" name="fecha_desde" onchange="CXC_filtroCambiado()"
                            class="form-control form-control-sm shadow-none border" style="width:110px;">
                 </div>
 
                 <!-- Fecha Hasta -->
-                <div>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'fecha_hasta') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Fecha Hasta</label>
                     <input type="date" id="cxc-fecha-hasta" name="fecha_hasta" onchange="CXC_filtroCambiado()"
                            class="form-control form-control-sm shadow-none border" style="width:110px;"
@@ -139,7 +139,7 @@
                      botones van pegados a la derecha; así toda la barra cabe en una sola fila. -->
                 <div class="d-flex flex-wrap align-items-start gap-2" style="flex:1 1 520px;min-width:0;">
                     <!-- Buscador cliente -->
-                    <div class="position-relative" style="flex:1 1 180px;min-width:170px;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cliente') ?> class="position-relative" style="flex:1 1 180px;min-width:170px;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Cliente</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
@@ -153,7 +153,7 @@
 
                     <!-- Producto: buscador con lista (nombre o código); filtra por las líneas de facturas y recibos.
                          Los saldos iniciales no tienen líneas y quedan fuera mientras haya un producto elegido o escrito. -->
-                    <div class="position-relative" style="flex:1 1 180px;min-width:170px;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'producto') ?> class="position-relative" style="flex:1 1 180px;min-width:170px;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Producto</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-box-seam"></i></span>

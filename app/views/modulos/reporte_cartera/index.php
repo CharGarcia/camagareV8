@@ -42,7 +42,7 @@
                     </div>
 
                     <!-- Solo en Comportamiento de pago: desde cuándo cuenta el vencimiento (mismas bases que Cuentas por Cobrar) -->
-                    <div class="d-none" id="rc-campo-vencimiento">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'vencimiento') ?> class="d-none" id="rc-campo-vencimiento">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Vencimiento según</label>
                         <select name="vencimiento" id="rc-vencimiento" class="form-select form-select-sm shadow-none border" style="width:200px;" onchange="window.RC_filtrosCambiaron()" title="Fecha desde la que se mide el atraso">
                             <option value="DOCUMENTO" selected>Días de crédito de la factura</option>
@@ -53,7 +53,7 @@
 
                     <!-- Vendedor de la factura o recibo (las dos pestañas). Solo con clientes: las
                          compras no tienen vendedor. Los saldos iniciales tampoco: quedan fuera. -->
-                    <div id="rc-campo-vendedor">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'vendedor') ?> id="rc-campo-vendedor">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Vendedor</label>
                         <select name="id_vendedor" id="rc-vendedor" class="form-select form-select-sm shadow-none border" style="width:150px;" onchange="window.RC_filtrosCambiaron()" title="Solo las facturas y recibos de este vendedor, con sus cobros, retenciones y notas de crédito">
                             <option value="">Todos</option>
@@ -125,7 +125,7 @@
 
                     <!-- Sin nadie elegido el reporte sale de TODOS los clientes/proveedores (con saldo
                          en el estado de cuenta; con documentos en el período en comportamiento de pago). -->
-                    <div class="position-relative" style="flex:1 1 200px;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'entidad') ?> class="position-relative" style="flex:1 1 200px;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;" id="rc-label-entidad">Cliente(s)</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
@@ -137,7 +137,7 @@
                     <!-- Documento: se busca entre los documentos del cliente/proveedor seleccionado o,
                          sin ninguno elegido, en toda la empresa (al elegirlo se fija su dueño).
                          Con una selección fija, Backspace/Delete limpia todo el filtro de una vez. -->
-                    <div class="position-relative" style="width:260px;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'documento') ?> class="position-relative" style="width:260px;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Documento</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-file-earmark-text"></i></span>
@@ -147,7 +147,8 @@
                         <div id="rc-dropdown-documento" class="list-group shadow dropdown-predictivo position-absolute d-none" style="z-index:1050;width:100%;max-height:250px;overflow-y:auto;margin-top:2px;"></div>
                     </div>
                 </div>
-                <div id="rc-chips-entidad" class="d-flex flex-column gap-1 mt-2"></div>
+                <?php // Chips de los clientes/proveedores elegidos: parte del filtro «entidad» (se ocultan con él). ?>
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'entidad') ?> id="rc-chips-entidad" class="d-flex flex-column gap-1 mt-2"></div>
             </form>
         </div>
         <!-- Pie: indicadores a la izquierda y botones a la derecha (el cuerpo lleva solo los filtros). -->

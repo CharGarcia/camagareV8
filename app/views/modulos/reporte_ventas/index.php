@@ -33,7 +33,7 @@
             <form id="form-filtros-reporte" onsubmit="event.preventDefault(); window.RV_generarReporte();">
 
                 <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'tipo_documento') ?>>
                         <label class="form-label small fw-bold mb-1 text-muted text-uppercase d-flex align-items-center" style="font-size:.65rem;">
                             Tipo de Documento
                             <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rv_tipo_documento', 'tipo_documento') ?>
@@ -78,7 +78,7 @@
                         </select>
                     </div>
 
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'marca') ?>>
                         <label class="form-label small fw-bold mb-1 text-muted text-uppercase d-flex align-items-center" style="font-size:.65rem;">
                             <i class="bi bi-tag me-1"></i>Marca
                             <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rv_id_marca', 'id_marca') ?>
@@ -91,7 +91,7 @@
                         </select>
                     </div>
 
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'categoria') ?>>
                         <label class="form-label small fw-bold mb-1 text-muted text-uppercase d-flex align-items-center" style="font-size:.65rem;">
                             <i class="bi bi-diagram-3 me-1"></i>Categoría
                             <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rv_id_categoria', 'id_categoria') ?>
@@ -104,7 +104,7 @@
                         </select>
                     </div>
 
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'tipo_produccion') ?>>
                         <label class="form-label small fw-bold mb-1 text-muted text-uppercase d-flex align-items-center" style="font-size:.65rem;"
                                title="Tipo de producción de la ficha del producto: bien o servicio">
                             <i class="bi bi-box-seam me-1"></i>Tipo
@@ -147,7 +147,7 @@
 
                     <?php if (!empty($puedeConsolidar)): ?>
                     <!-- Alcance: solo la MATRIZ del grupo RUC puede consolidar (mismo selector que Cuentas por Cobrar/Pagar) -->
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'alcance') ?>>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Establecimientos</label>
                         <select id="rv-alcance" name="alcance" class="form-select form-select-sm shadow-none border" style="width:180px;"
                                 onchange="window.RV_filtrosCambiados()"
@@ -167,7 +167,7 @@
                     </div>
 
                     <?php // Ocupa todo lo que sobra de la fila (flex:1); el min-width bajo evita que salte solo a otra línea. ?>
-                    <div class="position-relative" style="flex:1 1 160px;min-width:160px;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cliente') ?> class="position-relative" style="flex:1 1 160px;min-width:160px;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Cliente</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
@@ -179,7 +179,7 @@
                 </div>
 
                 <div class="d-flex flex-wrap align-items-start gap-2">
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'borradores') ?>>
                         <label class="form-label small fw-bold mb-1 text-muted text-uppercase d-flex align-items-center" style="font-size:.65rem;">
                             <i class="bi bi-pencil-square me-1"></i>Borradores
                             <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rv_borradores', 'borradores') ?>
@@ -192,7 +192,7 @@
                         </select>
                     </div>
 
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'anuladas') ?>>
                         <label class="form-label small fw-bold mb-1 text-muted text-uppercase d-flex align-items-center" style="font-size:.65rem;">
                             <i class="bi bi-x-octagon me-1"></i>Anuladas
                             <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rv_anuladas', 'anuladas') ?>
@@ -205,7 +205,7 @@
                         </select>
                     </div>
 
-                    <div style="flex:1 1 150px;min-width:0;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'vendedor') ?> style="flex:1 1 150px;min-width:0;">
                         <label class="form-label small fw-bold mb-1 text-muted text-uppercase d-flex align-items-center" style="font-size:.65rem;">
                             <i class="bi bi-person-badge me-1"></i>Vendedor
                             <?php if (empty($vendedorFijo)): ?>
@@ -227,7 +227,7 @@
                         <?php endif; ?>
                     </div>
 
-                    <div style="flex:1 1 150px;min-width:0;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cajero') ?> style="flex:1 1 150px;min-width:0;">
                         <label class="form-label small fw-bold mb-1 text-muted text-uppercase d-flex align-items-center" style="font-size:.65rem;"
                                title="Usuario responsable del documento (columna Cajero del detallado)">
                             <i class="bi bi-person-workspace me-1"></i>Cajero
@@ -249,7 +249,7 @@
                         <?php endif; ?>
                     </div>
 
-                    <div class="position-relative" style="flex:1 1 180px;min-width:0;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'producto') ?> class="position-relative" style="flex:1 1 180px;min-width:0;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Producto</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
@@ -261,7 +261,7 @@
                         <div id="rv-dropdown-items" class="list-group shadow dropdown-predictivo position-absolute d-none" style="z-index:1050;width:100%;max-height:250px;overflow-y:auto;margin-top:2px;"></div>
                     </div>
 
-                    <div class="position-relative" style="flex:1 1 180px;min-width:0;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'variante') ?> class="position-relative" style="flex:1 1 180px;min-width:0;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;"><i class="bi bi-palette me-1"></i>Variante</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
@@ -272,7 +272,7 @@
                         </div>
                     </div>
 
-                    <div class="position-relative" style="flex:1 1 180px;min-width:0;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'info_adicional') ?> class="position-relative" style="flex:1 1 180px;min-width:0;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;"><i class="bi bi-card-text me-1"></i>Info adicional</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-card-text"></i></span>

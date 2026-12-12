@@ -6,7 +6,7 @@ ruta_modulo: modulos/flujo-caja
 tipo: modulo
 visibilidad: todos
 etiquetas: flujo de caja, cash flow, entradas y salidas, liquidez, disponible, movimiento de dinero, tesoreria, proyeccion de caja, saldo proyectado, sin saldo, ocultar saldo, saldo acumulado, historial del saldo, personalizar flujo de caja, flujo del año, movimiento del año, flujo anual, flujo por mes, solo real, solo proyectado, grafico del flujo, ocultar grafico, tipo de grafico, nic 7, de donde salen los datos, ingresos y egresos, traspasos, tarjetas, cheques posfechados, excel flujo de caja
-version: 1.3
+version: 1.4
 orden: 80
 estado: activo
 ---
@@ -151,7 +151,8 @@ indicadores no muestran los saldos. El gráfico no va en el PDF.
 
 Si la empresa prefiere ver solo lo que entra y sale en cada período, sin el saldo
 acumulado, un administrador (nivel 2 o 3) lo configura con el botón
-**Personalizar** del encabezado:
+**Personalizar** del encabezado, en **Toda la empresa** (cualquier usuario puede
+hacerlo solo para sí mismo con **Solo para mí**):
 
 1. Desmarque **Saldo** en Pantalla, Excel y/o PDF.
 2. Si quiere ver el resultado de cada período, marque **Neto**.
@@ -193,6 +194,7 @@ liquidez antes de tenerlo encima.
 
 ## Historial de cambios
 
+- **1.4** (12-12-2026) — El botón **Personalizar** lo tiene ahora todo usuario: con *Solo para mí* oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó); los administradores eligen además *Toda la empresa*. También se pueden **ocultar filtros** de la tarjeta (un filtro oculto deja de filtrar); ver la guía *Personalizar un reporte*.
 - **1.3** (10-12-2026) — Lo real sale de **Ingresos y Egresos** (como Conciliación Bancaria), ya no de los asientos: no requiere cuenta contable, los traspasos entre cuentas de efectivo no cuentan, lo que no mueve dinero (anticipos aplicados, Otros) queda fuera y solo se lee producción (reglas NIC 7). El Excel sale como libro .xlsx con filtros, importes numéricos y fila de totales. La consulta es más rápida: los cheques posfechados salen de la misma consulta que lo real (antes se recorría la tesorería una vez por cada banco) y los dos saldos se calculan juntos. Al entrar al módulo ya no se consulta solo: los datos aparecen al pulsar Mostrar.
 - **1.2** (10-12-2026) — Filtro **Período** (este mes, este año, un año, un mes…) y filtro **Movimiento** (solo real / solo proyectado) para ver, por ejemplo, solo el movimiento del año. Gráfico en tarjeta plegable con elección de datos y tipo (líneas, área, barras, pastel, dona). PDF con el formato común (logo, filtros, indicadores, totales). Fila de totales e indicador Neto.
 - **1.1** (10-12-2026) — Nuevo diseño con tarjeta de control fija (filtros,

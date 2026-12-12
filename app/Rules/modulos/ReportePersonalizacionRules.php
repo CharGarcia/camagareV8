@@ -20,8 +20,42 @@ class ReportePersonalizacionRules
     public function validarActor(int $nivelActor): void
     {
         if ($nivelActor < ColumnasReporte::NIVEL_MINIMO) {
-            throw new Exception('Solo un administrador puede personalizar el reporte.');
+            throw new Exception('Solo un administrador puede personalizar el reporte para toda la empresa.');
         }
+    }
+
+    /**
+     * Ámbito de lo que se guarda: `usuario` (cualquier usuario, para sí mismo) o `empresa`
+     * (solo niveles 2 y 3, para todos los usuarios de la empresa).
+     */
+    public function validarAmbito(string $ambito, int $nivelActor): void
+    {
+        if ($ambito === ColumnasReporte::AMBITO_USUARIO) {
+            return;
+        }
+        if ($ambito !== ColumnasReporte::AMBITO_EMPRESA) {
+            throw new Exception('Ámbito de personalización no válido.');
+        }
+        $this->validarActor($nivelActor);
+    }
+
+    /**
+     * Valida la lista de filtros ocultos: claves del catálogo del reporte que se pueden
+     * ocultar. Devuelve las claves en el orden del catálogo.
+     */
+    public function normalizarFiltros(string $modulo, array $ocultos): array
+    {
+        $filtros = ColumnasReporte::filtros($modulo);
+        $pedidas = array_map('strval', $ocultos);
+        foreach ($pedidas as $clave) {
+            if (!isset($filtros[$clave])) {
+                throw new Exception('El filtro "' . $clave . '" no existe en este reporte.');
+            }
+            if ($filtros[$clave]['fija']) {
+                throw new Exception('El filtro "' . $filtros[$clave]['titulo'] . '" no se puede ocultar.');
+            }
+        }
+        return array_values(array_filter(array_keys($filtros), static fn (string $k): bool => in_array($k, $pedidas, true)));
     }
 
     /** El reporte debe estar en el catálogo. */

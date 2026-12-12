@@ -57,7 +57,7 @@
                     </div>
                     <?php if (!empty($puedeConsolidar)): ?>
                     <!-- Alcance: solo la MATRIZ del grupo RUC puede consolidar (mismo selector que Cuentas por Cobrar/Pagar) -->
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'alcance') ?>>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Establecimientos</label>
                         <select id="rcon-alcance" name="alcance" class="form-select form-select-sm shadow-none border" style="width:180px;"
                                 title="Consolidado por RUC: <?php echo htmlspecialchars(implode(' · ', $establecimientos ?? [])); ?>">
@@ -79,7 +79,7 @@
                                value="<?php echo date('Y-m-t'); ?>">
                     </div>
 
-                    <div class="position-relative" style="flex:1 1 220px;min-width:0;">
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'buscar') ?> class="position-relative" style="flex:1 1 220px;min-width:0;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Buscar (tercero / número)</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
@@ -88,7 +88,7 @@
                         </div>
                     </div>
 
-                    <div>
+                    <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'anulados') ?>>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Anulados</label>
                         <div class="form-check mt-1">
                             <input class="form-check-input" type="checkbox" name="incluir_anulados" value="1" id="rcon-incluir-anulados">

@@ -1,29 +1,42 @@
 ---
-titulo: Personalizar un reporte para toda la empresa
-resumen: El administrador elige qué columnas muestra un reporte en pantalla, Excel y PDF, y si el PDF sale vertical u horizontal. Aplica a todos los usuarios de la empresa. Disponible en Reporte de Ventas, Reporte de Compras, Cuentas por Cobrar, Cuentas por Pagar, Reporte de Cartera, Reporte Consolidado, Reportes de producción, Flujo de Caja, Reporte de Ingresos y Egresos y Mayores.
+titulo: Personalizar un reporte (para ti o para toda la empresa)
+resumen: Cada usuario elige, para sí mismo, qué columnas y filtros ve en un reporte (pantalla, Excel y PDF) y si el PDF sale vertical u horizontal; el administrador puede fijarlo además para toda la empresa. Disponible en Reporte de Ventas, Reporte de Compras, Cuentas por Cobrar, Cuentas por Pagar, Reporte de Cartera, Reporte Consolidado, Reportes de producción, Flujo de Caja, Reporte de Ingresos y Egresos y Mayores.
 categoria: Reportes
 tipo: guia
 visibilidad: todos
-etiquetas: personalizar reporte, reportes de produccion, personalizar, columnas del reporte, ocultar columnas, mostrar columnas, quitar columna, no quiero ver una columna, columnas del pdf, columnas del excel, orientación del pdf, pdf horizontal, pdf vertical, hoja horizontal, hoja vertical, apaisado, retrato, configurar reporte, reporte por empresa, botón personalizar, no veo el botón personalizar, restablecer reporte, solo administradores, nivel 2, nivel 3, reporte de compras, reporte de ventas, cuentas por cobrar, cuentas por pagar, cartera, agregar columna, columna ruc, columna vendedor, raya, columna no disponible, reporte de cartera, estado de cuenta, reporte consolidado, flujo de caja, saldo acumulado, sin saldo
-version: 1.11
+etiquetas: personalizar reporte, solo para mí, para mí, mis columnas, personalizar para mi usuario, por usuario, toda la empresa, ocultar filtros, filtros visibles, quitar filtro, no quiero ver un filtro, filtros del reporte, candado de empresa, reportes de produccion, personalizar, columnas del reporte, ocultar columnas, mostrar columnas, quitar columna, no quiero ver una columna, columnas del pdf, columnas del excel, orientación del pdf, pdf horizontal, pdf vertical, hoja horizontal, hoja vertical, apaisado, retrato, configurar reporte, reporte por empresa, botón personalizar, no veo el botón personalizar, restablecer reporte, solo administradores, nivel 2, nivel 3, reporte de compras, reporte de ventas, cuentas por cobrar, cuentas por pagar, cartera, agregar columna, columna ruc, columna vendedor, raya, columna no disponible, reporte de cartera, estado de cuenta, reporte consolidado, flujo de caja, saldo acumulado, sin saldo
+version: 2.0
 orden: 37
 estado: activo
 ---
 
 ## Qué es personalizar un reporte
 
-Cada empresa puede decidir **cómo quiere ver sus reportes**: qué columnas
-aparecen en la tabla, cuáles salen en el PDF y si la hoja del PDF va vertical u
-horizontal. Lo configura un administrador una sola vez y queda así para **todos
-los usuarios de esa empresa**.
+Con el botón **Personalizar** cada usuario decide **cómo quiere ver un reporte**:
+qué columnas aparecen en la tabla, en el Excel y en el PDF, qué filtros ve arriba
+y si la hoja del PDF va vertical u horizontal.
 
-No cambia los datos ni los totales: solo qué columnas se muestran.
+No cambia los datos ni los totales: solo qué columnas y filtros se muestran.
 
-## Quién puede personalizar
+## Quién puede personalizar: solo para mí o toda la empresa
 
-Solo los **administradores y superadministradores** (usuarios de nivel 2 y 3). A
-un usuario de nivel 1 el botón **Personalizar** no le aparece; él ve el reporte
-tal como lo dejó el administrador.
+Hay dos niveles, uno encima del otro:
+
+| Opción | Quién la usa | A quién aplica |
+|--------|--------------|----------------|
+| **Solo para mí** | Todos los usuarios | Solo a quien lo guarda |
+| **Toda la empresa** | Administradores y superadministradores (nivel 2 y 3) | A todos los usuarios de la empresa |
+
+La ventana siempre se abre en **Solo para mí**. Los administradores ven arriba
+los dos botones y pasan a **Toda la empresa** cuando quieren fijarlo para todos;
+el aviso azul o amarillo de la ventana recuerda a quién se aplicará.
+
+**Regla: cada usuario solo puede ocultar más.** Lo que la empresa ocultó le
+aparece con el ícono de **edificio con candado** y no lo puede volver a mostrar
+solo para él. Así, si el administrador oculta una columna (por ejemplo, un costo)
+o un filtro, ningún usuario la vuelve a ver ni la saca en su Excel o PDF. Lo que
+el usuario sí puede es ocultar columnas o filtros adicionales y elegir su propia
+orientación del PDF.
 
 ## En qué reportes está disponible
 
@@ -49,18 +62,21 @@ se personalizan.
 
 1. Abra el reporte y pulse **Personalizar**, arriba a la derecha, en el
    encabezado de los filtros.
-2. En **Vista del reporte** elija la vista que quiere ajustar (por ejemplo
+2. Si es administrador, elija **Solo para mí** o **Toda la empresa**.
+3. En **Vista del reporte** elija la vista que quiere ajustar (por ejemplo
    *Detallado* o *Por proveedor*). Cada vista se configura por separado. La
    ventana se abre en la vista que tiene en pantalla.
-3. Marque o desmarque las columnas. Hay una casilla por cada medio:
+4. Marque o desmarque las columnas. Hay una casilla por cada medio:
    - En el **Reporte de Compras**: **Pantalla y Excel** (la tabla y el Excel
      llevan las mismas columnas) y **PDF**.
    - En **Cuentas por Cobrar**, **Cuentas por Pagar**, el **Reporte de
      Ventas** y el **Reporte de Cartera**: **Pantalla**, **Excel** y **PDF**,
      cada uno por separado.
    - En el **Reporte Consolidado**: **Pantalla** y **PDF** (el Excel no cambia).
-4. Elija la **Orientación del PDF**.
-5. Pulse **Guardar**. Si ya había generado el reporte, la tabla se actualiza
+5. Elija la **Orientación del PDF**.
+6. Si el reporte tiene la tabla **Filtro / Visible**, desmarque los filtros que
+   no quiere ver arriba (ver *Ocultar filtros del reporte*).
+7. Pulse **Guardar**. Si ya había generado el reporte, la tabla se actualiza
    sola con las columnas nuevas.
 
 Puede cambiar varias vistas antes de guardar: se guardan todas juntas. Las
@@ -106,29 +122,78 @@ disponible y la letra se reduce cuando hay muchas; para que el PDF se lea bien
 conviene dejar **9 columnas o menos** en vertical y **12 o menos** en
 horizontal.
 
+## Ocultar filtros del reporte
+
+En los reportes que la tienen, la ventana muestra debajo de las columnas la tabla
+**Filtro / Visible** con los filtros de la tarjeta de arriba (Documento, Estado,
+Vendedor, fechas, Cliente, Producto…). Al desmarcar uno, desaparece del
+formulario y los demás se reacomodan solos.
+
+**Un filtro oculto deja de filtrar**: el reporte usa su valor inicial (por
+ejemplo, *Estado: Saldo pendiente* o *Vendedor: Todos*), aunque antes se hubiera
+elegido otro valor o se hubiera guardado uno como favorito con la estrella. Así
+el reporte nunca sale recortado por un filtro que no se ve. Esto vale también
+para el Excel y el PDF.
+
+Al guardar un cambio en los filtros visibles, la página se vuelve a cargar sola
+para dejar el formulario limpio (sin clientes o productos elegidos escondidos).
+Hay que volver a pulsar **Mostrar**.
+
+El **período** (año, mes, fecha desde y hasta) y los selectores que cambian la
+forma de ver el reporte (*Agrupar por*, *Ver por*, la pestaña, Cliente/Proveedor
+en Cartera) no se pueden ocultar: sin ellos el reporte no tendría sentido.
+
+| Reporte | Filtros que se pueden ocultar |
+|---------|-------------------------------|
+| Cuentas por Cobrar | Documento, Estado, Vencimiento según, Vendedor, Establecimientos, Fecha desde, Fecha hasta, Cliente, Producto |
+| Cuentas por Pagar | Estado, Tipo, Vencimiento según, Establecimientos, Fecha desde, Fecha hasta, Proveedor |
+| Reporte de Ventas | Tipo de documento, Marca, Categoría, Tipo, Establecimientos, Cliente, Borradores, Anuladas, Vendedor, Cajero, Producto, Variante, Info adicional |
+| Reporte de Compras | Tipo de documento, Establecimientos, Proveedor, Producto, Buscar en info adicional |
+| Reporte de Cartera | Vencimiento según, Vendedor, Documento |
+| Reporte Consolidado | Establecimientos, Buscar, Incluir anulados |
+| Reporte de Ingresos y Egresos | Mostrar, Estado, Movimientos, Tercero, Vendedor, Forma de cobro/pago, Operación bancaria, Concepto, Proyecto, Tipo de documento, Monto mínimo y máximo, Búsqueda libre |
+| Mayores | Centro de costo, Proyecto, Tercero, Cuenta |
+| Flujo de Caja | Movimiento (real / proyectado) |
+| Reportes de producción | Fórmula, Bodega de destino, Usuario, Responsable, Producto fabricado, Insumo |
+| Recorrido de usuarios | Tipo de acción |
+
+*Establecimientos* solo aparece en la empresa matriz que puede consolidar.
+
 ## Restablecer el reporte
 
-El botón **Restablecer** (abajo a la izquierda) devuelve **todas las vistas** de
-ese reporte a sus columnas y orientación originales, para toda la empresa. Pide
-confirmación antes de hacerlo.
+El botón **Restablecer** (abajo a la izquierda) hace algo distinto según la
+opción elegida arriba. Pide confirmación antes de hacerlo.
+
+- En **Solo para mí**: borra su personalización y vuelve a ver el reporte como
+  lo dejó la empresa.
+- En **Toda la empresa**: devuelve **todas las vistas y filtros** del reporte a
+  lo original, para todos. Lo que cada usuario ocultó para sí mismo se conserva.
 
 ## Reglas
 
-- La personalización es **por empresa**: cada empresa (establecimiento) tiene la
-  suya. En un reporte consolidado por RUC se usa la de la empresa activa.
+- Lo de **Toda la empresa** es por empresa (establecimiento): cada una tiene lo
+  suyo. En un reporte consolidado por RUC se usa lo de la empresa activa.
+- Lo de **Solo para mí** es por usuario y por empresa: si trabaja en dos
+  empresas, personaliza cada una por separado.
+- Lo que el usuario ve y exporta es lo de la empresa **más** lo que él ocultó.
 - Si nadie ha personalizado el reporte, se ve y se exporta como siempre.
-- Cada cambio queda registrado en la auditoría del sistema (quién y cuándo).
+- Cada cambio de **Toda la empresa** queda registrado en la auditoría del sistema
+  (quién y cuándo).
 
 ## Errores frecuentes
 
 | Qué pasa | Por qué | Qué hacer |
 |----------|---------|-----------|
-| No veo el botón Personalizar | Su usuario es de nivel 1 | Pídalo a un administrador de la empresa |
+| No puedo marcar una columna o filtro: sale un edificio con candado | La empresa lo ocultó para todos | Pídalo a un administrador; él lo vuelve a marcar en **Toda la empresa** |
+| No veo el botón **Toda la empresa** | Su usuario es de nivel 1 | Puede personalizar solo para usted; para todos, pídalo a un administrador |
+| Ya no veo un filtro y el reporte no filtra por él | Lo ocultó usted o la empresa | Vuelva a marcarlo en Personalizar, o pídalo a un administrador si tiene candado |
 | En el PDF vertical los valores se ven apretados | Hay demasiadas columnas para el ancho de la hoja | Desmarque columnas en **PDF** o use horizontal |
-| Un usuario dice que le falta una columna | El administrador la ocultó para la empresa | Vuelva a marcarla en Personalizar |
+| Un usuario dice que le falta una columna | La ocultó él (Solo para mí) o el administrador (Toda la empresa) | Que pulse Restablecer en Solo para mí; si sigue faltando, márquela en Toda la empresa |
 | «Falta ejecutar … reportes_personalizacion.sql» | La base de datos aún no tiene la tabla de esta función | Avise a soporte |
 
 ## Historial de cambios
+
+- **2.0** (12-12-2026) — **Personalizar es para cada usuario** (*Solo para mí*): todos los usuarios tienen el botón y lo que guardan aplica solo a ellos; solo pueden ocultar más de lo que dejó la empresa. Los administradores eligen además **Toda la empresa**. Nueva tabla **Filtro / Visible** para ocultar filtros del formulario (un filtro oculto deja de filtrar) en los 11 reportes; ver *Ocultar filtros del reporte*.
 
 - **1.11** (11-12-2026) — Reporte de Ingresos y Egresos: la nueva vista **Tiempo de cobro/pago** también se personaliza; sus columnas por tramo se muestran u ocultan como un solo grupo.
 - **1.10** (11-12-2026) — Disponible en **Mayores** (sin la columna Fecha o Saldo, ese dato pasa a la etiqueta de SALDO INICIAL / FINAL).

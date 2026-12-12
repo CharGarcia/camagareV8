@@ -50,7 +50,7 @@ $lbl = static fn(string $t): string => '<label class="form-label small fw-bold m
                     <?= $lbl('Cierre hasta') ?>
                     <input type="date" id="prep-hasta" class="form-control form-control-sm" value="<?= $h($filtros['hasta']) ?>">
                 </div>
-                <div class="position-relative prep-campo" style="flex:1 1 210px;">
+                <div<?= ColumnasReporte::filtro($rutaModulo, 'formula') ?> class="position-relative prep-campo" style="flex:1 1 210px;">
                     <?= $lbl('Fórmula') ?>
                     <input type="hidden" id="prep-formula" value="<?= (int) $filtros['id_formula'] ?: '' ?>">
                     <div class="input-group input-group-sm">
@@ -59,7 +59,7 @@ $lbl = static fn(string $t): string => '<label class="form-label small fw-bold m
                     </div>
                     <div id="prep-formula-lista" class="list-group shadow-sm position-absolute w-100 d-none prep-lista" style="z-index:1060;max-height:260px;overflow:auto;top:100%;"></div>
                 </div>
-                <div class="prep-campo" style="flex:1 1 140px;">
+                <div<?= ColumnasReporte::filtro($rutaModulo, 'bodega') ?> class="prep-campo" style="flex:1 1 140px;">
                     <?= $lbl('Bodega de destino') ?>
                     <select id="prep-bodega" class="form-select form-select-sm">
                         <option value="">Todas</option>
@@ -69,7 +69,7 @@ $lbl = static fn(string $t): string => '<label class="form-label small fw-bold m
                     </select>
                 </div>
                 <?php if ($usuarios): ?>
-                    <div class="prep-campo" style="flex:1 1 130px;">
+                    <div<?= ColumnasReporte::filtro($rutaModulo, 'usuario') ?> class="prep-campo" style="flex:1 1 130px;">
                         <?= $lbl('Usuario') ?>
                         <select id="prep-usuario" class="form-select form-select-sm">
                             <option value="">Todos</option>
@@ -79,11 +79,11 @@ $lbl = static fn(string $t): string => '<label class="form-label small fw-bold m
                         </select>
                     </div>
                 <?php endif; ?>
-                <div class="prep-campo" style="flex:1 1 120px;">
+                <div<?= ColumnasReporte::filtro($rutaModulo, 'responsable') ?> class="prep-campo" style="flex:1 1 120px;">
                     <?= $lbl('Responsable') ?>
                     <input type="text" id="prep-responsable" class="form-control form-control-sm" placeholder="Nombre" value="<?= $h($filtros['responsable']) ?>">
                 </div>
-                <div class="position-relative prep-campo" style="flex:1 1 210px;">
+                <div<?= ColumnasReporte::filtro($rutaModulo, 'producto') ?> class="position-relative prep-campo" style="flex:1 1 210px;">
                     <?= $lbl('Producto fabricado') ?>
                     <input type="hidden" id="prep-producto" value="<?= (int) $filtros['id_producto'] ?: '' ?>">
                     <div class="input-group input-group-sm">
@@ -92,7 +92,7 @@ $lbl = static fn(string $t): string => '<label class="form-label small fw-bold m
                     </div>
                     <div id="prep-producto-lista" class="list-group shadow-sm position-absolute w-100 d-none prep-lista" style="z-index:1060;max-height:260px;overflow:auto;top:100%;"></div>
                 </div>
-                <div class="position-relative prep-campo" style="flex:1 1 200px;">
+                <div<?= ColumnasReporte::filtro($rutaModulo, 'insumo') ?> class="position-relative prep-campo" style="flex:1 1 200px;">
                     <?= $lbl('Insumo') ?>
                     <input type="hidden" id="prep-insumo" value="<?= (int) $filtros['id_insumo'] ?: '' ?>">
                     <div class="input-group input-group-sm">

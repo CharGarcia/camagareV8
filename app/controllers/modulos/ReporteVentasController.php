@@ -189,7 +189,7 @@ class ReporteVentasController extends BaseModuloController
         if (self::esRentabilidad($agrupar) && !$this->puedeVerRentabilidad()) {
             $agrupar = 'NINGUNO';
         }
-        return [
+        $filtros = [
             'tipo_documento' => $_REQUEST['tipo_documento'] ?? 'FACTURA',
             'agrupar_por'    => isset(self::AGRUPACION_LBL[$agrupar]) ? $agrupar : 'NINGUNO',
             'fecha_desde'    => $_REQUEST['fecha_desde'] ?? '',
@@ -235,6 +235,12 @@ class ReporteVentasController extends BaseModuloController
             // El alcance del usuario (§6: `id_vendedor_filtro` / `id_usuario_filtro`)
             // lo agrega resolverAlcance(), que ya conoce las empresas del reporte.
         ];
+        // Filtros ocultos con «Personalizar» (por empresa o por usuario): no filtran. El
+        // servidor fuerza su valor por defecto (catálogo ColumnasReporte, `param`) aunque el
+        // navegador mande otro, p. ej. un favorito guardado antes de ocultarlo. Lo heredan la
+        // pantalla, el Excel, el PDF y el detalle de rentabilidad, que leen de aquí.
+        return \App\Services\modulos\ReportePersonalizacionService::crear()
+            ->aplicarFiltrosOcultos((int) $_SESSION['id_empresa'], $this->getRutaModulo(), $filtros);
     }
 
     /**

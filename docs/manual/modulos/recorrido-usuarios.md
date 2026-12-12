@@ -6,7 +6,7 @@ ruta_modulo: modulos/recorrido-usuarios
 tipo: modulo
 visibilidad: todos
 etiquetas: recorrido, ruta del vendedor, ruta, seguimiento, rastreo, ubicacion, ubicación, gps, mapa, donde estuvo, donde estaba el vendedor, visitas, control de vendedores, control de campo, geolocalizacion, app movil, celular, lejos del cliente, ubicacion falsa, gps falso
-version: 1.3
+version: 1.4
 orden: 0
 estado: activo
 ---
@@ -75,8 +75,9 @@ acciones solo si la empresa lo activa.
 
 ### Elegir las columnas (botón Personalizar)
 
-Los administradores (niveles 2 y 3) ven el botón **Personalizar** junto al
-título. Ahí deciden, para toda la empresa, qué columnas de la lista salen en
+Todo usuario ve el botón **Personalizar** junto al título: con **Solo para mí**
+oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó). Los
+administradores (niveles 2 y 3), con **Toda la empresa**, deciden para todos qué columnas de la lista salen en
 pantalla, en Excel y en PDF, y si el PDF va vertical u horizontal. Por defecto
 la pantalla no muestra las coordenadas (el mapa ya las ubica) y el Excel y el
 PDF sí. El número de parada solo existe en pantalla, porque es el del mapa.
@@ -157,6 +158,7 @@ Indicadores de la tarjeta:
 
 ## Historial de cambios
 
+- **1.4** (12-12-2026) — El botón **Personalizar** lo tiene ahora todo usuario: con *Solo para mí* oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó); los administradores eligen además *Toda la empresa*. También se pueden **ocultar filtros** de la tarjeta (un filtro oculto deja de filtrar); ver la guía *Personalizar un reporte*.
 - **1.3** (05-12-2026) — Pantalla completa: mapa y lista lado a lado (50% cada uno) llenando el alto de la ventana; al tocar una parada en el mapa, la lista baja hasta su fila.
 - **1.2** (05-12-2026) — Diseño de los demás reportes: tarjeta de filtros fija con botón **Limpiar**, botón **Personalizar** (columnas de pantalla, Excel y PDF y orientación del PDF), **Filtrar tabla** y botones PDF/Excel junto a la lista; al tocar una parada en el mapa se resalta su fila.
 - **1.1** — La pestaña de configuración solo aparece si algún usuario de la empresa tiene habilitada la app móvil.

@@ -6,7 +6,7 @@ ruta_modulo: modulos/reporte_cartera
 tipo: modulo
 visibilidad: todos
 etiquetas: cartera, estado de cuenta, filtro por documento, numero de factura, kardex de cliente, kardex de proveedor, saldo, cuentas por cobrar, cuentas por pagar, historial de pagos, historial de cobros, deuda, adeudado, cedula y ruc, cliente duplicado, proveedor duplicado, identificacion repetida, ruc es la cedula mas 001, mismo tercero dos fichas, estado de cuenta partido, acceso total, permiso de ver todos, registros propios, solo mis clientes, solo mis documentos, no veo un cliente, no aparece el proveedor en el buscador, imprimir, impresora, pdf cortado, columnas cortadas en el pdf, no sale el saldo en el pdf, falta el abono en el pdf, pdf se sale de la hoja, numero de documento montado, documento se pasa a la otra columna, recibos en borrador, no salen los recibos, recibos no aparecen, historial de una factura, buscar factura sin cliente, buscar por numero de factura, no se de que cliente es la factura, historial del documento, cobros de una factura, pagos de una compra, notas de credito de una factura, ver todo lo de una factura, seguimiento de factura, reporte lento, se demora, tarda mucho, todos los clientes tarda, personalizar reporte, ocultar columnas, columnas del estado de cuenta, pdf horizontal, logo en el pdf, pdf con logo, estado de cuenta con logo, comportamiento de pago, puntualidad, paga a tiempo, pago a tiempo, dias de atraso, dias de credito, dias en pagar, cuanto se demora en pagar, cliente moroso, morosidad, mal pagador, buen pagador, fecha de pago, fecha de cancelacion, vencimiento, plazo del cliente, pago tardio, historial de pago del cliente, limpiar filtros, borrar filtros, quitar filtros, empezar de nuevo, pago a proveedores, pagamos a tiempo, puntualidad con proveedores, plazo del proveedor, dias de credito compra, vendedor, filtrar por vendedor, cartera por vendedor, cobranza por vendedor, asesor, tramos, antiguedad, 30 60 90 dias, cobrado por tramo, cuanto me pagaron en 30 dias, valores cobrados, porcentaje cobrado, cancelar reporte, detener reporte, se queda cargando, todos los clientes, sin seleccionar cliente, casilla todos, ordenar por atraso, mayor atraso, mas atrasados, documentos mas vencidos, ordenar por saldo, mayor saldo, menor saldo, quien debe mas, ordenar por deuda, una sola lista, lista unica, todos en una tabla, no por separado, barra horizontal, scroll horizontal, mover a los lados, no encuentro la barra, columnas de la derecha, titulos fijos, encabezado fijo, no se ven los titulos, totales flotantes, totales abajo
-version: 1.30
+version: 1.31
 orden: 0
 estado: activo
 ---
@@ -298,8 +298,9 @@ proveedores y negociar mejores plazos.
 Un administrador (niveles 2 y 3) puede decidir, para **toda la empresa**, qué
 columnas lleva el estado de cuenta en **pantalla**, en el **Excel** y en el
 **PDF**, y si el PDF sale vertical u horizontal. Se hace con el botón
-**Personalizar**, arriba a la derecha de la tarjeta de filtros; los usuarios de
-nivel 1 no ven el botón y reciben el reporte tal como lo dejó el administrador.
+**Personalizar**, arriba a la derecha de la tarjeta de filtros, en **Toda la
+empresa**. Cualquier usuario puede además ocultar columnas solo para sí mismo con
+**Solo para mí**, pero no volver a mostrar lo que el administrador ocultó.
 
 - Columnas disponibles: **Fecha**, **Tipo**, **Documento**, **Detalle**,
   **Deuda Generada**, **Abono** y **Saldo**. *Documento* identifica la fila y
@@ -315,8 +316,8 @@ nivel 1 no ven el botón y reciben el reporte tal como lo dejó el administrador
 - Sin personalizar, el reporte muestra las siete columnas y el PDF sale
   vertical, como siempre.
 
-Detalle del botón en la guía [Personalizar un reporte para toda la
-empresa](../guias/personalizar-reportes.md).
+Detalle del botón en la guía [Personalizar un reporte (para ti o para toda la
+empresa)](../guias/personalizar-reportes.md).
 
 ## Cómo sale el PDF
 
@@ -456,6 +457,7 @@ que los tres deben coincidir.
 
 ## Historial de cambios
 
+- **1.31** (12-12-2026) — El botón **Personalizar** lo tiene ahora todo usuario: con *Solo para mí* oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó); los administradores eligen además *Toda la empresa*. También se pueden **ocultar filtros** de la tarjeta (un filtro oculto deja de filtrar); ver la guía *Personalizar un reporte*.
 - **1.30** — Corregido el lado **proveedor** (estado de cuenta y puntualidad de pago): las compras con **valores de terceros** (planillas de luz y agua: bomberos, tasa de basura) entraban sin esos valores, por lo que el saldo salía por debajo del real o negativo después de pagarlas, y las **facturas del proveedor del exterior** de pruebas se contaban como deuda. Ahora cuadra con **Cuentas por Pagar**.
 - **1.29** — Si la tabla es más ancha que la pantalla, la **barra para moverse a los lados** queda pegada al borde inferior de la ventana mientras bajas: ya no hay que bajar hasta el final de la lista para encontrarla. Los totales flotantes se apoyan encima de ella. En celular y tablet no aparece (la tabla se desliza con el dedo).
 - **1.28** — **Ordenar por** suma *Mayor atraso* y *Menor atraso* en *Comportamiento de pago*: ordena los documentos por días de atraso, en pantalla, PDF y Excel.

@@ -189,6 +189,10 @@ class RecorridoUsuariosController extends BaseModuloController
         $desde = trim((string) ($_GET['desde'] ?? $hoy)) ?: $hoy;
         $hasta = trim((string) ($_GET['hasta'] ?? $desde)) ?: $desde;
         $tipo  = (string) ($_GET['tipo'] ?? '');
+        // Un filtro oculto con «Personalizar» (empresa o usuario) no filtra: vuelve a su valor
+        // por defecto aunque el navegador mande otro (p. ej. el favorito de la estrella).
+        $tipo  = (string) ReportePersonalizacionService::crear()
+            ->aplicarFiltrosOcultos((int) $_SESSION['id_empresa'], $this->getRutaModulo(), ['tipo' => $tipo])['tipo'];
         return [$idUsuario, $desde, $hasta, $tipo];
     }
 

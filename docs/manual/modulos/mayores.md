@@ -6,7 +6,7 @@ ruta_modulo: modulos/mayores
 tipo: modulo
 visibilidad: todos
 etiquetas: mayor, mayores, libro mayor, movimientos de cuenta, saldo de cuenta, auxiliar, cuadre, pdf mayor, imprimir mayor, mayor detallado, detalle del asiento, desglose, lineas agrupadas, expandir detalle, saldo inicial, saldo anterior, saldo de apertura, arrastre de saldo, cierre del ejercicio, saldo final, saldo al cierre del rango
-version: 1.10
+version: 1.11
 orden: 40
 estado: activo
 ---
@@ -92,10 +92,12 @@ encabezado de columnas (queda fijo al desplazarse), cada cuenta con su fila de
 título resaltada y su subtotal, y el **total general** al final. Debe, Haber y
 Saldo son números, así que se pueden sumar o filtrar directamente.
 
-## Personalizar las columnas (por empresa)
+## Personalizar las columnas (para ti o para la empresa)
 
-Un administrador (nivel 2 o 3) ve el botón **Personalizar** en el encabezado de la
-tarjeta de filtros. Ahí decide, **para todos los usuarios de la empresa**, cuáles
+Todo usuario ve el botón **Personalizar** en el encabezado de la tarjeta de
+filtros: con **Solo para mí** oculta columnas para sí mismo (sin poder mostrar lo
+que la empresa ocultó). Un administrador (nivel 2 o 3), con **Toda la empresa**,
+decide **para todos los usuarios de la empresa** cuáles
 de las ocho columnas (Fecha, Comprobante, Documento Ref., Tercero, Glosa, Debe,
 Haber y Saldo) salen en **pantalla**, en el **Excel** y en el **PDF**, por separado,
 y si el PDF sale **horizontal** (como siempre) o **vertical**.
@@ -111,7 +113,7 @@ y si el PDF sale **horizontal** (como siempre) o **vertical**.
 - Sin personalizar, el reporte sale igual que siempre. **Restablecer** vuelve a
   los valores por defecto.
 
-Más detalle en la guía *Personalizar un reporte para toda la empresa*.
+Más detalle en la guía *Personalizar un reporte (para ti o para toda la empresa)*.
 
 ## Llegar al documento de origen
 
@@ -183,6 +185,7 @@ exportaciones quedan bloqueados.
 
 ## Historial de cambios
 
+- **1.11** (12-12-2026) — El botón **Personalizar** lo tiene ahora todo usuario: con *Solo para mí* oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó); los administradores eligen además *Toda la empresa*. También se pueden **ocultar filtros** de la tarjeta (un filtro oculto deja de filtrar); ver la guía *Personalizar un reporte*.
 - **1.10** — Botón **Personalizar** (administradores): la empresa elige qué columnas salen en pantalla, Excel y PDF, y la orientación del PDF. Las filas de saldo, subtotal y total se acomodan a las columnas visibles.
 - **1.9** — Cada cuenta cierra con una fila **SALDO FINAL** (saldo a la fecha final), en pantalla, PDF y Excel; el subtotal queda solo con Debe y Haber.
 - **1.8** — Cada cuenta abre con su **saldo inicial** (saldo al día anterior a la fecha inicial, desde la última apertura) y aparecen las cuentas con saldo que no se movieron en el rango. En un rango que cruza de año, la apertura del Cierre del Ejercicio reinicia los saldos en vez de duplicarlos. También en PDF y Excel.

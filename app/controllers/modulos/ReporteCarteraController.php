@@ -85,16 +85,10 @@ class ReporteCarteraController extends BaseModuloController
         // en el buscador "Documento": limita el estado de cuenta a ese documento
         // y a los abonos que lo cancelan.
         $documento = mb_substr(trim((string) ($_REQUEST['documento'] ?? '')), 0, 60);
-        // Con un documento elegido se muestra su HISTORIAL COMPLETO —el documento y todos
-        // sus cobros/pagos, retenciones y notas de crédito/débito, sean de la fecha que
-        // sean—, así que el rango de fechas no aplica. Aquí, y no solo en la pantalla,
-        // para que valga igual en el PDF, el Excel y el correo.
-        $conDocumento = $documento !== '';
-
         // Pestaña: estado de cuenta (por defecto) o comportamiento de pago (clientes y proveedores).
         $vista = strtoupper(trim((string) ($_REQUEST['vista'] ?? ''))) === self::VISTA_PUNTUALIDAD ? self::VISTA_PUNTUALIDAD : self::VISTA;
 
-        return [
+        $filtros = [
             'vista'       => $vista,
             'vencimiento' => \App\Services\modulos\PuntualidadPagoService::modo((string) ($_REQUEST['vencimiento'] ?? '')),
             'tipo'        => $tipo === 'PROVEEDOR' ? 'PROVEEDOR' : 'CLIENTE',
@@ -103,8 +97,8 @@ class ReporteCarteraController extends BaseModuloController
             // estado de cuenta; los que tienen documentos en el período en comportamiento de
             // pago). Ya no hay casilla «Todos»: elegir a alguien es lo que acota.
             'todos'       => $ids === [],
-            'fecha_desde' => $conDocumento ? '' : trim((string) ($_REQUEST['fecha_desde'] ?? '')),
-            'fecha_hasta' => $conDocumento ? '' : trim((string) ($_REQUEST['fecha_hasta'] ?? '')),
+            'fecha_desde' => trim((string) ($_REQUEST['fecha_desde'] ?? '')),
+            'fecha_hasta' => trim((string) ($_REQUEST['fecha_hasta'] ?? '')),
             'documento'   => $documento,
             // Vendedor de la factura o recibo: solo existe del lado cliente.
             'id_vendedor' => $tipo !== 'PROVEEDOR' && (int) ($_REQUEST['id_vendedor'] ?? 0) > 0 ? (int) $_REQUEST['id_vendedor'] : null,
@@ -116,6 +110,32 @@ class ReporteCarteraController extends BaseModuloController
                 && ($vista === self::VISTA_PUNTUALIDAD || !str_starts_with((string) $_REQUEST['orden'], 'ATRASO'))
                 ? (string) $_REQUEST['orden'] : 'NOMBRE',
         ];
+
+        // Un filtro oculto con «Personalizar» (empresa o usuario) no filtra: vuelve a su valor
+        // por defecto aunque el navegador mande otro (p. ej. un favorito guardado antes).
+        $filtros = \App\Services\modulos\ReportePersonalizacionService::crear()
+            ->aplicarFiltrosOcultos((int) $_SESSION['id_empresa'], $this->getRutaModulo(), $filtros);
+
+        // PDF / Excel / correo de UNA tarjeta del reporte (botones de su encabezado): no es el
+        // filtro del usuario sino la entidad de esa tarjeta, así que rige aunque el filtro
+        // «entidad» esté oculto. Sin ocultos coincide con id_entidad[] (lo manda igual).
+        $idAccion = (int) ($_REQUEST['id_entidad_accion'] ?? 0);
+        if ($idAccion > 0) {
+            $filtros['ids']   = [$idAccion];
+            $filtros['todos'] = false;
+        }
+
+        // Con un documento elegido se muestra su HISTORIAL COMPLETO —el documento y todos
+        // sus cobros/pagos, retenciones y notas de crédito/débito, sean de la fecha que
+        // sean—, así que el rango de fechas no aplica. Aquí, y no solo en la pantalla,
+        // para que valga igual en el PDF, el Excel y el correo. Después de los filtros
+        // ocultos: si «Documento» está oculto, el rango de fechas vuelve a regir.
+        if ($filtros['documento'] !== '') {
+            $filtros['fecha_desde'] = '';
+            $filtros['fecha_hasta'] = '';
+        }
+
+        return $filtros;
     }
 
     private const ORDENES = ['NOMBRE', 'SALDO_DESC', 'SALDO_ASC', 'ATRASO_DESC', 'ATRASO_ASC'];

@@ -87,7 +87,7 @@ $unSoloUsuario = count($usuarios) <= 1;
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Fecha Hasta</label>
                     <input type="date" id="rec-hasta" class="form-control form-control-sm shadow-none border" style="width:125px;" value="<?= $hoy ?>">
                 </div>
-                <div>
+                <div<?= ColumnasReporte::filtro($rutaModulo, 'tipo') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Tipo <?= PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rec-tipo', 'tipo') ?></label>
                     <select id="rec-tipo" class="form-select form-select-sm shadow-none border" style="width:180px;">
                         <?php foreach ($tipos as $v => $txt): ?>

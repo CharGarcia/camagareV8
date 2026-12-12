@@ -6,7 +6,7 @@ ruta_modulo: modulos/reporte_ingresos_egresos
 tipo: modulo
 visibilidad: todos
 etiquetas: reporte de ingresos y egresos, proyecto, por proyecto, ingresos y egresos de un proyecto, obra, anulados, ingresos anulados, egresos anulados, vigentes, movimiento de dinero, cobros y pagos, por tercero, forma de pago, formas de pago, forma de cobro, con qué pagó, efectivo o transferencia, concepto, vendedor, asesor, cobros por vendedor, comisiones, asesor del cliente, otros conceptos, saldo inicial, saldos iniciales, exportar, excel detallado, pdf, imprimir, logo en el pdf, totales en el pdf, reporte de ingresos por vendedor, reporte de egresos, pdf por vendedor, anticipo, anticipos, anticipo aplicado, cruce de anticipo, ingresos repetidos, ingreso duplicado, doble conteo, saldo de anticipos, anticipos por cliente, anticipos de proveedores, anticipos recibidos, anticipos entregados, entrada de dinero, salida de dinero, flujo de caja, monetario, no monetario, solo monetarios, cruces, compensaciones, favoritos, filtro favorito, detalle del ingreso, ver comprobante, clic en la fila, agrupado, por comprobante, una fila por ingreso, sin detallar facturas, como en el ingreso, personalizar, personalizar reporte, ocultar columnas, columnas del pdf, columnas del excel, pdf horizontal, colspan, tiempo de cobro, tiempo de pago, dias de cobro, dias en cobrar, dias en pagar, a cuantos dias cobramos, a cuantos dias pagamos, tramos, 30 60 90, antiguedad del cobro, cobrado por tramo, pagado por tramo, puntualidad, filtro año, filtro mes, cobros del mes, cobros de un mes, totales fijos, totales flotantes
-version: 1.18
+version: 1.19
 orden: 30
 estado: activo
 ---
@@ -348,10 +348,12 @@ Reporte de Ventas:
 - El PDF se arma fila por fila, así que sale en segundos aunque traiga miles de
   líneas (1.000 líneas, unos 7 segundos).
 
-## Personalizar las columnas del reporte (por empresa)
+## Personalizar las columnas del reporte (para ti o para la empresa)
 
-Un administrador (nivel 2 o 3) ve el botón **Personalizar** en el encabezado de la
-tarjeta de filtros. Ahí decide, **para todos los usuarios de la empresa**, qué
+Todo usuario ve el botón **Personalizar** en el encabezado de la tarjeta de
+filtros: con **Solo para mí** oculta columnas para sí mismo (sin poder mostrar lo
+que la empresa ocultó). Un administrador (nivel 2 o 3), con **Toda la empresa**,
+decide **para todos los usuarios de la empresa** qué
 columnas salen en **pantalla**, en el **Excel** y en el **PDF** de cada forma de
 ver, y si el PDF sale **vertical u horizontal**. La ventana se abre en la vista
 que está elegida en *Ver por* (con *Anticipos* y un cliente o proveedor elegido,
@@ -374,7 +376,7 @@ en la vista de sus movimientos); arriba se puede cambiar a otra vista.
 - Sin personalizar, el reporte sale exactamente como antes. **Restablecer** vuelve
   todas las vistas a sus valores por defecto.
 
-Más detalle en la guía *Personalizar un reporte para toda la empresa*.
+Más detalle en la guía *Personalizar un reporte (para ti o para toda la empresa)*.
 
 ## Para qué se usa
 
@@ -413,6 +415,7 @@ cobró cada vendedor, qué movimientos hubo por encima de cierto monto.
 
 ## Historial de cambios
 
+- **1.19** (12-12-2026) — El botón **Personalizar** lo tiene ahora todo usuario: con *Solo para mí* oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó); los administradores eligen además *Toda la empresa*. También se pueden **ocultar filtros** de la tarjeta (un filtro oculto deja de filtrar); ver la guía *Personalizar un reporte*.
 - **1.18** — Filtros **Año** y **Mes**: ponen solas las fechas Desde y Hasta (un mes o el año completo). En Tiempo de cobro/pago, la fila de totales lleva los porcentajes por tramo y queda **flotante** al pie de la ventana.
 - **1.17** — Nueva forma de ver **Tiempo de cobro/pago**: días desde la emisión de cada factura, recibo, compra o saldo inicial hasta su cobro o pago, con el valor por tramos de días (selector **Tramos**), totales, días promedio por valor y porcentajes, en pantalla, Excel y PDF.
 - **1.16** — Botón **Personalizar** (administradores): la empresa elige qué columnas salen en pantalla, Excel y PDF de cada vista y la orientación del PDF. La cabecera de la tabla y los avisos (sin resultados, generando…) ocupan siempre el ancho exacto de las columnas visibles.
