@@ -5,7 +5,7 @@ categoria: Reportes
 tipo: guia
 visibilidad: todos
 etiquetas: personalizar reporte, reportes de produccion, personalizar, columnas del reporte, ocultar columnas, mostrar columnas, quitar columna, no quiero ver una columna, columnas del pdf, columnas del excel, orientación del pdf, pdf horizontal, pdf vertical, hoja horizontal, hoja vertical, apaisado, retrato, configurar reporte, reporte por empresa, botón personalizar, no veo el botón personalizar, restablecer reporte, solo administradores, nivel 2, nivel 3, reporte de compras, reporte de ventas, cuentas por cobrar, cuentas por pagar, cartera, agregar columna, columna ruc, columna vendedor, raya, columna no disponible, reporte de cartera, estado de cuenta, reporte consolidado, flujo de caja, saldo acumulado, sin saldo
-version: 1.10
+version: 1.11
 orden: 37
 estado: activo
 ---
@@ -38,7 +38,7 @@ tal como lo dejó el administrador.
 | Reportes de producción | Sí | Las cuatro pestañas (producción por producto, consumo de insumos, órdenes cerradas y costo por mes) |
 | Recorrido de usuarios | Sí | La lista de paradas (pantalla, Excel y PDF por separado). El mapa no cambia |
 | Flujo de Caja | Sí | La tabla por período (pantalla, Excel y PDF por separado). Sin la columna Saldo en pantalla, el gráfico muestra barras de entradas y salidas |
-| Reporte de Ingresos y Egresos | Sí | Todas las formas de ver (documento agrupado y detalle, tercero, forma, día, mes, anticipos y los movimientos de anticipo de un cliente o proveedor); cada formato conserva sus columnas y se eligen las que se ocultan. La hoja *Cobros y pagos* del Excel no se personaliza |
+| Reporte de Ingresos y Egresos | Sí | Todas las formas de ver (documento agrupado y detalle, tercero, forma, día, mes, tiempo de cobro/pago —sus columnas por tramo como un solo grupo—, anticipos y los movimientos de anticipo de un cliente o proveedor); cada formato conserva sus columnas y se eligen las que se ocultan. La hoja *Cobros y pagos* del Excel no se personaliza |
 | Mayores | Sí | Las ocho columnas de los movimientos (pantalla, Excel y PDF por separado) y la orientación del PDF; las filas de saldo, subtotal y total se acomodan solas |
 
 En Cuentas por Cobrar y Cuentas por Pagar las vistas *Por cliente / Por
@@ -130,6 +130,7 @@ confirmación antes de hacerlo.
 
 ## Historial de cambios
 
+- **1.11** (11-12-2026) — Reporte de Ingresos y Egresos: la nueva vista **Tiempo de cobro/pago** también se personaliza; sus columnas por tramo se muestran u ocultan como un solo grupo.
 - **1.10** (11-12-2026) — Disponible en **Mayores** (sin la columna Fecha o Saldo, ese dato pasa a la etiqueta de SALDO INICIAL / FINAL).
 - **1.9** (11-12-2026) — Disponible en el **Reporte de Ingresos y Egresos** (todas sus vistas; las hojas *Ingresos y Egresos* y *Detalle completo* del Excel siguen a las vistas Documento agrupado y detalle).
 - **1.8** (10-12-2026) — Disponible en **Flujo de Caja**: se puede quitar la columna *Saldo* (saldo acumulado) y activar *Neto*.

@@ -5,8 +5,8 @@ categoria: Reportes
 ruta_modulo: modulos/reporte_ingresos_egresos
 tipo: modulo
 visibilidad: todos
-etiquetas: reporte de ingresos y egresos, proyecto, por proyecto, ingresos y egresos de un proyecto, obra, anulados, ingresos anulados, egresos anulados, vigentes, movimiento de dinero, cobros y pagos, por tercero, forma de pago, formas de pago, forma de cobro, con qué pagó, efectivo o transferencia, concepto, vendedor, asesor, cobros por vendedor, comisiones, asesor del cliente, otros conceptos, saldo inicial, saldos iniciales, exportar, excel detallado, pdf, imprimir, logo en el pdf, totales en el pdf, reporte de ingresos por vendedor, reporte de egresos, pdf por vendedor, anticipo, anticipos, anticipo aplicado, cruce de anticipo, ingresos repetidos, ingreso duplicado, doble conteo, saldo de anticipos, anticipos por cliente, anticipos de proveedores, anticipos recibidos, anticipos entregados, entrada de dinero, salida de dinero, flujo de caja, monetario, no monetario, solo monetarios, cruces, compensaciones, favoritos, filtro favorito, detalle del ingreso, ver comprobante, clic en la fila, agrupado, por comprobante, una fila por ingreso, sin detallar facturas, como en el ingreso, personalizar, personalizar reporte, ocultar columnas, columnas del pdf, columnas del excel, pdf horizontal, colspan
-version: 1.16
+etiquetas: reporte de ingresos y egresos, proyecto, por proyecto, ingresos y egresos de un proyecto, obra, anulados, ingresos anulados, egresos anulados, vigentes, movimiento de dinero, cobros y pagos, por tercero, forma de pago, formas de pago, forma de cobro, con qué pagó, efectivo o transferencia, concepto, vendedor, asesor, cobros por vendedor, comisiones, asesor del cliente, otros conceptos, saldo inicial, saldos iniciales, exportar, excel detallado, pdf, imprimir, logo en el pdf, totales en el pdf, reporte de ingresos por vendedor, reporte de egresos, pdf por vendedor, anticipo, anticipos, anticipo aplicado, cruce de anticipo, ingresos repetidos, ingreso duplicado, doble conteo, saldo de anticipos, anticipos por cliente, anticipos de proveedores, anticipos recibidos, anticipos entregados, entrada de dinero, salida de dinero, flujo de caja, monetario, no monetario, solo monetarios, cruces, compensaciones, favoritos, filtro favorito, detalle del ingreso, ver comprobante, clic en la fila, agrupado, por comprobante, una fila por ingreso, sin detallar facturas, como en el ingreso, personalizar, personalizar reporte, ocultar columnas, columnas del pdf, columnas del excel, pdf horizontal, colspan, tiempo de cobro, tiempo de pago, dias de cobro, dias en cobrar, dias en pagar, a cuantos dias cobramos, a cuantos dias pagamos, tramos, 30 60 90, antiguedad del cobro, cobrado por tramo, pagado por tramo, puntualidad
+version: 1.17
 orden: 30
 estado: activo
 ---
@@ -208,9 +208,55 @@ las hojas del Excel.
 - **Forma de cobro/pago**: cuánto entró y salió por cada forma (efectivo, cada
   banco, tarjeta…).
 - **Fecha** y **Mes**: ingresos, egresos y neto por día o por mes.
+- **Tiempo de cobro/pago**: a cuántos días desde su emisión se cobró cada factura o
+  se pagó cada compra, con el valor repartido por tramos de días (ver *Tiempo de
+  cobro/pago*, más abajo).
 - **Anticipos (saldos)**: saldo anterior, recibido/entregado, aplicado y saldo
   final de anticipos por cliente y proveedor (ver *Anticipos: saldos por cliente
   y proveedor*).
+
+## Tiempo de cobro/pago: ¿a cuántos días se cobró cada factura? ¿a cuántos se pagó cada compra?
+
+La forma de ver **Tiempo de cobro/pago** muestra, por cada factura, recibo o saldo
+inicial cobrado (ingresos) y cada compra, liquidación o saldo inicial pagado
+(egresos), **cuántos días pasaron desde la emisión del documento hasta el
+cobro o pago**, y en qué **tramo de días** cae ese valor. Es la misma idea que el
+*Cobrado por tramo de días* del Comportamiento de pago del **Reporte de Cartera**,
+pero mirada desde los cobros y pagos del período: las fechas eligen **los
+ingresos y egresos** del período, no las facturas.
+
+- **Tramos**: al elegir esta vista aparece el selector **Tramos** (30·60·90 por
+  defecto, 15·30·60·90, 30·60·90·120, 15·30·45·60·90 o 30·60·90·180·360 días),
+  los mismos de Cartera y Cuentas por Cobrar. Tiene estrella de favorito.
+- **Días** = fecha del ingreso o egreso − fecha de emisión del documento. Si se
+  cobró antes de la fecha del documento sale negativo y cuenta en el primer tramo.
+- Cada línea pone su valor cobrado o pagado en la columna de su tramo (*Cobrado
+  0–30 días*, *31–60*, …; con egresos dice *Pagado*). Si una factura se cobró por
+  partes en varios ingresos, cada parte va a su tramo.
+- Al final de cada flujo:
+  - fila **TOTAL** con lo cobrado/pagado, el total de cada tramo y los **días
+    promedio pesados por el valor** (*prom.*): lo cobrado pronto pesa más que un
+    centavo cobrado tarde;
+  - fila **% del valor en cada tramo**; al pasar el mouse sobre cada porcentaje se
+    ve el acumulado hasta ese tramo (por ejemplo, «hasta 60 días: 90%»).
+- Con **Ingresos y Egresos** los dos flujos salen por separado, cada uno con sus
+  totales: cobros y pagos no se suman entre sí.
+- Solo entran las líneas que cobran o pagan un documento **registrado en el
+  sistema**. Las de otros conceptos no tienen documento y no aparecen. Si hay
+  cobros de facturas o compras que no están en el sistema (sin enlace al
+  documento, por ejemplo migradas), un aviso al pie dice cuántas líneas quedaron
+  fuera; en el PDF y el Excel va en los filtros como *No incluidas*.
+- Respeta los demás filtros (fechas, tercero, vendedor, forma, concepto,
+  movimientos, búsqueda…). Clic en una fila abre el ingreso o egreso.
+- **PDF**: un listado por flujo con su total, el porcentaje por tramo debajo y,
+  en la banda de indicadores, lo cobrado/pagado, los días promedio y el
+  porcentaje cobrado/pagado en el primer tramo. Sale horizontal (se puede
+  cambiar con **Personalizar**).
+- **Excel**: hoja **Tiempo de cobro-pago** con fechas y valores como números,
+  una columna por tramo y, por cada flujo, su total y sus porcentajes (entre
+  paréntesis, el acumulado).
+- **Personalizar** permite ocultar columnas de esta vista; las columnas por
+  tramo se muestran u ocultan como un solo grupo.
 
 ## Ver el detalle de un ingreso o egreso
 
@@ -363,6 +409,7 @@ cobró cada vendedor, qué movimientos hubo por encima de cierto monto.
 
 ## Historial de cambios
 
+- **1.17** — Nueva forma de ver **Tiempo de cobro/pago**: días desde la emisión de cada factura, recibo, compra o saldo inicial hasta su cobro o pago, con el valor por tramos de días (selector **Tramos**), totales, días promedio por valor y porcentajes, en pantalla, Excel y PDF.
 - **1.16** — Botón **Personalizar** (administradores): la empresa elige qué columnas salen en pantalla, Excel y PDF de cada vista y la orientación del PDF. La cabecera de la tabla y los avisos (sin resultados, generando…) ocupan siempre el ancho exacto de las columnas visibles.
 - **1.15** — Los botones **Limpiar** y **Mostrar** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros. El botón «Buscar» pasa a llamarse «Mostrar».
 - **1.14** — Columna **Forma de cobro/pago** en las vistas Documento (agrupado y detalle), en pantalla y en el PDF; en la primera hoja del Excel van detalladas (una por renglón, con operación bancaria, cheque y referencia).

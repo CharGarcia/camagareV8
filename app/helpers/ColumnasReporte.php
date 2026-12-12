@@ -617,6 +617,24 @@ final class ColumnasReporte
                     'titulo' => 'Mes', 'auto' => 'P', 'excel_propio' => true,
                     'columnas' => self::RIE_PERIODO['MES'],
                 ],
+                // Tiempo de cobro/pago: una fila por documento cobrado o pagado (factura, recibo,
+                // compra, liquidación, saldo inicial) con los días desde su emisión. «tramos» es
+                // una columna aquí; el controlador la abre en una por tramo (selector «Tramos»).
+                'TIEMPO' => [
+                    'titulo' => 'Tiempo de cobro/pago', 'auto' => 'L', 'excel_propio' => true,
+                    'columnas' => [
+                        'flujo'           => ['titulo' => 'Flujo', 'nombre' => 'Flujo (Ingreso / Egreso; en el PDF van en listados separados)', 'ancho' => 6, 'no' => ['pdf']],
+                        'numero'          => ['titulo' => 'Número', 'nombre' => 'N° de ingreso / egreso', 'fija' => true, 'ancho' => 10],
+                        'fecha'           => ['titulo' => 'Fecha cobro/pago', 'alinear' => 'centro', 'ancho' => 7],
+                        'tercero'         => ['titulo' => 'Tercero', 'nombre' => 'Cliente / Proveedor', 'ancho' => 16],
+                        'documento'       => ['titulo' => 'Documento', 'nombre' => 'Documento cobrado o pagado (tipo y número)', 'ancho' => 13],
+                        'emision'         => ['titulo' => 'Emisión', 'nombre' => 'Fecha de emisión del documento', 'alinear' => 'centro', 'ancho' => 7],
+                        'valor_documento' => ['titulo' => 'Valor doc.', 'nombre' => 'Valor del documento', 'alinear' => 'der', 'ancho' => 7],
+                        'dias'            => ['titulo' => 'Días', 'nombre' => 'Días desde la emisión hasta el cobro/pago', 'alinear' => 'centro', 'ancho' => 5],
+                        'monto'           => ['titulo' => 'Cobrado/pagado', 'nombre' => 'Valor cobrado o pagado en el comprobante', 'alinear' => 'der', 'ancho' => 8],
+                        'tramos'          => ['titulo' => 'Por tramo de días', 'nombre' => 'Valor por tramo de días (una columna por tramo)', 'alinear' => 'der', 'ancho' => 7],
+                    ],
+                ],
                 'ANTICIPOS' => [
                     'titulo' => 'Anticipos (saldos)', 'auto' => 'P', 'excel_propio' => true,
                     'columnas' => [

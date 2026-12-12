@@ -647,6 +647,39 @@ class ReporteIngresosEgresosRepository extends BaseRepository
     }
 
     /**
+     * Vista «Tiempo de cobro/pago»: las líneas que cobran o pagan un documento con fecha de
+     * emisión conocida (factura, recibo, factura de reembolso, compra, liquidación, saldo
+     * inicial), con `dias` = fecha del ingreso/egreso − emisión del documento. Las líneas de
+     * otros conceptos no tienen documento y quedan fuera. Mismos filtros que el detalle, sin
+     * tope: los totales por tramo se calculan sobre todas. Primero los ingresos.
+     */
+    public function getTiempoCobro(int $idEmpresa, array $f): array
+    {
+        [$union, $params] = $this->armarUnion($idEmpresa, $f, true);
+        $textoWhere = $this->filtroTexto($f, $params);
+        $sql = "SELECT r.*, (r.fecha::date - r.fecha_documento::date) AS dias
+                FROM ( $union ) r
+                WHERE r.fecha_documento IS NOT NULL $textoWhere
+                ORDER BY r.tipo_flujo DESC, r.fecha DESC, r.numero DESC, r.tipo_documento, r.numero_documento";
+        return $this->q($sql, $params)->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Líneas que cobran o pagan una factura, recibo, compra, liquidación o saldo inicial que
+     * no se encontró (sin enlace al documento, p. ej. migradas): sin fecha de emisión no
+     * entran en «Tiempo de cobro/pago». Se cuentan para avisarlo.
+     */
+    public function contarTiempoSinEmision(int $idEmpresa, array $f): int
+    {
+        [$union, $params] = $this->armarUnion($idEmpresa, $f, true);
+        $textoWhere = $this->filtroTexto($f, $params);
+        $sql = "SELECT count(*) FROM ( $union ) r
+                WHERE r.fecha_documento IS NULL
+                  AND r.tipo_documento IN ('FACTURA', 'RECIBO', 'FACTURA_REEMBOLSO', 'SALDO_INICIAL', 'COMPRA', 'LIQUIDACION') $textoWhere";
+        return (int) $this->q($sql, $params)->fetchColumn();
+    }
+
+    /**
      * Una fila por comprobante para la primera hoja del Excel: número, fecha, tercero,
      * valor, el cuerpo del comprobante (sus líneas, una por renglón), observaciones y
      * asesor. Parte de las mismas líneas que getReporteDetallado() (mismos filtros, sin

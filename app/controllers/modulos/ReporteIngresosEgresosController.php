@@ -8,6 +8,7 @@ use App\repositories\modulos\ReporteIngresosEgresosRepository;
 use App\repositories\modulos\VendedorRepository;
 use App\Helpers\ColumnasReporte;
 use App\Services\modulos\ReportePersonalizacionService;
+use App\Services\modulos\PuntualidadPagoService;
 
 class ReporteIngresosEgresosController extends BaseModuloController
 {
@@ -17,7 +18,7 @@ class ReporteIngresosEgresosController extends BaseModuloController
     private const XL_FECHA_HORA = 'dd-mm-yyyy hh:mm:ss';
 
     /** Formas de ver distintas de Documento (detalle). */
-    private const VISTAS_RESUMEN = ['TERCERO', 'FORMA', 'FECHA', 'MES', 'ANTICIPOS'];
+    private const VISTAS_RESUMEN = ['TERCERO', 'FORMA', 'FECHA', 'MES', 'ANTICIPOS', 'TIEMPO'];
 
     private const OPERACIONES =['TRANSFERENCIA' => 'Transferencia', 'DEPOSITO' => 'Depósito', 'DEBITO' => 'Débito', 'CHEQUE' => 'Cheque'];
 
@@ -48,6 +49,7 @@ class ReporteIngresosEgresosController extends BaseModuloController
             'proyectos'   => $this->repository->getProyectos($idEmpresa),
             'vendedores'  => (new VendedorRepository())->getVendedoresActivos($idEmpresa),
             'anios'       => $this->repository->getAnios($idEmpresa),
+            'tramosOpciones' => PuntualidadPagoService::TRAMOS_OPCIONES,
             // Cabecera de la vista por defecto (Documento agrupado) antes de la primera consulta:
             // la dibuja el navegador con estas columnas (y la rehace si se personaliza).
             'cabInicio'   => ReportePersonalizacionService::crear()->pantallaJs($idEmpresa, $this->getRutaModulo(), 'COMPROBANTE'),
@@ -60,7 +62,7 @@ class ReporteIngresosEgresosController extends BaseModuloController
     {
         return [
             'tipo_flujo'        => strtoupper(trim($_REQUEST['tipo_flujo'] ?? 'AMBOS')),
-            'ver_por'           => strtoupper(trim($_REQUEST['ver_por'] ?? 'COMPROBANTE')), // DETALLE | COMPROBANTE | TERCERO | FORMA | FECHA | MES | ANTICIPOS
+            'ver_por'           => strtoupper(trim($_REQUEST['ver_por'] ?? 'COMPROBANTE')), // DETALLE | COMPROBANTE | TERCERO | FORMA | FECHA | MES | ANTICIPOS | TIEMPO
             'fecha_desde'       => trim($_REQUEST['fecha_desde'] ?? ''),
             'fecha_hasta'       => trim($_REQUEST['fecha_hasta'] ?? ''),
             'tercero_tipo'      => strtoupper(trim($_REQUEST['tercero_tipo'] ?? '')),
@@ -77,6 +79,8 @@ class ReporteIngresosEgresosController extends BaseModuloController
             'buscar'            => trim($_REQUEST['buscar'] ?? ''),
             // TODOS | MONETARIOS (sin lo cobrado/pagado con formas que no mueven dinero:
             // Anticipo, Otros) | NO_MONETARIOS (solo eso)
+            // Vista Tiempo de cobro/pago: límites de los tramos de días («30,60,90»), normalizados.
+            'tramos'            => implode(',', PuntualidadPagoService::tramos((string) ($_REQUEST['tramos'] ?? ''))),
             'movimientos'       => in_array($mov = strtoupper(trim($_REQUEST['movimientos'] ?? '')), ['MONETARIOS', 'NO_MONETARIOS'], true) ? $mov : 'TODOS',
         ];
     }
@@ -92,6 +96,9 @@ class ReporteIngresosEgresosController extends BaseModuloController
             $stats = $this->repository->getEstadisticas($idEmpresa, $f);
             // Columnas de la vista en pantalla, sin las que la empresa ocultó («Personalizar»).
             $vista = $this->vistaPersonalizacion($f);
+            if ($vista === 'TIEMPO') {
+                $this->rotulosTramo = self::tramosTiempo($f)['rotulos'];
+            }
             $oc    = $this->ocultas($vista, 'pantalla');
             $n     = $this->nColumnas($vista, $oc);
 
@@ -118,6 +125,11 @@ class ReporteIngresosEgresosController extends BaseModuloController
                     $mov  = $this->repository->getAnticiposMovimientos($idEmpresa, $f);
                     $rows = $mov['movimientos'];
                     $rowsHtml = $this->renderAnticiposMovimientos($mov, $oc, $n);
+                    break;
+                case 'TIEMPO':
+                    $rows = $this->repository->getTiempoCobro($idEmpresa, $f);
+                    $rowsHtml = $this->renderTiempo($rows, $f, $oc, $n)
+                               . self::avisoSinEmision($this->repository->contarTiempoSinEmision($idEmpresa, $f), $n);
                     break;
                 case 'ANTICIPOS':
                     $rows = $this->repository->getAnticiposResumen($idEmpresa, $f);
@@ -250,7 +262,10 @@ class ReporteIngresosEgresosController extends BaseModuloController
     /** Número de columnas visibles en pantalla (para los colspan de las filas de aviso). */
     private function nColumnas(string $vista, array $ocultas): int
     {
-        return max(1, count($this->columnasPantalla($vista, $ocultas)));
+        $cols = $this->columnasPantalla($vista, $ocultas);
+        // Tiempo de cobro/pago: «tramos» se abre en una columna por tramo.
+        $extra = ($vista === 'TIEMPO' && isset($cols['tramos']) && $this->rotulosTramo) ? count($this->rotulosTramo) - 1 : 0;
+        return max(1, count($cols) + $extra);
     }
 
     /** Fila de encabezado de la tabla en pantalla para la vista. */
@@ -263,6 +278,14 @@ class ReporteIngresosEgresosController extends BaseModuloController
             $cls = trim(ColumnasReporte::claseAlinear($c['alinear'])
                 . ($clave === $claves[0] ? ' ps-3' : '')
                 . ($clave === end($claves) ? ' pe-3' : ''));
+            if ($clave === 'tramos' && $vista === 'TIEMPO' && $this->rotulosTramo) {
+                // Una columna por tramo de días (selector «Tramos»).
+                $ult = count($this->rotulosTramo) - 1;
+                foreach ($this->rotulosTramo as $i => $rotulo) {
+                    $html .= '<th data-col="tramos" class="text-end' . ($i === $ult && $clave === end($claves) ? ' pe-3' : '') . '">' . htmlspecialchars($rotulo) . '</th>';
+                }
+                continue;
+            }
             $html .= '<th data-col="' . $clave . '"' . ($cls !== '' ? ' class="' . $cls . '"' : '') . '>' . htmlspecialchars($c['titulo']) . '</th>';
         }
         return $html . '</tr>';
@@ -578,6 +601,13 @@ class ReporteIngresosEgresosController extends BaseModuloController
                 'Generado' => date('d-m-Y H:i:s'),
             ];
 
+            if ($this->vistaPersonalizacion($f) === 'TIEMPO') {
+                $info['Tramos'] = implode(' · ', self::tramosTiempo($f)['limites']) . ' días (desde la emisión del documento)';
+                $sinEmision = $this->repository->contarTiempoSinEmision($idEmpresa, $f);
+                if ($sinEmision > 0) {
+                    $info['No incluidas'] = $sinEmision . ' línea(s) de documentos no registrados en el sistema (sin fecha de emisión)';
+                }
+            }
             $resumen = $this->hojaResumen($idEmpresa, $f);
             $libro   = $svc->construirSpreadsheet($resumen['headers'], $resumen['data'], 'Ingresos y Egresos', $nombreEmpresa, $info, $resumen['formatos']);
             // Detalle y Observaciones son textos largos (el detalle trae una línea por
@@ -602,7 +632,7 @@ class ReporteIngresosEgresosController extends BaseModuloController
                 $exp = $this->hojaVista($idEmpresa, $f, $vista);
                 $hojaModo = match ($vista) {
                     'TERCERO' => 'Por tercero', 'FORMA' => 'Por forma de pago', 'FECHA' => 'Por día',
-                    'ANTICIPOS', 'ANTICIPOS_MOV' => 'Anticipos', default => 'Por mes',
+                    'ANTICIPOS', 'ANTICIPOS_MOV' => 'Anticipos', 'TIEMPO' => 'Tiempo de cobro-pago', default => 'Por mes',
                 };
                 $svc->agregarHoja($libro, $exp['headers'], $exp['data'], $hojaModo, $exp['formatos']);
             }
@@ -857,6 +887,9 @@ class ReporteIngresosEgresosController extends BaseModuloController
         $fl  = static fn ($r): string => ($r['tipo_flujo'] ?? '') === 'INGRESO' ? 'Ingreso' : 'Egreso';
         $din = static fn (string $campo): \Closure => static fn ($r) => (float) ($r[$campo] ?? 0);
         $ent = static fn (string $campo): \Closure => static fn ($r) => (int) ($r[$campo] ?? 0);
+        if ($vista === 'TIEMPO') {
+            return $this->hojaTiempo($idEmpresa, $f);
+        }
         $oc  = $this->ocultas($vista, 'excel');
         switch ($vista) {
             case 'TERCERO':
@@ -947,6 +980,10 @@ class ReporteIngresosEgresosController extends BaseModuloController
 
         try {
             $modo = in_array($f['ver_por'], [...self::VISTAS_RESUMEN, 'COMPROBANTE'], true) ? $f['ver_por'] : 'DETALLE';
+            if ($modo === 'TIEMPO') {
+                $this->pdfTiempo($idEmpresa, $f);
+                exit;
+            }
             if ($modo === 'ANTICIPOS' && $this->anticiposDeUnTercero($f)) {
                 // Movimientos de un tercero: primero la fila del saldo anterior.
                 $modo  = 'ANTICIPOS_MOV';
@@ -1024,7 +1061,9 @@ class ReporteIngresosEgresosController extends BaseModuloController
             'COMPROBANTE' => ' · Documentos agrupados',
             'TERCERO' => ' · Por tercero', 'FORMA' => ' · Por forma de cobro/pago',
             'FECHA'   => ' · Por día', 'MES' => ' · Por mes',
-            'ANTICIPOS', 'ANTICIPOS_MOV' => ' · Anticipos', default => '',
+            'ANTICIPOS', 'ANTICIPOS_MOV' => ' · Anticipos',
+            'TIEMPO'  => match ($f['tipo_flujo']) { 'INGRESO' => ' · Tiempo de cobro', 'EGRESO' => ' · Tiempo de pago', default => ' · Tiempo de cobro/pago' },
+            default => '',
         };
         $sub = [];
         if ($f['id_vendedor'] > 0) {
@@ -1251,5 +1290,319 @@ class ReporteIngresosEgresosController extends BaseModuloController
         // entero, no de la línea).
         $cols[] = ['k' => 'formas', 'lbl' => 'Forma de cobro/pago', 'w' => 9, 'cls' => '', 'val' => $txt('formas_nombres', 9)];
         return array_merge($cols, $montos('monto', 7.5));
+    }
+
+    // ── Tiempo de cobro/pago (vista TIEMPO) ───────────────────────────────────
+    // Por cada documento cobrado o pagado (factura, recibo, compra, liquidación, saldo
+    // inicial): días desde su emisión hasta la fecha del ingreso/egreso y en qué tramo de
+    // días cae ese valor. Los tramos son los del Comportamiento de pago del Reporte de
+    // Cartera (PuntualidadPagoService::tramos()): 0–30, 31–60, 61–90 y más de 90, etc.
+
+    /** Rótulos de las columnas por tramo en la petición actual (vacío fuera de TIEMPO). */
+    private array $rotulosTramo = [];
+
+    /** Límites de los tramos y sus rótulos («Cobrado 0–30 días»…; con ambos flujos, sin verbo). */
+    private static function tramosTiempo(array $f): array
+    {
+        $limites = PuntualidadPagoService::tramos((string) ($f['tramos'] ?? ''));
+        $verbo   = match ($f['tipo_flujo']) { 'INGRESO' => 'Cobrado ', 'EGRESO' => 'Pagado ', default => '' };
+        return [
+            'limites' => $limites,
+            'rotulos' => array_map(static fn (string $r): string => $verbo . $r, PuntualidadPagoService::rotulosTramos($limites)),
+        ];
+    }
+
+    /** Tramo al que cae un valor cobrado/pagado $dias después de la emisión (antes de emitir: el primero). */
+    private static function indiceTramo(int $dias, array $limites): int
+    {
+        foreach ($limites as $i => $t) {
+            if ($dias <= $t) {
+                return $i;
+            }
+        }
+        return count($limites);
+    }
+
+    /**
+     * Agrupa las líneas por flujo (ingresos primero) con sus totales: valor, valor por tramo,
+     * porcentaje de cada tramo y días promedio pesados por el valor (lo que se cobró pronto
+     * pesa más que un centavo cobrado tarde).
+     */
+    private static function analizarTiempo(array $rows, array $limites): array
+    {
+        $nT = count($limites) + 1;
+        $grupos = [];
+        foreach ($rows as $r) {
+            $fl = ($r['tipo_flujo'] ?? '') === 'INGRESO' ? 'INGRESO' : 'EGRESO';
+            $r['dias']  = (int) ($r['dias'] ?? 0);
+            $r['tramo'] = self::indiceTramo($r['dias'], $limites);
+            $m = (float) ($r['monto'] ?? 0);
+            $grupos[$fl] ??= ['flujo' => $fl, 'filas' => [], 'monto' => 0.0, 'tramos' => array_fill(0, $nT, 0.0), 'dias_monto' => 0.0];
+            $grupos[$fl]['filas'][]               = $r;
+            $grupos[$fl]['monto']                += $m;
+            $grupos[$fl]['tramos'][$r['tramo']]  += $m;
+            $grupos[$fl]['dias_monto']           += $m * $r['dias'];
+        }
+        foreach ($grupos as &$g) {
+            $total = $g['monto'];
+            $g['dias_promedio'] = abs($total) > 0.005 ? $g['dias_monto'] / $total : null;
+            $g['pct'] = array_map(static fn (float $v): ?float => abs($total) > 0.005 ? $v * 100 / $total : null, $g['tramos']);
+            $acum = 0.0;
+            $g['pct_acum'] = array_map(static function (?float $p) use (&$acum): ?float {
+                if ($p === null) return null;
+                $acum += $p;
+                return $acum;
+            }, $g['pct']);
+        }
+        unset($g);
+        return array_values(array_filter([$grupos['INGRESO'] ?? null, $grupos['EGRESO'] ?? null]));
+    }
+
+    /** "60.0%" (o «—» sin valor). */
+    private static function pctTxt(?float $p): string
+    {
+        return $p === null ? '—' : number_format($p, 1) . '%';
+    }
+
+    /** Etiqueta de la fila de totales de un grupo. */
+    private static function etiquetaTotalTiempo(array $g, bool $porFlujo): string
+    {
+        $n = count($g['filas']);
+        return ($porFlujo ? ($g['flujo'] === 'INGRESO' ? 'TOTAL INGRESOS' : 'TOTAL EGRESOS') : 'TOTALES')
+             . " ({$n} " . ($n === 1 ? 'documento' : 'documentos') . ')';
+    }
+
+    /** Tipo y número del documento cobrado o pagado. */
+    private static function documentoTiempo(array $r): string
+    {
+        return trim(($r['tipo_documento'] ?? '') . ' ' . ($r['numero_documento'] ?? ''));
+    }
+
+    /** Fila de aviso al pie: cobros/pagos de documentos sin fecha de emisión conocida (no entran). */
+    private static function avisoSinEmision(int $sinEmision, int $n): string
+    {
+        if ($sinEmision <= 0) {
+            return '';
+        }
+        return '<tr><td colspan="' . $n . '" class="small text-muted bg-warning bg-opacity-10"><i class="bi bi-exclamation-triangle text-warning me-1"></i>'
+             . $sinEmision . ($sinEmision === 1 ? ' línea cobra o paga un documento que no está registrado en el sistema' : ' líneas cobran o pagan documentos que no están registrados en el sistema')
+             . ' (sin enlace a la factura, compra o saldo inicial, p. ej. migradas): sin su fecha de emisión no se incluyen aquí.</td></tr>';
+    }
+
+    private function renderTiempo(array $rows, array $f, array $oc, int $n): string
+    {
+        if (!$rows) {
+            return self::filaVacia($n, 'bi-hourglass-split', 'Sin facturas, recibos, compras ni saldos iniciales cobrados o pagados con los filtros seleccionados.');
+        }
+        $tr     = self::tramosTiempo($f);
+        $grupos = self::analizarTiempo($rows, $tr['limites']);
+        $nT     = count($tr['rotulos']);
+        $porFlujo = $f['tipo_flujo'] === 'AMBOS' || count($grupos) > 1;
+        $dinero = static fn ($v): string => '$' . number_format((float) $v, 2);
+        $fecha  = static fn ($v): string => !empty($v) ? date('d-m-Y', strtotime((string) $v)) : '—';
+        // La etiqueta de los totales ocupa las columnas visibles antes de «Días».
+        $span = count(array_diff(['flujo', 'numero', 'fecha', 'tercero', 'documento', 'emision', 'valor_documento'], array_keys($oc)));
+
+        $h = '';
+        foreach ($grupos as $g) {
+            $signo = $g['flujo'] === 'INGRESO' ? 'text-success' : 'text-danger';
+            foreach ($g['filas'] as $r) {
+                $celdasTramo = '';
+                for ($i = 0; $i < $nT; $i++) {
+                    $celdasTramo .= '<td class="text-end">' . ($i === $r['tramo'] ? $dinero($r['monto']) : '') . '</td>';
+                }
+                $h .= self::trComprobante($r['tipo_flujo'], (int) $r['id_comprobante'], (string) ($r['numero'] ?? ''), (string) ($r['tercero_nombre'] ?? ''))
+                    . self::unirCeldas([
+                        'flujo'           => '<td>' . $this->badgeFlujo($r['tipo_flujo']) . '</td>',
+                        'numero'          => '<td><code class="text-secondary">' . htmlspecialchars((string) ($r['numero'] ?? '')) . '</code></td>',
+                        'fecha'           => '<td class="text-center">' . $fecha($r['fecha'] ?? null) . '</td>',
+                        'tercero'         => self::tdRecortado($r['tercero_nombre'] ?? '—', 200),
+                        'documento'       => '<td class="text-nowrap"><span class="badge bg-light text-dark border">' . htmlspecialchars((string) ($r['tipo_documento'] ?? '')) . '</span> '
+                                           . htmlspecialchars((string) ($r['numero_documento'] ?? '')) . '</td>',
+                        'emision'         => '<td class="text-center">' . $fecha($r['fecha_documento'] ?? null) . '</td>',
+                        'valor_documento' => '<td class="text-end text-muted">' . (($r['monto_documento'] ?? null) !== null ? $dinero($r['monto_documento']) : '') . '</td>',
+                        'dias'            => '<td class="text-center fw-bold">' . $r['dias'] . '</td>',
+                        'monto'           => '<td class="text-end fw-bold ' . $signo . '">' . $dinero($r['monto']) . '</td>',
+                        'tramos'          => $celdasTramo,
+                    ], $oc)
+                    . '</tr>';
+            }
+            $totTramo = '';
+            $pctTramo = '';
+            for ($i = 0; $i < $nT; $i++) {
+                $totTramo .= '<td class="text-end">' . $dinero($g['tramos'][$i]) . '</td>';
+                $pctTramo .= '<td class="text-end" title="Acumulado hasta este tramo: ' . self::pctTxt($g['pct_acum'][$i]) . '">' . self::pctTxt($g['pct'][$i]) . '</td>';
+            }
+            $h .= '<tr class="table-light fw-bold"><td colspan="' . $span . '" class="text-end">' . self::etiquetaTotalTiempo($g, $porFlujo) . '</td>'
+                . self::unirCeldas([
+                    'dias'   => '<td class="text-center" title="Días promedio pesados por el valor cobrado/pagado">'
+                              . ($g['dias_promedio'] === null ? '—' : 'prom. ' . number_format($g['dias_promedio'], 0)) . '</td>',
+                    'monto'  => '<td class="text-end ' . $signo . '">' . $dinero($g['monto']) . '</td>',
+                    'tramos' => $totTramo,
+                ], $oc)
+                . '</tr>'
+                . '<tr class="table-light small text-muted"><td colspan="' . $span . '" class="text-end">% del valor en cada tramo</td>'
+                . self::unirCeldas(['dias' => '<td></td>', 'monto' => '<td class="text-end">100%</td>', 'tramos' => $pctTramo], $oc)
+                . '</tr>';
+        }
+        return $h;
+    }
+
+    /**
+     * Hoja «Tiempo de cobro/pago» del Excel: una fila por documento y, por cada flujo, su fila
+     * de totales y la de porcentajes por tramo. Sin las columnas que la empresa ocultó.
+     */
+    private function hojaTiempo(int $idEmpresa, array $f): array
+    {
+        $tr     = self::tramosTiempo($f);
+        $grupos = self::analizarTiempo($this->repository->getTiempoCobro($idEmpresa, $f), $tr['limites']);
+        $porFlujo = $f['tipo_flujo'] === 'AMBOS' || count($grupos) > 1;
+        $defs = [
+            ['flujo',           'Flujo',               null,            static fn ($r) => ($r['tipo_flujo'] ?? '') === 'INGRESO' ? 'Ingreso' : 'Egreso'],
+            ['numero',          'N° Ingreso/Egreso',   null,            static fn ($r) => $r['numero']],
+            ['fecha',           'Fecha cobro/pago',    self::XL_FECHA,  static fn ($r) => self::xlFecha($r['fecha'] ?? null)],
+            ['tercero',         'Tercero',             null,            static fn ($r) => $r['tercero_nombre']],
+            ['documento',       'Documento',           null,            static fn ($r) => self::documentoTiempo($r)],
+            ['emision',         'Emisión',             self::XL_FECHA,  static fn ($r) => self::xlFecha($r['fecha_documento'] ?? null)],
+            ['valor_documento', 'Valor del documento', self::XL_DINERO, static fn ($r) => self::num($r['monto_documento'] ?? null)],
+            ['dias',            'Días',                null,            static fn ($r) => (int) $r['dias']],
+            ['monto',           'Cobrado/pagado',      self::XL_DINERO, static fn ($r) => (float) $r['monto']],
+        ];
+        foreach ($tr['rotulos'] as $i => $rotulo) {
+            $defs[] = ['tramos', $rotulo, self::XL_DINERO, static fn ($r) => $r['tramo'] === $i ? (float) $r['monto'] : null];
+        }
+        $oc   = $this->ocultas('TIEMPO', 'excel');
+        $hoja = self::hojaExcel($defs, [], $oc);
+        $nCol = count($hoja['headers']);
+        $pos  = static fn (string $k): array => $hoja['pos'][$k] ?? [];
+        $fila = static function (string $etiqueta, ?string $dias, ?string $monto, array $tramos) use ($nCol, $pos): array {
+            $out = array_fill(0, $nCol, null);
+            $out[0] = $etiqueta;
+            foreach ($pos('dias') as $c)  { $out[$c - 1] = $dias; }
+            foreach ($pos('monto') as $c) { $out[$c - 1] = $monto; }
+            foreach ($pos('tramos') as $i => $c) { $out[$c - 1] = $tramos[$i] ?? null; }
+            return $out;
+        };
+        foreach ($grupos as $k => $g) {
+            if ($k > 0) {
+                $hoja['data'][] = array_fill(0, $nCol, null);
+            }
+            array_push($hoja['data'], ...self::hojaExcel($defs, $g['filas'], $oc)['data']);
+            $tot = $fila(self::etiquetaTotalTiempo($g, $porFlujo), null, null, $g['tramos']);
+            foreach ($pos('dias') as $c)  { $tot[$c - 1] = $g['dias_promedio'] === null ? null : round($g['dias_promedio'], 1); }
+            foreach ($pos('monto') as $c) { $tot[$c - 1] = round($g['monto'], 2); }
+            $hoja['data'][] = $tot;
+            $hoja['data'][] = $fila('% del valor en cada tramo (acumulado entre paréntesis)', null, '100%',
+                array_map(static fn ($p, $a) => self::pctTxt($p) . ' (' . self::pctTxt($a) . ')', $g['pct'], $g['pct_acum']));
+        }
+        return $hoja;
+    }
+
+    /**
+     * PDF de la vista Tiempo de cobro/pago: un listado por flujo (ingresos y egresos no se
+     * suman entre sí), cada uno con su fila de totales y, debajo, el porcentaje por tramo.
+     */
+    private function pdfTiempo(int $idEmpresa, array $f): void
+    {
+        $tr     = self::tramosTiempo($f);
+        $grupos = self::analizarTiempo($this->repository->getTiempoCobro($idEmpresa, $f), $tr['limites']);
+        $porFlujo = $f['tipo_flujo'] === 'AMBOS' || count($grupos) > 1;
+        $vista      = 'TIEMPO';
+        $horizontal = (bool) $this->personalizacion($vista)['horizontal'];
+        $pt         = 6.5;
+        $ocultasPdf = $this->ocultas($vista, 'pdf');
+        $empresa    = (new \App\models\Empresa())->getPorId($idEmpresa) ?? [];
+        $d = static fn ($v): string => '$' . number_format((float) $v, 2);
+
+        $indicadores = [];
+        foreach ($grupos as $g) {
+            $nombre = $g['flujo'] === 'INGRESO' ? 'COBRADO' : 'PAGADO';
+            $indicadores[] = [$nombre . ' (' . count($g['filas']) . ' docs.)', $d($g['monto']), false, $g['flujo'] === 'INGRESO' ? '#146c43' : '#b02a37'];
+            $indicadores[] = ['DÍAS PROM. (' . strtolower($nombre) . ')', $g['dias_promedio'] === null ? '—' : number_format($g['dias_promedio'], 0)];
+            $indicadores[] = ['HASTA ' . $tr['limites'][0] . ' DÍAS (' . strtolower($nombre) . ')', self::pctTxt($g['pct_acum'][0]), true];
+        }
+        if (!$indicadores) {
+            $indicadores = [['DOCUMENTOS', '0']];
+        }
+
+        $cols = \App\Helpers\ReportePdf::completarAnchos(array_values(array_filter(
+            $this->columnasPdfTiempo($f, $tr['rotulos'], $horizontal, $pt),
+            static fn (array $c): bool => !isset($ocultasPdf[$c['k']])
+        )));
+        [$titulo, $subtitulo] = $this->tituloPdf($idEmpresa, 'TIEMPO', $f);
+        $info = $this->describirFiltros($idEmpresa, $f) + ['Tramos' => implode(' · ', $tr['limites']) . ' días (desde la emisión del documento)'];
+        $sinEmision = $this->repository->contarTiempoSinEmision($idEmpresa, $f);
+        if ($sinEmision > 0) {
+            $info['No incluidas'] = $sinEmision . ' línea(s) de documentos no registrados en el sistema (sin fecha de emisión)';
+        }
+        $cabecera = \App\Helpers\ReportePdf::encabezado($idEmpresa, (string) ($empresa['nombre'] ?? ''), $titulo, $subtitulo)
+            . \App\Helpers\ReportePdf::filtros($info)
+            . \App\Helpers\ReportePdf::indicadores($indicadores);
+
+        $autoload = \MVC_ROOT . '/vendor/autoload.php';
+        if (file_exists($autoload)) require_once $autoload;
+        $pdf = new \Spipu\Html2Pdf\Html2Pdf($horizontal ? 'L' : 'P', 'A4', 'es');
+        $inicio = \App\Helpers\ReportePdf::inicio($pt, $cabecera);
+        $titulo = static fn (array $g): string => "<div style='font-weight:bold;font-size:8pt;margin:6px 0 2px 0;color:"
+            . ($g['flujo'] === 'INGRESO' ? '#146c43' : '#b02a37') . ";'>" . ($g['flujo'] === 'INGRESO' ? 'Ingresos: tiempo de cobro' : 'Egresos: tiempo de pago') . '</div>';
+        $pie = static function (array $g) use ($tr): string {
+            $partes = [];
+            foreach (array_values(PuntualidadPagoService::rotulosTramos($tr['limites'])) as $i => $rotulo) {
+                $partes[] = htmlspecialchars($rotulo) . ': <b>' . self::pctTxt($g['pct'][$i]) . '</b>';
+            }
+            return "<div style='font-size:7pt;margin-top:3px;'>% del valor en cada tramo: " . implode(' · ', $partes)
+                 . ' &nbsp;|&nbsp; Días promedio (pesados por el valor): <b>' . ($g['dias_promedio'] === null ? '—' : number_format($g['dias_promedio'], 0)) . '</b></div>';
+        };
+        if (!$grupos) {
+            \App\Helpers\ReportePdf::escribirListado($pdf, $pt, $inicio, $cols, [], 'TOTALES',
+                'Sin facturas, recibos, compras ni saldos iniciales cobrados o pagados con los filtros aplicados.');
+        }
+        foreach ($grupos as $k => $g) {
+            $antes = ($k === 0 ? $inicio : '') . ($porFlujo ? $titulo($g) : '');
+            \App\Helpers\ReportePdf::escribirListado($pdf, $pt, $antes !== '' ? $antes : ' ', $cols, $g['filas'],
+                self::etiquetaTotalTiempo($g, $porFlujo), 'Sin resultados para los filtros aplicados.', $pie($g));
+        }
+        $pdf->output('ReporteIngresosEgresos_TiempoCobro_' . date('Ymd_His') . '.pdf', 'D');
+    }
+
+    /** Columnas del PDF de la vista Tiempo de cobro/pago (ver App\Helpers\ReportePdf). */
+    private function columnasPdfTiempo(array $f, array $rotulos, bool $horizontal, float $pt): array
+    {
+        $txt   = static fn (string $campo, float $w) => static fn (array $r): string
+            => \App\Helpers\ReportePdf::texto((string) ($r[$campo] ?? ''), \App\Helpers\ReportePdf::anchoPt($w, $horizontal), $pt);
+        $num   = static fn ($v): string => number_format((float) $v, 2);
+        $fecha = static fn (string $campo) => static fn (array $r): string => !empty($r[$campo]) ? date('d-m-Y', strtotime((string) $r[$campo])) : '—';
+        $suma  = static fn (array $rows): float => array_sum(array_map(static fn ($r) => (float) ($r['monto'] ?? 0), $rows));
+
+        // Sin columna Flujo: ingresos y egresos van en listados separados, cada uno con su título.
+        $cols = [];
+        $cols[] = ['k' => 'numero', 'lbl' => 'Número', 'w' => 10, 'cls' => '', 'val' => $txt('numero', 10)];
+        $cols[] = ['k' => 'fecha', 'lbl' => 'Fecha cobro/pago', 'w' => 7, 'cls' => 'text-center', 'val' => $fecha('fecha')];
+        if ($f['tercero_id'] <= 0) {
+            $cols[] = ['k' => 'tercero', 'lbl' => 'Cliente / Proveedor', 'w' => 16, 'cls' => '', 'flex' => true, 'val' => $txt('tercero_nombre', 16)];
+        }
+        $cols[] = ['k' => 'documento', 'lbl' => 'Documento', 'w' => 13, 'cls' => '', 'flex' => true,
+                   'val' => static fn (array $r): string => \App\Helpers\ReportePdf::texto(self::documentoTiempo($r), \App\Helpers\ReportePdf::anchoPt(13, $horizontal), $pt)];
+        $cols[] = ['k' => 'emision', 'lbl' => 'Emisión', 'w' => 7, 'cls' => 'text-center', 'val' => $fecha('fecha_documento')];
+        $cols[] = ['k' => 'valor_documento', 'lbl' => 'Valor doc.', 'w' => 7, 'cls' => 'text-end',
+                   'val' => static fn (array $r): string => ($r['monto_documento'] ?? null) !== null ? $num($r['monto_documento']) : ''];
+        $cols[] = ['k' => 'dias', 'lbl' => 'Días', 'w' => 5, 'cls' => 'text-center',
+                   'fmt' => static fn (float $v): string => 'prom. ' . number_format($v, 0),
+                   'tot' => static function (array $rows) use ($suma): float {
+                       $total = $suma($rows);
+                       return abs($total) > 0.005
+                           ? array_sum(array_map(static fn ($r) => (float) ($r['monto'] ?? 0) * (int) ($r['dias'] ?? 0), $rows)) / $total
+                           : 0.0;
+                   },
+                   'val' => static fn (array $r): string => '<b>' . (int) ($r['dias'] ?? 0) . '</b>'];
+        $cols[] = ['k' => 'monto', 'lbl' => match ($f['tipo_flujo']) { 'INGRESO' => 'Cobrado', 'EGRESO' => 'Pagado', default => 'Cobrado/pagado' },
+                   'w' => 8, 'cls' => 'text-end', 'tot' => $suma,
+                   'val' => static fn (array $r): string => '<b>' . $num($r['monto'] ?? 0) . '</b>'];
+        foreach ($rotulos as $i => $rotulo) {
+            $cols[] = ['k' => 'tramos', 'lbl' => $rotulo, 'w' => 7, 'cls' => 'text-end',
+                       'tot' => static fn (array $rows): float => array_sum(array_map(static fn ($r) => ($r['tramo'] ?? -1) === $i ? (float) ($r['monto'] ?? 0) : 0.0, $rows)),
+                       'val' => static fn (array $r): string => ($r['tramo'] ?? -1) === $i ? $num($r['monto'] ?? 0) : ''];
+        }
+        return $cols;
     }
 }

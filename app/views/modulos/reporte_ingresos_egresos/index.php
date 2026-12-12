@@ -43,7 +43,16 @@
                             <option value="FORMA">Forma de cobro/pago</option>
                             <option value="FECHA">Fecha (total por día)</option>
                             <option value="MES">Mes</option>
+                            <option value="TIEMPO">Tiempo de cobro/pago</option>
                             <option value="ANTICIPOS">Anticipos (saldos)</option>
+                        </select>
+                    </div>
+                    <div id="rie-tramos-wrap" class="d-none" title="Tramos de días desde la emisión del documento hasta su cobro o pago">
+                        <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Tramos<?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rie-tramos', 'tramos') ?></label>
+                        <select id="rie-tramos" class="form-select form-select-sm shadow-none border" style="width:170px;">
+                            <?php foreach ($tramosOpciones as $valor => $texto): ?>
+                                <option value="<?= htmlspecialchars($valor) ?>"><?= htmlspecialchars($texto) ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
                     <div>
@@ -225,6 +234,9 @@
                     <i class="bi bi-info-circle me-1"></i>Anticipos usa solo las fechas, Mostrar, el cliente/proveedor y la búsqueda.
                     Elija un cliente o proveedor para ver sus movimientos.
                 </span>
+                <span id="rie-nota-tiempo" class="small text-muted d-none">
+                    <i class="bi bi-info-circle me-1"></i>Días desde la emisión de cada factura, recibo, compra o saldo inicial hasta su cobro o pago; el valor va en su tramo.
+                </span>
             </div>
         </div>
         <div class="card-body p-0">
@@ -270,6 +282,7 @@
         return {
             tipo_flujo: $('rie-tipo-flujo').value,
             ver_por: $('rie-ver-por').value,
+            tramos: $('rie-tramos').value,
             fecha_desde: $('rie-fecha-desde').value,
             fecha_hasta: $('rie-fecha-hasta').value,
             tercero_tipo: $('rie-tercero-tipo').value,
@@ -293,6 +306,7 @@
         const tbody = $('rie-tbody');
         const vp = f.ver_por;
         $('rie-nota-anticipos').classList.toggle('d-none', vp !== 'ANTICIPOS');
+        $('rie-nota-tiempo').classList.toggle('d-none', vp !== 'TIEMPO');
         // Mientras llega la respuesta se conserva la cabecera anterior: el aviso ocupa sus columnas.
         tbody.innerHTML = filaAviso('<span class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Generando…</span>');
         $('rieBtnPdf').disabled = true; $('rieBtnExcel').disabled = true;
@@ -361,6 +375,11 @@
     document.addEventListener('click', e => { if (!e.target.closest('#rie-tercero-txt') && !e.target.closest('#rie-tercero-drop')) $('rie-tercero-drop').classList.add('d-none'); });
     $('rie-tercero-tipo').addEventListener('change', () => { $('rie-tercero-txt').value = ''; $('rie-tercero-id').value = ''; });
 
+    // El selector de Tramos solo aplica a la vista Tiempo de cobro/pago.
+    function mostrarTramos() { $('rie-tramos-wrap').classList.toggle('d-none', $('rie-ver-por').value !== 'TIEMPO'); }
+    $('rie-ver-por').addEventListener('change', mostrarTramos);
+    mostrarTramos();
+
     $('rieBtnGenerar').addEventListener('click', generar);
     $('rie-buscar').addEventListener('keydown', e => { if (e.key === 'Enter') generar(); });
     $('rieBtnLimpiar').addEventListener('click', () => {
@@ -368,7 +387,7 @@
         $('rie-fecha-desde').value = '<?= date('Y-m-01') ?>';
         $('rie-fecha-hasta').value = '<?= date('Y-m-d') ?>';
         $('rie-tipo-flujo').value = 'AMBOS'; $('rie-ver-por').value = 'COMPROBANTE'; $('rie-tercero-tipo').value = '';
-        $('rie-forma').value = '0'; $('rie-opbanc').value = ''; $('rie-concepto').value = '0'; if ($('rie-proyecto')) $('rie-proyecto').value = '0'; $('rie-tipo-doc').value = ''; $('rie-estado').value = 'VIGENTES'; $('rie-movimientos').value = 'TODOS';
+        $('rie-forma').value = '0'; $('rie-opbanc').value = ''; $('rie-concepto').value = '0'; if ($('rie-proyecto')) $('rie-proyecto').value = '0'; $('rie-tipo-doc').value = ''; $('rie-tramos').value = '30,60,90'; $('rie-estado').value = 'VIGENTES'; $('rie-movimientos').value = 'TODOS';
         $('rie-vendedor').value = '0';
         aplicarFavoritos(); // Limpiar vuelve a los valores favoritos del usuario, no a los de fábrica
         vaciar();
@@ -380,6 +399,7 @@
         if (typeof aplicarFavoritosModal === 'function' && typeof APP_FAVORITOS !== 'undefined') {
             aplicarFavoritosModal('#form-filtros-rie');
         }
+        mostrarTramos(); // el favorito de «Ver por» puede ser Tiempo de cobro/pago
     }
     document.addEventListener('DOMContentLoaded', aplicarFavoritos);
 
@@ -399,6 +419,7 @@
     function vaciar() {
         hayReporte = false;
         $('rie-nota-anticipos').classList.add('d-none');
+        $('rie-nota-tiempo').classList.add('d-none');
         cabeceraInicio();
         ['rie-kpi-ing', 'rie-kpi-egr', 'rie-kpi-ant', 'rie-kpi-dinero', 'rie-kpi-neto'].forEach(id => $(id).textContent = money(0));
         $('rie-kpi-neto').classList.add('text-primary'); $('rie-kpi-neto').classList.remove('text-danger');
