@@ -1427,22 +1427,22 @@ class ReporteIngresosEgresosController extends BaseModuloController
                     ], $oc)
                     . '</tr>';
             }
+            // Una sola fila de totales por flujo, con el % de cada tramo debajo de su valor: así
+            // flota completa al pie de la ventana (CMG_cabeceraFija; ver la vista).
+            $pct = static fn (string $txt, string $title = ''): string => '<div class="small text-muted fw-normal"' . ($title !== '' ? ' title="' . $title . '"' : '') . '>' . $txt . '</div>';
             $totTramo = '';
-            $pctTramo = '';
             for ($i = 0; $i < $nT; $i++) {
-                $totTramo .= '<td class="text-end">' . $dinero($g['tramos'][$i]) . '</td>';
-                $pctTramo .= '<td class="text-end" title="Acumulado hasta este tramo: ' . self::pctTxt($g['pct_acum'][$i]) . '">' . self::pctTxt($g['pct'][$i]) . '</td>';
+                $totTramo .= '<td class="text-end">' . $dinero($g['tramos'][$i])
+                    . $pct(self::pctTxt($g['pct'][$i]), 'Acumulado hasta este tramo: ' . self::pctTxt($g['pct_acum'][$i])) . '</td>';
             }
-            $h .= '<tr class="table-light fw-bold"><td colspan="' . $span . '" class="text-end">' . self::etiquetaTotalTiempo($g, $porFlujo) . '</td>'
+            $h .= '<tr class="table-light fw-bold rie-fila-total"><td colspan="' . $span . '" class="text-end">' . self::etiquetaTotalTiempo($g, $porFlujo)
+                . $pct('% del valor en cada tramo') . '</td>'
                 . self::unirCeldas([
                     'dias'   => '<td class="text-center" title="Días promedio pesados por el valor cobrado/pagado">'
                               . ($g['dias_promedio'] === null ? '—' : 'prom. ' . number_format($g['dias_promedio'], 0)) . '</td>',
-                    'monto'  => '<td class="text-end ' . $signo . '">' . $dinero($g['monto']) . '</td>',
+                    'monto'  => '<td class="text-end ' . $signo . '">' . $dinero($g['monto']) . $pct('100%') . '</td>',
                     'tramos' => $totTramo,
                 ], $oc)
-                . '</tr>'
-                . '<tr class="table-light small text-muted"><td colspan="' . $span . '" class="text-end">% del valor en cada tramo</td>'
-                . self::unirCeldas(['dias' => '<td></td>', 'monto' => '<td class="text-end">100%</td>', 'tramos' => $pctTramo], $oc)
                 . '</tr>';
         }
         return $h;

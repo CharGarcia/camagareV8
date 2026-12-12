@@ -5,8 +5,8 @@ categoria: Reportes
 ruta_modulo: modulos/reporte_ingresos_egresos
 tipo: modulo
 visibilidad: todos
-etiquetas: reporte de ingresos y egresos, proyecto, por proyecto, ingresos y egresos de un proyecto, obra, anulados, ingresos anulados, egresos anulados, vigentes, movimiento de dinero, cobros y pagos, por tercero, forma de pago, formas de pago, forma de cobro, con qué pagó, efectivo o transferencia, concepto, vendedor, asesor, cobros por vendedor, comisiones, asesor del cliente, otros conceptos, saldo inicial, saldos iniciales, exportar, excel detallado, pdf, imprimir, logo en el pdf, totales en el pdf, reporte de ingresos por vendedor, reporte de egresos, pdf por vendedor, anticipo, anticipos, anticipo aplicado, cruce de anticipo, ingresos repetidos, ingreso duplicado, doble conteo, saldo de anticipos, anticipos por cliente, anticipos de proveedores, anticipos recibidos, anticipos entregados, entrada de dinero, salida de dinero, flujo de caja, monetario, no monetario, solo monetarios, cruces, compensaciones, favoritos, filtro favorito, detalle del ingreso, ver comprobante, clic en la fila, agrupado, por comprobante, una fila por ingreso, sin detallar facturas, como en el ingreso, personalizar, personalizar reporte, ocultar columnas, columnas del pdf, columnas del excel, pdf horizontal, colspan, tiempo de cobro, tiempo de pago, dias de cobro, dias en cobrar, dias en pagar, a cuantos dias cobramos, a cuantos dias pagamos, tramos, 30 60 90, antiguedad del cobro, cobrado por tramo, pagado por tramo, puntualidad
-version: 1.17
+etiquetas: reporte de ingresos y egresos, proyecto, por proyecto, ingresos y egresos de un proyecto, obra, anulados, ingresos anulados, egresos anulados, vigentes, movimiento de dinero, cobros y pagos, por tercero, forma de pago, formas de pago, forma de cobro, con qué pagó, efectivo o transferencia, concepto, vendedor, asesor, cobros por vendedor, comisiones, asesor del cliente, otros conceptos, saldo inicial, saldos iniciales, exportar, excel detallado, pdf, imprimir, logo en el pdf, totales en el pdf, reporte de ingresos por vendedor, reporte de egresos, pdf por vendedor, anticipo, anticipos, anticipo aplicado, cruce de anticipo, ingresos repetidos, ingreso duplicado, doble conteo, saldo de anticipos, anticipos por cliente, anticipos de proveedores, anticipos recibidos, anticipos entregados, entrada de dinero, salida de dinero, flujo de caja, monetario, no monetario, solo monetarios, cruces, compensaciones, favoritos, filtro favorito, detalle del ingreso, ver comprobante, clic en la fila, agrupado, por comprobante, una fila por ingreso, sin detallar facturas, como en el ingreso, personalizar, personalizar reporte, ocultar columnas, columnas del pdf, columnas del excel, pdf horizontal, colspan, tiempo de cobro, tiempo de pago, dias de cobro, dias en cobrar, dias en pagar, a cuantos dias cobramos, a cuantos dias pagamos, tramos, 30 60 90, antiguedad del cobro, cobrado por tramo, pagado por tramo, puntualidad, filtro año, filtro mes, cobros del mes, cobros de un mes, totales fijos, totales flotantes
+version: 1.18
 orden: 30
 estado: activo
 ---
@@ -24,7 +24,8 @@ iniciales y deja la tabla en blanco hasta la siguiente búsqueda.
 
 | Filtro | Para qué |
 |--------|----------|
-| Fechas | El periodo |
+| Año y Mes | Ponen solas las fechas Desde y Hasta: un mes elegido, del primer al último día de ese mes; *Todo el año*, del 1 de enero al 31 de diciembre. Al abrir el reporte vienen el año y el mes actuales |
+| Fechas (Desde / Hasta) | El periodo. Si se cambian a mano, Año y Mes pasan a «—» (rango libre) |
 | Tercero | Un cliente, proveedor o empleado concreto |
 | Vendedor | Los cobros de las facturas y recibos de venta de un vendedor, y los cobros de saldos iniciales e ingresos por otros conceptos de sus clientes |
 | Forma de pago | Efectivo, banco, tarjeta… |
@@ -233,12 +234,15 @@ ingresos y egresos** del período, no las facturas.
 - Cada línea pone su valor cobrado o pagado en la columna de su tramo (*Cobrado
   0–30 días*, *31–60*, …; con egresos dice *Pagado*). Si una factura se cobró por
   partes en varios ingresos, cada parte va a su tramo.
-- Al final de cada flujo:
-  - fila **TOTAL** con lo cobrado/pagado, el total de cada tramo y los **días
-    promedio pesados por el valor** (*prom.*): lo cobrado pronto pesa más que un
-    centavo cobrado tarde;
-  - fila **% del valor en cada tramo**; al pasar el mouse sobre cada porcentaje se
-    ve el acumulado hasta ese tramo (por ejemplo, «hasta 60 días: 90%»).
+- Al final de cada flujo, una fila **TOTAL** con:
+  - lo cobrado/pagado y el total de cada tramo;
+  - debajo de cada valor, el **% del valor en cada tramo**; al pasar el mouse sobre
+    cada porcentaje se ve el acumulado hasta ese tramo (por ejemplo, «hasta 60 días: 90%»);
+  - los **días promedio pesados por el valor** (*prom.*): lo cobrado pronto pesa más
+    que un centavo cobrado tarde.
+- **Totales flotantes**: al bajar por la lista, la fila TOTAL queda pegada al pie de
+  la ventana hasta que se llega a su lugar, junto con los títulos fijos arriba. Con
+  ingresos y egresos flota el total del flujo que se está leyendo.
 - Con **Ingresos y Egresos** los dos flujos salen por separado, cada uno con sus
   totales: cobros y pagos no se suman entre sí.
 - Solo entran las líneas que cobran o pagan un documento **registrado en el
@@ -409,6 +413,7 @@ cobró cada vendedor, qué movimientos hubo por encima de cierto monto.
 
 ## Historial de cambios
 
+- **1.18** — Filtros **Año** y **Mes**: ponen solas las fechas Desde y Hasta (un mes o el año completo). En Tiempo de cobro/pago, la fila de totales lleva los porcentajes por tramo y queda **flotante** al pie de la ventana.
 - **1.17** — Nueva forma de ver **Tiempo de cobro/pago**: días desde la emisión de cada factura, recibo, compra o saldo inicial hasta su cobro o pago, con el valor por tramos de días (selector **Tramos**), totales, días promedio por valor y porcentajes, en pantalla, Excel y PDF.
 - **1.16** — Botón **Personalizar** (administradores): la empresa elige qué columnas salen en pantalla, Excel y PDF de cada vista y la orientación del PDF. La cabecera de la tabla y los avisos (sin resultados, generando…) ocupan siempre el ancho exacto de las columnas visibles.
 - **1.15** — Los botones **Limpiar** y **Mostrar** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros. El botón «Buscar» pasa a llamarse «Mostrar».

@@ -70,13 +70,39 @@
                             <option value="NO_MONETARIOS">Solo no monetarios</option>
                         </select>
                     </div>
+                    <?php
+                    // Año y Mes llenan Desde/Hasta solos (mes elegido: ese mes; «Todo el año»: el año
+                    // completo). Si se cambian las fechas a mano, Año y Mes pasan a «—» (rango libre).
+                    $rieAnios = array_values(array_unique(array_merge([(int) date('Y')], array_map('intval', $anios ?? []))));
+                    rsort($rieAnios);
+                    $rieMeses = [1 => 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+                    ?>
+                    <div title="Al elegir el año (y el mes), las fechas Desde y Hasta se ponen solas">
+                        <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Año</label>
+                        <select id="rie-anio" class="form-select form-select-sm shadow-none border" style="width:85px;">
+                            <option value="">—</option>
+                            <?php foreach ($rieAnios as $a): ?>
+                                <option value="<?= $a ?>"<?= $a === (int) date('Y') ? ' selected' : '' ?>><?= $a ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div title="Elija un mes para ver solo ese mes; «Todo el año» toma el año completo">
+                        <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Mes</label>
+                        <select id="rie-mes" class="form-select form-select-sm shadow-none border" style="width:120px;">
+                            <option value="">—</option>
+                            <option value="0">Todo el año</option>
+                            <?php foreach ($rieMeses as $n => $nombre): ?>
+                                <option value="<?= $n ?>"<?= $n === (int) date('n') ? ' selected' : '' ?>><?= $nombre ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
                     <div>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Desde</label>
                         <input type="date" id="rie-fecha-desde" class="form-control form-control-sm shadow-none border" style="width:115px;" value="<?= date('Y-m-01') ?>">
                     </div>
                     <div>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Hasta</label>
-                        <input type="date" id="rie-fecha-hasta" class="form-control form-control-sm shadow-none border" style="width:115px;" value="<?= date('Y-m-d') ?>">
+                        <input type="date" id="rie-fecha-hasta" class="form-control form-control-sm shadow-none border" style="width:115px;" value="<?= date('Y-m-t') ?>">
                     </div>
                     <div>
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Tipo de tercero<?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rie-tercero-tipo', 'tercero_tipo') ?></label>
@@ -241,7 +267,7 @@
         </div>
         <div class="card-body p-0">
             <div class="rie-scroll">
-                <table class="table table-sm table-hover table-striped mb-0" style="font-size:0.82rem;">
+                <table id="rie-tabla" class="table table-sm table-hover table-striped mb-0" style="font-size:0.82rem;">
                     <?php // La cabecera la arma el servidor según la vista y las columnas que la empresa
                           // dejó visibles («Personalizar»); los colspan usan ese número de columnas. ?>
                     <thead class="table-light" id="rie-thead"></thead>
@@ -375,6 +401,39 @@
     document.addEventListener('click', e => { if (!e.target.closest('#rie-tercero-txt') && !e.target.closest('#rie-tercero-drop')) $('rie-tercero-drop').classList.add('d-none'); });
     $('rie-tercero-tipo').addEventListener('change', () => { $('rie-tercero-txt').value = ''; $('rie-tercero-id').value = ''; });
 
+    // Año y Mes → Desde/Hasta: un mes elegido pone del primer al último día de ese mes;
+    // «Todo el año», del 1 de enero al 31 de diciembre. Con Año en «—» no se toca nada.
+    function fechasDesdeAnioMes() {
+        let anio = $('rie-anio').value;
+        const mes = $('rie-mes').value;
+        if (mes === '') return;                       // rango libre
+        if (anio === '') {                            // un mes sin año: el año actual
+            anio = String(new Date().getFullYear());
+            $('rie-anio').value = anio;
+        }
+        const dos = n => String(n).padStart(2, '0');
+        if (mes === '0') {
+            $('rie-fecha-desde').value = `${anio}-01-01`;
+            $('rie-fecha-hasta').value = `${anio}-12-31`;
+        } else {
+            const m = parseInt(mes, 10);
+            const ultimo = new Date(parseInt(anio, 10), m, 0).getDate(); // día 0 del mes siguiente
+            $('rie-fecha-desde').value = `${anio}-${dos(m)}-01`;
+            $('rie-fecha-hasta').value = `${anio}-${dos(m)}-${dos(ultimo)}`;
+        }
+    }
+    $('rie-anio').addEventListener('change', () => {
+        // Elegir un año sin mes toma el año completo.
+        if ($('rie-anio').value !== '' && $('rie-mes').value === '') $('rie-mes').value = '0';
+        if ($('rie-anio').value === '') { $('rie-mes').value = ''; return; }
+        fechasDesdeAnioMes();
+    });
+    $('rie-mes').addEventListener('change', fechasDesdeAnioMes);
+    // Fechas cambiadas a mano: Año y Mes ya no las describen → «—».
+    ['rie-fecha-desde', 'rie-fecha-hasta'].forEach(id => $(id).addEventListener('change', () => {
+        $('rie-anio').value = ''; $('rie-mes').value = '';
+    }));
+
     // El selector de Tramos solo aplica a la vista Tiempo de cobro/pago.
     function mostrarTramos() { $('rie-tramos-wrap').classList.toggle('d-none', $('rie-ver-por').value !== 'TIEMPO'); }
     $('rie-ver-por').addEventListener('change', mostrarTramos);
@@ -384,8 +443,8 @@
     $('rie-buscar').addEventListener('keydown', e => { if (e.key === 'Enter') generar(); });
     $('rieBtnLimpiar').addEventListener('click', () => {
         ['rie-tercero-txt','rie-tercero-id','rie-monto-min','rie-monto-max','rie-buscar'].forEach(id => $(id).value = '');
-        $('rie-fecha-desde').value = '<?= date('Y-m-01') ?>';
-        $('rie-fecha-hasta').value = '<?= date('Y-m-d') ?>';
+        $('rie-anio').value = '<?= date('Y') ?>'; $('rie-mes').value = '<?= date('n') ?>';
+        fechasDesdeAnioMes();
         $('rie-tipo-flujo').value = 'AMBOS'; $('rie-ver-por').value = 'COMPROBANTE'; $('rie-tercero-tipo').value = '';
         $('rie-forma').value = '0'; $('rie-opbanc').value = ''; $('rie-concepto').value = '0'; if ($('rie-proyecto')) $('rie-proyecto').value = '0'; $('rie-tipo-doc').value = ''; $('rie-tramos').value = '30,60,90'; $('rie-estado').value = 'VIGENTES'; $('rie-movimientos').value = 'TODOS';
         $('rie-vendedor').value = '0';
@@ -427,6 +486,19 @@
         $('rieBtnPdf').disabled = true; $('rieBtnExcel').disabled = true;
     }
     cabeceraInicio();
+
+    // Totales flotantes (CMG_cabeceraFija, public/js/app.js): la fila de totales queda pegada al
+    // pie de la ventana mientras el final de su grupo no se ve. Con ingresos y egresos (Tiempo
+    // de cobro/pago) hay un total por flujo: flota el del grupo que se está leyendo, es decir,
+    // el primero cuyo lugar todavía queda debajo del borde inferior de la ventana.
+    document.addEventListener('DOMContentLoaded', () => {
+        if (typeof window.CMG_cabeceraFija !== 'function') return;
+        window.CMG_cabeceraFija($('rie-tabla'), { pie: tabla => {
+            const totales = Array.from(tabla.querySelectorAll('tr.rie-fila-total'));
+            if (!totales.length) return null;
+            return totales.find(tr => tr.getBoundingClientRect().bottom > window.innerHeight) || totales[totales.length - 1];
+        } });
+    });
 
     // «Personalizar»: la ventana se abre en la vista que está en pantalla (Anticipos con un
     // cliente/proveedor elegido tiene su propia vista: sus movimientos).
