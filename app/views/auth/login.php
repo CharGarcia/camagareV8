@@ -19,7 +19,7 @@ $base = BASE_URL;
 <body class="d-flex align-items-center justify-content-center min-vh-100">
     <div class="card shadow-sm" style="width: 100%; max-width: 400px;">
         <div class="card-header bg-primary text-white text-center py-3">
-            <h4 class="mb-0 fw-bold">CaMaGaRe ERP</h4>
+            <h4 class="mb-0 fw-bold"><a href="https://camagare.com.ec/" class="text-white text-decoration-none" title="Ir a la página web de CaMaGaRe">CaMaGaRe ERP</a></h4>
             <small class="opacity-75">Iniciar sesión</small>
         </div>
         <div class="card-body">
