@@ -22,9 +22,8 @@
        rinden igual entre select, input y botón). */
     #formDeclaracion .form-select,
     #formDeclaracion .btn { height: 28px; }
-    .cmg-control-card .card-footer .nav-tabs { margin-bottom: -1px; }
-    /* El panel de las pestañas arranca pegado a la barra de control. */
-    #myTabContent { border: 1px solid #dee2e6; border-top: 0; }
+    /* La tarjeta de control y la de resultados van separadas, como en el resto de reportes
+       (CLAUDE.md §9, ref. Cuentas por Cobrar): las pestañas del pie solo eligen qué se ve abajo. */
 
     /* Las secciones del 104 se separan entre sí, ya sin el recuadro que las encerraba. */
     .sri-section-container + .sri-section-container { margin-top: 1rem; }
@@ -70,7 +69,7 @@
 <div class="container-fluid py-2">
     <!-- Barra de control fija: título, filtros/acciones y pestañas (CLAUDE.md §9). Se queda
          pegada bajo el navbar mientras el formulario de abajo scrollea con la página. -->
-    <div class="card shadow-sm border cmg-control-card mb-0 print-none">
+    <div class="card cmg-control-card border-0 shadow-sm rounded-3 mb-3 print-none">
         <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center gap-2">
             <h5 class="fw-bold mb-0"><i class="bi bi-receipt-cutoff me-2 text-primary"></i>Declaración de IVA (form 104 SRI)</h5>
             <?php // Personalizar: columnas de la hoja «Detalle Casilleros» del Excel (ColumnasReporte). ?>
@@ -145,7 +144,7 @@
         </div>
     </div>
 
-    <div class="tab-content bg-white p-3 d-none" id="myTabContent">
+    <div class="tab-content card border-0 shadow-sm rounded-3 bg-white p-3 d-none" id="myTabContent">
         <!-- Pestaña 1 -->
         <div class="tab-pane fade show active" id="resumen" role="tabpanel">
             <div id="avisoFormulas" class="alert alert-warning py-2 px-3 mb-2 d-none small"></div>

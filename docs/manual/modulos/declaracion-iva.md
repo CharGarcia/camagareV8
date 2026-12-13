@@ -6,7 +6,7 @@ ruta_modulo: modulos/declaracion_iva
 tipo: modulo
 visibilidad: todos
 etiquetas: iva, valor a pagar, casillero 485, casillero 481, casillero 480, casillero 483, liquidacion diferida, ventas a credito, ventas a plazo, iva diferido, impuesto a liquidar el proximo mes, articulo 67, personalizar, columnas del excel, iva a pagar sale en cero, casillero 902, casillero 499, casillero 484, casillero 564, factor de proporcionalidad, casillero 563, casillero 419, saldo credito tributario proximo mes, casillero 615, casillero 617, credito del mes anterior, casillero 605, casillero 606, declaracion de iva, notas de credito, aviso nota de credito, tarifa distinta, no objeto de iva, casillero 441, casillero 413, casillero negativo, nota de credito no resta, devoluciones en ventas, casillero 411, casillero 421, valor neto, formulario 104, selector de año, no aparece el año, año anterior, impuesto, credito tributario, saldo a favor, pagar iva, casilleros, detalle de casilleros, excel, exportar, filtrar, sumas, cuadrar, casillero 609, retenciones de iva, retenciones que me hicieron, retenciones emitidas, retenciones en compras, agente de retencion, casilleros 721 a 731, codigo de retencion, formula, suma de casilleros, casillero en blanco, no calcula, no genera la declaracion, error al generar, value too long, invalid byte sequence, nombre de producto largo, tildes, acentos, caracteres raros, notas de venta, nota de venta, rise, rimpe, negocio popular, casillero 508, casillero 518, casillero 509, total adquisiciones
-version: 1.16
+version: 1.17
 orden: 10
 estado: activo
 ---
@@ -407,6 +407,7 @@ Es la misma lógica de los décimos: no se cambia lo que ya se pagó.
 
 ## Historial de cambios
 
+- **1.17** (13-12-2026) — La tarjeta de filtros y el formulario (Resumen 104 / Detalle de Casilleros) se muestran como dos tarjetas separadas, igual que en los demás reportes.
 - **1.16** (13-12-2026) — **Casillero 485 con liquidación diferida.** El 481 (ventas a crédito) se calcula desde el plazo de las formas de pago de las facturas (30 días o más), el 484 queda en el IVA de las ventas de contado y el 485 en el IVA de las ventas a crédito, que pasa al 483 del mes siguiente. Antes el 484 arrancaba igual al 482 y el 485 salía siempre en cero. Nuevo botón **Personalizar** para elegir las columnas de la hoja *Detalle Casilleros* del Excel.
 - **1.15** — Los botones **GENERAR**, **EXCEL**, **GUARDAR DECLARACIÓN**, **GENERAR ASIENTO** y **GENERAR EGRESO** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros.
 - **1.14** — Las **notas de venta** recibidas (compras tipo 02) se declaran completas en los casilleros 508/518, con cualquier tarifa en sus líneas. Antes solo entraban las líneas registradas como *Exento*: las de 0 %, 15 % o sin impuesto no llegaban a ningún casillero. El total 509/519 suma ahora también el 507/517 y el 508/518.
