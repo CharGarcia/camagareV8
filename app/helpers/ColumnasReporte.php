@@ -757,6 +757,41 @@ final class ColumnasReporte
                 ],
             ],
         ],
+        // Conciliación Bancaria (Control Bancario): movimientos de la cuenta bancaria. Una
+        // sola vista; pantalla, Excel y PDF se eligen por separado. Los defaults reproducen lo
+        // de siempre: la pantalla lleva las 13 columnas, el Excel no trae Fecha Cheque ni
+        // Beneficiario y el PDF (apaisado) tampoco Cheque ni Documento Ref.
+        'modulos/control-bancario' => [
+            'titulo' => 'Conciliación Bancaria',
+            'icono'  => 'bi-bank',
+            // Filtros ocultables con «Personalizar» (`param` = valor cuando está oculto; lo fuerza el servidor).
+            // La cuenta y el período no se ofrecen: sin ellos el reporte no existe.
+            'filtros' => [
+                'flujo'  => ['titulo' => 'Flujo', 'nombre' => 'Flujo (ingresos / egresos)', 'param' => ['flujo' => 'TODOS']],
+                'tipo'   => ['titulo' => 'Tipo', 'nombre' => 'Tipo de transacción', 'param' => ['tipo' => '']],
+                'cheque' => ['titulo' => 'Cheques', 'nombre' => 'Estado del cheque (cobrados, no cobrados, posfechados)', 'param' => ['cheque' => '']],
+            ],
+            'vistas' => [
+                'MOVIMIENTOS' => [
+                    'titulo' => 'Movimientos de la cuenta', 'auto' => 'L', 'excel_propio' => true,
+                    'columnas' => [
+                        'fecha_asiento'       => ['titulo' => 'Fecha', 'nombre' => 'Fecha del movimiento', 'ancho' => 8, 'sort' => 'fecha_asiento'],
+                        'fecha_banco'         => ['titulo' => 'Fecha Banco', 'corto' => 'F.Banco', 'nombre' => 'Fecha Banco (cobro / acreditación)', 'ancho' => 8, 'sort' => 'fecha_banco'],
+                        'comprobante'         => ['titulo' => 'Comprobante', 'ancho' => 9, 'fija' => true, 'sort' => 'numero_comprobante'],
+                        'tipo'                => ['titulo' => 'Tipo', 'nombre' => 'Tipo de transacción', 'ancho' => 8, 'sort' => 'tipo_transaccion'],
+                        'cheque'              => ['titulo' => 'Cheque', 'corto' => 'Nº Cheque', 'excel' => 'Nº Cheque', 'nombre' => 'Nº de cheque', 'ancho' => 8, 'pdf' => false, 'sort' => 'numero_cheque'],
+                        'fecha_cheque'        => ['titulo' => 'Fecha Cheque', 'corto' => 'F.Cheque', 'nombre' => 'Fecha del cheque', 'ancho' => 8, 'excel_def' => false, 'pdf' => false, 'sort' => 'fecha_cheque'],
+                        'beneficiario_cheque' => ['titulo' => 'Beneficiario / Cliente', 'corto' => 'Beneficiario', 'ancho' => 15, 'excel_def' => false, 'pdf' => false, 'sort' => 'beneficiario_cheque'],
+                        'documento'           => ['titulo' => 'Documento Ref.', 'nombre' => 'Documento de referencia', 'ancho' => 12, 'pdf' => false, 'sort' => 'documento_referencia'],
+                        'tercero'             => ['titulo' => 'Tercero', 'ancho' => 17, 'sort' => 'nombre_entidad'],
+                        'glosa'               => ['titulo' => 'Glosa', 'ancho' => 22, 'sort' => 'referencia_detalle'],
+                        'debe'                => ['titulo' => 'Debe', 'alinear' => 'der', 'ancho' => 9, 'sort' => 'debe'],
+                        'haber'               => ['titulo' => 'Haber', 'alinear' => 'der', 'ancho' => 9, 'sort' => 'haber'],
+                        'saldo'               => ['titulo' => 'Saldo', 'nombre' => 'Saldo acumulado', 'alinear' => 'der', 'ancho' => 10, 'sort' => 'saldo_acumulado'],
+                    ],
+                ],
+            ],
+        ],
         // Mayores: los movimientos de cada cuenta. Una sola vista; pantalla, Excel y PDF llevan
         // las mismas ocho columnas y la empresa decide cuáles ocultar en cada medio. Las filas
         // de la cuenta, SALDO INICIAL / FINAL, SUBTOTAL y TOTAL GENERAL se acomodan solas a las

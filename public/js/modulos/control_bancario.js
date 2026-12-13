@@ -89,12 +89,49 @@
             : '';
     }
 
+    // ── Columnas según «Personalizar» (ColumnasReporte, vista MOVIMIENTOS) ──────────
+    // La cabecera trae todas las columnas (el ordenamiento queda enganchado a cada <th>) y
+    // esconde las que no se ven; las filas del servidor traen solo las visibles, en su orden.
+    function cbThs() {
+        return Array.from(document.querySelectorAll('#cb-tabla thead th[data-col]'));
+    }
+    function cbNCols() {
+        return Math.max(1, cbThs().filter(th => !th.hidden).length);
+    }
+    /** Deja visibles en la cabecera solo `claves` (las que trae cada fila) y marca los bordes. */
+    window.CB_aplicarColumnas = function (claves) {
+        if (!Array.isArray(claves) || !claves.length) return;
+        const ths = cbThs();
+        ths.forEach(th => {
+            th.hidden = !claves.includes(th.dataset.col);
+            th.classList.remove('cb-col-ini', 'cb-col-fin');
+        });
+        const vis = ths.filter(th => !th.hidden);
+        if (vis.length) {
+            vis[0].classList.add('cb-col-ini');
+            vis[vis.length - 1].classList.add('cb-col-fin');
+        }
+    };
+
+    // «Personalizar»: el reporte tiene una sola vista. Tras guardar se vuelve a pedir el
+    // listado (el servidor ya pinta con las columnas nuevas y la cabecera se acomoda a ellas);
+    // Excel y PDF las toman al descargar.
+    window.CMG_vistaReporteActual = () => 'MOVIMIENTOS';
+    document.addEventListener('reportePersonalizado', function (e) {
+        const vistas = e.detail && e.detail.vistas;
+        const v = Array.isArray(vistas) ? vistas.find(x => x.vista === 'MOVIMIENTOS') : null;
+        if (v && Array.isArray(v.columnas)) {
+            window.CB_aplicarColumnas(v.columnas.filter(c => c.pantalla).map(c => c.clave));
+        }
+        if (state.forma) window.CB_fetchSearch(1);
+    });
+
     window.CB_cambiarCuenta = function (idForma) {
         state.forma = parseInt(idForma, 10) || 0;
         actualizarSwitchConsolidado();
         actualizarAvisoFuente();
         if (!state.forma) {
-            document.getElementById('cb-tbody').innerHTML = '<tr><td colspan="13" class="text-center py-5 text-muted"><i class="bi bi-bank fs-3 d-block mb-2"></i>Seleccione una cuenta bancaria.</td></tr>';
+            document.getElementById('cb-tbody').innerHTML = `<tr><td colspan="${cbNCols()}" class="text-center py-5 text-muted"><i class="bi bi-bank fs-3 d-block mb-2"></i>Seleccione una cuenta bancaria.</td></tr>`;
             return;
         }
         window.CB_fetchSearch(1);
@@ -566,9 +603,10 @@
             const json = await fetchJson(`${CB_URL_BASE}/searchAjax?${params.toString()}`);
             if (miSeq !== searchRequestSeq) return; // llegó una respuesta más nueva antes: descartar esta
             if (!json.ok) {
-                tbody.innerHTML = `<tr><td colspan="13" class="text-center py-5 text-danger">${json.error || 'Error al cargar movimientos.'}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${cbNCols()}" class="text-center py-5 text-danger">${json.error || 'Error al cargar movimientos.'}</td></tr>`;
                 return;
             }
+            window.CB_aplicarColumnas(json.columnas);
             tbody.innerHTML = json.rows;
             // Sin paginación: el listado trae todo el período; aquí solo va el total.
             document.getElementById('cb-pagination-info').textContent = json.info;
@@ -577,7 +615,7 @@
         } catch (e) {
             console.error(e);
             if (miSeq === searchRequestSeq) {
-                tbody.innerHTML = '<tr><td colspan="13" class="text-center py-5 text-danger">Error de red o servidor.</td></tr>';
+                tbody.innerHTML = `<tr><td colspan="${cbNCols()}" class="text-center py-5 text-danger">Error de red o servidor.</td></tr>`;
             }
         } finally {
             // Solo la última búsqueda apaga el indicador (una respuesta vieja no lo quita
@@ -1120,6 +1158,8 @@
         actualizarSwitchConsolidado();
         actualizarAvisoFuente();
         document.getElementById('cb-consolidado').checked = state.consolidado;
+        // Marca de bordes de la cabecera con las columnas que pintó el servidor.
+        window.CB_aplicarColumnas(cbThs().filter(th => !th.hidden).map(th => th.dataset.col));
 
         if (window.CMG_initSort) {
             window.CMG_initSort('control_bancario', (col, dir) => {

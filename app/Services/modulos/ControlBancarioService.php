@@ -957,24 +957,51 @@ class ControlBancarioService
         $this->logService->registrar($idUsuario, $idEmpresa, 'eliminar', 'control_bancario_movimientos', (int) $antes['id'], $antes, null);
     }
 
-    public function exportarExcel(array $rows, string $empresaNombre, string $cuentaNombre): void
+    /**
+     * Valor de una columna del listado (catálogo «Personalizar», ColumnasReporte) para el
+     * Excel y el PDF: texto, o número en los importes.
+     */
+    private function valorColumna(array $r, string $clave): string|float
     {
-        $headers = ['Fecha', 'Fecha Banco', 'Comprobante', 'Tipo', 'Nº Cheque', 'Documento Ref.', 'Tercero', 'Glosa', 'Debe', 'Haber', 'Saldo'];
+        $fecha = static fn ($v): string => !empty($v) ? date('d-m-Y', strtotime((string) $v)) : '';
+        $esCheque = ($r['tipo_transaccion'] ?? '') === 'CHEQUE';
+        return match ($clave) {
+            'fecha_asiento'       => $fecha($r['fecha_asiento'] ?? null),
+            'fecha_banco'         => $fecha($r['fecha_banco'] ?? null),
+            'comprobante'         => (string) (($r['numero_comprobante'] ?? '') ?: 'S/N'),
+            'tipo'                => (string) ($r['tipo_transaccion'] ?? ''),
+            'cheque'              => (string) (($r['numero_cheque'] ?? '') ?: ''),
+            'fecha_cheque'        => $esCheque ? $fecha($r['fecha_cheque'] ?? null) : '',
+            'beneficiario_cheque' => (string) ($r['beneficiario_cheque'] ?? ''),
+            'documento'           => (string) (($r['documento_referencia'] ?? '') ?: ''),
+            'tercero'             => (string) (($r['nombre_entidad'] ?? '') ?: ''),
+            'glosa'               => (string) (($r['referencia_detalle'] ?? '') ?: (($r['concepto'] ?? '') ?: '')),
+            'debe'                => (float) ($r['debe'] ?? 0),
+            'haber'               => (float) ($r['haber'] ?? 0),
+            'saldo'               => (float) ($r['saldo_acumulado'] ?? 0),
+            default               => '',
+        };
+    }
+
+    /**
+     * Excel del listado. $columnas: las visibles del Excel según «Personalizar»
+     * (clave => definición de ColumnasReporte).
+     */
+    public function exportarExcel(array $rows, string $empresaNombre, string $cuentaNombre, array $columnas): void
+    {
+        $headers = [];
+        foreach ($columnas as $col) {
+            foreach ((array) $col['excel'] as $h) {
+                $headers[] = $h;
+            }
+        }
         $dataExport = [];
         foreach ($rows as $r) {
-            $dataExport[] = [
-                !empty($r['fecha_asiento']) ? date('d-m-Y', strtotime($r['fecha_asiento'])) : '',
-                !empty($r['fecha_banco']) ? date('d-m-Y', strtotime($r['fecha_banco'])) : '',
-                $r['numero_comprobante'] ?: 'S/N',
-                $r['tipo_transaccion'],
-                $r['numero_cheque'] ?: '',
-                $r['documento_referencia'] ?: '',
-                $r['nombre_entidad'] ?: '',
-                $r['referencia_detalle'] ?: $r['concepto'] ?: '',
-                (float) $r['debe'],
-                (float) $r['haber'],
-                (float) $r['saldo_acumulado'],
-            ];
+            $fila = [];
+            foreach (array_keys($columnas) as $clave) {
+                $fila[] = $this->valorColumna($r, $clave);
+            }
+            $dataExport[] = $fila;
         }
 
         $this->reportService->exportToExcel('ConciliacionBancaria', $headers, $dataExport, 'Conciliación Bancaria', "{$empresaNombre} - {$cuentaNombre}");
@@ -1167,9 +1194,13 @@ class ControlBancarioService
         return $row + 1;
     }
 
-    public function exportarPdf(array $rows, string $empresaNombre, string $cuentaNombre): void
+    /**
+     * PDF del listado. $columnas: las visibles del PDF según «Personalizar» (clave => definición
+     * de ColumnasReporte); el ancho (%) se reparte entre ellas. $horizontal: orientación elegida.
+     */
+    public function exportarPdf(array $rows, string $empresaNombre, string $cuentaNombre, array $columnas, bool $horizontal = true): void
     {
-        $pdf = new TCPDF('L', 'mm', 'A4', true, 'UTF-8', false);
+        $pdf = new TCPDF($horizontal ? 'L' : 'P', 'mm', 'A4', true, 'UTF-8', false);
         $pdf->SetCreator('Sistema Contable');
         $pdf->SetAuthor($empresaNombre);
         $pdf->SetTitle('Conciliación Bancaria');
@@ -1186,25 +1217,27 @@ class ControlBancarioService
 
         $money = fn ($v) => number_format((float) $v, 2, '.', ',');
 
+        // Columnas visibles con su ancho (%) repartido entre ellas; el width va en cada celda.
+        $anchos = \App\Helpers\ColumnasReporte::anchosPdf(array_map(static fn (array $c): float => (float) $c['ancho'], $columnas));
+        $alinear = static fn (array $c): string => match ($c['alinear']) {
+            'der' => ' align="right"', 'centro' => ' align="center"', default => '',
+        };
+
         $html = '<table border="1" cellpadding="3">
-            <thead><tr style="background-color:#f8f9fa; font-weight:bold; font-size:8px;">
-                <th width="8%">Fecha</th><th width="8%">F.Banco</th><th width="9%">Comprobante</th>
-                <th width="8%">Tipo</th><th width="17%">Tercero</th><th width="22%">Glosa</th>
-                <th width="9%" align="right">Debe</th><th width="9%" align="right">Haber</th><th width="10%" align="right">Saldo</th>
-            </tr></thead><tbody>';
+            <thead><tr style="background-color:#f8f9fa; font-weight:bold; font-size:8px;">';
+        foreach ($columnas as $clave => $c) {
+            $html .= '<th width="' . $anchos[$clave] . '%"' . $alinear($c) . '>' . htmlspecialchars($c['corto']) . '</th>';
+        }
+        $html .= '</tr></thead><tbody>';
 
         foreach ($rows as $r) {
-            $html .= '<tr style="font-size:8px;">
-                <td>' . htmlspecialchars(!empty($r['fecha_asiento']) ? date('d-m-Y', strtotime($r['fecha_asiento'])) : '') . '</td>
-                <td>' . htmlspecialchars(!empty($r['fecha_banco']) ? date('d-m-Y', strtotime($r['fecha_banco'])) : '') . '</td>
-                <td>' . htmlspecialchars((string) ($r['numero_comprobante'] ?: 'S/N')) . '</td>
-                <td>' . htmlspecialchars((string) $r['tipo_transaccion']) . '</td>
-                <td>' . htmlspecialchars((string) ($r['nombre_entidad'] ?? '')) . '</td>
-                <td>' . htmlspecialchars((string) ($r['referencia_detalle'] ?: $r['concepto'] ?: '')) . '</td>
-                <td align="right">' . $money($r['debe']) . '</td>
-                <td align="right">' . $money($r['haber']) . '</td>
-                <td align="right">' . $money($r['saldo_acumulado']) . '</td>
-            </tr>';
+            $html .= '<tr style="font-size:8px;">';
+            foreach ($columnas as $clave => $c) {
+                $v = $this->valorColumna($r, $clave);
+                $html .= '<td width="' . $anchos[$clave] . '%"' . $alinear($c) . '>'
+                    . (is_float($v) ? $money($v) : htmlspecialchars($v)) . '</td>';
+            }
+            $html .= '</tr>';
         }
         $html .= '</tbody></table>';
 

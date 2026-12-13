@@ -5,8 +5,8 @@ categoria: Tesorería
 ruta_modulo: modulos/control-bancario
 tipo: modulo
 visibilidad: todos
-etiquetas: control bancario, liquidacion de tarjetas, cobros con tarjeta en el banco, traspaso, traspasos en el banco, deposito de caja al banco, traspaso no aparece en el banco, conciliacion bancaria, estado de cuenta, banco, cheques, movimientos, cuadrar banco, buscar movimiento, buscador, filtros, filtrar movimientos bancarios, buscar cheque, chips, cheques posfechados, cheque por cobrar, cheque por depositar, aviso de cheques, alerta, notificacion, vencimiento de cheques, comprobar con contabilidad, cuadrar con contabilidad, saldo contable vs banco, diferencia contable, asiento faltante, sin asiento
-version: 1.23
+etiquetas: control bancario, liquidacion de tarjetas, cobros con tarjeta en el banco, traspaso, traspasos en el banco, deposito de caja al banco, traspaso no aparece en el banco, conciliacion bancaria, estado de cuenta, banco, cheques, movimientos, cuadrar banco, buscar movimiento, buscador, filtros, filtrar movimientos bancarios, buscar cheque, chips, cheques posfechados, cheque por cobrar, cheque por depositar, aviso de cheques, alerta, notificacion, vencimiento de cheques, comprobar con contabilidad, cuadrar con contabilidad, saldo contable vs banco, diferencia contable, asiento faltante, sin asiento, personalizar, ocultar columnas, columnas del pdf, columnas del excel, pdf vertical, pdf horizontal, ocultar filtros
+version: 1.24
 orden: 60
 estado: activo
 ---
@@ -248,7 +248,7 @@ mientras se baja por la tabla:
 
 - **Encabezado**: el título, la etiqueta *Período conciliado* (si aplica) y los
   botones **Cheques Posfechados**, **Comprobar con Contabilidad**, **Historial** de
-  conciliaciones y **Conciliar Período**. En pantallas medianas los tres primeros
+  conciliaciones y **Conciliar Período**, además de **Personalizar** (ver más abajo). En pantallas medianas los tres primeros
   se ven solo con su ícono; al pasar el mouse se lee su nombre.
 - **Filtros**: cuenta bancaria, flujo, tipo, cheques, año, mes y fechas. Al
   abrir la pantalla viene seleccionado el **mes actual**; para ver el año
@@ -262,6 +262,28 @@ sin páginas ni alto máximo: se lee hacia abajo y se recorre con el scroll de l
 página. Arriba de la tabla, a la derecha, se ve cuántos movimientos hay. Si el
 período es muy largo y la tabla tarda en cargar, acote las fechas.
 
+## Personalizar columnas, PDF y filtros
+
+El botón **Personalizar** del encabezado de la tarjeta abre la ventana común de
+personalización de reportes (ver la guía *Personalizar un reporte*). Ahí se elige:
+
+- **Qué columnas se ven** en la pantalla, en el **Excel** y en el **PDF**, cada medio
+  por separado. *Comprobante* no se puede quitar (identifica el movimiento).
+- La **orientación del PDF**: automática (horizontal, como siempre), vertical u
+  horizontal.
+- **Qué filtros de la tarjeta se ven**: *Flujo*, *Tipo* y *Cheques*. Un filtro
+  oculto deja de filtrar (vuelve a *Todos*). La cuenta bancaria y el período no se
+  pueden ocultar.
+
+Cada usuario lo ajusta **solo para sí mismo**; los administradores (niveles 2 y 3)
+también para **toda la empresa**. Sin personalizar, todo sale como siempre: en
+pantalla las 13 columnas; el Excel sin *Fecha Cheque* ni *Beneficiario / Cliente*;
+y el PDF, además, sin *Cheque* ni *Documento Ref.* Esas columnas se pueden activar
+en el Excel o el PDF desde la misma ventana.
+
+Las exportaciones de **Conciliación** (PDF y Excel del período conciliado) son un
+formato propio y no cambian con esta ventana.
+
 ## Buscar y filtrar el listado
 
 Los **filtros de la tarjeta de arriba** (cuenta bancaria, flujo, tipo, cheques, año,
@@ -270,7 +292,7 @@ el saldo inicial, los créditos, los débitos y el saldo final. El buscador de l
 tabla afina **dentro** de esos movimientos, sin cambiar el resumen del período.
 
 Arriba de la tabla hay un solo grupo: el botón del **embudo**, el cuadro de
-búsqueda y los botones de columnas, PDF y Excel (los de **Conciliación** quedan
+búsqueda y los botones PDF y Excel (los de **Conciliación** quedan
 aparte, a la derecha).
 
 **Búsqueda libre.** Escriba cualquier cosa en el cuadro y el listado se filtra
@@ -458,6 +480,7 @@ los dos casos.
 
 ## Historial de cambios
 
+- **1.24** (13-12-2026) — Botón **Personalizar**: columnas de pantalla, Excel y PDF por separado, orientación del PDF y filtros *Flujo*, *Tipo* y *Cheques* ocultables, para cada usuario o para toda la empresa. Reemplaza al botón de columnas de la tabla (quien había ocultado columnas ahí debe volver a hacerlo en Personalizar).
 - **1.23** — El botón **Mostrar** pasa al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros.
 - **1.22** — Botón **Cobrado** en cada cheque de la ventana *Cheques Posfechados*
   (recibidos, emitidos y a empleados): registra la Fecha Banco sin tener que buscar

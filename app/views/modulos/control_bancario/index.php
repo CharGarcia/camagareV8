@@ -8,7 +8,7 @@
 /** @var string $fechaInicio */
 /** @var string $fechaFin */
 /** @var array $resumen */
-/** @var array $vistaConfig */
+/** @var array $columnasCB Columnas de la tabla según «Personalizar» (ReportePersonalizacionService::pantallaJs) */
 /** @var array $gruposDeCuentas */
 /** @var bool $consolidado */
 
@@ -16,8 +16,6 @@ $base = BASE_URL;
 $urlBase = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
 ?>
 <script>document.body.classList.add('cmg-no-app-shell');</script>
-
-<?= \App\Helpers\PreferenciasHelper::renderEstilosColumnasOcultas($vistaConfig ?? []) ?>
 
 <style>
     /* Tarjeta de control fija (§9): la tabla de abajo no tiene scroll interno, se extiende
@@ -38,6 +36,10 @@ $urlBase = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
     #cb-form-filtros .cb-lbl { font-size: .65rem; }
     #cb-aviso-fuente:empty, #cb-badge-conciliacion:empty { display: none; }
     .cb-row { cursor: pointer; }
+    /* Sangría de borde en la primera y la última columna VISIBLE (cambian con «Personalizar»):
+       las filas solo traen celdas visibles; en la cabecera la marca CB_aplicarColumnas(). */
+    #cb-tabla tbody td:first-child, #cb-tabla thead th.cb-col-ini { padding-left: 1rem; }
+    #cb-tabla tbody td:last-child, #cb-tabla thead th.cb-col-fin { padding-right: 1rem; }
     .cb-row:hover { background-color: rgba(0,0,0,.04); }
 
     /* Comprobación con contabilidad: tablas con el mismo estilo que los listados (Proveedores).
@@ -74,6 +76,7 @@ $urlBase = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
             <!-- ms-auto: aunque la fila se parta en pantallas angostas, los botones quedan a la
                  derecha. En pantallas medianas quedan solo con el ícono (el title lo explica). -->
             <div class="d-flex flex-wrap justify-content-end gap-1 ms-auto">
+                <?= \App\Helpers\ColumnasReporte::boton($rutaModulo) ?>
                 <button type="button" class="btn btn-outline-warning btn-sm" onclick="CB_abrirModalPosfechados()" title="Cheques Posfechados">
                     <i class="bi bi-calendar-event"></i><span class="d-none d-xl-inline"> Cheques Posfechados</span>
                 </button>
@@ -104,7 +107,7 @@ $urlBase = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
                         <label class="form-check-label small" for="cb-consolidado" title="Une los movimientos de todos los establecimientos del mismo RUC que comparten esta cuenta bancaria">Consolidar por RUC</label>
                     </div>
                 </div>
-                <div style="width:110px;">
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'flujo') ?> style="width:110px;">
                     <label class="form-label cb-lbl fw-bold text-muted text-uppercase mb-1 d-block">Flujo</label>
                     <select class="form-select form-select-sm shadow-none" id="cb-flujo" onchange="window.CB_fetchSearch(1)">
                         <option value="TODOS" selected>Todos</option>
@@ -112,7 +115,7 @@ $urlBase = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
                         <option value="EGRESO">Egresos</option>
                     </select>
                 </div>
-                <div style="width:130px;">
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'tipo') ?> style="width:130px;">
                     <label class="form-label cb-lbl fw-bold text-muted text-uppercase mb-1 d-block">Tipo</label>
                     <select class="form-select form-select-sm shadow-none" id="cb-tipo" onchange="window.CB_fetchSearch(1)">
                         <option value="" selected>Todos</option>
@@ -125,7 +128,7 @@ $urlBase = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
                         <option value="OTRO">Otro</option>
                     </select>
                 </div>
-                <div style="width:130px;">
+                <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cheque') ?> style="width:130px;">
                     <label class="form-label cb-lbl fw-bold text-muted text-uppercase mb-1 d-block">Cheques</label>
                     <select class="form-select form-select-sm shadow-none" id="cb-cheque" onchange="window.CB_fetchSearch(1)">
                         <option value="" selected>Todos</option>
@@ -290,26 +293,9 @@ $urlBase = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
                         });
                     </script>
 
-                    <?php
-                    $columnasTabla = [
-                        'fecha_asiento' => 'Fecha',
-                        'fecha_banco' => 'Fecha Banco',
-                        'comprobante' => 'Comprobante',
-                        'tipo' => 'Tipo',
-                        'cheque' => 'Cheque',
-                        'fecha_cheque' => 'Fecha Cheque',
-                        'beneficiario_cheque' => 'Beneficiario / Cliente',
-                        'documento' => 'Documento Ref.',
-                        'tercero' => 'Tercero',
-                        'glosa' => 'Glosa',
-                        'debe' => 'Debe',
-                        'haber' => 'Haber',
-                        'saldo' => 'Saldo',
-                    ];
-                    ?>
-                    <?php // FiltrosModal (extraId) mueve estos botones dentro del grupo del buscador; si el JS no corre, quedan aquí. ?>
+                    <?php // FiltrosModal (extraId) mueve estos botones dentro del grupo del buscador; si el JS no corre, quedan aquí.
+                          // Las columnas de pantalla, Excel y PDF se eligen con «Personalizar» (tarjeta de arriba). ?>
                     <div id="fmExtraCB" class="btn-group btn-group-sm">
-                        <?= \App\Helpers\PreferenciasHelper::renderDropdownColumnas($columnasTabla, $vistaConfig ?? [], $rutaModulo) ?>
                         <a id="cb-btn-pdf" href="#" class="btn btn-outline-danger" title="Descargar PDF"><i class="bi bi-file-earmark-pdf"></i><span class="d-none d-md-inline"> PDF</span></a>
                         <a id="cb-btn-excel" href="#" class="btn btn-outline-success" title="Descargar Excel"><i class="bi bi-file-earmark-spreadsheet"></i><span class="d-none d-md-inline"> Excel</span></a>
                     </div>
@@ -330,23 +316,20 @@ $urlBase = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
                 <table class="table table-hover table-sm mb-0 align-middle" id="cb-tabla">
                     <thead class="table-light">
                         <tr>
-                            <th class="ps-3 sortable-header" role="button" data-sort="fecha_asiento" data-col="fecha_asiento">Fecha <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                            <th class="sortable-header" role="button" data-sort="fecha_banco" data-col="fecha_banco">Fecha Banco <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                            <th class="sortable-header" role="button" data-sort="numero_comprobante" data-col="comprobante">Comprobante <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                            <th class="sortable-header" role="button" data-sort="tipo_transaccion" data-col="tipo">Tipo <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                            <th class="sortable-header" role="button" data-sort="numero_cheque" data-col="cheque">Cheque <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                            <th class="sortable-header" role="button" data-sort="fecha_cheque" data-col="fecha_cheque">Fecha Cheque <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                            <th class="sortable-header" role="button" data-sort="beneficiario_cheque" data-col="beneficiario_cheque">Beneficiario / Cliente <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                            <th class="sortable-header" role="button" data-sort="documento_referencia" data-col="documento">Documento Ref. <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                            <th class="sortable-header" role="button" data-sort="nombre_entidad" data-col="tercero">Tercero <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                            <th class="sortable-header" role="button" data-sort="referencia_detalle" data-col="glosa">Glosa <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                            <th class="text-end sortable-header" role="button" data-sort="debe" data-col="debe">Debe <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                            <th class="text-end sortable-header" role="button" data-sort="haber" data-col="haber">Haber <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                            <th class="text-end pe-3 sortable-header" role="button" data-sort="saldo_acumulado" data-col="saldo">Saldo <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                            <?php
+                            // Cabecera desde el catálogo de «Personalizar» (ColumnasReporte): están
+                            // todas (así el ordenamiento queda enganchado a cada una) y las ocultas
+                            // llevan `hidden`. Las filas que llegan por AJAX traen solo las visibles;
+                            // CB_aplicarColumnas() mantiene la cabecera igual a ellas.
+                            $nColsVisibles = 0;
+                            foreach ($columnasCB as $col):
+                                $nColsVisibles += $col['visible'] ? 1 : 0; ?>
+                                <th class="sortable-header <?= $col['clase'] ?>" role="button" data-sort="<?= htmlspecialchars((string) $col['sort']) ?>" data-col="<?= htmlspecialchars($col['clave']) ?>"<?= $col['visible'] ? '' : ' hidden' ?>><?= htmlspecialchars($col['titulo']) ?> <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                            <?php endforeach; ?>
                         </tr>
                     </thead>
                     <tbody id="cb-tbody">
-                        <tr><td colspan="13" class="text-center py-5 text-muted"><i class="bi bi-bank fs-3 d-block mb-2"></i>Seleccione una cuenta bancaria.</td></tr>
+                        <tr><td colspan="<?= max(1, $nColsVisibles) ?>" class="text-center py-5 text-muted"><i class="bi bi-bank fs-3 d-block mb-2"></i>Seleccione una cuenta bancaria.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -644,3 +627,5 @@ $urlBase = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
 <script src="<?= $base ?>/js/modulos/asientos_contables_modal.js?v=<?= asset_ver('/js/modulos/asientos_contables_modal.js') ?>"></script>
 <?php // El buscador del listado (FiltrosModal) se inicializa junto a la tabla, en la cabecera de la tarjeta. ?>
 <script src="<?= $base ?>/js/modulos/control_bancario.js?v=<?= asset_ver('/js/modulos/control_bancario.js') ?>"></script>
+<?php // Ventana «Personalizar» (columnas de pantalla/Excel/PDF, orientación y filtros ocultables). ?>
+<?= \App\Helpers\ColumnasReporte::modal($rutaModulo) ?>

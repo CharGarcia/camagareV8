@@ -32,9 +32,22 @@ class ControlBancarioController extends BaseModuloController
         );
     }
 
+    /** Vista única del reporte en el catálogo de «Personalizar» (App\Helpers\ColumnasReporte). */
+    private const VISTA_PERSONALIZAR = 'MOVIMIENTOS';
+
+    /**
+     * «Personalizar» (empresa + usuario de la sesión): columnas visibles de pantalla, Excel y
+     * PDF (clave => definición, en su orden) y orientación del PDF.
+     */
+    private function personalizacion(): array
+    {
+        return \App\Services\modulos\ReportePersonalizacionService::crear()
+            ->resolver((int) $_SESSION['id_empresa'], $this->getRutaModulo(), self::VISTA_PERSONALIZAR);
+    }
+
     private function getFiltrosDesdeRequest(): array
     {
-        return [
+        $filtros = [
             'fecha_inicio' => trim($_GET['fecha_inicio'] ?? $_POST['fecha_inicio'] ?? date('Y-01-01')),
             'fecha_fin' => trim($_GET['fecha_fin'] ?? $_POST['fecha_fin'] ?? date('Y-12-31')),
             'buscar' => trim($_GET['b'] ?? $_POST['b'] ?? $_GET['buscar'] ?? $_POST['buscar'] ?? ''),
@@ -43,6 +56,10 @@ class ControlBancarioController extends BaseModuloController
             // Estado del cheque: NO_COBRADOS | COBRADOS | POSFECHADOS (vacío = no filtra).
             'cheque' => strtoupper(trim($_GET['cheque'] ?? $_POST['cheque'] ?? '')),
         ];
+        // Un filtro oculto con «Personalizar» (empresa o usuario) no filtra: vuelve a su valor
+        // por defecto aunque el navegador mande otro. Lo usan la pantalla, el Excel y el PDF.
+        return \App\Services\modulos\ReportePersonalizacionService::crear()
+            ->aplicarFiltrosOcultos((int) $_SESSION['id_empresa'], $this->getRutaModulo(), $filtros);
     }
 
     /**
@@ -102,7 +119,6 @@ class ControlBancarioController extends BaseModuloController
             $aniosDisponibles = [(int) date('Y')];
         }
 
-        $prefsVista = PreferenciasHelper::getPreferenciasVista($this->getRutaModulo());
         // Abre en el mes actual (no el año completo): la tabla ya no pagina y muestra todo
         // el período, así que el rango por defecto se mantiene acotado.
         $fechaInicio = date('Y-m-01');
@@ -138,7 +154,9 @@ class ControlBancarioController extends BaseModuloController
             'fechaInicio' => $fechaInicio,
             'fechaFin' => $fechaFin,
             'resumen' => $resumen,
-            'vistaConfig' => $prefsVista,
+            // Columnas de la tabla según «Personalizar» (todas, con `visible` por columna).
+            'columnasCB' => \App\Services\modulos\ReportePersonalizacionService::crear()
+                ->pantallaJs($idEmpresa, $this->getRutaModulo(), self::VISTA_PERSONALIZAR),
             'fullWidth' => true,
         ]);
     }
@@ -185,9 +203,14 @@ class ControlBancarioController extends BaseModuloController
             'NOTA_DEBITO' => 'Nota Débito', 'NOTA_CREDITO' => 'Nota Crédito', 'OTRO' => 'Otro',
         ];
 
+        // Columnas visibles en pantalla según «Personalizar»: cada fila pinta una celda por clave,
+        // en ese orden (la cabecera de la vista muestra las mismas).
+        $colsPantalla = $this->personalizacion()['pantalla'];
+        $nCols = max(1, count($colsPantalla));
+
         ob_start();
         if (empty($rows)) {
-            echo '<tr><td colspan="13" class="text-center py-5 text-muted"><i class="bi bi-bank fs-3 d-block mb-2"></i>No se encontraron movimientos.</td></tr>';
+            echo '<tr><td colspan="' . $nCols . '" class="text-center py-5 text-muted"><i class="bi bi-bank fs-3 d-block mb-2"></i>No se encontraron movimientos.</td></tr>';
         } else {
             // Fila completa clickeable (mismo patrón que Proveedores): data-row + onclick abre el modal de clasificación.
             foreach ($rows as $r) {
@@ -243,21 +266,28 @@ class ControlBancarioController extends BaseModuloController
                     $celdaFechaBanco = $fechaBanco;
                 }
 
-                echo '<tr class="cb-row" role="button" tabindex="0" data-row="' . $rowData . '" onclick="CB_abrirModalClasificacion(this)">
-                        <td class="ps-3" data-col="fecha_asiento">' . $fecha . '</td>
-                        <td data-col="fecha_banco">' . $celdaFechaBanco . '</td>
-                        <td data-col="comprobante">' . $celdaComprobante . '</td>
-                        <td data-col="tipo"><span class="badge bg-light text-dark border">' . htmlspecialchars($tipoLabel) . '</span></td>
-                        <td data-col="cheque">' . ($esCheque ? htmlspecialchars((string) ($r['numero_cheque'] ?? '')) : '') . $badgeDireccion . '</td>
-                        <td data-col="fecha_cheque">' . $fechaCheque . '</td>
-                        <td data-col="beneficiario_cheque" class="text-truncate" style="max-width:160px">' . htmlspecialchars($beneficiario) . '</td>
-                        <td data-col="documento" class="text-truncate" style="max-width:140px">' . htmlspecialchars((string) ($r['documento_referencia'] ?? '')) . '</td>
-                        <td data-col="tercero" class="text-truncate" style="max-width:160px">' . $badgeEst . htmlspecialchars((string) ($r['nombre_entidad'] ?? '')) . '</td>
-                        <td data-col="glosa" class="text-truncate text-muted" style="max-width:220px">' . htmlspecialchars((string) $glosa) . '</td>
-                        <td class="text-end" data-col="debe">' . ((float) $r['debe'] > 0 ? number_format((float) $r['debe'], 2) : '') . '</td>
-                        <td class="text-end" data-col="haber">' . ((float) $r['haber'] > 0 ? number_format((float) $r['haber'], 2) : '') . '</td>
-                        <td class="text-end fw-bold pe-3' . ($noAfectaSaldo ? ' text-muted fw-normal' : '') . '" data-col="saldo"' . ($noAfectaSaldo ? ' title="El cheque todavía no se cobró: no mueve el saldo del banco"' : '') . '>' . number_format((float) $r['saldo_acumulado'], 2) . '</td>
-                      </tr>';
+                // Una celda por columna del catálogo; la fila lleva solo las visibles, en su orden.
+                // La sangría del borde (primera / última columna) la pone el CSS de la vista.
+                $celdas = [
+                    'fecha_asiento' => '<td data-col="fecha_asiento">' . $fecha . '</td>',
+                    'fecha_banco' => '<td data-col="fecha_banco">' . $celdaFechaBanco . '</td>',
+                    'comprobante' => '<td data-col="comprobante">' . $celdaComprobante . '</td>',
+                    'tipo' => '<td data-col="tipo"><span class="badge bg-light text-dark border">' . htmlspecialchars($tipoLabel) . '</span></td>',
+                    'cheque' => '<td data-col="cheque">' . ($esCheque ? htmlspecialchars((string) ($r['numero_cheque'] ?? '')) : '') . $badgeDireccion . '</td>',
+                    'fecha_cheque' => '<td data-col="fecha_cheque">' . $fechaCheque . '</td>',
+                    'beneficiario_cheque' => '<td data-col="beneficiario_cheque" class="text-truncate" style="max-width:160px">' . htmlspecialchars($beneficiario) . '</td>',
+                    'documento' => '<td data-col="documento" class="text-truncate" style="max-width:140px">' . htmlspecialchars((string) ($r['documento_referencia'] ?? '')) . '</td>',
+                    'tercero' => '<td data-col="tercero" class="text-truncate" style="max-width:160px">' . $badgeEst . htmlspecialchars((string) ($r['nombre_entidad'] ?? '')) . '</td>',
+                    'glosa' => '<td data-col="glosa" class="text-truncate text-muted" style="max-width:220px">' . htmlspecialchars((string) $glosa) . '</td>',
+                    'debe' => '<td class="text-end" data-col="debe">' . ((float) $r['debe'] > 0 ? number_format((float) $r['debe'], 2) : '') . '</td>',
+                    'haber' => '<td class="text-end" data-col="haber">' . ((float) $r['haber'] > 0 ? number_format((float) $r['haber'], 2) : '') . '</td>',
+                    'saldo' => '<td class="text-end fw-bold' . ($noAfectaSaldo ? ' text-muted fw-normal' : '') . '" data-col="saldo"' . ($noAfectaSaldo ? ' title="El cheque todavía no se cobró: no mueve el saldo del banco"' : '') . '>' . number_format((float) $r['saldo_acumulado'], 2) . '</td>',
+                ];
+                $celdasFila = '';
+                foreach (array_keys($colsPantalla) as $clave) {
+                    $celdasFila .= $celdas[$clave] ?? '<td></td>';
+                }
+                echo '<tr class="cb-row" role="button" tabindex="0" data-row="' . $rowData . '" onclick="CB_abrirModalClasificacion(this)">' . $celdasFila . '</tr>';
             }
         }
         $rowsHtml = ob_get_clean();
@@ -278,6 +308,8 @@ class ControlBancarioController extends BaseModuloController
             'rows' => $rowsHtml,
             'info' => number_format($total, 0, '.', ',') . ($total === 1 ? ' movimiento' : ' movimientos'),
             'total' => $total,
+            // Columnas que trae cada fila, en su orden: la cabecera se acomoda a ellas.
+            'columnas' => array_keys($colsPantalla),
             'pdf_url' => $urlBase . '/exportarPdfAjax?' . $qs,
             'excel_url' => $urlBase . '/exportarExcelAjax?' . $qs,
         ]);
@@ -575,7 +607,8 @@ class ControlBancarioController extends BaseModuloController
             $result = $this->service->getMovimientos($idEmpresa, $idFormaPago, $filtros, 1, 100000, 'fecha_asiento', 'ASC');
             [$empresaNombre, $cuentaNombre] = $this->nombreEmpresaYCuenta($idEmpresa, $idFormaPago);
         }
-        $this->service->exportarPdf($result['rows'], $empresaNombre, $cuentaNombre);
+        $pers = $this->personalizacion();
+        $this->service->exportarPdf($result['rows'], $empresaNombre, $cuentaNombre, $pers['pdf'], $pers['horizontal']);
     }
 
     public function exportarExcelAjax(): void
@@ -596,7 +629,7 @@ class ControlBancarioController extends BaseModuloController
             $result = $this->service->getMovimientos($idEmpresa, $idFormaPago, $filtros, 1, 100000, 'fecha_asiento', 'ASC');
             [$empresaNombre, $cuentaNombre] = $this->nombreEmpresaYCuenta($idEmpresa, $idFormaPago);
         }
-        $this->service->exportarExcel($result['rows'], $empresaNombre, $cuentaNombre);
+        $this->service->exportarExcel($result['rows'], $empresaNombre, $cuentaNombre, $this->personalizacion()['excel']);
     }
 
     public function exportarConciliacionPdfAjax(): void
