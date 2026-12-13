@@ -150,6 +150,16 @@
 
     // ── Modal ────────────────────────────────────────────────────────────────
 
+    /** PDF: bloque del extracto donde están los créditos (ver ConciliacionImportService::parsearPdf). */
+    function seccionesPdf() {
+        const s = {};
+        const inicio = $('cp-map-seccion-inicio').value.trim();
+        const fin = $('cp-map-seccion-fin').value.trim();
+        if (inicio) s.seccion_inicio = inicio;
+        if (fin) s.seccion_fin = fin;
+        return s;
+    }
+
     CP.abrirModal = function (id) {
         $('cp-form').reset();
         $('cp-id').value = '';
@@ -177,6 +187,8 @@
             if (p.tipo_archivo === 'PDF') {
                 $('cp-map-regex-linea').value = mapeo.regex_linea || '';
                 $('cp-map-tipo-credito').value = mapeo.tipo_credito || '';
+                $('cp-map-seccion-inicio').value = mapeo.seccion_inicio || '';
+                $('cp-map-seccion-fin').value = mapeo.seccion_fin || '';
             } else {
                 CAMPOS_EXCEL.forEach((campo) => {
                     $(`cp-map-${campo}-col`).value = mapeo[campo] ? (mapeo[campo].col ?? '') : '';
@@ -218,6 +230,7 @@
         if (tipoArchivo === 'PDF') {
             fd.append('regex_prueba', $('cp-map-regex-linea').value.trim());
             fd.append('tipo_credito_prueba', $('cp-map-tipo-credito').value.trim());
+            fd.append('mapeo_prueba', JSON.stringify(seccionesPdf()));
         } else {
             fd.append('mapeo_prueba', JSON.stringify(mapeoExcel()));
         }
@@ -326,6 +339,7 @@
             if (regex) mapeo.regex_linea = regex;
             const tipoCredito = $('cp-map-tipo-credito').value.trim();
             if (tipoCredito) mapeo.tipo_credito = tipoCredito;
+            Object.assign(mapeo, seccionesPdf());
         } else {
             Object.assign(mapeo, mapeoExcel());
         }

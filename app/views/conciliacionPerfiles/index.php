@@ -178,7 +178,11 @@ unset($_SESSION['config_msg']);
                                         datos (fecha, monto...) aparecen en la línea que "cierra" el movimiento. Indique un
                                         patrón (regex) que reconozca esa línea, con los grupos nombrados
                                         <code>(?&lt;fecha&gt;...)</code> y <code>(?&lt;monto&gt;...)</code> obligatorios, y
-                                        opcionalmente <code>(?&lt;tipo&gt;...)</code> y <code>(?&lt;documento&gt;...)</code>.
+                                        opcionalmente <code>(?&lt;tipo&gt;...)</code>, <code>(?&lt;documento&gt;...)</code> y
+                                        <code>(?&lt;descripcion&gt;...)</code> (si la descripción va en la misma línea, después
+                                        de la fecha). Los PDF protegidos por el banco se abren solos; los meses pueden venir en
+                                        español (<code>M j</code> para "Nov 5") y si la fecha no trae año se toma de la fecha de
+                                        corte del extracto.
                                     </small>
                                 </div>
                                 <div class="col-md-9">
@@ -189,6 +193,16 @@ unset($_SESSION['config_msg']);
                                 <div class="col-md-3">
                                     <label for="cp-map-tipo-credito" class="form-label">Valor "es crédito"</label>
                                     <input type="text" id="cp-map-tipo-credito" class="form-control form-control-sm" placeholder="C">
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="cp-map-seccion-inicio" class="form-label">Sección: empieza en</label>
+                                    <input type="text" id="cp-map-seccion-inicio" class="form-control form-control-sm" maxlength="120" placeholder="VALORES ACREDITADOS">
+                                    <small class="text-muted">Opcional. Texto del título del bloque de créditos: solo se leen las líneas que vienen después.</small>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="cp-map-seccion-fin" class="form-label">Sección: termina en</label>
+                                    <input type="text" id="cp-map-seccion-fin" class="form-control form-control-sm" maxlength="120" placeholder="TOTAL DE VALORES ACREDITADOS">
+                                    <small class="text-muted">Opcional. Texto que cierra el bloque (p. ej. la línea del total).</small>
                                 </div>
                             </div>
                         </div>

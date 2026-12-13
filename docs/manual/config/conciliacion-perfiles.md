@@ -6,8 +6,8 @@ ruta_modulo: config/conciliacion-perfiles
 requiere_permiso_modulo: no
 tipo: modulo
 visibilidad: superadmin
-etiquetas: perfiles de mapeo, formato del banco, formato de extracto, estado de cuenta, extracto bancario, mapeo de columnas, conciliacion de cobros, cobros bancarios, excel csv pdf, regex, patron de linea, pichincha, produbanco, guayaquil, pacifico, signo, credito, debito, fecha formato estados unidos
-version: 1.1
+etiquetas: pdf protegido, pdf con contraseña, seccion del extracto, valores acreditados, fecha sin año, meses en español, perfiles de mapeo, formato del banco, formato de extracto, estado de cuenta, extracto bancario, mapeo de columnas, conciliacion de cobros, cobros bancarios, excel csv pdf, regex, patron de linea, pichincha, produbanco, guayaquil, pacifico, signo, credito, debito, fecha formato estados unidos
+version: 1.2
 orden: 0
 estado: activo
 ---
@@ -57,6 +57,8 @@ Solo el **nivel 3 (superadministrador)** entra aquí. Se abre desde
    - **PDF**: un patrón (regex) que reconozca la línea que cierra cada movimiento,
      con los grupos `(?<fecha>...)` y `(?<monto>...)` obligatorios. El botón
      **Sugerir patrón** analiza el PDF y propone uno; revíselo con **Probar**.
+     Si el banco lista los créditos en un bloque aparte (con el mismo formato que
+     los débitos), indique el título de ese bloque en **Sección: empieza en**.
 6. En la pestaña **Probar con archivo**, pulse **Ver / Probar** otra vez y revise
    la tabla **Resultado de aplicar el mapeo actual**: son exactamente los
    movimientos que se importarían. Luego pulse **Crear** (al editar, **Guardar**).
@@ -96,6 +98,58 @@ Perfil a usar:
 
 Los intereses *overnight* también son créditos y se importan; como no son cobros
 de clientes quedan sin cliente sugerido y se pueden **ignorar** en la revisión.
+
+## Cómo lee el sistema un PDF
+
+- **PDF protegido**: muchos bancos (p. ej. el Pacífico) entregan el PDF protegido
+  contra copia aunque se abra sin contraseña. El sistema lo abre solo. Si el PDF
+  pide contraseña para abrirse, o usa un cifrado que el sistema no conoce, sale un
+  aviso: imprímalo con *Microsoft Print to PDF* y suba esa copia, o use el Excel.
+- **Descripción**: por defecto es el texto que va **antes** de la fecha (bancos que
+  parten la descripción en varias líneas). Si va en la misma línea **después** de
+  la fecha, márquela en el patrón con el grupo `(?<descripcion>...)`.
+- **Montos con signo**: si el banco escribe los créditos como `+500.00` y los
+  débitos como `-100.00`, los negativos se descartan solos.
+- **Fechas**: los meses pueden venir en español o inglés (`Nov 5`, `Dic 3`,
+  `Ago 15`), con el formato `M j`. Si la fecha no trae año, se toma de la fecha de
+  corte que aparece en el extracto (*Del 01 Nov 2026 Al 30 Nov 2026*); un
+  extracto de diciembre cargado en enero queda con el año correcto.
+- **Sección**: con **Sección: empieza en** solo se leen las líneas que vienen
+  después de ese texto, hasta **Sección: termina en**. Si el bloque continúa en la
+  página siguiente con el mismo título, se sigue leyendo.
+
+## Ejemplo: Produbanco (PDF, Estado Digital de Cuenta)
+
+Cada movimiento es una línea: ciudad, fecha sin año (`Nov 5`), número,
+descripción, valor con signo y los dos saldos. La ciudad va antes de la fecha, por
+eso la descripción se marca con su grupo.
+
+| Campo | Valor |
+|-------|-------|
+| Tipo de archivo | PDF |
+| Formato de fecha | `M j` |
+| Separador decimal | Punto |
+| Patrón | `/(?<fecha>[A-Za-z]{3,10}\.?\s+\d{1,2})\s+(?<documento>[A-Za-z0-9\-]+)\s+(?<descripcion>.+?)\s+(?<monto>[+-]?[\d,]+\.\d{2})\s+[+-]?[\d,]+\.\d{2}\s+[+-]?[\d,]+\.\d{2}\s*$/` |
+
+**Sugerir patrón** propone este mismo patrón a partir del PDF.
+
+## Ejemplo: Banco del Pacífico (PDF, cuenta corriente)
+
+El PDF viene protegido (el sistema lo abre solo) y trae los movimientos en
+bloques: *VALORES ACREDITADOS*, *CHEQUES PAGADOS*, *VALORES DEBITADOS* y *SALDOS
+DIARIOS*, todos con la fecha `2026-11-26` al inicio. Solo interesa el primero.
+
+| Campo | Valor |
+|-------|-------|
+| Tipo de archivo | PDF |
+| Formato de fecha | `Y-m-d` |
+| Separador decimal | Punto |
+| Patrón | `/^(?<fecha>\d{4}-\d{2}-\d{2})\s+(?<descripcion>.+?)\s+(?<monto>[\d,]+\.\d{2})\s+[\d,]+\.\d{2}\s*$/` |
+| Sección: empieza en | `VALORES ACREDITADOS` |
+| Sección: termina en | `TOTAL DE VALORES ACREDITADOS` |
+
+Aquí **Sugerir patrón** no sirve: sin la sección tomaría los saldos diarios. Use
+el patrón de la tabla.
 
 ## Ejemplo: Banco Pichincha (Excel de movimientos)
 
@@ -140,6 +194,8 @@ de quien deposita: el sistema la usa para reconocer al cliente.
 | Valor "es crédito" (Excel) | Sí, si hay Tipo / signo | Valor de esa columna que marca un ingreso (p. ej. `+`); las demás filas se descartan |
 | Patrón (regex) de línea de datos | Sí (PDF) | Reconoce la línea con la fecha y el monto de cada movimiento |
 | Valor "es crédito" (PDF) | No | Si el patrón captura `(?<tipo>...)`, el valor que indica un ingreso (p. ej. `C`) |
+| Sección: empieza en (PDF) | No | Texto del título del bloque de créditos; solo se leen las líneas que vienen después |
+| Sección: termina en (PDF) | No | Texto que cierra ese bloque (p. ej. la línea del total). Requiere *empieza en* |
 
 ## Permisos
 
@@ -174,6 +230,12 @@ un perfil activo al subir el extracto en Conciliación de Cobros.
   descripción y el monto son obligatorios.
 - **El patrón debe incluir el grupo nombrado (?<fecha>...)**: el regex de PDF
   necesita los grupos `fecha` y `monto` con esos nombres exactos.
+- **El PDF viene protegido por el banco con un cifrado que el sistema no puede abrir** /
+  **protegido con contraseña de apertura**: imprima el PDF con *Microsoft Print to
+  PDF* y suba esa copia, o descargue el extracto en Excel.
+- **Salen débitos o saldos como si fueran cobros**: el banco usa el mismo formato
+  para todos los bloques; indique **Sección: empieza en** con el título del bloque
+  de créditos.
 - **El patrón no encontró ninguna línea de datos**: el regex no coincide con el
   texto del PDF. Use **Sugerir patrón** o ajuste el patrón mirando el texto que
   muestra **Ver / Probar**.
@@ -183,6 +245,7 @@ un perfil activo al subir el extracto en Conciliación de Cobros.
 
 ## Historial de cambios
 
+- **1.2** — PDF: se abren los PDF protegidos por el banco (Banco del Pacífico), grupo opcional `(?<descripcion>...)` para la descripción que va después de la fecha, meses en español y fechas sin año (se completa con la fecha de corte del extracto), montos con signo y campos **Sección: empieza en / termina en**. **Sugerir patrón** reconoce fechas como `Nov 5`, montos con signo y documentos con letras. **Ver / Probar** muestra todas las líneas del PDF. Perfiles listos para Produbanco y Banco del Pacífico en PDF.
 - **1.1** — Excel: nuevas columnas opcionales **Tipo / signo** + **Valor "es crédito"** (importa solo los créditos cuando el monto viene siempre en positivo) y **Descripción adicional** (une dos columnas). **Ver / Probar** muestra ahora también en Excel los movimientos que se importarían, y usa el formato de fecha y separador del perfil. Ejemplos de perfil para Produbanco y Banco Pichincha.
 - **1.0** — Versión inicial. Los perfiles de mapeo, que antes creaba cada empresa
   desde Conciliación de Cobros con el botón *Perfiles de Mapeo*, pasan a este

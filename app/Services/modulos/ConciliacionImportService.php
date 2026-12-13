@@ -6,6 +6,8 @@ namespace App\Services\modulos;
 
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use App\lib\PdfDescifrado;
+use Smalot\PdfParser\Config as PdfConfig;
 use Smalot\PdfParser\Parser as PdfParser;
 
 /**
@@ -58,12 +60,16 @@ class ConciliacionImportService
      * pasa un regex/tipo de crédito de prueba, también se incluye el resultado de aplicar
      * el parseo completo, para calibrar antes de guardar el perfil.
      *
+     * En PDF, $mapeoExcelPrueba puede traer seccion_inicio / seccion_fin para probarlos.
+     *
      * @return array{lineas: array, filas_probadas: ?array}
      */
     public function previsualizar(string $rutaArchivo, string $tipoArchivo, int $filaInicio = 0, int $limite = 60, ?string $regexPrueba = null, ?string $tipoCreditoPrueba = null, ?array $mapeoExcelPrueba = null, string $formatoFecha = 'd/m/Y', string $separadorDecimal = '.'): array
     {
         if (strtoupper($tipoArchivo) === 'PDF') {
-            $lineas = array_slice($this->extraerLineasPdf($rutaArchivo), 0, $limite);
+            // En PDF se muestran todas las líneas (hasta 400): el usuario necesita ver los
+            // títulos de sección y la estructura completa para armar el patrón.
+            $lineas = array_slice($this->extraerLineasPdf($rutaArchivo), 0, max($limite, 400));
 
             $filasProbadas = null;
             if ($regexPrueba !== null && trim($regexPrueba) !== '') {
@@ -71,6 +77,8 @@ class ConciliacionImportService
                     $filasProbadas = $this->parsearPdf($rutaArchivo, [
                         'regex_linea' => $regexPrueba,
                         'tipo_credito' => $tipoCreditoPrueba,
+                        'seccion_inicio' => $mapeoExcelPrueba['seccion_inicio'] ?? null,
+                        'seccion_fin' => $mapeoExcelPrueba['seccion_fin'] ?? null,
                     ], $formatoFecha, $separadorDecimal);
                 } catch (\Throwable $e) {
                     $filasProbadas = ['error' => $e->getMessage()];
@@ -116,10 +124,20 @@ class ConciliacionImportService
             return $this->sugerenciaVacia(0, 'El PDF no tiene texto extraíble (¿es un escaneo/imagen? en ese caso no se puede detectar nada automáticamente).');
         }
 
+        $meses = '(?:ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic|jan|apr|aug|dec)[a-z]*\.?';
         $patronesFecha = [
             'd/m/Y' => '/\d{2}\/\d{2}\/\d{4}/',
             'Y-m-d' => '/\d{4}-\d{2}-\d{2}/',
             'd-m-Y' => '/\d{2}-\d{2}-\d{4}/',
+            // "Nov 5" sin año (Produbanco): el año se toma de la fecha de corte del extracto.
+            'M j' => '/(?<![A-Za-z])' . $meses . '\s+\d{1,2}(?!\d)(?!\s*[\/\-]\d|\s+\d{4}(?!\d))/i',
+        ];
+        // Pieza del patrón final para cada formato (sin delimitadores ni banderas).
+        $piezasFecha = [
+            'd/m/Y' => '\d{2}\/\d{2}\/\d{4}',
+            'Y-m-d' => '\d{4}-\d{2}-\d{2}',
+            'd-m-Y' => '\d{2}-\d{2}-\d{4}',
+            'M j' => '[A-Za-z]{3,10}\.?\s+\d{1,2}',
         ];
 
         $mejorFormato = null;
@@ -150,12 +168,12 @@ class ConciliacionImportService
                 continue;
             }
             $finFecha = $m[0][1] + strlen($m[0][0]);
-            $cola = trim(mb_substr($linea, $finFecha));
+            $cola = trim(substr($linea, $finFecha));
             if ($cola === '') {
                 continue;
             }
             [$firma, $clases] = $this->clasificarTokens(preg_split('/\s+/', $cola));
-            $lineasClasificadas[] = ['clases' => $clases, 'firma' => $firma];
+            $lineasClasificadas[] = ['clases' => $clases, 'firma' => $firma, 'palabras_texto' => $this->palabrasPrimerTexto($clases)];
         }
 
         if (empty($lineasClasificadas)) {
@@ -169,12 +187,18 @@ class ConciliacionImportService
         $soporteFirma = $conteoFirmas[$firmaGanadora];
 
         $ejemplo = null;
+        $sumaPalabras = 0;
         foreach ($lineasClasificadas as $lc) {
             if ($lc['firma'] === $firmaGanadora) {
-                $ejemplo = $lc;
-                break;
+                $ejemplo ??= $lc;
+                $sumaPalabras += $lc['palabras_texto'];
             }
         }
+        // Si después de la fecha viene un texto de varias palabras, esa es la descripción del
+        // movimiento (Produbanco: "Quito Nov 5 124532113 TRANSFERENCIA CTAS TERCEROS +4000.00"); se
+        // captura con el grupo (?<descripcion>...). Si es corto (una agencia), la descripción sigue
+        // siendo lo que va antes de la fecha, como en los bancos que la parten en varias líneas.
+        $capturarDescripcion = $sumaPalabras / max(1, $soporteFirma) >= 2.5;
 
         // Separador decimal dominante, contando los tokens de dinero de TODAS las líneas clasificadas.
         $conteoDot = 0;
@@ -189,19 +213,27 @@ class ConciliacionImportService
             }
         }
         $separadorDecimal = $conteoComma > $conteoDot ? ',' : '.';
-        $patronMoney = $separadorDecimal === ',' ? '[\d.]+,\d{2}' : '[\d,]+\.\d{2}';
+        // Signo opcional: hay bancos que escriben el crédito como "+500.00" y el débito como "-100.00";
+        // los negativos se descartan solos al importar.
+        $patronMoney = $separadorDecimal === ',' ? '[+-]?[\d.]+,\d{2}' : '[+-]?[\d,]+\.\d{2}';
 
         // Arma el regex a partir de la estructura ganadora.
-        $piezas = ['(?<fecha>' . trim($mejorRegexFecha, '/') . ')'];
+        $piezas = ['(?<fecha>' . $piezasFecha[$mejorFormato] . ')'];
         $usoDocumento = false;
         $usoTipo = false;
         $usoMonto = false;
+        $usoDescripcion = false;
         $enTexto = false;
 
         foreach ($ejemplo['clases'] as $clase) {
             if ($clase === 'TEXTO') {
                 if (!$enTexto) {
-                    $piezas[] = '[A-Z. ]+?';
+                    if ($capturarDescripcion && !$usoDescripcion) {
+                        $piezas[] = '(?<descripcion>.+?)';
+                        $usoDescripcion = true;
+                    } else {
+                        $piezas[] = '.+?';
+                    }
                     $enTexto = true;
                 }
                 continue;
@@ -209,7 +241,7 @@ class ConciliacionImportService
             $enTexto = false;
 
             if ($clase === 'NUM') {
-                $piezas[] = $usoDocumento ? '\d+' : '(?<documento>\d+)';
+                $piezas[] = $usoDocumento ? '[A-Za-z0-9\-]+' : '(?<documento>[A-Za-z0-9\-]+)';
                 $usoDocumento = true;
             } elseif ($clase === 'LETRA') {
                 $piezas[] = $usoTipo ? '[A-Z]' : '(?<tipo>[A-Z])';
@@ -239,7 +271,7 @@ class ConciliacionImportService
             'confianza' => count($resultado),
             'total_lineas_leidas' => count($lineas),
             'mensaje' => sprintf(
-                '%d línea(s) con fecha detectadas, %d con la misma estructura de datos. El patrón propuesto reconoció %d fila(s) — revísalo con "Probar" y ajusta si falta algo (por ejemplo, el campo "Valor es crédito" no se puede adivinar: revisa qué letra corresponde a los depósitos y complétalo tú).',
+                '%d línea(s) con fecha detectadas, %d con la misma estructura de datos. El patrón propuesto reconoció %d fila(s) — revísalo con "Probar" y ajusta si falta algo (por ejemplo, el campo "Valor es crédito" no se puede adivinar: revisa qué letra corresponde a los depósitos y complétalo tú). Si el monto trae signo, los negativos (débitos) se descartan solos. Si el extracto lista créditos y débitos en bloques separados, indique el título de la sección de créditos en "Sección: empieza en".',
                 $mejorConteo,
                 $soporteFirma,
                 count($resultado)
@@ -252,14 +284,17 @@ class ConciliacionImportService
     {
         $clases = [];
         foreach ($tokens as $token) {
-            if (preg_match('/^\d{4,}$/', $token) === 1) {
+            if (preg_match('/^[+-]?[\d,]+\.\d{2}$/', $token) === 1) {
+                $clases[] = 'MONEY_DOT';
+            } elseif (preg_match('/^[+-]?[\d.]+,\d{2}$/', $token) === 1) {
+                $clases[] = 'MONEY_COMMA';
+            } elseif (preg_match('/^\d{4,}$/', $token) === 1
+                || preg_match('/^(?=[A-Za-z\-]*\d)[A-Za-z0-9][A-Za-z0-9\-]{5,}$/', $token) === 1) {
+                // Número de documento: solo dígitos, o con letras/guion como "CTA10101504378" o
+                // "22940817-19708" (mínimo 6 caracteres para no confundir "SPI2" con un documento).
                 $clases[] = 'NUM';
             } elseif (preg_match('/^[A-Z]$/', $token) === 1) {
                 $clases[] = 'LETRA';
-            } elseif (preg_match('/^[\d,]+\.\d{2}$/', $token) === 1) {
-                $clases[] = 'MONEY_DOT';
-            } elseif (preg_match('/^[\d.]+,\d{2}$/', $token) === 1) {
-                $clases[] = 'MONEY_COMMA';
             } else {
                 $clases[] = 'TEXTO';
             }
@@ -276,6 +311,20 @@ class ConciliacionImportService
         }
 
         return [implode(',', $firmaColapsada), $clases];
+    }
+
+    /** Cantidad de palabras del primer bloque de texto (tokens TEXTO seguidos) después de la fecha. */
+    private function palabrasPrimerTexto(array $clases): int
+    {
+        $n = 0;
+        foreach ($clases as $clase) {
+            if ($clase === 'TEXTO') {
+                $n++;
+            } elseif ($n > 0) {
+                break;
+            }
+        }
+        return $n;
     }
 
     private function sugerenciaVacia(int $totalLineasLeidas, string $mensaje): array
@@ -369,6 +418,11 @@ class ConciliacionImportService
      * se descartan las líneas cuyo tipo capturado no coincida (p. ej. los pagos/débitos 'D'):
      * varios bancos muestran el monto siempre en positivo y solo indican si es un ingreso o
      * un egreso mediante esa columna de tipo, no por el signo del monto.
+     *
+     * Opcionales (2026-12): grupo (?<descripcion>...) cuando la descripción va en la misma línea
+     * DESPUÉS de la fecha (Produbanco: lo de antes es la ciudad); seccion_inicio / seccion_fin para
+     * leer solo el bloque de créditos (Banco del Pacífico: créditos, cheques y débitos tienen el
+     * mismo formato de línea); fechas sin año completadas con la fecha de corte del extracto.
      */
     private function parsearPdf(string $ruta, array $mapeo, string $formatoFecha, string $separadorDecimal): array
     {
@@ -377,11 +431,36 @@ class ConciliacionImportService
             throw new \RuntimeException('El perfil no tiene configurado el patrón (regex) de línea de datos para PDF.');
         }
         $tipoCredito = !empty($mapeo['tipo_credito']) ? mb_strtoupper(trim((string) $mapeo['tipo_credito'])) : null;
+        $seccionInicio = trim((string) ($mapeo['seccion_inicio'] ?? ''));
+        $seccionFin = trim((string) ($mapeo['seccion_fin'] ?? ''));
+
+        $lineas = $this->extraerLineasPdf($ruta);
+        // Fecha de corte del extracto: completa el año cuando la fecha de cada movimiento no lo trae ("Nov 5").
+        $fechaCorte = $this->formatoSinAnio($formatoFecha) ? $this->fechaReferenciaPdf($lineas) : null;
 
         $filas = [];
         $buffer = [];
+        $enSeccion = $seccionInicio === '';
 
-        foreach ($this->extraerLineasPdf($ruta) as $linea) {
+        foreach ($lineas as $linea) {
+            // Secciones: bancos como el Pacífico listan créditos, cheques y débitos en bloques
+            // separados con el mismo formato de línea; solo el título del bloque los distingue.
+            if ($seccionInicio !== '') {
+                if ($seccionFin !== '' && mb_stripos($linea, $seccionFin) !== false) {
+                    $enSeccion = false;
+                    $buffer = [];
+                    continue;
+                }
+                if (mb_stripos($linea, $seccionInicio) !== false) {
+                    $enSeccion = true;
+                    $buffer = [];
+                    continue;
+                }
+                if (!$enSeccion) {
+                    continue;
+                }
+            }
+
             if (@preg_match($regex, $linea, $m, PREG_OFFSET_CAPTURE) !== 1) {
                 $buffer[] = $linea;
                 continue;
@@ -399,15 +478,23 @@ class ConciliacionImportService
                 continue;
             }
 
-            $offsetFecha = $m['fecha'][1];
-            $prefijo = trim(mb_substr($linea, 0, $offsetFecha));
-            if ($prefijo !== '') {
-                $buffer[] = $prefijo;
+            $descripcionGrupo = isset($m['descripcion']) && $m['descripcion'][1] >= 0 ? trim((string) $m['descripcion'][0]) : '';
+            if ($descripcionGrupo !== '') {
+                // El patrón dice dónde está la descripción (p. ej. Produbanco: después del número,
+                // en la misma línea; lo que va antes de la fecha es la ciudad).
+                $descripcion = $descripcionGrupo;
+            } else {
+                // offset en bytes (PREG_OFFSET_CAPTURE): se corta con substr, no mb_substr.
+                $prefijo = trim(substr($linea, 0, $m['fecha'][1]));
+                if ($prefijo !== '') {
+                    $buffer[] = $prefijo;
+                }
+                $descripcion = implode(' ', $buffer);
             }
-            $descripcion = trim(implode(' ', $buffer));
+            $descripcion = trim((string) preg_replace('/\s+/u', ' ', $descripcion));
             $buffer = [];
 
-            $fecha = $this->normalizarFecha((string) $m['fecha'][0], $formatoFecha);
+            $fecha = $this->normalizarFecha((string) $m['fecha'][0], $formatoFecha, $fechaCorte);
             $monto = $this->normalizarMonto((string) $m['monto'][0], $separadorDecimal);
             $referencia = $m['documento'][0] ?? ($m['referencia'][0] ?? null);
 
@@ -429,8 +516,26 @@ class ConciliacionImportService
     /** Todas las líneas de texto no vacías, en orden, de todas las páginas del PDF. */
     private function extraerLineasPdf(string $ruta): array
     {
-        $parser = new PdfParser();
-        $pdf = $parser->parseFile($ruta);
+        $bytes = (string) @file_get_contents($ruta);
+        if ($bytes === '') {
+            throw new \RuntimeException('No se pudo leer el archivo PDF.');
+        }
+
+        // PDF protegido por el banco (se abre sin contraseña pero viene cifrado, p. ej. Banco
+        // del Pacífico): se descifra en memoria y se lee ignorando la marca de cifrado.
+        $config = null;
+        if (PdfDescifrado::estaCifrado($bytes)) {
+            $bytes = PdfDescifrado::descifrar($bytes);
+            $config = new PdfConfig();
+            $config->setIgnoreEncryption(true);
+        }
+
+        try {
+            $pdf = (new PdfParser([], $config))->parseContent($bytes);
+        } catch (\Throwable $e) {
+            throw new \RuntimeException('No se pudo leer el texto del PDF (' . $e->getMessage() . '). '
+                . 'Si el banco permite descargar el extracto en Excel, use ese formato.');
+        }
 
         $lineas = [];
         foreach ($pdf->getPages() as $pagina) {
@@ -447,11 +552,102 @@ class ConciliacionImportService
 
     // ── Normalización común ──────────────────────────────────────────────────
 
-    private function normalizarFecha(string $valor, string $formato): ?string
+    private const MESES_ES = [
+        'enero' => 'Jan', 'ene' => 'Jan', 'febrero' => 'Feb', 'feb' => 'Feb', 'marzo' => 'Mar', 'mar' => 'Mar',
+        'abril' => 'Apr', 'abr' => 'Apr', 'mayo' => 'May', 'may' => 'May', 'junio' => 'Jun', 'jun' => 'Jun',
+        'julio' => 'Jul', 'jul' => 'Jul', 'agosto' => 'Aug', 'ago' => 'Aug', 'septiembre' => 'Sep',
+        'setiembre' => 'Sep', 'sept' => 'Sep', 'sep' => 'Sep', 'set' => 'Sep', 'octubre' => 'Oct', 'oct' => 'Oct',
+        'noviembre' => 'Nov', 'nov' => 'Nov', 'diciembre' => 'Dec', 'dic' => 'Dec',
+        'january' => 'Jan', 'jan' => 'Jan', 'february' => 'Feb', 'march' => 'Mar', 'april' => 'Apr', 'apr' => 'Apr',
+        'june' => 'Jun', 'july' => 'Jul', 'august' => 'Aug', 'aug' => 'Aug', 'september' => 'Sep',
+        'october' => 'Oct', 'november' => 'Nov', 'december' => 'Dec', 'dec' => 'Dec',
+    ];
+
+    /** ¿El formato de fecha no trae año? (p. ej. "M j" para "Nov 5" de Produbanco). */
+    private function formatoSinAnio(string $formato): bool
     {
-        $valor = trim($valor);
+        return preg_match('/[YyoXxU]/', $formato) !== 1;
+    }
+
+    /** Nombres de mes en español (o inglés, completos o abreviados) → abreviatura inglesa que entiende PHP. */
+    private function mesesAIngles(string $valor): string
+    {
+        return (string) preg_replace_callback(
+            '/\p{L}+\.?/u',
+            function (array $m): string {
+                $palabra = rtrim(mb_strtolower($m[0]), '.');
+                return self::MESES_ES[$palabra] ?? $m[0];
+            },
+            $valor
+        );
+    }
+
+    /**
+     * Fecha de corte del extracto para completar el año de las fechas que no lo traen: la mayor
+     * fecha con año que aparezca en el texto (p. ej. "Del 01 Nov 2026 Al 30 Nov 2026"), sin pasar
+     * de hoy + 45 días. Sin ninguna, hoy.
+     */
+    private function fechaReferenciaPdf(array $lineas): \DateTimeImmutable
+    {
+        $hoy = new \DateTimeImmutable('today');
+        $tope = $hoy->modify('+45 days');
+        $mejor = null;
+
+        $texto = implode("\n", $lineas);
+        $candidatas = [];
+        if (preg_match_all('/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/', $texto, $mm, PREG_SET_ORDER)) {
+            foreach ($mm as $x) {
+                $candidatas[] = [(int) $x[1], (int) $x[2], (int) $x[3]];
+            }
+        }
+        if (preg_match_all('/(?<!\d)(\d{1,2})[\s\-\/]+(\p{L}{3,10})\.?[\s\-\/]+(?:de\s+)?(\d{4})(?!\d)/iu', $texto, $mm, PREG_SET_ORDER)) {
+            foreach ($mm as $x) {
+                $mes = self::MESES_ES[mb_strtolower($x[2])] ?? null;
+                if ($mes !== null) {
+                    $candidatas[] = [(int) $x[3], (int) date('n', (int) strtotime("1 {$mes} 2000")), (int) $x[1]];
+                }
+            }
+        }
+
+        foreach ($candidatas as [$a, $mes, $d]) {
+            if (!checkdate($mes, $d, $a)) {
+                continue;
+            }
+            $f = new \DateTimeImmutable(sprintf('%04d-%02d-%02d', $a, $mes, $d));
+            if ($f <= $tope && ($mejor === null || $f > $mejor)) {
+                $mejor = $f;
+            }
+        }
+
+        return $mejor ?? $hoy;
+    }
+
+    private function normalizarFecha(string $valor, string $formato, ?\DateTimeImmutable $referencia = null): ?string
+    {
+        $valor = trim((string) preg_replace('/\s+/u', ' ', $valor));
         if ($valor === '') {
             return null;
+        }
+
+        if (str_contains($formato, 'M') || str_contains($formato, 'F')) {
+            $valor = $this->mesesAIngles($valor);
+        }
+
+        // Fecha sin año ("Nov 5"): se le pone el año de la fecha de corte del extracto; si con ese
+        // año quedaría después del corte, es del año anterior (extracto de dic. leído en enero).
+        if ($this->formatoSinAnio($formato)) {
+            $ref = $referencia ?? new \DateTimeImmutable('today');
+            $formatoSinEspacios = trim((string) preg_replace('/\s+/', ' ', $formato));
+            $anio = (int) $ref->format('Y');
+            $dt = \DateTime::createFromFormat('!' . $formatoSinEspacios . ' Y', $valor . ' ' . $anio);
+            if ($dt !== false) {
+                if ($dt->format('Y-m-d') > $ref->format('Y-m-d')) {
+                    $dt = \DateTime::createFromFormat('!' . $formatoSinEspacios . ' Y', $valor . ' ' . ($anio - 1));
+                }
+                if ($dt !== false) {
+                    return $dt->format('Y-m-d');
+                }
+            }
         }
 
         foreach ([$formato, 'd/m/Y', 'd-m-Y', 'Y-m-d'] as $intento) {

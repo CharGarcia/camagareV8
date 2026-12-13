@@ -63,5 +63,14 @@ class ConciliacionPerfilRules
         if (!str_contains($regex, '?<monto>') && !str_contains($regex, "?P<monto>")) {
             throw new \Exception('El patrón debe incluir el grupo nombrado (?<monto>...).');
         }
+        // Sección del extracto (opcional): el fin sin inicio no delimitaría nada.
+        $seccionInicio = trim((string) ($mapeo['seccion_inicio'] ?? ''));
+        $seccionFin = trim((string) ($mapeo['seccion_fin'] ?? ''));
+        if ($seccionFin !== '' && $seccionInicio === '') {
+            throw new \Exception('Para usar "Sección: termina en" indique también "Sección: empieza en".');
+        }
+        if (mb_strlen($seccionInicio) > 120 || mb_strlen($seccionFin) > 120) {
+            throw new \Exception('El texto de la sección no puede superar 120 caracteres.');
+        }
     }
 }
