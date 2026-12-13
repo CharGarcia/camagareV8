@@ -71,8 +71,10 @@
     <!-- Barra de control fija: título, filtros/acciones y pestañas (CLAUDE.md §9). Se queda
          pegada bajo el navbar mientras el formulario de abajo scrollea con la página. -->
     <div class="card shadow-sm border cmg-control-card mb-0 print-none">
-        <div class="card-header bg-white border-bottom py-2 px-3">
+        <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center gap-2">
             <h5 class="fw-bold mb-0"><i class="bi bi-receipt-cutoff me-2 text-primary"></i>Declaración de IVA (form 104 SRI)</h5>
+            <?php // Personalizar: columnas de la hoja «Detalle Casilleros» del Excel (ColumnasReporte). ?>
+            <?= \App\Helpers\ColumnasReporte::boton($rutaModulo) ?>
         </div>
         <div class="card-body p-2 text-start">
             <?php // Flexbox puro con anchos fijos por campo (CLAUDE.md §9): con el grid .row el
@@ -711,7 +713,7 @@
             const m = ultimoMotor || {};
             (m.casilleros_sistema || []).forEach(c => { delete formulas[c]; });
             Object.assign(formulas, m.formulas_sistema || {});
-            // Con liquidación diferida, 484 = 482 es solo el valor inicial: si el usuario lo
+            // Con liquidación diferida, 484 = IVA de contado (482 − 482 × 481 / (480 + 481)) es solo el valor inicial: si el usuario lo
             // escribe, manda lo que escribió.
             if (m.usa_liquidacion_diferida && editadosManual.has('484')) delete formulas['484'];
             return formulas;
@@ -1534,3 +1536,5 @@
         }
     });
 </script>
+
+<?= \App\Helpers\ColumnasReporte::modal($rutaModulo) ?>

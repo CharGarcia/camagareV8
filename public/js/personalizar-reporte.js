@@ -97,8 +97,10 @@
         sel.options[0].textContent = auto;
         sel.value = v.orientacion;
 
-        // Medios de la vista: [Pantalla y Excel, PDF] o [Pantalla, Excel, PDF].
+        // Medios de la vista: [Pantalla y Excel, PDF] o [Pantalla, Excel, PDF] (o solo los que
+        // la vista declara, p. ej. [Excel]). Sin PDF no hay orientación que elegir.
         const medios = v.medios || [];
+        if (sel.parentElement) sel.parentElement.hidden = !medios.some(m => m.clave === 'pdf');
         el('pr-cabecera').innerHTML = '<th>Columna</th>' + medios.map(m =>
             `<th class="text-center" style="width:${m.titulo.length > 8 ? 120 : 72}px;">${esc(m.titulo)}</th>`).join('');
 

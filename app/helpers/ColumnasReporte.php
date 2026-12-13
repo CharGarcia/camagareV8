@@ -41,6 +41,8 @@ namespace App\Helpers;
  *
  * Atributos de vista: `titulo`, `auto` (orientación automática del PDF: 'P' o 'L'),
  * `auto_txt` (texto de la opción Automática cuando depende de los datos),
+ * `medios` (opcional: lista de medios que ofrece la ventana, p. ej. ['excel'] para una vista
+ * que solo existe en el Excel; sin PDF, la ventana esconde la orientación),
  * `excel_propio` (true = el Excel se elige aparte de la pantalla), `pantalla_txt` (rótulo
  * del medio pantalla en la ventana cuando el Excel no la sigue; por defecto «Pantalla y
  * Excel») y `orden` (claves que van
@@ -868,6 +870,34 @@ final class ColumnasReporte
                         'costo_merma'        => ['titulo' => 'Costo merma', 'nombre' => 'Costo de la merma anormal', 'alinear' => 'der', 'ancho' => 9],
                         'costo_total'        => ['titulo' => 'Costo total', 'alinear' => 'der', 'ancho' => 10],
                         'costo_unitario'     => ['titulo' => 'Costo unit.', 'nombre' => 'Costo unitario', 'alinear' => 'der', 'ancho' => 9],
+                    ],
+                ],
+            ],
+        ],
+        // Declaración de IVA (F104): el Resumen 104 es el formulario oficial del SRI (columnas
+        // fijas: concepto + bruto/neto/impuesto) y no se personaliza. Lo que sí se elige es qué
+        // columnas lleva la hoja «Detalle Casilleros» del Excel (una fila por documento y
+        // casillero); la pestaña Detalle de la pantalla es un acordeón y no tiene PDF, por eso
+        // la vista solo ofrece el medio Excel (`medios`).
+        'modulos/declaracion-iva' => [
+            'titulo' => 'Declaración de IVA',
+            'icono'  => 'bi-receipt-cutoff',
+            'vistas' => [
+                'DETALLE' => [
+                    'titulo' => 'Detalle de casilleros (Excel)', 'auto' => 'L', 'excel_propio' => true,
+                    'medios' => ['excel'],
+                    'columnas' => [
+                        'origen'          => ['titulo' => 'Origen', 'nombre' => 'Origen (tipo de documento)', 'no' => ['pantalla', 'pdf']],
+                        'documento'       => ['titulo' => 'Documento', 'fija' => true, 'no' => ['pantalla', 'pdf']],
+                        'fecha'           => ['titulo' => 'Fecha', 'no' => ['pantalla', 'pdf']],
+                        'identificacion'  => ['titulo' => 'Identificación', 'no' => ['pantalla', 'pdf']],
+                        'entidad'         => ['titulo' => 'Cliente / Proveedor', 'no' => ['pantalla', 'pdf']],
+                        'concepto'        => ['titulo' => 'Concepto', 'no' => ['pantalla', 'pdf']],
+                        'casillero'       => ['titulo' => 'Casillero', 'fija' => true, 'no' => ['pantalla', 'pdf']],
+                        'descripcion'     => ['titulo' => 'Descripción del casillero', 'no' => ['pantalla', 'pdf']],
+                        'valor'           => ['titulo' => 'Valor', 'alinear' => 'der', 'fija' => true, 'no' => ['pantalla', 'pdf']],
+                        'editado'         => ['titulo' => 'Editado manualmente', 'no' => ['pantalla', 'pdf']],
+                        'establecimiento' => ['titulo' => 'Establecimiento (propio)', 'nombre' => 'Establecimiento propio (RUC con varios establecimientos)', 'no' => ['pantalla', 'pdf']],
                     ],
                 ],
             ],

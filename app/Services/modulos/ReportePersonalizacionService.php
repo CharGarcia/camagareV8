@@ -328,12 +328,17 @@ class ReportePersonalizacionService
                     'bloqueo'     => $bloqueo,
                 ];
             }
+            $medios = $excelPropio
+                ? [['clave' => 'pantalla', 'titulo' => 'Pantalla'], ['clave' => 'excel', 'titulo' => 'Excel'], ['clave' => 'pdf', 'titulo' => 'PDF']]
+                : [['clave' => 'pantalla', 'titulo' => (string) ($def['pantalla_txt'] ?? 'Pantalla y Excel')], ['clave' => 'pdf', 'titulo' => 'PDF']];
+            // Vista que existe solo en algunos medios (p. ej. el Excel de la Declaración de IVA).
+            if (!empty($def['medios'])) {
+                $medios = array_values(array_filter($medios, static fn (array $m): bool => in_array($m['clave'], (array) $def['medios'], true)));
+            }
             $out[] = [
                 'vista'         => $vista,
                 'titulo'        => $def['titulo'],
-                'medios'        => $excelPropio
-                    ? [['clave' => 'pantalla', 'titulo' => 'Pantalla'], ['clave' => 'excel', 'titulo' => 'Excel'], ['clave' => 'pdf', 'titulo' => 'PDF']]
-                    : [['clave' => 'pantalla', 'titulo' => (string) ($def['pantalla_txt'] ?? 'Pantalla y Excel')], ['clave' => 'pdf', 'titulo' => 'PDF']],
+                'medios'        => $medios,
                 'auto'          => $def['auto'] ?? 'L',
                 'auto_txt'      => $def['auto_txt'] ?? null,
                 'orientacion'   => $c['orientacion'],

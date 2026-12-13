@@ -519,6 +519,47 @@ class DeclaracionIvaRepository extends BaseRepository
         )->fetchColumn();
     }
 
+    /**
+     * Parte A CRÉDITO (casillero 481) de las transferencias gravadas con tarifa distinta de
+     * cero del período: la base gravada de cada factura autorizada, en la proporción de sus
+     * formas de pago (ventas_pagos, las mismas del XML) que tienen un plazo de UN MES O MÁS.
+     * Es el criterio del art. 67 de la LRTI: solo el IVA de las ventas con plazo de un mes o
+     * más puede liquidarse en el mes siguiente (485 → 483). El plazo se normaliza a días
+     * (meses × 30, años × 365, semanas × 7); un plazo menor a 30 días es venta de contado.
+     */
+    public function getTransferenciasGravadasCredito(int $idEmpresa, string $fechaDesde, string $fechaHasta, string $ambiente): float
+    {
+        return round((float) $this->query(
+            "WITH base AS (
+                 SELECT v.id, SUM(i.base_imponible) AS base
+                 FROM ventas_cabecera v
+                 JOIN ventas_detalle d ON d.id_venta = v.id
+                 JOIN ventas_detalle_impuestos i ON i.id_venta_detalle = d.id
+                 WHERE v.id_empresa = :emp AND v.estado = 'autorizado' AND v.eliminado = false
+                   AND v.fecha_emision BETWEEN :d AND :h
+                   AND i.codigo_impuesto = '2' AND i.codigo_porcentaje <> '0' AND v.tipo_ambiente = :amb
+                 GROUP BY v.id
+             ),
+             pagos AS (
+                 SELECT p.id_venta,
+                        SUM(p.total) AS total,
+                        SUM(CASE WHEN COALESCE(p.plazo, 0) * CASE
+                                     WHEN lower(COALESCE(p.unidad_tiempo, '')) LIKE 'mes%' THEN 30
+                                     WHEN lower(COALESCE(p.unidad_tiempo, '')) LIKE 'a%o%' THEN 365
+                                     WHEN lower(COALESCE(p.unidad_tiempo, '')) LIKE 'semana%' THEN 7
+                                     ELSE 1 END >= 30
+                                 THEN p.total ELSE 0 END) AS credito
+                 FROM ventas_pagos p
+                 WHERE p.id_venta IN (SELECT id FROM base)
+                 GROUP BY p.id_venta
+             )
+             SELECT COALESCE(SUM(b.base * pg.credito / NULLIF(pg.total, 0)), 0)
+             FROM base b
+             JOIN pagos pg ON pg.id_venta = b.id",
+            [':emp' => $idEmpresa, ':d' => $fechaDesde, ':h' => $fechaHasta, ':amb' => $ambiente]
+        )->fetchColumn(), 2);
+    }
+
     public function getMapaTarifasIva(): array
     {
         $stmt = $this->db->query("SELECT id, codigo FROM tarifa_iva");

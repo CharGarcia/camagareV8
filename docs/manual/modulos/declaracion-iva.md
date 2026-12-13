@@ -5,8 +5,8 @@ categoria: Impuestos
 ruta_modulo: modulos/declaracion_iva
 tipo: modulo
 visibilidad: todos
-etiquetas: iva, valor a pagar, iva a pagar sale en cero, casillero 902, casillero 499, casillero 484, casillero 564, factor de proporcionalidad, casillero 563, casillero 419, saldo credito tributario proximo mes, casillero 615, casillero 617, credito del mes anterior, casillero 605, casillero 606, declaracion de iva, notas de credito, aviso nota de credito, tarifa distinta, no objeto de iva, casillero 441, casillero 413, casillero negativo, nota de credito no resta, devoluciones en ventas, casillero 411, casillero 421, valor neto, formulario 104, selector de año, no aparece el año, año anterior, impuesto, credito tributario, saldo a favor, pagar iva, casilleros, detalle de casilleros, excel, exportar, filtrar, sumas, cuadrar, casillero 609, retenciones de iva, retenciones que me hicieron, retenciones emitidas, retenciones en compras, agente de retencion, casilleros 721 a 731, codigo de retencion, formula, suma de casilleros, casillero en blanco, no calcula, no genera la declaracion, error al generar, value too long, invalid byte sequence, nombre de producto largo, tildes, acentos, caracteres raros, notas de venta, nota de venta, rise, rimpe, negocio popular, casillero 508, casillero 518, casillero 509, total adquisiciones
-version: 1.15
+etiquetas: iva, valor a pagar, casillero 485, casillero 481, casillero 480, casillero 483, liquidacion diferida, ventas a credito, ventas a plazo, iva diferido, impuesto a liquidar el proximo mes, articulo 67, personalizar, columnas del excel, iva a pagar sale en cero, casillero 902, casillero 499, casillero 484, casillero 564, factor de proporcionalidad, casillero 563, casillero 419, saldo credito tributario proximo mes, casillero 615, casillero 617, credito del mes anterior, casillero 605, casillero 606, declaracion de iva, notas de credito, aviso nota de credito, tarifa distinta, no objeto de iva, casillero 441, casillero 413, casillero negativo, nota de credito no resta, devoluciones en ventas, casillero 411, casillero 421, valor neto, formulario 104, selector de año, no aparece el año, año anterior, impuesto, credito tributario, saldo a favor, pagar iva, casilleros, detalle de casilleros, excel, exportar, filtrar, sumas, cuadrar, casillero 609, retenciones de iva, retenciones que me hicieron, retenciones emitidas, retenciones en compras, agente de retencion, casilleros 721 a 731, codigo de retencion, formula, suma de casilleros, casillero en blanco, no calcula, no genera la declaracion, error al generar, value too long, invalid byte sequence, nombre de producto largo, tildes, acentos, caracteres raros, notas de venta, nota de venta, rise, rimpe, negocio popular, casillero 508, casillero 518, casillero 509, total adquisiciones
+version: 1.16
 orden: 10
 estado: activo
 ---
@@ -157,6 +157,10 @@ El botón **EXCEL** descarga tres hojas:
   estructura del formulario**.
 - **Detalle Casilleros**: una fila por documento y casillero, con autofiltro.
   Al filtrar en Excel, la fila **TOTAL FILTRADO** de abajo se recalcula sola.
+  Con el botón **Personalizar** (arriba a la derecha) se eligen las columnas de
+  esta hoja, para usted o para toda la empresa; *Documento*, *Casillero* y
+  *Valor* siempre salen. El Resumen 104 es el formulario oficial del SRI y no se
+  personaliza.
 - **Por Casillero**: cuadre del formulario contra los documentos — cuántos
   documentos aportaron a cada casillero, la suma de esos documentos, el valor
   del formulario y la diferencia. La columna *Observación* señala los casos a
@@ -263,7 +267,7 @@ guarda junto con la declaración:
 | 614 | Ajuste por IVA devuelto por otras instituciones del sector público. |
 | 898 | Imputación al pago: impuesto (solo en declaraciones sustitutivas). |
 | 615 / 617 | Saldo de crédito tributario que se arrastra al próximo mes. Lo calcula el sistema (ver *Cómo se calcula el valor a pagar*); escríbalo solo si necesita corregirlo. |
-| 481 / 484 / 486 | Liquidación diferida del IVA por ventas a crédito. El 484 solo se puede escribir si la empresa usa liquidación diferida. |
+| 481 / 484 / 486 | Liquidación diferida del IVA por ventas a crédito. El 481 y el 484 los propone el sistema (ver *Ventas a crédito: liquidación diferida y casillero 485*); el 484 solo se puede escribir si la empresa usa liquidación diferida. |
 
 Al escribir en cualquiera de ellos, **los casilleros que dependen de él se
 recalculan al instante**: por ejemplo el 620 (subtotal a pagar) suma el 610 al 614
@@ -273,14 +277,48 @@ valen cero, que es el caso normal.
 Cualquier casillero que se marque como *editable* en *Configuración → Casilleros
 SRI* se comporta así, sin necesidad de tocar el sistema.
 
+## Ventas a crédito: liquidación diferida y casillero 485
+
+El casillero **485 (impuesto a liquidar en el próximo mes)** solo tiene valor
+cuando la empresa usa **liquidación diferida** del IVA (art. 67 de la Ley de
+Régimen Tributario Interno): quien vende a crédito con un plazo de **un mes o
+más** puede declarar el IVA de esas ventas en el mes siguiente. Se activa en
+*Empresa → pestaña Form 104 IVA → liquidación diferida de IVA por ventas a
+plazo*.
+
+- **Sin liquidación diferida** (lo normal): todo el IVA de ventas se liquida en
+  el mes. 484 = 482, 485 = 0 y 481 = 0.
+- **Con liquidación diferida** el sistema calcula solo:
+  - **481** (ventas gravadas a crédito): la base gravada con tarifa distinta de
+    cero de las facturas autorizadas del mes cuya **forma de pago tiene un plazo
+    de 30 días o más** (o 1 mes o más). Si una factura tiene varias formas de
+    pago, cuenta solo la parte con plazo. El plazo es el que lleva la factura en
+    sus formas de pago (el mismo del XML).
+  - **480** (ventas de contado) = total de ventas gravadas − 481.
+  - **484** (se liquida este mes) = el IVA de las ventas de contado:
+    482 × 480 ÷ (480 + 481).
+  - **485** (pasa al mes siguiente) = 482 − 484, es decir, el IVA de las ventas
+    a crédito. Al mes siguiente aparece como **483**, y 499 = 483 + 484.
+
+Los tres (481, 484 y 485) se recalculan al instante si usted corrige el 481 o
+escribe su propio 484. Una declaración ya guardada conserva lo que se guardó;
+**GENERAR** los vuelve a proponer desde los documentos.
+
+Ejemplo: ventas gravadas por 39,00, de las cuales 10,00 se vendieron a 1 mes
+plazo. 482 = 5,85 → 481 = 10,00, 480 = 29,00, 484 = 4,35 y 485 = 1,50.
+
+Si sus facturas a crédito salen con plazo 0, el 481 queda en cero y todo se
+liquida en el mes: revise el plazo en la forma de pago al emitir la factura.
+
 ## Cómo se calcula el valor a pagar
 
 El valor a pagar sigue la cadena del formulario 104:
 
 1. **IVA en ventas del mes (499)**: si la empresa **no** usa liquidación diferida,
    el 484 es igual al 482 (todo el IVA de ventas del mes, casillero 429) y el 499
-   también. Con liquidación diferida, el 484 lo escribe usted y lo que no liquida
-   este mes pasa al siguiente (485 → 483).
+   también. Con liquidación diferida, el 484 es el IVA de las ventas de contado y
+   el de las ventas a crédito pasa al mes siguiente (485 → 483); ver *Ventas a
+   crédito: liquidación diferida y casillero 485*.
 2. **Crédito tributario aplicable (564)**: el IVA de las compras con derecho a
    crédito, multiplicado por el **factor de proporcionalidad (563)**. El factor es
    ventas con derecho a crédito ÷ total de ventas (419): si parte de sus ventas
@@ -369,6 +407,7 @@ Es la misma lógica de los décimos: no se cambia lo que ya se pagó.
 
 ## Historial de cambios
 
+- **1.16** (13-12-2026) — **Casillero 485 con liquidación diferida.** El 481 (ventas a crédito) se calcula desde el plazo de las formas de pago de las facturas (30 días o más), el 484 queda en el IVA de las ventas de contado y el 485 en el IVA de las ventas a crédito, que pasa al 483 del mes siguiente. Antes el 484 arrancaba igual al 482 y el 485 salía siempre en cero. Nuevo botón **Personalizar** para elegir las columnas de la hoja *Detalle Casilleros* del Excel.
 - **1.15** — Los botones **GENERAR**, **EXCEL**, **GUARDAR DECLARACIÓN**, **GENERAR ASIENTO** y **GENERAR EGRESO** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros.
 - **1.14** — Las **notas de venta** recibidas (compras tipo 02) se declaran completas en los casilleros 508/518, con cualquier tarifa en sus líneas. Antes solo entraban las líneas registradas como *Exento*: las de 0 %, 15 % o sin impuesto no llegaban a ningún casillero. El total 509/519 suma ahora también el 507/517 y el 508/518.
 - **1.13** — Reabrir revisa primero que ni el egreso de pago ni el asiento estén en un período cerrado. Antes podía anular el egreso y fallar en el asiento, dejando la declaración a medio reabrir.

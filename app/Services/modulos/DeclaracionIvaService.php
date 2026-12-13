@@ -94,6 +94,16 @@ class DeclaracionIvaService
         return $total;
     }
 
+    /** Parte a crédito (plazo de un mes o más) de las transferencias gravadas, en todo el grupo (casillero 481). */
+    private function transferenciasCreditoGrupo(array $idsGrupo, string $fechaDesde, string $fechaHasta, string $ambiente): float
+    {
+        $total = 0.0;
+        foreach ($idsGrupo as $idEmp) {
+            $total += $this->repository->getTransferenciasGravadasCredito($idEmp, $fechaDesde, $fechaHasta, $ambiente);
+        }
+        return round($total, 2);
+    }
+
     /**
      * getDetalleDocumentos() de todo el grupo, unido y etiquetado con el establecimiento propio
      * de origen (para que el Excel de revisión muestre de cuál establecimiento viene cada fila,
@@ -324,7 +334,13 @@ class DeclaracionIvaService
                 $sums['484'] = round((float) $declActual['liquidacion_diferida_484'], 2);
                 $sums['486'] = (float) $declActual['mes_pago_credito'];
             } else {
-                $sums['481'] = 0.0;
+                // Con liquidación diferida, el 481 (ventas a crédito) se propone desde las formas
+                // de pago de las facturas con plazo de un mes o más (art. 67 LRTI); con eso el 484
+                // sale proporcional y el 485 (lo que pasa al mes siguiente) se calcula solo — ver
+                // formulasSistema(). Sin liquidación diferida todo se liquida en el mes: 481 = 0.
+                $sums['481'] = $usaDiferida
+                    ? min($this->transferenciasCreditoGrupo($idsGrupo, $fechaDesde, $fechaHasta, $ambiente), round($totalTransferencias, 2))
+                    : 0.0;
                 $sums['484'] = 0.0;
                 $sums['486'] = 0.0;
             }
@@ -939,8 +955,12 @@ class DeclaracionIvaService
      *  - 482 = 429, 485 = 482 − 484 y 499 = 483 + 484 si faltan (fórmulas oficiales del F104).
      *  - 484 = 482 cuando la empresa NO usa liquidación diferida (todo el IVA del mes se
      *    liquida en el mes). Antes quedaba en 0 y dejaba el 499 — y con él el 601 y el 902 — en
-     *    cero: el IVA en ventas no llegaba al valor a pagar. Con liquidación diferida, 482 es
-     *    solo el valor inicial mientras el usuario no haya fijado el suyo ($fijado484).
+     *    cero: el IVA en ventas no llegaba al valor a pagar.
+     *  - Con liquidación diferida, mientras el usuario no haya fijado el suyo ($fijado484):
+     *    484 = 482 − 482 × 481 / (480 + 481), es decir, el IVA de las ventas de contado; el de
+     *    las ventas con plazo de un mes o más (481) queda en el 485 = 482 − 484 y pasa al 483
+     *    del mes siguiente (art. 67 LRTI). Antes el valor inicial era 484 = 482 y el 485 salía
+     *    siempre en cero aunque hubiera ventas a crédito.
      *
      * @param array<string,string> $configuradas fórmulas de la estructura (casillero => fórmula)
      * @return array<string,string>
@@ -957,8 +977,13 @@ class DeclaracionIvaService
             if ($cods) $f['564'] = implode('+', $cods);
         }
         $f += array_diff_key(['482' => '429', '485' => '482-484', '499' => '483+484'], $configuradas);
-        if (!$usaDiferida || !$fijado484) {
+        if (!$usaDiferida) {
             $f['484'] = '482';
+        } elseif (!$fijado484) {
+            // Liquidación diferida (art. 67 LRTI): en el mes se liquida el IVA de las ventas de
+            // contado (480) y el de las ventas con plazo de un mes o más (481) se difiere al mes
+            // siguiente, en el 485. Sin ventas (480 + 481 = 0) la división da 0: todo en el mes.
+            $f['484'] = '482-482*481/(480+481)';
         }
         return $f;
     }

@@ -528,26 +528,28 @@ class DeclaracionIvaController extends BaseModuloController
             $sheet2 = $spreadsheet->createSheet();
             $sheet2->setTitle('Detalle Casilleros');
 
-            $colsDetalle = [
-                'A' => ['Origen', 22],
-                'B' => ['Documento', 20],
-                'C' => ['Fecha', 12],
-                'D' => ['Identificación', 16],
-                'E' => ['Cliente / Proveedor', 40],
-                'F' => ['Concepto', 34],
-                'G' => ['Casillero', 11],
-                'H' => ['Descripción del casillero', 45],
-                'I' => ['Valor', 15],
-                'J' => ['Editado manualmente', 12],
-                'K' => ['Establecimiento (propio)', 26],
+            // Columnas según «Personalizar» (empresa + usuario): catálogo ColumnasReporte,
+            // vista DETALLE. Sin personalizar salen las 11 de siempre, en el mismo orden.
+            $colsDetalle = \App\Services\modulos\ReportePersonalizacionService::crear()
+                ->resolver($idEmpresa, $this->getRutaModulo(), 'DETALLE')['excel'];
+            $anchosDetalle = [
+                'origen' => 22, 'documento' => 20, 'fecha' => 12, 'identificacion' => 16,
+                'entidad' => 40, 'concepto' => 34, 'casillero' => 11, 'descripcion' => 45,
+                'valor' => 15, 'editado' => 12, 'establecimiento' => 26,
             ];
-            foreach ($colsDetalle as $col => $cfgCol) {
-                $sheet2->setCellValue($col . '1', $cfgCol[0]);
-                $sheet2->getColumnDimension($col)->setWidth($cfgCol[1]);
+            $letraDe = [];
+            $n = 0;
+            foreach ($colsDetalle as $clave => $colDef) {
+                $letra = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(++$n);
+                $letraDe[$clave] = $letra;
+                $sheet2->setCellValue($letra . '1', (string) (is_array($colDef['excel'] ?? null) ? $colDef['excel'][0] : ($colDef['excel'] ?? $colDef['titulo'])));
+                $sheet2->getColumnDimension($letra)->setWidth($anchosDetalle[$clave] ?? 16);
             }
-            $sheet2->getStyle('A1:K1')->applyFromArray($headerStyle1);
-            $sheet2->getStyle('A1:K1')->getAlignment()->setWrapText(true);
+            $ultimaLetra = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(max(1, $n));
+            $sheet2->getStyle("A1:{$ultimaLetra}1")->applyFromArray($headerStyle1);
+            $sheet2->getStyle("A1:{$ultimaLetra}1")->getAlignment()->setWrapText(true);
 
+            $texto = \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING;
             $rowIdx = 2;
             foreach ($detalleDocumentos as $d) {
                 $docNum = !empty($d['establecimiento'])
@@ -561,33 +563,43 @@ class DeclaracionIvaController extends BaseModuloController
                 }
                 $casillero = (string) ($d['casillero'] ?? '');
 
-                $sheet2->setCellValue('A' . $rowIdx, str_replace('_', ' ', (string) ($d['origen'] ?? '')));
-                $sheet2->setCellValueExplicit('B' . $rowIdx, $docNum, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-                $sheet2->setCellValue('C' . $rowIdx, !empty($d['fecha']) ? date('d-m-Y', strtotime((string) $d['fecha'])) : '');
-                $sheet2->setCellValueExplicit('D' . $rowIdx, (string) ($d['identificacion'] ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-                $sheet2->setCellValue('E' . $rowIdx, (string) ($d['entidad'] ?? ''));
-                $sheet2->setCellValue('F' . $rowIdx, $concepto);
-                $sheet2->setCellValueExplicit('G' . $rowIdx, $casillero, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-                $sheet2->setCellValue('H' . $rowIdx, $descripcionCasillero[$casillero] ?? '');
-                $sheet2->setCellValue('I' . $rowIdx, (float) ($d['valor'] ?? 0));
-                $sheet2->getStyle('I' . $rowIdx)->getNumberFormat()->setFormatCode('#,##0.00');
-                $sheet2->setCellValue('J' . $rowIdx, !empty($d['editado_manualmente']) ? 'SI' : '');
-                $sheet2->setCellValue('K' . $rowIdx, (string) ($d['_establecimiento_propio'] ?? ''));
+                foreach ($letraDe as $clave => $letra) {
+                    $celda = $letra . $rowIdx;
+                    switch ($clave) {
+                        case 'origen':          $sheet2->setCellValue($celda, str_replace('_', ' ', (string) ($d['origen'] ?? ''))); break;
+                        case 'documento':       $sheet2->setCellValueExplicit($celda, $docNum, $texto); break;
+                        case 'fecha':           $sheet2->setCellValue($celda, !empty($d['fecha']) ? date('d-m-Y', strtotime((string) $d['fecha'])) : ''); break;
+                        case 'identificacion':  $sheet2->setCellValueExplicit($celda, (string) ($d['identificacion'] ?? ''), $texto); break;
+                        case 'entidad':         $sheet2->setCellValue($celda, (string) ($d['entidad'] ?? '')); break;
+                        case 'concepto':        $sheet2->setCellValue($celda, $concepto); break;
+                        case 'casillero':       $sheet2->setCellValueExplicit($celda, $casillero, $texto); break;
+                        case 'descripcion':     $sheet2->setCellValue($celda, $descripcionCasillero[$casillero] ?? ''); break;
+                        case 'valor':
+                            $sheet2->setCellValue($celda, (float) ($d['valor'] ?? 0));
+                            $sheet2->getStyle($celda)->getNumberFormat()->setFormatCode('#,##0.00');
+                            break;
+                        case 'editado':         $sheet2->setCellValue($celda, !empty($d['editado_manualmente']) ? 'SI' : ''); break;
+                        case 'establecimiento': $sheet2->setCellValue($celda, (string) ($d['_establecimiento_propio'] ?? '')); break;
+                    }
+                }
                 $rowIdx++;
             }
 
             $ultimaFilaDetalle = $rowIdx - 1;
             if ($ultimaFilaDetalle >= 2) {
-                $sheet2->setAutoFilter("A1:K{$ultimaFilaDetalle}");
+                $sheet2->setAutoFilter("A1:{$ultimaLetra}{$ultimaFilaDetalle}");
                 // SUBTOTAL(109;...) suma solo las filas visibles: al usar el autofiltro por
-                // casillero, entidad o documento, el total se recalcula solo.
+                // casillero, entidad o documento, el total se recalcula solo. Valor y
+                // Documento son columnas fijas (siempre están).
                 $filaTotal = $ultimaFilaDetalle + 2;
-                $sheet2->setCellValue('H' . $filaTotal, 'TOTAL FILTRADO:');
-                $sheet2->setCellValue('I' . $filaTotal, "=SUBTOTAL(109,I2:I{$ultimaFilaDetalle})");
-                $sheet2->setCellValue('J' . $filaTotal, "=SUBTOTAL(103,B2:B{$ultimaFilaDetalle})");
-                $sheet2->setCellValue('K' . $filaTotal, 'filas visibles');
-                $sheet2->getStyle("H{$filaTotal}:K{$filaTotal}")->getFont()->setBold(true);
-                $sheet2->getStyle("I{$filaTotal}")->getNumberFormat()->setFormatCode('#,##0.00');
+                $lv = $letraDe['valor'];
+                $ld = $letraDe['documento'];
+                $sheet2->setCellValue('A' . $filaTotal, 'TOTAL FILTRADO:');
+                $sheet2->setCellValue($lv . $filaTotal, "=SUBTOTAL(109,{$lv}2:{$lv}{$ultimaFilaDetalle})");
+                $sheet2->setCellValue('A' . ($filaTotal + 1), 'Filas visibles:');
+                $sheet2->setCellValue($lv . ($filaTotal + 1), "=SUBTOTAL(103,{$ld}2:{$ld}{$ultimaFilaDetalle})");
+                $sheet2->getStyle("A{$filaTotal}:{$ultimaLetra}" . ($filaTotal + 1))->getFont()->setBold(true);
+                $sheet2->getStyle($lv . $filaTotal)->getNumberFormat()->setFormatCode('#,##0.00');
             }
             $sheet2->freezePane('A2');
 
