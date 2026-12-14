@@ -579,7 +579,7 @@ los dos casos.
   *Comisiones bancarias*.
 - **«No hay ninguna serie con el secuencial de Egresos configurado»**: configure
   el secuencial de Egresos (o Ingresos) en *Empresa › Secuenciales*.
-- **"No hay un formato de banco que lea entradas y salidas"** (al cargar el estado
+- **"Falta configurar los formatos del banco"** (al cargar el estado
   de cuenta): el formato del banco solo está configurado para Conciliación de
   Cobros. El administrador debe completar la sección *Entradas y salidas* del
   formato.

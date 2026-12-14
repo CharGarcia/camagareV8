@@ -130,7 +130,7 @@
         if (!formatos.length) {
             sel.innerHTML = '<option value="">— Sin formatos disponibles —</option>';
             $('cbx-btn-subir').disabled = true;
-            $('cbx-carga-aviso').innerHTML = '<div class="alert alert-warning small py-2 mb-3"><i class="bi bi-exclamation-triangle me-1"></i>No hay un <strong>formato de banco</strong> que lea entradas y salidas para el banco de esta cuenta. Pida al administrador del sistema (nivel 3) que lo configure en <em>Configuración › Perfiles de mapeo de cobros</em> (sección «Entradas y salidas»).</div>';
+            $('cbx-carga-aviso').innerHTML = '<div class="alert alert-warning small py-2 mb-3"><i class="bi bi-exclamation-triangle me-1"></i>Falta configurar los formatos del banco. Solicítelo al administrador del sistema.</div>';
             return;
         }
         $('cbx-btn-subir').disabled = false;
