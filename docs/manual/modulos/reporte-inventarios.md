@@ -5,8 +5,8 @@ categoria: Reportes
 ruta_modulo: modulos/reporte_inventarios
 tipo: modulo
 visibilidad: todos
-etiquetas: reporte de inventario, filtros en el excel, saldo al, fecha del saldo en el excel, encabezado del excel, ordenar consignaciones, ordenar movimientos, ordenar valorizacion, ordenar auditoria, ordenar tabla, ordenar de mayor a menor, pdf ordenado, excel ordenado, exportar en el mismo orden, comprobar con contabilidad, cuadrar con contabilidad, inventario vs contabilidad, kardex vs contabilidad, valor del inventario contable, cuenta de inventario, no cuadra con contabilidad, no descarga el excel, excel no descarga, excel en blanco, demasiados datos, excel muy grande, filtrar por año, no descarga el pdf, pdf en blanco, pdf muy grande, excel de la consignacion, numero de factura en el excel, numero de retorno en el excel, totales en el excel, existencias, stock por bodega, valorizacion, kardex, faltantes, exportar, auditoria, stock cacheado, corregir stock, consignaciones, stock por lote, por caducidad, que se vence, vencimientos, limpiar filtros, lento, tarda, se cuelga, tarda en abrir, tarda en entrar, busqueda lenta, se recarga la pagina, ordenar por columna, pierde el resultado, no puedo abrir otro modulo mientras carga, primeras 5000 filas, listado recortado, lote, nup, asesor, detalle de consignacion, totales del detalle, pdf del documento relacionado, permisos, pestañas, no veo la pestaña, no aparece consignaciones, no aparece existencias, pestañas que puede ver, pestañas por usuario, ocultar pestañas, me quitaron una pestaña, pdf de la consignacion, estado de la consignacion, imprimir consignacion con saldo, consignacion completa, saldo en poder del cliente, no veo una bodega, bodegas asignadas, acceso a bodegas, solo mi bodega, falta una bodega, no aparece la bodega, codigo de producto en consignacion, codigo del producto en el detalle, codigo como primera columna, columna codigo, codigo de producto en el reporte, ordenar por codigo, lote mas consignacion, que lote tiene cada cliente, lote por cliente, consignacion por lote, con quien salio el lote, entregas por lote, se genera solo, se consulta solo, no muestra datos, boton mostrar, hay que pulsar mostrar, al elegir el producto se pone a cargar, al cambiar el anio se pone a cargar, no quiero que cargue solo, carga sola, consulta automatica, lotes en cero, lote agotado, no muestra lotes vacios, stock cero, lotes sin stock, filas en cero, por que no aparece el lote, lote desaparecio del reporte, boton mostrar bloqueado, no puedo pulsar mostrar, doble clic en mostrar, barra de progreso, porcentaje de avance, cuanto falta, se queda cargando, indicador de carga, stock negativo, por que esta en negativo, saldo negativo, negativo en existencias, seguimiento, trazabilidad del lote, de donde sale el negativo, lote sin entrada, lote duplicado, lote mal escrito, movimientos de otro ambiente, kardex de un lote, filtros no funcionan, no filtra, no coge los filtros, filtro de estado, filtro consignado, saldo a fecha, fecha de corte, saldo inicial, saldo anterior, saldo de arranque, saldo al inicio del mes, kardex empieza en cero, saldo empieza en cero, resumen de cuadre, cuadre de inventario, no cuadra, movimientos y existencias no coinciden, saldo distinto, reverso por cambio a borrador, retorno en borrador, reactivacion, entrada por reactivacion, correcciones, ocultar correcciones, movimientos que se anulan, el saldo no es el stock, filtro de lote en existencias, stock del lote, costo en cero, no muestra el costo, costo del producto, costo de la ficha, actualice el costo, cambie el costo y no se ve, de donde sale el costo, consignacion de otra bodega, consignacion de otro usuario, no veo una consignacion, cancelar, cancelar reporte, detener consulta, parar la consulta, tarda mucho, cancelar excel, cancelar pdf, filtrar por marca, marca en consignaciones, consignaciones por marca, fecha hasta menor que desde, rango de fechas, fechas al reves, diferencia en el resumen de cuadre, no cuadra y auditoria no muestra nada, caducados, productos caducados, vencidos, lotes vencidos, por vencer, proximos a vencer, vencen este mes, vigentes, selector vencimiento, negativos en lote mas caducidad, nup negativo, nup al vender, caducidad de la migracion, lote partido en varias filas, observaciones cortadas, no se ve toda la observacion, texto cortado con puntos suspensivos, numero de factura en el seguimiento, ref del documento, buscar el documento del negativo, pdf del documento en el seguimiento, facturacion de consignacion en el seguimiento
-version: 1.61
+etiquetas: reporte de inventario, filtros en el excel, saldo al, fecha del saldo en el excel, encabezado del excel, ordenar consignaciones, ordenar movimientos, ordenar valorizacion, ordenar auditoria, ordenar tabla, ordenar de mayor a menor, pdf ordenado, excel ordenado, exportar en el mismo orden, comprobar con contabilidad, cuadrar con contabilidad, inventario vs contabilidad, kardex vs contabilidad, valor del inventario contable, cuenta de inventario, no cuadra con contabilidad, no descarga el excel, excel no descarga, excel en blanco, demasiados datos, excel muy grande, filtrar por año, no descarga el pdf, pdf en blanco, pdf muy grande, excel de la consignacion, numero de factura en el excel, numero de retorno en el excel, totales en el excel, existencias, stock por bodega, valorizacion, kardex, faltantes, exportar, auditoria, stock cacheado, corregir stock, consignaciones, stock por lote, por caducidad, que se vence, vencimientos, limpiar filtros, lento, tarda, se cuelga, tarda en abrir, tarda en entrar, busqueda lenta, se recarga la pagina, ordenar por columna, pierde el resultado, no puedo abrir otro modulo mientras carga, primeras 5000 filas, listado recortado, lote, nup, asesor, detalle de consignacion, totales del detalle, pdf del documento relacionado, permisos, pestañas, no veo la pestaña, no aparece consignaciones, no aparece existencias, pestañas que puede ver, pestañas por usuario, ocultar pestañas, me quitaron una pestaña, pdf de la consignacion, estado de la consignacion, imprimir consignacion con saldo, consignacion completa, saldo en poder del cliente, no veo una bodega, bodegas asignadas, acceso a bodegas, solo mi bodega, falta una bodega, no aparece la bodega, codigo de producto en consignacion, codigo del producto en el detalle, codigo como primera columna, columna codigo, codigo de producto en el reporte, ordenar por codigo, lote mas consignacion, que lote tiene cada cliente, lote por cliente, consignacion por lote, con quien salio el lote, entregas por lote, se genera solo, se consulta solo, no muestra datos, boton mostrar, hay que pulsar mostrar, al elegir el producto se pone a cargar, al cambiar el anio se pone a cargar, no quiero que cargue solo, carga sola, consulta automatica, lotes en cero, lote agotado, no muestra lotes vacios, stock cero, lotes sin stock, filas en cero, por que no aparece el lote, lote desaparecio del reporte, boton mostrar bloqueado, no puedo pulsar mostrar, doble clic en mostrar, barra de progreso, porcentaje de avance, cuanto falta, se queda cargando, indicador de carga, stock negativo, por que esta en negativo, saldo negativo, negativo en existencias, seguimiento, trazabilidad del lote, de donde sale el negativo, lote sin entrada, lote duplicado, lote mal escrito, movimientos de otro ambiente, kardex de un lote, filtros no funcionan, no filtra, no coge los filtros, filtro de estado, filtro consignado, saldo a fecha, fecha de corte, saldo inicial, saldo anterior, saldo de arranque, saldo al inicio del mes, kardex empieza en cero, saldo empieza en cero, resumen de cuadre, cuadre de inventario, no cuadra, movimientos y existencias no coinciden, saldo distinto, reverso por cambio a borrador, retorno en borrador, reactivacion, entrada por reactivacion, correcciones, ocultar correcciones, movimientos que se anulan, el saldo no es el stock, filtro de lote en existencias, stock del lote, costo en cero, no muestra el costo, costo del producto, costo de la ficha, actualice el costo, cambie el costo y no se ve, de donde sale el costo, consignacion de otra bodega, consignacion de otro usuario, no veo una consignacion, cancelar, cancelar reporte, detener consulta, parar la consulta, tarda mucho, cancelar excel, cancelar pdf, filtrar por marca, marca en consignaciones, consignaciones por marca, fecha hasta menor que desde, rango de fechas, fechas al reves, diferencia en el resumen de cuadre, no cuadra y auditoria no muestra nada, caducados, productos caducados, vencidos, lotes vencidos, por vencer, proximos a vencer, vencen este mes, vigentes, selector vencimiento, negativos en lote mas caducidad, nup negativo, nup al vender, caducidad de la migracion, lote partido en varias filas, observaciones cortadas, no se ve toda la observacion, texto cortado con puntos suspensivos, numero de factura en el seguimiento, ref del documento, buscar el documento del negativo, pdf del documento en el seguimiento, facturacion de consignacion en el seguimiento, detalle del movimiento, ver movimiento, de donde salio, quien registro el movimiento, como se ingreso, como salio el producto, documento del movimiento, stock antes y despues, corregir cantidad, cantidad equivocada, ingrese mal la compra, compra en cajas, cajas a unidades, corregir ingreso de compra, editar movimiento
+version: 1.62
 orden: 40
 estado: activo
 ---
@@ -334,6 +334,70 @@ salidas restan) — nunca se confía en un campo de saldo guardado
 que un stock cacheado desincronizado (por ejemplo, por una migración
 incompleta) muestre un número que no corresponde a la suma real de
 movimientos.
+
+## Ver el detalle de un movimiento (de dónde salió o entró)
+
+En la pestaña **Movimientos**, con *Agrupar por* en **Ninguno** (detalle), cada fila
+de entrada o salida se puede **pulsar**: abre la ventana **Detalle del movimiento**,
+de solo lectura, que explica cómo se registró ese movimiento:
+
+- **El movimiento**: si fue entrada o salida y cuánto, el producto, la bodega, la
+  unidad, el **stock antes y después** que se grabó en ese momento, el costo unitario
+  y total, el lote, NUP, fabricación y caducidad, si generó asiento contable, quién lo
+  **registró** y cuándo (y quién lo modificó, si cambió), y sus observaciones.
+- **El documento que lo generó**, con su número y el ícono rojo para descargar su
+  **PDF**: fecha, estado, cliente o proveedor, totales y sus líneas. Aplica a facturas,
+  notas de crédito, recibos, compras, consignaciones, facturaciones de consignación,
+  retornos y cambios de producto. Si no tienes permiso para ver el módulo de ese
+  documento, solo se muestra su número.
+- **Los demás movimientos de inventario del mismo documento** (otros productos, lotes
+  o bodegas, y sus correcciones), con el que abriste resaltado.
+
+Si el movimiento está **anulado**, es una **corrección** (reverso, reactivación,
+edición o eliminación) o es de **otro ambiente**, la ventana lo avisa arriba. Las
+filas del saldo inicial y las de las vistas agrupadas no abren detalle.
+
+### Corregir la cantidad de un movimiento
+
+Si un documento movió una cantidad equivocada (p. ej. una compra de **6 cajas de 25**
+ingresó **6** en vez de **150**, y luego la consignación, el reingreso de su
+facturación y la factura también movieron 6), en el detalle del movimiento aparece el
+recuadro **Corregir la cantidad de este movimiento** en los movimientos de:
+
+| Movimiento | Permiso que se necesita |
+|---|---|
+| Compra y nota de crédito de compra | Modificar en **Compras** |
+| Consignación | Modificar en **Consignaciones** |
+| Facturación de consignación (reingreso) | Modificar en **Facturación de consignaciones** |
+| Factura de venta | Modificar en **Facturas de venta** |
+
+1. Escribe la cantidad correcta y elige la **unidad** en que la escribes (las del
+   mismo tipo que la unidad del producto). Al lado se ve a cuánto equivale en la
+   unidad del producto, p. ej. *= 150 UNIDAD*.
+2. Pulsa **Guardar corrección** y confirma.
+
+Qué cambia: la cantidad del movimiento (conserva si es entrada o salida) y el
+**stock de la bodega**. El **costo total** del movimiento se mantiene y se reparte
+entre la nueva cantidad (cambia el costo unitario), así que los **asientos** de esos
+documentos siguen cuadrando y no hay que rehacerlos. La observación del movimiento
+guarda la corrección (*Corregido el …: 6 → 150 (6 CAJA X25 = 150)*) y queda en la
+auditoría.
+
+Qué **no** cambia: el documento. En la **compra**, lo *enviado a inventario* sí se ve
+corregido (lo lee del kardex). La consignación, la facturación y la factura conservan
+sus cantidades, saldos, PDF y XML; la corrección es solo del stock.
+
+**Orden para corregir una cadena**: primero la **compra** (la entrada), después la
+**consignación**, luego el **reingreso** de la facturación y al final la **factura**.
+Si se corrige una salida antes de que exista el stock, la bodega quedaría en negativo
+y no se permite.
+
+No se puede corregir si la fecha del movimiento está en un **período contable
+cerrado**, si el movimiento está anulado o si la corrección dejaría la bodega en
+negativo. Los retornos y cambios de consignación se corrigen desde su documento. Para
+evitar el error en documentos nuevos, en la línea de la consignación elige la unidad
+de la caja (6 cajas mueven 150 unidades); requiere que el establecimiento muestre la
+unidad de medida.
 
 ## Saldo inicial en Movimientos
 
@@ -873,7 +937,8 @@ ahí.
 
 ## Historial de cambios
 
-- **1.61** — **Seguimiento del stock negativo con el número y el PDF del documento**: el aviso y la nueva columna **Documento** muestran el número de la factura, nota de crédito, recibo, compra (serie del proveedor), consignación, facturación de consignación, retorno o cambio de producto, en lugar del id interno («ref.»), para poder buscarlo; el ícono rojo junto al número abre su **PDF** (Imprimir / Descargar / Ver). Los movimientos sin serie (cargas, ajustes, transferencias…) siguen mostrando el id interno.
+- **1.62** — **Detalle de cada movimiento**: en la pestaña **Movimientos**, al pulsar una fila se abre una ventana con cómo se registró esa entrada o salida (quién y cuándo, stock antes y después, costo, lote), el documento que la generó con sus líneas y su PDF, y los demás movimientos del mismo documento. En los movimientos de **compra, consignación, reingreso por facturación de consignación y factura de venta** se puede **corregir la cantidad** (también en otra unidad, p. ej. 6 cajas = 150 unidades); se ajusta el stock y, en la compra, lo enviado.
+- **1.61** — **Seguimiento del stock negativo con el número y el PDF del documento**: el aviso y la nueva columna **Documento** muestran el número de la factura, nota de crédito, recibo, compra (serie del proveedor), consignación, facturación de consignación, retorno o cambio de producto, en lugar del id interno («ref.»), para poder buscarlo; el ícono rojo de la última columna, **PDF**, abre el documento (Imprimir / Descargar / Ver). Los movimientos sin serie (cargas, ajustes, transferencias…) siguen mostrando el id interno.
 - **1.60** — **Seguimiento del stock negativo con el detalle completo**: la columna **Observaciones** (y cualquier otra con texto largo) ya no se corta con «…»; el texto se muestra entero en varias líneas.
 - **1.59** — **Existencias carga mucho más rápido en empresas con muchas consignaciones**: el cálculo de la columna **Consignado** (lo que está en poder de los clientes) era la parte más lenta de las pestañas Existencias y Valorización, y también de sus Excel y PDF. Ahora se suma directamente por producto y bodega. Los desgloses **Por lotes**, **Por caducidad** y **Lote + caducidad** también tardan menos (en una empresa con más de 500.000 movimientos, alrededor de la mitad en los dos primeros y un tercio menos en el último). Las filas y las cantidades son exactamente las mismas.
 - **1.58** — Los botones **Limpiar** y **Mostrar** pasan al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros.

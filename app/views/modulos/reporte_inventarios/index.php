@@ -985,7 +985,7 @@ $riSubtitulo = count($riNombres) > 1
                                 <th>Fecha</th><th>Tipo</th><th>Origen</th><th>Documento</th>
                                 <th>Lote</th><th>NUP</th><th>Caducidad</th>
                                 <th class="text-end">Cantidad</th><th class="text-end">Saldo</th>
-                                <th>Usuario</th><th>Observaciones</th>
+                                <th>Usuario</th><th>Observaciones</th><th class="text-center ri-no-orden">PDF</th>
                             </tr>
                         </thead>
                         <tbody id="ri-seg-tbody"></tbody>
@@ -1009,6 +1009,35 @@ $riSubtitulo = count($riNombres) > 1
                     </table>
                 </div>
             </div>
+            <div class="modal-footer py-2 px-3">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<?php /* ── Detalle de un movimiento (pestaña Movimientos) ─────────────────────────
+       Se abre al pulsar una fila del detalle de Movimientos. Explica cómo se registró esa
+       entrada o salida: el movimiento de kardex, el documento que lo generó (cabecera y
+       líneas, si el usuario puede ver ese módulo) y los demás movimientos del mismo
+       documento. Solo lectura. Clases sin "-scroll" por la misma razón que el seguimiento. */ ?>
+<style>
+#ri-mvd-modal .ri-mvd-lista { max-height: 32vh; overflow: auto; }
+#ri-mvd-modal .ri-mvd-lista thead th { position: sticky; top: 0; z-index: 2; }
+#ri-mvd-modal td { white-space: normal; overflow-wrap: break-word; }
+#ri-mvd-modal .ri-mvd-dato { font-size: .8rem; }
+#ri-mvd-modal .ri-mvd-dato .ri-mvd-et { color: #6c757d; font-size: .7rem; text-transform: uppercase; display: block; }
+</style>
+<div class="modal fade" id="ri-mvd-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header py-2 px-3">
+                <h6 class="modal-title">
+                    <i class="bi bi-arrow-left-right text-primary me-2"></i>Detalle del movimiento
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-3" id="ri-mvd-body"></div>
             <div class="modal-footer py-2 px-3">
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
             </div>

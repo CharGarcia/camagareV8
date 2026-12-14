@@ -680,6 +680,38 @@ class InventarioRepository extends BaseRepository
 
 
 
+    /** Unidad (id_medida) en que se lleva el stock del producto, o null. */
+    public function getIdMedidaProducto(int $idProducto, int $idEmpresa): ?int
+    {
+        $st = $this->db->prepare("SELECT id_medida FROM productos WHERE id = :p AND id_empresa = :e");
+        $st->execute([':p' => $idProducto, ':e' => $idEmpresa]);
+        $v = $st->fetchColumn();
+        return $v ? (int) $v : null;
+    }
+
+    /**
+     * Corrige la cantidad de un movimiento (InventarioService::corregirCantidadMovimiento).
+     * Solo cantidad, costo unitario, unidad, stock posterior y observación: el costo total, la
+     * fecha, el lote y la referencia a la línea de la compra no cambian.
+     */
+    public function corregirCantidadMovimiento(int $id, int $idEmpresa, float $cantidad, float $costoUnitario,
+                                               float $stockPosterior, ?int $idMedida, string $observaciones, int $idUsuario): void
+    {
+        $st = $this->db->prepare(
+            "UPDATE inventario_kardex
+                SET cantidad = :cant, costo_unitario = :cu, stock_posterior = :sp, id_medida = :m,
+                    observaciones = :obs, updated_at = CURRENT_TIMESTAMP, updated_by = :u
+              WHERE id = :id AND id_empresa = :e AND eliminado = false"
+        );
+        $st->execute([
+            ':cant' => $cantidad, ':cu' => $costoUnitario, ':sp' => $stockPosterior, ':m' => $idMedida,
+            ':obs' => $observaciones, ':u' => $idUsuario, ':id' => $id, ':e' => $idEmpresa,
+        ]);
+        if ($st->rowCount() !== 1) {
+            throw new \RuntimeException('El movimiento ya no existe o fue anulado.');
+        }
+    }
+
     public function find(int $id, int $idEmpresa): ?array
     {
         $sql = "SELECT k.*, p.nombre AS producto_nombre, p.codigo AS producto_codigo,

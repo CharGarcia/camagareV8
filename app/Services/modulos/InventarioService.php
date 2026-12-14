@@ -1505,6 +1505,111 @@ class InventarioService
         }
     }
 
+    /**
+     * Orígenes cuyo movimiento se puede corregir en cantidad desde el detalle del movimiento
+     * (Reporte de Inventarios), con la ruta del módulo cuyo permiso de MODIFICAR se exige.
+     * Caso que lo motivó: una compra de 6 CAJA X25 ingresó 6 en vez de 150, y la consignación,
+     * el reingreso de su facturación y la factura generada sacaron/metieron también 6.
+     */
+    public const CORREGIBLES_CANTIDAD = [
+        'compra'              => 'modulos/compras',
+        'nota_credito_compra' => 'modulos/compras',
+        'CONSIGNACION_VENTA'  => 'modulos/consignaciones-ventas',
+        'FACTURACION_CV'      => 'modulos/facturacion-cv',
+        'factura_venta'       => 'modulos/factura-venta',
+    ];
+
+    /**
+     * Corrige la CANTIDAD de un movimiento de kardex de los orígenes de CORREGIBLES_CANTIDAD,
+     * p. ej. ingresaron/salieron 6 cuando eran 6 CAJA X25 = 150.
+     *
+     *  - Solo el kardex (el stock): el documento —compra, consignación, facturación, factura—
+     *    no cambia sus cantidades, saldos, XML ni asiento. La compra lee su «Enviado» del
+     *    kardex, así que en ella sí se ve la corrección.
+     *  - La cantidad puede venir en otra unidad del mismo tipo ($idMedida): se convierte a la
+     *    del producto. Conserva el sentido (entrada/salida) del movimiento.
+     *  - El costo TOTAL del movimiento se conserva y se reparte entre la nueva cantidad (cambia
+     *    el costo unitario). Así los asientos que se armaron con ese costo (compra, costo de la
+     *    consignación, reingreso, costo de ventas) siguen cuadrando sin regenerarse: 6 a 10,00
+     *    = 60,00 pasan a ser 150 a 0,40 = 60,00.
+     *  - Bajo candado del producto/bodega (§8), en transacción, con período contable abierto
+     *    y auditoría. No deja la bodega en negativo: por eso la compra se corrige primero.
+     *
+     * @return array{antes:float,despues:float,nota:string}
+     */
+    public function corregirCantidadMovimiento(int $idKardex, float $cantidad, ?int $idMedida, int $idEmpresa, int $idUsuario): array
+    {
+        if ($cantidad <= 0) {
+            throw new \InvalidArgumentException('La cantidad debe ser mayor a 0.');
+        }
+        $mov = $this->repo->find($idKardex, $idEmpresa);
+        if (!$mov) {
+            throw new \InvalidArgumentException('El movimiento no existe o está anulado.');
+        }
+        if (!isset(self::CORREGIBLES_CANTIDAD[$mov['referencia_tipo'] ?? ''])) {
+            throw new \InvalidArgumentException('La cantidad de este tipo de movimiento no se corrige aquí: se corrige desde su documento.');
+        }
+        $this->validarPeriodoContable(
+            (string) ($mov['fecha_movimiento'] ?? ''),
+            $idEmpresa,
+            'No se puede corregir el movimiento: su fecha corresponde a un período contable cerrado.'
+        );
+
+        $idProducto = (int) $mov['id_producto'];
+        $idBodega   = (int) $mov['id_bodega'];
+        $nivel      = (int) ($_SESSION['nivel'] ?? 1);
+        if (!$this->getBodegaService()->validarAccesoUsuario($idUsuario, $idBodega, $idEmpresa, $nivel)) {
+            throw new \InvalidArgumentException('No tiene acceso a la bodega de este movimiento.');
+        }
+
+        $idMedidaProd = $this->repo->getIdMedidaProducto($idProducto, $idEmpresa);
+        $conv = $this->cantidadKardexLinea($cantidad, $idMedida, $idMedidaProd, $idEmpresa);
+        $nueva = (float) $conv['cantidad'];
+        $esSalida = ((float) $mov['cantidad'] < 0); // conserva el sentido del movimiento
+        $nuevaFirmada = $esSalida ? -$nueva : $nueva;
+        $anterior = (float) $mov['cantidad'];
+        if (abs($nuevaFirmada - $anterior) < 0.000001) {
+            throw new \InvalidArgumentException('La cantidad es la misma que ya tiene el movimiento.');
+        }
+
+        $db = \App\core\Database::getConnection();
+        $propia = !$db->inTransaction();
+        if ($propia) $db->beginTransaction();
+        try {
+            $this->repo->lockStock($idProducto, $idBodega, $idEmpresa);
+            $stock = $this->repo->getStockActual($idProducto, $idBodega, $idEmpresa) - $anterior + $nuevaFirmada;
+            if ($stock < -0.0001) {
+                throw new \InvalidArgumentException("La corrección dejaría el stock de la bodega en negativo ({$this->fmtCantidad($stock)}). Si también corriges la compra que ingresó este producto, corrígela primero.");
+            }
+
+            $costoTotal = abs((float) $mov['costo_total']);
+            $costoUnit  = $costoTotal > 0 ? round($costoTotal / $nueva, 6) : (float) $mov['costo_unitario'];
+            $obs = trim((string) ($mov['observaciones'] ?? ''))
+                . ' | Corregido el ' . date('d-m-Y H:i:s') . ': ' . $this->fmtCantidad(abs($anterior))
+                . ' → ' . $this->fmtCantidad($nueva) . $conv['nota'];
+
+            $this->repo->corregirCantidadMovimiento(
+                $idKardex, $idEmpresa, $nuevaFirmada, $costoUnit,
+                (float) $mov['stock_anterior'] + $nuevaFirmada,
+                $idMedidaProd ?? (!empty($mov['id_medida']) ? (int) $mov['id_medida'] : null),
+                $obs, $idUsuario
+            );
+            $this->repo->actualizarStock($idProducto, $idBodega, $idEmpresa, $stock, $idUsuario);
+
+            $this->log->registrar($idUsuario, $idEmpresa, 'CORREGIR_CANTIDAD_MOV', 'inventario_kardex', $idKardex,
+                ['cantidad' => $anterior, 'costo_unitario' => (float) $mov['costo_unitario']],
+                ['cantidad' => $nuevaFirmada, 'costo_unitario' => $costoUnit, 'cantidad_digitada' => $cantidad,
+                 'id_medida_digitada' => $idMedida, 'stock_bodega' => $stock]);
+
+            if ($propia) $db->commit();
+        } catch (\Throwable $e) {
+            if ($propia && $db->inTransaction()) $db->rollBack();
+            throw $e;
+        }
+
+        return ['antes' => abs($anterior), 'despues' => $nueva, 'nota' => $conv['nota']];
+    }
+
     // ────────────────────────────────────────────────────────────────
     // CONSULTAS PARA VISTAS
     // ────────────────────────────────────────────────────────────────

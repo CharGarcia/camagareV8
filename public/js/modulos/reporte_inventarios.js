@@ -1527,7 +1527,7 @@ window.RI_Seguimiento = {
                 : 'Lotes que componen esta fila';
         }
         diag.innerHTML = '';
-        tbody.innerHTML = `<tr><td colspan="11" class="text-center py-4"><div class="spinner-border text-primary" role="status"></div></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="12" class="text-center py-4"><div class="spinner-border text-primary" role="status"></div></td></tr>`;
         grupos.innerHTML = `<tr><td colspan="6" class="text-center py-3 text-muted small">Cargando…</td></tr>`;
 
         if (typeof bootstrap !== 'undefined') {
@@ -1554,7 +1554,7 @@ window.RI_Seguimiento = {
         .then(r => r.json())
         .then(res => {
             if (!res.ok) {
-                tbody.innerHTML = `<tr><td colspan="11" class="text-center py-4 text-danger">${res.error || 'No se pudo cargar el seguimiento'}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="12" class="text-center py-4 text-danger">${res.error || 'No se pudo cargar el seguimiento'}</td></tr>`;
                 grupos.innerHTML = `<tr><td colspan="6" class="text-center py-3 text-muted small">—</td></tr>`;
                 return;
             }
@@ -1564,7 +1564,7 @@ window.RI_Seguimiento = {
         })
         .catch(err => {
             console.error(err);
-            tbody.innerHTML = `<tr><td colspan="11" class="text-center py-4 text-danger">Error al cargar el seguimiento</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="12" class="text-center py-4 text-danger">Error al cargar el seguimiento</td></tr>`;
             grupos.innerHTML = `<tr><td colspan="6" class="text-center py-3 text-muted small">—</td></tr>`;
         });
     },
@@ -1608,7 +1608,7 @@ window.RI_Seguimiento = {
             // El número del documento, que es lo que el usuario puede buscar; el id interno
             // solo cuando el origen no tiene serie (cargas, ajustes, transferencias…).
             const pdf = r.cruce.pdf
-                ? ` <a href="${this._esc(r.cruce.pdf)}" data-pdf-documento class="text-danger" title="PDF del documento"><i class="bi bi-file-earmark-pdf"></i></a>`
+                ? ` <a href="${this._esc(r.cruce.pdf)}" data-pdf-documento class="text-danger" style="font-size:1.1rem;" title="PDF del documento"><i class="bi bi-file-earmark-pdf"></i></a>`
                 : '';
             const ref = r.cruce.documento
                 ? ` n.º <b>${this._esc(r.cruce.documento)}</b>${pdf}`
@@ -1659,6 +1659,248 @@ window.RI_Seguimiento = {
         if (!iso) return '';
         const p = String(iso).substring(0, 10).split('-');
         return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : iso;
+    },
+
+    _esc(s) {
+        const d = document.createElement('div');
+        d.textContent = s == null ? '' : String(s);
+        return d.innerHTML;
+    },
+};
+
+// ════════════════════════════════════════════════════════════════════
+// DETALLE DE UN MOVIMIENTO (pestaña Movimientos)
+// ════════════════════════════════════════════════════════════════════
+/**
+ * Modal de solo lectura que explica cómo se registró UNA entrada o salida: los datos del
+ * movimiento de kardex (quién, cuándo, stock antes/después, costo, lote), el documento que
+ * lo generó con su cabecera y sus líneas (ReporteInventariosController::detalleMovimientoAjax,
+ * que lo omite si el usuario no puede ver ese módulo) y los demás movimientos del mismo
+ * documento, con el actual resaltado.
+ */
+window.RI_MovDetalle = {
+    abrir(id) {
+        if (!id) return;
+        const body = document.getElementById('ri-mvd-body');
+        body.innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>';
+        if (typeof bootstrap !== 'undefined') {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('ri-mvd-modal')).show();
+        }
+
+        fetch(BASE_URL + '/' + RUTA_MODULO + '/detalleMovimientoAjax', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+            body: new URLSearchParams({ id: String(id) }).toString(),
+        })
+        .then(r => r.json())
+        .then(res => {
+            body.innerHTML = res.ok
+                ? this._html(res)
+                : `<div class="alert alert-danger small mb-0">${this._esc(res.error || 'No se pudo cargar el movimiento')}</div>`;
+        })
+        .catch(err => {
+            console.error(err);
+            body.innerHTML = '<div class="alert alert-danger small mb-0">Error al cargar el movimiento</div>';
+        });
+    },
+
+    _html(res) {
+        const m = res.movimiento;
+        const e = (v) => this._esc(v);
+        const n = (v, d = 2) => (v === null || v === undefined) ? '—'
+            : Number(v).toLocaleString('es-EC', { minimumFractionDigits: d, maximumFractionDigits: d });
+        const dato = (et, val, cls = '') => `<div class="col-6 col-md-3 ri-mvd-dato"><span class="ri-mvd-et">${et}</span><span class="${cls}">${val === '' || val === null ? '—' : val}</span></div>`;
+        const entrada = m.cantidad >= 0;
+
+        let html = '';
+
+        // Avisos que cambian cómo leer el movimiento.
+        if (m.anulado) {
+            html += `<div class="alert alert-danger py-2 px-3 small mb-2"><i class="bi bi-x-octagon me-1"></i>
+                <b>Movimiento anulado</b>${m.anulado_por ? ' por <b>' + e(m.anulado_por) + '</b>' : ''}${m.anulado_el ? ' el ' + e(m.anulado_el) : ''}: ya no suma en el stock.</div>`;
+        }
+        if (m.es_correccion) {
+            html += `<div class="alert alert-warning py-2 px-3 small mb-2"><i class="bi bi-arrow-repeat me-1"></i>
+                Es una <b>corrección</b> de un movimiento anterior del mismo documento (reverso, reactivación, edición o eliminación), no mercadería nueva.</div>`;
+        }
+        if (m.otro_ambiente) {
+            html += `<div class="alert alert-warning py-2 px-3 small mb-2"><i class="bi bi-eye-slash me-1"></i>
+                Movimiento de <b>otro ambiente</b> (pruebas/producción) distinto al actual de la empresa.</div>`;
+        }
+
+        // Cabecera: qué fue, de qué documento, cuánto.
+        const pdf = res.pdf
+            ? ` <a href="${e(res.pdf)}" data-pdf-documento class="text-danger ms-1" style="font-size:1.1rem;" title="PDF del documento"><i class="bi bi-file-earmark-pdf"></i></a>`
+            : '';
+        const docTxt = m.documento ? `<b>${e(m.documento)}</b>${pdf}` : (m.referencia_id ? `<span class="text-muted">id interno ${m.referencia_id}</span>` : '—');
+        html += `<div class="d-flex flex-wrap align-items-center gap-3 border rounded-3 p-2 mb-3">
+            <span class="badge ${entrada ? 'bg-success' : 'bg-danger'} fs-6">${entrada ? 'ENTRADA' : 'SALIDA'} ${n(Math.abs(m.cantidad))}${m.medida ? ' ' + e(m.medida) : ''}</span>
+            <span class="small">${e(m.origen)} ${docTxt}</span>
+            <span class="small text-muted ms-auto">${e(m.fecha)}</span>
+        </div>`;
+
+        // Corregir la cantidad (compra, consignación, facturación de consignación o factura,
+        // con permiso de modificar el módulo del documento).
+        if (res.corregir) {
+            const uds = res.corregir.unidades || [];
+            const esCompra = !!res.corregir.es_compra;
+            const nota = esCompra
+                ? 'El costo total de la compra se mantiene y se reparte entre la nueva cantidad. La compra mostrará esta cantidad como enviada.'
+                : 'Solo cambia el stock (kardex): el documento conserva sus cantidades, saldos, XML y asiento. El costo total del movimiento se mantiene y se reparte entre la nueva cantidad. Si la compra que ingresó este producto también está mal, corrígela primero.';
+            const opts = uds.map(u => `<option value="${u.id}" data-factor="${u.factor}" ${u.producto ? 'selected' : ''}>${e(u.nombre)}${u.producto ? ' (unidad del producto)' : ''}</option>`).join('');
+            html += `<div class="border border-warning rounded-3 p-2 mb-3 bg-warning bg-opacity-10" id="ri-mvd-corregir">
+                <div class="small fw-bold mb-1"><i class="bi bi-pencil-square me-1"></i>Corregir la cantidad de este movimiento (${e(m.origen)})</div>
+                <div class="d-flex flex-wrap align-items-end gap-2">
+                    <div><label class="form-label small mb-0 d-block">Cantidad</label>
+                        <input type="number" step="any" min="0" class="form-control form-control-sm" id="ri-mvd-cant" style="width:120px;" value="${Math.abs(m.cantidad)}"></div>
+                    ${uds.length ? `<div><label class="form-label small mb-0 d-block">Unidad</label>
+                        <select class="form-select form-select-sm" id="ri-mvd-medida" style="width:200px;">${opts}</select></div>` : ''}
+                    <div class="small text-muted pb-1" id="ri-mvd-conv"></div>
+                    <button type="button" class="btn btn-sm btn-warning ms-auto" id="ri-mvd-btn-corregir" onclick="window.RI_MovDetalle.corregir(${m.id})">
+                        <i class="bi bi-check-lg me-1"></i>Guardar corrección</button>
+                </div>
+                <div class="text-muted mt-1" style="font-size:.72rem;">${nota}</div>
+            </div>`;
+            setTimeout(() => this._initCorregir(), 0);
+        }
+
+        html += '<h6 class="small fw-bold text-uppercase text-muted mb-1">Movimiento de inventario</h6>';
+        html += '<div class="row g-2 mb-3">'
+            + dato('Producto', e(m.producto), 'fw-semibold')
+            + dato('Bodega', e(m.bodega))
+            + dato('Tipo', e(m.tipo).toUpperCase())
+            + dato('Unidad', e(m.medida))
+            + dato('Stock antes', n(m.stock_anterior))
+            + dato('Cantidad', n(m.cantidad), 'fw-bold ' + (entrada ? 'text-success' : 'text-danger'))
+            + dato('Stock después', n(m.stock_posterior))
+            + dato('Asiento contable', m.con_asiento ? 'Sí' : 'No')
+            + dato('Costo unitario', n(m.costo_unitario, 4))
+            + dato('Costo total', n(m.costo_total))
+            + dato('Lote', e(m.lote))
+            + dato('NUP', e(m.nup))
+            + dato('Fabricación', e(m.fabricacion))
+            + dato('Caducidad', e(m.caducidad))
+            + dato('Registrado por', e(m.creado_por))
+            + dato('Registrado el', e(m.creado_el))
+            + (m.modificado_el && m.modificado_el !== m.creado_el
+                ? dato('Modificado por', e(m.modificado_por)) + dato('Modificado el', e(m.modificado_el)) : '')
+            + `<div class="col-12 ri-mvd-dato"><span class="ri-mvd-et">Observaciones</span>${m.observaciones ? e(m.observaciones) : '—'}</div>`
+            + '</div>';
+        html += '<div class="small text-muted mb-3" style="font-size:.72rem;">Stock antes/después es el valor que se grabó en ese momento; el saldo de la pestaña se recalcula siempre desde el kardex.</div>';
+
+        // Documento de origen.
+        const d = res.documento;
+        if (d) {
+            // El número del propio documento (el que se busca en su módulo). DocumentoOrigen
+            // da, en la facturación de consignación, el de la factura que generó.
+            html += `<h6 class="small fw-bold text-uppercase text-muted mb-1">Documento: ${e(d.etiqueta)} ${e(m.documento || d.numero)}</h6>`;
+            html += '<div class="row g-2 mb-2">'
+                + dato('Fecha', e(d.fecha))
+                + dato('Estado', e(d.estado || ''))
+                + dato('Cliente / proveedor', e(d.tercero || '') + (d.tercero_identificacion ? ' <span class="text-muted">(' + e(d.tercero_identificacion) + ')</span>' : ''))
+                + (d.totales || []).map(t => dato(e(t.label), e(t.valor))).join('')
+                + (d.observaciones ? `<div class="col-12 ri-mvd-dato"><span class="ri-mvd-et">Observaciones del documento</span>${e(d.observaciones)}</div>` : '')
+                + '</div>';
+            if ((d.lineas || []).length) {
+                html += '<div class="border rounded-3 ri-mvd-lista mb-3"><table class="table table-sm mb-0 align-middle" data-sin-cabecera-fija><thead class="table-light"><tr>'
+                    + d.columnas.map(c => `<th class="${c.numerica ? 'text-end' : ''}">${e(c.label)}</th>`).join('')
+                    + '</tr></thead><tbody>'
+                    + d.lineas.map(l => '<tr>' + l.map((v, i) => `<td class="small ${d.columnas[i] && d.columnas[i].numerica ? 'text-end' : ''}">${e(v)}</td>`).join('') + '</tr>').join('')
+                    + '</tbody></table></div>';
+            }
+        } else if (res.doc_aviso) {
+            html += `<div class="alert alert-secondary py-2 px-3 small mb-3">${e(res.doc_aviso)}</div>`;
+        }
+
+        // Otros movimientos del mismo documento.
+        const rel = res.relacionados || [];
+        if (rel.length > 1) {
+            html += `<h6 class="small fw-bold text-uppercase text-muted mb-1">Movimientos de inventario de este documento (${rel.length})</h6>`;
+            html += '<div class="border rounded-3 ri-mvd-lista"><table class="table table-sm table-hover mb-0 align-middle" data-sin-cabecera-fija><thead class="table-light"><tr>'
+                + '<th>Fecha</th><th>Origen</th><th>Producto</th><th>Bodega</th><th>Lote</th><th>NUP</th><th>Caducidad</th>'
+                + '<th class="text-end">Cantidad</th><th class="text-end">Costo unit.</th></tr></thead><tbody>'
+                + rel.map(r => `<tr class="${r.actual ? 'table-primary' : ''}" ${r.anulado ? 'data-anulado="1"' : 'data-anulado="0"'}>
+                    <td class="small text-nowrap">${e(r.fecha)}${r.actual ? ' <span class="badge bg-primary">este</span>' : ''}${r.anulado ? ' <span class="badge bg-danger">anulado</span>' : ''}</td>
+                    <td class="small">${e(r.origen)}</td>
+                    <td class="small">${e(r.producto)}</td>
+                    <td class="small">${e(r.bodega)}</td>
+                    <td class="small">${e(r.lote) || '—'}</td>
+                    <td class="small">${e(r.nup) || '—'}</td>
+                    <td class="small">${e(r.caducidad) || '—'}</td>
+                    <td class="text-end fw-bold ${r.cantidad < 0 ? 'text-danger' : 'text-success'}">${n(r.cantidad)}</td>
+                    <td class="text-end small">${n(r.costo, 4)}</td></tr>`).join('')
+                + '</tbody></table></div>';
+        }
+
+        return html;
+    },
+
+    /** Muestra en vivo a cuánto equivale lo escrito en la unidad del producto (6 CAJA X25 = 150). */
+    _initCorregir() {
+        const cant = document.getElementById('ri-mvd-cant');
+        const sel = document.getElementById('ri-mvd-medida');
+        const out = document.getElementById('ri-mvd-conv');
+        if (!cant || !out) return;
+        const pintar = () => {
+            if (!sel) { out.textContent = ''; return; }
+            const opt = sel.selectedOptions[0];
+            const prod = sel.querySelector('option:first-child'); // la unidad del producto va primero
+            const fElegida = parseFloat(opt?.dataset.factor || '0');
+            const fProd = parseFloat(prod?.dataset.factor || '0');
+            const c = parseFloat(cant.value || '0');
+            if (opt === prod || !fElegida || !fProd || !c) { out.textContent = ''; return; }
+            const total = Math.round(c * fElegida / fProd * 1e6) / 1e6;
+            out.textContent = `= ${total.toLocaleString('es-EC', { maximumFractionDigits: 6 })} ${prod.textContent.replace(' (unidad del producto)', '')}`;
+        };
+        cant.addEventListener('input', pintar);
+        if (sel) sel.addEventListener('change', pintar);
+        pintar();
+    },
+
+    /** Guarda la corrección (bandera "en curso" antes del primer await, §8) y recarga el detalle. */
+    async corregir(id) {
+        if (this._corrigiendo) return;
+        const cant = parseFloat(document.getElementById('ri-mvd-cant')?.value || '0');
+        const sel = document.getElementById('ri-mvd-medida');
+        if (!(cant > 0)) {
+            if (typeof Swal !== 'undefined') Swal.fire('Cantidad inválida', 'Escribe una cantidad mayor a 0.', 'warning');
+            return;
+        }
+        this._corrigiendo = true;
+        const btn = document.getElementById('ri-mvd-btn-corregir');
+        if (btn) btn.disabled = true;
+        try {
+            const unidad = sel ? sel.selectedOptions[0].textContent.replace(' (unidad del producto)', '') : '';
+            const conv = document.getElementById('ri-mvd-conv')?.textContent || '';
+            if (typeof Swal !== 'undefined') {
+                const ok = await Swal.fire({
+                    icon: 'question', title: 'Corregir la cantidad',
+                    html: `El movimiento pasará a <b>${this._esc(cant)} ${this._esc(unidad)}</b> ${this._esc(conv)}.<br>Se ajusta el stock de la bodega.`,
+                    showCancelButton: true, confirmButtonText: 'Corregir', cancelButtonText: 'Cancelar',
+                });
+                if (!ok.isConfirmed) return;
+            }
+            const r = await fetch(BASE_URL + '/' + RUTA_MODULO + '/corregirCantidadMovimientoAjax', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+                body: new URLSearchParams({ id: String(id), cantidad: String(cant), id_medida: sel ? sel.value : '' }).toString(),
+            });
+            const res = await r.json();
+            if (!res.ok) {
+                if (typeof Swal !== 'undefined') Swal.fire('No se corrigió', res.error || 'Error', 'error'); else alert(res.error);
+                return;
+            }
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({ icon: 'success', title: 'Corregido', text: res.mensaje + ' Pulsa Mostrar para actualizar el listado.' });
+            }
+            this.abrir(id);
+        } catch (err) {
+            console.error(err);
+            if (typeof Swal !== 'undefined') Swal.fire('Error', 'Error de conexión al corregir.', 'error');
+        } finally {
+            this._corrigiendo = false;
+            if (btn) btn.disabled = false;
+        }
     },
 
     _esc(s) {
@@ -1860,6 +2102,17 @@ document.addEventListener('DOMContentLoaded', function () {
 
     RI_Orden.init();
     RI_vincularRangosFechas();
+
+    // Pulsar una fila del detalle de Movimientos abre su detalle (las filas llegan por AJAX,
+    // así que se escucha en el tbody). Un clic en un enlace dentro de la fila no lo abre.
+    const mvTbody = document.getElementById('ri-mv-tbody');
+    if (mvTbody) {
+        mvTbody.addEventListener('click', (e) => {
+            if (e.target.closest('a, button')) return;
+            const tr = e.target.closest('tr[data-ri-mov]');
+            if (tr) window.RI_MovDetalle.abrir(parseInt(tr.dataset.riMov, 10));
+        });
+    }
 
     // El selector Año de Movimientos viene con un año elegido; las fechas (el filtro
     // real) hay que derivarlas al cargar, sin lanzar todavía ninguna consulta.

@@ -161,19 +161,19 @@ class ReporteInventarioRepository extends BaseRepository
      * serie: la pantalla muestra su id interno.
      */
     public const DOCUMENTOS_KARDEX = [
-        'factura_venta'                  => ['tabla' => 'ventas_cabecera',        'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/factura-venta/exportarPdfAjax'],
-        'nota_credito'                   => ['tabla' => 'notas_credito_cabecera', 'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/notas_credito/exportPdfDoc'],
-        'recibo_venta'                   => ['tabla' => 'recibos_venta_cabecera', 'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/recibo-venta/exportarPdfAjax'],
-        'compra'                         => ['tabla' => 'compras_cabecera',       'serie' => ['establecimiento_prov', 'punto_emision_prov', 'secuencial_prov'], 'pdf' => 'modulos/compras/exportarPdfAjax', 'detalle' => ['compras_detalle', 'id_compra']],
-        'nota_credito_compra'            => ['tabla' => 'compras_cabecera',       'serie' => ['establecimiento_prov', 'punto_emision_prov', 'secuencial_prov'], 'pdf' => 'modulos/compras/exportarPdfAjax', 'detalle' => ['compras_detalle', 'id_compra']],
-        'CONSIGNACION_VENTA'             => ['tabla' => 'consignaciones_ventas',  'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/consignaciones-ventas/pdf'],
-        'EDICION_CONSIGNACION_VENTA'     => ['tabla' => 'consignaciones_ventas',  'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/consignaciones-ventas/pdf'],
-        'ELIMINACION_CONSIGNACION_VENTA' => ['tabla' => 'consignaciones_ventas',  'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/consignaciones-ventas/pdf'],
-        'FACTURACION_CV'                 => ['tabla' => 'consignaciones_facturas', 'serie' => ['establecimiento', 'punto_emision', 'secuencial'],               'pdf' => 'modulos/facturacion-cv/pdf'],
-        'RETORNO_CV'                     => ['tabla' => 'retornos_cv',            'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/retornos-cv/pdf'],
-        'ELIMINACION_RETORNO_CV'         => ['tabla' => 'retornos_cv',            'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/retornos-cv/pdf'],
-        'CAMBIO_ESTADO_RETORNO_CV'       => ['tabla' => 'retornos_cv',            'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/retornos-cv/pdf'],
-        'CAMBIO_PRODUCTO_CV'             => ['tabla' => 'cambios_producto_cv',    'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/cambio-producto-cv/pdf'],
+        'factura_venta'                  => ['tabla' => 'ventas_cabecera',        'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/factura-venta/exportarPdfAjax', 'origen' => 'factura_venta'],
+        'nota_credito'                   => ['tabla' => 'notas_credito_cabecera', 'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/notas_credito/exportPdfDoc', 'origen' => 'nota_credito'],
+        'recibo_venta'                   => ['tabla' => 'recibos_venta_cabecera', 'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/recibo-venta/exportarPdfAjax', 'origen' => 'recibo_venta'],
+        'compra'                         => ['tabla' => 'compras_cabecera',       'serie' => ['establecimiento_prov', 'punto_emision_prov', 'secuencial_prov'], 'pdf' => 'modulos/compras/exportarPdfAjax', 'origen' => 'compra', 'detalle' => ['compras_detalle', 'id_compra']],
+        'nota_credito_compra'            => ['tabla' => 'compras_cabecera',       'serie' => ['establecimiento_prov', 'punto_emision_prov', 'secuencial_prov'], 'pdf' => 'modulos/compras/exportarPdfAjax', 'origen' => 'compra', 'detalle' => ['compras_detalle', 'id_compra']],
+        'CONSIGNACION_VENTA'             => ['tabla' => 'consignaciones_ventas',  'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/consignaciones-ventas/pdf', 'origen' => 'consignacion_venta'],
+        'EDICION_CONSIGNACION_VENTA'     => ['tabla' => 'consignaciones_ventas',  'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/consignaciones-ventas/pdf', 'origen' => 'consignacion_venta'],
+        'ELIMINACION_CONSIGNACION_VENTA' => ['tabla' => 'consignaciones_ventas',  'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/consignaciones-ventas/pdf', 'origen' => 'consignacion_venta'],
+        'FACTURACION_CV'                 => ['tabla' => 'consignaciones_facturas', 'serie' => ['establecimiento', 'punto_emision', 'secuencial'],               'pdf' => 'modulos/facturacion-cv/pdf', 'origen' => 'FACTURACION_CV'],
+        'RETORNO_CV'                     => ['tabla' => 'retornos_cv',            'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/retornos-cv/pdf', 'origen' => 'retorno_cv'],
+        'ELIMINACION_RETORNO_CV'         => ['tabla' => 'retornos_cv',            'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/retornos-cv/pdf', 'origen' => 'retorno_cv'],
+        'CAMBIO_ESTADO_RETORNO_CV'       => ['tabla' => 'retornos_cv',            'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/retornos-cv/pdf', 'origen' => 'retorno_cv'],
+        'CAMBIO_PRODUCTO_CV'             => ['tabla' => 'cambios_producto_cv',    'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/cambio-producto-cv/pdf', 'origen' => 'cambio_producto_cv'],
     ];
 
     /**
@@ -213,6 +213,112 @@ class ReporteInventarioRepository extends BaseRepository
     {
         $doc = self::DOCUMENTOS_KARDEX[(string) $tipo] ?? null;
         return ($doc && (int) $idDocumento > 0) ? $doc['pdf'] . '?id=' . (int) $idDocumento : null;
+    }
+
+    /** Ruta MVC del módulo dueño del documento (para validar su permiso de lectura), o null. */
+    public static function rutaModuloDocumento(?string $tipo): ?string
+    {
+        $doc = self::DOCUMENTOS_KARDEX[(string) $tipo] ?? null;
+        return $doc ? implode('/', array_slice(explode('/', $doc['pdf']), 0, 2)) : null;
+    }
+
+    /** Clave de DocumentoOrigenAsiento con la que se lee el documento completo, o null. */
+    public static function origenDocumento(?string $tipo): ?string
+    {
+        return self::DOCUMENTOS_KARDEX[(string) $tipo]['origen'] ?? null;
+    }
+
+    /**
+     * UN movimiento de kardex con todo lo que explica cómo se registró: producto, bodega,
+     * documento de origen (número e id de cabecera), quién y cuándo lo grabó o lo modificó,
+     * stock antes/después y si es de otro ambiente. Incluye los eliminados (anulados): el
+     * modal los muestra marcados. Filtra por empresa y excluye las bodegas sin acceso, igual
+     * que el listado de Movimientos. Null si no existe o no se puede ver.
+     */
+    public function getMovimientoPorId(int $idEmpresa, int $idKardex, array $bodegasDenegadas = []): ?array
+    {
+        $sql = "SELECT k.id, k.fecha_movimiento, k.tipo_movimiento, k.referencia_tipo, k.referencia_id,
+                       k.cantidad, k.costo_unitario, k.costo_total, k.stock_anterior, k.stock_posterior,
+                       k.numero_lote, k.nup, k.fecha_fabricacion, k.fecha_caducidad, k.observaciones,
+                       k.created_at, k.updated_at, k.eliminado, k.deleted_at, k.id_asiento_contable,
+                       k.id_empresa AS id_empresa_mov, k.id_producto, k.id_bodega,
+                       (k.tipo_ambiente IS DISTINCT FROM :tipo_ambiente) AS otro_ambiente,
+                       p.codigo AS producto_codigo, p.nombre AS producto_nombre,
+                       b.nombre AS bodega_nombre, m.nombre AS medida_nombre,
+                       uc.nombre AS creado_por, uu.nombre AS modificado_por, ud.nombre AS eliminado_por,
+                       dn.documento_numero, dn.documento_id
+                  FROM inventario_kardex k
+                  JOIN productos p ON p.id = k.id_producto AND p.id_empresa = k.id_empresa
+                  JOIN bodegas b ON b.id = k.id_bodega
+                  LEFT JOIN unidades_medida m ON m.id = k.id_medida
+                  LEFT JOIN usuarios uc ON uc.id = k.created_by
+                  LEFT JOIN usuarios uu ON uu.id = k.updated_by
+                  LEFT JOIN usuarios ud ON ud.id = k.deleted_by
+                  LEFT JOIN LATERAL " . self::sqlDocumentoKardex('k', 'id_empresa') . " dn ON true
+                 WHERE k.id = :id AND k.id_empresa = :id_empresa"
+                . $this->excluirBodegasDenegadas(['bodegas_denegadas' => $bodegasDenegadas], 'k.id_bodega');
+
+        $st = $this->db->prepare($sql);
+        $st->execute([':id' => $idKardex, ':id_empresa' => $idEmpresa, ':tipo_ambiente' => $this->tipoAmbienteEmpresa($idEmpresa)]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$r) {
+            return null;
+        }
+        $r['origen_label']  = self::labelOrigen($r['referencia_tipo']);
+        $r['es_correccion'] = self::esCorreccion($r['referencia_tipo']);
+        return $r;
+    }
+
+    /**
+     * Todos los movimientos de kardex que generó el mismo documento (misma referencia), de
+     * cualquier producto y bodega, incluidos los anulados: así se ve cómo repartió el
+     * documento su mercadería (por lote, por bodega) y qué correcciones tuvo. En compras la
+     * referencia es la línea, así que se agrupan por la cabecera.
+     */
+    public function getMovimientosDelDocumento(int $idEmpresa, array $mov, array $bodegasDenegadas = [], int $limite = 300): array
+    {
+        $tipo = (string) ($mov['referencia_tipo'] ?? '');
+        if ($tipo === '' || $mov['referencia_id'] === null) {
+            return [];
+        }
+        $doc = self::DOCUMENTOS_KARDEX[$tipo] ?? null;
+        $params = [':id_empresa' => $idEmpresa];
+
+        if ($doc !== null && !empty($mov['documento_id'])) {
+            // Todas las variantes del mismo documento (creación, edición, reverso…).
+            $tipos = array_keys(array_filter(self::DOCUMENTOS_KARDEX, static fn($d) => $d['tabla'] === $doc['tabla']));
+            if (isset($doc['detalle'])) {
+                $cond = "k.referencia_tipo IN (" . self::sqlLista($tipos) . ")
+                         AND k.referencia_id IN (SELECT dd.id FROM {$doc['detalle'][0]} dd WHERE dd.{$doc['detalle'][1]} = :id_doc)";
+            } else {
+                $cond = "k.referencia_tipo IN (" . self::sqlLista($tipos) . ") AND k.referencia_id = :id_doc";
+            }
+            $params[':id_doc'] = (int) $mov['documento_id'];
+        } else {
+            $cond = "k.referencia_tipo = :ref_tipo AND k.referencia_id = :ref_id";
+            $params[':ref_tipo'] = $tipo;
+            $params[':ref_id']   = (int) $mov['referencia_id'];
+        }
+
+        $sql = "SELECT k.id, k.fecha_movimiento, k.tipo_movimiento, k.referencia_tipo, k.cantidad,
+                       k.costo_unitario, k.numero_lote, k.nup, k.fecha_caducidad, k.eliminado,
+                       p.codigo AS producto_codigo, p.nombre AS producto_nombre, b.nombre AS bodega_nombre
+                  FROM inventario_kardex k
+                  JOIN productos p ON p.id = k.id_producto AND p.id_empresa = k.id_empresa
+                  JOIN bodegas b ON b.id = k.id_bodega
+                 WHERE k.id_empresa = :id_empresa AND {$cond}"
+                . $this->excluirBodegasDenegadas(['bodegas_denegadas' => $bodegasDenegadas], 'k.id_bodega') . "
+                 ORDER BY k.fecha_movimiento, k.id
+                 LIMIT " . (int) $limite;
+
+        $st = $this->db->prepare($sql);
+        $st->execute($params);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as &$r) {
+            $r['origen_label'] = self::labelOrigen($r['referencia_tipo']);
+        }
+        unset($r);
+        return $rows;
     }
 
     public static function labelOrigen(?string $tipo): string

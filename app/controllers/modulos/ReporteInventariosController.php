@@ -1145,7 +1145,9 @@ class ReporteInventariosController extends BaseModuloController
             $salida = $cant < 0 ? number_format(abs($cant), 2) : '-';
             $saldo = (float) ($r['saldo'] ?? 0);
             $cad = !empty($r['fecha_caducidad']) ? date('d-m-Y', strtotime($r['fecha_caducidad'])) : '-';
-            return '<tr>'
+            // Pulsar la fila abre el detalle del movimiento (RI_MovDetalle, por delegación).
+            $idMov = (int) ($r['id'] ?? 0);
+            return '<tr' . ($idMov > 0 ? ' data-ri-mov="' . $idMov . '" style="cursor:pointer;" title="Ver el detalle de este movimiento"' : '') . '>'
                 . self::tdCodigo($r['producto_codigo'] ?? '')
                 . '<td class="small text-nowrap">' . date('d-m-Y H:i', strtotime($r['fecha_movimiento'] ?? '')) . '</td>'
                 . '<td><span class="fw-bold">' . htmlspecialchars($r['producto_nombre'] ?? '') . '</span></td>'
@@ -1896,6 +1898,211 @@ class ReporteInventariosController extends BaseModuloController
      * deduce del desglose que haya en pantalla: la fila ya sabe cuál es su clave, y el
      * selector Detalle puede haber cambiado entre que se pintó la tabla y se pulsó el número.
      */
+    /**
+     * Detalle de UN movimiento de la pestaña Movimientos (modal al pulsar la fila): cómo se
+     * registró —documento, quién y cuándo, stock antes/después, costo—, los demás
+     * movimientos que generó el mismo documento y, si el usuario puede ver el módulo del
+     * documento, su cabecera y sus líneas (DocumentoOrigenService, el mismo que usa Mayores).
+     */
+    public function detalleMovimientoAjax(): void
+    {
+        $this->requireLeer();
+        $this->requirePestana('movimientos');
+        $this->liberarSesion();
+        header('Content-Type: application/json');
+
+        try {
+            $idEmpresa = (int) $_SESSION['id_empresa'];
+            $idKardex  = (int) ($_REQUEST['id'] ?? 0);
+            $denegadas = $this->bodegasDenegadas();
+            $mov = $idKardex > 0 ? $this->repository->getMovimientoPorId($idEmpresa, $idKardex, $denegadas) : null;
+            if ($mov === null) {
+                throw new \InvalidArgumentException('El movimiento no existe o no tienes acceso a su bodega.');
+            }
+
+            // El documento completo solo si el usuario puede ver su módulo: las líneas traen
+            // precios y cliente/proveedor, que este reporte no muestra.
+            $documento = null;
+            $docAviso  = null;
+            $origen    = ReporteInventarioRepository::origenDocumento($mov['referencia_tipo']);
+            $rutaDoc   = ReporteInventarioRepository::rutaModuloDocumento($mov['referencia_tipo']);
+            if ($origen !== null && !empty($mov['documento_id'])) {
+                if (!$this->permisosModuloPorRuta((string) $rutaDoc)['ver']) {
+                    $docAviso = 'No tienes permiso para ver el módulo de este documento; solo se muestra su número.';
+                } else {
+                    try {
+                        $documento = (new \App\Services\modulos\DocumentoOrigenService())
+                            ->getDetalle($origen, (int) $mov['documento_id'], $idEmpresa);
+                    } catch (\InvalidArgumentException $e) {
+                        $docAviso = $e->getMessage();
+                    }
+                }
+            }
+
+            $pdf = null;
+            if (!empty($mov['documento_numero']) && $rutaDoc !== null && $this->permisosModuloPorRuta($rutaDoc)['ver']) {
+                $ruta = ReporteInventarioRepository::rutaPdfDocumento($mov['referencia_tipo'], $mov['documento_id']);
+                $pdf  = $ruta !== null ? url($ruta) : null;
+            }
+
+            $relacionados = $this->repository->getMovimientosDelDocumento($idEmpresa, $mov, $denegadas);
+
+            // Corregir la cantidad: movimientos vigentes de los orígenes permitidos y con
+            // permiso de MODIFICAR el módulo del documento (compra, consignación, facturación
+            // de consignación, factura de venta).
+            $corregir = null;
+            $rutaPermiso = \App\Services\modulos\InventarioService::CORREGIBLES_CANTIDAD[$mov['referencia_tipo']] ?? null;
+            if ($rutaPermiso !== null
+                && !\App\Helpers\Booleano::es($mov['eliminado'] ?? false)
+                && $this->permisosModuloPorRuta($rutaPermiso)['actualizar']) {
+                $corregir = [
+                    'unidades'  => $this->unidadesCompatibles($idEmpresa, (int) $mov['id_producto']),
+                    'es_compra' => in_array($mov['referencia_tipo'], ['compra', 'nota_credito_compra'], true),
+                ];
+            }
+
+            echo json_encode([
+                'ok'           => true,
+                'corregir'     => $corregir,
+                'movimiento'   => self::datosMovimiento($mov),
+                'pdf'          => $pdf,
+                'documento'    => $documento,
+                'doc_aviso'    => $docAviso,
+                'relacionados' => array_map(static fn($r) => [
+                    'id'        => (int) $r['id'],
+                    'actual'    => (int) $r['id'] === (int) $mov['id'],
+                    'fecha'     => self::fechaHora($r['fecha_movimiento'] ?? null),
+                    'tipo'      => (string) $r['tipo_movimiento'],
+                    'origen'    => (string) $r['origen_label'],
+                    'producto'  => trim(($r['producto_codigo'] ?? '') . ' - ' . ($r['producto_nombre'] ?? ''), ' -'),
+                    'bodega'    => (string) ($r['bodega_nombre'] ?? ''),
+                    'lote'      => (string) ($r['numero_lote'] ?? ''),
+                    'nup'       => (string) ($r['nup'] ?? ''),
+                    'caducidad' => !empty($r['fecha_caducidad']) ? date('d-m-Y', strtotime((string) $r['fecha_caducidad'])) : '',
+                    'cantidad'  => (float) $r['cantidad'],
+                    'costo'     => (float) $r['costo_unitario'],
+                    'anulado'   => \App\Helpers\Booleano::es($r['eliminado'] ?? false),
+                ], $relacionados),
+            ]);
+        } catch (\Throwable $e) {
+            if (!$e instanceof \InvalidArgumentException) {
+                \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            }
+            echo json_encode(['ok' => false, 'error' => $e instanceof \InvalidArgumentException ? $e->getMessage() : 'No se pudo cargar el movimiento.']);
+        }
+        exit;
+    }
+
+    /**
+     * Unidades en que se puede escribir la cantidad corregida: las activas del mismo tipo que
+     * la unidad del producto (la del producto primero). Sin unidad en el producto, ninguna:
+     * la cantidad se toma tal cual.
+     */
+    private function unidadesCompatibles(int $idEmpresa, int $idProducto): array
+    {
+        $idMedProd = (new \App\repositories\modulos\InventarioRepository())->getIdMedidaProducto($idProducto, $idEmpresa);
+        if (!$idMedProd) {
+            return [];
+        }
+        $todas = (new \App\repositories\modulos\UnidadesMedidaRepository())->getActive($idEmpresa);
+        $tipo = null;
+        foreach ($todas as $u) {
+            if ((int) $u['id'] === $idMedProd) { $tipo = (int) $u['id_tipo']; }
+        }
+        $lista = [];
+        foreach ($todas as $u) {
+            if ($tipo !== null && (int) $u['id_tipo'] === $tipo && (float) $u['factor_base'] > 0) {
+                $lista[] = ['id' => (int) $u['id'], 'nombre' => (string) $u['nombre'],
+                            'factor' => (float) $u['factor_base'], 'producto' => (int) $u['id'] === $idMedProd];
+            }
+        }
+        usort($lista, static fn($a, $b) => $b['producto'] <=> $a['producto'] ?: strcmp($a['nombre'], $b['nombre']));
+        return $lista;
+    }
+
+    /**
+     * Corrige la cantidad de un movimiento desde su detalle
+     * (InventarioService::corregirCantidadMovimiento). Exige el permiso de MODIFICAR el
+     * módulo del documento que lo generó (InventarioService::CORREGIBLES_CANTIDAD).
+     */
+    public function corregirCantidadMovimientoAjax(): void
+    {
+        $this->requireLeer();
+        $this->requirePestana('movimientos');
+        header('Content-Type: application/json');
+        try {
+            $idKardex = (int) ($_POST['id'] ?? 0);
+            $cantidad = (float) str_replace(',', '.', (string) ($_POST['cantidad'] ?? '0'));
+            $idMedida = (int) ($_POST['id_medida'] ?? 0) ?: null;
+            $idEmpresa = (int) $_SESSION['id_empresa'];
+            $mov = $this->repository->getMovimientoPorId($idEmpresa, $idKardex, $this->bodegasDenegadas());
+            if ($mov === null) {
+                throw new \InvalidArgumentException('El movimiento no existe o no tienes acceso a su bodega.');
+            }
+            $rutaPermiso = \App\Services\modulos\InventarioService::CORREGIBLES_CANTIDAD[$mov['referencia_tipo']] ?? null;
+            if ($rutaPermiso === null) {
+                throw new \InvalidArgumentException('La cantidad de este tipo de movimiento no se corrige aquí: se corrige desde su documento.');
+            }
+            if (!$this->permisosModuloPorRuta($rutaPermiso)['actualizar']) {
+                throw new \InvalidArgumentException('No tiene permiso para modificar el módulo de este documento.');
+            }
+
+            $srv = new \App\Services\modulos\InventarioService(
+                new \App\repositories\modulos\InventarioRepository(), new \App\Services\LogSistemaService()
+            );
+            $res = $srv->corregirCantidadMovimiento($idKardex, $cantidad, $idMedida, $idEmpresa, (int) $_SESSION['id_usuario']);
+            $fmt = static fn(float $n): string => rtrim(rtrim(number_format($n, 4, ',', '.'), '0'), ',');
+            $esCompra = in_array($mov['referencia_tipo'], ['compra', 'nota_credito_compra'], true);
+            echo json_encode(['ok' => true, 'mensaje' => "Cantidad corregida: {$fmt($res['antes'])} → {$fmt($res['despues'])}{$res['nota']}."
+                . ($esCompra ? ' La compra ya muestra lo nuevo como enviado.' : '')]);
+        } catch (\Throwable $e) {
+            $esUsuario = $e instanceof \InvalidArgumentException || $e instanceof \RuntimeException
+                || str_contains($e->getMessage(), 'período contable');
+            if (!$esUsuario) {
+                \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            }
+            echo json_encode(['ok' => false, 'error' => $esUsuario ? $e->getMessage() : 'No se pudo corregir el movimiento.']);
+        }
+        exit;
+    }
+
+    /** Campos del movimiento ya formateados para el modal (fechas d-m-Y H:i:s). */
+    private static function datosMovimiento(array $m): array
+    {
+        $fecha = static fn($v) => !empty($v) ? date('d-m-Y', strtotime((string) $v)) : '';
+        return [
+            'id'              => (int) $m['id'],
+            'fecha'           => self::fechaHora($m['fecha_movimiento'] ?? null),
+            'tipo'            => (string) $m['tipo_movimiento'],
+            'origen'          => (string) $m['origen_label'],
+            'es_correccion'   => (bool) $m['es_correccion'],
+            'documento'       => $m['documento_numero'] ?: null,
+            'referencia_id'   => $m['referencia_id'] !== null ? (int) $m['referencia_id'] : null,
+            'producto'        => trim(($m['producto_codigo'] ?? '') . ' - ' . ($m['producto_nombre'] ?? ''), ' -'),
+            'bodega'          => (string) ($m['bodega_nombre'] ?? ''),
+            'medida'          => (string) ($m['medida_nombre'] ?? ''),
+            'cantidad'        => (float) $m['cantidad'],
+            'costo_unitario'  => (float) $m['costo_unitario'],
+            'costo_total'     => (float) $m['costo_total'],
+            'stock_anterior'  => $m['stock_anterior'] !== null ? (float) $m['stock_anterior'] : null,
+            'stock_posterior' => $m['stock_posterior'] !== null ? (float) $m['stock_posterior'] : null,
+            'lote'            => (string) ($m['numero_lote'] ?? ''),
+            'nup'             => (string) ($m['nup'] ?? ''),
+            'fabricacion'     => $fecha($m['fecha_fabricacion'] ?? null),
+            'caducidad'       => $fecha($m['fecha_caducidad'] ?? null),
+            'observaciones'   => (string) ($m['observaciones'] ?? ''),
+            'creado_por'      => (string) ($m['creado_por'] ?? ''),
+            'creado_el'       => self::fechaHora($m['created_at'] ?? null),
+            'modificado_por'  => (string) ($m['modificado_por'] ?? ''),
+            'modificado_el'   => self::fechaHora($m['updated_at'] ?? null),
+            'anulado'         => \App\Helpers\Booleano::es($m['eliminado'] ?? false),
+            'anulado_por'     => (string) ($m['eliminado_por'] ?? ''),
+            'anulado_el'      => self::fechaHora($m['deleted_at'] ?? null),
+            'otro_ambiente'   => \App\Helpers\Booleano::es($m['otro_ambiente'] ?? false),
+            'con_asiento'     => !empty($m['id_asiento_contable']),
+        ];
+    }
+
     public function seguimientoNegativoAjax(): void
     {
         $this->requireLeer();
@@ -1956,7 +2163,7 @@ class ReporteInventariosController extends BaseModuloController
             echo json_encode([
                 'ok'      => true,
                 'resumen' => $resumen,
-                'rows'    => $this->renderRows($rows, fn($r) => self::filaSeguimiento($r, $resumen['id_cruce']), 11),
+                'rows'    => $this->renderRows($rows, fn($r) => self::filaSeguimiento($r, $resumen['id_cruce']), 12),
                 'grupos'  => $this->renderRows($grupos, fn($r) => self::filaGrupoProductoBodega($r, $clave), 6),
             ]);
         } catch (\Throwable $e) {
@@ -2041,22 +2248,30 @@ class ReporteInventariosController extends BaseModuloController
         return !empty($fecha) ? date('d-m-Y H:i:s', strtotime($fecha)) : '';
     }
 
-    /** Celda Documento del seguimiento: número del documento de origen y su PDF. El enlace
-     *  lleva data-pdf-documento, así que lo abre CMG_pdfDocumento (Imprimir / Descargar /
-     *  Ver); el endpoint de cada módulo valida su propio permiso. Sin serie (cargas,
+    /** Celda Documento del seguimiento: número del documento de origen. Sin serie (cargas,
      *  ajustes, transferencias…) queda el id interno, rotulado como tal. */
     private static function celdaDocumento(array $r): string
     {
         if (empty($r['documento_numero'])) {
             return '<span class="text-muted">' . ($r['referencia_id'] !== null ? 'id interno ' . (int) $r['referencia_id'] : '—') . '</span>';
         }
-        $html = htmlspecialchars((string) $r['documento_numero']);
-        $ruta = ReporteInventarioRepository::rutaPdfDocumento($r['referencia_tipo'] ?? null, $r['documento_id'] ?? null);
-        if ($ruta !== null) {
-            $html .= ' <a href="' . htmlspecialchars(url($ruta), ENT_QUOTES) . '" data-pdf-documento'
-                . ' class="text-danger ms-1" title="PDF del documento"><i class="bi bi-file-earmark-pdf"></i></a>';
+        return htmlspecialchars((string) $r['documento_numero']);
+    }
+
+    /** Celda PDF (última columna): el enlace lleva data-pdf-documento, así que lo abre
+     *  CMG_pdfDocumento (Imprimir / Descargar / Ver); el endpoint de cada módulo valida su
+     *  propio permiso. Vacía si el movimiento no tiene documento con serie. */
+    private static function celdaPdf(array $r): string
+    {
+        $ruta = !empty($r['documento_numero'])
+            ? ReporteInventarioRepository::rutaPdfDocumento($r['referencia_tipo'] ?? null, $r['documento_id'] ?? null)
+            : null;
+        if ($ruta === null) {
+            return '';
         }
-        return $html;
+        return '<a href="' . htmlspecialchars(url($ruta), ENT_QUOTES) . '" data-pdf-documento'
+            . ' class="text-danger" style="font-size:1.15rem;line-height:1;" title="PDF del documento '
+            . htmlspecialchars((string) $r['documento_numero'], ENT_QUOTES) . '"><i class="bi bi-file-earmark-pdf"></i></a>';
     }
 
     /** Fila del seguimiento. Se resalta la del cruce a negativo y se marcan las que están en
@@ -2088,6 +2303,7 @@ class ReporteInventariosController extends BaseModuloController
             // Observaciones completas: la celda crece hacia abajo (sin recorte con «…»), con un
             // ancho mínimo para que un texto largo no quede en una columna de una palabra.
             . '<td class="small text-muted ri-seg-obs">' . htmlspecialchars($obs !== '' ? $obs : '—') . '</td>'
+            . '<td class="text-center">' . self::celdaPdf($r) . '</td>'
             . '</tr>';
     }
 
