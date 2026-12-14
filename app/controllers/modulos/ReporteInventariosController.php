@@ -2008,6 +2008,8 @@ class ReporteInventariosController extends BaseModuloController
                     // Número visible del documento (001-001-000000123): con él se busca en su
                     // módulo; el referencia_id es interno. NULL si el origen no tiene serie.
                     'documento'     => ($r['documento_numero'] ?? null) ?: null,
+                    'pdf'           => ($ruta = ReporteInventarioRepository::rutaPdfDocumento($r['referencia_tipo'] ?? null, $r['documento_id'] ?? null))
+                                        && !empty($r['documento_numero']) ? url($ruta) : null,
                     'cantidad'      => $cantidad,
                     'saldo'         => (float) $r['saldo'],
                 ];
@@ -2039,6 +2041,24 @@ class ReporteInventariosController extends BaseModuloController
         return !empty($fecha) ? date('d-m-Y H:i:s', strtotime($fecha)) : '';
     }
 
+    /** Celda Documento del seguimiento: número del documento de origen y su PDF. El enlace
+     *  lleva data-pdf-documento, así que lo abre CMG_pdfDocumento (Imprimir / Descargar /
+     *  Ver); el endpoint de cada módulo valida su propio permiso. Sin serie (cargas,
+     *  ajustes, transferencias…) queda el id interno, rotulado como tal. */
+    private static function celdaDocumento(array $r): string
+    {
+        if (empty($r['documento_numero'])) {
+            return '<span class="text-muted">' . ($r['referencia_id'] !== null ? 'id interno ' . (int) $r['referencia_id'] : '—') . '</span>';
+        }
+        $html = htmlspecialchars((string) $r['documento_numero']);
+        $ruta = ReporteInventarioRepository::rutaPdfDocumento($r['referencia_tipo'] ?? null, $r['documento_id'] ?? null);
+        if ($ruta !== null) {
+            $html .= ' <a href="' . htmlspecialchars(url($ruta), ENT_QUOTES) . '" data-pdf-documento'
+                . ' class="text-danger ms-1" title="PDF del documento"><i class="bi bi-file-earmark-pdf"></i></a>';
+        }
+        return $html;
+    }
+
     /** Fila del seguimiento. Se resalta la del cruce a negativo y se marcan las que están en
      *  otro tipo_ambiente, que son justo las que no se ven en la pestaña Movimientos. */
     private static function filaSeguimiento(array $r, ?int $idCruce): string
@@ -2058,9 +2078,7 @@ class ReporteInventariosController extends BaseModuloController
             . '<td class="small">' . htmlspecialchars((string) ($r['origen_label'] ?? ''))
                 . ($otroAmb ? ' <span class="badge bg-warning text-dark" title="Movimiento de otro ambiente: no aparece en la pestaña Movimientos">otro ambiente</span>' : '')
                 . '</td>'
-            . '<td class="small text-nowrap">' . (!empty($r['documento_numero'])
-                ? htmlspecialchars((string) $r['documento_numero'])
-                : '<span class="text-muted">' . ($r['referencia_id'] !== null ? 'id ' . (int) $r['referencia_id'] : '—') . '</span>') . '</td>'
+            . '<td class="small text-nowrap">' . self::celdaDocumento($r) . '</td>'
             . '<td class="small">' . self::texto($r['numero_lote'] ?? null) . '</td>'
             . '<td class="small">' . self::texto($r['nup'] ?? null) . '</td>'
             . '<td class="small">' . $cad . '</td>'

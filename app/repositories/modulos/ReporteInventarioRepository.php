@@ -149,29 +149,70 @@ class ReporteInventarioRepository extends BaseRepository
     }
 
     /**
-     * Número visible (001-001-000000123) del documento que generó un movimiento de kardex,
-     * para que el usuario lo pueda buscar en su módulo: el referencia_id es un id interno y
-     * no sirve para eso. Solo resuelve los orígenes con serie; los demás quedan NULL y la
-     * pantalla cae al id. En compras y sus NC el referencia_id es la LÍNEA (compras_detalle)
-     * y el número es la serie del proveedor. Cada subconsulta va por PK y empresa.
+     * Documento de origen de cada referencia_tipo del kardex, para mostrar su número y
+     * ofrecer su PDF en el seguimiento del stock negativo (el referencia_id es un id interno
+     * con el que el usuario no puede buscar nada).
+     *  - `tabla`: cabecera del documento. `serie`: columnas establecimiento/punto/secuencial.
+     *  - `detalle`: en compras y sus NC el referencia_id es la LÍNEA (compras_detalle), y la
+     *    cabecera se alcanza por esa FK.
+     *  - `pdf`: ruta MVC + acción del PDF de UN documento (recibe ?id= de la cabecera). Cada
+     *    endpoint valida su propio permiso de lectura.
+     * Los orígenes que no están aquí (cargas, ajustes, transferencias, migración…) no tienen
+     * serie: la pantalla muestra su id interno.
      */
-    private static function sqlNumeroDocumentoKardex(string $a, string $colEmpresa): string
-    {
-        $serie = static fn(string $t, string $est, string $pto, string $sec): string =>
-            "{$t}.{$est} || '-' || {$t}.{$pto} || '-' || LPAD({$t}.{$sec}::text, 9, '0')";
-        $emp = "{$a}.{$colEmpresa}";
+    public const DOCUMENTOS_KARDEX = [
+        'factura_venta'                  => ['tabla' => 'ventas_cabecera',        'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/factura-venta/exportarPdfAjax'],
+        'nota_credito'                   => ['tabla' => 'notas_credito_cabecera', 'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/notas_credito/exportPdfDoc'],
+        'recibo_venta'                   => ['tabla' => 'recibos_venta_cabecera', 'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/recibo-venta/exportarPdfAjax'],
+        'compra'                         => ['tabla' => 'compras_cabecera',       'serie' => ['establecimiento_prov', 'punto_emision_prov', 'secuencial_prov'], 'pdf' => 'modulos/compras/exportarPdfAjax', 'detalle' => ['compras_detalle', 'id_compra']],
+        'nota_credito_compra'            => ['tabla' => 'compras_cabecera',       'serie' => ['establecimiento_prov', 'punto_emision_prov', 'secuencial_prov'], 'pdf' => 'modulos/compras/exportarPdfAjax', 'detalle' => ['compras_detalle', 'id_compra']],
+        'CONSIGNACION_VENTA'             => ['tabla' => 'consignaciones_ventas',  'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/consignaciones-ventas/pdf'],
+        'EDICION_CONSIGNACION_VENTA'     => ['tabla' => 'consignaciones_ventas',  'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/consignaciones-ventas/pdf'],
+        'ELIMINACION_CONSIGNACION_VENTA' => ['tabla' => 'consignaciones_ventas',  'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/consignaciones-ventas/pdf'],
+        'FACTURACION_CV'                 => ['tabla' => 'consignaciones_facturas', 'serie' => ['establecimiento', 'punto_emision', 'secuencial'],               'pdf' => 'modulos/facturacion-cv/pdf'],
+        'RETORNO_CV'                     => ['tabla' => 'retornos_cv',            'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/retornos-cv/pdf'],
+        'ELIMINACION_RETORNO_CV'         => ['tabla' => 'retornos_cv',            'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/retornos-cv/pdf'],
+        'CAMBIO_ESTADO_RETORNO_CV'       => ['tabla' => 'retornos_cv',            'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/retornos-cv/pdf'],
+        'CAMBIO_PRODUCTO_CV'             => ['tabla' => 'cambios_producto_cv',    'serie' => ['establecimiento', 'punto_emision', 'secuencial'],                'pdf' => 'modulos/cambio-producto-cv/pdf'],
+    ];
 
-        return "CASE {$a}.referencia_tipo
-            WHEN 'factura_venta' THEN (SELECT " . $serie('v', 'establecimiento', 'punto_emision', 'secuencial') . " FROM ventas_cabecera v WHERE v.id = {$a}.referencia_id AND v.id_empresa = {$emp})
-            WHEN 'nota_debito'   THEN (SELECT " . $serie('v', 'establecimiento', 'punto_emision', 'secuencial') . " FROM ventas_cabecera v WHERE v.id = {$a}.referencia_id AND v.id_empresa = {$emp})
-            WHEN 'nota_credito'  THEN (SELECT " . $serie('n', 'establecimiento', 'punto_emision', 'secuencial') . " FROM notas_credito_cabecera n WHERE n.id = {$a}.referencia_id AND n.id_empresa = {$emp})
-            WHEN 'recibo_venta'  THEN (SELECT " . $serie('r', 'establecimiento', 'punto_emision', 'secuencial') . " FROM recibos_venta_cabecera r WHERE r.id = {$a}.referencia_id AND r.id_empresa = {$emp})
-            WHEN 'compra'              THEN (SELECT " . $serie('cc', 'establecimiento_prov', 'punto_emision_prov', 'secuencial_prov') . " FROM compras_detalle cd JOIN compras_cabecera cc ON cc.id = cd.id_compra WHERE cd.id = {$a}.referencia_id AND cc.id_empresa = {$emp})
-            WHEN 'nota_credito_compra' THEN (SELECT " . $serie('cc', 'establecimiento_prov', 'punto_emision_prov', 'secuencial_prov') . " FROM compras_detalle cd JOIN compras_cabecera cc ON cc.id = cd.id_compra WHERE cd.id = {$a}.referencia_id AND cc.id_empresa = {$emp})
-            WHEN 'CONSIGNACION_VENTA'             THEN (SELECT " . $serie('cv', 'establecimiento', 'punto_emision', 'secuencial') . " FROM consignaciones_ventas cv WHERE cv.id = {$a}.referencia_id AND cv.id_empresa = {$emp})
-            WHEN 'EDICION_CONSIGNACION_VENTA'     THEN (SELECT " . $serie('cv', 'establecimiento', 'punto_emision', 'secuencial') . " FROM consignaciones_ventas cv WHERE cv.id = {$a}.referencia_id AND cv.id_empresa = {$emp})
-            WHEN 'ELIMINACION_CONSIGNACION_VENTA' THEN (SELECT " . $serie('cv', 'establecimiento', 'punto_emision', 'secuencial') . " FROM consignaciones_ventas cv WHERE cv.id = {$a}.referencia_id AND cv.id_empresa = {$emp})
-            ELSE NULL END";
+    /**
+     * Subconsulta LATERAL que devuelve `documento_numero` (001-001-000000123) y
+     * `documento_id` (id de la cabecera, el que espera su PDF) del movimiento con alias $a.
+     * Una rama por tabla, filtrada por referencia_tipo, PK y empresa: para cada movimiento
+     * solo la rama de su tipo toca la base. Los nombres salen de DOCUMENTOS_KARDEX, nunca
+     * de la petición.
+     */
+    private static function sqlDocumentoKardex(string $a, string $colEmpresa): string
+    {
+        $porTabla = [];
+        foreach (self::DOCUMENTOS_KARDEX as $tipo => $doc) {
+            $clave = $doc['tabla'] . '|' . ($doc['detalle'][0] ?? '');
+            $porTabla[$clave]['doc'] = $doc;
+            $porTabla[$clave]['tipos'][] = $tipo;
+        }
+
+        $ramas = [];
+        foreach ($porTabla as $g) {
+            $doc = $g['doc'];
+            [$est, $pto, $sec] = $doc['serie'];
+            $num = "t.{$est} || '-' || t.{$pto} || '-' || LPAD(t.{$sec}::text, 9, '0')";
+            $from = isset($doc['detalle'])
+                ? "{$doc['detalle'][0]} dd JOIN {$doc['tabla']} t ON t.id = dd.{$doc['detalle'][1]} WHERE dd.id = {$a}.referencia_id"
+                : "{$doc['tabla']} t WHERE t.id = {$a}.referencia_id";
+            $ramas[] = "SELECT {$num} AS documento_numero, t.id AS documento_id FROM {$from}"
+                . " AND t.id_empresa = {$a}.{$colEmpresa}"
+                . " AND {$a}.referencia_tipo IN (" . self::sqlLista($g['tipos']) . ")";
+        }
+
+        return "(" . implode("\n UNION ALL ", $ramas) . " LIMIT 1)";
+    }
+
+    /** URL relativa (ruta MVC + ?id=) del PDF del documento de un movimiento, o null. */
+    public static function rutaPdfDocumento(?string $tipo, $idDocumento): ?string
+    {
+        $doc = self::DOCUMENTOS_KARDEX[(string) $tipo] ?? null;
+        return ($doc && (int) $idDocumento > 0) ? $doc['pdf'] . '?id=' . (int) $idDocumento : null;
     }
 
     public static function labelOrigen(?string $tipo): string
@@ -1020,12 +1061,12 @@ class ReporteInventarioRepository extends BaseRepository
                     INNER JOIN bodegas b ON b.id = k.id_bodega
                     WHERE {$where}
                 )
-                SELECT k.*, u.nombre AS usuario_nombre, dn.documento_numero,
+                SELECT k.*, u.nombre AS usuario_nombre, dn.documento_numero, dn.documento_id,
                        SUM(k.cantidad) OVER (ORDER BY k.fecha_movimiento, k.id
                                              ROWS UNBOUNDED PRECEDING) AS saldo
                 FROM k
                 LEFT JOIN usuarios u ON u.id = k.created_by
-                LEFT JOIN LATERAL (SELECT " . self::sqlNumeroDocumentoKardex('k', 'id_empresa_mov') . " AS documento_numero) dn ON true
+                LEFT JOIN LATERAL " . self::sqlDocumentoKardex('k', 'id_empresa_mov') . " dn ON true
                 ORDER BY k.fecha_movimiento ASC, k.id ASC
                 LIMIT " . ((int) $limite + 1);
 

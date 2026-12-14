@@ -1607,8 +1607,11 @@ window.RI_Seguimiento = {
         if (r.cruce) {
             // El número del documento, que es lo que el usuario puede buscar; el id interno
             // solo cuando el origen no tiene serie (cargas, ajustes, transferencias…).
+            const pdf = r.cruce.pdf
+                ? ` <a href="${this._esc(r.cruce.pdf)}" data-pdf-documento class="text-danger" title="PDF del documento"><i class="bi bi-file-earmark-pdf"></i></a>`
+                : '';
             const ref = r.cruce.documento
-                ? ` n.º <b>${this._esc(r.cruce.documento)}</b>`
+                ? ` n.º <b>${this._esc(r.cruce.documento)}</b>${pdf}`
                 : (r.cruce.referencia_id ? ` (id interno ${r.cruce.referencia_id})` : '');
             html += `<div class="alert alert-danger py-2 px-3 small mb-2">
                 <i class="bi bi-exclamation-octagon me-1"></i>
