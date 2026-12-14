@@ -2050,11 +2050,18 @@ class ReporteInventariosController extends BaseModuloController
             $srv = new \App\Services\modulos\InventarioService(
                 new \App\repositories\modulos\InventarioRepository(), new \App\Services\LogSistemaService()
             );
-            $res = $srv->corregirCantidadMovimiento($idKardex, $cantidad, $idMedida, $idEmpresa, (int) $_SESSION['id_usuario']);
+            // Costo vacío = se conserva el costo total del movimiento.
+            $costoTxt = trim(str_replace(',', '.', (string) ($_POST['costo'] ?? '')));
+            $costo    = $costoTxt === '' ? null : (float) $costoTxt;
+            $res = $srv->corregirCantidadMovimiento($idKardex, $cantidad, $idMedida, $idEmpresa, (int) $_SESSION['id_usuario'], $costo);
             $fmt = static fn(float $n): string => rtrim(rtrim(number_format($n, 4, ',', '.'), '0'), ',');
             $esCompra = in_array($mov['referencia_tipo'], ['compra', 'nota_credito_compra'], true);
-            echo json_encode(['ok' => true, 'mensaje' => "Cantidad corregida: {$fmt($res['antes'])} → {$fmt($res['despues'])}{$res['nota']}."
-                . ($esCompra ? ' La compra ya muestra lo nuevo como enviado.' : '')]);
+            $msg = "Cantidad: {$fmt($res['antes'])} → {$fmt($res['despues'])}{$res['nota']}.";
+            if (abs($res['costo_despues'] - $res['costo_antes']) >= 0.005) {
+                $msg .= ' Costo total: ' . number_format($res['costo_antes'], 2, ',', '.') . ' → ' . number_format($res['costo_despues'], 2, ',', '.') . '.';
+            }
+            echo json_encode(['ok' => true, 'mensaje' => $msg . ($esCompra ? ' La compra ya muestra lo nuevo como enviado.' : ''),
+                              'aviso' => $res['aviso_asiento']]);
         } catch (\Throwable $e) {
             $esUsuario = $e instanceof \InvalidArgumentException || $e instanceof \RuntimeException
                 || str_contains($e->getMessage(), 'período contable');

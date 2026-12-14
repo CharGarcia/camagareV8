@@ -690,21 +690,21 @@ class InventarioRepository extends BaseRepository
     }
 
     /**
-     * Corrige la cantidad de un movimiento (InventarioService::corregirCantidadMovimiento).
-     * Solo cantidad, costo unitario, unidad, stock posterior y observación: el costo total, la
-     * fecha, el lote y la referencia a la línea de la compra no cambian.
+     * Corrige la cantidad y/o el costo de un movimiento (InventarioService::corregirCantidadMovimiento).
+     * Solo cantidad, costo unitario y total, unidad, stock posterior y observación: la fecha, el
+     * lote y la referencia al documento no cambian.
      */
-    public function corregirCantidadMovimiento(int $id, int $idEmpresa, float $cantidad, float $costoUnitario,
+    public function corregirCantidadMovimiento(int $id, int $idEmpresa, float $cantidad, float $costoUnitario, float $costoTotal,
                                                float $stockPosterior, ?int $idMedida, string $observaciones, int $idUsuario): void
     {
         $st = $this->db->prepare(
             "UPDATE inventario_kardex
-                SET cantidad = :cant, costo_unitario = :cu, stock_posterior = :sp, id_medida = :m,
+                SET cantidad = :cant, costo_unitario = :cu, costo_total = :ct, stock_posterior = :sp, id_medida = :m,
                     observaciones = :obs, updated_at = CURRENT_TIMESTAMP, updated_by = :u
               WHERE id = :id AND id_empresa = :e AND eliminado = false"
         );
         $st->execute([
-            ':cant' => $cantidad, ':cu' => $costoUnitario, ':sp' => $stockPosterior, ':m' => $idMedida,
+            ':cant' => $cantidad, ':cu' => $costoUnitario, ':ct' => $costoTotal, ':sp' => $stockPosterior, ':m' => $idMedida,
             ':obs' => $observaciones, ':u' => $idUsuario, ':id' => $id, ':e' => $idEmpresa,
         ]);
         if ($st->rowCount() !== 1) {

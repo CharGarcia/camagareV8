@@ -1745,21 +1745,24 @@ window.RI_MovDetalle = {
             const uds = res.corregir.unidades || [];
             const esCompra = !!res.corregir.es_compra;
             const nota = esCompra
-                ? 'El costo total de la compra se mantiene y se reparte entre la nueva cantidad. La compra mostrará esta cantidad como enviada.'
-                : 'Solo cambia el stock (kardex): el documento conserva sus cantidades, saldos, XML y asiento. El costo total del movimiento se mantiene y se reparte entre la nueva cantidad. Si la compra que ingresó este producto también está mal, corrígela primero.';
+                ? 'La compra mostrará esta cantidad como enviada; su factura y su asiento no cambian.'
+                : 'Solo cambia el stock (kardex): el documento conserva sus cantidades, saldos, XML y asiento. Si la compra que ingresó este producto también está mal, corrígela primero.';
+            const notaCosto = 'Costo: por unidad elegida (10,00 la caja). Vacío = se mantiene el costo total del movimiento y se reparte entre la nueva cantidad (los asientos siguen cuadrando).';
             const opts = uds.map(u => `<option value="${u.id}" data-factor="${u.factor}" ${u.producto ? 'selected' : ''}>${e(u.nombre)}${u.producto ? ' (unidad del producto)' : ''}</option>`).join('');
             html += `<div class="border border-warning rounded-3 p-2 mb-3 bg-warning bg-opacity-10" id="ri-mvd-corregir">
-                <div class="small fw-bold mb-1"><i class="bi bi-pencil-square me-1"></i>Corregir la cantidad de este movimiento (${e(m.origen)})</div>
+                <div class="small fw-bold mb-1"><i class="bi bi-pencil-square me-1"></i>Corregir cantidad y costo de este movimiento (${e(m.origen)})</div>
                 <div class="d-flex flex-wrap align-items-end gap-2">
                     <div><label class="form-label small mb-0 d-block">Cantidad</label>
                         <input type="number" step="any" min="0" class="form-control form-control-sm" id="ri-mvd-cant" style="width:120px;" value="${Math.abs(m.cantidad)}"></div>
                     ${uds.length ? `<div><label class="form-label small mb-0 d-block">Unidad</label>
                         <select class="form-select form-select-sm" id="ri-mvd-medida" style="width:200px;">${opts}</select></div>` : ''}
+                    <div><label class="form-label small mb-0 d-block">Costo unitario</label>
+                        <input type="number" step="any" min="0" class="form-control form-control-sm" id="ri-mvd-costo" style="width:120px;" placeholder="igual total"></div>
                     <div class="small text-muted pb-1" id="ri-mvd-conv"></div>
                     <button type="button" class="btn btn-sm btn-warning ms-auto" id="ri-mvd-btn-corregir" onclick="window.RI_MovDetalle.corregir(${m.id})">
                         <i class="bi bi-check-lg me-1"></i>Guardar corrección</button>
                 </div>
-                <div class="text-muted mt-1" style="font-size:.72rem;">${nota}</div>
+                <div class="text-muted mt-1" style="font-size:.72rem;">${notaCosto} ${nota}</div>
             </div>`;
             setTimeout(() => this._initCorregir(), 0);
         }
@@ -1862,6 +1865,7 @@ window.RI_MovDetalle = {
         if (this._corrigiendo) return;
         const cant = parseFloat(document.getElementById('ri-mvd-cant')?.value || '0');
         const sel = document.getElementById('ri-mvd-medida');
+        const costoTxt = (document.getElementById('ri-mvd-costo')?.value || '').trim();
         if (!(cant > 0)) {
             if (typeof Swal !== 'undefined') Swal.fire('Cantidad inválida', 'Escribe una cantidad mayor a 0.', 'warning');
             return;
@@ -1874,8 +1878,10 @@ window.RI_MovDetalle = {
             const conv = document.getElementById('ri-mvd-conv')?.textContent || '';
             if (typeof Swal !== 'undefined') {
                 const ok = await Swal.fire({
-                    icon: 'question', title: 'Corregir la cantidad',
-                    html: `El movimiento pasará a <b>${this._esc(cant)} ${this._esc(unidad)}</b> ${this._esc(conv)}.<br>Se ajusta el stock de la bodega.`,
+                    icon: 'question', title: 'Corregir el movimiento',
+                    html: `El movimiento pasará a <b>${this._esc(cant)} ${this._esc(unidad)}</b> ${this._esc(conv)}`
+                        + (costoTxt !== '' ? `, a <b>${this._esc(costoTxt)}</b> por ${this._esc(unidad || 'unidad')}` : ', con el mismo costo total')
+                        + '.<br>Se ajusta el stock de la bodega.',
                     showCancelButton: true, confirmButtonText: 'Corregir', cancelButtonText: 'Cancelar',
                 });
                 if (!ok.isConfirmed) return;
@@ -1883,7 +1889,7 @@ window.RI_MovDetalle = {
             const r = await fetch(BASE_URL + '/' + RUTA_MODULO + '/corregirCantidadMovimientoAjax', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
-                body: new URLSearchParams({ id: String(id), cantidad: String(cant), id_medida: sel ? sel.value : '' }).toString(),
+                body: new URLSearchParams({ id: String(id), cantidad: String(cant), id_medida: sel ? sel.value : '', costo: costoTxt }).toString(),
             });
             const res = await r.json();
             if (!res.ok) {
@@ -1891,7 +1897,8 @@ window.RI_MovDetalle = {
                 return;
             }
             if (typeof Swal !== 'undefined') {
-                Swal.fire({ icon: 'success', title: 'Corregido', text: res.mensaje + ' Pulsa Mostrar para actualizar el listado.' });
+                Swal.fire({ icon: res.aviso ? 'warning' : 'success', title: 'Corregido',
+                    text: res.mensaje + (res.aviso ? ' ' + res.aviso : '') + ' Pulsa Mostrar para actualizar el listado.' });
             }
             this.abrir(id);
         } catch (err) {

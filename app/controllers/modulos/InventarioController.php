@@ -495,9 +495,8 @@ class InventarioController extends BaseModuloController
         // lectura con el motivo, en vez de dejar intentar guardar y fallar.
         $mov = $this->marcarEdicion([$mov], $idEmpresa)[0];
 
-        // Un movimiento de documento no se edita aquí, pero su CANTIDAD sí se puede corregir
-        // (compra, consignación, reingreso de facturación, factura) si el usuario puede
-        // modificar el módulo de ese documento: el modal deja abiertos solo cantidad y unidad.
+        // Un movimiento de compra, consignación, reingreso o factura se edita aquí (todo menos
+        // producto y tipo) si el usuario puede modificar el módulo de ese documento.
         $rutaDoc = \App\Services\modulos\InventarioService::CORREGIBLES_CANTIDAD[$mov['referencia_tipo'] ?? ''] ?? null;
         $mov['corregible_cantidad'] = $rutaDoc !== null
             && !\App\Helpers\Booleano::es($mov['eliminado'] ?? false)
@@ -508,12 +507,11 @@ class InventarioController extends BaseModuloController
     }
 
     /**
-     * Corrige la cantidad de un movimiento generado por un documento
-     * (InventarioService::corregirCantidadMovimiento, el mismo que usa el detalle del
-     * movimiento del Reporte de Inventarios). Exige el permiso de MODIFICAR el módulo del
-     * documento; bodega, período contable y stock negativo los valida el Service.
+     * Edita un movimiento generado por un documento (todo menos producto y tipo)
+     * (InventarioService::editarMovimientoDocumento). Exige el permiso de MODIFICAR el módulo
+     * del documento; bodegas, lote, período contable y stock negativo los valida el Service.
      */
-    public function corregirCantidadAjax(): void
+    public function editarDocumentoAjax(): void
     {
         $this->requireLeer();
         header('Content-Type: application/json');
@@ -532,12 +530,19 @@ class InventarioController extends BaseModuloController
                 throw new \InvalidArgumentException('No tiene permiso para modificar el módulo de este documento.');
             }
 
-            $cantidad = (float) str_replace(',', '.', (string) ($_POST['cantidad'] ?? '0'));
-            $idMedida = (int) ($_POST['id_medida'] ?? 0) ?: null;
-            $res = $this->service->corregirCantidadMovimiento($idKardex, $cantidad, $idMedida, $idEmpresa, (int) $_SESSION['id_usuario']);
+            // Producto y tipo de movimiento no se toman del formulario: los fija el Service.
+            $res = $this->service->editarMovimientoDocumento($idKardex, [
+                'id_bodega'       => $_POST['id_bodega'] ?? null,
+                'cantidad'        => $_POST['cantidad'] ?? '0',
+                'id_medida'       => $_POST['id_medida'] ?? null,
+                'costo_unitario'  => $_POST['costo_unitario'] ?? '',
+                'numero_lote'     => $_POST['numero_lote'] ?? null,
+                'fecha_caducidad' => $_POST['fecha_caducidad'] ?? null,
+                'nup'             => $_POST['nup'] ?? null,
+                'observaciones'   => $_POST['observaciones'] ?? '',
+            ], $idEmpresa, (int) $_SESSION['id_usuario']);
 
-            $fmt = static fn(float $n): string => rtrim(rtrim(number_format($n, 4, ',', '.'), '0'), ',');
-            echo json_encode(['ok' => true, 'mensaje' => "Cantidad corregida: {$fmt($res['antes'])} → {$fmt($res['despues'])}{$res['nota']}."]);
+            echo json_encode(['ok' => true, 'mensaje' => 'Movimiento actualizado.', 'aviso' => $res['aviso_asiento']]);
         } catch (\Throwable $e) {
             $esUsuario = $e instanceof \InvalidArgumentException || $e instanceof \RuntimeException
                 || str_contains($e->getMessage(), 'período contable');

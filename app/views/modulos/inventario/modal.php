@@ -300,8 +300,8 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigI
         let originalId = null;
         let originalQty = 0;
         let originalTipo = '';
-        // Movimiento de un documento (compra, consignación, reingreso, factura) del que solo se
-        // puede corregir la cantidad: el submit va a corregirCantidadAjax, no a ajusteAjax.
+        // Movimiento de un documento (compra, consignación, reingreso, factura): se
+        // edita todo menos producto y tipo: el submit va a editarDocumentoAjax, no a ajusteAjax.
         let modoCorreccion = false;
         let corrigiendo = false;
 
@@ -402,18 +402,18 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigI
                                 if (btnEliminar) btnEliminar.classList.toggle('d-none', d.anulable === false);
                                 if (btnHabilitar) btnHabilitar.classList.add('d-none');
                                 if (d.editable === false && d.corregible_cantidad) {
-                                    // Lo generó un documento: solo se corrige la cantidad (y la unidad
-                                    // en que se escribe, p. ej. 6 CAJA X25 = 150). Lo demás, en su módulo.
+                                    // Lo generó un documento (compra, consignación, reingreso, factura):
+                                    // se edita todo menos el producto y el tipo de movimiento.
                                     modoCorreccion = true;
-                                    form.querySelectorAll('input, select, textarea').forEach(el => el.disabled = true);
-                                    inputCant.disabled = false;
-                                    selectMedida.disabled = false;
-                                    btnGuardar.innerHTML = '<i class="bi bi-pencil-square me-1"></i>Corregir cantidad';
+                                    inputBusqueda.disabled = true;
+                                    selectTipoMov.disabled = true;
+                                    btnGuardar.innerHTML = '<i class="bi bi-save me-1"></i>Guardar Cambios';
                                     resMsg.className = 'alert mx-3 mb-3 py-2 small alert-info border-0 shadow-sm';
-                                    resMsg.innerHTML = '<i class="bi bi-info-circle me-1"></i><strong>Solo se puede corregir la cantidad.</strong> '
-                                        + 'Escríbela en la unidad que elijas (se convierte a la del producto). Solo cambia el stock: el documento '
-                                        + 'conserva sus datos y el costo total del movimiento se mantiene. Si la compra que ingresó el producto '
-                                        + 'también está mal, corrígela primero.';
+                                    resMsg.innerHTML = '<i class="bi bi-info-circle me-1"></i><strong>Movimiento de un documento:</strong> '
+                                        + 'se puede editar todo menos el producto y el tipo. Cantidad y costo van en la unidad elegida '
+                                        + '(6 CAJA X25 = 150; el costo, por caja). Costo vacío = se mantiene el costo total. '
+                                        + 'Solo cambia el inventario: el documento conserva sus datos. Si la compra que ingresó el '
+                                        + 'producto también está mal, corrígela primero.';
                                     resMsg.classList.remove('d-none');
                                 } else if (!puedeEditar) {
                                     btnGuardar.classList.add('d-none');
@@ -771,8 +771,8 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigI
             }
         });
 
-        // Corrección de cantidad de un movimiento de documento (InventarioController::corregirCantidadAjax).
-        // Bandera "en curso" antes del primer await (§8).
+        // Edición de un movimiento de documento (InventarioController::editarDocumentoAjax): todo
+        // menos producto y tipo, que el servidor fija. Bandera "en curso" antes del primer await (§8).
         async function corregirCantidad() {
             if (corrigiendo) return;
             const cant = parseFloat(inputCant.value || '0');
@@ -785,23 +785,27 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigI
             try {
                 const unidad = selectMedida.selectedOptions[0] ? selectMedida.selectedOptions[0].textContent : '';
                 const ok = await Swal.fire({
-                    icon: 'question', title: 'Corregir la cantidad',
-                    html: `El movimiento pasará a <b>${cant} ${unidad.replace(/</g, '&lt;')}</b> (convertido a la unidad del producto).<br>Se ajusta el stock de la bodega.`,
-                    showCancelButton: true, confirmButtonText: 'Corregir', cancelButtonText: 'Cancelar',
+                    icon: 'question', title: 'Guardar cambios del movimiento',
+                    html: `Cantidad: <b>${cant} ${unidad.replace(/</g, '&lt;')}</b> (se convierte a la unidad del producto).<br>Se ajusta el stock de la bodega; el documento no cambia.`,
+                    showCancelButton: true, confirmButtonText: 'Guardar', cancelButtonText: 'Cancelar',
                 });
                 if (!ok.isConfirmed) return;
 
-                const resp = await fetch('<?= BASE_URL ?>/modulos/inventario/corregirCantidadAjax', {
+                const fd = new FormData(form); // los deshabilitados (producto, tipo) no viajan
+                fd.set('id', inputIdMov.value);
+                const resp = await fetch('<?= BASE_URL ?>/modulos/inventario/editarDocumentoAjax', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
-                    body: new URLSearchParams({ id: inputIdMov.value, cantidad: String(cant), id_medida: selectMedida.value || '' }).toString(),
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    body: fd,
                 });
                 const json = await resp.json();
                 if (!json.ok) {
-                    window.INV_error(json.mensaje || 'No se pudo corregir el movimiento.');
+                    window.INV_error(json.mensaje || 'No se pudo guardar el movimiento.');
                     return;
                 }
-                await Swal.fire({ icon: 'success', title: 'Corregido', text: json.mensaje });
+                await Swal.fire(json.aviso
+                    ? { icon: 'warning', title: 'Movimiento actualizado', text: json.aviso }
+                    : { icon: 'success', title: json.mensaje || 'Movimiento actualizado', timer: 1400, showConfirmButton: false });
                 modalObj.hide();
                 if (typeof window.fetchSearch === 'function') window.fetchSearch(window.currentPage || 1);
                 else location.reload();

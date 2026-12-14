@@ -1364,13 +1364,93 @@ class InventarioService
         }
     }
 
-    public function actualizarMovimiento(int $id, array $data, int $idEmpresa, int $idUsuario, ?int $idUsuarioNivel = null): void
+    /**
+     * Edita desde /modulos/inventario un movimiento generado por un documento de
+     * CORREGIBLES_CANTIDAD: todo menos el PRODUCTO y el TIPO (entrada/salida), que se fijan
+     * desde el movimiento guardado aunque el formulario mande otros. El permiso de modificar
+     * el módulo del documento lo exige el controlador.
+     *
+     *  - Cantidad y costo se escriben en la unidad elegida ($data['id_medida']) y se guardan en
+     *    la del producto (6 CAJA X25 = 150; 10,00 la caja = 0,40 la unidad).
+     *  - Costo vacío: se conserva el costo TOTAL del movimiento (los asientos que lo usan siguen
+     *    cuadrando). Con costo: total = cantidad × costo; el asiento del documento NO se rehace
+     *    (se devuelve `aviso_asiento`).
+     *  - Bodega, lote, caducidad, NUP y observación, como en un ajuste. El documento no cambia.
+     *  - El resto (candados de las dos bodegas, lote, stock negativo, período) lo hace
+     *    actualizarMovimiento().
+     *
+     * @return array{aviso_asiento:?string}
+     */
+    public function editarMovimientoDocumento(int $id, array $data, int $idEmpresa, int $idUsuario): array
+    {
+        $mov = $this->repo->find($id, $idEmpresa);
+        if (!$mov) {
+            throw new \InvalidArgumentException('El movimiento no existe o está anulado.');
+        }
+        if (!isset(self::CORREGIBLES_CANTIDAD[$mov['referencia_tipo'] ?? ''])) {
+            throw new \InvalidArgumentException('Este movimiento se corrige desde su documento, no desde Inventario.');
+        }
+        $cantidad = (float) str_replace(',', '.', (string) ($data['cantidad'] ?? '0'));
+        if ($cantidad <= 0) {
+            throw new \InvalidArgumentException('La cantidad debe ser mayor a 0.');
+        }
+        $costoTxt = trim(str_replace(',', '.', (string) ($data['costo_unitario'] ?? '')));
+        $costo    = $costoTxt === '' ? null : (float) $costoTxt;
+        if ($costo !== null && $costo < 0) {
+            throw new \InvalidArgumentException('El costo no puede ser negativo.');
+        }
+
+        $idProducto   = (int) $mov['id_producto'];
+        $idMedidaProd = $this->repo->getIdMedidaProducto($idProducto, $idEmpresa);
+        $idMedida     = (int) ($data['id_medida'] ?? 0) ?: null;
+        $conv  = $this->cantidadKardexLinea($cantidad, $idMedida, $idMedidaProd, $idEmpresa);
+        $nueva = (float) $conv['cantidad'];
+
+        $totalAnt = abs((float) $mov['costo_total']);
+        $costoU = $costo !== null
+            ? round($costo * $cantidad / $nueva, 6)
+            : ($totalAnt > 0 ? round($totalAnt / $nueva, 6) : (float) $mov['costo_unitario']);
+        $totalNuevo = round($nueva * $costoU, 2);
+
+        $obsUsuario = trim((string) ($data['observaciones'] ?? ''));
+        $obs = ($obsUsuario !== '' ? $obsUsuario : trim((string) ($mov['observaciones'] ?? '')))
+            . ' | Editado el ' . date('d-m-Y H:i:s') . ' desde Inventario: cantidad '
+            . $this->fmtCantidad(abs((float) $mov['cantidad'])) . ' → ' . $this->fmtCantidad($nueva) . $conv['nota']
+            . (abs($totalNuevo - $totalAnt) >= 0.005
+                ? ', costo total ' . number_format($totalAnt, 2, '.', '') . ' → ' . number_format($totalNuevo, 2, '.', '') : '');
+
+        $this->actualizarMovimiento($id, [
+            'id_producto'     => $idProducto,                    // fijo
+            'tipo_movimiento' => $mov['tipo_movimiento'],        // fijo
+            'id_bodega'       => (int) ($data['id_bodega'] ?? 0) ?: (int) $mov['id_bodega'],
+            'cantidad'        => $nueva,
+            'costo_unitario'  => $costoU,
+            'id_medida'       => $idMedidaProd ?? (!empty($mov['id_medida']) ? (int) $mov['id_medida'] : null),
+            'numero_lote'     => $data['numero_lote'] ?? null,
+            'fecha_caducidad' => $data['fecha_caducidad'] ?? null,
+            'nup'             => $data['nup'] ?? null,
+            'observaciones'   => $obs,
+            'cantidad_digitada' => $cantidad, 'id_medida_digitada' => $idMedida, 'costo_digitado' => $costo,
+        ], $idEmpresa, $idUsuario, null, true);
+
+        $aviso = null;
+        if (abs($totalNuevo - $totalAnt) >= 0.005 && in_array($mov['referencia_tipo'], self::COSTO_EN_ASIENTO, true)) {
+            $aviso = 'El asiento contable del documento se armó con el costo anterior ('
+                . number_format($totalAnt, 2) . ') y no se rehízo: revísalo o rehazlo desde el documento.';
+        }
+        return ['aviso_asiento' => $aviso];
+    }
+
+    public function actualizarMovimiento(int $id, array $data, int $idEmpresa, int $idUsuario, ?int $idUsuarioNivel = null, bool $deDocumento = false): void
     {
         $movOld = $this->repo->find($id, $idEmpresa);
         if (!$movOld) throw new \Exception("Movimiento no encontrado para actualizar.");
 
-        // Restricción: No editar movimientos vinculados a documentos (Facturas, etc.), excepto Superadmin
-        $this->validarRestriccionMovimiento($movOld, false, $idUsuarioNivel);
+        // Restricción: No editar movimientos vinculados a documentos (Facturas, etc.), excepto Superadmin.
+        // $deDocumento: lo llama editarMovimientoDocumento(), que ya validó el origen y fija producto y tipo.
+        if (!$deDocumento) {
+            $this->validarRestriccionMovimiento($movOld, false, $idUsuarioNivel);
+        }
         // La edición no cambia la fecha del movimiento: basta con validar la que tiene.
         $this->validarPeriodoContable(
             (string) ($movOld['fecha_movimiento'] ?? ''),
@@ -1530,17 +1610,25 @@ class InventarioService
      *    kardex, así que en ella sí se ve la corrección.
      *  - La cantidad puede venir en otra unidad del mismo tipo ($idMedida): se convierte a la
      *    del producto. Conserva el sentido (entrada/salida) del movimiento.
-     *  - El costo TOTAL del movimiento se conserva y se reparte entre la nueva cantidad (cambia
-     *    el costo unitario). Así los asientos que se armaron con ese costo (compra, costo de la
-     *    consignación, reingreso, costo de ventas) siguen cuadrando sin regenerarse: 6 a 10,00
-     *    = 60,00 pasan a ser 150 a 0,40 = 60,00.
+     *  - Sin $costo: el costo TOTAL del movimiento se conserva y se reparte entre la nueva
+     *    cantidad (cambia el costo unitario). Así los asientos que se armaron con ese costo
+     *    (costo de la consignación, reingreso, costo de ventas) siguen cuadrando sin
+     *    regenerarse: 6 a 10,00 = 60,00 pasan a ser 150 a 0,40 = 60,00.
+     *  - Con $costo: es el costo unitario EN LA UNIDAD ELEGIDA ($idMedida; 10,00 la caja) y el
+     *    total pasa a ser cantidad × costo. Cambia el valor del movimiento: en los orígenes de
+     *    COSTO_EN_ASIENTO el asiento del documento NO se rehace solo (se devuelve
+     *    `aviso_asiento`); en la compra su asiento sale de la factura, no del kardex.
+     *  - Se puede corregir solo el costo (misma cantidad).
      *  - Bajo candado del producto/bodega (§8), en transacción, con período contable abierto
      *    y auditoría. No deja la bodega en negativo: por eso la compra se corrige primero.
      *
-     * @return array{antes:float,despues:float,nota:string}
+     * @return array{antes:float,despues:float,nota:string,costo_antes:float,costo_despues:float,aviso_asiento:?string}
      */
-    public function corregirCantidadMovimiento(int $idKardex, float $cantidad, ?int $idMedida, int $idEmpresa, int $idUsuario): array
+    public function corregirCantidadMovimiento(int $idKardex, float $cantidad, ?int $idMedida, int $idEmpresa, int $idUsuario, ?float $costo = null): array
     {
+        if ($costo !== null && $costo < 0) {
+            throw new \InvalidArgumentException('El costo no puede ser negativo.');
+        }
         if ($cantidad <= 0) {
             throw new \InvalidArgumentException('La cantidad debe ser mayor a 0.');
         }
@@ -1570,8 +1658,20 @@ class InventarioService
         $esSalida = ((float) $mov['cantidad'] < 0); // conserva el sentido del movimiento
         $nuevaFirmada = $esSalida ? -$nueva : $nueva;
         $anterior = (float) $mov['cantidad'];
-        if (abs($nuevaFirmada - $anterior) < 0.000001) {
-            throw new \InvalidArgumentException('La cantidad es la misma que ya tiene el movimiento.');
+        $costoTotalAnt = abs((float) $mov['costo_total']);
+        $costoUnitAnt  = (float) $mov['costo_unitario'];
+        if ($costo !== null) {
+            // Costo escrito en la unidad elegida → por unidad del producto (10,00 la caja de 25 = 0,40).
+            $costoTotal = round($costo * $cantidad, 2);
+            $costoUnit  = round($costo * $cantidad / $nueva, 6);
+        } else {
+            $costoTotal = $costoTotalAnt;
+            $costoUnit  = $costoTotalAnt > 0 ? round($costoTotalAnt / $nueva, 6) : $costoUnitAnt;
+        }
+        $cambiaCantidad = abs($nuevaFirmada - $anterior) >= 0.000001;
+        $cambiaCosto    = abs($costoTotal - $costoTotalAnt) >= 0.005 || abs($costoUnit - $costoUnitAnt) >= 0.000001;
+        if (!$cambiaCantidad && !$cambiaCosto) {
+            throw new \InvalidArgumentException('La cantidad y el costo son los mismos que ya tiene el movimiento.');
         }
 
         $db = \App\core\Database::getConnection();
@@ -1584,14 +1684,15 @@ class InventarioService
                 throw new \InvalidArgumentException("La corrección dejaría el stock de la bodega en negativo ({$this->fmtCantidad($stock)}). Si también corriges la compra que ingresó este producto, corrígela primero.");
             }
 
-            $costoTotal = abs((float) $mov['costo_total']);
-            $costoUnit  = $costoTotal > 0 ? round($costoTotal / $nueva, 6) : (float) $mov['costo_unitario'];
             $obs = trim((string) ($mov['observaciones'] ?? ''))
-                . ' | Corregido el ' . date('d-m-Y H:i:s') . ': ' . $this->fmtCantidad(abs($anterior))
-                . ' → ' . $this->fmtCantidad($nueva) . $conv['nota'];
+                . ' | Corregido el ' . date('d-m-Y H:i:s') . ':'
+                . ($cambiaCantidad ? ' cantidad ' . $this->fmtCantidad(abs($anterior)) . ' → ' . $this->fmtCantidad($nueva) . $conv['nota'] : '')
+                . ($cambiaCosto ? ' costo total ' . number_format($costoTotalAnt, 2, '.', '') . ' → ' . number_format($costoTotal, 2, '.', '') : '');
 
             $this->repo->corregirCantidadMovimiento(
                 $idKardex, $idEmpresa, $nuevaFirmada, $costoUnit,
+                // Conserva el signo con que el movimiento guardaba su costo total.
+                ((float) $mov['costo_total'] < 0 ? -$costoTotal : $costoTotal),
                 (float) $mov['stock_anterior'] + $nuevaFirmada,
                 $idMedidaProd ?? (!empty($mov['id_medida']) ? (int) $mov['id_medida'] : null),
                 $obs, $idUsuario
@@ -1599,8 +1700,9 @@ class InventarioService
             $this->repo->actualizarStock($idProducto, $idBodega, $idEmpresa, $stock, $idUsuario);
 
             $this->log->registrar($idUsuario, $idEmpresa, 'CORREGIR_CANTIDAD_MOV', 'inventario_kardex', $idKardex,
-                ['cantidad' => $anterior, 'costo_unitario' => (float) $mov['costo_unitario']],
-                ['cantidad' => $nuevaFirmada, 'costo_unitario' => $costoUnit, 'cantidad_digitada' => $cantidad,
+                ['cantidad' => $anterior, 'costo_unitario' => $costoUnitAnt, 'costo_total' => (float) $mov['costo_total']],
+                ['cantidad' => $nuevaFirmada, 'costo_unitario' => $costoUnit, 'costo_total' => $costoTotal,
+                 'cantidad_digitada' => $cantidad, 'costo_digitado' => $costo,
                  'id_medida_digitada' => $idMedida, 'stock_bodega' => $stock]);
 
             if ($propia) $db->commit();
@@ -1609,8 +1711,18 @@ class InventarioService
             throw $e;
         }
 
-        return ['antes' => abs($anterior), 'despues' => $nueva, 'nota' => $conv['nota']];
+        $aviso = null;
+        if (abs($costoTotal - $costoTotalAnt) >= 0.005 && in_array($mov['referencia_tipo'], self::COSTO_EN_ASIENTO, true)) {
+            $aviso = 'El asiento contable de este documento se armó con el costo anterior ('
+                . number_format($costoTotalAnt, 2) . ') y no se rehízo: revísalo o rehazlo desde el documento.';
+        }
+
+        return ['antes' => abs($anterior), 'despues' => $nueva, 'nota' => $conv['nota'],
+                'costo_antes' => $costoTotalAnt, 'costo_despues' => $costoTotal, 'aviso_asiento' => $aviso];
     }
+
+    /** Orígenes cuyo asiento contable se arma con el costo del kardex (no con el documento). */
+    private const COSTO_EN_ASIENTO = ['CONSIGNACION_VENTA', 'FACTURACION_CV', 'factura_venta'];
 
     // ────────────────────────────────────────────────────────────────
     // CONSULTAS PARA VISTAS

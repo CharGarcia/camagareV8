@@ -362,7 +362,7 @@ filas del saldo inicial y las de las vistas agrupadas no abren detalle.
 Si un documento movió una cantidad equivocada (p. ej. una compra de **6 cajas de 25**
 ingresó **6** en vez de **150**, y luego la consignación, el reingreso de su
 facturación y la factura también movieron 6), en el detalle del movimiento aparece el
-recuadro **Corregir la cantidad de este movimiento** en los movimientos de:
+recuadro **Corregir cantidad y costo de este movimiento** en los movimientos de:
 
 | Movimiento | Permiso que se necesita |
 |---|---|
@@ -374,12 +374,17 @@ recuadro **Corregir la cantidad de este movimiento** en los movimientos de:
 1. Escribe la cantidad correcta y elige la **unidad** en que la escribes (las del
    mismo tipo que la unidad del producto). Al lado se ve a cuánto equivale en la
    unidad del producto, p. ej. *= 150 UNIDAD*.
-2. Pulsa **Guardar corrección** y confirma.
+2. Si el **costo** también está mal, escribe el **costo unitario** en esa misma unidad
+   (10,00 la caja). Déjalo vacío para mantener el costo total. Se puede corregir solo el
+   costo, sin cambiar la cantidad.
+3. Pulsa **Guardar corrección** y confirma.
 
 Qué cambia: la cantidad del movimiento (conserva si es entrada o salida) y el
-**stock de la bodega**. El **costo total** del movimiento se mantiene y se reparte
-entre la nueva cantidad (cambia el costo unitario), así que los **asientos** de esos
-documentos siguen cuadrando y no hay que rehacerlos. La observación del movimiento
+**stock de la bodega**. Sin costo escrito, el **costo total** del movimiento se mantiene y
+se reparte entre la nueva cantidad (cambia el costo unitario), así que los **asientos** de
+esos documentos siguen cuadrando y no hay que rehacerlos. Si escribes un costo que cambia
+el total de una consignación, un reingreso o una factura, sale un aviso: su asiento se armó
+con el costo anterior y hay que revisarlo o rehacerlo desde el documento. La observación del movimiento
 guarda la corrección (*Corregido el …: 6 → 150 (6 CAJA X25 = 150)*) y queda en la
 auditoría.
 
@@ -937,7 +942,7 @@ ahí.
 
 ## Historial de cambios
 
-- **1.62** — **Detalle de cada movimiento**: en la pestaña **Movimientos**, al pulsar una fila se abre una ventana con cómo se registró esa entrada o salida (quién y cuándo, stock antes y después, costo, lote), el documento que la generó con sus líneas y su PDF, y los demás movimientos del mismo documento. En los movimientos de **compra, consignación, reingreso por facturación de consignación y factura de venta** se puede **corregir la cantidad** (también en otra unidad, p. ej. 6 cajas = 150 unidades); se ajusta el stock y, en la compra, lo enviado.
+- **1.62** — **Detalle de cada movimiento**: en la pestaña **Movimientos**, al pulsar una fila se abre una ventana con cómo se registró esa entrada o salida (quién y cuándo, stock antes y después, costo, lote), el documento que la generó con sus líneas y su PDF, y los demás movimientos del mismo documento. En los movimientos de **compra, consignación, reingreso por facturación de consignación y factura de venta** se puede **corregir la cantidad y el costo** (también en otra unidad, p. ej. 6 cajas = 150 unidades); se ajusta el stock y, en la compra, lo enviado.
 - **1.61** — **Seguimiento del stock negativo con el número y el PDF del documento**: el aviso y la nueva columna **Documento** muestran el número de la factura, nota de crédito, recibo, compra (serie del proveedor), consignación, facturación de consignación, retorno o cambio de producto, en lugar del id interno («ref.»), para poder buscarlo; el ícono rojo de la última columna, **PDF**, abre el documento (Imprimir / Descargar / Ver). Los movimientos sin serie (cargas, ajustes, transferencias…) siguen mostrando el id interno.
 - **1.60** — **Seguimiento del stock negativo con el detalle completo**: la columna **Observaciones** (y cualquier otra con texto largo) ya no se corta con «…»; el texto se muestra entero en varias líneas.
 - **1.59** — **Existencias carga mucho más rápido en empresas con muchas consignaciones**: el cálculo de la columna **Consignado** (lo que está en poder de los clientes) era la parte más lenta de las pestañas Existencias y Valorización, y también de sus Excel y PDF. Ahora se suma directamente por producto y bodega. Los desgloses **Por lotes**, **Por caducidad** y **Lote + caducidad** también tardan menos (en una empresa con más de 500.000 movimientos, alrededor de la mitad en los dos primeros y un tercio menos en el último). Las filas y las cantidades son exactamente las mismas.

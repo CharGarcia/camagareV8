@@ -136,26 +136,33 @@ El botón **Anular** aparece solo cuando el movimiento se puede anular (y con
 permiso de eliminar). Al guardar, el sistema revisa además que el stock no quede
 negativo.
 
-### Corregir la cantidad de un movimiento de documento
+### Editar un movimiento de compra, consignación, reingreso o factura
 
 Los movimientos de una **compra** (o nota de crédito de compra), una **consignación**,
-el **reingreso** de una facturación de consignación y una **factura de venta** no se
-editan aquí, pero sí se les puede **corregir la cantidad** (p. ej. se ingresaron **6**
-cuando eran **6 cajas de 25 = 150 unidades**). Al abrirlos, si tiene permiso de
+el **reingreso** de una facturación de consignación y una **factura de venta** se pueden
+editar aquí **en todo menos el producto y el tipo de movimiento** (entrada/salida), p. ej.
+cuando se ingresaron **6** y eran **6 cajas de 25 = 150 unidades**. Hace falta permiso de
 **modificar** en el módulo de ese documento (Compras, Consignaciones, Facturación de
-consignaciones o Facturas de venta), la ventana deja abiertas solo la **Cantidad** y la
-**Unidad**, con un aviso azul y el botón **Corregir cantidad**:
+consignaciones o Facturas de venta); sin él, la ventana se abre en solo lectura.
 
-1. Escriba la cantidad y elija la unidad en que la escribe (se convierte a la del
-   producto: 6 CAJA X25 = 150).
-2. Pulse **Corregir cantidad** y confirme.
+Al abrirlo sale un aviso azul y quedan abiertos: **bodega, cantidad, unidad, costo
+unitario, lote, caducidad, NUP y observaciones**.
 
-Solo cambia el **stock**: el documento conserva sus cantidades, saldos, PDF y XML (en la
-compra, lo *enviado a inventario* sí se ve corregido). El **costo total** del movimiento
-se mantiene y se reparte entre la nueva cantidad, así que los asientos siguen cuadrando.
-Corrija primero la **compra** (la entrada) y después las salidas, o la bodega quedaría en
-negativo y no se permite. Tampoco se permite con el período contable cerrado. La misma
-corrección está en *Reporte de Inventarios* → Movimientos → detalle del movimiento.
+- **Cantidad y costo** se escriben en la **unidad elegida** y se guardan en la del
+  producto: 6 CAJA X25 a 10,00 la caja = 150 unidades a 0,40.
+- **Costo vacío**: se mantiene el **costo total** del movimiento y se reparte entre la nueva
+  cantidad, así los asientos siguen cuadrando.
+- **Si cambia el costo total** de una consignación, un reingreso o una factura, el asiento
+  de ese documento se armó con el costo anterior y **no se rehace solo**: al guardar sale
+  un aviso para revisarlo o rehacerlo desde el documento. En la compra, el asiento sale de
+  la factura del proveedor y no depende de esto.
+- **Bodega**: se actualiza el stock de las dos bodegas.
+
+Solo cambia el **inventario**: el documento conserva sus cantidades, saldos, PDF y XML (en
+la compra, lo *enviado a inventario* sí se ve corregido). Corrija primero la **compra** (la
+entrada) y después las salidas, o la bodega quedaría en negativo y no se permite. Tampoco
+se permite con el período contable cerrado. En *Reporte de Inventarios* → Movimientos →
+detalle del movimiento se puede corregir la cantidad y el costo del mismo modo.
 
 ## Ajuste manual
 
@@ -340,7 +347,7 @@ de Inventarios en *Lote + caducidad*.
 
 ## Historial de cambios
 
-- **1.19** — **Corregir la cantidad** de un movimiento de compra, consignación, reingreso de facturación de consignación o factura de venta (p. ej. 6 cajas = 150 unidades), con permiso de modificar el módulo de ese documento. Solo cambia el stock; el costo total del movimiento se mantiene.
+- **1.19** — Los movimientos de **compra, consignación, reingreso de facturación de consignación y factura de venta** se pueden **editar** aquí en todo menos el producto y el tipo (bodega, cantidad, unidad, costo, lote, caducidad, NUP, observaciones), con permiso de modificar el módulo de ese documento. Cantidad y costo en la unidad elegida (6 cajas = 150 unidades). Solo cambia el inventario; si cambia el costo total, avisa que el asiento del documento no se rehízo.
 - **1.18** — Al elegir un lote, la caducidad propuesta es la **principal del lote** (la de la mayor cantidad entrada), no la fecha más tardía registrada: las ventas, consignaciones, transferencias y encerados nuevos ya no copian variantes de la caducidad.
 - **1.17** — Nuevo botón **Encerar existencias** (solo niveles 2 y 3): deja en cero, a una fecha de corte, el stock de las bodegas elegidas con movimientos de compensación (sin asiento contable), con vista previa, confirmación e historial para **revertir** el encerado completo. **Requiere ejecutar** `database/2026-11-18_inventario_encerados.sql`.
 - **1.16** — El saldo de cada bodega se toma **siempre del Kardex**, sea cual sea el proceso que movió el stock. Corregidos tres casos en que quedaba distinto: un ajuste de entrada sobre saldo negativo lo dejaba en 0, con **lotes obligatorios** se guardaba el saldo de un solo lote como saldo de la bodega, y al editar una factura o recibo con dos líneas del mismo producto el saldo quedaba corrido.
