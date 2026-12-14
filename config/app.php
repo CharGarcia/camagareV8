@@ -170,6 +170,13 @@ $defaults = [
         // se entrega un solo PDF fusionado en vez de un ZIP.
         'umbral_pdf_unico'    => 20,
     ],
+
+    // Red Contable: a quién avisa por correo cuando llega una postulación completa.
+    // Uno o varios correos separados por coma. Vacío = el correo de la ficha de la empresa
+    // administradora de CaMaGaRe (empresas.mail de la que tiene es_administradora_suscripciones).
+    'red_contable' => [
+        'correo_avisos' => '',
+    ],
 ];
 
 // ── config/local.php (no versionado) ─────────────────────────────────────────

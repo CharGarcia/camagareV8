@@ -5,8 +5,8 @@ categoria: Tesorería
 ruta_modulo: modulos/control-bancario
 tipo: modulo
 visibilidad: todos
-etiquetas: control bancario, liquidacion de tarjetas, cobros con tarjeta en el banco, traspaso, traspasos en el banco, deposito de caja al banco, traspaso no aparece en el banco, conciliacion bancaria, estado de cuenta, banco, cheques, movimientos, cuadrar banco, buscar movimiento, buscador, filtros, filtrar movimientos bancarios, buscar cheque, chips, cheques posfechados, cheque por cobrar, cheque por depositar, aviso de cheques, alerta, notificacion, vencimiento de cheques, comprobar con contabilidad, cuadrar con contabilidad, saldo contable vs banco, diferencia contable, asiento faltante, sin asiento, personalizar, ocultar columnas, columnas del pdf, columnas del excel, pdf vertical, pdf horizontal, ocultar filtros
-version: 1.24
+etiquetas: control bancario, registrar comision bancaria, gastos bancarios, interes ganado, nota de debito del banco, registrar desde el estado de cuenta, cargar estado de cuenta, subir extracto, importar extracto bancario, excel del banco, pdf del banco, cruce automatico, cruzar con el banco, conciliacion automatica, partidas pendientes, depositos en transito, cheques en circulacion, comision bancaria, liquidacion de tarjetas, cobros con tarjeta en el banco, traspaso, traspasos en el banco, deposito de caja al banco, traspaso no aparece en el banco, conciliacion bancaria, estado de cuenta, banco, cheques, movimientos, cuadrar banco, buscar movimiento, buscador, filtros, filtrar movimientos bancarios, buscar cheque, chips, cheques posfechados, cheque por cobrar, cheque por depositar, aviso de cheques, alerta, notificacion, vencimiento de cheques, comprobar con contabilidad, cuadrar con contabilidad, saldo contable vs banco, diferencia contable, asiento faltante, sin asiento, personalizar, ocultar columnas, columnas del pdf, columnas del excel, pdf vertical, pdf horizontal, ocultar filtros
+version: 1.26
 orden: 60
 estado: activo
 ---
@@ -325,6 +325,117 @@ rango fuera de ese período, la tabla queda vacía.
 búsqueda**. La **×** quita solo ese filtro, y con el cuadro vacío la tecla
 **Retroceso** quita el último.
 
+## Cargar el estado de cuenta del banco
+
+En lugar de comparar el extracto línea por línea a mano, se puede **subir el archivo
+del banco** (Excel, CSV o PDF) y el sistema propone con qué cobro o pago registrado
+va cada movimiento. Nada cambia en la cuenta hasta que usted revisa y pulsa
+**Aplicar**.
+
+**Antes de empezar:** debe existir un **formato del banco** que lea entradas y
+salidas. Lo configura el administrador del sistema en *Configuración › Perfiles de
+Mapeo de Cobros Bancarios* (sección *Entradas y salidas*). Si no hay ninguno para
+el banco de la cuenta, la ventana lo avisa.
+
+### Paso a paso
+
+1. Elija la cuenta bancaria y pulse **Cargar estado de cuenta** (arriba).
+2. Elija el **formato del banco** y el **archivo**. El **saldo final** es opcional:
+   si el archivo trae la columna de saldo, se toma de ahí.
+3. Pulse **Cargar y cruzar**. Se abre la ventana del cruce con cuatro pestañas:
+   - **Cruzados**: línea del banco ↔ movimiento del sistema, con la razón del
+     cruce (*N.º de cheque y monto*, *Monto y fecha*, *+ referencia*, *+ nombre*).
+     Llegan como **Sugerido**: confírmelos uno por uno (✓) o todos con
+     **Confirmar sugeridos**. La lupa cambia el movimiento y la ✕ quita el cruce.
+   - **Solo en el banco**: comisiones, débitos, intereses o depósitos que nadie
+     registró, y las líneas **Ambiguas** (varios movimientos calzan igual de bien).
+     Crúcelas a mano con la lupa, **regístrelas** (ver *Registrar comisiones,
+     débitos e intereses*) o **ignórelas** indicando el motivo.
+   - **Solo en el sistema**: lo registrado en el período que el banco no muestra:
+     **depósitos en tránsito**, **cheques en circulación** o registros con error.
+   - **Ignoradas y repetidas**: lo ignorado a mano y las líneas que ya venían en
+     otro estado de cuenta cargado (cuando dos extractos se solapan).
+4. Pulse **Aplicar**. Cada movimiento confirmado recibe como **Fecha Banco** la
+   fecha de la línea del extracto: los cheques pasan a **cobrados** (y descuentan
+   del saldo ese día) y las transferencias y depósitos quedan con la fecha real en
+   que el banco los registró.
+
+Arriba de las pestañas se comparan el **saldo del banco** y el **saldo del
+sistema** a la fecha final del extracto; la **diferencia** se explica con lo que
+queda en *Solo en el banco* y *Solo en el sistema*.
+
+### Cómo cruza el sistema
+
+- Siempre exige el **mismo monto** y el mismo sentido (entrada con entrada,
+  salida con salida).
+- **Cheques**: cruzan con la línea que trae su número (aunque el sistema lo tenga
+  con ceros a la izquierda) desde el día en que se giró; se buscan también los
+  cheques sin cobrar de hasta 6 meses atrás.
+- **Demás movimientos**: misma fecha o hasta **3 días** de diferencia. Suman la
+  referencia del documento y el nombre del cliente o proveedor si aparecen en la
+  descripción del banco.
+- Si dos movimientos calzan igual de bien, la línea queda **Ambigua** y se elige a
+  mano. Dos líneas idénticas (mismo día y monto) se reparten entre los dos
+  movimientos sin preguntar.
+- Un **depósito de varios cobros** juntos (el banco muestra 100, el sistema tiene
+  60 + 40) se cruza a mano: con la lupa se marcan varios movimientos; deben sumar
+  exactamente el monto de la línea.
+- Si registró un cobro o pago que faltaba, pulse **Volver a proponer** para que se
+  busque cruce para las líneas pendientes.
+
+### Registrar comisiones, débitos e intereses
+
+Lo que el banco cobró o abonó por su cuenta (comisiones, mantenimiento, impuestos
+retenidos, intereses ganados) se registra **desde la pestaña *Solo en el banco***,
+sin ir a Egresos o Ingresos:
+
+1. Pulse el botón **Registrar** (libreta con +) de la línea, o marque varias
+   líneas y pulse **Registrar marcadas**. Deben ser todas salidas o todas entradas.
+2. Elija la **serie**, el **concepto** y, para una salida, el **proveedor**
+   (normalmente el propio banco); para una entrada, **Recibido de**. El
+   **Detalle** es opcional: vacío, cada documento lleva la descripción de su
+   línea del banco.
+3. Pulse **Registrar**.
+
+Cada línea se registra como **su propio egreso** (salidas) **o ingreso**
+(entradas):
+- Lleva la **fecha de la línea del banco** y la cuenta como forma de pago
+  (débito o depósito).
+- Toma su número de la serie y genera su asiento como cualquier otro documento.
+- La línea queda **cruzada y confirmada**, con la marca *Registrado aquí*.
+
+Si una línea no se puede registrar (por ejemplo, el mes está cerrado), las
+demás sí se registran y la ventana dice cuál falló y por qué.
+
+- Solo se ofrecen **conceptos generales** (p. ej. *Comisiones bancarias*,
+  *Intereses ganados*). Los conceptos de compras, ventas, anticipos o roles
+  necesitan un documento y no sirven aquí. La cuenta contable sale del concepto:
+  si el concepto no tiene cuenta, el documento se registra pero su asiento no se
+  genera hasta configurarla.
+- Solo se ofrecen las series con el secuencial de Egresos o Ingresos configurado
+  (*Empresa › Secuenciales*).
+- La ventana recuerda, por cuenta, la serie, el concepto y el proveedor que
+  usó la última vez.
+- Hace falta permiso para **crear** en Egresos (salidas) o en Ingresos
+  (entradas), además de poder actualizar la conciliación.
+### Corregir o deshacer
+
+- Mientras la carga está **En revisión** todo se puede cambiar, y **Descartar
+  carga** la elimina sin tocar la cuenta.
+- Una carga **Aplicada** ya no se edita: **Anular carga** devuelve cada movimiento
+  a la Fecha Banco que tenía antes (los cheques vuelven a *No cobrado* si no la
+  tenían). No se puede anular si una carga posterior tocó los mismos movimientos:
+  anule primero esa.
+- El mismo archivo no se puede cargar dos veces (salvo que la carga anterior esté
+  anulada). Las cargas anteriores de la cuenta se ven en la ventana de carga; un
+  clic abre su cruce.
+- Las comisiones y débitos que solo están en el banco **no se registran solos**:
+  regístrelos desde la misma ventana (ver abajo) o ignórelos con su motivo.
+- **Quitar el cruce** de una línea registrada desde la carga no anula el
+  egreso o ingreso: sigue registrado con su asiento. Si no corresponde, anúlelo
+  en Egresos o Ingresos.
+- Un período ya **conciliado** no se modifica: el cruce se puede revisar, pero
+  **Aplicar** lo rechaza.
 ## Para qué sirve conciliar
 
 Un movimiento en el banco que no está en el sistema significa que falta registrar
@@ -463,6 +574,20 @@ los dos casos.
 
 ## Errores frecuentes
 
+- **«Elija un concepto general»** (al registrar una comisión): el concepto es de
+  compras, ventas, anticipos o roles. Cree o use un concepto general, p. ej.
+  *Comisiones bancarias*.
+- **«No hay ninguna serie con el secuencial de Egresos configurado»**: configure
+  el secuencial de Egresos (o Ingresos) en *Empresa › Secuenciales*.
+- **"No hay un formato de banco que lea entradas y salidas"** (al cargar el estado
+  de cuenta): el formato del banco solo está configurado para Conciliación de
+  Cobros. El administrador debe completar la sección *Entradas y salidas* del
+  formato.
+- **"No se encontró ningún movimiento en el archivo"**: el formato elegido no
+  corresponde al archivo (otro banco, otra versión del extracto o fila de inicio
+  distinta).
+- **"Este archivo ya se cargó"**: ya existe una carga del mismo archivo para la
+  cuenta. Ábrala desde *Cargas anteriores* o anúlela para volver a subirlo.
 - **"Para un cheque debe indicar si fue emitido o recibido"**: falta ese dato.
 - **"Debe indicar el número de cheque"**: es obligatorio para los movimientos de
   tipo cheque.
@@ -480,6 +605,8 @@ los dos casos.
 
 ## Historial de cambios
 
+- **1.26** (14-12-2026) — En la carga del estado de cuenta, las líneas de *Solo en el banco* (comisiones, débitos, intereses) se **registran** desde la misma ventana como egreso o ingreso, una o varias a la vez, con la fecha del banco y un concepto general; quedan cruzadas y confirmadas con la marca *Registrado aquí*.
+- **1.25** (14-12-2026) — **Cargar estado de cuenta**: se sube el extracto del banco (Excel, CSV o PDF) y el sistema propone el cruce con los cobros y pagos registrados (cheques por número, demás por monto y fecha ±3 días); se revisa en las pestañas *Cruzados*, *Solo en el banco*, *Solo en el sistema* e *Ignoradas*, se cruza a mano (también varios movimientos para una línea) y **Aplicar** registra la Fecha Banco. La carga se puede anular. Los CSV que terminan en una línea en blanco ahora se leen bien.
 - **1.24** (13-12-2026) — Botón **Personalizar**: columnas de pantalla, Excel y PDF por separado, orientación del PDF y filtros *Flujo*, *Tipo* y *Cheques* ocultables, para cada usuario o para toda la empresa. Reemplaza al botón de columnas de la tabla (quien había ocultado columnas ahí debe volver a hacerlo en Personalizar).
 - **1.23** — El botón **Mostrar** pasa al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros.
 - **1.22** — Botón **Cobrado** en cada cheque de la ventana *Cheques Posfechados*

@@ -913,6 +913,129 @@ class ControlBancarioService
         return $despues ?? [];
     }
 
+    /**
+     * Registra la Fecha Banco de un movimiento (cobro/pago de la cuenta) DENTRO de la transacción
+     * del llamador: no la abre ni la cierra. La usa la carga del estado de cuenta
+     * (ControlBancarioExtractoService) para aplicar o deshacer muchas líneas en una sola
+     * transacción. Mismas reglas que guardarClasificacion(): el movimiento debe ser de la cuenta,
+     * no puede caer en un período conciliado, y el cheque posfechado con cuenta puente mueve su
+     * asiento de cobro (si no se puede contabilizar, lanza y el llamador revierte todo).
+     *
+     * $fechaBanco null + $quitar = true elimina la clasificación (vuelve a como estaba antes de
+     * que existiera); con $quitar = false deja la clasificación con Fecha Banco vacía.
+     *
+     * @return array{id:int, antes:?array, despues:?array}
+     */
+    public function fijarFechaBancoEnTransaccion(
+        int $idEmpresa,
+        int $idUsuario,
+        int $idFormaPago,
+        string $origenTipo,
+        int $origenId,
+        ?string $fechaBanco,
+        bool $quitar = false
+    ): array {
+        [$origenTipo, $origenId] = $this->resolverOrigen(['origen_tipo' => $origenTipo, 'origen_id' => $origenId]);
+        if ($origenTipo === null) {
+            throw new \Exception('No se pudo identificar el movimiento.');
+        }
+        $fecha = $this->repository->getFechaMovimientoTesoreria($origenTipo, $origenId, $idEmpresa, $idFormaPago);
+        if ($fecha === null) {
+            throw new \Exception('El movimiento ya no pertenece a esta cuenta bancaria (fue anulado, eliminado o cambió de forma de pago).');
+        }
+        $this->verificarNoConciliadoPorFecha($idFormaPago, $fecha);
+        $antes = $this->repository->getClasificacionPorOrigen($origenTipo, $origenId, $idEmpresa);
+
+        if ($quitar && $fechaBanco === null) {
+            if (!$antes) {
+                return ['id' => 0, 'antes' => null, 'despues' => null];
+            }
+            $this->repository->quitarClasificacionPorOrigen($origenTipo, $origenId, $idEmpresa, $idUsuario);
+            if (in_array($origenTipo, ['ingreso', 'egreso'], true)) {
+                (new ChequePosfechadoService(null, $this->logService))->sincronizarCobro($idEmpresa, (int) $antes['id'], $idUsuario);
+            }
+            return ['id' => (int) $antes['id'], 'antes' => $antes, 'despues' => null];
+        }
+
+        // Datos del movimiento tal como los muestra el listado: el tipo y el cheque los manda el
+        // documento; aquí solo cambia la Fecha Banco.
+        $mov = $this->getMovimientoPorAnclaje($idEmpresa, $idFormaPago, [
+            'origen_tipo' => $origenTipo, 'origen_id' => $origenId,
+        ]);
+        if (!$mov) {
+            throw new \Exception('No se encontró el movimiento en la cuenta bancaria.');
+        }
+        $tipo = strtoupper((string) $mov['tipo_transaccion']);
+        if (!in_array($tipo, ['DEPOSITO', 'CHEQUE', 'TRANSFERENCIA', 'DEBITO', 'NOTA_DEBITO', 'NOTA_CREDITO', 'OTRO'], true)) {
+            // Tipos del cobro que la clasificación no admite (tarjeta, Payphone…).
+            $tipo = (float) $mov['debe'] > 0 ? 'DEPOSITO' : 'DEBITO';
+        }
+        $data = [
+            'origen_tipo' => $origenTipo,
+            'origen_id' => $origenId,
+            'id_forma_pago' => $idFormaPago,
+            'tipo_transaccion' => $tipo,
+            'cheque_direccion' => $tipo === 'CHEQUE' ? (strtoupper((string) ($mov['cheque_direccion'] ?? '')) ?: null) : null,
+            'numero_cheque' => $mov['numero_cheque'] ?? null,
+            'fecha_cheque' => $mov['fecha_cheque'] ?? null,
+            'fecha_banco' => $fechaBanco,
+            'observacion' => $mov['observacion'] ?? null,
+        ];
+        $this->rules->validarClasificacion($data);
+
+        $id = $this->repository->upsertClasificacion([
+            'id_empresa' => $idEmpresa,
+            'id_asiento_detalle' => null,
+            'origen_tipo' => $origenTipo,
+            'origen_id' => $origenId,
+            'id_forma_pago' => $idFormaPago,
+            'tipo_transaccion' => $data['tipo_transaccion'],
+            'cheque_direccion' => $data['cheque_direccion'],
+            'numero_cheque' => $data['numero_cheque'],
+            'fecha_cheque' => $data['fecha_cheque'],
+            'fecha_banco' => $fechaBanco,
+            'observacion' => $data['observacion'],
+            'usuario_id' => $idUsuario,
+        ]);
+        if (in_array($origenTipo, ['ingreso', 'egreso'], true)) {
+            (new ChequePosfechadoService(null, $this->logService))->sincronizarCobro($idEmpresa, $id, $idUsuario);
+        }
+
+        return [
+            'id' => $id,
+            'antes' => $antes,
+            'despues' => $this->repository->getClasificacionPorOrigen($origenTipo, $origenId, $idEmpresa),
+        ];
+    }
+
+    /**
+     * Movimientos de la cuenta para cruzar con el estado de cuenta (carga del extracto): los del
+     * rango [desde, hasta] por la fecha con que pesan en el banco, más los cheques todavía sin
+     * cobrar girados entre $desdeCheques y $hasta (un cheque se cobra semanas después de girarse).
+     */
+    public function getMovimientosParaCruce(int $idEmpresa, int $idFormaPago, string $desde, string $hasta, string $desdeCheques): array
+    {
+        $this->getFormaBancariaOFallar($idFormaPago, $idEmpresa);
+        $grande = 1000000;
+        $porClave = [];
+        $consultas = [
+            ['fecha_inicio' => $desde, 'fecha_fin' => $hasta],
+            ['fecha_inicio' => $desdeCheques, 'fecha_fin' => $hasta, 'cheque' => 'NO_COBRADOS'],
+        ];
+        foreach ($consultas as $filtros) {
+            $res = $this->repository->getMovimientos(
+                $idEmpresa, $idFormaPago, self::FUENTE_INGRESOS_EGRESOS, 0.0, $filtros, 1, $grande, 'fecha_asiento', 'ASC'
+            );
+            foreach ($res['rows'] as $r) {
+                if (empty($r['origen_tipo']) || empty($r['origen_id'])) {
+                    continue;
+                }
+                $porClave[$r['origen_tipo'] . ':' . $r['origen_id']] = $r;
+            }
+        }
+        return array_values($porClave);
+    }
+
     public function quitarClasificacion(int $idEmpresa, int $idUsuario, int $idAsientoDetalle, array $data = []): void
     {
         [$origenTipo, $origenId] = $this->resolverOrigen($data);

@@ -53,6 +53,126 @@ class ConciliacionImportService
         return ['filas' => $filas, 'total_leidas' => count($filasCrudas), 'total_validas' => count($filas)];
     }
 
+    // ── Entradas Y salidas (Conciliación Bancaria) ───────────────────────────
+
+    /**
+     * Cómo distingue el banco las salidas (clave `modo_salidas` del mapeo). Vacío = el perfil
+     * solo sirve para leer créditos (Conciliación de Cobros) y no se ofrece en Conciliación
+     * Bancaria. Conciliación de Cobros ignora esta clave: parsear() sigue igual.
+     *  - signo:          el monto viene negativo en las salidas (-12.50, 12.50- o (12.50)).
+     *  - columna_debito: Excel con columnas separadas; `monto` = créditos, `debito` = débitos.
+     *  - tipo:           columna (Excel) o grupo (?<tipo>) (PDF) con `tipo_credito` / `tipo_debito`.
+     *  - seccion:        PDF por bloques: `seccion_inicio`/`seccion_fin` = créditos y
+     *                    `seccion_debito_inicio`/`seccion_debito_fin` = débitos (varios textos con |).
+     */
+    public const MODOS_SALIDAS = ['signo', 'columna_debito', 'tipo', 'seccion'];
+
+    /** ¿El perfil sabe leer las salidas del extracto? (requisito para Conciliación Bancaria). */
+    public static function leeSalidas(array $perfil): bool
+    {
+        $mapeo = $perfil['mapeo_columnas'] ?? [];
+        if (is_string($mapeo)) {
+            $mapeo = json_decode($mapeo, true) ?: [];
+        }
+        return in_array((string) ($mapeo['modo_salidas'] ?? ''), self::MODOS_SALIDAS, true);
+    }
+
+    /**
+     * Lee TODOS los movimientos del extracto (entradas y salidas) para Conciliación Bancaria.
+     * El monto sale con signo: positivo = entra a la cuenta, negativo = sale. `saldo` es el saldo
+     * que imprime el banco en esa línea (null si el perfil no lo mapea).
+     *
+     * @return array{filas: array<int, array{fecha:string, descripcion:string, monto:float, referencia:?string, saldo:?float}>, total_leidas:int, total_validas:int}
+     */
+    public function parsearMovimientos(array $perfil, string $rutaArchivo): array
+    {
+        $mapeo = $perfil['mapeo_columnas'];
+        if (is_string($mapeo)) {
+            $mapeo = json_decode($mapeo, true) ?: [];
+        }
+        if (!self::leeSalidas(['mapeo_columnas' => $mapeo])) {
+            throw new \RuntimeException('Este formato del banco solo lee los créditos. Pida al administrador del sistema que configure cómo se reconocen las salidas.');
+        }
+
+        $tipoArchivo = strtoupper((string) $perfil['tipo_archivo']);
+        $formatoFecha = (string) ($perfil['formato_fecha'] ?? 'd/m/Y');
+        $separadorDecimal = (string) ($perfil['separador_decimal'] ?? '.');
+
+        if ($tipoArchivo === 'PDF') {
+            $filas = $this->parsearPdf($rutaArchivo, $mapeo, $formatoFecha, $separadorDecimal, true);
+            return ['filas' => $filas, 'total_leidas' => count($filas), 'total_validas' => count($filas)];
+        }
+
+        $filasCrudas = $this->extraerFilasExcel($rutaArchivo, (int) ($perfil['fila_inicio'] ?? 0));
+        $filas = [];
+        foreach ($filasCrudas as $fila) {
+            $normalizada = $this->normalizarFilaExcel($fila, $mapeo, $formatoFecha, $separadorDecimal, true);
+            if ($normalizada !== null) {
+                $filas[] = $normalizada;
+            }
+        }
+        return ['filas' => $filas, 'total_leidas' => count($filasCrudas), 'total_validas' => count($filas)];
+    }
+
+    /**
+     * Sentido de un movimiento según la columna/grupo de tipo: +1 crédito, -1 débito, 0 = no se
+     * reconoce (se descarta). Con solo `tipo_credito` configurado, todo lo demás es débito.
+     */
+    private function sentidoPorTipo(?string $tipo, array $mapeo): int
+    {
+        $tipo = mb_strtoupper(trim((string) $tipo));
+        $credito = mb_strtoupper(trim((string) ($mapeo['tipo_credito'] ?? '')));
+        $debito = mb_strtoupper(trim((string) ($mapeo['tipo_debito'] ?? '')));
+        if ($credito !== '' && $tipo === $credito) {
+            return 1;
+        }
+        if ($debito !== '' && $tipo === $debito) {
+            return -1;
+        }
+        if ($debito === '' && $credito !== '' && $tipo !== '') {
+            return -1;
+        }
+        if ($credito === '' && $debito !== '' && $tipo !== '') {
+            return 1;
+        }
+        return 0;
+    }
+
+    /** Monto con signo: acepta -12.50, 12.50-, (12.50) y 12.50 CR / DB. */
+    private function normalizarMontoConSigno($valor, string $separadorDecimal): ?float
+    {
+        if ($valor === null) {
+            return null;
+        }
+        if (is_int($valor) || is_float($valor)) {
+            return (float) $valor;
+        }
+        $texto = trim((string) $valor);
+        if ($texto === '') {
+            return null;
+        }
+        $negativo = str_starts_with($texto, '-') || str_ends_with($texto, '-')
+            || (str_starts_with($texto, '(') && str_ends_with($texto, ')'))
+            || preg_match('/\b(DB|DR|D)$/i', $texto) === 1;
+        $monto = $this->normalizarMonto(str_replace('-', '', $texto), $separadorDecimal);
+        if ($monto === null) {
+            return null;
+        }
+        return $negativo ? -abs($monto) : abs($monto);
+    }
+
+    /** ¿La línea contiene alguno de los textos (separados por |)? */
+    private function contieneAlguno(string $linea, string $textos): bool
+    {
+        foreach (explode('|', $textos) as $t) {
+            $t = trim($t);
+            if ($t !== '' && mb_stripos($linea, $t) !== false) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Para el asistente de creación de perfil: primeras filas/líneas crudas del archivo,
      * sin aplicar mapeo (Excel), o TODAS las líneas de texto extraídas (PDF) para que el
@@ -74,12 +194,16 @@ class ConciliacionImportService
             $filasProbadas = null;
             if ($regexPrueba !== null && trim($regexPrueba) !== '') {
                 try {
-                    $filasProbadas = $this->parsearPdf($rutaArchivo, [
+                    // Con «cómo se reconocen las salidas» configurado, la prueba muestra entradas
+                    // y salidas (monto con signo), igual que las leerá Conciliación Bancaria.
+                    $mapeoPdf = array_merge($mapeoExcelPrueba ?? [], [
                         'regex_linea' => $regexPrueba,
                         'tipo_credito' => $tipoCreditoPrueba,
-                        'seccion_inicio' => $mapeoExcelPrueba['seccion_inicio'] ?? null,
-                        'seccion_fin' => $mapeoExcelPrueba['seccion_fin'] ?? null,
-                    ], $formatoFecha, $separadorDecimal);
+                    ]);
+                    $filasProbadas = $this->parsearPdf(
+                        $rutaArchivo, $mapeoPdf, $formatoFecha, $separadorDecimal,
+                        self::leeSalidas(['mapeo_columnas' => $mapeoPdf])
+                    );
                 } catch (\Throwable $e) {
                     $filasProbadas = ['error' => $e->getMessage()];
                 }
@@ -95,8 +219,9 @@ class ConciliacionImportService
         $filasProbadas = null;
         if ($mapeoExcelPrueba !== null && isset($mapeoExcelPrueba['fecha']['col'], $mapeoExcelPrueba['descripcion']['col'], $mapeoExcelPrueba['monto']['col'])) {
             $filasProbadas = [];
+            $todos = self::leeSalidas(['mapeo_columnas' => $mapeoExcelPrueba]);
             foreach ($filas as $fila) {
-                $normalizada = $this->normalizarFilaExcel($fila, $mapeoExcelPrueba, $formatoFecha, $separadorDecimal);
+                $normalizada = $this->normalizarFilaExcel($fila, $mapeoExcelPrueba, $formatoFecha, $separadorDecimal, $todos);
                 if ($normalizada !== null) {
                     $filasProbadas[] = $normalizada;
                 }
@@ -344,7 +469,16 @@ class ConciliacionImportService
     /** Cada fila cruda de Excel es un array indexado por posición de columna (0-based). */
     private function extraerFilasExcel(string $ruta, int $filaInicio): array
     {
-        $spreadsheet = IOFactory::load($ruta);
+        $reader = IOFactory::createReaderForFile($ruta);
+        if ($reader instanceof \PhpOffice\PhpSpreadsheet\Reader\Csv) {
+            // PhpSpreadsheet adivina mal el separador si el archivo termina en una línea en blanco
+            // (frecuente en los CSV de los bancos): toma el espacio y no se lee ninguna fila.
+            $separador = $this->separadorCsv($ruta);
+            if ($separador !== null) {
+                $reader->setDelimiter($separador);
+            }
+        }
+        $spreadsheet = $reader->load($ruta);
         $hoja = $spreadsheet->getActiveSheet();
         $filas = $hoja->toArray(null, true, true, false);
 
@@ -353,6 +487,44 @@ class ConciliacionImportService
         }
 
         return $filas;
+    }
+
+    /**
+     * Separador de un CSV: entre coma, punto y coma, tabulador y barra, el que aparece la misma
+     * cantidad de veces (y más de cero) en la mayoría de las primeras líneas no vacías.
+     */
+    private function separadorCsv(string $ruta): ?string
+    {
+        $fh = @fopen($ruta, 'r');
+        if (!$fh) {
+            return null;
+        }
+        $lineas = [];
+        while (count($lineas) < 30 && ($linea = fgets($fh)) !== false) {
+            if (trim($linea) !== '') {
+                $lineas[] = $linea;
+            }
+        }
+        fclose($fh);
+        if (!$lineas) {
+            return null;
+        }
+        $mejor = null;
+        $mejorPuntaje = 0;
+        foreach ([',', ';', "\t", '|'] as $sep) {
+            $conteos = array_filter(array_map(static fn ($l) => substr_count($l, $sep), $lineas));
+            if (!$conteos) {
+                continue;
+            }
+            $frecuencias = array_count_values($conteos);
+            $puntaje = max($frecuencias); // líneas con el mismo número de separadores
+            if ($puntaje > $mejorPuntaje) {
+                $mejor = $sep;
+                $mejorPuntaje = $puntaje;
+            }
+        }
+
+        return $mejor;
     }
 
     /**
@@ -365,11 +537,15 @@ class ConciliacionImportService
      *   positivo e indican ingreso/egreso en otra columna ('+'/'-', 'C'/'D'). Si ambos están
      *   definidos, se descartan las filas cuyo tipo no coincide con tipo_credito.
      */
-    private function normalizarFilaExcel(array $filaCruda, array $mapeo, string $formatoFecha, string $separadorDecimal): ?array
+    private function normalizarFilaExcel(array $filaCruda, array $mapeo, string $formatoFecha, string $separadorDecimal, bool $todos = false): ?array
     {
         $col = fn (string $campo) => isset($mapeo[$campo]['col']) && $mapeo[$campo]['col'] !== ''
             ? ($filaCruda[(int) $mapeo[$campo]['col']] ?? null)
             : null;
+
+        if ($todos) {
+            return $this->normalizarFilaExcelTodos($col, $mapeo, $formatoFecha, $separadorDecimal);
+        }
 
         $tipoCredito = trim((string) ($mapeo['tipo_credito'] ?? ''));
         if ($tipoCredito !== '' && isset($mapeo['tipo']['col'])
@@ -395,6 +571,47 @@ class ConciliacionImportService
             'descripcion' => $descripcion,
             'monto' => $monto,
             'referencia' => $referencia !== null ? trim((string) $referencia) : null,
+        ];
+    }
+
+    /** Fila de Excel en modo entradas y salidas (ver MODOS_SALIDAS). */
+    private function normalizarFilaExcelTodos(callable $col, array $mapeo, string $formatoFecha, string $separadorDecimal): ?array
+    {
+        $fecha = $this->normalizarFecha((string) $col('fecha'), $formatoFecha);
+        if ($fecha === null) {
+            return null;
+        }
+
+        $modo = (string) ($mapeo['modo_salidas'] ?? '');
+        $monto = null;
+        if ($modo === 'columna_debito') {
+            $credito = abs((float) ($this->normalizarMontoConSigno($col('monto'), $separadorDecimal) ?? 0));
+            $debito = abs((float) ($this->normalizarMontoConSigno($col('debito'), $separadorDecimal) ?? 0));
+            $monto = $credito > 0 ? $credito : ($debito > 0 ? -$debito : null);
+        } elseif ($modo === 'tipo') {
+            $valor = $this->normalizarMontoConSigno($col('monto'), $separadorDecimal);
+            $sentido = $this->sentidoPorTipo((string) $col('tipo'), $mapeo);
+            $monto = ($valor !== null && $sentido !== 0) ? $sentido * abs($valor) : null;
+        } else {
+            $monto = $this->normalizarMontoConSigno($col('monto'), $separadorDecimal);
+        }
+        if ($monto === null || abs($monto) < 0.005) {
+            return null;
+        }
+
+        $descripcion = implode(' - ', array_filter(
+            [trim((string) $col('descripcion')), trim((string) $col('descripcion_extra'))],
+            fn ($t) => $t !== ''
+        ));
+        $referencia = $col('referencia');
+        $saldo = $this->normalizarMontoConSigno($col('saldo'), $separadorDecimal);
+
+        return [
+            'fecha' => $fecha,
+            'descripcion' => $descripcion !== '' ? $descripcion : '(sin descripción)',
+            'monto' => round($monto, 2),
+            'referencia' => $referencia !== null && trim((string) $referencia) !== '' ? trim((string) $referencia) : null,
+            'saldo' => $saldo !== null ? round($saldo, 2) : null,
         ];
     }
 
@@ -424,7 +641,7 @@ class ConciliacionImportService
      * leer solo el bloque de créditos (Banco del Pacífico: créditos, cheques y débitos tienen el
      * mismo formato de línea); fechas sin año completadas con la fecha de corte del extracto.
      */
-    private function parsearPdf(string $ruta, array $mapeo, string $formatoFecha, string $separadorDecimal): array
+    private function parsearPdf(string $ruta, array $mapeo, string $formatoFecha, string $separadorDecimal, bool $todos = false): array
     {
         $regex = trim((string) ($mapeo['regex_linea'] ?? ''));
         if ($regex === '') {
@@ -433,6 +650,9 @@ class ConciliacionImportService
         $tipoCredito = !empty($mapeo['tipo_credito']) ? mb_strtoupper(trim((string) $mapeo['tipo_credito'])) : null;
         $seccionInicio = trim((string) ($mapeo['seccion_inicio'] ?? ''));
         $seccionFin = trim((string) ($mapeo['seccion_fin'] ?? ''));
+        $modoSalidas = $todos ? (string) ($mapeo['modo_salidas'] ?? 'signo') : '';
+        $seccionDebInicio = trim((string) ($mapeo['seccion_debito_inicio'] ?? ''));
+        $seccionDebFin = trim((string) ($mapeo['seccion_debito_fin'] ?? ''));
 
         $lineas = $this->extraerLineasPdf($ruta);
         // Fecha de corte del extracto: completa el año cuando la fecha de cada movimiento no lo trae ("Nov 5").
@@ -441,11 +661,36 @@ class ConciliacionImportService
         $filas = [];
         $buffer = [];
         $enSeccion = $seccionInicio === '';
+        // Modo «seccion» (entradas y salidas): +1 dentro del bloque de créditos, -1 dentro de uno
+        // de débitos, 0 fuera de todo bloque (esas líneas no se leen).
+        $sentidoSeccion = 0;
 
         foreach ($lineas as $linea) {
+            if ($modoSalidas === 'seccion') {
+                if (($seccionFin !== '' && $this->contieneAlguno($linea, $seccionFin))
+                    || ($seccionDebFin !== '' && $this->contieneAlguno($linea, $seccionDebFin))) {
+                    $sentidoSeccion = 0;
+                    $buffer = [];
+                    continue;
+                }
+                if ($seccionInicio !== '' && $this->contieneAlguno($linea, $seccionInicio)) {
+                    $sentidoSeccion = 1;
+                    $buffer = [];
+                    continue;
+                }
+                if ($seccionDebInicio !== '' && $this->contieneAlguno($linea, $seccionDebInicio)) {
+                    $sentidoSeccion = -1;
+                    $buffer = [];
+                    continue;
+                }
+                if ($sentidoSeccion === 0) {
+                    continue;
+                }
+            } elseif ($modoSalidas !== '') {
+                // signo / tipo: se lee todo el extracto; las secciones de créditos no aplican.
+            } elseif ($seccionInicio !== '') {
             // Secciones: bancos como el Pacífico listan créditos, cheques y débitos en bloques
             // separados con el mismo formato de línea; solo el título del bloque los distingue.
-            if ($seccionInicio !== '') {
                 if ($seccionFin !== '' && mb_stripos($linea, $seccionFin) !== false) {
                     $enSeccion = false;
                     $buffer = [];
@@ -473,7 +718,7 @@ class ConciliacionImportService
             }
 
             $tipoCapturado = isset($m['tipo']) ? mb_strtoupper(trim((string) $m['tipo'][0])) : null;
-            if ($tipoCredito !== null && $tipoCapturado !== null && $tipoCapturado !== $tipoCredito) {
+            if ($modoSalidas === '' && $tipoCredito !== null && $tipoCapturado !== null && $tipoCapturado !== $tipoCredito) {
                 $buffer = []; // línea de datos válida pero es un débito/salida: no interesa, se descarta con su descripción
                 continue;
             }
@@ -495,9 +740,33 @@ class ConciliacionImportService
             $buffer = [];
 
             $fecha = $this->normalizarFecha((string) $m['fecha'][0], $formatoFecha, $fechaCorte);
-            $monto = $this->normalizarMonto((string) $m['monto'][0], $separadorDecimal);
             $referencia = $m['documento'][0] ?? ($m['referencia'][0] ?? null);
 
+            if ($modoSalidas !== '') {
+                // Entradas y salidas (Conciliación Bancaria): monto con signo.
+                $valor = $this->normalizarMontoConSigno((string) $m['monto'][0], $separadorDecimal);
+                $monto = match ($modoSalidas) {
+                    'seccion' => $valor !== null ? $sentidoSeccion * abs($valor) : null,
+                    'tipo' => ($valor !== null && ($s = $this->sentidoPorTipo($tipoCapturado, $mapeo)) !== 0) ? $s * abs($valor) : null,
+                    default => $valor,
+                };
+                if ($fecha === null || $monto === null || abs($monto) < 0.005) {
+                    continue;
+                }
+                $saldo = isset($m['saldo']) && $m['saldo'][1] >= 0
+                    ? $this->normalizarMontoConSigno((string) $m['saldo'][0], $separadorDecimal)
+                    : null;
+                $filas[] = [
+                    'fecha' => $fecha,
+                    'descripcion' => $descripcion !== '' ? $descripcion : '(sin descripción)',
+                    'monto' => round($monto, 2),
+                    'referencia' => $referencia !== null && trim((string) $referencia) !== '' ? trim((string) $referencia) : null,
+                    'saldo' => $saldo !== null ? round($saldo, 2) : null,
+                ];
+                continue;
+            }
+
+            $monto = $this->normalizarMonto((string) $m['monto'][0], $separadorDecimal);
             if ($fecha === null || $monto === null || $monto <= 0 || $descripcion === '') {
                 continue;
             }

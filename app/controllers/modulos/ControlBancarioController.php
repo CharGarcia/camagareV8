@@ -676,4 +676,198 @@ class ControlBancarioController extends BaseModuloController
 
         $this->service->exportarConciliacionExcel($reporte, $empresaNombre);
     }
+
+    // ── Carga del estado de cuenta (ControlBancarioExtractoService) ──────────
+
+    private function extractoService(): \App\Services\modulos\ControlBancarioExtractoService
+    {
+        return new \App\Services\modulos\ControlBancarioExtractoService();
+    }
+
+    /** Responde JSON {ok, data} o {ok:false, error}; los errores de validación no van al log de errores. */
+    private function responderExtracto(string $accion, callable $fn): never
+    {
+        header('Content-Type: application/json');
+        try {
+            echo json_encode(['ok' => true, 'data' => $fn()], JSON_UNESCAPED_UNICODE);
+        } catch (\InvalidArgumentException $e) {
+            echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => $accion]);
+            echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+        }
+        exit;
+    }
+
+    private function datosJson(): array
+    {
+        return json_decode(file_get_contents('php://input') ?: '[]', true) ?: $_POST;
+    }
+
+    /** Formatos de banco que sirven para la cuenta + cargas anteriores. */
+    public function extractoInicioAjax(): void
+    {
+        $this->requireLeer();
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idFormaPago = (int) ($_GET['forma'] ?? 0);
+        $this->responderExtracto(__FUNCTION__, function () use ($idEmpresa, $idFormaPago) {
+            $svc = $this->extractoService();
+            return [
+                'disponible' => $svc->disponible(),
+                'formatos' => $idFormaPago > 0 ? $svc->getFormatosParaCuenta($idEmpresa, $idFormaPago) : [],
+                'cargas' => $idFormaPago > 0 ? $svc->listar($idEmpresa, $idFormaPago) : [],
+            ];
+        });
+    }
+
+    public function extractoCargarAjax(): void
+    {
+        $this->requireActualizar();
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        $this->responderExtracto(__FUNCTION__, fn () => $this->extractoService()->cargar(
+            $idEmpresa,
+            $idUsuario,
+            (int) ($_POST['forma'] ?? 0),
+            (int) ($_POST['id_perfil'] ?? 0),
+            $_FILES['archivo'] ?? [],
+            isset($_POST['saldo_final']) ? (string) $_POST['saldo_final'] : null,
+            $_POST['token_guardado'] ?? null
+        ));
+    }
+
+    public function extractoDetalleAjax(): void
+    {
+        $this->requireLeer();
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $id = (int) ($_GET['id'] ?? 0);
+        $this->responderExtracto(__FUNCTION__, fn () => $this->extractoService()->getDetalle($idEmpresa, $id));
+    }
+
+    public function extractoCandidatosAjax(): void
+    {
+        $this->requireLeer();
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idLinea = (int) ($_GET['id_linea'] ?? 0);
+        $buscar = trim((string) ($_GET['b'] ?? ''));
+        $this->responderExtracto(__FUNCTION__, fn () => $this->extractoService()->candidatos($idEmpresa, $idLinea, $buscar));
+    }
+
+    /**
+     * Acciones de revisión sobre las líneas de una carga en borrador:
+     * confirmar | confirmar_todos | quitar | ignorar | reactivar | cruzar | reproponer.
+     */
+    public function extractoAccionAjax(): void
+    {
+        $this->requireActualizar();
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        $d = $this->datosJson();
+        $this->responderExtracto(__FUNCTION__, function () use ($idEmpresa, $idUsuario, $d) {
+            $svc = $this->extractoService();
+            $idLinea = (int) ($d['id_linea'] ?? 0);
+            $idExtracto = (int) ($d['id_extracto'] ?? 0);
+            switch ((string) ($d['accion'] ?? '')) {
+                case 'confirmar':
+                    $svc->confirmar($idEmpresa, $idUsuario, $idLinea);
+                    return true;
+                case 'confirmar_todos':
+                    return ['confirmadas' => $svc->confirmarTodos($idEmpresa, $idUsuario, $idExtracto)];
+                case 'quitar':
+                    $svc->quitarCruce($idEmpresa, $idUsuario, $idLinea);
+                    return true;
+                case 'ignorar':
+                    $svc->ignorar($idEmpresa, $idUsuario, $idLinea, (string) ($d['motivo'] ?? ''));
+                    return true;
+                case 'reactivar':
+                    $svc->reactivar($idEmpresa, $idUsuario, $idLinea);
+                    return true;
+                case 'cruzar':
+                    $svc->cruzarManual($idEmpresa, $idUsuario, $idLinea, (array) ($d['origenes'] ?? []));
+                    return true;
+                case 'reproponer':
+                    $svc->reproponer($idEmpresa, $idUsuario, $idExtracto);
+                    return true;
+            }
+            throw new \InvalidArgumentException('Acción no válida.');
+        });
+    }
+
+    public function extractoAplicarAjax(): void
+    {
+        $this->requireActualizar();
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        $d = $this->datosJson();
+        $this->responderExtracto(__FUNCTION__, fn () => $this->extractoService()->aplicar($idEmpresa, $idUsuario, (int) ($d['id_extracto'] ?? 0)));
+    }
+
+    public function extractoAnularAjax(): void
+    {
+        $this->requireActualizar();
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        $d = $this->datosJson();
+        $this->responderExtracto(__FUNCTION__, fn () => ['movimientos' => $this->extractoService()->anular($idEmpresa, $idUsuario, (int) ($d['id_extracto'] ?? 0))]);
+    }
+
+    public function extractoDescartarAjax(): void
+    {
+        $this->requireEliminar();
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        $d = $this->datosJson();
+        $this->responderExtracto(__FUNCTION__, function () use ($idEmpresa, $idUsuario, $d) {
+            $this->extractoService()->descartar($idEmpresa, $idUsuario, (int) ($d['id_extracto'] ?? 0));
+            return true;
+        });
+    }
+
+    // ── Fase 2: registrar como egreso/ingreso lo que solo está en el banco ───
+
+    /**
+     * Registrar un egreso o un ingreso desde aquí exige, además de actualizar la conciliación,
+     * poder CREAR en Egresos o Ingresos: el documento es de ese módulo.
+     */
+    private function requireCrearDocumento(string $sentido): void
+    {
+        $this->requireActualizar();
+        $this->requirePermisoModulo($sentido === 'ingreso' ? 'modulos/ingresos' : 'modulos/egresos', 'w');
+    }
+
+    /** GET id_extracto, sentido (egreso|ingreso): series, conceptos y lo elegido la última vez. */
+    public function extractoRegistroDatosAjax(): void
+    {
+        $sentido = ($_GET['sentido'] ?? '') === 'ingreso' ? 'ingreso' : 'egreso';
+        $this->requireCrearDocumento($sentido);
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        $idExtracto = (int) ($_GET['id_extracto'] ?? 0);
+        $this->responderExtracto(__FUNCTION__, fn () => $this->extractoService()->datosRegistro($idEmpresa, $idUsuario, $idExtracto, $sentido));
+    }
+
+    /** GET q: proveedores para el egreso (normalmente, el propio banco). */
+    public function extractoProveedoresAjax(): void
+    {
+        $this->requireCrearDocumento('egreso');
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $q = (string) ($_GET['q'] ?? '');
+        $this->responderExtracto(__FUNCTION__, fn () => $this->extractoService()->buscarProveedores($idEmpresa, $q));
+    }
+
+    /** POST JSON {id_extracto, sentido, lineas: [id…], datos: {id_punto, id_concepto, id_proveedor, recibo_de, observacion}}. */
+    public function extractoRegistrarAjax(): void
+    {
+        $d = $this->datosJson();
+        $sentido = ($d['sentido'] ?? '') === 'ingreso' ? 'ingreso' : 'egreso';
+        $this->requireCrearDocumento($sentido);
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        $this->responderExtracto(__FUNCTION__, fn () => $this->extractoService()->registrarLineas(
+            $idEmpresa, $idUsuario, (int) ($d['id_extracto'] ?? 0),
+            is_array($d['lineas'] ?? null) ? $d['lineas'] : [],
+            is_array($d['datos'] ?? null) ? $d['datos'] : [],
+            $sentido
+        ));
+    }
 }

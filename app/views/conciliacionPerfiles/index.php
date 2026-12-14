@@ -24,7 +24,7 @@ unset($_SESSION['config_msg']);
 <div class="conciliacion-perfiles-header d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
         <h5 class="mb-0"><i class="bi bi-bank"></i> <?= htmlspecialchars($titulo) ?></h5>
-        <p class="text-muted mb-0 small">Haga clic en una fila para editar. Formato del estado de cuenta de cada banco que usa Conciliación de Cobros (todas las empresas).</p>
+        <p class="text-muted mb-0 small">Haga clic en una fila para editar. Formato del estado de cuenta de cada banco que usan Conciliación de Cobros y, si lee entradas y salidas, Conciliación Bancaria (todas las empresas).</p>
     </div>
     <div class="d-flex gap-2">
         <a href="<?= $base ?>/config" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Volver</a>
@@ -205,6 +205,52 @@ unset($_SESSION['config_msg']);
                                     <small class="text-muted">Opcional. Texto que cierra el bloque (p. ej. la línea del total).</small>
                                 </div>
                             </div>
+
+                            <!-- Salidas: solo las usa Conciliación Bancaria (Conciliación de Cobros lee solo créditos) -->
+                            <hr class="my-3">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <div class="fw-semibold small"><i class="bi bi-arrow-left-right me-1"></i>Entradas y salidas (Conciliación Bancaria)</div>
+                                    <small class="text-muted">Para que este formato se pueda usar al <strong>cargar el estado de cuenta</strong> en Conciliación Bancaria, indique cómo distingue el banco una salida (pago, cheque, débito) de una entrada. Conciliación de Cobros no usa estos datos.</small>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="cp-map-modo-salidas" class="form-label">Cómo se reconocen las salidas</label>
+                                    <select id="cp-map-modo-salidas" class="form-select form-select-sm" onchange="CP.cambiarModoSalidas()">
+                                        <option value="">No leer salidas (solo Conciliación de Cobros)</option>
+                                        <option value="signo">El monto viene negativo (-12.50, 12.50- o (12.50))</option>
+                                        <option value="columna_debito" data-tipo="EXCEL">Columnas separadas de débito y crédito</option>
+                                        <option value="tipo">Por la columna / grupo de tipo (C / D)</option>
+                                        <option value="seccion" data-tipo="PDF">Por secciones del PDF (créditos / débitos)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3 cp-sal cp-sal-excel cp-sal-columna_debito">
+                                    <label for="cp-map-debito-col" class="form-label">Columna Débito</label>
+                                    <input type="number" id="cp-map-debito-col" class="form-control form-control-sm" min="0">
+                                    <small class="text-muted">La de «Monto» es la de créditos.</small>
+                                </div>
+                                <div class="col-md-3 cp-sal cp-sal-tipo">
+                                    <label for="cp-map-tipo-debito" class="form-label">Valor "es débito"</label>
+                                    <input type="text" id="cp-map-tipo-debito" class="form-control form-control-sm" placeholder="- o D">
+                                    <small class="text-muted">Si se deja vacío, todo lo que no es crédito es débito.</small>
+                                </div>
+                                <div class="col-md-3 cp-sal cp-sal-excel cp-sal-todos">
+                                    <label for="cp-map-saldo-col" class="form-label">Columna Saldo</label>
+                                    <input type="number" id="cp-map-saldo-col" class="form-control form-control-sm" min="0">
+                                    <small class="text-muted">Opcional. Para tomar el saldo final del banco.</small>
+                                </div>
+                                <div class="col-md-6 cp-sal cp-sal-pdf cp-sal-seccion">
+                                    <label for="cp-map-seccion-debito-inicio" class="form-label">Sección de débitos: empieza en</label>
+                                    <input type="text" id="cp-map-seccion-debito-inicio" class="form-control form-control-sm" maxlength="250" placeholder="CHEQUES PAGADOS|VALORES DEBITADOS">
+                                    <small class="text-muted">Títulos de los bloques de salidas; varios separados con <code>|</code>. Los créditos son la sección de arriba.</small>
+                                </div>
+                                <div class="col-md-6 cp-sal cp-sal-pdf cp-sal-seccion">
+                                    <label for="cp-map-seccion-debito-fin" class="form-label">Sección de débitos: termina en</label>
+                                    <input type="text" id="cp-map-seccion-debito-fin" class="form-control form-control-sm" maxlength="250" placeholder="TOTAL CHEQUES|TOTAL DEBITOS">
+                                </div>
+                                <div class="col-12 cp-sal cp-sal-pdf cp-sal-todos">
+                                    <small class="text-muted">En PDF, el saldo de cada línea se toma si el patrón incluye el grupo <code>(?&lt;saldo&gt;...)</code> (opcional).</small>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Probar con archivo de muestra -->
@@ -224,7 +270,7 @@ unset($_SESSION['config_msg']);
                                 <label class="form-label small fw-semibold">Resultado de aplicar el mapeo actual</label>
                                 <div class="table-responsive" style="max-height:220px; overflow:auto;">
                                     <table class="table table-sm table-bordered mb-0">
-                                        <thead class="table-light"><tr><th>Fecha</th><th>Descripción</th><th class="text-end">Monto</th><th>Referencia</th></tr></thead>
+                                        <thead class="table-light"><tr><th>Fecha</th><th>Descripción</th><th class="text-end">Monto</th><th>Referencia</th><th class="text-end cp-col-saldo" style="display:none;">Saldo</th></tr></thead>
                                         <tbody id="cp-preview-resultado-tbody"></tbody>
                                     </table>
                                 </div>

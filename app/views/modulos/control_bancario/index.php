@@ -77,6 +77,9 @@ $urlBase = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
                  derecha. En pantallas medianas quedan solo con el ícono (el title lo explica). -->
             <div class="d-flex flex-wrap justify-content-end gap-1 ms-auto">
                 <?= \App\Helpers\ColumnasReporte::boton($rutaModulo) ?>
+                <button type="button" class="btn btn-outline-info btn-sm" onclick="CBX_abrirCarga()" title="Cargar estado de cuenta: sube el extracto del banco (Excel o PDF) y lo cruza con los movimientos registrados">
+                    <i class="bi bi-file-earmark-arrow-up"></i><span class="d-none d-xl-inline"> Cargar estado de cuenta</span>
+                </button>
                 <button type="button" class="btn btn-outline-warning btn-sm" onclick="CB_abrirModalPosfechados()" title="Cheques Posfechados">
                     <i class="bi bi-calendar-event"></i><span class="d-none d-xl-inline"> Cheques Posfechados</span>
                 </button>
@@ -627,5 +630,8 @@ $urlBase = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
 <script src="<?= $base ?>/js/modulos/asientos_contables_modal.js?v=<?= asset_ver('/js/modulos/asientos_contables_modal.js') ?>"></script>
 <?php // El buscador del listado (FiltrosModal) se inicializa junto a la tabla, en la cabecera de la tarjeta. ?>
 <script src="<?= $base ?>/js/modulos/control_bancario.js?v=<?= asset_ver('/js/modulos/control_bancario.js') ?>"></script>
+<?php // Carga del estado de cuenta (ventanas hermanas de las demás, fuera de cualquier modal). ?>
+<?php include __DIR__ . '/_extracto_modales.php'; ?>
+<script src="<?= $base ?>/js/modulos/control_bancario_extracto.js?v=<?= asset_ver('/js/modulos/control_bancario_extracto.js') ?>"></script>
 <?php // Ventana «Personalizar» (columnas de pantalla/Excel/PDF, orientación y filtros ocultables). ?>
 <?= \App\Helpers\ColumnasReporte::modal($rutaModulo) ?>

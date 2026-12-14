@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/red-contadores-supervision
 tipo: modulo
 visibilidad: todos
-etiquetas: red contable, red de contadores, supervisor, supervisión, postulaciones, solicitudes de trabajo, asignar trabajo, asignar contador, seudónimo, aprobar contador, rechazar contador, miembros, suspender, nivel, auxiliar contable, contador, auditor, revisor, contador externo, CMG, revisar registros, aprobar registros, devolver, rechazar, revisión de la red, en revisión, entregada, transacciones aprobadas, pago al contador, diagnosticar, documentos sin asiento, sin asiento, cuentas que faltan, propuestas de cuenta, aprobar cuenta, cuenta nueva, revisión contable, hallazgos, auditoría contable, observaciones, informe, publicar informe, conclusión, pago, pagar a los contadores, conteo para pago, valor acordado, liquidación, cuánto pagar
-version: 2.0
+etiquetas: red contable, red de contadores, supervisor, supervisión, postulaciones, solicitudes de trabajo, asignar trabajo, asignar contador, seudónimo, aprobar contador, rechazar contador, miembros, suspender, nivel, auxiliar contable, contador, auditor, revisor, contador externo, CMG, revisar registros, aprobar registros, devolver, rechazar, revisión de la red, en revisión, entregada, transacciones aprobadas, pago al contador, diagnosticar, documentos sin asiento, sin asiento, cuentas que faltan, propuestas de cuenta, aprobar cuenta, cuenta nueva, revisión contable, hallazgos, auditoría contable, observaciones, informe, publicar informe, conclusión, pago, pagar a los contadores, conteo para pago, valor acordado, liquidación, cuánto pagar, aviso de postulación, correo de nueva postulación, notificación
+version: 2.1
 orden: 0
 estado: activo
 ---
@@ -38,6 +38,13 @@ El supervisor revisa la experiencia de cada postulante y lo aprueba o lo rechaza
 ## Cómo se usa
 
 ### Revisar las postulaciones
+
+Cada vez que una postulación queda **completa** (el postulante web confirmó su correo, o un
+usuario pulsó «Unirme a la Red» desde el sistema), CMG recibe un correo **«Nueva postulación»**
+con sus datos y el botón **Revisar postulaciones**. Llega al correo de la ficha de la empresa
+administradora de CaMaGaRe; para mandarlo a otros correos, el administrador del servidor los
+anota en `red_contable.correo_avisos` de la configuración. Las postulaciones web sin confirmar
+no generan aviso (aparecen como *Sin verificar*).
 
 1. Entra a **Supervisión de contadores**. Arriba a la derecha están las pestañas
    **Postulaciones**, **Miembros**, **Rechazados** y **Todos**, cada una con su cantidad.
@@ -281,6 +288,7 @@ nivel, nivel al que aspira, origen y fechas. **PDF** y **Excel** exportan la pes
 
 ## Errores frecuentes
 
+- **No llega el correo «Nueva postulación»**: revisa que la ficha de la empresa administradora tenga un correo válido (o `red_contable.correo_avisos` en la configuración) y la carpeta de correo no deseado. La postulación igual aparece en Postulaciones.
 - **«La supervisión de la Red Contable solo funciona en la empresa administradora»**: cambia a la empresa de CMG en el selector de empresas.
 - **«El postulante todavía no verificó su correo»**: pídele que abra el enlace del correo o que vuelva a enviar el formulario.
 - **«El correo del postulante ya pertenece a otro usuario del sistema»**: pídele otro correo o revisa ese usuario en Usuarios del sistema.
@@ -296,6 +304,7 @@ nivel, nivel al que aspira, origen y fechas. **PDF** y **Excel** exportan la pes
 
 ## Historial de cambios
 
+- **2.1** — Correo **«Nueva postulación»** a CMG cuando una postulación queda completa.
 - **2.0** — **Conteo para pago**: por miembro y periodo, trabajos terminados con su valor acordado, propuestas y observaciones aprobadas, trabajos revisados y transacciones; detalle por trabajo, Excel y PDF.
 - **1.9** — **Revisión contable** en la ficha: **Actualizar hallazgos** (foto de Auditoría Contable del periodo, se toma sola al asignar), decidir las **observaciones**, **Terminar la revisión** y **Publicar informe** a la empresa.
 - **1.8** — **Propuestas de cuenta** en la ficha de Cuentas para asientos: el supervisor aprueba, devuelve o rechaza todas (también cuentas nuevas).

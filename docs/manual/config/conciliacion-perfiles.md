@@ -1,13 +1,13 @@
 ---
 titulo: Perfiles de Mapeo de Cobros Bancarios
-resumen: Catálogo global con el formato del estado de cuenta de cada banco (Excel/CSV o PDF), que Conciliación de Cobros usa para leer el extracto.
+resumen: Catálogo global con el formato del estado de cuenta de cada banco (Excel/CSV o PDF), que usan Conciliación de Cobros y la carga del estado de cuenta de Conciliación Bancaria.
 categoria: Configuración
 ruta_modulo: config/conciliacion-perfiles
 requiere_permiso_modulo: no
 tipo: modulo
 visibilidad: superadmin
-etiquetas: pdf protegido, pdf con contraseña, seccion del extracto, valores acreditados, fecha sin año, meses en español, perfiles de mapeo, formato del banco, formato de extracto, estado de cuenta, extracto bancario, mapeo de columnas, conciliacion de cobros, cobros bancarios, excel csv pdf, regex, patron de linea, pichincha, produbanco, guayaquil, pacifico, signo, credito, debito, fecha formato estados unidos
-version: 1.2
+etiquetas: conciliacion bancaria, entradas y salidas, debitos, salidas, columna debito, columna saldo, cheques pagados, cargar estado de cuenta, pdf protegido, pdf con contraseña, seccion del extracto, valores acreditados, fecha sin año, meses en español, perfiles de mapeo, formato del banco, formato de extracto, estado de cuenta, extracto bancario, mapeo de columnas, conciliacion de cobros, cobros bancarios, excel csv pdf, regex, patron de linea, pichincha, produbanco, guayaquil, pacifico, signo, credito, debito, fecha formato estados unidos
+version: 1.3
 orden: 0
 estado: activo
 ---
@@ -176,6 +176,30 @@ dice `C` (crédito) o `D` (débito).
 Los depósitos en corresponsal (*DEP CNB 1001486511001*) traen la cédula o el RUC
 de quien deposita: el sistema la usa para reconocer al cliente.
 
+## Entradas y salidas (Conciliación Bancaria)
+
+Conciliación de Cobros solo necesita los **créditos** del extracto. La carga del
+estado de cuenta de **Conciliación Bancaria** necesita **todo**: entradas y
+salidas (pagos, cheques cobrados, débitos, comisiones). Un formato solo se ofrece
+allí si se completa el bloque **Entradas y salidas** de la pestaña de mapeo:
+
+| Cómo se reconocen las salidas | Cuándo usarlo | Qué hay que llenar |
+|-------------------------------|---------------|--------------------|
+| El monto viene negativo | El banco pone `-12.50`, `12.50-` o `(12.50)` en las salidas | Nada más (la columna *Monto*) |
+| Columnas separadas de débito y crédito | Solo Excel: una columna para lo que sale y otra para lo que entra | **Columna Débito**; la de *Monto* es la de créditos |
+| Por la columna / grupo de tipo (C / D) | El monto viene siempre positivo y otra columna (o el grupo `(?<tipo>)` del PDF) dice si es crédito o débito | **Valor "es crédito"** y, opcional, **Valor "es débito"** (si se deja vacío, todo lo que no es crédito es débito) |
+| Por secciones del PDF | Solo PDF: el extracto trae un bloque de créditos y otro de débitos | **Sección de débitos: empieza en** y, opcional, **termina en**; los créditos son la sección *Sección: empieza en* de arriba. Varios títulos se separan con una barra vertical |
+
+Opcionales: la **Columna Saldo** (Excel) o el grupo `(?<saldo>...)` en el patrón
+(PDF) dan el saldo del banco, con el que se calculan el saldo inicial y final del
+extracto.
+
+**Ver / Probar** muestra, cuando el formato lee salidas, el monto con su signo
+(las salidas en rojo) y el saldo. En la lista, los formatos que sirven para
+Conciliación Bancaria llevan la etiqueta **Entradas y salidas**.
+
+Completar este bloque **no cambia** lo que lee Conciliación de Cobros: allí se
+siguen importando solo los créditos.
 ## Campos del formulario
 
 | Campo | Obligatorio | Qué significa |
@@ -196,6 +220,11 @@ de quien deposita: el sistema la usa para reconocer al cliente.
 | Valor "es crédito" (PDF) | No | Si el patrón captura `(?<tipo>...)`, el valor que indica un ingreso (p. ej. `C`) |
 | Sección: empieza en (PDF) | No | Texto del título del bloque de créditos; solo se leen las líneas que vienen después |
 | Sección: termina en (PDF) | No | Texto que cierra ese bloque (p. ej. la línea del total). Requiere *empieza en* |
+| Cómo se reconocen las salidas | No | Solo para Conciliación Bancaria. Vacío = el formato solo sirve para Conciliación de Cobros |
+| Columna Débito | Sí, con *columnas separadas* | Solo Excel: columna de las salidas |
+| Valor "es débito" | No | Con *columna de tipo*: valor que marca una salida (p. ej. `D`) |
+| Columna Saldo | No | Solo Excel: saldo del banco después de cada movimiento |
+| Sección de débitos: empieza en / termina en | Sí / No, con *secciones* | Solo PDF: títulos del bloque de salidas |
 
 ## Permisos
 
@@ -222,6 +251,7 @@ un perfil activo al subir el extracto en Conciliación de Cobros.
 
 - **Conciliación de Cobros** (`modulos/conciliacion-cobros`): usa el perfil
   elegido para leer el extracto y sugerir el cliente/factura de cada línea.
+- **Conciliación Bancaria** (`modulos/control-bancario`): botón *Cargar estado de cuenta*; usa los formatos activos del banco de la cuenta (y los genéricos) que tienen configurado el bloque *Entradas y salidas*.
 - **Bancos del Ecuador**: de ahí sale la lista de bancos.
 
 ## Errores frecuentes
@@ -245,6 +275,7 @@ un perfil activo al subir el extracto en Conciliación de Cobros.
 
 ## Historial de cambios
 
+- **1.3** (14-12-2026) — Bloque **Entradas y salidas**: cómo se reconocen las salidas (monto negativo, columnas de débito y crédito, columna de tipo o secciones del PDF) y columna de saldo, para usar el formato en la carga del estado de cuenta de Conciliación Bancaria. Los CSV que terminan en una línea en blanco ahora se leen bien (antes no se encontraba ningún movimiento).
 - **1.2** — PDF: se abren los PDF protegidos por el banco (Banco del Pacífico), grupo opcional `(?<descripcion>...)` para la descripción que va después de la fecha, meses en español y fechas sin año (se completa con la fecha de corte del extracto), montos con signo y campos **Sección: empieza en / termina en**. **Sugerir patrón** reconoce fechas como `Nov 5`, montos con signo y documentos con letras. **Ver / Probar** muestra todas las líneas del PDF. Perfiles listos para Produbanco y Banco del Pacífico en PDF.
 - **1.1** — Excel: nuevas columnas opcionales **Tipo / signo** + **Valor "es crédito"** (importa solo los créditos cuando el monto viene siempre en positivo) y **Descripción adicional** (une dos columnas). **Ver / Probar** muestra ahora también en Excel los movimientos que se importarían, y usa el formato de fecha y separador del perfil. Ejemplos de perfil para Produbanco y Banco Pichincha.
 - **1.0** — Versión inicial. Los perfiles de mapeo, que antes creaba cada empresa

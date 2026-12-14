@@ -39,9 +39,12 @@ class RedContadorService
 
     /** @var callable(string $ruc): array  respuesta de SriIdentificationService::consultar() */
     private $consultarSri;
+    /** @var callable(): string[]  a quién avisar en CMG cuando llega una postulación */
+    private $destinatariosCmg;
 
-    public function __construct(?RedContadorRepository $repo = null, ?LogSistemaService $log = null, ?callable $enviarCorreo = null, ?callable $consultarSri = null)
+    public function __construct(?RedContadorRepository $repo = null, ?LogSistemaService $log = null, ?callable $enviarCorreo = null, ?callable $consultarSri = null, ?callable $destinatariosCmg = null)
     {
+        $this->destinatariosCmg = $destinatariosCmg ?? [self::class, 'correosCmg'];
         // Sin empresa: no busca en clientes/proveedores de nadie, va directo al SRI.
         $this->consultarSri = $consultarSri ?? static fn (string $ruc): array => (new \App\Services\SriIdentificationService())->consultar($ruc, null);
         $this->db   = Database::getConnection();
@@ -242,6 +245,7 @@ class RedContadorService
     private function avisarEnRevision(array $m): void
     {
         if (empty($m['correo'])) {
+            $this->avisarACmg($m);
             return;
         }
         $this->correo([(string) $m['correo']], 'Recibimos tu postulación — Red Contable CaMaGaRe', $this->plantilla(
@@ -250,6 +254,61 @@ class RedContadorService
              'Cuando terminemos la revisión te escribiremos a este correo con la respuesta. No necesitas hacer nada más mientras tanto.'],
             '', '', 'Si no enviaste esta postulación, puedes ignorar este mensaje.'
         ));
+        $this->avisarACmg($m);
+    }
+
+    /**
+     * Aviso a CMG de que llegó una postulación completa (mismo momento que avisarEnRevision).
+     * Va a `red_contable.correo_avisos` de config/app.php (o config/local.php) y, si está vacío,
+     * al correo de la ficha de la empresa administradora de CaMaGaRe. Si falla no deshace nada.
+     */
+    private function avisarACmg(array $m): void
+    {
+        try {
+            $para = ($this->destinatariosCmg)();
+            if ($para === []) {
+                error_log('Red Contable: no hay correo de CMG para avisar la postulación ' . ($m['id'] ?? '') . '.');
+                return;
+            }
+            $anios = $m['anios_experiencia'] ?? null;
+            $datos = array_filter([
+                'Nombre: ' . ($m['nombres'] ?? ''),
+                'Cédula: ' . ($m['cedula'] ?? '') . (!empty($m['ruc']) ? ' · RUC: ' . $m['ruc'] : ''),
+                'Correo: ' . ($m['correo'] ?? '') . (!empty($m['telefono']) ? ' · Teléfono: ' . $m['telefono'] : ''),
+                !empty($m['ciudad']) ? 'Ciudad: ' . $m['ciudad'] : '',
+                'Aspira a: ' . RedContadores::etiquetaNivel($m['nivel_solicitado'] ?? null)
+                    . ($anios !== null && $anios !== '' ? ' · ' . (int) $anios . ' año(s) de experiencia' : ''),
+                !empty($m['especialidades']) ? 'Áreas: ' . RedContadores::etiquetasEspecialidades($m['especialidades']) : '',
+                'Llegó por: ' . (RedContadores::ORIGENES[$m['origen'] ?? ''] ?? ($m['origen'] ?? '')),
+            ]);
+            $this->correo($para, 'Nueva postulación: ' . ($m['nombres'] ?? '') . ' — Red Contable CaMaGaRe', $this->plantilla(
+                'Hola, equipo de CMG',
+                array_merge(['Llegó una postulación completa a la Red Contable. Está en Supervisión de contadores, pestaña Postulaciones, para aprobarla o rechazarla.'], $datos),
+                'Revisar postulaciones', url_absoluta('/' . RedContadores::RUTA_SUPERVISION),
+                'Aviso automático: se envía cada vez que una postulación queda completa (correo confirmado o «Unirme a la Red» desde el sistema).'
+            ));
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => 'avisarACmg']);
+        }
+    }
+
+    /** Correos de CMG para los avisos de la Red: configuración, o el de la empresa administradora. */
+    public static function correosCmg(): array
+    {
+        $cfg = is_file(MVC_CONFIG . '/app.php') ? require MVC_CONFIG . '/app.php' : [];
+        $lista = (string) ($cfg['red_contable']['correo_avisos'] ?? '');
+        if (trim($lista) === '') {
+            $emp = new \App\models\Empresa();
+            $id = $emp->getIdAdministradoraSuscripciones();
+            $lista = $id !== null ? (string) (($emp->getPorId($id) ?? [])['mail'] ?? '') : '';
+        }
+        $out = [];
+        foreach (preg_split('/[,;\s]+/', strtolower($lista)) ?: [] as $c) {
+            if ($c !== '' && filter_var($c, FILTER_VALIDATE_EMAIL)) {
+                $out[$c] = $c;
+            }
+        }
+        return array_values($out);
     }
 
     // ─── Postulación de un usuario del sistema ─────────────────────────────────

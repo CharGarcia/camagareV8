@@ -98,7 +98,36 @@
         });
         const tipoCredito = $('cp-map-tipo-credito-excel').value.trim();
         if (tipoCredito) mapeo.tipo_credito = tipoCredito;
-        return mapeo;
+        return Object.assign(mapeo, mapeoSalidas('EXCEL'));
+    }
+
+    /**
+     * Entradas y salidas para Conciliación Bancaria (ver ConciliacionImportService::MODOS_SALIDAS).
+     * Sin modo, el formato solo lee créditos y no se guarda ninguna de estas claves.
+     */
+    function mapeoSalidas(tipoArchivo) {
+        const m = {};
+        const modo = $('cp-map-modo-salidas').value;
+        if (!modo) return m;
+        m.modo_salidas = modo;
+        const tipoDebito = $('cp-map-tipo-debito').value.trim();
+        if (modo === 'tipo' && tipoDebito) m.tipo_debito = tipoDebito;
+        if (tipoArchivo === 'EXCEL') {
+            const deb = $('cp-map-debito-col').value;
+            if (modo === 'columna_debito' && deb !== '') m.debito = { col: parseInt(deb, 10) };
+            const saldo = $('cp-map-saldo-col').value;
+            if (saldo !== '') m.saldo = { col: parseInt(saldo, 10) };
+        } else if (modo === 'seccion') {
+            const ini = $('cp-map-seccion-debito-inicio').value.trim();
+            const fin = $('cp-map-seccion-debito-fin').value.trim();
+            if (ini) m.seccion_debito_inicio = ini;
+            if (fin) m.seccion_debito_fin = fin;
+        }
+        return m;
+    }
+
+    function leeSalidas(p) {
+        return !!((p.mapeo_columnas || {}).modo_salidas);
     }
 
     // ── Listado ──────────────────────────────────────────────────────────────
@@ -127,7 +156,7 @@
             <tr class="perfil-row" role="button" tabindex="0" data-id="${p.id}">
                 <td>${esc(p.nombre_banco || 'Genérico')}</td>
                 <td>${esc(p.nombre_perfil)}</td>
-                <td>${p.tipo_archivo === 'PDF' ? 'PDF' : 'Excel / CSV'}</td>
+                <td>${p.tipo_archivo === 'PDF' ? 'PDF' : 'Excel / CSV'}${leeSalidas(p) ? ' <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25" title="Lee entradas y salidas: se puede usar al cargar el estado de cuenta en Conciliación Bancaria">Entradas y salidas</span>' : ''}</td>
                 <td class="text-center">${esActivo(p) ? '<span class="badge bg-success">Activo</span>' : '<span class="badge bg-secondary">Inactivo</span>'}</td>
             </tr>
         `).join('');
@@ -195,6 +224,12 @@
                 });
                 $('cp-map-tipo-credito-excel').value = mapeo.tipo_credito || '';
             }
+            $('cp-map-modo-salidas').value = mapeo.modo_salidas || '';
+            $('cp-map-tipo-debito').value = mapeo.tipo_debito || '';
+            $('cp-map-debito-col').value = mapeo.debito ? (mapeo.debito.col ?? '') : '';
+            $('cp-map-saldo-col').value = mapeo.saldo ? (mapeo.saldo.col ?? '') : '';
+            $('cp-map-seccion-debito-inicio').value = mapeo.seccion_debito_inicio || '';
+            $('cp-map-seccion-debito-fin').value = mapeo.seccion_debito_fin || '';
             $('cp-auditoria').textContent = `Creado: ${fmtDateTime(p.created_at)} · Última modificación: ${fmtDateTime(p.updated_at)}`;
         }
 
@@ -211,6 +246,26 @@
         $('cp-btn-sugerir-regex').style.display = esPdf ? '' : 'none';
         $('cp-preview-resultado').style.display = 'none';
         $('cp-sugerencia-msg').style.display = 'none';
+        // Opciones de «salidas» que solo aplican a un tipo de archivo.
+        const tipo = $('cp-tipo').value;
+        const sel = $('cp-map-modo-salidas');
+        Array.from(sel.options).forEach((o) => {
+            o.hidden = !!o.dataset.tipo && o.dataset.tipo !== tipo;
+        });
+        if (sel.selectedOptions[0] && sel.selectedOptions[0].hidden) sel.value = '';
+        CP.cambiarModoSalidas();
+    };
+
+    /** Muestra solo los campos que pide la forma de reconocer las salidas elegida. */
+    CP.cambiarModoSalidas = function () {
+        const modo = $('cp-map-modo-salidas').value;
+        const tipo = $('cp-tipo').value === 'PDF' ? 'pdf' : 'excel';
+        document.querySelectorAll('#cp-pane-mapeo .cp-sal').forEach((el) => {
+            const deTipo = !el.classList.contains('cp-sal-excel') && !el.classList.contains('cp-sal-pdf')
+                || el.classList.contains('cp-sal-' + tipo);
+            const deModo = modo !== '' && (el.classList.contains('cp-sal-todos') || el.classList.contains('cp-sal-' + modo));
+            el.style.display = deTipo && deModo ? '' : 'none';
+        });
     };
 
     CP.previsualizarMuestra = async function () {
@@ -230,7 +285,7 @@
         if (tipoArchivo === 'PDF') {
             fd.append('regex_prueba', $('cp-map-regex-linea').value.trim());
             fd.append('tipo_credito_prueba', $('cp-map-tipo-credito').value.trim());
-            fd.append('mapeo_prueba', JSON.stringify(seccionesPdf()));
+            fd.append('mapeo_prueba', JSON.stringify(Object.assign(seccionesPdf(), mapeoSalidas('PDF'))));
         } else {
             fd.append('mapeo_prueba', JSON.stringify(mapeoExcel()));
         }
@@ -316,16 +371,20 @@
             tbody.innerHTML = `<tr><td colspan="4" class="text-danger">${esc(resultado.error)}</td></tr>`;
             return;
         }
+        // Con «salidas» configurado la prueba trae entradas (+) y salidas (-), y el saldo si lo hay.
+        const conSaldo = resultado.some((f) => f.saldo !== undefined && f.saldo !== null);
+        document.querySelectorAll('.cp-col-saldo').forEach((th) => { th.style.display = conSaldo ? '' : 'none'; });
         if (!resultado.length) {
-            tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">El mapeo actual no encontró ningún movimiento (crédito) en este archivo.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">El mapeo actual no encontró ningún movimiento en este archivo.</td></tr>';
             return;
         }
         tbody.innerHTML = resultado.map((f) => `
             <tr>
                 <td>${fmtDate(f.fecha)}</td>
                 <td>${esc(f.descripcion)}</td>
-                <td class="text-end">${fmtMoney(f.monto)}</td>
+                <td class="text-end ${Number(f.monto) < 0 ? 'text-danger' : ''}">${Number(f.monto) < 0 ? '-' : ''}${fmtMoney(Math.abs(Number(f.monto)))}</td>
                 <td>${esc(f.referencia || '')}</td>
+                ${conSaldo ? `<td class="text-end">${f.saldo !== null && f.saldo !== undefined ? fmtMoney(f.saldo) : ''}</td>` : ''}
             </tr>
         `).join('');
     };
@@ -339,7 +398,7 @@
             if (regex) mapeo.regex_linea = regex;
             const tipoCredito = $('cp-map-tipo-credito').value.trim();
             if (tipoCredito) mapeo.tipo_credito = tipoCredito;
-            Object.assign(mapeo, seccionesPdf());
+            Object.assign(mapeo, seccionesPdf(), mapeoSalidas('PDF'));
         } else {
             Object.assign(mapeo, mapeoExcel());
         }
@@ -367,7 +426,7 @@
     CP.eliminar = async function () {
         const id = $('cp-id').value;
         if (!id) return;
-        if (!await confirmar('Se eliminará este perfil. Las cargas ya procesadas con él no se afectan, pero dejará de ofrecerse en Conciliación de Cobros.')) return;
+        if (!await confirmar('Se eliminará este perfil. Las cargas ya procesadas con él no se afectan, pero dejará de ofrecerse en Conciliación de Cobros y en Conciliación Bancaria.')) return;
 
         const json = await postJson('eliminar', { id: parseInt(id, 10) });
         if (!json.ok) {
