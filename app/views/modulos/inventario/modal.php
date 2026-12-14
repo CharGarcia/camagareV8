@@ -300,6 +300,10 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigI
         let originalId = null;
         let originalQty = 0;
         let originalTipo = '';
+        // Movimiento de un documento (compra, consignación, reingreso, factura) del que solo se
+        // puede corregir la cantidad: el submit va a corregirCantidadAjax, no a ajusteAjax.
+        let modoCorreccion = false;
+        let corrigiendo = false;
 
         const inputIdMov = document.getElementById('ajuste_id_mov');
         const modalLabel = document.getElementById('modalAjusteLabel');
@@ -321,6 +325,7 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigI
                 spanStock.classList.add('d-none');
                 btnGuardar.disabled = false;
                 btnGuardar.classList.remove('d-none');
+                modoCorreccion = false;
                 stockActualGlobal = 0;
                 costoFicha = null;
                 costoPrecargado = false;
@@ -355,9 +360,9 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigI
                             document.querySelector('input[name="costo_unitario"]').value = d.costo_unitario;
                             document.querySelector('textarea[name="observaciones"]').value = d.observaciones;
                             
-                            if (d.id_medida) {
-                                await cargarMedidasProducto(d.id_producto, d.id_medida);
-                            }
+                            // Siempre (aunque el movimiento no guarde unidad): la corrección de
+                            // cantidad necesita el selector para escribir en otra unidad.
+                            await cargarMedidasProducto(d.id_producto, d.id_medida || null);
                                 
                             if (d.numero_lote) {
                                 await verificarCargaDatos(); 
@@ -396,7 +401,21 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigI
                                 const puedeEditar = d.editable !== false && INV_PUEDE_ACTUALIZAR;
                                 if (btnEliminar) btnEliminar.classList.toggle('d-none', d.anulable === false);
                                 if (btnHabilitar) btnHabilitar.classList.add('d-none');
-                                if (!puedeEditar) {
+                                if (d.editable === false && d.corregible_cantidad) {
+                                    // Lo generó un documento: solo se corrige la cantidad (y la unidad
+                                    // en que se escribe, p. ej. 6 CAJA X25 = 150). Lo demás, en su módulo.
+                                    modoCorreccion = true;
+                                    form.querySelectorAll('input, select, textarea').forEach(el => el.disabled = true);
+                                    inputCant.disabled = false;
+                                    selectMedida.disabled = false;
+                                    btnGuardar.innerHTML = '<i class="bi bi-pencil-square me-1"></i>Corregir cantidad';
+                                    resMsg.className = 'alert mx-3 mb-3 py-2 small alert-info border-0 shadow-sm';
+                                    resMsg.innerHTML = '<i class="bi bi-info-circle me-1"></i><strong>Solo se puede corregir la cantidad.</strong> '
+                                        + 'Escríbela en la unidad que elijas (se convierte a la del producto). Solo cambia el stock: el documento '
+                                        + 'conserva sus datos y el costo total del movimiento se mantiene. Si la compra que ingresó el producto '
+                                        + 'también está mal, corrígela primero.';
+                                    resMsg.classList.remove('d-none');
+                                } else if (!puedeEditar) {
                                     btnGuardar.classList.add('d-none');
                                     form.querySelectorAll('input, select, textarea').forEach(el => el.disabled = true);
                                     const motivo = d.editable === false
@@ -708,6 +727,10 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigI
         // Guardar Ajuste
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (modoCorreccion) {
+                await corregirCantidad();
+                return;
+            }
             if (!inputIdProd.value) {
                 window.INV_error('Debe seleccionar un producto válido.');
                 return;
@@ -747,6 +770,49 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfigI
                 window.INV_error('Error de conexión con el servidor.');
             }
         });
+
+        // Corrección de cantidad de un movimiento de documento (InventarioController::corregirCantidadAjax).
+        // Bandera "en curso" antes del primer await (§8).
+        async function corregirCantidad() {
+            if (corrigiendo) return;
+            const cant = parseFloat(inputCant.value || '0');
+            if (!(cant > 0)) {
+                window.INV_error('La cantidad debe ser mayor a cero.');
+                return;
+            }
+            corrigiendo = true;
+            btnGuardar.disabled = true;
+            try {
+                const unidad = selectMedida.selectedOptions[0] ? selectMedida.selectedOptions[0].textContent : '';
+                const ok = await Swal.fire({
+                    icon: 'question', title: 'Corregir la cantidad',
+                    html: `El movimiento pasará a <b>${cant} ${unidad.replace(/</g, '&lt;')}</b> (convertido a la unidad del producto).<br>Se ajusta el stock de la bodega.`,
+                    showCancelButton: true, confirmButtonText: 'Corregir', cancelButtonText: 'Cancelar',
+                });
+                if (!ok.isConfirmed) return;
+
+                const resp = await fetch('<?= BASE_URL ?>/modulos/inventario/corregirCantidadAjax', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+                    body: new URLSearchParams({ id: inputIdMov.value, cantidad: String(cant), id_medida: selectMedida.value || '' }).toString(),
+                });
+                const json = await resp.json();
+                if (!json.ok) {
+                    window.INV_error(json.mensaje || 'No se pudo corregir el movimiento.');
+                    return;
+                }
+                await Swal.fire({ icon: 'success', title: 'Corregido', text: json.mensaje });
+                modalObj.hide();
+                if (typeof window.fetchSearch === 'function') window.fetchSearch(window.currentPage || 1);
+                else location.reload();
+            } catch (err) {
+                console.error(err);
+                window.INV_error('Error de conexión con el servidor.');
+            } finally {
+                corrigiendo = false;
+                btnGuardar.disabled = false;
+            }
+        }
 
         if (btnPdf) {
             btnPdf.addEventListener('click', () => {

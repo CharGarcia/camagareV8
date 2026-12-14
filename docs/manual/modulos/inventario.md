@@ -5,8 +5,8 @@ categoria: Inventario
 ruta_modulo: modulos/inventario
 tipo: modulo
 visibilidad: todos
-etiquetas: inventario, stock, existencias, kardex, movimientos, ajuste, entradas, salidas, bodega, costo, buscar movimientos, buscador, filtros, filtrar movimientos, buscar por lote, buscar por serial, movimientos por bodega, chips, buscar por codigo de barras, buscar por bodega, buscar movimientos de una factura, buscar por mes, imprimir movimiento, pdf del movimiento, comprobante de movimiento, ficha del movimiento, imprimir registro, imprimir un movimiento, asiento del ajuste, contabilidad del ajuste, merma, faltante, sobrante, perdida de inventario, baja de inventario, asiento contable inventario, buscar por observacion, observacion de la carga, buscar carga de inventario, columna observaciones, editar movimiento, no se puede editar, candado, solo lectura, modificar movimiento, anular movimiento, movimiento bloqueado, costo del producto, costo de la ficha, costo unitario del ajuste, entrada con costo, costo en cero, encerar, encerar existencias, encerar inventario, dejar stock en cero, poner stock en cero, borrar existencias, inventario en cero, reiniciar inventario, empezar inventario de cero, inventario fisico, revertir encerado
-version: 1.18
+etiquetas: inventario, stock, existencias, kardex, movimientos, ajuste, entradas, salidas, bodega, costo, buscar movimientos, buscador, filtros, filtrar movimientos, buscar por lote, buscar por serial, movimientos por bodega, chips, buscar por codigo de barras, buscar por bodega, buscar movimientos de una factura, buscar por mes, imprimir movimiento, pdf del movimiento, comprobante de movimiento, ficha del movimiento, imprimir registro, imprimir un movimiento, asiento del ajuste, contabilidad del ajuste, merma, faltante, sobrante, perdida de inventario, baja de inventario, asiento contable inventario, buscar por observacion, observacion de la carga, buscar carga de inventario, columna observaciones, editar movimiento, no se puede editar, candado, solo lectura, modificar movimiento, anular movimiento, movimiento bloqueado, costo del producto, costo de la ficha, costo unitario del ajuste, entrada con costo, costo en cero, encerar, encerar existencias, encerar inventario, dejar stock en cero, poner stock en cero, borrar existencias, inventario en cero, reiniciar inventario, empezar inventario de cero, inventario fisico, revertir encerado, corregir cantidad, cantidad equivocada, cajas a unidades, corregir compra, corregir consignacion, corregir ingreso
+version: 1.19
 orden: 20
 estado: activo
 ---
@@ -135,6 +135,27 @@ Excepciones:
 El botón **Anular** aparece solo cuando el movimiento se puede anular (y con
 permiso de eliminar). Al guardar, el sistema revisa además que el stock no quede
 negativo.
+
+### Corregir la cantidad de un movimiento de documento
+
+Los movimientos de una **compra** (o nota de crédito de compra), una **consignación**,
+el **reingreso** de una facturación de consignación y una **factura de venta** no se
+editan aquí, pero sí se les puede **corregir la cantidad** (p. ej. se ingresaron **6**
+cuando eran **6 cajas de 25 = 150 unidades**). Al abrirlos, si tiene permiso de
+**modificar** en el módulo de ese documento (Compras, Consignaciones, Facturación de
+consignaciones o Facturas de venta), la ventana deja abiertas solo la **Cantidad** y la
+**Unidad**, con un aviso azul y el botón **Corregir cantidad**:
+
+1. Escriba la cantidad y elija la unidad en que la escribe (se convierte a la del
+   producto: 6 CAJA X25 = 150).
+2. Pulse **Corregir cantidad** y confirme.
+
+Solo cambia el **stock**: el documento conserva sus cantidades, saldos, PDF y XML (en la
+compra, lo *enviado a inventario* sí se ve corregido). El **costo total** del movimiento
+se mantiene y se reparte entre la nueva cantidad, así que los asientos siguen cuadrando.
+Corrija primero la **compra** (la entrada) y después las salidas, o la bodega quedaría en
+negativo y no se permite. Tampoco se permite con el período contable cerrado. La misma
+corrección está en *Reporte de Inventarios* → Movimientos → detalle del movimiento.
 
 ## Ajuste manual
 
@@ -319,6 +340,7 @@ de Inventarios en *Lote + caducidad*.
 
 ## Historial de cambios
 
+- **1.19** — **Corregir la cantidad** de un movimiento de compra, consignación, reingreso de facturación de consignación o factura de venta (p. ej. 6 cajas = 150 unidades), con permiso de modificar el módulo de ese documento. Solo cambia el stock; el costo total del movimiento se mantiene.
 - **1.18** — Al elegir un lote, la caducidad propuesta es la **principal del lote** (la de la mayor cantidad entrada), no la fecha más tardía registrada: las ventas, consignaciones, transferencias y encerados nuevos ya no copian variantes de la caducidad.
 - **1.17** — Nuevo botón **Encerar existencias** (solo niveles 2 y 3): deja en cero, a una fecha de corte, el stock de las bodegas elegidas con movimientos de compensación (sin asiento contable), con vista previa, confirmación e historial para **revertir** el encerado completo. **Requiere ejecutar** `database/2026-11-18_inventario_encerados.sql`.
 - **1.16** — El saldo de cada bodega se toma **siempre del Kardex**, sea cual sea el proceso que movió el stock. Corregidos tres casos en que quedaba distinto: un ajuste de entrada sobre saldo negativo lo dejaba en 0, con **lotes obligatorios** se guardaba el saldo de un solo lote como saldo de la bodega, y al editar una factura o recibo con dos líneas del mismo producto el saldo quedaba corrido.

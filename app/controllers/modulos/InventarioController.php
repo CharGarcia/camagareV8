@@ -495,7 +495,57 @@ class InventarioController extends BaseModuloController
         // lectura con el motivo, en vez de dejar intentar guardar y fallar.
         $mov = $this->marcarEdicion([$mov], $idEmpresa)[0];
 
+        // Un movimiento de documento no se edita aquí, pero su CANTIDAD sí se puede corregir
+        // (compra, consignación, reingreso de facturación, factura) si el usuario puede
+        // modificar el módulo de ese documento: el modal deja abiertos solo cantidad y unidad.
+        $rutaDoc = \App\Services\modulos\InventarioService::CORREGIBLES_CANTIDAD[$mov['referencia_tipo'] ?? ''] ?? null;
+        $mov['corregible_cantidad'] = $rutaDoc !== null
+            && !\App\Helpers\Booleano::es($mov['eliminado'] ?? false)
+            && $this->permisosModuloPorRuta($rutaDoc)['actualizar'];
+
         echo json_encode(['ok' => true, 'data' => $mov]);
+        exit;
+    }
+
+    /**
+     * Corrige la cantidad de un movimiento generado por un documento
+     * (InventarioService::corregirCantidadMovimiento, el mismo que usa el detalle del
+     * movimiento del Reporte de Inventarios). Exige el permiso de MODIFICAR el módulo del
+     * documento; bodega, período contable y stock negativo los valida el Service.
+     */
+    public function corregirCantidadAjax(): void
+    {
+        $this->requireLeer();
+        header('Content-Type: application/json');
+        try {
+            $idEmpresa = (int) $_SESSION['id_empresa'];
+            $idKardex  = (int) ($_POST['id'] ?? 0);
+            $mov = $this->service->getById($idKardex, $idEmpresa);
+            if (!$mov) {
+                throw new \InvalidArgumentException('No se encontró el movimiento.');
+            }
+            $rutaDoc = \App\Services\modulos\InventarioService::CORREGIBLES_CANTIDAD[$mov['referencia_tipo'] ?? ''] ?? null;
+            if ($rutaDoc === null) {
+                throw new \InvalidArgumentException('La cantidad de este tipo de movimiento no se corrige aquí: se corrige desde su documento.');
+            }
+            if (!$this->permisosModuloPorRuta($rutaDoc)['actualizar']) {
+                throw new \InvalidArgumentException('No tiene permiso para modificar el módulo de este documento.');
+            }
+
+            $cantidad = (float) str_replace(',', '.', (string) ($_POST['cantidad'] ?? '0'));
+            $idMedida = (int) ($_POST['id_medida'] ?? 0) ?: null;
+            $res = $this->service->corregirCantidadMovimiento($idKardex, $cantidad, $idMedida, $idEmpresa, (int) $_SESSION['id_usuario']);
+
+            $fmt = static fn(float $n): string => rtrim(rtrim(number_format($n, 4, ',', '.'), '0'), ',');
+            echo json_encode(['ok' => true, 'mensaje' => "Cantidad corregida: {$fmt($res['antes'])} → {$fmt($res['despues'])}{$res['nota']}."]);
+        } catch (\Throwable $e) {
+            $esUsuario = $e instanceof \InvalidArgumentException || $e instanceof \RuntimeException
+                || str_contains($e->getMessage(), 'período contable');
+            if (!$esUsuario) {
+                \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            }
+            echo json_encode(['ok' => false, 'mensaje' => $esUsuario ? $e->getMessage() : 'No se pudo corregir el movimiento.']);
+        }
         exit;
     }
 

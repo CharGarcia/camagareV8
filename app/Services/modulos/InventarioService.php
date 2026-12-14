@@ -815,7 +815,9 @@ class InventarioService
                 $esEncerado     => $msgEncerado,
                 $deDocumento && $sinModulo => "Viene de {$etiqueta}: no se edita. Si la cantidad está mal, corríjala con un ajuste nuevo.",
                 $deDocumento    => "Lo generó {$etiqueta} (ver la observación). Se corrige desde ese módulo"
-                                   . ($anulableAqui ? '; desde aquí solo se puede anular.' : ', no desde Inventario.'),
+                                   . ($anulableAqui ? '; desde aquí solo se puede anular' : ', no desde Inventario')
+                                   . (isset(self::CORREGIBLES_CANTIDAD[$tipo])
+                                       ? ' y corregir la cantidad (con permiso de modificar ese módulo).' : '.'),
                 $periodoCerrado => $msgPeriodo,
                 $sinBodega      => 'No tiene acceso a la bodega ' . ($r['bodega_nombre'] ?? '') . ' de este movimiento.',
                 default         => null,
