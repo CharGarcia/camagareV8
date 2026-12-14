@@ -959,6 +959,10 @@ $riSubtitulo = count($riNombres) > 1
 #ri-seg-modal .ri-seg-grupos { max-height: 24vh; overflow: auto; }
 #ri-seg-modal .ri-seg-lista thead th,
 #ri-seg-modal .ri-seg-grupos thead th { position: sticky; top: 0; z-index: 2; }
+/* Todo el detalle visible: ninguna celda se recorta con «…»; el texto largo pasa a la
+   línea siguiente (las fechas conservan text-nowrap). */
+#ri-seg-modal td { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+#ri-seg-modal td.ri-seg-obs { min-width: 260px; }
 </style>
 <div class="modal fade" id="ri-seg-modal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -978,7 +982,7 @@ $riSubtitulo = count($riNombres) > 1
                     <table class="table table-sm table-hover mb-0 align-middle">
                         <thead class="table-light">
                             <tr>
-                                <th>Fecha</th><th>Tipo</th><th>Origen</th><th>Ref.</th>
+                                <th>Fecha</th><th>Tipo</th><th>Origen</th><th>Documento</th>
                                 <th>Lote</th><th>NUP</th><th>Caducidad</th>
                                 <th class="text-end">Cantidad</th><th class="text-end">Saldo</th>
                                 <th>Usuario</th><th>Observaciones</th>

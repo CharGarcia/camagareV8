@@ -148,6 +148,32 @@ class ReporteInventarioRepository extends BaseRepository
         return count(array_filter($st->fetchAll(PDO::FETCH_COLUMN)));
     }
 
+    /**
+     * Número visible (001-001-000000123) del documento que generó un movimiento de kardex,
+     * para que el usuario lo pueda buscar en su módulo: el referencia_id es un id interno y
+     * no sirve para eso. Solo resuelve los orígenes con serie; los demás quedan NULL y la
+     * pantalla cae al id. En compras y sus NC el referencia_id es la LÍNEA (compras_detalle)
+     * y el número es la serie del proveedor. Cada subconsulta va por PK y empresa.
+     */
+    private static function sqlNumeroDocumentoKardex(string $a, string $colEmpresa): string
+    {
+        $serie = static fn(string $t, string $est, string $pto, string $sec): string =>
+            "{$t}.{$est} || '-' || {$t}.{$pto} || '-' || LPAD({$t}.{$sec}::text, 9, '0')";
+        $emp = "{$a}.{$colEmpresa}";
+
+        return "CASE {$a}.referencia_tipo
+            WHEN 'factura_venta' THEN (SELECT " . $serie('v', 'establecimiento', 'punto_emision', 'secuencial') . " FROM ventas_cabecera v WHERE v.id = {$a}.referencia_id AND v.id_empresa = {$emp})
+            WHEN 'nota_debito'   THEN (SELECT " . $serie('v', 'establecimiento', 'punto_emision', 'secuencial') . " FROM ventas_cabecera v WHERE v.id = {$a}.referencia_id AND v.id_empresa = {$emp})
+            WHEN 'nota_credito'  THEN (SELECT " . $serie('n', 'establecimiento', 'punto_emision', 'secuencial') . " FROM notas_credito_cabecera n WHERE n.id = {$a}.referencia_id AND n.id_empresa = {$emp})
+            WHEN 'recibo_venta'  THEN (SELECT " . $serie('r', 'establecimiento', 'punto_emision', 'secuencial') . " FROM recibos_venta_cabecera r WHERE r.id = {$a}.referencia_id AND r.id_empresa = {$emp})
+            WHEN 'compra'              THEN (SELECT " . $serie('cc', 'establecimiento_prov', 'punto_emision_prov', 'secuencial_prov') . " FROM compras_detalle cd JOIN compras_cabecera cc ON cc.id = cd.id_compra WHERE cd.id = {$a}.referencia_id AND cc.id_empresa = {$emp})
+            WHEN 'nota_credito_compra' THEN (SELECT " . $serie('cc', 'establecimiento_prov', 'punto_emision_prov', 'secuencial_prov') . " FROM compras_detalle cd JOIN compras_cabecera cc ON cc.id = cd.id_compra WHERE cd.id = {$a}.referencia_id AND cc.id_empresa = {$emp})
+            WHEN 'CONSIGNACION_VENTA'             THEN (SELECT " . $serie('cv', 'establecimiento', 'punto_emision', 'secuencial') . " FROM consignaciones_ventas cv WHERE cv.id = {$a}.referencia_id AND cv.id_empresa = {$emp})
+            WHEN 'EDICION_CONSIGNACION_VENTA'     THEN (SELECT " . $serie('cv', 'establecimiento', 'punto_emision', 'secuencial') . " FROM consignaciones_ventas cv WHERE cv.id = {$a}.referencia_id AND cv.id_empresa = {$emp})
+            WHEN 'ELIMINACION_CONSIGNACION_VENTA' THEN (SELECT " . $serie('cv', 'establecimiento', 'punto_emision', 'secuencial') . " FROM consignaciones_ventas cv WHERE cv.id = {$a}.referencia_id AND cv.id_empresa = {$emp})
+            ELSE NULL END";
+    }
+
     public static function labelOrigen(?string $tipo): string
     {
         if ($tipo === null || $tipo === '') {
@@ -987,18 +1013,19 @@ class ReporteInventarioRepository extends BaseRepository
                     SELECT k.id, k.fecha_movimiento, k.tipo_movimiento, k.referencia_tipo,
                            k.referencia_id, k.cantidad, k.costo_unitario, k.costo_total,
                            k.numero_lote, k.nup_registrado AS nup, k.caducidad_registrada AS fecha_caducidad,
-                           k.observaciones, k.created_by,
+                           k.observaciones, k.created_by, k.id_empresa AS id_empresa_mov,
                            (k.tipo_ambiente IS DISTINCT FROM :tipo_ambiente) AS otro_ambiente
                     FROM {$fromKardex}
                     INNER JOIN productos p ON p.id = k.id_producto AND p.id_empresa = k.id_empresa
                     INNER JOIN bodegas b ON b.id = k.id_bodega
                     WHERE {$where}
                 )
-                SELECT k.*, u.nombre AS usuario_nombre,
+                SELECT k.*, u.nombre AS usuario_nombre, dn.documento_numero,
                        SUM(k.cantidad) OVER (ORDER BY k.fecha_movimiento, k.id
                                              ROWS UNBOUNDED PRECEDING) AS saldo
                 FROM k
                 LEFT JOIN usuarios u ON u.id = k.created_by
+                LEFT JOIN LATERAL (SELECT " . self::sqlNumeroDocumentoKardex('k', 'id_empresa_mov') . " AS documento_numero) dn ON true
                 ORDER BY k.fecha_movimiento ASC, k.id ASC
                 LIMIT " . ((int) $limite + 1);
 

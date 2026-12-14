@@ -1605,7 +1605,11 @@ window.RI_Seguimiento = {
         let html = '';
 
         if (r.cruce) {
-            const ref = r.cruce.referencia_id ? ` (ref. ${r.cruce.referencia_id})` : '';
+            // El número del documento, que es lo que el usuario puede buscar; el id interno
+            // solo cuando el origen no tiene serie (cargas, ajustes, transferencias…).
+            const ref = r.cruce.documento
+                ? ` n.º <b>${this._esc(r.cruce.documento)}</b>`
+                : (r.cruce.referencia_id ? ` (id interno ${r.cruce.referencia_id})` : '');
             html += `<div class="alert alert-danger py-2 px-3 small mb-2">
                 <i class="bi bi-exclamation-octagon me-1"></i>
                 El saldo cruza a negativo el <b>${this._esc(r.cruce.fecha)}</b> con

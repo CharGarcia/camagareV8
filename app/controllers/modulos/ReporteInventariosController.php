@@ -2005,6 +2005,9 @@ class ReporteInventariosController extends BaseModuloController
                     'origen'        => (string) ($r['origen_label'] ?? ''),
                     'tipo'          => (string) ($r['tipo_movimiento'] ?? ''),
                     'referencia_id' => $r['referencia_id'] !== null ? (int) $r['referencia_id'] : null,
+                    // Número visible del documento (001-001-000000123): con él se busca en su
+                    // módulo; el referencia_id es interno. NULL si el origen no tiene serie.
+                    'documento'     => ($r['documento_numero'] ?? null) ?: null,
                     'cantidad'      => $cantidad,
                     'saldo'         => (float) $r['saldo'],
                 ];
@@ -2055,15 +2058,18 @@ class ReporteInventariosController extends BaseModuloController
             . '<td class="small">' . htmlspecialchars((string) ($r['origen_label'] ?? ''))
                 . ($otroAmb ? ' <span class="badge bg-warning text-dark" title="Movimiento de otro ambiente: no aparece en la pestaña Movimientos">otro ambiente</span>' : '')
                 . '</td>'
-            . '<td class="small text-muted">' . ($r['referencia_id'] !== null ? (int) $r['referencia_id'] : '—') . '</td>'
+            . '<td class="small text-nowrap">' . (!empty($r['documento_numero'])
+                ? htmlspecialchars((string) $r['documento_numero'])
+                : '<span class="text-muted">' . ($r['referencia_id'] !== null ? 'id ' . (int) $r['referencia_id'] : '—') . '</span>') . '</td>'
             . '<td class="small">' . self::texto($r['numero_lote'] ?? null) . '</td>'
             . '<td class="small">' . self::texto($r['nup'] ?? null) . '</td>'
             . '<td class="small">' . $cad . '</td>'
             . '<td class="text-end fw-bold ' . ($cantidad < 0 ? 'text-danger' : 'text-success') . '">' . number_format($cantidad, 2) . '</td>'
             . '<td class="text-end fw-bold ' . ($saldo < 0 ? 'text-danger' : '') . '">' . number_format($saldo, 2) . '</td>'
             . '<td class="small">' . self::texto($r['usuario_nombre'] ?? null) . '</td>'
-            . '<td class="small text-muted" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"'
-                . ' title="' . htmlspecialchars($obs, ENT_QUOTES) . '">' . htmlspecialchars($obs !== '' ? $obs : '—') . '</td>'
+            // Observaciones completas: la celda crece hacia abajo (sin recorte con «…»), con un
+            // ancho mínimo para que un texto largo no quede en una columna de una palabra.
+            . '<td class="small text-muted ri-seg-obs">' . htmlspecialchars($obs !== '' ? $obs : '—') . '</td>'
             . '</tr>';
     }
 
