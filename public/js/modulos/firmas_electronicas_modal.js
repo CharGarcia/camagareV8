@@ -1871,7 +1871,8 @@
             // Sin mensaje de resultado, el aviso de carga no debe quedarse abierto.
             cerrarCargando();
         }
-        mostrarAlerta(json.ok ? json.msg : json.error, json.ok ? 'success' : 'danger');
+        // tipo = 'warning' cuando la acción se hizo pero el SRI no autorizó la factura.
+        mostrarAlerta(json.ok ? json.msg : json.error, json.ok ? (json.tipo || 'success') : 'danger');
         if (json.ok) {
             cargarTramite(_idFirmaActual);
             if (window.fetchSearchFirmas) window.fetchSearchFirmas();
@@ -1904,7 +1905,8 @@
         } finally {
             cerrarCargando();
         }
-        mostrarAlerta(json.ok ? json.msg : json.error, json.ok ? 'success' : 'danger');
+        // tipo = 'warning' cuando la acción se hizo pero el SRI no autorizó la factura.
+        mostrarAlerta(json.ok ? json.msg : json.error, json.ok ? (json.tipo || 'success') : 'danger');
         if (json.ok) {
             cargarTramite(_idFirmaActual);
             if (window.fetchSearchFirmas) window.fetchSearchFirmas();

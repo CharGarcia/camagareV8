@@ -1737,9 +1737,9 @@ TXT;
         } catch (\Throwable $e) {
             error_log('[Firmas] XML de la factura #' . $idFactura . ': ' . $e->getMessage());
         }
-        $this->emitirFacturaYConfirmar($idFirma, $idEmpresa);
+        $sri = $this->emitirFacturaYConfirmar($idFirma, $idEmpresa);
 
-        return ['id_factura' => $idFactura, 'numero' => $numFact];
+        return ['id_factura' => $idFactura, 'numero' => $numFact, 'sri' => $sri];
     }
 
     /**
@@ -1812,9 +1812,9 @@ TXT;
                 error_log('[Firmas] XML de la factura #' . $idFactura . ': ' . $e->getMessage());
             }
         }
-        $this->emitirFacturaYConfirmar($idFirma, $idEmpresa);
+        $sri = $this->emitirFacturaYConfirmar($idFirma, $idEmpresa);
 
-        return ['id_factura' => $idFactura, 'numero' => $numFact, 'factura_nueva' => $creoFactura];
+        return ['id_factura' => $idFactura, 'numero' => $numFact, 'factura_nueva' => $creoFactura, 'sri' => $sri];
     }
 
     public function rechazarPago(int $idFirma, int $idEmpresa, int $idUsuario, string $motivo): void
@@ -1934,24 +1934,31 @@ TXT;
             } catch (\Throwable $e) {
                 error_log('[Firmas] Asiento del ingreso #' . $idIngreso . ': ' . $e->getMessage());
             }
-            $this->emitirFacturaYConfirmar($idFirma, $idEmpresa);
+            $sri = $this->emitirFacturaYConfirmar($idFirma, $idEmpresa);
         }
 
-        return ['id_factura' => $idFactura, 'id_ingreso' => $idIngreso, 'ya_existia' => false];
+        return ['id_factura' => $idFactura, 'id_ingreso' => $idIngreso, 'ya_existia' => false, 'sri' => $sri ?? null];
     }
 
-    /** Envía la factura al SRI (si sigue en borrador) y, autorizada, el correo de confirmación. */
-    public function emitirFacturaYConfirmar(int $idFirma, int $idEmpresa): void
+    /**
+     * Envía la factura al SRI (si sigue en borrador) y, autorizada, el correo de confirmación.
+     * Nunca lanza: el pago ya quedó registrado. Devuelve el resultado para mostrarlo en
+     * pantalla (['sri' => estado, 'mensaje' => texto para el operador]); todo envío que no
+     * termina autorizado queda además en el historial de la firma.
+     */
+    public function emitirFacturaYConfirmar(int $idFirma, int $idEmpresa): array
     {
+        $firma = null;
         try {
             $firma = $this->repository->findById($idFirma, $idEmpresa);
             if (!$firma || empty($firma['id_factura'])) {
-                return;
+                return ['sri' => null, 'mensaje' => ''];
             }
             $fact = $this->repository->getEstadoFactura((int) $firma['id_factura'], $idEmpresa);
             if (!$fact || $fact['eliminado'] === true || $fact['eliminado'] === 't') {
-                return;
+                return ['sri' => null, 'mensaje' => ''];
             }
+            $res = null;
             if ($fact['estado'] === 'borrador') {
                 // Tiempos cortos: el cliente espera en la página de retorno del pago. Si el
                 // SRI no responde a tiempo, los reintentos del cron la terminan y el correo
@@ -1960,17 +1967,67 @@ TXT;
                 $res = $sri->enviarFacturaVenta((int) $firma['id_factura'], $idEmpresa, $this->usuarioDelTramite($firma));
                 if (($res['estado'] ?? '') === 'autorizado') {
                     $this->repository->crearEvento($idEmpresa, $idFirma, 'factura_autorizada', 'Factura autorizada por el SRI', null, true, null);
-                } elseif (!empty($res['mensaje'])) {
-                    $this->repository->crearEvento($idEmpresa, $idFirma, 'factura_sri', 'Factura enviada al SRI: ' . ($res['estado'] ?? ''), (string) $res['mensaje'], false, null);
+                } else {
+                    $this->repository->crearEventoSiCambia($idEmpresa, $idFirma, 'factura_sri',
+                        'Factura enviada al SRI: ' . self::estadoSriLegible((string) ($res['estado'] ?? '')),
+                        self::mensajeSri($res), null);
                 }
                 $fact = $this->repository->getEstadoFactura((int) $firma['id_factura'], $idEmpresa);
             }
-            if (($fact['estado'] ?? '') === 'autorizado' && empty($firma['correo_confirmacion_enviado_at'])) {
-                $this->enviarCorreoConfirmacion($idFirma, $idEmpresa);
+            $estado = (string) ($fact['estado'] ?? '');
+            if ($estado === 'autorizado') {
+                if (empty($firma['correo_confirmacion_enviado_at'])) {
+                    $this->enviarCorreoConfirmacion($idFirma, $idEmpresa);
+                }
+                return ['sri' => 'autorizado', 'mensaje' => 'La factura fue autorizada por el SRI.'];
             }
+            $estadoSri = (string) ($res['estado'] ?? $estado);
+            $detalle   = $res ? self::mensajeSri($res) : '';
+            return ['sri' => $estadoSri, 'mensaje' => 'La factura NO quedó autorizada por el SRI (' . self::estadoSriLegible($estadoSri) . ')'
+                . ($detalle !== '' ? ': ' . $detalle : '.')
+                . ($estadoSri === 'en_procesamiento' ? '' : ' Revísela en Facturas de Venta.')];
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            if ($firma) {
+                try {
+                    $this->repository->crearEventoSiCambia($idEmpresa, $idFirma, 'factura_sri_error',
+                        'No se pudo enviar la factura al SRI', $e->getMessage(), null);
+                } catch (\Throwable $e2) {
+                    error_log('[Firmas] Evento de error SRI de la firma #' . $idFirma . ': ' . $e2->getMessage());
+                }
+            }
+            return ['sri' => 'error', 'mensaje' => 'La factura NO se pudo enviar al SRI: ' . $e->getMessage() . ' Revísela en Facturas de Venta.'];
         }
+    }
+
+    /** Texto del SRI (mensaje y errores) en una sola línea. */
+    private static function mensajeSri(array $res): string
+    {
+        $partes = [];
+        if (!empty($res['mensaje'])) {
+            $partes[] = trim((string) $res['mensaje']);
+        }
+        foreach ((array) ($res['errores'] ?? []) as $err) {
+            $txt = is_array($err)
+                ? trim(implode(' ', array_filter(array_map('strval', array_filter($err, 'is_scalar')))))
+                : trim((string) $err);
+            if ($txt !== '' && !in_array($txt, $partes, true)) {
+                $partes[] = $txt;
+            }
+        }
+        return implode(' · ', $partes);
+    }
+
+    private static function estadoSriLegible(string $estado): string
+    {
+        return [
+            'autorizado'       => 'autorizada',
+            'devuelta'         => 'devuelta',
+            'no_autorizado'    => 'no autorizada',
+            'en_procesamiento' => 'en procesamiento; se seguirá consultando automáticamente',
+            'borrador'         => 'sigue en borrador',
+            'error'            => 'error',
+        ][$estado] ?? ($estado !== '' ? $estado : 'sin respuesta');
     }
 
     /**

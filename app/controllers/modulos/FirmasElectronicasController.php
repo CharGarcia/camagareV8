@@ -670,7 +670,10 @@ class FirmasElectronicasController extends BaseModuloController
                 (int) ($_POST['id'] ?? 0), (int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario'],
                 (int) ($_POST['id_forma_cobro'] ?? 0), trim($_POST['referencia'] ?? '')
             );
-            return ['msg' => $res['ya_existia'] ? 'El pago ya estaba registrado; no se creó otro.' : 'Pago aprobado: se generó la factura y su cobro.'];
+            if ($res['ya_existia']) {
+                return ['msg' => 'El pago ya estaba registrado; no se creó otro.'];
+            }
+            return $this->conResultadoSri('Pago aprobado: se generó la factura y su cobro.', $res['sri'] ?? null);
         });
     }
 
@@ -682,7 +685,7 @@ class FirmasElectronicasController extends BaseModuloController
             $r = $this->service->registrarCortesia(
                 (int) ($_POST['id'] ?? 0), (int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario'], (string) ($_POST['motivo'] ?? '')
             );
-            return ['msg' => 'Regalía registrada: se generó la factura ' . $r['numero'] . ' con 100 % de descuento, sin cobro.'];
+            return $this->conResultadoSri('Regalía registrada: se generó la factura ' . $r['numero'] . ' con 100 % de descuento, sin cobro.', $r['sri'] ?? null);
         });
     }
 
@@ -694,9 +697,9 @@ class FirmasElectronicasController extends BaseModuloController
             $r = $this->service->registrarCredito(
                 (int) ($_POST['id'] ?? 0), (int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario']
             );
-            return ['msg' => 'Firma registrada a crédito: '
+            return $this->conResultadoSri('Firma registrada a crédito: '
                 . ($r['factura_nueva'] ? 'se generó la factura ' . $r['numero'] : 'se usó la factura ' . $r['numero'] . ' que ya existía; no se creó otra')
-                . '. Queda por cobrar.'];
+                . '. Queda por cobrar.', $r['sri'] ?? null);
         });
     }
 
@@ -716,7 +719,10 @@ class FirmasElectronicasController extends BaseModuloController
             $idFirma   = (int) ($_POST['id'] ?? 0);
             $idEmpresa = (int) $_SESSION['id_empresa'];
             // Si la factura sigue en borrador, primero se intenta autorizar.
-            $this->service->emitirFacturaYConfirmar($idFirma, $idEmpresa);
+            $sri = $this->service->emitirFacturaYConfirmar($idFirma, $idEmpresa);
+            if (($sri['sri'] ?? null) !== null && $sri['sri'] !== 'autorizado') {
+                throw new \Exception($sri['mensaje']);
+            }
             $ok = $this->service->enviarCorreoConfirmacion($idFirma, $idEmpresa, (int) $_SESSION['id_usuario']);
             if (!$ok) throw new \Exception('No se pudo enviar el correo. Revise la configuración de correo de la empresa.');
             return ['msg' => 'Correo con la factura enviado.'];
@@ -1061,6 +1067,21 @@ class FirmasElectronicasController extends BaseModuloController
     }
 
     /** Ejecuta una acción AJAX y responde {ok, ...} o {ok:false, error}. */
+    /**
+     * Mensaje de la acción + resultado del envío al SRI. Si la factura no quedó
+     * autorizada, la alerta sale como advertencia (tipo = warning) para que se note.
+     */
+    private function conResultadoSri(string $msg, ?array $sri): array
+    {
+        if (!$sri || empty($sri['mensaje'])) {
+            return ['msg' => $msg];
+        }
+        return [
+            'msg'  => $msg . ' ' . $sri['mensaje'],
+            'tipo' => ($sri['sri'] ?? '') === 'autorizado' ? 'success' : 'warning',
+        ];
+    }
+
     private function responderJson(callable $fn): void
     {
         header('Content-Type: application/json; charset=utf-8');

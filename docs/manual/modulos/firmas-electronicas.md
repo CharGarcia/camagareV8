@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/firmas_electronicas
 tipo: modulo
 visibilidad: admin
-etiquetas: firma electronica, video adulto mayor, video 65 años, tercera edad, senior video, seniorVideo, video de verificacion, firma a credito, vender firma a credito, solicitud sin pago, factura por cobrar, cobrar despues, regalia, columna terminos, acepto terminos, ver si el cliente acepto, firma duplicada, solicitud repetida, firma vigente, ya existe una firma emitida, cliente con firma vigente, terminos y condiciones, proteccion de datos personales, lopdp, consentimiento del cliente, aceptar terminos, politica de privacidad, tratamiento de datos, casilla de aceptacion, solicitud cancelada por uanataca, anular solicitud en uanataca, celular equivocado, telefono incorrecto, reabrir para reenviar, reenviar a uanataca, solicitud rechazada, regalia, firma sin cobro, cortesia, firma gratis, 100 por ciento de descuento, siguiente paso del tramite, pestañas deshabilitadas, confirmar documentos, estado del tramite no cambia, reabrir solicitud cancelada, comision por firma, vendedor de la firma, cambiar vendedor de la firma, filtrar por vendedor, firmas por vendedor, firmas sin vendedor, quitar vendedor, asignar vendedor, qr por vendedor, enlace por vendedor, negocio que vendio la firma, donde se genero la firma, boton renovar, renovar firma antes de que venza, nueva solicitud con estos datos, volver a pedir firma, reutilizar documentos, segunda firma del mismo cliente, solicitar una nueva firma, mismo enlace, firma para persona natural, firma para representante legal, tipo de persona de la firma, vender firmas, aviso de vencimiento al cliente, recordatorio de renovacion, renovar firma del cliente, firma por vencer, enlace de renovacion, api uanataca, uanacreditos, creditos uanataca, precompra, distribuidor uanataca, miembro de empresa, representante legal, datos del representante legal, datos equivocados, puso sus datos en vez del representante, contador lleno la solicitud, confirmar representante legal, solicitud de firma, tramite de firma, uanataca, enlace para el cliente, formulario de firma, link de firma, whatsapp, pagar firma, payphone, transferencia, comprobante de pago, confirmar correo, factura de la firma, registrar en uanataca, firma emitida, observada, corregir solicitud, enlace fijo, qr de firma, imprimir qr, cartel con qr, codigo qr, editar solicitud el cliente, corregir datos desde el enlace, certificado, p12, caducada, por caducar, renovar firma, firma invalida, xades, anf, security data, buscar firma, filtros, firmas por facturar
-version: 3.32
+etiquetas: firma electronica, factura no autorizada, factura en borrador, error al enviar al sri, factura no se envio al sri, video adulto mayor, video 65 años, tercera edad, senior video, seniorVideo, video de verificacion, firma a credito, vender firma a credito, solicitud sin pago, factura por cobrar, cobrar despues, regalia, columna terminos, acepto terminos, ver si el cliente acepto, firma duplicada, solicitud repetida, firma vigente, ya existe una firma emitida, cliente con firma vigente, terminos y condiciones, proteccion de datos personales, lopdp, consentimiento del cliente, aceptar terminos, politica de privacidad, tratamiento de datos, casilla de aceptacion, solicitud cancelada por uanataca, anular solicitud en uanataca, celular equivocado, telefono incorrecto, reabrir para reenviar, reenviar a uanataca, solicitud rechazada, regalia, firma sin cobro, cortesia, firma gratis, 100 por ciento de descuento, siguiente paso del tramite, pestañas deshabilitadas, confirmar documentos, estado del tramite no cambia, reabrir solicitud cancelada, comision por firma, vendedor de la firma, cambiar vendedor de la firma, filtrar por vendedor, firmas por vendedor, firmas sin vendedor, quitar vendedor, asignar vendedor, qr por vendedor, enlace por vendedor, negocio que vendio la firma, donde se genero la firma, boton renovar, renovar firma antes de que venza, nueva solicitud con estos datos, volver a pedir firma, reutilizar documentos, segunda firma del mismo cliente, solicitar una nueva firma, mismo enlace, firma para persona natural, firma para representante legal, tipo de persona de la firma, vender firmas, aviso de vencimiento al cliente, recordatorio de renovacion, renovar firma del cliente, firma por vencer, enlace de renovacion, api uanataca, uanacreditos, creditos uanataca, precompra, distribuidor uanataca, miembro de empresa, representante legal, datos del representante legal, datos equivocados, puso sus datos en vez del representante, contador lleno la solicitud, confirmar representante legal, solicitud de firma, tramite de firma, uanataca, enlace para el cliente, formulario de firma, link de firma, whatsapp, pagar firma, payphone, transferencia, comprobante de pago, confirmar correo, factura de la firma, registrar en uanataca, firma emitida, observada, corregir solicitud, enlace fijo, qr de firma, imprimir qr, cartel con qr, codigo qr, editar solicitud el cliente, corregir datos desde el enlace, certificado, p12, caducada, por caducar, renovar firma, firma invalida, xades, anf, security data, buscar firma, filtros, firmas por facturar
+version: 3.33
 orden: 20
 estado: activo
 ---
@@ -708,9 +708,18 @@ crear otra. Las fotos de más de 1 MB se reducen antes de enviarlas.
   del pago y las pestañas Pago y Facturación quedan como se facturaron.
 - Los documentos se validan por su contenido real: cédula y selfie deben ser
   fotos (JPG, PNG, WEBP); los de la empresa, PDF; máximo 5 MB.
+- Al generar la factura (pago aprobado, Payphone, a crédito o regalía) el sistema
+  la **envía al SRI en el acto**. El aviso de la acción dice si quedó
+  autorizada; si no, sale como **advertencia** con el estado y el motivo que
+  dio el SRI (devuelta, no autorizada, en procesamiento o el error).
+- Todo envío que no termina autorizado queda en el **historial** de la firma
+  (*Factura enviada al SRI: …* o *No se pudo enviar la factura al SRI*), una
+  sola vez por motivo aunque el reintento automático lo repita.
 - Si el SRI no responde al momento del pago, la factura queda en borrador y el
   sistema la reintenta automáticamente (hasta 3 días); el correo de
-  confirmación sale cuando queda autorizada.
+  confirmación sale cuando queda autorizada. Pasados los 3 días se deja de
+  reintentar: envíela desde Facturas de Venta o con **Reenviar factura y
+  confirmación**.
 
 ## Integraciones con otros módulos
 
@@ -729,6 +738,11 @@ crear otra. Las fotos de más de 1 MB se reducen antes de enviarlas.
   en la configuración del módulo.
 - **«Configure el usuario responsable del módulo de firmas»**: guarde la
   configuración (engranaje) eligiendo un usuario.
+- **El aviso dice «La factura NO quedó autorizada por el SRI»**: el trámite
+  y el cobro sí se registraron. Lea el motivo en el aviso o en el historial de
+  la firma, corríjalo (datos del cliente, firma de la empresa vencida, etc.) y
+  vuelva a enviarla desde Facturas de Venta o con **Reenviar factura y
+  confirmación**.
 - **El cliente no recibió el correo con la factura**: revise que la factura
   esté autorizada y el correo de la empresa configurado; en la pestaña Trámite
   use **Reenviar factura y confirmación** o, si el cliente lo confirmó por
@@ -894,6 +908,7 @@ archivo, y volver a cargar la firma no lo soluciona.
 
 ## Historial de cambios
 
+- **3.33** — **Resultado del SRI a la vista**: al aprobar el pago, registrar a crédito o como regalía, el aviso dice si la factura quedó autorizada por el SRI; si no, sale como advertencia con el motivo. Los errores al enviarla (antes solo en el registro técnico) quedan en el historial de la firma, sin repetirse en cada reintento automático.
 - **3.32** — **Solicitudes a medias ya no se duplican**: si el titular vuelve a llenar un enlace (fijo, de vendedor o enviado) con la misma identificación y tiene una solicitud en *Borrador*, *Observada* o *Pendiente de pago*, se le lleva a esa solicitud para que la complete en lugar de crear otra.
 - **3.31** — **Texto del video del titular de 65 años o más**: el enlace del cliente y la ficha muestran la frase que debe decir en el video: *Hoy (fecha de hoy), yo (nombres completos) autorizo emitir mi firma electrónica al correo (correo)*. El video ya no pide mostrar la cédula: basta el rostro visible.
 - **3.30** — **Video del titular de 65 años o más**: si la fecha de nacimiento indica 65 años o más, el enlace del cliente y la ficha piden un **video de verificación** (MP4, WEBM o MOV, hasta 20 MB) como documento obligatorio, y se envía a Uanataca en el campo `seniorVideo`.

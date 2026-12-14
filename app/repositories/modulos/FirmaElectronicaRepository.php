@@ -908,6 +908,25 @@ class FirmaElectronicaRepository extends BaseRepository
         ]);
     }
 
+    /**
+     * Igual que crearEvento(), pero no repite el evento si el último de ese mismo tipo
+     * ya dice lo mismo (el cron reintenta el SRI cada 5 minutos: un solo registro por error).
+     */
+    public function crearEventoSiCambia(int $idEmpresa, int $idFirma, string $tipo, string $titulo, ?string $detalle, ?int $idUsuario): void
+    {
+        $st = $this->db->prepare(
+            "SELECT titulo, detalle FROM firmas_electronicas_eventos
+             WHERE id_firma = :f AND id_empresa = :ie AND tipo = :t AND eliminado = false
+             ORDER BY id DESC LIMIT 1"
+        );
+        $st->execute([':f' => $idFirma, ':ie' => $idEmpresa, ':t' => $tipo]);
+        $ult = $st->fetch(PDO::FETCH_ASSOC);
+        if ($ult && (string) $ult['titulo'] === mb_substr($titulo, 0, 200) && (string) ($ult['detalle'] ?? '') === (string) ($detalle ?? '')) {
+            return;
+        }
+        $this->crearEvento($idEmpresa, $idFirma, $tipo, $titulo, $detalle, false, $idUsuario);
+    }
+
     public function getEventos(int $idFirma, int $idEmpresa, bool $soloCliente = false): array
     {
         $filtro = $soloCliente ? 'AND ev.visible_cliente = true' : '';
