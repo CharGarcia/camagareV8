@@ -861,10 +861,16 @@ class AsientoProgramadoService
      * SOLO completa lo que falta: si ese lugar ya tiene cuenta no la cambia (eso se hace a conciencia
      * en Configuración Contable). Una transacción, bajo candado del destino, con auditoría.
      *
-     * @return array{mensaje:string, cuenta:string}
+     * Si el llamador ya tiene una transacción abierta (aprobación de una propuesta de la Red
+     * Contable), corre dentro de ella. $origen va al log de la regla.
+     *
+     * @return array{mensaje:string, cuenta:string, id_asiento_programado?:int}
      */
-    public function asignarCuentaDesdeAviso(array $d, int $idEmpresa, int $idUsuario): array
+    public function asignarCuentaDesdeAviso(array $d, int $idEmpresa, int $idUsuario, ?string $origen = null): array
     {
+        if ($origen !== null && trim($origen) !== '') {
+            $this->origenAviso = trim($origen);
+        }
         $cuenta = $this->repo->getCuentaMovimientoEmpresa($idEmpresa, (int) ($d['id_cuenta'] ?? 0));
         if ($cuenta === null) {
             throw new Exception('Elija una cuenta de movimiento del plan de cuentas de la empresa.');
@@ -900,7 +906,7 @@ class AsientoProgramadoService
         $this->validarNaturalezaCuenta(['id_asiento_tipo' => $idAsientoTipo, 'id_cuenta' => (int) $cuenta['id']], $idEmpresa);
 
         $servicioReglas = new ReglaPalabraClaveService();
-        $this->db->beginTransaction();
+        $propia = $this->abrirTransaccionAviso();
         try {
             if ($idRegla > 0) {
                 $regla = (new \App\repositories\modulos\ReglaPalabraClaveRepository())->getById($idEmpresa, $idRegla);
@@ -923,10 +929,10 @@ class AsientoProgramadoService
             $existente = $this->repo->getReglaEntidadPorAsientoTipo($idEmpresa, 'palabra_clave', $idRegla, $idAsientoTipo);
             $res = $this->guardarReglaDesdeAviso($existente, $data, $cuenta, "«{$concepto['concepto']}»",
                 "la regla por palabra clave «{$regla['nombre']}»", $idEmpresa, $idUsuario);
-            $this->db->commit();
+            $this->cerrarTransaccionAviso($propia);
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) {
-                $this->db->rollBack();
+                $this->deshacerTransaccionAviso($propia);
             }
             throw $e;
         }
@@ -998,7 +1004,7 @@ class AsientoProgramadoService
         $this->rules->validar($data);
         $this->validarNaturalezaCuenta($data, $idEmpresa);
 
-        $this->db->beginTransaction();
+        $propia = $this->abrirTransaccionAviso();
         try {
             $this->repo->lockAsignacionConcepto($idEmpresa, $tipoReferencia, (string) ($referenciaTexto ?? $idReferencia), $idAsientoTipo);
 
@@ -1008,11 +1014,11 @@ class AsientoProgramadoService
                 default                      => $this->repo->getReglaEntidadPorAsientoTipo($idEmpresa, $tipoReferencia, (int) $idReferencia, $idAsientoTipo),
             };
             $res = $this->guardarReglaDesdeAviso($existente, $data, $cuenta, "«{$concepto['concepto']}»", $donde, $idEmpresa, $idUsuario);
-            $this->db->commit();
+            $this->cerrarTransaccionAviso($propia);
             return $res;
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) {
-                $this->db->rollBack();
+                $this->deshacerTransaccionAviso($propia);
             }
             throw $e;
         }
@@ -1066,7 +1072,7 @@ class AsientoProgramadoService
         $this->rules->validar($data);
         $nombre = trim((string) $registro['nombre']);
 
-        $this->db->beginTransaction();
+        $propia = $this->abrirTransaccionAviso();
         try {
             $this->repo->lockAsignacionConcepto($idEmpresa, $tipoReferencia, (string) $id, 0);
             $registro = $this->repo->getRegistroConCuentaFlujo($tabla, $idEmpresa, $id, $tipoReferencia);
@@ -1082,10 +1088,10 @@ class AsientoProgramadoService
             }
             $existente = !empty($registro['id_regla']) ? $this->repo->findByIdAndEmpresa((int) $registro['id_regla'], $idEmpresa) : null;
             $res = $this->guardarReglaDesdeAviso($existente, $data, $cuenta, "{$que} «{$nombre}»", '', $idEmpresa, $idUsuario);
-            $this->db->commit();
+            $this->cerrarTransaccionAviso($propia);
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) {
-                $this->db->rollBack();
+                $this->deshacerTransaccionAviso($propia);
             }
             throw $e;
         }
@@ -1093,9 +1099,15 @@ class AsientoProgramadoService
         // Concepto de anticipo: la misma cuenta pasa a la forma de anticipo si aún no tiene (lo
         // mismo que hace Configuración Contable). Es un complemento: si falla, lo asignado queda.
         if ($clase === 'opcion' && trim((string) $registro['comportamiento']) !== '') {
+            // Dentro de la transacción de otro (Red Contable) va en su SAVEPOINT: un fallo del
+            // complemento no debe abortar la transacción de afuera.
+            $sp = !$propia;
             try {
+                if ($sp) { $this->db->exec('SAVEPOINT aviso_anticipo'); }
                 (new OpcionIngresoEgresoService())->propagarCuentaAnticipoAFormas($idEmpresa, $idUsuario, (string) $registro['comportamiento'], (int) $cuenta['id']);
+                if ($sp) { $this->db->exec('RELEASE SAVEPOINT aviso_anticipo'); }
             } catch (\Throwable $e) {
+                if ($sp) { $this->db->exec('ROLLBACK TO SAVEPOINT aviso_anticipo'); }
                 \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             }
         }
@@ -1145,10 +1157,41 @@ class AsientoProgramadoService
             'asientos_programados',
             $id,
             $existente ?: null,
-            ($nuevo ?: []) + ['origen' => 'aviso de asientos pendientes']
+            ($nuevo ?: []) + ['origen' => $this->origenAviso]
         );
         $aQue = str_starts_with($que, 'el ') ? 'al ' . substr($que, 3) : 'a ' . $que; // «a el concepto» → «al concepto»
-        return ['mensaje' => "Cuenta {$etiqueta} asignada {$aQue}{$en}.", 'cuenta' => $etiqueta];
+        return ['mensaje' => "Cuenta {$etiqueta} asignada {$aQue}{$en}.", 'cuenta' => $etiqueta, 'id_asiento_programado' => $id];
+    }
+
+    /** Quién originó la asignación desde el aviso (va al log de la regla). */
+    private string $origenAviso = 'aviso de asientos pendientes';
+
+    /**
+     * Las asignaciones desde el aviso abren su transacción; si el llamador ya tiene una (aprobación
+     * de una propuesta de la Red Contable, que guarda la regla y la propuesta juntas) corren dentro
+     * de ella y es el llamador quien confirma o deshace.
+     */
+    private function abrirTransaccionAviso(): bool
+    {
+        if ($this->db->inTransaction()) {
+            return false;
+        }
+        $this->db->beginTransaction();
+        return true;
+    }
+
+    private function cerrarTransaccionAviso(bool $propia): void
+    {
+        if ($propia) {
+            $this->db->commit();
+        }
+    }
+
+    private function deshacerTransaccionAviso(bool $propia): void
+    {
+        if ($propia && $this->db->inTransaction()) {
+            $this->db->rollBack();
+        }
     }
 
     /**

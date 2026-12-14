@@ -225,11 +225,31 @@ class RedContadorService
             $this->repo->marcarCorreoVerificado((int) $m['id']);
             $this->log->registrar(0, null, 'RED_CORREO_VERIFICADO', self::TABLA, (int) $m['id'], null, ['correo' => $m['correo']]);
             $this->db->commit();
-            return (string) $m['nombres'];
         } catch (\Throwable $e) {
             $this->db->rollBack();
             throw $e;
         }
+        // El enlace se borra al confirmar: un segundo clic no llega aquí ni repite el aviso.
+        $this->avisarEnRevision($m);
+        return (string) $m['nombres'];
+    }
+
+    /**
+     * Aviso al postulante de que su postulación quedó en manos del equipo de CMG: se envía
+     * cuando la postulación ya es visible para el supervisor (correo confirmado en la web, o
+     * «Unirme a la Red» desde el sistema). Si el correo falla no se deshace nada.
+     */
+    private function avisarEnRevision(array $m): void
+    {
+        if (empty($m['correo'])) {
+            return;
+        }
+        $this->correo([(string) $m['correo']], 'Recibimos tu postulación — Red Contable CaMaGaRe', $this->plantilla(
+            'Hola, ' . $m['nombres'],
+            ['Gracias por postular a la Red Contable CaMaGaRe. Tu postulación está completa y el equipo de CMG la está revisando.',
+             'Cuando terminemos la revisión te escribiremos a este correo con la respuesta. No necesitas hacer nada más mientras tanto.'],
+            '', '', 'Si no enviaste esta postulación, puedes ignorar este mensaje.'
+        ));
     }
 
     // ─── Postulación de un usuario del sistema ─────────────────────────────────
@@ -297,7 +317,9 @@ class RedContadorService
             $this->db->rollBack();
             throw $e;
         }
-        return $this->repo->getPorId($id) ?? [];
+        $registro = $this->repo->getPorId($id) ?? [];
+        $this->avisarEnRevision($registro ?: $datos);
+        return $registro;
     }
 
     // ─── Supervisor de CMG ──────────────────────────────────────────────────────

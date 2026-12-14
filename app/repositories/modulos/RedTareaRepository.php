@@ -77,7 +77,7 @@ class RedTareaRepository extends BaseRepository
         $orderBy = OrdenListado::clausula($orden, self::MAPA_ORDEN, 't.created_at', 't.id DESC');
         $limit = $perPage > 0 ? ' LIMIT ' . (int) $perPage . ' OFFSET ' . (int) (max(1, $page) - 1) * $perPage : '';
 
-        $sql = "SELECT t.id, t.tipo, t.titulo, t.descripcion, t.estado, t.fecha_limite, t.created_at, t.created_by,
+        $sql = "SELECT t.id, t.tipo, t.titulo, t.descripcion, t.estado, t.fecha_limite, t.periodo_desde, t.periodo_hasta, t.created_at, t.created_by,
                        u.nombre AS solicitante,
                        (SELECT COUNT(*) FROM red_tareas_items i
                          WHERE i.id_tarea = t.id AND i.eliminado = false AND i.estado_revision <> 'rechazado') AS items_total,
@@ -138,8 +138,8 @@ class RedTareaRepository extends BaseRepository
     public function insertar(array $d): int
     {
         $st = $this->db->prepare(
-            "INSERT INTO red_tareas (id_empresa, tipo, titulo, descripcion, estado, fecha_limite, solicitada_por, created_by, updated_by, updated_at)
-             VALUES (:e, :tipo, :titulo, :desc, 'solicitada', :limite, :u, :u, :u, now())
+            "INSERT INTO red_tareas (id_empresa, tipo, titulo, descripcion, estado, fecha_limite, periodo_desde, periodo_hasta, solicitada_por, created_by, updated_by, updated_at)
+             VALUES (:e, :tipo, :titulo, :desc, 'solicitada', :limite, :pd, :ph, :u, :u, :u, now())
              RETURNING id"
         );
         $st->execute([
@@ -148,6 +148,8 @@ class RedTareaRepository extends BaseRepository
             ':titulo' => $d['titulo'],
             ':desc'   => $d['descripcion'],
             ':limite' => $d['fecha_limite'],
+            ':pd'     => $d['periodo_desde'] ?? null,
+            ':ph'     => $d['periodo_hasta'] ?? null,
             ':u'      => $d['id_usuario'],
         ]);
         return (int) $st->fetchColumn();
@@ -159,12 +161,13 @@ class RedTareaRepository extends BaseRepository
         $st = $this->db->prepare(
             "UPDATE red_tareas
                 SET tipo = :tipo, titulo = :titulo, descripcion = :desc, fecha_limite = :limite,
+                    periodo_desde = :pd, periodo_hasta = :ph,
                     updated_by = :u, updated_at = now()
               WHERE id = :id AND id_empresa = :e AND eliminado = false"
         );
         $st->execute([
             ':tipo' => $d['tipo'], ':titulo' => $d['titulo'], ':desc' => $d['descripcion'],
-            ':limite' => $d['fecha_limite'], ':u' => $idUsuario, ':id' => $id, ':e' => $idEmpresa,
+            ':limite' => $d['fecha_limite'], ':pd' => $d['periodo_desde'] ?? null, ':ph' => $d['periodo_hasta'] ?? null, ':u' => $idUsuario, ':id' => $id, ':e' => $idEmpresa,
         ]);
     }
 

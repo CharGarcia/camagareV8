@@ -127,11 +127,12 @@ class RedSupervisionService
      * Asigna (o reasigna) la solicitud. Las instrucciones, si vienen, quedan como el
      * primer mensaje del supervisor en el canal de la Red.
      *
-     * @return array{correos_enviados: bool}
+     * @return array{correos_enviados: bool, diagnostico: bool}
      */
-    public function asignar(int $id, int $idMiembro, int $idRevisor, string $accesoHasta, string $instrucciones, int $idSupervisor): array
+    public function asignar(int $id, int $idMiembro, int $idRevisor, string $accesoHasta, string $instrucciones, int $idSupervisor, string $valorAcordado = ''): array
     {
         $instrucciones = trim($instrucciones) !== '' ? RedEmpresaRules::normalizarMensaje($instrucciones) : '';
+        $valor = RedSupervisionRules::normalizarValorAcordado($valorAcordado);
         $avisar = [];
 
         $this->db->beginTransaction();
@@ -157,14 +158,15 @@ class RedSupervisionService
             $hasta = RedSupervisionRules::normalizarAccesoHasta($accesoHasta, $tarea['fecha_limite']);
 
             $idRev = $idRevisor > 0 ? $idRevisor : null;
-            $this->repo->asignar($id, $idMiembro, $idRev, $hasta, $idSupervisor);
+            $this->repo->asignar($id, $idMiembro, $idRev, $hasta, $idSupervisor, $valor);
             if ($instrucciones !== '') {
                 $this->tareaRepo->insertarMensaje($id, (int) $tarea['id_empresa'], $idSupervisor, 'red', 'supervisor', $instrucciones);
             }
 
-            $antes = ['estado' => $tarea['estado'], 'id_contador' => $tarea['id_contador'], 'id_revisor' => $tarea['id_revisor'], 'acceso_hasta' => $tarea['acceso_hasta']];
+            $antes = ['estado' => $tarea['estado'], 'id_contador' => $tarea['id_contador'], 'id_revisor' => $tarea['id_revisor'], 'acceso_hasta' => $tarea['acceso_hasta'],
+                      'valor_acordado' => $tarea['valor_acordado'] ?? null];
             $despues = ['estado' => $tarea['estado'] === 'solicitada' ? 'asignada' : $tarea['estado'],
-                        'id_contador' => $idMiembro, 'id_revisor' => $idRev, 'acceso_hasta' => $hasta,
+                        'id_contador' => $idMiembro, 'id_revisor' => $idRev, 'acceso_hasta' => $hasta, 'valor_acordado' => $valor,
                         'instrucciones' => $instrucciones !== ''];
             $this->log->registrar($idSupervisor, (int) $tarea['id_empresa'],
                 $tarea['id_contador'] === null ? 'RED_TAREA_ASIGNAR' : 'RED_TAREA_REASIGNAR', 'red_tareas', $id, $antes, $despues);
@@ -188,7 +190,28 @@ class RedSupervisionService
         foreach ($avisar as [$m, $papel]) {
             $ok = $this->avisarAsignacion($m, $papel, $tarea, $hasta) && $ok;
         }
-        return ['correos_enviados' => $ok];
+
+        // Primera asignación de un trabajo con periodo: se toma la foto de los documentos sin
+        // asiento para que la Red la encuentre al entrar. No es parte de la asignación: si falla,
+        // la asignación queda igual y el supervisor puede diagnosticar a mano.
+        $diagnostico = false;
+        if (empty($tarea['diagnostico_at']) && RedContadores::esTrabajoConPeriodo((string) $tarea['tipo'])) {
+            try {
+                $this->actualizarDiagnostico($id, $idSupervisor);
+                $diagnostico = true;
+            } catch (\Throwable $e) {
+                ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => 'diagnostico_al_asignar', 'id_tarea' => $id]);
+            }
+        }
+        // Revisión contable: también la foto de los hallazgos de Auditoría Contable del periodo.
+        if (empty($tarea['hallazgos_at']) && (string) $tarea['tipo'] === 'revision_contable') {
+            try {
+                $this->actualizarHallazgos($id, $idSupervisor);
+            } catch (\Throwable $e) {
+                ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => 'hallazgos_al_asignar', 'id_tarea' => $id]);
+            }
+        }
+        return ['correos_enviados' => $ok, 'diagnostico' => $diagnostico];
     }
 
     // ─── Mensajes ───────────────────────────────────────────────────────────────
@@ -244,6 +267,89 @@ class RedSupervisionService
             }
             throw $e;
         }
+    }
+
+    // ─── Diagnóstico de documentos sin asiento ──────────────────────────────────
+
+    /**
+     * Toma la «foto» de los documentos sin asiento del periodo de la tarea: ensaya la generación
+     * de cada asiento sin grabar nada (DiagnosticoAsientosService) y guarda en la tarea, en datos,
+     * qué le falta a cada uno. La Red la consulta en la pestaña «Sin asiento» del expediente; se
+     * toma aquí y no en cada consulta del miembro porque el ensayo es pesado.
+     *
+     * @return array{pendientes:int, ensayados:int, generables:int, huecos:int, truncado:bool}
+     */
+    public function actualizarDiagnostico(int $id, int $idSupervisor): array
+    {
+        $tarea = $this->repo->getPorId($id);
+        if ($tarea === null) {
+            throw new \InvalidArgumentException('La solicitud no existe.');
+        }
+        RedSupervisionRules::validarAbierta($tarea);
+        RedSupervisionRules::validarEmpresaDisponible($tarea);
+        RedSupervisionRules::validarDiagnosticable($tarea);
+
+        // Fuera de toda transacción: el ensayo abre su propia conexión y la revierte.
+        $r = DiagnosticoAsientosService::crear()->ensayar((int) $tarea['id_empresa'],
+            (string) $tarea['periodo_desde'], (string) $tarea['periodo_hasta']);
+        $foto = RedContadores::fotoDiagnostico($r, (string) $tarea['periodo_desde'], (string) $tarea['periodo_hasta']);
+
+        $this->db->beginTransaction();
+        try {
+            $bloqueada = $this->repo->lockTarea($id);
+            if ($bloqueada === null) {
+                throw new \InvalidArgumentException('La solicitud no existe.');
+            }
+            $this->repo->guardarDiagnostico($id, json_encode($foto, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $idSupervisor);
+            $this->log->registrar($idSupervisor, (int) $tarea['id_empresa'], 'RED_DIAGNOSTICO', 'red_tareas', $id,
+                null, ['periodo' => $foto['desde'] . ' a ' . $foto['hasta']] + $foto['totales']);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+        return $foto['totales'];
+    }
+
+    /**
+     * Toma la foto de los hallazgos de Auditoría Contable del periodo (solo detección: no guarda
+     * incidencias ni toca el módulo de Auditoría Contable) y la deja en la tarea. La Red la lee en
+     * la pestaña «Hallazgos» de su expediente. Solo Revisión contable.
+     *
+     * @return array{total:int, truncado:bool}
+     */
+    public function actualizarHallazgos(int $id, int $idSupervisor): array
+    {
+        $tarea = $this->repo->getPorId($id);
+        if ($tarea === null) {
+            throw new \InvalidArgumentException('La solicitud no existe.');
+        }
+        RedSupervisionRules::validarAbierta($tarea);
+        RedSupervisionRules::validarEmpresaDisponible($tarea);
+        RedSupervisionRules::validarConHallazgos($tarea);
+
+        $hallazgos = (new \App\repositories\modulos\AuditoriaContableRepository())->detectarTodos((int) $tarea['id_empresa'], null,
+            (string) $tarea['periodo_desde'], (string) $tarea['periodo_hasta']);
+        $foto = RedContadores::fotoHallazgos($hallazgos, (string) $tarea['periodo_desde'], (string) $tarea['periodo_hasta']);
+
+        $this->db->beginTransaction();
+        try {
+            if ($this->repo->lockTarea($id) === null) {
+                throw new \InvalidArgumentException('La solicitud no existe.');
+            }
+            $this->repo->guardarHallazgos($id, json_encode($foto, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $idSupervisor);
+            $this->log->registrar($idSupervisor, (int) $tarea['id_empresa'], 'RED_HALLAZGOS', 'red_tareas', $id,
+                null, ['periodo' => $foto['desde'] . ' a ' . $foto['hasta'], 'total' => $foto['total']]);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+        return ['total' => $foto['total'], 'truncado' => $foto['truncado']];
     }
 
     // ─── Correos ────────────────────────────────────────────────────────────────

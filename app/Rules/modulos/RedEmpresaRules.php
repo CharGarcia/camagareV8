@@ -37,7 +37,7 @@ class RedEmpresaRules
     public static function validarAceptacion(bool $acepta, string $version): void
     {
         if (!$acepta) {
-            throw new \InvalidArgumentException('Para activar la Red debes aceptar los términos.');
+            throw new \InvalidArgumentException('Debes aceptar los términos de la Red para activarla o cambiar sus trabajos.');
         }
         if ($version !== RedContadores::TERMINOS_VERSION) {
             // La pantalla se abrió con otros términos (se actualizaron mientras tanto).
@@ -89,12 +89,59 @@ class RedEmpresaRules
             }
         }
 
+        [$pDesde, $pHasta] = RedContadores::esTrabajoConPeriodo($tipo)
+            ? self::normalizarPeriodo((string) ($d['periodo_desde'] ?? ''), (string) ($d['periodo_hasta'] ?? ''))
+            : [null, null];
+
         return [
-            'tipo'         => $tipo,
-            'titulo'       => $titulo,
-            'descripcion'  => $desc !== '' ? $desc : null,
-            'fecha_limite' => $limite !== '' ? $limite : null,
+            'tipo'          => $tipo,
+            'titulo'        => $titulo,
+            'descripcion'   => $desc !== '' ? $desc : null,
+            'fecha_limite'  => $limite !== '' ? $limite : null,
+            'periodo_desde' => $pDesde,
+            'periodo_hasta' => $pHasta,
         ];
+    }
+
+    /**
+     * Periodo de un trabajo de lectura: obligatorio, ya transcurrido o en curso (no en el
+     * futuro) y de un año como máximo.
+     *
+     * @return array{0:string,1:string}
+     */
+    public static function normalizarPeriodo(string $desde, string $hasta, ?string $hoy = null): array
+    {
+        $hoy ??= date('Y-m-d');
+        $desde = trim($desde);
+        $hasta = trim($hasta);
+        if ($desde === '' || $hasta === '') {
+            throw new \InvalidArgumentException('Indica el periodo a trabajar (desde y hasta).');
+        }
+        foreach ([$desde, $hasta] as $f) {
+            $dt = \DateTime::createFromFormat('Y-m-d', $f);
+            if (!$dt || $dt->format('Y-m-d') !== $f) {
+                throw new \InvalidArgumentException('Las fechas del periodo no son válidas.');
+            }
+        }
+        if ($desde > $hasta) {
+            throw new \InvalidArgumentException('En el periodo, «desde» no puede ser posterior a «hasta».');
+        }
+        if ($desde > $hoy) {
+            throw new \InvalidArgumentException('El periodo no puede empezar en el futuro.');
+        }
+        $dias = (int) (new \DateTime($desde))->diff(new \DateTime($hasta))->days + 1;
+        if ($dias > RedContadores::PERIODO_DIAS_MAXIMO) {
+            throw new \InvalidArgumentException('El periodo puede ser de un año como máximo.');
+        }
+        return [$desde, $hasta];
+    }
+
+    /** Solo se piden los trabajos que la Red ofrece hoy (Ingresos y Egresos quedaron para después). */
+    public static function validarTrabajoOfrecido(string $tipo): void
+    {
+        if (!RedContadores::esTrabajoOfrecido($tipo)) {
+            throw new \InvalidArgumentException('«' . RedContadores::etiquetaTrabajo($tipo) . '» ya no se ofrece en la Red Contable.');
+        }
     }
 
     /** La empresa edita o cancela solo mientras nadie empezó a trabajar. */

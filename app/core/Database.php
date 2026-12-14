@@ -97,4 +97,17 @@ class Database
     {
         self::$connection = null;
     }
+
+    /**
+     * Cambia la conexión compartida y devuelve la anterior (null si aún no se abría). Solo para un
+     * ENSAYO que no debe dejar nada grabado (App\core\ConexionEnsayo, DiagnosticoAsientosService):
+     * todo lo que se construya mientras tanto usa la conexión de ensayo. Quien la cambia debe
+     * devolver la anterior en un finally.
+     */
+    public static function reemplazarConexion(?\PDO $pdo): ?\PDO
+    {
+        $anterior = self::$connection;
+        self::$connection = $pdo;
+        return $anterior;
+    }
 }

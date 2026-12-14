@@ -54,7 +54,7 @@ class RedRevisionRepository extends BaseRepository
     public function getTarea(int $idTarea): ?array
     {
         $st = $this->db->prepare(
-            "SELECT t.id, t.id_empresa, t.tipo, t.estado, t.acceso_hasta, t.fecha_limite,
+            "SELECT t.id, t.id_empresa, t.tipo, t.estado, t.acceso_hasta, t.fecha_limite, t.periodo_desde, t.periodo_hasta,
                     t.id_contador, t.id_revisor, r.seudonimo,
                     c.id_usuario AS contador_usuario, c.nombres AS contador_nombres, c.correo AS contador_correo,
                     c.nivel AS contador_nivel, c.estado AS contador_estado,
@@ -76,9 +76,12 @@ class RedRevisionRepository extends BaseRepository
     public function cambiarEstadoTarea(int $idTarea, string $estado, int $idUsuario): void
     {
         $st = $this->db->prepare(
-            "UPDATE red_tareas SET estado = :s, updated_at = now(), updated_by = :u WHERE id = :t AND eliminado = false"
+            // aprobada_at: cuándo se terminó (base del conteo para pago, fase 2 paso 7).
+            "UPDATE red_tareas SET estado = :s, updated_at = now(), updated_by = :u,
+                    aprobada_at = CASE WHEN :s2 = 'aprobada' THEN now() ELSE aprobada_at END
+              WHERE id = :t AND eliminado = false"
         );
-        $st->execute([':s' => $estado, ':u' => $idUsuario, ':t' => $idTarea]);
+        $st->execute([':s' => $estado, ':s2' => $estado, ':u' => $idUsuario, ':t' => $idTarea]);
     }
 
     /** Cuántos registros hay en cada estado de revisión (claves de RedContadores::ESTADOS_ITEM). */

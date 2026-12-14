@@ -27,6 +27,8 @@ use App\Services\modulos\RedRevisionService;
  *   POST /red-contadores/entregar   pasa la tarea a revisión (paso 7)
  *   GET  /red-contadores/revisar    ?id= registros de una tarea que le toca revisar
  *   POST /red-contadores/resolver-item  aprobar / devolver / rechazar un registro
+ *   GET  /red-contadores/expediente      ?id= contabilidad del periodo (solo lectura, fase 2)
+ *   GET  /red-contadores/expediente-datos ?id=&vista= datos de cada pestaña (JSON)
  *
  * Las cuentas solo de la Red (usuarios.solo_red) no pueden salir de este controlador
  * (lista blanca en Application::run()).
@@ -245,6 +247,176 @@ class RedContadoresController extends Controller
         require MVC_APP . '/views/red_contadores/revisar.php';
     }
 
+    /**
+     * GET /red-contadores/expediente?id=N — la contabilidad del periodo de una tarea de lectura
+     * (Revisión contable, Cuentas para asientos), en el panel de la Red: el miembro nunca entra
+     * a la empresa. Diseño fase 2 §6-§7.
+     */
+    public function expediente(): void
+    {
+        $idTarea = (int) ($_GET['id'] ?? 0);
+        try {
+            $ctx = \App\Services\modulos\RedLecturaService::crear()->abrir((int) $_SESSION['id_usuario'], $idTarea);
+        } catch (\InvalidArgumentException $e) {
+            $_SESSION['red_aviso'] = ['tipo' => 'danger', 'msg' => $e->getMessage()];
+            $this->redirect(rtrim(BASE_URL, '/') . '/red-contadores');
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $_SESSION['red_aviso'] = ['tipo' => 'danger', 'msg' => 'No se pudo abrir el expediente. Intenta de nuevo en unos minutos.'];
+            $this->redirect(rtrim(BASE_URL, '/') . '/red-contadores');
+        }
+        $urlDatos = rtrim(BASE_URL, '/') . '/red-contadores/expediente-datos';
+        $urlVolver = rtrim(BASE_URL, '/') . '/red-contadores';
+        require MVC_APP . '/views/red_contadores/expediente.php';
+    }
+
+    /**
+     * GET /red-contadores/expediente-datos?id=N&vista=… — datos de una pestaña del expediente
+     * (JSON). Cada llamada vuelve a validar el acceso a la tarea.
+     *   vista = resumen | balance | cuentas | mayor (&cuenta=) | asientos (&q=&pagina=) | asiento (&asiento=) | sin_asiento
+     *           | hallazgos | observaciones | propuestas | cuentas_plan (&q=&tipo=) | cuentas_madre (&q=)
+     */
+    public function expedienteDatos(): void
+    {
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        $svc = \App\Services\modulos\RedLecturaService::crear();
+        try {
+            $ctx = $svc->contexto($idUsuario, (int) ($_GET['id'] ?? 0));
+            $datos = match ((string) ($_GET['vista'] ?? '')) {
+                'resumen'  => $svc->resumen($ctx),
+                'balance'  => $svc->balance($ctx),
+                'cuentas'  => $svc->cuentasConMovimiento($ctx),
+                'mayor'    => $svc->mayor($ctx, (int) ($_GET['cuenta'] ?? 0), $idUsuario),
+                'asientos' => $svc->asientos($ctx, (string) ($_GET['q'] ?? ''), (int) ($_GET['pagina'] ?? 1)),
+                'asiento'  => $svc->asiento($ctx, (int) ($_GET['asiento'] ?? 0), $idUsuario),
+                'sin_asiento' => $svc->sinAsiento($ctx),
+                'hallazgos'   => $svc->hallazgos($ctx),
+                'observaciones' => \App\Services\modulos\RedObservacionService::crear()->paraMiembro($idUsuario, $ctx['id_tarea']),
+                'propuestas'  => \App\Services\modulos\RedPropuestaService::crear()->paraMiembro($idUsuario, $ctx['id_tarea']),
+                'cuentas_plan' => self::soloCuentasAsientos($ctx)
+                    ? \App\Services\modulos\RedPropuestaService::crear()->buscarCuentas($ctx['id_empresa'], (string) ($_GET['q'] ?? ''), (string) ($_GET['tipo'] ?? '')) : [],
+                'cuentas_madre' => self::soloCuentasAsientos($ctx)
+                    ? \App\Services\modulos\RedPropuestaService::crear()->buscarMadres($ctx['id_empresa'], (string) ($_GET['q'] ?? '')) : [],
+                default    => throw new \InvalidArgumentException('Consulta no válida.'),
+            };
+            $this->json(['ok' => true, 'datos' => $datos]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'mensaje' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['ok' => false, 'mensaje' => 'No se pudo cargar la información. Intenta de nuevo en unos minutos.'], 500);
+        }
+    }
+
+    /**
+     * POST /red-contadores/propuesta — propuestas de cuenta desde el expediente (JSON).
+     *   accion = proponer (id_tarea, clave, nivel, id_cuenta | cuenta_nueva_*, justificacion)
+     *          | corregir (id, …) | quitar (id) | entregar (id_tarea)
+     *          | decidir (id, decision, observacion) — el revisor de la Red
+     */
+    public function propuesta(): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->json(['ok' => false, 'mensaje' => 'Consulta no válida.'], 405);
+        }
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        $svc = \App\Services\modulos\RedPropuestaService::crear();
+        $txt = static fn (string $k): string => is_string($_POST[$k] ?? null) ? $_POST[$k] : '';
+        $datos = [
+            'clave' => $txt('clave'), 'nivel' => $txt('nivel'), 'id_cuenta' => (int) ($_POST['id_cuenta'] ?? 0),
+            'cuenta_nueva_nombre' => $txt('cuenta_nueva_nombre'), 'cuenta_nueva_madre' => (int) ($_POST['cuenta_nueva_madre'] ?? 0),
+            'cuenta_nueva_codigo' => $txt('cuenta_nueva_codigo'), 'justificacion' => $txt('justificacion'),
+        ];
+        try {
+            $mensaje = match ($txt('accion')) {
+                'proponer' => ($svc->proponer($idUsuario, (int) ($_POST['id_tarea'] ?? 0), $datos) > 0) ? 'Propuesta guardada. Entrégala a revisión cuando termines.' : '',
+                'corregir' => ($svc->corregir($idUsuario, (int) ($_POST['id'] ?? 0), $datos) ?? 'Propuesta corregida.'),
+                'quitar'   => ($svc->quitar($idUsuario, (int) ($_POST['id'] ?? 0)) ?? 'Propuesta quitada.'),
+                'entregar' => 'Entregaste ' . $svc->entregar($idUsuario, (int) ($_POST['id_tarea'] ?? 0))['pendiente'] . ' propuesta(s) a revisión.',
+                'decidir'  => $svc->decidir($idUsuario, (int) ($_POST['id'] ?? 0), $txt('decision'), $txt('observacion'), 'red')['mensaje'],
+                default    => throw new \InvalidArgumentException('Acción no válida.'),
+            };
+            $this->json(['ok' => true, 'mensaje' => $mensaje]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'mensaje' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['ok' => false, 'mensaje' => 'No se pudo guardar. Intenta de nuevo en unos minutos.'], 500);
+        }
+    }
+
+    /**
+     * POST /red-contadores/observacion — Revisión contable desde el expediente (JSON).
+     *   accion = observar (id_tarea, tipo, importancia, ref_tipo, ref_id, hallazgo, recomendacion)
+     *          | corregir (id, …) | quitar (id) | conclusion (id_tarea, conclusion) | entregar (id_tarea)
+     *          | decidir (id, decision, observacion) | terminar (id_tarea) — el revisor de la Red
+     */
+    public function observacion(): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->json(['ok' => false, 'mensaje' => 'Consulta no válida.'], 405);
+        }
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        $svc = \App\Services\modulos\RedObservacionService::crear();
+        $txt = static fn (string $k): string => is_string($_POST[$k] ?? null) ? $_POST[$k] : '';
+        $datos = ['tipo' => $txt('tipo'), 'importancia' => $txt('importancia'), 'ref_tipo' => $txt('ref_tipo') ?: 'general',
+                  'ref_id' => (int) ($_POST['ref_id'] ?? 0), 'hallazgo' => $txt('hallazgo'), 'recomendacion' => $txt('recomendacion')];
+        $idTarea = (int) ($_POST['id_tarea'] ?? 0);
+        $id = (int) ($_POST['id'] ?? 0);
+        try {
+            switch ($txt('accion')) {
+                case 'observar':
+                    $svc->observar($idUsuario, $idTarea, $datos);
+                    $mensaje = 'Observación guardada. Entrégala con la conclusión cuando termines.';
+                    break;
+                case 'corregir':
+                    $svc->corregir($idUsuario, $id, $datos);
+                    $mensaje = 'Observación corregida.';
+                    break;
+                case 'quitar':
+                    $svc->quitar($idUsuario, $id);
+                    $mensaje = 'Observación quitada.';
+                    break;
+                case 'conclusion':
+                    $svc->guardarConclusion($idUsuario, $idTarea, $txt('conclusion'));
+                    $mensaje = 'Conclusión guardada.';
+                    break;
+                case 'entregar':
+                    $n = $svc->entregar($idUsuario, $idTarea);
+                    $mensaje = 'Entregaste la revisión: ' . $n['pendiente'] . ' observación(es) y la conclusión.';
+                    break;
+                case 'decidir':
+                    $r = $svc->decidir($idUsuario, $id, $txt('decision'), $txt('observacion'), 'red');
+                    $mensaje = ['aprobada' => 'Observación aprobada.', 'devuelta' => 'Observación devuelta para corregir.',
+                                'descartada' => 'Observación descartada.'][$r['estado']]
+                        . ($r['estado_tarea'] === 'aprobada' ? ' Revisión terminada: la tarea quedó aprobada.'
+                            : ($r['estado_tarea'] === 'devuelta' ? ' Revisión terminada: la tarea volvió a quien la hizo.' : ''));
+                    break;
+                case 'terminar':
+                    $svc->terminarRevision($idUsuario, $idTarea, 'red');
+                    $mensaje = 'Revisión terminada: la tarea quedó aprobada.';
+                    break;
+                default:
+                    throw new \InvalidArgumentException('Acción no válida.');
+            }
+            $this->json(['ok' => true, 'mensaje' => $mensaje]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'mensaje' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['ok' => false, 'mensaje' => 'No se pudo guardar. Intenta de nuevo en unos minutos.'], 500);
+        }
+    }
+
+    /** Los buscadores del plan de cuentas solo existen en Cuentas para asientos. */
+    private static function soloCuentasAsientos(array $ctx): bool
+    {
+        if ($ctx['tipo'] !== 'cuentas_asientos') {
+            throw new \InvalidArgumentException('Esta consulta no es parte de este trabajo.');
+        }
+        return true;
+    }
+
     /** POST /red-contadores/resolver-item — aprobar, devolver o rechazar un registro. */
     public function resolverItem(): void
     {
@@ -315,7 +487,8 @@ class RedContadoresController extends Controller
         $datos = [
             'miembro'  => $miembro,
             'tareas'   => $tareas,
-            'aprobadas' => $activo ? $revision->contarAprobadosDeMiembro((int) $miembro['id']) : 0,
+            // Lo aprobado (base del pago, fase 2 paso 7): este mes y en total.
+            'conteo'   => $activo ? \App\Services\modulos\RedPagoService::crear()->deMiembro((int) $miembro['id']) : [],
             'cuenta'   => $this->service->getCuenta($idUsuario) ?? [],
             'soloRed'  => !empty($_SESSION['solo_red']),
             'exito'    => $exito,

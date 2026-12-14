@@ -71,10 +71,16 @@ class RedEmpresaService
             $this->redRepo->lockEmpresa($idEmpresa);
             $antes = $this->redRepo->getPorEmpresa($idEmpresa);
 
-            if ($antes !== null && $antes['activo']) {
-                // Ya activa: solo cambian los trabajos (los términos ya están aceptados).
+            if ($antes !== null && $antes['activo'] && (string) $antes['terminos_version'] === RedContadores::TERMINOS_VERSION) {
+                // Ya activa con los términos vigentes: solo cambian los trabajos.
                 $this->redRepo->actualizarTrabajos((int) $antes['id'], $trabajos, $idUsuario);
                 $accion = 'RED_TRABAJOS';
+            } elseif ($antes !== null && $antes['activo']) {
+                // Activa con términos anteriores (p. ej. v0, que solo autorizaba registrar Ingresos y
+                // Egresos): para cambiar los trabajos hay que aceptar los vigentes.
+                RedEmpresaRules::validarAceptacion($acepta, $version);
+                $this->redRepo->reactivar((int) $antes['id'], $trabajos, RedContadores::TERMINOS_VERSION, $idUsuario, $ip);
+                $accion = 'RED_TERMINOS';
             } else {
                 RedEmpresaRules::validarAceptacion($acepta, $version);
                 if ($antes === null) {
@@ -210,6 +216,7 @@ class RedEmpresaService
                 return ['id' => (int) $previo['id_registro'], 'existia' => true];
             }
 
+            RedEmpresaRules::validarTrabajoOfrecido($datos['tipo']);
             RedEmpresaRules::validarRedActiva($this->redRepo->getPorEmpresa($idEmpresa), $datos['tipo']);
 
             $id = $this->tareaRepo->insertar($datos + ['id_empresa' => $idEmpresa, 'id_usuario' => $idUsuario]);
@@ -244,6 +251,7 @@ class RedEmpresaService
             }
             RedEmpresaRules::validarEditable($antes);
             if ($datos['tipo'] !== $antes['tipo']) {
+                RedEmpresaRules::validarTrabajoOfrecido($datos['tipo']);
                 RedEmpresaRules::validarRedActiva($this->redRepo->getPorEmpresa($idEmpresa), $datos['tipo']);
             }
 

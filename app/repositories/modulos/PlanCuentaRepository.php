@@ -255,6 +255,13 @@ class PlanCuentaRepository extends BaseRepository
     /**
      * Busca el último código hijo de un padre para autogenerar el siguiente.
      */
+    /** Candado de los códigos hijos de una cuenta hasta el fin de la transacción (§8). */
+    public function lockCodigoHijo(int $idEmpresa, string $codigoPadre): void
+    {
+        $st = $this->db->prepare("SELECT pg_advisory_xact_lock(hashtext('plan_cuenta_hijo:' || :e || ':' || :c))");
+        $st->execute([':e' => (string) $idEmpresa, ':c' => $codigoPadre]);
+    }
+
     public function getUltimoCodigoHijo(int $idEmpresa, string $codigoPadre): ?string
     {
         $nivelPadre = count(explode('.', $codigoPadre));

@@ -9,6 +9,7 @@ use App\Helpers\RedContadores;
 use App\Services\ErrorLogService;
 use App\controllers\RedContadoresController;
 use App\Services\modulos\RedContadorService;
+use App\Services\modulos\RedPagoService;
 use App\Services\modulos\RedRevisionService;
 use App\Services\modulos\RedSupervisionService;
 
@@ -396,7 +397,8 @@ class RedContadoresSupervisionController extends BaseModuloController
                 (int) ($_POST['id_revisor'] ?? 0),
                 (string) ($_POST['acceso_hasta'] ?? ''),
                 (string) ($_POST['instrucciones'] ?? ''),
-                $u
+                $u,
+                (string) ($_POST['valor_acordado'] ?? '')
             );
             return 'Asignación guardada.' . ($r['correos_enviados'] ? '' : ' No se pudo enviar el aviso por correo: avísale por otro medio.');
         });
@@ -415,6 +417,119 @@ class RedContadoresSupervisionController extends BaseModuloController
         $this->accionTarea(function (RedSupervisionService $sup, int $id, int $u): string {
             $sup->cancelar($id, (string) ($_POST['motivo'] ?? ''), $u);
             return 'Solicitud cancelada. La Red ya no puede entrar por ella.';
+        });
+    }
+
+    /** Toma la foto de los hallazgos de Auditoría Contable del periodo (Revisión contable). */
+    public function hallazgosTareaAjax(): void
+    {
+        $this->accionTarea(function (RedSupervisionService $sup, int $id, int $u): string {
+            $t = $sup->actualizarHallazgos($id, $u);
+            return $t['total'] === 0
+                ? 'Hallazgos actualizados: Auditoría Contable no encontró nada en el periodo.'
+                : 'Hallazgos actualizados: ' . $t['total'] . ' en el periodo' . ($t['truncado'] ? ' (la Red ve los primeros ' . RedContadores::FOTO_MAX_HALLAZGOS . ').' : '.');
+        });
+    }
+
+    /** GET …/observacionesTareaAjax?id=N — observaciones, conclusión e informe de una Revisión contable. */
+    public function observacionesTareaAjax(): void
+    {
+        $this->requireSupervisor();
+        try {
+            $this->json(['ok' => true, 'datos' => \App\Services\modulos\RedObservacionService::crear()->paraSupervisor((int) ($_GET['id'] ?? 0))]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'mensaje' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['ok' => false, 'mensaje' => 'No se pudieron cargar las observaciones.']);
+        }
+    }
+
+    /**
+     * POST …/observacionAccionAjax — el supervisor decide una observación (id, decision, observacion),
+     * termina la revisión (accion=terminar) o publica el informe (accion=publicar). Con id_tarea.
+     */
+    public function observacionAccionAjax(): void
+    {
+        $this->requireSupervisor();
+        $this->requireActualizar();
+        $svc = \App\Services\modulos\RedObservacionService::crear();
+        $u = (int) $_SESSION['id_usuario'];
+        $idTarea = (int) ($_POST['id_tarea'] ?? 0);
+        try {
+            switch ((string) ($_POST['accion'] ?? '')) {
+                case 'decidir':
+                    $r = $svc->decidir($u, (int) ($_POST['id'] ?? 0), (string) ($_POST['decision'] ?? ''), (string) ($_POST['observacion'] ?? ''), 'supervisor');
+                    $mensaje = ['aprobada' => 'Observación aprobada.', 'devuelta' => 'Observación devuelta para corregir.',
+                                'descartada' => 'Observación descartada.'][$r['estado']]
+                        . ($r['estado_tarea'] === 'aprobada' ? ' La revisión quedó aprobada: ya puedes publicar el informe.' : '');
+                    break;
+                case 'terminar':
+                    $svc->terminarRevision($u, $idTarea, 'supervisor');
+                    $mensaje = 'Revisión terminada: ya puedes publicar el informe.';
+                    break;
+                case 'publicar':
+                    $svc->publicarInforme($u, $idTarea);
+                    $mensaje = 'Informe publicado: la empresa ya lo ve en su solicitud y se le dejó un mensaje.';
+                    break;
+                default:
+                    throw new \InvalidArgumentException('Acción no válida.');
+            }
+            $t = RedSupervisionService::crear()->getTarea($idTarea);
+            $this->json(['ok' => true, 'mensaje' => $mensaje, 'tarea' => $t ? self::tareaJs($t) : null]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'mensaje' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['ok' => false, 'mensaje' => 'No se pudo completar la acción.']);
+        }
+    }
+
+    /** GET …/propuestasTareaAjax?id=N — propuestas de cuenta de la tarea (el supervisor decide todas). */
+    public function propuestasTareaAjax(): void
+    {
+        $this->requireSupervisor();
+        try {
+            $datos = \App\Services\modulos\RedPropuestaService::crear()
+                ->paraDecidir((int) $_SESSION['id_usuario'], (int) ($_GET['id'] ?? 0), 'supervisor');
+            $this->json(['ok' => true, 'datos' => $datos]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'mensaje' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['ok' => false, 'mensaje' => 'No se pudieron cargar las propuestas.']);
+        }
+    }
+
+    /** POST …/decidirPropuestaAjax — el supervisor aprueba, devuelve o rechaza una propuesta. */
+    public function decidirPropuestaAjax(): void
+    {
+        $this->requireSupervisor();
+        $this->requireActualizar();
+        try {
+            $r = \App\Services\modulos\RedPropuestaService::crear()->decidir((int) $_SESSION['id_usuario'], (int) ($_POST['id'] ?? 0),
+                (string) ($_POST['decision'] ?? ''), (string) ($_POST['observacion'] ?? ''), 'supervisor', null,
+                ['nombre' => (string) ($_POST['nombre'] ?? ''), 'codigo' => (string) ($_POST['codigo'] ?? '')]);
+            $this->json(['ok' => true, 'mensaje' => $r['mensaje'], 'estado_tarea' => $r['estado_tarea']]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'mensaje' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['ok' => false, 'mensaje' => 'No se pudo guardar la decisión.']);
+        }
+    }
+
+    /** Ensaya (sin grabar) los documentos sin asiento del periodo y guarda la foto en la tarea. */
+    public function diagnosticoTareaAjax(): void
+    {
+        $this->accionTarea(function (RedSupervisionService $sup, int $id, int $u): string {
+            $t = $sup->actualizarDiagnostico($id, $u);
+            if ($t['pendientes'] === 0) {
+                return 'Diagnóstico actualizado: el periodo no tiene documentos sin asiento.';
+            }
+            return 'Diagnóstico actualizado: ' . $t['pendientes'] . ' documento(s) sin asiento, '
+                . $t['generables'] . ' se generarían ya y ' . $t['huecos'] . ' cuenta(s) por definir.'
+                . ($t['truncado'] ? ' Se ensayó solo una parte (son muchos): vuelve a diagnosticar después de corregir.' : '');
         });
     }
 
@@ -527,6 +642,29 @@ class RedContadoresSupervisionController extends BaseModuloController
         return RedSupervisionService::crear()->getListado(self::VISTAS_TAREAS[$vista][1], trim((string) ($_GET['b'] ?? '')), 1, 0, $orden)['rows'];
     }
 
+    /** «Tomado el 13-12-2026 10:20:00: 4 sin asiento, 1 se generaría, 2 cuentas por definir». */
+    private static function textoDiagnostico(array $t): string
+    {
+        if (empty($t['diagnostico_at'])) {
+            return '';
+        }
+        $foto = json_decode((string) ($t['diagnostico'] ?? ''), true);
+        $tot = is_array($foto) ? ($foto['totales'] ?? []) : [];
+        return 'Tomado el ' . date('d-m-Y H:i:s', strtotime((string) $t['diagnostico_at'])) . ': '
+            . (int) ($tot['pendientes'] ?? 0) . ' sin asiento, ' . (int) ($tot['generables'] ?? 0) . ' se generarían ya, '
+            . (int) ($tot['huecos'] ?? 0) . ' cuenta(s) por definir' . (!empty($tot['truncado']) ? ' (ensayo parcial)' : '') . '.';
+    }
+
+    private static function textoHallazgos(array $t): string
+    {
+        if (empty($t['hallazgos_at'])) {
+            return '';
+        }
+        $foto = json_decode((string) ($t['hallazgos'] ?? ''), true);
+        return 'Tomada el ' . date('d-m-Y H:i:s', strtotime((string) $t['hallazgos_at'])) . ': '
+            . (int) (is_array($foto) ? ($foto['total'] ?? 0) : 0) . ' hallazgo(s) de Auditoría Contable en el periodo.';
+    }
+
     public static function vistaTareas(string $v): string
     {
         return isset(self::VISTAS_TAREAS[$v]) ? $v : 'por_asignar';
@@ -542,6 +680,178 @@ class RedContadoresSupervisionController extends BaseModuloController
                 : array_sum(array_map(static fn (string $e): int => (int) ($porEstado[$e] ?? 0), $estados));
         }
         return $out;
+    }
+
+    // ─── Conteo para el pago (fase 2, paso 7) ──────────────────────────────────
+
+    /** Clave de preferencias (columnas, orden) del conteo para pago. */
+    public const PREF_PAGOS = 'red_contadores_supervision_pagos';
+
+    /** Columnas del conteo: clave data-col => título. Pantalla, Excel y PDF salen de aquí. */
+    public const COLUMNAS_PAGOS = [
+        'nombres'       => 'Miembro',
+        'cedula'        => 'Cédula',
+        'nivel'         => 'Nivel',
+        'terminados'    => 'Trabajos terminados',
+        'valor'         => 'Valor acordado',
+        'propuestas'    => 'Propuestas aprobadas',
+        'observaciones' => 'Observaciones aprobadas',
+        'revisados'     => 'Trabajos revisados',
+        'transacciones' => 'Transacciones aprobadas',
+    ];
+
+    /** GET …/pagos?desde=&hasta=&b=&page= — lo aprobado de cada miembro en el periodo. */
+    public function pagos(): void
+    {
+        $this->requireSupervisor();
+        $perPage = $this->porPagina();
+        $prefs   = PreferenciasHelper::getPreferenciasVista(self::PREF_PAGOS);
+        $orden   = OrdenListado::leer($prefs, 'nombres', 'ASC');
+        $buscar  = trim((string) ($_GET['b'] ?? ''));
+        $page    = max(1, (int) ($_GET['page'] ?? 1));
+        $error   = '';
+        try {
+            [$desde, $hasta] = RedPagoService::periodo($_GET['desde'] ?? null, $_GET['hasta'] ?? null);
+        } catch (\InvalidArgumentException $e) {
+            $error = $e->getMessage();
+            [$desde, $hasta] = RedPagoService::periodo(null, null);
+        }
+        $res = RedPagoService::crear()->resumen($desde, $hasta, $buscar, $page, $perPage, $orden);
+
+        $this->viewWithLayout('layouts.main', 'modulos/red_contadores_supervision/pagos', [
+            'titulo'      => 'Conteo para pago de la Red Contable',
+            'perm'        => $this->getPermisos(),
+            'rutaModulo'  => $this->getRutaModulo(),
+            'desde'       => $desde,
+            'hasta'       => $hasta,
+            'error'       => $error,
+            'rows'        => $res['rows'],
+            'totales'     => $res['totales'],
+            'total'       => $res['total'],
+            'page'        => $page,
+            'perPage'     => $perPage,
+            'totalPages'  => max(1, (int) ceil($res['total'] / $perPage)),
+            'buscar'      => $buscar,
+            'orden'       => $orden,
+            'ordenJson'   => OrdenListado::aJson($orden),
+            'vistaConfig' => $prefs,
+        ]);
+    }
+
+    /** GET …/pagosDetalleAjax?id=N&desde=&hasta= — los trabajos de un miembro que cuentan en el periodo. */
+    public function pagosDetalleAjax(): void
+    {
+        $this->requireSupervisor();
+        try {
+            $this->json(['ok' => true, 'datos' => RedPagoService::crear()->detalle(
+                (int) ($_GET['id'] ?? 0), (string) ($_GET['desde'] ?? ''), (string) ($_GET['hasta'] ?? ''))]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'mensaje' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['ok' => false, 'mensaje' => 'No se pudo cargar el detalle.']);
+        }
+    }
+
+    public function exportPagosExcel(): void
+    {
+        $this->requireSupervisor();
+        try {
+            [$desde, $hasta, $rows, $tot] = $this->filasExportPagos();
+            $filas = array_map(static fn (array $r): array => array_values(self::filaPagoExport($r)), $rows);
+            $filas[] = array_values(self::filaPagoExport(['nombres' => 'TOTAL'] + $tot));
+            (new \App\Services\ReportService())->exportToExcel(
+                'RedContable_ConteoPago_' . str_replace('-', '', $desde) . '_' . str_replace('-', '', $hasta),
+                array_values(self::COLUMNAS_PAGOS),
+                $filas,
+                'Conteo para pago',
+                'Red Contable — Conteo para pago del ' . RedContadores::textoPeriodo($desde, $hasta)
+            );
+            exit;
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            header('Content-Type: text/html; charset=utf-8');
+            echo 'Error al generar Excel.';
+            exit;
+        }
+    }
+
+    public function exportPagosPdf(): void
+    {
+        $this->requireSupervisor();
+        try {
+            [$desde, $hasta, $rows, $tot] = $this->filasExportPagos();
+            $anchos = ['nombres' => 22, 'cedula' => 10, 'nivel' => 10, 'terminados' => 9, 'valor' => 10, 'propuestas' => 10,
+                       'observaciones' => 10, 'revisados' => 9, 'transacciones' => 10];
+            $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+            $html = '<style>table{width:100%;border-collapse:collapse;font-family:Arial;font-size:7.5pt}'
+                . 'th{background:#f2f2f2;border:1px solid #ccc;padding:3px;text-align:left}td{border:1px solid #ccc;padding:3px}'
+                . 'h1{font-size:13pt;margin:0;text-align:center}h2{font-size:9pt;margin:2px 0 8px;text-align:center;color:#666}</style>'
+                . '<page orientation="L" backtop="8mm" backbottom="8mm" backleft="8mm" backright="8mm">'
+                . '<h1>Red Contable CaMaGaRe</h1><h2>CONTEO PARA PAGO — ' . $e(RedContadores::textoPeriodo($desde, $hasta)) . '</h2><table><thead><tr>';
+            foreach (self::COLUMNAS_PAGOS as $k => $tit) {
+                $html .= '<th style="width:' . $anchos[$k] . '%">' . $e($tit) . '</th>';
+            }
+            $html .= '</tr></thead><tbody>';
+            $fila = function (array $r, bool $negrita) use ($anchos, $e): string {
+                $h = '<tr>';
+                foreach (self::filaPagoExport($r) as $k => $v) {
+                    $h .= '<td style="width:' . $anchos[$k] . '%;' . ($k === 'nombres' || $k === 'cedula' || $k === 'nivel' ? '' : 'text-align:right;')
+                        . ($negrita ? 'font-weight:bold;' : '') . '">' . $e($v) . '</td>';
+                }
+                return $h . '</tr>';
+            };
+            foreach ($rows as $r) {
+                $html .= $fila($r, false);
+            }
+            $html .= $fila(['nombres' => 'TOTAL'] + $tot, true) . '</tbody></table></page>';
+            $autoload = MVC_ROOT . '/vendor/autoload.php';
+            if (file_exists($autoload)) {
+                require_once $autoload;
+            }
+            $pdf = new \Spipu\Html2Pdf\Html2Pdf('L', 'A4', 'es');
+            $pdf->writeHTML($html);
+            $pdf->output('RedContable_ConteoPago_' . date('Ymd_His') . '.pdf', 'D');
+            exit;
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            header('Content-Type: text/html; charset=utf-8');
+            echo 'Error al generar PDF.';
+            exit;
+        }
+    }
+
+    /** @return array{0:string,1:string,2:array,3:array} desde, hasta, filas (sin paginar), totales */
+    private function filasExportPagos(): array
+    {
+        [$desde, $hasta] = RedPagoService::periodo($_GET['desde'] ?? null, $_GET['hasta'] ?? null);
+        // leer() toma primero ?orden= (enlace de exportación) y si no, la preferencia guardada.
+        $orden = OrdenListado::leer(PreferenciasHelper::getPreferenciasVista(self::PREF_PAGOS), 'nombres', 'ASC');
+        $res = RedPagoService::crear()->resumen($desde, $hasta, trim((string) ($_GET['b'] ?? '')), 1, 0, $orden);
+        return [$desde, $hasta, $res['rows'], $res['totales']];
+    }
+
+    /** Una fila del conteo en el orden de COLUMNAS_PAGOS (pantalla, Excel y PDF). */
+    public static function filaPagoExport(array $r): array
+    {
+        return [
+            'nombres'       => (string) ($r['nombres'] ?? ''),
+            'cedula'        => (string) ($r['cedula'] ?? ''),
+            'nivel'         => isset($r['nivel']) ? RedContadores::etiquetaNivel((string) $r['nivel']) : '',
+            'terminados'    => (string) (int) ($r['terminados'] ?? 0),
+            'valor'         => number_format((float) ($r['valor'] ?? 0), 2, '.', ''),
+            'propuestas'    => (string) (int) ($r['propuestas'] ?? 0),
+            'observaciones' => (string) (int) ($r['observaciones'] ?? 0),
+            'revisados'     => (string) (int) ($r['revisados'] ?? 0),
+            'transacciones' => (string) (int) ($r['transacciones'] ?? 0),
+        ];
+    }
+
+    public static function urlExportPagos(string $accion, string $desde, string $hasta, string $buscar, array $orden): string
+    {
+        return rtrim(BASE_URL, '/') . '/' . RedContadores::RUTA_SUPERVISION . '/' . $accion
+            . '?desde=' . urlencode($desde) . '&hasta=' . urlencode($hasta) . '&b=' . urlencode($buscar)
+            . '&orden=' . urlencode(OrdenListado::aCadena($orden));
     }
 
     public static function urlExportTareas(string $accion, string $vista, string $buscar, array $orden): string
@@ -600,6 +910,13 @@ class RedContadoresSupervisionController extends BaseModuloController
             'descripcion'       => (string) ($t['descripcion'] ?? ''),
             'fecha'             => $f($t['created_at']),
             'fecha_limite'      => $f($t['fecha_limite'], 'd-m-Y'),
+            'periodo_txt'       => RedContadores::textoPeriodo($t['periodo_desde'] ?? null, $t['periodo_hasta'] ?? null),
+            'mismo_nivel'       => RedContadores::revisaMismoNivel((string) $t['tipo']),
+            'valor_acordado'    => $t['valor_acordado'] !== null && $t['valor_acordado'] !== '' ? (string) $t['valor_acordado'] : '',
+            'diagnosticable'    => RedContadores::esTrabajoConPeriodo((string) $t['tipo']) && !empty($t['periodo_desde']),
+            'diagnostico_txt'   => self::textoDiagnostico($t),
+            'con_hallazgos'     => (string) $t['tipo'] === 'revision_contable' && !empty($t['periodo_desde']),
+            'hallazgos_txt'     => self::textoHallazgos($t),
             'solicitante'       => (string) ($t['solicitante'] ?? ''),
             'id_miembro'        => $t['id_contador'] !== null ? (int) $t['id_contador'] : null,
             'id_revisor'        => $t['id_revisor'] !== null ? (int) $t['id_revisor'] : null,

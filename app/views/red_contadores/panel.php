@@ -5,7 +5,7 @@
  *
  * @var array|null  $miembro  registro en red_contadores (null = nunca postuló)
  * @var array       $tareas   trabajos y revisiones del miembro (seudónimo, sin la empresa real)
- * @var int         $aprobadas transacciones aprobadas de los trabajos que hizo (base del pago)
+ * @var array       $conteo   lo aprobado del miembro: ['mes' => …, 'total' => …] (RedPagoService::deMiembro)
  * @var array       $cuenta   usuario de la sesión (nombre, cedula, mail)
  * @var bool        $soloRed
  * @var string|null $exito
@@ -89,11 +89,46 @@ require MVC_APP . '/views/publica/red-contadores/_cabecera.php';
                     <div class="small text-secondary">
                         Nivel: <strong><?= $e(RedContadores::etiquetaNivel($miembro['nivel'])) ?></strong>
                         · desde el <?= $e(date('d-m-Y', strtotime((string) ($miembro['resuelto_at'] ?? $miembro['created_at'])))) ?>
-                        · Transacciones aprobadas: <strong><?= (int) $aprobadas ?></strong>
                     </div>
                 </div>
                 <?= RedContadores::badgeMiembro('aprobado') ?>
             </div>
+        </div>
+
+        <?php
+        // Lo aprobado, base del pago (fase 2, paso 7). La transferencia la acuerda CMG por fuera.
+        $cm = $conteo['mes'] ?? [];
+        $ct = $conteo['total'] ?? [];
+        $indicadores = [
+            ['terminados', 'Trabajos terminados', 'bi-check2-circle', 'success'],
+            ['valor', 'Valor acordado', 'bi-cash-coin', 'primary'],
+            ['propuestas', 'Propuestas aprobadas', 'bi-lightbulb', 'warning'],
+            ['observaciones', 'Observaciones aprobadas', 'bi-chat-square-text', 'info'],
+            ['revisados', 'Trabajos revisados', 'bi-clipboard-check', 'secondary'],
+        ];
+        if (($ct['transacciones'] ?? 0) > 0) {
+            $indicadores[] = ['transacciones', 'Transacciones aprobadas', 'bi-receipt', 'secondary'];
+        }
+        ?>
+        <div class="card border-0 shadow-sm p-3 mb-3">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                <h6 class="fw-bold mb-0"><i class="bi bi-graph-up me-2 text-primary"></i>Lo aprobado de tu trabajo</h6>
+                <span class="small text-muted">Este mes · desde que estás en la Red</span>
+            </div>
+            <div class="row g-2">
+                <?php foreach ($indicadores as [$k, $txt, $ico, $color]): ?>
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <div class="border rounded-3 p-2 h-100">
+                            <div class="small text-muted"><i class="bi <?= $ico ?> text-<?= $color ?> me-1"></i><?= $e($txt) ?></div>
+                            <div class="fw-bold">
+                                <?= $k === 'valor' ? '$' . number_format((float) ($cm[$k] ?? 0), 2) : (int) ($cm[$k] ?? 0) ?>
+                                <span class="small fw-normal text-muted">· <?= $k === 'valor' ? '$' . number_format((float) ($ct[$k] ?? 0), 2) : (int) ($ct[$k] ?? 0) ?></span>
+                            </div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <div class="small text-muted mt-2">El valor acordado es el de los trabajos que hiciste y quedaron terminados. El pago lo coordina el supervisor de CMG.</div>
         </div>
 
         <div class="card border-0 shadow-sm">
@@ -118,6 +153,7 @@ require MVC_APP . '/views/publica/red-contadores/_cabecera.php';
                                     </div>
                                     <div class="small text-secondary">
                                         <?= $t['papel'] === 'trabajo' ? '<i class="bi bi-pencil-square me-1"></i>Te toca hacerlo' : '<i class="bi bi-check2-square me-1"></i>Te toca revisarlo' ?>
+                                        <?php if (($per = RedContadores::textoPeriodo($t['periodo_desde'] ?? null, $t['periodo_hasta'] ?? null)) !== ''): ?> · Periodo <?= $e($per) ?><?php endif; ?>
                                         <?php if (!empty($t['fecha_limite'])): ?> · Fecha límite <?= $e(date('d-m-Y', strtotime((string) $t['fecha_limite']))) ?><?php endif; ?>
                                         <?php if (!empty($t['acceso_hasta']) && in_array($t['estado'], RedContadores::ESTADOS_ABIERTOS, true)): ?> · Acceso hasta <?= $e(date('d-m-Y H:i', strtotime((string) $t['acceso_hasta']))) ?><?php endif; ?>
                                     </div>
@@ -139,8 +175,18 @@ require MVC_APP . '/views/publica/red-contadores/_cabecera.php';
                                     $puedeEntregar = $t['papel'] === 'trabajo'
                                         && in_array($t['estado'], RedContadores::ESTADOS_ENTREGABLES, true)
                                         && $n['pendiente'] > 0 && $n['devuelto'] === 0;
-                                    $puedeRevisar = $t['papel'] === 'revision' && in_array($t['estado'], RedContadores::ESTADOS_REVISABLES, true);
+                                    // Fase 2: el revisor revisa en el Expediente (Observaciones / Propuestas), no en /revisar.
+                                    $puedeRevisar = $t['papel'] === 'revision' && !RedContadores::esTrabajoConPeriodo((string) $t['tipo']) && in_array($t['estado'], RedContadores::ESTADOS_REVISABLES, true);
+                                    // «Expediente»: trabajos de solo lectura (fase 2), para quien lo hace y quien lo revisa.
+                                    $puedeLeer = RedContadores::esTrabajoConPeriodo((string) $t['tipo'])
+                                        && in_array($t['estado'], RedContadores::ESTADOS_LECTURA, true)
+                                        && !empty($t['acceso_hasta']) && strtotime((string) $t['acceso_hasta']) > $ahora;
                                     ?>
+                                    <?php if ($puedeLeer): ?>
+                                        <a class="btn btn-sm btn-primary" href="<?= $e($b . '/red-contadores/expediente?id=' . (int) $t['id']) ?>">
+                                            <i class="bi bi-folder2-open me-1"></i>Expediente
+                                        </a>
+                                    <?php endif; ?>
                                     <?php if ($puedeRevisar): ?>
                                         <a class="btn btn-sm btn-primary" href="<?= $e($b . '/red-contadores/revisar?id=' . (int) $t['id']) ?>">
                                             <i class="bi bi-clipboard-check me-1"></i>Revisar

@@ -429,24 +429,9 @@ class PlanCuentasController extends BaseModuloController
             exit;
         }
 
-        $repo = new PlanCuentaRepository();
-        $ultimoHijo = $repo->getUltimoCodigoHijo($idEmpresa, $codigoPadre);
-        
-        $nivelPadre = count(explode('.', $codigoPadre));
-        $nuevoNivel = $nivelPadre + 1;
-        $siguienteSecuencia = 1;
-
-        if ($ultimoHijo) {
-            $partes = explode('.', $ultimoHijo);
-            $siguienteSecuencia = (int)end($partes) + 1;
-        }
-
         // Formato: N2:1.1, N3:1.1.01, N4:1.1.01.01, N5:1.1.01.01.001
-        $formato = '%01d'; // Nivel 2: 1.1
-        if ($nuevoNivel === 3 || $nuevoNivel === 4) $formato = '%02d'; // Nivel 3 y 4: 01
-        if ($nuevoNivel === 5) $formato = '%03d'; // Nivel 5: 001
-
-        $nuevoCodigo = $codigoPadre . '.' . sprintf($formato, $siguienteSecuencia);
+        $nuevoNivel = count(explode('.', $codigoPadre)) + 1;
+        $nuevoCodigo = $this->service->siguienteCodigoHijo($idEmpresa, $codigoPadre);
 
         echo json_encode(['ok' => true, 'codigo' => $nuevoCodigo, 'nivel' => $nuevoNivel]);
         exit;

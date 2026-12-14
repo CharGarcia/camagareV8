@@ -133,6 +133,9 @@ $th = static function (string $col, string $txt, string $clase = '', bool $orden
                 <a href="<?= htmlspecialchars($urlBase) ?>/tareas" class="btn btn-outline-secondary" title="Solicitudes de trabajo de las empresas">
                     <i class="bi bi-briefcase"></i><span class="d-none d-md-inline"> Solicitudes</span>
                 </a>
+                <a href="<?= htmlspecialchars($urlBase) ?>/pagos" class="btn btn-outline-secondary" title="Lo aprobado de cada miembro en un periodo (base del pago)">
+                    <i class="bi bi-cash-coin"></i><span class="d-none d-md-inline"> Conteo para pago</span>
+                </a>
                 <a href="<?= rtrim($base, '/') ?>/red-contadores/registro" target="_blank" rel="noopener" class="btn btn-outline-secondary" title="Abrir el formulario público de postulación (para compartir el enlace)">
                     <i class="bi bi-box-arrow-up-right"></i><span class="d-none d-md-inline"> Formulario público</span>
                 </a>

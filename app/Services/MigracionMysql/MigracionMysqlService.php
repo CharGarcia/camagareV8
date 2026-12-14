@@ -4814,10 +4814,14 @@ class MigracionMysqlService
                         $idEnt = ($tipoTercero === 'proveedor' ? ($mapProvC[(string) $cliPro] ?? null) : ($mapCliC[(string) $cliPro] ?? null));
                         if ($idEnt) { $tipEnt = $tipoTercero; } else { $idEnt = null; }
                     }
-                    $lineas[] = [$idc, (float) $d['debe'], (float) $d['haber'], $ref, $idEnt, $tipEnt];
+                    // Un monto negativo pasa al otro lado: el viejo restaba la nota de crédito
+                    // aplicada en un egreso/ingreso como DEBE -225 (caso EGR162380), y el Mayor la
+                    // mostraba como un débito negativo. Debe -X ≡ Haber +X: el saldo no cambia.
+                    [$lnDebe, $lnHaber] = self::montosSinNegativos((float) $d['debe'], (float) $d['haber']);
+                    $lineas[] = [$idc, $lnDebe, $lnHaber, $ref, $idEnt, $tipEnt];
                     $esIvaLinea[] = self::esCuentaIvaCompras((string) ($oldCuentas[(int) $d['id_cuenta']]['nombre'] ?? ''));
-                    $td += (float) $d['debe'];
-                    $th += (float) $d['haber'];
+                    $td += $lnDebe;
+                    $th += $lnHaber;
                 }
                 if ($sinCuenta) {
                     $pg->rollBack();
@@ -4855,8 +4859,9 @@ class MigracionMysqlService
                 $numComp = preg_match('/^[A-Z]+\d+$/', (string) $e['codigo_unico'])
                     ? (string) $e['codigo_unico']
                     : mb_substr(strtoupper($tcomp) . '-' . $old, 0, 50);
-                // Documento de referencia por línea (mismo doc para todo el asiento): el número legible
-                // (EEE-PPP-SSSSSSSSS) que trae el concepto viejo; si no, el código de documento (id_documento).
+                // Documento de referencia del asiento: el número legible (EEE-PPP-SSSSSSSSS) que trae
+                // el concepto viejo; si no, el código de documento (id_documento). En egresos/ingresos
+                // cada línea puede nombrar el suyo (ver documentoRefLinea()).
                 $docRef = null;
                 if (preg_match('/\d{3}-\d{3}-\d{6,}/', (string) $e['concepto_general'], $mmref)) {
                     $docRef = $mmref[0];
@@ -4875,7 +4880,7 @@ class MigracionMysqlService
                     $insMap->execute([':e' => $idEmpresa, ':o' => $old, ':d' => $idAsiento, ':cn' => (string) $e['codigo_unico'], ':vin' => 'f', ':cb' => $idUsuario]);
                 }
                 foreach ($lineas as $ln) {
-                    $insDet->execute([$idEmpresa, $idAsiento, $ln[0], $ln[1], $ln[2], $ln[3], $docRef, $ln[4], $ln[5], $idUsuario]);
+                    $insDet->execute([$idEmpresa, $idAsiento, $ln[0], $ln[1], $ln[2], $ln[3], self::documentoRefLinea($tcomp, $ln[3], $docRef), $ln[4], $ln[5], $idUsuario]);
                 }
                 $enlazar($e, $idAsiento); // enlaza el documento nuevo con este asiento (id_asiento_contable)
                 $pg->commit();
@@ -4913,6 +4918,36 @@ class MigracionMysqlService
      * @param bool[] $esIvaLinea misma posición que $lineas
      * @return array{debe:float, haber:float, iva_antes:float, iva_despues:float}|null  null = no aplica
      */
+    /**
+     * Debe/haber de una línea migrada sin montos negativos: el negativo de un lado se suma
+     * positivo al otro (Debe -X ≡ Haber +X), así el saldo de la cuenta no cambia.
+     *
+     * @return array{0: float, 1: float} [debe, haber]
+     */
+    private static function montosSinNegativos(float $debe, float $haber): array
+    {
+        if ($debe < 0) { $haber += -$debe; $debe = 0.0; }
+        if ($haber < 0) { $debe += -$haber; $haber = 0.0; }
+        return [round($debe, 2), round($haber, 2)];
+    }
+
+    /**
+     * Documento de referencia de una línea migrada. Un egreso/ingreso del viejo paga o cobra
+     * varios documentos en un mismo asiento (factura 008, factura 007, NC 002 — EGR162380) y
+     * cada línea nombra el suyo en el detalle: se toma de ahí. Si la línea no nombra ninguno
+     * (la del banco) o el asiento es de otro tipo, queda el documento del asiento.
+     * Mismo criterio que database/2026-12-13_asientos_migrados_negativos_doc_linea.sql.
+     */
+    private static function documentoRefLinea(string $tcomp, ?string $detalle, ?string $docAsiento): ?string
+    {
+        if (in_array($tcomp, ['egresos', 'ingresos'], true)
+            && $detalle !== null
+            && preg_match('/\d{3}-\d{3}-\d{6,}/', $detalle, $m)) {
+            return mb_substr($m[0], 0, 100);
+        }
+        return $docAsiento;
+    }
+
     private static function corregirIvaX1000(array &$lineas, array $esIvaLinea): ?array
     {
         $iva = 0.0; $td = 0.0; $th = 0.0;

@@ -4,9 +4,13 @@
  * @var string      $tituloPagina
  * @var string|null $subtitulo
  * @var string|null $barraDerecha  HTML de la barra superior (panel con sesión)
+ * @var int|null    $anchoPagina   ancho máximo del contenido en px (760 por defecto; el expediente usa más)
+ * @var string|null $cabezaExtra   HTML adicional dentro de <head> (estilos de la página)
  */
 $subtitulo    = $subtitulo ?? null;
 $barraDerecha = $barraDerecha ?? null;
+$anchoPagina  = (int) ($anchoPagina ?? 760);
+$cabezaExtra  = $cabezaExtra ?? '';
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -30,11 +34,12 @@ $barraDerecha = $barraDerecha ?? null;
         .red-acuerdo li { margin-bottom: .35rem; }
         .red-trampa { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
     </style>
+    <?= $cabezaExtra ?>
 </head>
 <body>
 <?php if ($barraDerecha !== null): ?>
     <div class="page-top">
-        <div class="container d-flex justify-content-between align-items-center py-2" style="max-width: 760px;">
+        <div class="container d-flex justify-content-between align-items-center py-2" style="max-width: <?= $anchoPagina ?>px;">
             <span><i class="bi bi-people me-1"></i>Red Contable CaMaGaRe</span>
             <span class="d-flex gap-3 align-items-center"><?= $barraDerecha ?></span>
         </div>
@@ -47,4 +52,4 @@ $barraDerecha = $barraDerecha ?? null;
         <div class="small opacity-75 mt-1"><?= htmlspecialchars($subtitulo, ENT_QUOTES) ?></div>
     <?php endif; ?>
 </div>
-<div class="container py-4" style="max-width: 760px;">
+<div class="container py-4" style="max-width: <?= $anchoPagina ?>px;">

@@ -192,16 +192,19 @@ $pestanas += InformacionRegistro::pestanaConfigurable('rce');
             </div>
             <div class="modal-body">
                 <p class="small mb-3">
-                    Contadores inscritos en CaMaGaRe registran por ti los trabajos que elijas. Otro contador de mayor
-                    rango revisa cada registro y el supervisor de CMG coordina todo.
+                    Contadores y auditores inscritos en CaMaGaRe hacen por ti los trabajos que elijas, sin ver el nombre de
+                    tu empresa. Otro miembro de la Red revisa su trabajo y el supervisor de CMG coordina todo.
                 </p>
 
                 <label class="form-label small fw-bold d-block mb-1">Trabajos que delegas <span class="text-danger">*</span></label>
-                <div class="d-flex flex-wrap gap-3 mb-3" id="rce-config-trabajos">
-                    <?php foreach (RedContadores::TRABAJOS as $clave => $etq): ?>
+                <div class="d-flex flex-column gap-2 mb-3" id="rce-config-trabajos">
+                    <?php foreach (RedContadores::trabajosOfrecidos() as $clave => $etq): ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" value="<?= $clave ?>" id="rce-trab-<?= $clave ?>">
-                            <label class="form-check-label small" for="rce-trab-<?= $clave ?>"><?= htmlspecialchars($etq) ?></label>
+                            <label class="form-check-label small" for="rce-trab-<?= $clave ?>">
+                                <span class="fw-semibold"><?= htmlspecialchars($etq) ?></span>
+                                <span class="d-block text-muted"><?= htmlspecialchars(RedContadores::TRABAJOS_DESCRIPCION[$clave] ?? '') ?></span>
+                            </label>
                         </div>
                     <?php endforeach; ?>
                 </div>
@@ -259,6 +262,12 @@ $pestanas += InformacionRegistro::pestanaConfigurable('rce');
                     <li class="nav-item" role="presentation">
                         <a class="nav-link" id="rce-tab-mensajes-btn" data-bs-toggle="tab" href="#rce-tab-mensajes" role="tab"><i class="bi bi-chat-dots me-1"></i>Mensajes <span class="badge bg-secondary bg-opacity-10 text-secondary" id="rce-n-mensajes"></span></a>
                     </li>
+                    <li class="nav-item d-none" role="presentation" id="rce-tab-informe-li">
+                        <a class="nav-link" id="rce-tab-informe-btn" data-bs-toggle="tab" href="#rce-tab-informe" role="tab"><i class="bi bi-journal-check me-1"></i>Informe</a>
+                    </li>
+                    <li class="nav-item d-none" role="presentation" id="rce-tab-propuestas-li">
+                        <a class="nav-link" id="rce-tab-propuestas-btn" data-bs-toggle="tab" href="#rce-tab-propuestas" role="tab"><i class="bi bi-lightbulb me-1"></i>Propuestas de cuenta</a>
+                    </li>
                     <?= InformacionRegistro::boton('rce') ?>
                 </ul>
                 <div class="tab-content">
@@ -275,6 +284,15 @@ $pestanas += InformacionRegistro::pestanaConfigurable('rce');
                             <div class="col-md-3">
                                 <label class="form-label small fw-bold d-block mb-1" for="rce-limite">Fecha límite</label>
                                 <input type="date" class="form-control form-control-sm" id="rce-limite">
+                            </div>
+                            <div class="col-12 d-none" id="rce-wrap-periodo">
+                                <label class="form-label small fw-bold d-block mb-1" for="rce-periodo-desde">Periodo a trabajar <span class="text-danger">*</span></label>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <input type="date" class="form-control form-control-sm" id="rce-periodo-desde" style="width:150px" aria-label="Desde">
+                                    <span class="small text-muted">al</span>
+                                    <input type="date" class="form-control form-control-sm" id="rce-periodo-hasta" style="width:150px" aria-label="Hasta">
+                                    <span class="small text-muted">La Red solo ve la contabilidad de estas fechas (máximo un año).</span>
+                                </div>
                             </div>
                             <div class="col-12">
                                 <label class="form-label small fw-bold d-block mb-1" for="rce-descripcion">¿Qué necesitas?</label>
@@ -310,6 +328,14 @@ $pestanas += InformacionRegistro::pestanaConfigurable('rce');
                         </div>
                     </div>
 
+                    <div class="tab-pane fade p-3" id="rce-tab-informe" role="tabpanel">
+                        <div id="rce-informe"></div>
+                    </div>
+
+                    <div class="tab-pane fade p-3" id="rce-tab-propuestas" role="tabpanel">
+                        <div id="rce-propuestas"></div>
+                    </div>
+
                     <?= InformacionRegistro::panel('rce', $rutaModulo, 'rce-id') ?>
                 </div>
             </div>
@@ -334,9 +360,12 @@ $pestanas += InformacionRegistro::pestanaConfigurable('rce');
         esAdmin: <?= $esAdmin ? 'true' : 'false' ?>,
         red: <?= json_encode(RCE::redJs($red), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>,
         trabajos: <?= json_encode(RedContadores::TRABAJOS, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>,
+        ofrecidos: <?= json_encode(RedContadores::TRABAJOS_OFRECIDOS) ?>,
+        conPeriodo: <?= json_encode(RedContadores::TRABAJOS_CON_PERIODO) ?>,
         terminosVersion: <?= json_encode(RedContadores::TERMINOS_VERSION) ?>,
         sorts: <?= $ordenJson ?>,
         page: <?= (int) $page ?>
     };
 </script>
+<script src="<?= $base ?>/js/modulos/red_propuestas_decidir.js?v=<?= asset_ver('/js/modulos/red_propuestas_decidir.js') ?>"></script>
 <script src="<?= $base ?>/js/modulos/red_contadores_empresa.js?v=<?= asset_ver('/js/modulos/red_contadores_empresa.js') ?>"></script>

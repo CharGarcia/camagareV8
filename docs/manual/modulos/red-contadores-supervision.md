@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/red-contadores-supervision
 tipo: modulo
 visibilidad: todos
-etiquetas: red contable, red de contadores, supervisor, supervisión, postulaciones, solicitudes de trabajo, asignar trabajo, asignar contador, seudónimo, aprobar contador, rechazar contador, miembros, suspender, nivel, auxiliar contable, contador, auditor, revisor, contador externo, CMG, revisar registros, aprobar registros, devolver, rechazar, revisión de la red, en revisión, entregada, transacciones aprobadas, pago al contador
-version: 1.4
+etiquetas: red contable, red de contadores, supervisor, supervisión, postulaciones, solicitudes de trabajo, asignar trabajo, asignar contador, seudónimo, aprobar contador, rechazar contador, miembros, suspender, nivel, auxiliar contable, contador, auditor, revisor, contador externo, CMG, revisar registros, aprobar registros, devolver, rechazar, revisión de la red, en revisión, entregada, transacciones aprobadas, pago al contador, diagnosticar, documentos sin asiento, sin asiento, cuentas que faltan, propuestas de cuenta, aprobar cuenta, cuenta nueva, revisión contable, hallazgos, auditoría contable, observaciones, informe, publicar informe, conclusión, pago, pagar a los contadores, conteo para pago, valor acordado, liquidación, cuánto pagar
+version: 2.0
 orden: 0
 estado: activo
 ---
@@ -16,8 +16,9 @@ sus miembros, y reparte las solicitudes de trabajo que envían las empresas.
 
 ## Qué es y para qué sirve
 
-La Red Contable son contadores que registran trabajo contable de las empresas que usan
-CaMaGaRe (por ahora, cobros y pagos). Entran por dos caminos:
+La Red Contable son contadores y auditores que hacen trabajo contable para las empresas que usan
+CaMaGaRe (Revisión contable y Cuentas para asientos), sin entrar al sistema de la empresa. Entran
+por dos caminos:
 
 - **Formulario web** (`/red-contadores/registro`): cualquier contador, aunque no use el sistema.
   Debe confirmar su correo antes de que su postulación llegue a esta bandeja.
@@ -77,21 +78,86 @@ indica el nivel al que aspira; el nivel con el que entra lo decide el supervisor
 1. Pulsa **Solicitudes** (junto a Excel). Se abre la bandeja con las pestañas **Por asignar**,
    **En curso**, **Por revisar**, **Cerradas** y **Todas**. Para volver, pulsa **Contadores**.
 2. Haz clic en una solicitud. Ves la empresa real y su RUC (solo CMG los ve), el **seudónimo**
-   con el que la conoce la Red, el trabajo pedido, la descripción y los archivos que adjuntó.
+   con el que la conoce la Red, el trabajo pedido, el **periodo** a trabajar (en Revisión contable y
+   Cuentas para asientos), la descripción y los archivos que adjuntó.
 3. En **Asignación** elige:
    - **Quién hace el trabajo**: solo aparecen habilitados los miembros cuyo nivel alcanza el
      mínimo del trabajo. Al lado de cada nombre ves su nivel, cuántos trabajos abiertos tiene y si
      es el contador registrado de la empresa (★) o ya trabaja en ella.
-   - **Quién lo revisa**: solo miembros de un nivel más alto. Si lo dejas en *Supervisor de CMG*,
-     lo revisas tú.
+   - **Quién lo revisa**: miembros de un nivel más alto. En **Revisión contable** y **Cuentas para
+     asientos** también vale alguien del **mismo nivel**, siempre que sea Contador o Auditor (un
+     contador revisa a otro contador). Si lo dejas en *Supervisor de CMG*, lo revisas tú.
    - **Acceso a la empresa hasta**: vacío toma la fecha límite de la solicitud o, si no tiene,
      7 días. Máximo 60 días.
+   - **Valor acordado** (opcional): lo que CMG le pagará al miembro por esta tarea, en dólares.
+     Sirve para el control de pagos; el miembro no lo ve en la asignación.
    - **Instrucciones para la Red** (opcional): llegan al miembro como tu primer mensaje.
 4. Pulsa **Guardar asignación**. La solicitud pasa a *Asignada* y el miembro y el revisor reciben
    un correo con el seudónimo del cliente, nunca el nombre de la empresa.
 
 Mientras nadie empieza a trabajar puedes cambiar a quien lo hace. Después solo se cambian el
 revisor y la fecha de acceso.
+
+### Diagnosticar los documentos sin asiento
+
+En **Revisión contable** y **Cuentas para asientos** la ficha muestra **Documentos sin asiento del
+periodo** con el resumen del último diagnóstico. El botón **Diagnosticar** intenta generar el
+asiento de cada documento del periodo que no lo tiene **sin grabar nada** (todo se deshace al
+terminar) y guarda qué le falta a cada uno; la Red lo ve en la pestaña **Sin asiento** de su
+expediente. Se toma solo la primera vez que asignas la solicitud; vuelve a pulsarlo cuando la
+empresa haya corregido algo. Puede tardar unos segundos y revisa hasta 300 documentos por vez
+(si hay más, lo avisa como ensayo parcial).
+
+### Propuestas de cuenta (Cuentas para asientos)
+
+En **Cuentas para asientos**, la ficha trae **Propuestas de cuenta** → **Ver propuestas**: las
+cuentas que el miembro propuso para los documentos sin asiento (una existente o una nueva, con su
+justificación). El supervisor puede decidir **todas**, también las de cuenta nueva (puede corregir
+el nombre o el código antes de aprobar) y las devueltas, con la tarea en proceso, entregada, en
+revisión o en corrección. El revisor de la Red decide solo las de cuentas existentes; la empresa
+(administrador o su contador registrado) decide todas desde su pantalla.
+
+Aprobar crea la cuenta nueva si hace falta, la deja en la **Configuración Contable** solo donde
+faltaba (si ya había una, la propuesta queda *Ya resuelta* sin cambiar nada), genera los asientos
+pendientes del periodo y renueva el diagnóstico. La tarea se cierra sola cuando no queda nada por
+revisar.
+
+### Revisión contable: hallazgos, observaciones e informe
+
+En **Revisión contable**, la ficha trae el bloque **Revisión contable**:
+
+- **Actualizar hallazgos**: corre la revisión automática de Auditoría Contable sobre el periodo
+  de la solicitud (sin guardar incidencias en la empresa) y deja la foto que el miembro ve en la
+  pestaña **Hallazgos** del expediente. Se toma sola al asignar; vuelve a tomarla si cambias el
+  periodo o si la empresa corrigió algo. Se guardan hasta 400 hallazgos.
+- **Observaciones e informe**: la conclusión del miembro y sus observaciones (tipo, importancia,
+  sobre qué es, qué encontró y qué recomienda). Puedes **aprobar**, **devolver** (con lo que hay
+  que corregir) o **descartar** cada una, también las devueltas, mientras la tarea esté en
+  proceso, entregada, en revisión o en corrección. Si no quedan observaciones por revisar, aparece
+  **Terminar la revisión**.
+- **Publicar informe a la empresa**: con la revisión **Terminada**. La empresa ve en su solicitud
+  la pestaña **Informe** (conclusión y observaciones aprobadas, sin nombres de la Red) y lo
+  descarga en PDF; además recibe un mensaje en la solicitud. Se publica una sola vez.
+
+### Conteo para pago
+
+Botón **Conteo para pago** (en Contadores y en Solicitudes): lo que se aprobó de cada miembro en un
+periodo, para pagarle. Elige **Aprobado del … al …** (por defecto, el mes actual; hasta un año) y
+pulsa **Mostrar**. Solo aparecen los miembros con algo aprobado en ese periodo:
+
+| Columna | Qué cuenta | Fecha que usa |
+|---|---|---|
+| Trabajos terminados | Trabajos que hizo y quedaron *Terminados* | Cuando se terminó |
+| Valor acordado | La suma del valor que anotaste al asignar esos trabajos | Cuando se terminó |
+| Propuestas aprobadas | Propuestas de cuenta aprobadas (las *Ya resueltas* no cuentan) | Cuando se aprobó |
+| Observaciones aprobadas | Observaciones de Revisión contable aprobadas | Cuando se aprobó |
+| Trabajos revisados | Trabajos terminados en los que fue el revisor de la Red | Cuando se terminó |
+| Transacciones aprobadas | Registros aprobados de los trabajos de Ingresos y Egresos (fase 1) | Cuando se aprobó |
+
+Haz clic en un miembro para ver el detalle por trabajo: empresa, seudónimo, si lo hizo o lo
+revisó y lo que aporta cada uno. Un trabajo terminado sin valor acordado sale en amarillo con
+0,00. Hay buscador, orden por columna, columnas ocultables y descarga en **Excel** y **PDF** con la
+fila de totales. El sistema **no paga**: el pago se hace por fuera con estos números.
 
 ### Revisar los registros de la Red
 
@@ -155,7 +221,7 @@ nivel, nivel al que aspira, origen y fechas. **PDF** y **Excel** exportan la pes
 | Acuerdo de confidencialidad | Versión, fecha e IP con que lo aceptó. |
 | Cuenta para entrar | Si usa su usuario del sistema o una cuenta solo de la Red. |
 | Última decisión / Motivo | Quién aprobó, rechazó o suspendió, cuándo y por qué. |
-| Transacciones aprobadas | Registros aprobados de los trabajos que hizo el miembro (también es la columna **Aprobadas** del listado, en PDF y Excel). Es la base de su pago. |
+| Transacciones aprobadas | Registros aprobados de los trabajos que hizo el miembro de Ingresos y Egresos (también es la columna **Aprobadas** del listado, en PDF y Excel). Para todo lo aprobado, incluidos los trabajos nuevos, usa **Conteo para pago**. |
 
 ## Permisos
 
@@ -179,14 +245,24 @@ nivel, nivel al que aspira, origen y fechas. **PDF** y **Excel** exportan la pes
 - **Confidencialidad**: la Red ve el seudónimo de la empresa, el tipo de trabajo, la fecha límite y
   las instrucciones del supervisor. No ve el nombre, el RUC, el título ni la descripción que
   escribió la empresa.
-- **Revisión**: siempre la hace alguien de un nivel más alto; al auditor lo revisa el supervisor
-  de CMG. Nadie revisa su propio trabajo.
+- **Revisión**: en Ingresos y Egresos la hace alguien de un nivel más alto (al auditor lo revisa
+  el supervisor de CMG). En Revisión contable y Cuentas para asientos también puede revisar alguien
+  del mismo nivel, desde Contador. Nadie revisa su propio trabajo.
+- **Expediente**: en Revisión contable y Cuentas para asientos, quien hace el trabajo y quien lo
+  revisa consultan desde su panel la contabilidad de producción del periodo (resumen, balance,
+  mayores, asientos y documentos sin asiento), sin entrar al sistema. La primera vez que quien lo hace lo abre, la tarea pasa
+  a *En proceso*. El acceso vence con la fecha **Acceso a la empresa hasta**.
+- **Trabajos ofrecidos**: Revisión contable y Cuentas para asientos (nivel mínimo Contador, con
+  periodo de hasta un año). Ingresos y Egresos ya no se ofrecen a las empresas; las solicitudes
+  enviadas antes se atienden como siempre.
 - Si la empresa **desactiva la Red**, sus solicitudes abiertas quedan en pausa (ícono rojo en la
   bandeja) y no se pueden asignar hasta que la reactive.
 - **Ciclo de una solicitud**: *Solicitada* → *Asignada* → *En proceso* → *Entregada* → *En
   revisión* → *Terminada*, o *En corrección* si se devolvió algo (y vuelve a *Entregada*).
 - Solo se entrega con al menos un registro por revisar y ninguno devuelto sin corregir.
 - Aprobar o rechazar valida el período contable de la fecha del documento.
+- **Diagnóstico sin asiento**: es un ensayo; nunca crea asientos ni cambia la configuración de la
+  empresa. La foto no lleva el nombre ni el RUC de la empresa y los documentos van por su número.
 - Lo que la Red registra no cuenta en bancos, asientos ni reportes hasta que se aprueba.
 - Todo queda en la auditoría del sistema (acciones `RED_…`).
 
@@ -198,6 +274,8 @@ nivel, nivel al que aspira, origen y fechas. **PDF** y **Excel** exportan la pes
   entra a la empresa en modo tarea, entrega a revisión y, si es revisor, revisa desde ahí.
 - **Ingresos y Egresos**: lo que registra la Red queda *En revisión (Red)*; al aprobarlo pasa a
   *Registrado* con su asiento, y al rechazarlo se anula.
+- **Asientos contables**: el diagnóstico usa la misma generación que *Generar asientos
+  pendientes*, con las mismas reglas de Configuración Contable.
 - **Usuarios**: aprobar a un externo crea su usuario automáticamente; no hace falta crearlo en
   Usuarios del sistema.
 
@@ -208,9 +286,22 @@ nivel, nivel al que aspira, origen y fechas. **PDF** y **Excel** exportan la pes
 - **«El correo del postulante ya pertenece a otro usuario del sistema»**: pídele otro correo o revisa ese usuario en Usuarios del sistema.
 - **«Este registro ya fue revisado o la tarea no está en revisión»**: el revisor ya lo decidió, o la tarea está cerrada; recarga la página.
 - **«La fecha … corresponde a un periodo contable cerrado»** al aprobar o rechazar: abre el período o pide a la empresa que lo haga.
+- **«Este trabajo no tiene diagnóstico de documentos sin asiento»**: solo existe en Revisión contable y Cuentas para asientos.
+- **«Otro usuario estaba modificando este documento…»** en el diagnóstico: alguien guardaba ese documento o la configuración contable mientras se ensayaba; vuelve a pulsar **Diagnosticar** en un momento.
+- **«El informe se publica cuando la revisión está terminada»**: decide antes todas las observaciones (o pulsa Terminar la revisión).
+- **«Esta observación ya fue decidida o no te toca revisarla»**: recarga Observaciones e informe.
+- **«Esta propuesta ya fue decidida o no te toca revisarla»**: ya la decidió la empresa o el revisor, o la tarea está cerrada; recarga la ficha.
+- **Propuesta «Ya resuelta»**: el lugar ya tenía cuenta cuando se aprobó; no se cambió nada.
 - **Aprobé y no le llegó el correo**: el mensaje de la aprobación lo avisa. Puede usar *¿Olvidaste tu contraseña?* en la pantalla de ingreso con el mismo correo.
 
 ## Historial de cambios
+
+- **2.0** — **Conteo para pago**: por miembro y periodo, trabajos terminados con su valor acordado, propuestas y observaciones aprobadas, trabajos revisados y transacciones; detalle por trabajo, Excel y PDF.
+- **1.9** — **Revisión contable** en la ficha: **Actualizar hallazgos** (foto de Auditoría Contable del periodo, se toma sola al asignar), decidir las **observaciones**, **Terminar la revisión** y **Publicar informe** a la empresa.
+- **1.8** — **Propuestas de cuenta** en la ficha de Cuentas para asientos: el supervisor aprueba, devuelve o rechaza todas (también cuentas nuevas).
+- **1.7** — Botón **Diagnosticar** (documentos sin asiento del periodo y qué cuenta les falta, sin grabar nada); se toma solo al asignar.
+- **1.6** — Expediente de solo lectura para los miembros en los trabajos de la fase 2.
+- **1.5** — Trabajos **Revisión contable** y **Cuentas para asientos** con periodo; en ellos revisa también alguien del mismo nivel (desde Contador). Campo **Valor acordado** en la asignación. Ingresos y Egresos dejan de ofrecerse.
 
 - **1.4** — **Revisar registros**: página de revisión con la empresa real; aprobar, devolver o rechazar cada registro de la Red, con la última palabra sobre lo devuelto. La ficha muestra los registros por estado. Columna **Aprobadas** por miembro (pantalla, PDF y Excel).
 - **1.3** — La ficha muestra el **RUC** (verificado o no en el SRI), la dirección y si está obligado a llevar contabilidad. Excel y PDF incluyen el RUC.

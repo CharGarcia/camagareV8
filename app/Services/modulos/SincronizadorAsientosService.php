@@ -533,6 +533,230 @@ class SincronizadorAsientosService
     }
 
     /**
+     * ENSAYO de generación de los documentos sin asiento con fecha entre $desde y $hasta (Red
+     * Contable, diseño fase 2 §8): intenta generar cada asiento con el MISMO service y la misma
+     * detección que la sincronización real, y devuelve por qué falla cada uno, en datos: el motivo
+     * del builder y las filas «asignables» del aviso de Asientos pendientes (qué concepto le falta a
+     * qué proveedor, cliente, ítem, producto, categoría, marca, forma de cobro/pago o concepto).
+     *
+     * NO DEJA NADA GRABADO solo si se llama sobre una conexión de ensayo (App\core\ConexionEnsayo,
+     * ver DiagnosticoAsientosService): cada documento corre además en su SAVEPOINT y se deshace al
+     * terminar, para que el siguiente vea la base como estaba. Se detiene a los $maxDocumentos o
+     * $limiteSeg (queda 'truncado').
+     *
+     * @return array{modulos: array, asignables: array, omitidos: array, truncado: bool, ensayados: int}
+     */
+    public function ensayarEnRango(int $idEmpresa, string $desde, string $hasta, int $maxDocumentos = 300, float $limiteSeg = 25.0): array
+    {
+        $db = Database::getConnection();
+        if (!$db instanceof \App\core\ConexionEnsayo) {
+            // Sin conexión de ensayo, los asientos que sí se puedan generar quedarían grabados.
+            throw new \LogicException('ensayarEnRango() solo corre sobre una conexión de ensayo (DiagnosticoAsientosService).');
+        }
+        $this->idEmpresa = $idEmpresa;
+        $inicio = microtime(true);
+        $excMig = $this->construirExclusionMigracion($db);
+        $trabajos = $this->construirTrabajos($idEmpresa, $excMig);
+
+        $modulos = [];
+        $ensayados = 0;
+        $truncado = false;
+
+        foreach ($trabajos as $t) {
+            $clave = (string) ($t['clave'] ?? '');
+            $expr = self::FECHA_DOCUMENTO[$clave] ?? null;
+            $tabla = $t['tablaVerif'] ?? null;
+            if ($expr === null || $tabla === null) {
+                continue; // sin fecha de documento no se puede acotar al periodo
+            }
+            $ids = $this->idsEnRango($db, $t, $desde, $hasta);
+            if (!$ids) {
+                continue;
+            }
+
+            $mod = ['clave' => $clave, 'nombre' => (string) $t['nombre'], 'pendientes' => count($ids),
+                    'ensayados' => 0, 'generables' => 0, 'problemas' => []];
+            $porMotivo = [];
+            $service = null;
+            foreach ($ids as $id) {
+                if ($ensayados >= $maxDocumentos || (microtime(true) - $inicio) >= $limiteSeg) {
+                    $truncado = true;
+                    break;
+                }
+                $ensayados++;
+                $mod['ensayados']++;
+                $motivo = $this->ensayarDocumento($db, $t, $service, $id);
+                if ($motivo === null) {
+                    $mod['generables']++;
+                } else {
+                    $porMotivo[$motivo][] = $id;
+                }
+            }
+
+            $numeros = $porMotivo && !empty($t['colsDoc'])
+                ? $this->resolverNumerosDocumento($db, $tabla, $t['colsDoc'], array_merge(...array_values($porMotivo)))
+                : [];
+            foreach ($porMotivo as $motivo => $idsMotivo) {
+                $this->registrarAsignables($clave, (string) $motivo, $idsMotivo);
+                $mod['problemas'][] = [
+                    'motivo'     => AsientoBuilderService::resumirSinClasificacion((string) $motivo),
+                    'total'      => count($idsMotivo),
+                    'documentos' => array_map(static fn (int $id): array => ['id' => $id, 'numero' => (string) ($numeros[$id] ?? '')],
+                                              array_slice($idsMotivo, 0, 50)),
+                ];
+            }
+            usort($mod['problemas'], static fn (array $a, array $b): int => $b['total'] <=> $a['total']);
+            $modulos[] = $mod;
+            if ($truncado) {
+                break;
+            }
+        }
+
+        return [
+            'modulos'    => $modulos,
+            'asignables' => array_values($this->asignables),
+            'omitidos'   => $this->getAsignablesOmitidos(),
+            'truncado'   => $truncado,
+            'ensayados'  => $ensayados,
+        ];
+    }
+
+    /**
+     * Genera DE VERDAD los asientos de los documentos sin asiento con fecha entre $desde y $hasta,
+     * con el mismo service de la sincronización. Lo usa la Red Contable después de aprobar una
+     * propuesta de cuenta (diseño fase 2 §9, paso 6): los documentos que la cuenta nueva destraba
+     * salen ya contabilizados. Cada documento va en la transacción de su propio service; un
+     * documento que falla no detiene a los demás. Periodos cerrados y módulos apagados quedan
+     * fuera, como en la sincronización. No se llama dentro de una transacción.
+     *
+     * @return array{generados:int, siguen:int, truncado:bool}
+     */
+    public function generarEnRango(int $idEmpresa, string $desde, string $hasta, int $maxDocumentos = 300, float $limiteSeg = 25.0): array
+    {
+        $db = Database::getConnection();
+        if ($db->inTransaction() && !$db instanceof \App\core\ConexionEnsayo) {
+            throw new \LogicException('generarEnRango() no puede correr dentro de una transacción.');
+        }
+        $this->idEmpresa = $idEmpresa;
+        $inicio = microtime(true);
+        $trabajos = $this->construirTrabajos($idEmpresa, $this->construirExclusionMigracion($db));
+        $generados = $siguen = $hechos = 0;
+        $truncado = false;
+        foreach ($trabajos as $t) {
+            $ids = $this->idsEnRango($db, $t, $desde, $hasta);
+            if (!$ids) {
+                continue;
+            }
+            $service = null;
+            foreach ($ids as $id) {
+                if ($hechos >= $maxDocumentos || (microtime(true) - $inicio) >= $limiteSeg) {
+                    $truncado = true;
+                    break 2;
+                }
+                $hechos++;
+                try {
+                    $service ??= ($t['factory'])();
+                    $service->procesarAsientoContablePorSincronizacion($id);
+                } catch (\Throwable $e) {
+                    // Sigue sin asiento: lo dirá el próximo diagnóstico.
+                }
+                $st = $db->prepare("SELECT 1 FROM ({$t['sql']}) AS _pc WHERE _pc.id = ?");
+                $st->execute(array_merge(array_values($t['params']), [$id]));
+                $st->fetchColumn() ? $siguen++ : $generados++;
+            }
+        }
+        return ['generados' => $generados, 'siguen' => $siguen, 'truncado' => $truncado];
+    }
+
+    /** Ids de los documentos sin asiento del módulo con fecha en el rango ([] si no se puede acotar). */
+    private function idsEnRango(\PDO $db, array $t, string $desde, string $hasta): array
+    {
+        $expr = self::FECHA_DOCUMENTO[(string) ($t['clave'] ?? '')] ?? null;
+        $tabla = $t['tablaVerif'] ?? null;
+        if ($expr === null || $tabla === null) {
+            return [];
+        }
+        // En la conexión de ensayo siempre hay una transacción real abierta (aunque inTransaction()
+        // diga que no): una consulta que falla la abortaría entera sin su SAVEPOINT.
+        $sp = $db->inTransaction() || $db instanceof \App\core\ConexionEnsayo;
+        try {
+            if ($sp) { $db->exec('SAVEPOINT ids_rango'); }
+            $st = $db->prepare("SELECT _pc.id FROM ({$t['sql']}) AS _pc JOIN {$tabla} _d ON _d.id = _pc.id
+                                 WHERE CAST({$expr} AS DATE) BETWEEN CAST(? AS DATE) AND CAST(? AS DATE) ORDER BY _pc.id");
+            $st->execute(array_merge(array_values($t['params']), [$desde, $hasta]));
+            $ids = array_map('intval', $st->fetchAll(\PDO::FETCH_COLUMN));
+            if ($sp) { $db->exec('RELEASE SAVEPOINT ids_rango'); }
+            return $ids;
+        } catch (\Throwable $e) {
+            if ($sp) { $db->exec('ROLLBACK TO SAVEPOINT ids_rango'); }
+            return []; // tabla o columna inexistente en esta instalación
+        }
+    }
+
+    private const MOTIVO_OCUPADO = 'Otro usuario estaba modificando este documento o su configuración: vuelve a diagnosticar en un momento.';
+
+    /** Candado de otro usuario (lock_timeout) o consulta cortada por el tope del ensayo. */
+    private static function esEsperaAgotada(\Throwable $e): bool
+    {
+        for ($x = $e; $x !== null; $x = $x->getPrevious()) {
+            if ($x instanceof \PDOException && in_array((string) $x->getCode(), ['55P03', '57014'], true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Ensaya UN documento dentro de su SAVEPOINT y lo deshace. Devuelve null si su asiento se
+     * habría generado, o el motivo por el que no (mismos criterios que sincronizarModulo()).
+     */
+    private function ensayarDocumento(\PDO $db, array $t, ?object &$service, int $id): ?string
+    {
+        $nivel = $db instanceof \App\core\ConexionEnsayo ? $db->nivel() : 0;
+        $db->exec('SAVEPOINT ensayo_doc');
+        try {
+            $motivo = null;
+            try {
+                $service ??= ($t['factory'])();
+                if (!method_exists($service, 'procesarAsientoContablePorSincronizacion')) {
+                    $motivo = 'Este tipo de documento no genera su asiento desde la sincronización.';
+                } else {
+                    $service->procesarAsientoContablePorSincronizacion($id);
+                }
+            } catch (\Throwable $e) {
+                $motivo = self::esEsperaAgotada($e)
+                    ? self::MOTIVO_OCUPADO
+                    : (trim($e->getMessage()) !== '' ? trim($e->getMessage()) : 'Error no especificado (' . get_class($e) . ')');
+            }
+            if ($motivo === null) {
+                // ¿La detección del módulo lo sigue trayendo? Entonces no se resolvió.
+                $st = $db->prepare("SELECT 1 FROM ({$t['sql']}) AS _pc WHERE _pc.id = ?");
+                $st->execute(array_merge(array_values($t['params']), [$id]));
+                if ($st->fetchColumn()) {
+                    $st = $db->query("SELECT {$t['colAsiento']} FROM {$t['tablaVerif']} WHERE id = " . (int) $id);
+                    $tieneAsiento = !empty($st->fetchColumn());
+                    if (!$tieneAsiento) {
+                        $motivo = $this->motivosSinAsiento($db, $t['tablaVerif'], [$id])[$id]
+                            ?? 'El documento no generó su asiento (el sistema no indicó el motivo).';
+                    } else {
+                        $costo = AsientoBuilderService::costoSinCuenta((string) ($t['tipoCosteo'] ?? ''), $id);
+                        $motivo = $costo ? 'Costo de ventas: ' . implode('; ', $costo) : 'Falta el asiento del costo de ventas.';
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            $motivo = self::esEsperaAgotada($e) ? self::MOTIVO_OCUPADO : 'No se pudo comprobar el documento: ' . $e->getMessage();
+        } finally {
+            $db->exec('ROLLBACK TO SAVEPOINT ensayo_doc');
+            $db->exec('RELEASE SAVEPOINT ensayo_doc');
+            if ($db instanceof \App\core\ConexionEnsayo) {
+                $db->fijarNivel($nivel);
+            }
+        }
+        return $motivo;
+    }
+
+    /**
      * Asegura que la columna id_asiento_contable exista en todas las tablas operativas
      * antes de realizar cualquier consulta SELECT sobre ellas.
      */

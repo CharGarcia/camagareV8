@@ -20,6 +20,27 @@ final class RedSupervisionRules
         }
     }
 
+    /** El diagnóstico de documentos sin asiento solo existe en los trabajos con periodo. */
+    public static function validarDiagnosticable(array $tarea): void
+    {
+        if (!RedContadores::esTrabajoConPeriodo((string) $tarea['tipo'])) {
+            throw new InvalidArgumentException('Este trabajo no tiene diagnóstico de documentos sin asiento.');
+        }
+        if (empty($tarea['periodo_desde']) || empty($tarea['periodo_hasta'])) {
+            throw new InvalidArgumentException('La solicitud no tiene periodo: no se puede diagnosticar.');
+        }
+    }
+
+    public static function validarConHallazgos(array $tarea): void
+    {
+        if ((string) $tarea['tipo'] !== 'revision_contable') {
+            throw new InvalidArgumentException('Solo la Revisión contable tiene hallazgos de Auditoría Contable.');
+        }
+        if (empty($tarea['periodo_desde']) || empty($tarea['periodo_hasta'])) {
+            throw new InvalidArgumentException('La solicitud no tiene periodo.');
+        }
+    }
+
     /**
      * La empresa debe seguir activa y con la Red activa para ese trabajo: si la desactivó,
      * nadie de la Red puede entrar y no tiene sentido asignar.
@@ -73,6 +94,15 @@ final class RedSupervisionRules
         if ($revisor === null) {
             throw new InvalidArgumentException('El revisor elegido no está activo en la Red.');
         }
+        $tipo = (string) $tarea['tipo'];
+        if (RedContadores::revisaMismoNivel($tipo)) {
+            if (!RedContadores::puedeRevisar((string) $revisor['nivel'], (string) $miembro['nivel'], $tipo)) {
+                throw new InvalidArgumentException('En «' . RedContadores::etiquetaTrabajo($tipo) . '» el revisor debe ser '
+                    . ($miembro['nivel'] === 'auditor' ? 'otro auditor' : 'contador o auditor')
+                    . ', o deja el revisor vacío para revisarlo tú.');
+            }
+            return;
+        }
         if (!RedContadores::puedeRevisar((string) $revisor['nivel'], (string) $miembro['nivel'])) {
             throw new InvalidArgumentException($miembro['nivel'] === 'auditor'
                 ? 'El trabajo de un auditor lo revisa el supervisor de CMG: deja el revisor vacío.'
@@ -113,6 +143,22 @@ final class RedSupervisionRules
             throw new InvalidArgumentException('El acceso puede durar como máximo ' . RedContadores::ACCESO_DIAS_MAXIMO . ' días.');
         }
         return $h->format('Y-m-d H:i:s');
+    }
+
+    /**
+     * Valor que CMG pagará al miembro por la tarea: opcional, en dólares, con hasta dos
+     * decimales (acepta coma decimal).
+     */
+    public static function normalizarValorAcordado(string $valor): ?string
+    {
+        $valor = str_replace(',', '.', trim($valor));
+        if ($valor === '') {
+            return null;
+        }
+        if (!preg_match('/^\d{1,9}(\.\d{1,2})?$/', $valor)) {
+            throw new InvalidArgumentException('El valor acordado debe ser un número positivo con hasta dos decimales.');
+        }
+        return number_format((float) $valor, 2, '.', '');
     }
 
     public static function normalizarCanal(string $canal): string

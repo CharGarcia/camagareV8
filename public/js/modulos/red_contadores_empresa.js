@@ -66,11 +66,13 @@
     function abrirConfig() {
         const red = CFG.red;
         const activa = !!(red && red.activo);
-        Object.keys(CFG.trabajos).forEach(k => {
+        CFG.ofrecidos.forEach(k => {
             $('rce-trab-' + k).checked = activa ? red.trabajos.includes(k) : true;
         });
         $('rce-acepta').checked = false;
-        $('rce-config-terminos').classList.toggle('d-none', activa);
+        // Con términos anteriores a los vigentes, guardar pide aceptar los nuevos.
+        const terminosViejos = activa && red.version !== CFG.terminosVersion;
+        $('rce-config-terminos').classList.toggle('d-none', activa && !terminosViejos);
         $('rce-btn-desactivar').classList.toggle('d-none', !activa);
         $('rce-config-titulo').textContent = activa ? 'Configurar la Red Contable' : 'Activar la Red Contable';
         $('rce-btn-activar').querySelector('span').textContent = activa ? 'Guardar' : 'Activar';
@@ -87,7 +89,7 @@
         btn.disabled = true;
         try {
             const fd = new FormData();
-            Object.keys(CFG.trabajos).forEach(k => { if ($('rce-trab-' + k).checked) fd.append('trabajos[]', k); });
+            CFG.ofrecidos.forEach(k => { if ($('rce-trab-' + k).checked) fd.append('trabajos[]', k); });
             if ($('rce-acepta').checked) fd.append('acepta_terminos', '1');
             fd.append('terminos_version', CFG.terminosVersion);
             const json = await postForm('activarAjax', fd);
@@ -129,12 +131,18 @@
     // ─── Modal de la solicitud ──────────────────────────────────────────────────
 
     function llenarTipos(seleccionado) {
-        // Una solicitud nueva solo ofrece los trabajos activos; una existente
-        // conserva el suyo aunque la empresa lo haya quitado después.
+        // Una solicitud nueva solo ofrece los trabajos activos que la Red ofrece hoy; una
+        // existente conserva el suyo aunque se haya quitado o retirado después.
         const activos = (CFG.red && CFG.red.trabajos) || [];
-        const claves = Object.keys(CFG.trabajos).filter(k => activos.includes(k) || k === seleccionado);
+        const claves = Object.keys(CFG.trabajos).filter(k => (activos.includes(k) && CFG.ofrecidos.includes(k)) || k === seleccionado);
         $('rce-tipo').innerHTML = claves.map(k =>
             `<option value="${k}" ${k === seleccionado ? 'selected' : ''}>${esc(CFG.trabajos[k])}</option>`).join('');
+        mostrarPeriodo();
+    }
+
+    /** El periodo solo se pide en los trabajos de lectura (revisión contable, cuentas para asientos). */
+    function mostrarPeriodo() {
+        $('rce-wrap-periodo').classList.toggle('d-none', !CFG.conPeriodo.includes($('rce-tipo').value));
     }
 
     function pintarAdjuntos() {
@@ -179,9 +187,11 @@
         llenarTipos(nueva ? null : s.tipo);
         $('rce-titulo').value = nueva ? '' : s.titulo;
         $('rce-limite').value = nueva ? '' : s.fecha_limite;
+        $('rce-periodo-desde').value = nueva ? '' : s.periodo_desde;
+        $('rce-periodo-hasta').value = nueva ? '' : s.periodo_hasta;
         $('rce-descripcion').value = nueva ? '' : s.descripcion;
         $('rce-archivos-nuevos').value = '';
-        ['rce-tipo', 'rce-titulo', 'rce-limite', 'rce-descripcion'].forEach(id => { $(id).disabled = !editable; });
+        ['rce-tipo', 'rce-titulo', 'rce-limite', 'rce-periodo-desde', 'rce-periodo-hasta', 'rce-descripcion'].forEach(id => { $(id).disabled = !editable; });
 
         $('rce-wrap-archivos-nuevos').classList.toggle('d-none', !nueva);
         // Archivos y mensajes viven en la solicitud ya creada.
@@ -202,6 +212,51 @@
 
         pintarAdjuntos();
         pintarMensajes();
+
+        // Propuestas de cuenta de la Red: solo en «Cuentas para asientos» ya creadas.
+        const conPropuestas = !nueva && s.tipo === 'cuentas_asientos';
+        $('rce-tab-propuestas-li').classList.toggle('d-none', !conPropuestas);
+        $('rce-propuestas').innerHTML = '';
+
+        // Informe de la Revisión contable: cuando el supervisor de CMG lo publicó.
+        $('rce-tab-informe-li').classList.toggle('d-none', nueva || !s.con_informe);
+        $('rce-informe').innerHTML = '';
+    }
+
+    function cargarPropuestas() {
+        if (!solicitud || !window.RedPropuestas) return;
+        window.RedPropuestas.cargar($('rce-propuestas'), {
+            urlListar: `${CFG.url}/propuestasAjax`,
+            urlDecidir: `${CFG.url}/decidirPropuestaAjax`,
+            idTarea: solicitud.id,
+        });
+    }
+
+    async function cargarInforme() {
+        if (!solicitud) return;
+        const cont = $('rce-informe');
+        cont.innerHTML = '<div class="text-muted small py-2"><span class="spinner-border spinner-border-sm me-2"></span>Cargando…</div>';
+        try {
+            const res = await fetch(`${CFG.url}/informeAjax?id=${encodeURIComponent(solicitud.id)}`);
+            const json = await res.json();
+            if (!json.ok) { cont.innerHTML = `<div class="alert alert-warning small mb-0">${esc(json.mensaje || 'No se pudo cargar.')}</div>`; return; }
+            const inf = json.informe;
+            const colorImp = { alta: 'danger', media: 'warning', baja: 'secondary' };
+            let h = `<div class="d-flex justify-content-between align-items-center mb-2"><div class="small text-muted">Revisión contable ${esc(inf.periodo)} · publicada el ${esc(inf.publicado)}</div>`
+                  + `<button type="button" class="btn btn-sm btn-outline-danger" id="rce-informe-pdf" title="PDF"><i class="bi bi-file-earmark-pdf"></i></button></div>`
+                  + `<div class="border rounded-3 p-2 mb-3 bg-light"><div class="fw-semibold small mb-1">Conclusión</div><div class="small" style="white-space:pre-line">${esc(inf.conclusion)}</div></div>`;
+            h += inf.filas.length ? inf.filas.map((o, i) => `<div class="border rounded-3 p-2 mb-2"><div class="small mb-1"><strong>${i + 1}.</strong> `
+                    + `<span class="badge bg-${colorImp[o.importancia] || 'secondary'} bg-opacity-10 text-${colorImp[o.importancia] || 'secondary'} me-1">${esc(o.importancia_txt)}</span>`
+                    + `<span class="fw-semibold">${esc(o.tipo_txt)}</span> · ${esc(o.sobre)}</div>`
+                    + `<div class="small" style="white-space:pre-line">${esc(o.hallazgo)}</div>`
+                    + (o.recomendacion ? `<div class="small mt-1" style="white-space:pre-line"><span class="fw-semibold">Recomendación:</span> ${esc(o.recomendacion)}</div>` : '')
+                    + '</div>').join('')
+                : '<div class="text-muted small">La revisión no dejó observaciones.</div>';
+            cont.innerHTML = h;
+            $('rce-informe-pdf').addEventListener('click', () => window.CMG_pdfDocumento(inf.url_pdf));
+        } catch (e) {
+            cont.innerHTML = '<div class="alert alert-warning small mb-0">No se pudo contactar al servidor.</div>';
+        }
     }
 
     function mostrarPestanaDatos() {
@@ -247,6 +302,10 @@
             fd.append('tipo', $('rce-tipo').value);
             fd.append('titulo', $('rce-titulo').value);
             fd.append('fecha_limite', $('rce-limite').value);
+            if (CFG.conPeriodo.includes($('rce-tipo').value)) {
+                fd.append('periodo_desde', $('rce-periodo-desde').value);
+                fd.append('periodo_hasta', $('rce-periodo-hasta').value);
+            }
             fd.append('descripcion', $('rce-descripcion').value);
             if (!solicitud) {
                 if (tokenGuardado) fd.append('token_guardado', tokenGuardado);
@@ -369,6 +428,8 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         modalSol = new bootstrap.Modal($('modalRedSolicitud'));
+        $('rce-tab-propuestas-btn').addEventListener('shown.bs.tab', cargarPropuestas);
+        $('rce-tab-informe-btn').addEventListener('shown.bs.tab', cargarInforme);
         modalCfg = new bootstrap.Modal($('modalRedConfig'));
 
         const btnCfg = $('rce-btn-config');
@@ -378,6 +439,7 @@
         $('rce-btn-activar').addEventListener('click', activar);
         $('rce-btn-desactivar').addEventListener('click', desactivar);
         $('rce-btn-guardar').addEventListener('click', guardar);
+        $('rce-tipo').addEventListener('change', mostrarPeriodo);
         $('rce-btn-cancelar-sol').addEventListener('click', cancelarSolicitud);
         $('rce-btn-agregar').addEventListener('click', agregarAdjuntos);
         $('rce-btn-mensaje').addEventListener('click', enviarMensaje);

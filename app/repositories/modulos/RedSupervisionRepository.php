@@ -161,11 +161,11 @@ class RedSupervisionRepository extends BaseRepository
      * Fija quién hace el trabajo, quién lo revisa y hasta cuándo tiene acceso. Una
      * solicitud nueva pasa a «asignada»; en los demás estados el estado no cambia.
      */
-    public function asignar(int $id, int $idContador, ?int $idRevisor, string $accesoHasta, int $idUsuario): void
+    public function asignar(int $id, int $idContador, ?int $idRevisor, string $accesoHasta, int $idUsuario, ?string $valorAcordado = null): void
     {
         $st = $this->db->prepare(
             "UPDATE red_tareas
-                SET id_contador = :c, id_revisor = :r, acceso_hasta = :h,
+                SET id_contador = :c, id_revisor = :r, acceso_hasta = :h, valor_acordado = :v,
                     estado = CASE WHEN estado = 'solicitada' THEN 'asignada' ELSE estado END,
                     updated_by = :u, updated_at = now()
               WHERE id = :id AND eliminado = false"
@@ -173,9 +173,33 @@ class RedSupervisionRepository extends BaseRepository
         $st->bindValue(':c', $idContador, PDO::PARAM_INT);
         $st->bindValue(':r', $idRevisor, $idRevisor === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
         $st->bindValue(':h', $accesoHasta);
+        $st->bindValue(':v', $valorAcordado, $valorAcordado === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
         $st->bindValue(':u', $idUsuario, PDO::PARAM_INT);
         $st->bindValue(':id', $id, PDO::PARAM_INT);
         $st->execute();
+    }
+
+    /** Guarda la foto del diagnóstico de los documentos sin asiento del periodo (JSON). */
+    public function guardarHallazgos(int $id, string $json, int $idUsuario): void
+    {
+        $st = $this->db->prepare(
+            "UPDATE red_tareas
+                SET hallazgos = CAST(:d AS jsonb), hallazgos_at = now(), hallazgos_by = :u,
+                    updated_by = :u2, updated_at = now()
+              WHERE id = :id AND eliminado = false"
+        );
+        $st->execute([':d' => $json, ':u' => $idUsuario, ':u2' => $idUsuario, ':id' => $id]);
+    }
+
+    public function guardarDiagnostico(int $id, string $json, int $idUsuario): void
+    {
+        $st = $this->db->prepare(
+            "UPDATE red_tareas
+                SET diagnostico = CAST(:d AS jsonb), diagnostico_at = now(), diagnostico_by = :u,
+                    updated_by = :u2, updated_at = now()
+              WHERE id = :id AND eliminado = false"
+        );
+        $st->execute([':d' => $json, ':u' => $idUsuario, ':u2' => $idUsuario, ':id' => $id]);
     }
 
     public function cancelar(int $id, string $motivo, int $idUsuario): void
@@ -320,7 +344,7 @@ class RedSupervisionRepository extends BaseRepository
     public function getTareasDeMiembro(int $idContador): array
     {
         $st = $this->db->prepare(
-            "SELECT t.id, t.tipo, t.estado, t.fecha_limite, t.acceso_hasta, r.seudonimo,
+            "SELECT t.id, t.tipo, t.estado, t.fecha_limite, t.acceso_hasta, t.periodo_desde, t.periodo_hasta, r.seudonimo,
                     CASE WHEN t.id_contador = :c THEN 'trabajo' ELSE 'revision' END AS papel
                FROM red_tareas t
                LEFT JOIN empresas_red r ON r.id_empresa = t.id_empresa AND r.eliminado = false

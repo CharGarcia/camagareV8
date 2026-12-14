@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/auditoria_contable
 tipo: modulo
 visibilidad: admin
-etiquetas: auditoria contable, revisar asientos, documentos sin asiento, descuadres, regenerar contabilidad, hallazgos, monto no coincide, cartera del asiento, diferencia asiento documento, ingresos diferidos, devengo de suscripciones, meses sin devengar, cuadre con el mayor, buscar hallazgo, filtrar hallazgos, filtros, embudo, filtro por origen, filtro por revision
-version: 1.4
+etiquetas: auditoria contable, revisar asientos, documentos sin asiento, descuadres, regenerar contabilidad, hallazgos, monto no coincide, cartera del asiento, diferencia asiento documento, ingresos diferidos, devengo de suscripciones, meses sin devengar, cuadre con el mayor, buscar hallazgo, filtrar hallazgos, filtros, embudo, filtro por origen, filtro por revision, red contable, revisión contable de la red
+version: 1.5
 orden: 70
 estado: activo
 ---
@@ -105,6 +105,14 @@ Los documentos que vinieron de otro sistema **no generan asiento propio**: su
 contabilidad ya vino migrada. La auditoría los excluye a propósito, así que no
 aparecerán como "documentos sin asiento".
 
+## Red Contable: hallazgos para la revisión
+
+Cuando la empresa pide a la **Red Contable** una **Revisión contable**, el supervisor de CMG corre
+esta misma detección sobre el periodo pedido y deja una foto de los hallazgos para el miembro que
+revisa (pestaña *Hallazgos* de su expediente). Esa corrida **no guarda incidencias** ni cambia
+nada aquí: el listado de Auditoría Contable sigue igual. Las observaciones que la Red apruebe
+llegan a la empresa en el **Informe** de la solicitud.
+
 ## Errores frecuentes
 
 - **Muchos documentos sin asiento**: normalmente hay configuración contable
@@ -114,6 +122,7 @@ aparecerán como "documentos sin asiento".
 
 ## Historial de cambios
 
+- **1.5** — La **Red Contable** usa esta detección (sin guardar incidencias) para los hallazgos de una Revisión contable.
 - **1.4** — El buscador del listado pasa al diseño estándar: embudo con filtros (fechas, tipo, origen, revisión, documento, diferencia), filtros fijos en la barra; ya no hace falta escribir `tipo:` u `origen:` a mano.
 - **1.3** — Nuevo hallazgo **Devengo de suscripción**: asiento vs cronograma, meses cumplidos sin devengar y cuadre con el mayor de las cuentas de ingresos diferidos.
 

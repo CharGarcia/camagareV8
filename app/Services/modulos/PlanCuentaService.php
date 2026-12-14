@@ -55,6 +55,63 @@ class PlanCuentaService
         }
     }
 
+    /**
+     * Crea una cuenta de MOVIMIENTO (nivel 5) bajo una cuenta de nivel 4 de la empresa, DENTRO de
+     * la transacción del llamador (la aprobación de una propuesta de la Red Contable, que guarda
+     * cuenta, regla y propuesta juntas). Sin código, toma el siguiente libre de la madre; con
+     * código, debe ser hijo directo de la madre y no existir. Bajo candado de la madre.
+     *
+     * @return array{id:int, codigo:string, nombre:string}
+     */
+    public function crearMovimientoEnTransaccion(int $idEmpresa, int $idUsuario, int $idMadre, string $nombre, string $codigo = ''): array
+    {
+        $madre = $this->repository->findById($idMadre, $idEmpresa);
+        if (!$madre || (string) $madre['nivel'] !== '4') {
+            throw new Exception('La cuenta madre debe ser una cuenta de nivel 4 del plan de la empresa.');
+        }
+        $nombre = trim(preg_replace('/\s+/u', ' ', $nombre));
+        if ($nombre === '' || mb_strlen($nombre) > 200) {
+            throw new Exception('Escribe el nombre de la cuenta nueva (hasta 200 caracteres).');
+        }
+        $this->repository->lockCodigoHijo($idEmpresa, (string) $madre['codigo']);
+        $codigo = trim($codigo);
+        if ($codigo === '') {
+            $codigo = $this->siguienteCodigoHijo($idEmpresa, (string) $madre['codigo']);
+        } elseif (!preg_match('/^' . preg_quote((string) $madre['codigo'], '/') . '\.\d{3}$/', $codigo)) {
+            throw new Exception('El código debe ser de la forma ' . $madre['codigo'] . '.NNN (hijo directo de la cuenta madre).');
+        }
+        if ($this->repository->findByCodigo($codigo, $idEmpresa)) {
+            throw new Exception("Ya existe una cuenta con el código {$codigo}.");
+        }
+        $data = [
+            'id_empresa' => $idEmpresa, 'id_usuario' => $idUsuario, 'created_by' => $idUsuario,
+            'id_centro_costos' => null, 'id_proyecto' => null,
+            'codigo' => $codigo, 'nivel' => '5', 'nombre' => $nombre,
+        ];
+        $this->rules->validate($data);
+        $id = $this->repository->create($data);
+        $this->logService->registrar($idUsuario, $idEmpresa, 'CREAR', 'plan_cuentas', $id, null, $data);
+        return ['id' => $id, 'codigo' => $codigo, 'nombre' => $nombre];
+    }
+
+    /** Siguiente código hijo de una cuenta (N2: 1.1, N3-N4: .01, N5: .001). */
+    public function siguienteCodigoHijo(int $idEmpresa, string $codigoPadre): string
+    {
+        $ultimoHijo = $this->repository->getUltimoCodigoHijo($idEmpresa, $codigoPadre);
+        $nuevoNivel = count(explode('.', $codigoPadre)) + 1;
+        $siguiente = 1;
+        if ($ultimoHijo) {
+            $partes = explode('.', $ultimoHijo);
+            $siguiente = (int) end($partes) + 1;
+        }
+        $formato = match (true) {
+            $nuevoNivel === 3, $nuevoNivel === 4 => '%02d',
+            $nuevoNivel === 5 => '%03d',
+            default => '%01d',
+        };
+        return $codigoPadre . '.' . sprintf($formato, $siguiente);
+    }
+
     public function actualizar(int $id, int $idEmpresa, array $data): void
     {
         $old = $this->repository->findById($id, $idEmpresa);

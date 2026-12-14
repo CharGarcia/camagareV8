@@ -19,12 +19,42 @@ final class RedContadores
      * aceptación (empresas_red.terminos_version). Cambiarla cuando el abogado entregue
      * el texto definitivo.
      */
-    public const TERMINOS_VERSION = 'v0';
+    public const TERMINOS_VERSION = 'v1';
 
-    /** Trabajos que la empresa puede delegar en la fase 1 (clave => etiqueta). */
+    /**
+     * Todos los trabajos que existen o existieron (clave => etiqueta): para etiquetas,
+     * filtros y tareas viejas. Lo que la empresa puede activar y pedir hoy está en
+     * TRABAJOS_OFRECIDOS.
+     */
     public const TRABAJOS = [
-        'ingresos' => 'Ingresos (cobros)',
-        'egresos'  => 'Egresos (pagos)',
+        'revision_contable' => 'Revisión contable',
+        'cuentas_asientos'  => 'Cuentas para asientos',
+        'ingresos'          => 'Ingresos (cobros)',
+        'egresos'           => 'Egresos (pagos)',
+    ];
+
+    /**
+     * Trabajos que la empresa puede activar y pedir. Ingresos y Egresos quedaron para
+     * después (decisión del 13-12-2026): el miembro no puede saber cómo se cobró o se pagó
+     * cada documento. Sus tareas viejas terminan normalmente.
+     * Diseño: docs/diseno/red-contadores-fase2.md
+     */
+    public const TRABAJOS_OFRECIDOS = ['revision_contable', 'cuentas_asientos'];
+
+    /**
+     * Trabajos de solo lectura: se piden con un periodo (desde/hasta), el miembro los hace
+     * desde su panel (nunca entra a la empresa) y los puede revisar alguien de su MISMO
+     * nivel, desde Contador (fase 2, decisión 4).
+     */
+    public const TRABAJOS_CON_PERIODO = ['revision_contable', 'cuentas_asientos'];
+
+    /** Máximo de días del periodo de un trabajo de lectura (un año). */
+    public const PERIODO_DIAS_MAXIMO = 366;
+
+    /** Breve explicación de cada trabajo ofrecido (pantalla de la empresa). */
+    public const TRABAJOS_DESCRIPCION = [
+        'revision_contable' => 'Un contador o auditor de la Red revisa tu contabilidad del periodo (balance, mayores, asientos y documentos sin asiento) y te entrega un informe de observaciones. No cambia nada.',
+        'cuentas_asientos'  => 'Un contador de la Red propone con qué cuenta de tu plan contabilizar los documentos que no generaron asiento. Nada se aplica hasta que se aprueba.',
     ];
 
     /** Tabla de cabecera de cada trabajo (seguimiento de ítems y revisión). */
@@ -68,6 +98,53 @@ final class RedContadores
 
     /** Cada cuántos segundos el guard vuelve a comprobar que la tarea sigue valiendo. */
     public const MODO_TAREA_REVALIDAR_SEG = 60;
+
+    // ─── Expediente de solo lectura (fase 2, paso 3) ────────────────────────
+
+    /**
+     * Estados en los que quien hace el trabajo y quien lo revisa pueden consultar el expediente
+     * (la contabilidad del periodo). Antes de asignar no hay a quién mostrarlo; cerrada, ya no.
+     */
+    public const ESTADOS_LECTURA = ['asignada', 'en_progreso', 'entregada', 'en_revision', 'devuelta'];
+
+    /** Pestañas del expediente por trabajo (§7 del diseño de la fase 2). */
+    public const PESTANAS_EXPEDIENTE = [
+        'revision_contable' => ['resumen', 'observaciones', 'balance', 'mayores', 'asientos', 'hallazgos', 'sin_asiento'],
+        'cuentas_asientos'  => ['resumen', 'sin_asiento', 'propuestas', 'mayores'],
+    ];
+
+    /** Nombre de cada pestaña del expediente. */
+    public const PESTANAS_EXPEDIENTE_TITULO = [
+        'resumen'  => 'Resumen',
+        'balance'  => 'Balance',
+        'mayores'  => 'Mayores',
+        'asientos' => 'Asientos',
+        'sin_asiento' => 'Sin asiento',
+        'propuestas'  => 'Propuestas',
+        'hallazgos'   => 'Hallazgos',
+        'observaciones' => 'Observaciones',
+    ];
+
+    /** Nombre legible del módulo que originó un asiento (modulo_origen). */
+    public static function etiquetaOrigenAsiento(?string $modulo): string
+    {
+        static $mapa = [
+            'factura_venta' => 'Factura de venta', 'nota_credito' => 'Nota de crédito',
+            'nota_debito' => 'Nota de débito', 'recibo_venta' => 'Recibo de venta',
+            'retencion_venta' => 'Retención de venta', 'compra' => 'Compra',
+            'liquidacion_compra' => 'Liquidación de compra', 'retencion_compra' => 'Retención de compra',
+            'ingreso' => 'Ingreso', 'egreso' => 'Egreso', 'manual' => 'Asiento manual',
+            'migracion' => 'Migración', 'consignacion_venta' => 'Consignación',
+            'FACTURACION_CV' => 'Facturación de consignación', 'retorno_cv' => 'Retorno de consignación',
+            'activos_fijos_depreciacion' => 'Depreciación de activos', 'rol_pago' => 'Rol de pagos',
+            'transferencia' => 'Transferencia', 'ajuste_inventario' => 'Ajuste de inventario',
+        ];
+        $modulo = trim((string) $modulo);
+        if ($modulo === '') {
+            return 'Asiento manual';
+        }
+        return $mapa[$modulo] ?? ucfirst(str_replace('_', ' ', strtolower($modulo)));
+    }
 
     // ─── Revisión (paso 7) ──────────────────────────────────────────────────
 
@@ -167,8 +244,8 @@ final class RedContadores
      * revisado por el abogado (decisión 11 del diseño); al cambiarlo, subir TERMINOS_VERSION.
      */
     public const TERMINOS_EMPRESA = [
-        'Autorizo a la Red Contable CaMaGaRe a registrar en el sistema, a nombre de esta empresa, los trabajos que solicite (por ahora Ingresos y Egresos).',
-        'Lo que registre la Red queda «En revisión»: no genera asiento contable hasta que un revisor de mayor rango lo aprueba.',
+        'Autorizo a la Red Contable CaMaGaRe a consultar la contabilidad de esta empresa del periodo de cada solicitud, para hacer los trabajos que solicite (revisión contable y cuentas para asientos).',
+        'La Red solo observa y propone: no modifica documentos ni asientos. Una cuenta que proponga se aplica únicamente cuando la aprueba un revisor, el contador de la empresa o el supervisor de CMG, y solo completa cuentas que la empresa no tenía configuradas.',
         'Los miembros de la Red no ven el nombre ni el RUC de la empresa: trabajan con un seudónimo y solo se comunican con el supervisor de CMG, nunca directamente con la empresa.',
         'Los miembros de la Red solo acceden a lo que cada solicitud permite, mientras la solicitud está abierta, y todo lo que hacen queda registrado.',
         'Puedo desactivar la Red en cualquier momento; desde ese momento nadie de la Red puede entrar a esta empresa.',
@@ -239,8 +316,10 @@ final class RedContadores
      * Un nivel más alto también puede tomarlo.
      */
     public const NIVEL_MINIMO_TRABAJO = [
-        'ingresos' => 'auxiliar',
-        'egresos'  => 'auxiliar',
+        'ingresos'          => 'auxiliar',
+        'egresos'           => 'auxiliar',
+        'revision_contable' => 'contador',
+        'cuentas_asientos'  => 'contador',
     ];
 
     /** Cómo llegó a la Red. */
@@ -299,11 +378,51 @@ final class RedContadores
      * el supervisor de CMG (devuelve false para cualquier miembro). Nadie revisa lo suyo:
      * eso lo controla además red_tareas.ck (revisor <> contador).
      */
-    public static function puedeRevisar(string $nivelRevisor, string $nivelPreparador): bool
+    public static function puedeRevisar(string $nivelRevisor, string $nivelPreparador, ?string $trabajo = null): bool
     {
         $r = self::ordenNivel($nivelRevisor);
         $p = self::ordenNivel($nivelPreparador);
-        return $r > 0 && $p > 0 && $r > $p;
+        if ($r === 0 || $p === 0) {
+            return false;
+        }
+        if ($trabajo !== null && self::revisaMismoNivel($trabajo)) {
+            // Fase 2: un contador revisa a otro contador; un auditor, a otro auditor.
+            return $r >= $p && $r >= self::ordenNivel('contador');
+        }
+        return $r > $p;
+    }
+
+    /** ¿En este trabajo puede revisar alguien del mismo nivel? (trabajos de lectura). */
+    public static function revisaMismoNivel(string $trabajo): bool
+    {
+        return in_array($trabajo, self::TRABAJOS_CON_PERIODO, true);
+    }
+
+    /** ¿El trabajo se pide con periodo y se hace desde el panel, sin entrar a la empresa? */
+    public static function esTrabajoConPeriodo(string $trabajo): bool
+    {
+        return in_array($trabajo, self::TRABAJOS_CON_PERIODO, true);
+    }
+
+    public static function esTrabajoOfrecido(string $trabajo): bool
+    {
+        return in_array($trabajo, self::TRABAJOS_OFRECIDOS, true);
+    }
+
+    /** Trabajos ofrecidos hoy (clave => etiqueta), en el orden del catálogo. */
+    public static function trabajosOfrecidos(): array
+    {
+        return array_intersect_key(self::TRABAJOS, array_flip(self::TRABAJOS_OFRECIDOS));
+    }
+
+    /** «01-11-2026 al 30-11-2026», o '' si la tarea no tiene periodo. */
+    public static function textoPeriodo(?string $desde, ?string $hasta): string
+    {
+        if (!$desde || !$hasta) {
+            return '';
+        }
+        $f = static fn (string $d): string => date('d-m-Y', strtotime(substr($d, 0, 10)));
+        return $f($desde) . ' al ' . $f($hasta);
     }
 
     public static function etiquetaMiembro(string $estado): string
@@ -390,6 +509,193 @@ final class RedContadores
     public static function normalizarTrabajos($valor): array
     {
         $lista = is_array($valor) ? array_map('strval', $valor) : [];
-        return array_values(array_filter(array_keys(self::TRABAJOS), static fn (string $k): bool => in_array($k, $lista, true)));
+        // Solo los ofrecidos: un trabajo retirado no se puede volver a activar.
+        return array_values(array_filter(self::TRABAJOS_OFRECIDOS, static fn (string $k): bool => in_array($k, $lista, true)));
+    }
+
+    // ─── Diagnóstico de documentos sin asiento (fase 2, paso 4) ─────────────────
+
+    /** Nombre del nivel en que se puede poner la cuenta que falta (filas «asignables»). */
+    public const NIVELES_HUECO = [
+        'cliente'      => 'Cliente',
+        'proveedor'    => 'Proveedor',
+        'empleado'     => 'Empleado',
+        'item_compra'  => 'Ítem de compra',
+        'producto'     => 'Producto',
+        'categoria'    => 'Categoría',
+        'marca'        => 'Marca',
+        'forma'        => 'Forma de cobro/pago',
+        'opcion'       => 'Concepto',
+    ];
+
+    /** Tope de filas por grupo de la foto (una empresa sin cuentas General tendría miles). */
+    public const FOTO_MAX_FILAS_GRUPO = 25;
+
+    /**
+     * Foto del diagnóstico que se guarda en la tarea (red_tareas.diagnostico) a partir del ensayo
+     * (SincronizadorAsientosService::ensayarEnRango). Agrupa las filas «asignables» por concepto
+     * (qué cuenta falta) y dentro de cada grupo por nivel posible (en qué proveedor, cliente,
+     * producto, forma… se puede poner). Los documentos van por número, sin su id interno.
+     */
+    public static function fotoDiagnostico(array $r, string $desde, string $hasta): array
+    {
+        $grupos = [];
+        foreach ($r['asignables'] ?? [] as $a) {
+            $clase = (string) ($a['clase'] ?? '');
+            if ($clase === 'forma' || $clase === 'opcion') {
+                $claveGrupo = $clase . ':' . ($a['flujo'] ?? $a['naturaleza'] ?? '');
+                $titulo = self::mayusculaInicial((string) ($a['concepto'] ?? ''));
+                $nivel = $clase;
+            } else {
+                $claveGrupo = 'c:' . ($a['tipo_asiento'] ?? '') . ':' . ($a['id_asiento_tipo'] ?? '');
+                $titulo = trim((string) ($a['seccion'] ?? '') . ' — ' . (string) ($a['concepto'] ?? ''), ' —');
+                $nivel = (string) ($a['entidad'] ?? $clase);
+            }
+            $g = &$grupos[$claveGrupo];
+            $g ??= ['clave' => $claveGrupo, 'titulo' => $titulo, 'tipo_cuenta' => (string) ($a['tipo_cuenta'] ?? ''),
+                    'documentos' => 0, 'filas' => [], 'mas' => 0];
+            $g['documentos'] = max($g['documentos'], (int) ($a['documentos'] ?? 0));
+            if (count($g['filas']) >= self::FOTO_MAX_FILAS_GRUPO) {
+                $g['mas']++;
+            } else {
+                $fila = [
+                    'nivel'      => $nivel,
+                    'nivel_txt'  => self::NIVELES_HUECO[$nivel] ?? self::mayusculaInicial(str_replace('_', ' ', $nivel)),
+                    'nombre'     => (string) ($a['nombre'] ?? ''),
+                    'documentos' => (int) ($a['documentos'] ?? 0),
+                    'inactiva'   => !empty($a['inactiva']),
+                    // Lo necesario para proponer la cuenta en ese nivel (paso 5); nunca datos de la empresa.
+                    'ref'        => array_intersect_key($a, array_flip(['clave', 'clase', 'entidad', 'id_entidad', 'referencia_texto',
+                                                                         'tipo_asiento', 'id_asiento_tipo', 'id_forma', 'flujo',
+                                                                         'id_opcion', 'naturaleza'])),
+                ];
+                if (!empty($a['items'])) {
+                    $fila['items'] = array_values(array_map('strval', $a['items']));
+                    $fila['items_total'] = (int) ($a['items_total'] ?? count($a['items']));
+                }
+                $g['filas'][] = $fila;
+            }
+            unset($g);
+        }
+        // Filas que el sincronizador ya no listó por su tope por concepto: solo se cuentan.
+        foreach ($r['omitidos'] ?? [] as $o) {
+            $p = explode('|', (string) ($o['clave_concepto'] ?? '')); // clase|entidad|tipo_asiento|id_asiento_tipo
+            $k = 'c:' . ($p[2] ?? '') . ':' . ($p[3] ?? '');
+            if (isset($grupos[$k])) {
+                $grupos[$k]['mas'] += (int) ($o['filas'] ?? 0);
+            }
+        }
+        $grupos = array_values($grupos);
+        usort($grupos, static fn (array $a, array $b): int => [$b['documentos'], $a['titulo']] <=> [$a['documentos'], $b['titulo']]);
+
+        $modulos = [];
+        $pend = $ens = $gen = 0;
+        foreach ($r['modulos'] ?? [] as $m) {
+            $pend += (int) $m['pendientes'];
+            $ens  += (int) $m['ensayados'];
+            $gen  += (int) $m['generables'];
+            $modulos[] = [
+                'nombre'     => (string) $m['nombre'],
+                'pendientes' => (int) $m['pendientes'],
+                'ensayados'  => (int) $m['ensayados'],
+                'generables' => (int) $m['generables'],
+                'problemas'  => array_map(static fn (array $p): array => [
+                    'motivo'     => (string) $p['motivo'],
+                    'total'      => (int) $p['total'],
+                    'documentos' => array_values(array_filter(array_map(
+                        static fn (array $d): string => (string) ($d['numero'] ?? ''), $p['documentos'] ?? []))),
+                ], $m['problemas'] ?? []),
+            ];
+        }
+
+        return [
+            'version'  => 1,
+            'desde'    => $desde,
+            'hasta'    => $hasta,
+            'truncado' => !empty($r['truncado']),
+            'totales'  => ['pendientes' => $pend, 'ensayados' => $ens, 'generables' => $gen,
+                           'huecos' => count($grupos), 'truncado' => !empty($r['truncado'])],
+            'modulos'  => $modulos,
+            'grupos'   => $grupos,
+        ];
+    }
+
+    // ─── Revisión contable: hallazgos y observaciones (fase 2, paso 6) ─────────
+
+    /** Tipo de hallazgo de Auditoría Contable => texto para la Red. */
+    public const HALLAZGOS_TIPO = [
+        'faltante'             => 'Falta asiento',
+        'duplicado'            => 'Asiento duplicado',
+        'monto_no_coincide'    => 'Monto no coincide con el asiento',
+        'monto_informativo'    => 'Monto distinto (informativo)',
+        'descuadrado'          => 'Asiento descuadrado',
+        'cab_vs_detalle'       => 'Cabecera distinta del detalle',
+        'huerfano'             => 'Asiento sin documento',
+        'estado_incoherente'   => 'Estado incoherente',
+        'ambiente_incoherente' => 'Ambiente incoherente',
+        'devengo_suscripcion'  => 'Devengo de suscripción',
+    ];
+
+    /** Tope de filas de hallazgos que se guardan en la foto (el total sí se cuenta completo). */
+    public const FOTO_MAX_HALLAZGOS = 400;
+
+    /** Tipos, importancias y referencias de una observación de la Red. */
+    public const OBS_TIPOS = ['error' => 'Error', 'riesgo' => 'Riesgo', 'mejora' => 'Mejora'];
+    public const OBS_IMPORTANCIAS = ['alta' => 'Alta', 'media' => 'Media', 'baja' => 'Baja'];
+    public const OBS_REFERENCIAS = ['general' => 'General', 'cuenta' => 'Cuenta', 'asiento' => 'Asiento', 'hallazgo' => 'Hallazgo'];
+    public const OBS_ESTADOS = [
+        'pendiente'  => ['Por revisar', 'warning'],
+        'devuelta'   => ['Devuelta', 'danger'],
+        'aprobada'   => ['Aprobada', 'success'],
+        'descartada' => ['Descartada', 'secondary'],
+    ];
+    /** Decisión del revisor sobre una observación => estado. */
+    public const OBS_DECISIONES = ['aprobar' => 'aprobada', 'devolver' => 'devuelta', 'descartar' => 'descartada'];
+
+    /**
+     * Foto de los hallazgos de Auditoría Contable del periodo, para la Red: sin ids de documentos
+     * ni datos de la empresa; con el número del documento, el cliente o proveedor, los montos y el
+     * id del asiento (el expediente lo abre solo si es del periodo).
+     */
+    public static function fotoHallazgos(array $hallazgos, string $desde, string $hasta): array
+    {
+        $porTipo = [];
+        $filas = [];
+        usort($hallazgos, static fn (array $a, array $b): int =>
+            [(string) ($a['fecha_documento'] ?? ''), (string) $a['tipo_hallazgo']] <=> [(string) ($b['fecha_documento'] ?? ''), (string) $b['tipo_hallazgo']]);
+        foreach ($hallazgos as $h) {
+            $tipo = (string) $h['tipo_hallazgo'];
+            $porTipo[$tipo] = ($porTipo[$tipo] ?? 0) + 1;
+            if (count($filas) >= self::FOTO_MAX_HALLAZGOS) {
+                continue;
+            }
+            $filas[] = [
+                'n'          => count($filas) + 1,
+                'tipo'       => $tipo,
+                'tipo_txt'   => self::HALLAZGOS_TIPO[$tipo] ?? self::mayusculaInicial(str_replace('_', ' ', $tipo)),
+                'origen_txt' => self::etiquetaOrigenAsiento((string) ($h['modulo_origen'] ?? '')),
+                'numero'     => (string) ($h['documento_numero'] ?? ''),
+                'entidad'    => (string) ($h['entidad_nombre'] ?? ''),
+                'fecha'      => !empty($h['fecha_documento']) ? date('d-m-Y', strtotime((string) $h['fecha_documento'])) : '',
+                'monto_documento' => $h['monto_documento'] !== null ? round((float) $h['monto_documento'], 2) : null,
+                'monto_asiento'   => $h['monto_asiento'] !== null ? round((float) $h['monto_asiento'], 2) : null,
+                'diferencia'      => $h['diferencia'] !== null ? round((float) $h['diferencia'], 2) : null,
+                'detalle'    => (string) ($h['detalle'] ?? ''),
+                'id_asiento' => !empty($h['id_asiento']) ? (int) $h['id_asiento'] : null,
+            ];
+        }
+        $tipos = [];
+        foreach ($porTipo as $t => $c) {
+            $tipos[] = ['tipo' => $t, 'tipo_txt' => self::HALLAZGOS_TIPO[$t] ?? $t, 'total' => $c];
+        }
+        usort($tipos, static fn (array $a, array $b): int => $b['total'] <=> $a['total']);
+        return ['version' => 1, 'desde' => $desde, 'hasta' => $hasta,
+                'total' => count($hallazgos), 'truncado' => count($hallazgos) > count($filas),
+                'tipos' => $tipos, 'filas' => $filas];
+    }
+
+    private static function mayusculaInicial(string $t): string
+    {
+        return $t === '' ? '' : mb_strtoupper(mb_substr($t, 0, 1)) . mb_substr($t, 1);
     }
 }

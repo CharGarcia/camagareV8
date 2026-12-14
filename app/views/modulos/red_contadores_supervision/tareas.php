@@ -131,6 +131,9 @@ $th = static function (string $col, string $txt, string $clase = ''): string {
                 <a href="<?= htmlspecialchars($urlBase) ?>" class="btn btn-outline-secondary" title="Postulaciones y miembros de la Red">
                     <i class="bi bi-person-badge"></i><span class="d-none d-md-inline"> Contadores</span>
                 </a>
+                <a href="<?= htmlspecialchars($urlBase) ?>/pagos" class="btn btn-outline-secondary" title="Lo aprobado de cada miembro en un periodo (base del pago)">
+                    <i class="bi bi-cash-coin"></i><span class="d-none d-md-inline"> Conteo para pago</span>
+                </a>
             </div>
         </div>
 
@@ -196,6 +199,10 @@ $th = static function (string $col, string $txt, string $clase = ''): string {
                             <div class="col-md-4"><dt>Trabajo</dt><dd id="rct-tipo"></dd></div>
                             <div class="col-md-4"><dt>Nivel mínimo</dt><dd id="rct-minimo"></dd></div>
                             <div class="col-md-4"><dt>Fecha límite</dt><dd id="rct-limite"></dd></div>
+                            <div class="col-12 d-none" id="rct-wrap-periodo"><dt>Periodo a trabajar</dt><dd id="rct-periodo"></dd></div>
+                            <div class="col-12 d-none" id="rct-wrap-diagnostico"><dt>Documentos sin asiento del periodo</dt>
+                                <dd class="d-flex flex-wrap align-items-center gap-2"><span id="rct-diagnostico" class="small"></span>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" id="rct-btn-diagnostico" title="Ensaya la generación de cada asiento sin grabar nada y guarda qué le falta a cada documento; la Red lo ve en «Sin asiento»"><i class="bi bi-search me-1"></i>Diagnosticar</button></dd></div>
                             <div class="col-12"><dt>Título</dt><dd id="rct-titulo"></dd></div>
                             <div class="col-12"><dt>Descripción de la empresa</dt><dd class="rct-texto border rounded-3 p-2 bg-light" id="rct-descripcion"></dd></div>
                             <div class="col-md-6"><dt>Solicitó</dt><dd id="rct-solicitante"></dd></div>
@@ -203,6 +210,14 @@ $th = static function (string $col, string $txt, string $clase = ''): string {
                             <div class="col-12"><dt>Archivos de la empresa</dt><dd id="rct-adjuntos"></dd></div>
                             <div class="col-12"><dt>Registros de la Red</dt><dd class="d-flex flex-wrap align-items-center gap-2"><span id="rct-registros"></span>
                                 <a class="btn btn-sm btn-outline-primary d-none" id="rct-revisar" href="#"><i class="bi bi-clipboard-check me-1"></i>Revisar registros</a></dd></div>
+                            <div class="col-12 d-none" id="rct-wrap-revision"><dt>Revisión contable</dt>
+                                <dd><div class="d-flex flex-wrap align-items-center gap-2 mb-2"><span id="rct-hallazgos" class="small"></span>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" id="rct-btn-hallazgos" title="Corre la detección de Auditoría Contable sobre el periodo (sin guardar incidencias) y deja la foto para la Red"><i class="bi bi-search me-1"></i>Actualizar hallazgos</button>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" id="rct-btn-observaciones"><i class="bi bi-chat-square-text me-1"></i>Observaciones e informe</button></div>
+                                    <div id="rct-observaciones"></div></dd></div>
+                            <div class="col-12 d-none" id="rct-wrap-propuestas"><dt>Propuestas de cuenta</dt>
+                                <dd><button type="button" class="btn btn-sm btn-outline-primary mb-2" id="rct-btn-propuestas"><i class="bi bi-lightbulb me-1"></i>Ver propuestas</button>
+                                    <div id="rct-propuestas"></div></dd></div>
                             <div class="col-12 d-none" id="rct-wrap-motivo"><dt>Motivo de la cancelación</dt><dd id="rct-motivo"></dd></div>
                         </dl>
                         <div class="small text-muted"><i class="bi bi-shield-lock me-1"></i>La Red ve solo el seudónimo y tus instrucciones; no ve el título, la descripción ni el nombre de la empresa.</div>
@@ -220,12 +235,20 @@ $th = static function (string $col, string $txt, string $clase = ''): string {
                             <div class="mb-2">
                                 <label class="form-label small d-block mb-1" for="rct-revisor">Quién lo revisa</label>
                                 <select class="form-select form-select-sm" id="rct-revisor"></select>
-                                <div class="form-text">Siempre alguien de un nivel más alto. Sin revisor de la Red, revisa el supervisor de CMG.</div>
+                                <div class="form-text" id="rct-revisor-ayuda">Siempre alguien de un nivel más alto. Sin revisor de la Red, revisa el supervisor de CMG.</div>
                             </div>
                             <div class="mb-2">
                                 <label class="form-label small d-block mb-1" for="rct-acceso">Acceso a la empresa hasta</label>
                                 <input type="datetime-local" class="form-control form-control-sm" id="rct-acceso" style="max-width:220px;">
                                 <div class="form-text">Vacío: la fecha límite o <?= RedContadores::ACCESO_DIAS_DEFECTO ?> días. Máximo <?= RedContadores::ACCESO_DIAS_MAXIMO ?> días.</div>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small d-block mb-1" for="rct-valor">Valor acordado para el miembro <span class="text-muted">(opcional)</span></label>
+                                <div class="input-group input-group-sm" style="max-width:180px;">
+                                    <span class="input-group-text">$</span>
+                                    <input type="number" class="form-control" id="rct-valor" min="0" step="0.01" inputmode="decimal">
+                                </div>
+                                <div class="form-text">Lo que CMG le pagará por esta tarea. El miembro no lo ve aquí.</div>
                             </div>
                             <div>
                                 <label class="form-label small d-block mb-1" for="rct-instrucciones">Instrucciones para la Red <span class="text-muted">(opcional)</span></label>
@@ -275,4 +298,5 @@ $th = static function (string $col, string $txt, string $clase = ''): string {
         modulo: <?= json_encode(RCS::PREF_TAREAS) ?>
     };
 </script>
+<script src="<?= $base ?>/js/modulos/red_propuestas_decidir.js?v=<?= asset_ver('/js/modulos/red_propuestas_decidir.js') ?>"></script>
 <script src="<?= $base ?>/js/modulos/red_contadores_tareas.js?v=<?= asset_ver('/js/modulos/red_contadores_tareas.js') ?>"></script>
