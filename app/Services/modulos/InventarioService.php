@@ -1419,6 +1419,7 @@ class InventarioService
             . (abs($totalNuevo - $totalAnt) >= 0.005
                 ? ', costo total ' . number_format($totalAnt, 2, '.', '') . ' → ' . number_format($totalNuevo, 2, '.', '') : '');
 
+        try {
         $this->actualizarMovimiento($id, [
             'id_producto'     => $idProducto,                    // fijo
             'tipo_movimiento' => $mov['tipo_movimiento'],        // fijo
@@ -1432,6 +1433,16 @@ class InventarioService
             'observaciones'   => $obs,
             'cantidad_digitada' => $cantidad, 'id_medida_digitada' => $idMedida, 'costo_digitado' => $costo,
         ], $idEmpresa, $idUsuario, null, true);
+        } catch (\PDOException $e) {
+            throw $e; // error de base de datos: lo registra el controlador
+        } catch (\Exception $e) {
+            // actualizarMovimiento() lanza sus validaciones (stock negativo, lote sin saldo,
+            // bodega sin acceso) como \Exception genérica: son mensajes para el usuario.
+            if (get_class($e) === \Exception::class) {
+                throw new \InvalidArgumentException($e->getMessage(), 0, $e);
+            }
+            throw $e;
+        }
 
         $aviso = null;
         if (abs($totalNuevo - $totalAnt) >= 0.005 && in_array($mov['referencia_tipo'], self::COSTO_EN_ASIENTO, true)) {
@@ -1493,8 +1504,12 @@ class InventarioService
             
             $stockPost = $stockBase + $finalQty;
 
-            if ($stockPost < 0) {
-                throw new \Exception("La actualización dejaría el stock de la bodega en negativo ({$stockPost}). Disponible sin este movimiento: {$stockBase}.");
+            // Un movimiento de documento sobre un saldo que YA está en negativo (p. ej. la compra
+            // ingresó 6 en vez de 150) se puede corregir si no lo empeora.
+            $noEmpeora = $deDocumento && $mismaClave && $stockPost >= $stockActual - 0.0001;
+            if ($stockPost < 0 && !$noEmpeora) {
+                throw new \Exception("La actualización dejaría el stock de la bodega en negativo ({$stockPost}). Disponible sin este movimiento: {$stockBase}."
+                    . ($deDocumento ? ' Si la compra que ingresó este producto también está mal, corrígela primero.' : ''));
             }
 
             // 2.1 Validación por lote si es salida
@@ -1679,8 +1694,10 @@ class InventarioService
         if ($propia) $db->beginTransaction();
         try {
             $this->repo->lockStock($idProducto, $idBodega, $idEmpresa);
-            $stock = $this->repo->getStockActual($idProducto, $idBodega, $idEmpresa) - $anterior + $nuevaFirmada;
-            if ($stock < -0.0001) {
+            $stockHoy = $this->repo->getStockActual($idProducto, $idBodega, $idEmpresa);
+            $stock = $stockHoy - $anterior + $nuevaFirmada;
+            // Sobre un saldo que ya está en negativo se permite la corrección que no lo empeora.
+            if ($stock < -0.0001 && $stock < $stockHoy - 0.0001) {
                 throw new \InvalidArgumentException("La corrección dejaría el stock de la bodega en negativo ({$this->fmtCantidad($stock)}). Si también corriges la compra que ingresó este producto, corrígela primero.");
             }
 

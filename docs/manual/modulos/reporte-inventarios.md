@@ -395,7 +395,7 @@ sus cantidades, saldos, PDF y XML; la corrección es solo del stock.
 **Orden para corregir una cadena**: primero la **compra** (la entrada), después la
 **consignación**, luego el **reingreso** de la facturación y al final la **factura**.
 Si se corrige una salida antes de que exista el stock, la bodega quedaría en negativo
-y no se permite.
+y no se permite. Si la bodega ya está en negativo, se permite la corrección que no lo empeora.
 
 No se puede corregir si la fecha del movimiento está en un **período contable
 cerrado**, si el movimiento está anulado o si la corrección dejaría la bodega en

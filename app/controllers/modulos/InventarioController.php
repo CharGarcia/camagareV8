@@ -544,7 +544,7 @@ class InventarioController extends BaseModuloController
 
             echo json_encode(['ok' => true, 'mensaje' => 'Movimiento actualizado.', 'aviso' => $res['aviso_asiento']]);
         } catch (\Throwable $e) {
-            $esUsuario = $e instanceof \InvalidArgumentException || $e instanceof \RuntimeException
+            $esUsuario = $e instanceof \InvalidArgumentException || ($e instanceof \RuntimeException && !$e instanceof \PDOException)
                 || str_contains($e->getMessage(), 'período contable');
             if (!$esUsuario) {
                 \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);

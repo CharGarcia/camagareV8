@@ -160,7 +160,7 @@ unitario, lote, caducidad, NUP y observaciones**.
 
 Solo cambia el **inventario**: el documento conserva sus cantidades, saldos, PDF y XML (en
 la compra, lo *enviado a inventario* sí se ve corregido). Corrija primero la **compra** (la
-entrada) y después las salidas, o la bodega quedaría en negativo y no se permite. Tampoco
+entrada) y después las salidas, o la bodega quedaría en negativo y no se permite (si ya está en negativo, se permite la corrección que no lo empeora; el motivo de un rechazo se muestra en el aviso). Tampoco
 se permite con el período contable cerrado. En *Reporte de Inventarios* → Movimientos →
 detalle del movimiento se puede corregir la cantidad y el costo del mismo modo.
 
