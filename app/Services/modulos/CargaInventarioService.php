@@ -341,7 +341,15 @@ class CargaInventarioService
             $lote      = $esAjuste
                 ? CargaInventarioRules::normalizarLote($f['numero_lote'] ?? null)
                 : (($f['numero_lote'] ?? '') !== '' ? trim((string) $f['numero_lote']) : null);
-            $caducidad = ($f['fecha_caducidad'] ?? '') !== '' ? trim((string) $f['fecha_caducidad']) : null;
+            // La celda puede venir como 28-03-2026, 28/03/2026 o número de Excel: se guarda aaaa-mm-dd.
+            $caducidadCelda = trim((string) ($f['fecha_caducidad'] ?? ''));
+            $caducidad      = CargaInventarioRules::normalizarFecha($caducidadCelda);
+            $errFecha       = $caducidad === false
+                ? "La fecha de caducidad \"{$caducidadCelda}\" no es válida: use día-mes-año (28-03-2026) o año-mes-día (2026-03-28)."
+                : null;
+            if ($caducidad === false) {
+                $caducidad = null; // no llega a la base; la línea queda con error
+            }
 
             $idProd = $codProd !== '' ? $this->repo->getProductoIdPorCodigo($codProd, $idEmpresa) : 0;
 
@@ -377,6 +385,8 @@ class CargaInventarioService
                 $err = "El producto con código \"{$codProd}\" no existe en la empresa.";
             } elseif ($nomBod === '') {
                 $err = 'Falta la bodega.';
+            } elseif ($errFecha !== null) {
+                $err = $errFecha;
             } elseif ($esAjuste) {
                 $err = $this->rules->validarLineaAjuste($f['cantidad'] ?? null, $nup)
                     ?? $this->errorObligatorios($tipoMovimiento, $idProd, $idBod, $idEmpresa, $lote, $caducidad, $nup);

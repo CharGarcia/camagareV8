@@ -94,6 +94,45 @@ class CargaInventarioRules
         }
     }
 
+    // ─── Fecha de caducidad ───────────────────────────────────────────────────
+
+    /**
+     * Fecha de caducidad de la celda → 'Y-m-d' (lo que espera la base). Acepta aaaa-mm-dd,
+     * dd-mm-aaaa, dd/mm/aaaa (también con año de 2 cifras), con hora al final, y el número
+     * de serie de Excel. Si el día y el mes son ambiguos se toma día-mes (formato del país);
+     * si el segundo número pasa de 12 (3/28/2026, formato de Excel en inglés) es mes-día.
+     * Devuelve null si la celda está vacía y false si no es una fecha válida (31-02-2026).
+     *
+     * @param mixed $valor
+     * @return string|null|false
+     */
+    public static function normalizarFecha($valor)
+    {
+        $s = trim((string) $valor);
+        if ($s === '') {
+            return null;
+        }
+        if (is_numeric($s) && (float) $s > 20000 && (float) $s < 80000) {
+            // Número de serie de Excel (días desde 1899-12-30).
+            return (new \DateTimeImmutable('1899-12-30'))->modify('+' . (int) $s . ' days')->format('Y-m-d');
+        }
+        $s = (string) preg_replace('/[\sT]+\d{1,2}:\d{2}(:\d{2})?.*$/', '', $s); // sin la hora
+        if (preg_match('/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/', $s, $m)) {
+            [$a, $me, $d] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+        } elseif (preg_match('/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2}|\d{4})$/', $s, $m)) {
+            [$d, $me, $a] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+            if ($me > 12 && $d <= 12) {
+                [$d, $me] = [$me, $d];
+            }
+            if ($a < 100) {
+                $a += 2000;
+            }
+        } else {
+            return false;
+        }
+        return checkdate($me, $d, $a) ? sprintf('%04d-%02d-%02d', $a, $me, $d) : false;
+    }
+
     // ─── Series (NUP) ─────────────────────────────────────────────────────────
 
     /**
