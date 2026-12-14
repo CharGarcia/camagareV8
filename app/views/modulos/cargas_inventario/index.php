@@ -319,7 +319,7 @@ echo \App\Helpers\PreferenciasHelper::renderEstilosColumnasOcultas($vistaConfig)
                                 $avisosOblig = [
                                     'lote'      => ['Lote obligatorio', 'en entradas, salidas y ajustes', '<code>numero_lote</code>'],
                                     'caducidad' => ['Caducidad obligatoria', 'en entradas y ajustes (en un ajuste basta la del lote si ya existe)', '<code>fecha_caducidad</code>'],
-                                    'nup'       => ['NUP obligatorio', 'en entradas y salidas (no se admiten ajustes: use entrada o salida con sus series)', '<code>nup</code>'],
+                                    'nup'       => ['NUP obligatorio', 'en entradas; en salidas sin serie solo se advierte (no se admiten ajustes: use entrada o salida con sus series)', '<code>nup</code>'],
                                 ];
                                 ?>
                                 <?php if (!$bodOblig['lote'] && !$bodOblig['caducidad'] && !$bodOblig['nup']): ?>
@@ -541,7 +541,8 @@ const CI_textoOmitida = o =>
 
 /** ¿La revisión previa encontró algo que el usuario deba saber antes de generar la carga? */
 const CI_hayAdvertencias = r =>
-    (r.bodegas_faltantes || []).length > 0 || (r.omitidas || []).length > 0 || (r.errores || []).length > 0;
+    (r.bodegas_faltantes || []).length > 0 || (r.omitidas || []).length > 0 || (r.errores || []).length > 0
+    || (r.advertencias || []).length > 0;
 
 /**
  * Aviso con el resultado de la revisión previa: bodegas que no existen (con la opción de
@@ -586,6 +587,13 @@ function CI_opcionesRevision(r) {
         html += `<div class="fw-bold mt-2 mb-1"><i class="bi bi-exclamation-triangle text-danger me-1"></i>${plural(errores.length, 'línea con error', 'líneas con error')}</div>
             <p class="mb-1 text-muted">Se cargarán, pero la carga quedará <b>pendiente</b> y no se podrá aprobar hasta corregirlas.</p>`
             + CI_listaAviso(errores.map(x => CI_esc(x)), 'text-danger');
+    }
+    const advertencias = r.advertencias || [];
+    if (advertencias.length) {
+        html += `<div class="fw-bold mt-2 mb-1"><i class="bi bi-upc-scan text-warning me-1"></i>${plural(advertencias.length, 'salida sin NUP', 'salidas sin NUP')}</div>
+            <p class="mb-1 text-muted">La bodega pide número de serie, pero no es obligatorio en una salida: puede generar la carga así
+                o cancelar, completar la columna <code>nup</code> e importar de nuevo.</p>`
+            + CI_listaAviso(advertencias.map(x => CI_esc(x)), 'text-warning-emphasis');
     }
     html += `<p class="mt-3 mb-0 fw-bold">¿Desea generar la carga?</p>`;
 

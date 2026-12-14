@@ -302,6 +302,7 @@ class CargaInventarioService
             'total_filas'           => count($filas),
             'a_cargar'              => count($r['lineas']),
             'errores'               => $r['errores'],
+            'advertencias'          => $r['advertencias'],
             'omitidas'              => $r['omitidas'],
             'bodegas_faltantes'     => $faltantes,
             'filas_bodega_faltante' => $conFaltante,
@@ -328,6 +329,7 @@ class CargaInventarioService
         $omitidas  = [];
         $faltantes = [];
         $cacheBod  = [];
+        $advertencias = [];
 
         foreach (array_values($filas) as $i => $f) {
             $fila      = (int) ($f['__fila'] ?? $i + 2); // fila 1 = encabezados
@@ -383,6 +385,13 @@ class CargaInventarioService
             } else {
                 $err = $this->errorObligatorios($tipoMovimiento, $idProd, $idBod, $idEmpresa, $lote, $caducidad, $nup)
                     ?? $this->rules->validarCantidadSeries($cant, CargaInventarioRules::seriesDeNup($nup));
+                // Salida sin NUP en bodega que lo pide: no bloquea, solo se advierte.
+                $adv = $err === null
+                    ? $this->rules->advertenciaNupSalida($this->obligatoriosBodega($idBod, $idEmpresa), $tipoMovimiento, $nup)
+                    : null;
+                if ($adv !== null) {
+                    $advertencias[] = "Fila {$fila} · {$codProd} · {$nomBod}: {$adv}";
+                }
             }
 
             $lineas[] = [
@@ -422,6 +431,7 @@ class CargaInventarioService
         return [
             'lineas'            => $lineas,
             'errores'           => $errores,
+            'advertencias'      => $advertencias,
             'omitidas'          => $omitidas,
             'bodegas_faltantes' => array_values($faltantes),
         ];

@@ -133,7 +133,8 @@ class CargaInventarioRules
      *  - Caducidad: la indican las líneas que meten stock — entradas y ajustes. En un ajuste
      *    basta la del lote si ya existe en la bodega ($caducidadLote); una salida sale de un
      *    lote que ya tiene su caducidad registrada, así que no la pide.
-     *  - NUP: entradas y salidas lo indican. Un ajuste no admite series (no se sabe qué
+     *  - NUP: las entradas lo indican; en una salida sin serie solo se advierte
+     *    (advertenciaNupSalida), no bloquea. Un ajuste no admite series (no se sabe qué
      *    serie sobra o falta), así que con NUP obligatorio esa bodega se ajusta con cargas
      *    de entrada o salida con sus series.
      *
@@ -160,8 +161,24 @@ class CargaInventarioRules
             && trim((string) $caducidad) === '' && trim((string) $caducidadLote) === '') {
             return 'La configuración de facturación de esta bodega exige fecha de caducidad: indique la fecha de caducidad.';
         }
-        if (!empty($obligatorios['nup']) && self::seriesDeNup($nup) === []) {
+        // En una salida el NUP no bloquea: sin serie solo se advierte (advertenciaNupSalida) y el
+        // usuario decide si completa el archivo o genera la carga así.
+        if (!empty($obligatorios['nup']) && $tipoMovimiento !== 'salida' && self::seriesDeNup($nup) === []) {
             return 'La configuración de facturación de esta bodega exige NUP: indique el número de serie.';
+        }
+        return null;
+    }
+
+    /**
+     * Salida sin serie en una bodega con NUP obligatorio: no es error (la carga se puede
+     * generar y aprobar), solo una advertencia para que el usuario decida si completa el NUP.
+     *
+     * @param array{nup?:bool} $obligatorios
+     */
+    public function advertenciaNupSalida(array $obligatorios, string $tipoMovimiento, ?string $nup): ?string
+    {
+        if ($tipoMovimiento === 'salida' && !empty($obligatorios['nup']) && self::seriesDeNup($nup) === []) {
+            return 'Sin NUP: la configuración de facturación de esta bodega pide número de serie.';
         }
         return null;
     }
