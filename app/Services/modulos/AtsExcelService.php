@@ -35,9 +35,9 @@ class AtsExcelService
     /**
      * @return array{ok:bool, mensaje?:string, nombre?:string, ruta?:string}
      */
-    public function generar(int $idEmpresa, string $mes, string $anio, bool $semestral, int $idUsuario = 0, bool $incluirVentas = true): array
+    public function generar(int $idEmpresa, string $mes, string $anio, bool $semestral, int $idUsuario = 0, bool $incluirVentas = true, bool $excluirRetAnterior = false): array
     {
-        $datos = $this->ats->recopilar($idEmpresa, $mes, $anio, $semestral, $idUsuario, $incluirVentas);
+        $datos = $this->ats->recopilar($idEmpresa, $mes, $anio, $semestral, $idUsuario, $incluirVentas, $excluirRetAnterior);
         if (!$datos['ok']) {
             return ['ok' => false, 'mensaje' => $datos['mensaje'] ?? 'No se pudo recopilar la información.'];
         }
@@ -67,6 +67,14 @@ class AtsExcelService
         $hojaResumen = $book->createSheet();
         $hojaResumen->setTitle('Resumen');
         $this->llenarResumen($hojaResumen, $datos);
+
+        // Documentos sacados del XML (retención anterior al documento): todos los
+        // datos que pide el DIMM para ingresarlos a mano.
+        if (!empty($datos['excluidos'])) {
+            $hojaDimm = $book->createSheet();
+            $hojaDimm->setTitle('Ingresar en DIMM');
+            $this->llenarExcluidos($hojaDimm, $datos['excluidos']);
+        }
 
         $book->setActiveSheetIndex(0);
 
@@ -135,6 +143,69 @@ class AtsExcelService
             }
             $h->getStyle("A{$r}:Z{$r}")->getFont()->setBold(true);
             $h->getStyle("A{$r}:Z{$r}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::GRIS);
+        }
+
+        $this->autosize($h, $cols);
+        $h->freezePane('A2');
+    }
+
+    // ── Hoja Ingresar en DIMM (documentos excluidos del XML) ─────────────────
+
+    /**
+     * Una fila por línea de retención de Renta (en el DIMM cada concepto se
+     * ingresa aparte); los datos del documento se repiten en cada fila. Un
+     * documento sin líneas de Renta sale en una sola fila.
+     */
+    private function llenarExcluidos(Worksheet $h, array $docs): void
+    {
+        $cols = [
+            '#', 'Origen', 'Sustento', 'Tipo Comp.', 'Tipo ID', 'Identificación', 'Proveedor', 'Parte Rel.',
+            'Serie (Est-Pto-Sec)', 'Fecha Registro', 'Fecha Emisión', 'Autorización',
+            'Base No Obj. IVA', 'Base 0%', 'Base Gravada', 'Base Exenta', 'Monto ICE', 'Monto IVA',
+            'Ret. IVA 10%', 'Ret. IVA 20%', 'Ret. IVA 30%', 'Ret. IVA 50%', 'Ret. IVA 70%', 'Ret. IVA 100%',
+            'Formas de Pago', 'Comp. Retención (Serie)', 'Autorización Ret.', 'Fecha Ret.',
+            'Cód. Renta', 'Base Renta', '% Renta', 'Valor Ret. Renta',
+        ];
+        $this->cabecera($h, $cols);
+
+        $r = 2;
+        $i = 0;
+        foreach ($docs as $d) {
+            $i++;
+            $ret   = $d['retencionDoc'] ?? [];
+            $lineas = !empty($d['air']) ? $d['air'] : [null];
+            foreach ($lineas as $air) {
+                $fila = [
+                    [$i, 'n'],
+                    [$d['_origen'] === 'liquidacion' ? 'Liquidación' : 'Compra', 's'],
+                    [$d['codSustento'], 't'], [$d['tipoComprobante'], 't'], [$d['tpIdProv'], 't'],
+                    [$d['idProv'], 't'], [$d['_proveedor'], 's'], [$d['parteRel'], 's'],
+                    [$d['establecimiento'] . '-' . $d['puntoEmision'] . '-' . $d['secuencial'], 't'],
+                    [$d['fechaRegistro'], 't'], [$d['fechaEmision'], 't'], [$d['autorizacion'], 't'],
+                    [$d['baseNoGraIva'], 'm'], [$d['baseImponible'], 'm'], [$d['baseImpGrav'], 'm'],
+                    [$d['baseImpExe'], 'm'], [$d['montoIce'], 'm'], [$d['montoIva'], 'm'],
+                    [$d['valRetBien10'], 'm'], [$d['valRetServ20'], 'm'], [$d['valorRetBienes'], 'm'],
+                    [$d['valRetServ50'], 'm'], [$d['valorRetServicios'], 'm'], [$d['valRetServ100'], 'm'],
+                    [implode(', ', $d['formasDePago'] ?? []), 't'],
+                    [($ret['estab'] ?? '') !== '' ? $ret['estab'] . '-' . $ret['pto'] . '-' . $ret['sec'] : '', 't'],
+                    [(string) ($ret['aut'] ?? ''), 't'], [(string) ($ret['fecha'] ?? ''), 't'],
+                    [(string) ($air['codRetAir'] ?? ''), 't'],
+                    [$air['baseImpAir'] ?? '', $air ? 'm' : 's'],
+                    [$air['porcentajeAir'] ?? '', $air ? 'm' : 's'],
+                    [$air['valRetAir'] ?? '', $air ? 'm' : 's'],
+                ];
+                foreach ($fila as $k => [$valor, $tipo]) {
+                    $celda = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($k + 1) . $r;
+                    if ($tipo === 't') {
+                        $this->texto($h, $celda, (string) $valor);
+                    } elseif ($tipo === 'm') {
+                        $this->dinero($h, $celda, $valor);
+                    } else {
+                        $h->setCellValue($celda, $valor);
+                    }
+                }
+                $r++;
+            }
         }
 
         $this->autosize($h, $cols);

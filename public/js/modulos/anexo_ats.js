@@ -50,6 +50,9 @@
   }
 
   let enCurso = false;
+  // Sacar del XML las compras con retención anterior al documento (el DIMM las
+  // rechaza) para ingresarlas a mano. Solo se activa con el botón de la revisión.
+  let excluirRetAnterior = false;
 
   function datosForm(revisar) {
     const fd = new FormData();
@@ -57,6 +60,7 @@
     fd.append('anio', document.getElementById('ats-anio').value);
     fd.append('semestral', semestChk.checked ? '1' : '0');
     fd.append('ventas', ventasChk.checked ? '1' : '0');
+    if (excluirRetAnterior) fd.append('excluir_ret_anterior', '1');
     if (revisar) fd.append('revisar', '1');
     return fd;
   }
@@ -86,6 +90,7 @@
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     if (enCurso) return;
+    excluirRetAnterior = false;
 
     ocupado('Revisando...');
     alerta('info', 'Revisando los documentos del periodo antes de generar el anexo...');
@@ -108,13 +113,31 @@
                    'indicados y vuelva a pulsar <strong>Generar</strong>. El anexo todavía no se generó.</div>';
         html += listaValidacion('Errores', errores, 'danger', true, true);
         html += listaValidacion('Advertencias', j.advertencias || [], 'warning', false, true);
-        html += '<div class="mt-3"><button type="button" class="btn btn-outline-danger btn-sm" id="ats-generar-igual">' +
+        const nRetAnt = parseInt(j.ret_anterior || 0, 10);
+        html += '<div class="mt-3 d-flex gap-2 flex-wrap">';
+        if (nRetAnt > 0) {
+          html += '<button type="button" class="btn btn-warning btn-sm" id="ats-generar-excluyendo" ' +
+                  'title="Las compras cuya retención es anterior al documento no van al XML; se listan en la hoja ' +
+                  '«Ingresar en DIMM» del Excel para ingresarlas a mano en el programa del SRI.">' +
+                  '<i class="fas fa-filter me-1"></i> Generar sin ' + nRetAnt + ' documento(s) con retención anterior ' +
+                  '(ingresarlos a mano en el DIMM)</button>';
+        }
+        html += '<button type="button" class="btn btn-outline-danger btn-sm" id="ats-generar-igual">' +
                 '<i class="fas fa-cogs me-1"></i> Generar de todas formas</button></div>';
         resultado.innerHTML = '<div class="alert alert-light border mb-0">' + html + '</div>';
         document.getElementById('ats-generar-igual').addEventListener('click', function () {
           if (enCurso) return;
+          excluirRetAnterior = false;
           generar();
         });
+        const btnExcluir = document.getElementById('ats-generar-excluyendo');
+        if (btnExcluir) {
+          btnExcluir.addEventListener('click', function () {
+            if (enCurso) return;
+            excluirRetAnterior = true;
+            generar();
+          });
+        }
         libre();
       })
       .catch(function () {
@@ -157,6 +180,12 @@
           html += '<div><i class="fas fa-exclamation-triangle text-danger me-1"></i> Anexo generado con <strong>' +
                   (j.registros || 0) + '</strong> registro(s) de compras' + detalleVentas + '.' + ambienteBadge +
                   ' La validación encontró <strong>' + errores.length + '</strong> error(es). Corrija antes de cargar al SRI.</div>';
+        }
+        const nExcl = parseInt(j.excluidos || 0, 10);
+        if (nExcl > 0) {
+          html += '<div class="text-warning-emphasis"><i class="fas fa-filter me-1"></i> Se excluyeron <strong>' + nExcl +
+                  '</strong> documento(s) con retención anterior al documento. Ingréselos a mano en el DIMM con los ' +
+                  'datos de la hoja <strong>«Ingresar en DIMM»</strong> del Excel.</div>';
         }
         html += '<div class="d-flex gap-2 flex-wrap">';
         if (j.url_zip) {

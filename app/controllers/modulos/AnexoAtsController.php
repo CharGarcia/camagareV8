@@ -84,9 +84,12 @@ class AnexoAtsController extends BaseModuloController
         // revisar=1: valida el periodo y devuelve los errores sin generar archivos,
         // para corregirlos antes de generar el anexo.
         $soloRevisar = in_array((string) ($_POST['revisar'] ?? ''), ['1', 'true'], true);
+        // excluir_ret_anterior=1: el usuario pidió sacar del XML las compras cuya
+        // retención es anterior al documento (el DIMM las rechaza) para ingresarlas a mano.
+        $excluirRetAnterior = in_array((string) ($_POST['excluir_ret_anterior'] ?? ''), ['1', 'true'], true);
 
         try {
-            $res = $this->service->generar($idEmpresa, $idUsuario, $mes, $anio, $semestral, $incluirVentas, $soloRevisar);
+            $res = $this->service->generar($idEmpresa, $idUsuario, $mes, $anio, $semestral, $incluirVentas, $soloRevisar, $excluirRetAnterior);
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['ok' => false, 'mensaje' => 'Error al generar el anexo: ' . $e->getMessage()], 500);
@@ -106,6 +109,7 @@ class AnexoAtsController extends BaseModuloController
                 'ventas'         => (int) ($res['ventas'] ?? 0),
                 'errores'        => $res['errores'] ?? [],
                 'advertencias'   => $res['advertencias'] ?? [],
+                'ret_anterior'   => (int) ($res['ret_anterior'] ?? 0),
             ]);
         }
 
@@ -113,7 +117,8 @@ class AnexoAtsController extends BaseModuloController
         $urlBase = $ruta . '/descargar?archivo=';
         $urlExcel = $ruta . '/excel?mes=' . urlencode($mes) . '&anio=' . urlencode($anio)
                   . '&semestral=' . ($semestral ? '1' : '0')
-                  . '&ventas=' . ($incluirVentas ? '1' : '0');
+                  . '&ventas=' . ($incluirVentas ? '1' : '0')
+                  . '&excluir_ret_anterior=' . ($excluirRetAnterior ? '1' : '0');
         $this->json([
             'ok'           => true,
             'registros'    => $res['registros'],
@@ -127,6 +132,8 @@ class AnexoAtsController extends BaseModuloController
             'url_excel'    => $urlExcel,
             'errores'      => $res['errores'] ?? [],
             'advertencias' => $res['advertencias'] ?? [],
+            'ret_anterior' => (int) ($res['ret_anterior'] ?? 0),
+            'excluidos'    => (int) ($res['excluidos'] ?? 0),
         ]);
     }
 
@@ -142,6 +149,7 @@ class AnexoAtsController extends BaseModuloController
         $semestral = !empty($_GET['semestral']) && in_array((string) $_GET['semestral'], ['1', 'true', 'on'], true);
         $incluirVentas = !isset($_GET['ventas'])
             || in_array((string) $_GET['ventas'], ['1', 'true', 'on'], true);
+        $excluirRetAnterior = in_array((string) ($_GET['excluir_ret_anterior'] ?? ''), ['1', 'true'], true);
 
         if ($mes === '' || $anio === '') {
             http_response_code(422);
@@ -150,7 +158,7 @@ class AnexoAtsController extends BaseModuloController
         }
 
         try {
-            $res = $this->excel->generar($idEmpresa, $mes, $anio, $semestral, $idUsuario, $incluirVentas);
+            $res = $this->excel->generar($idEmpresa, $mes, $anio, $semestral, $idUsuario, $incluirVentas, $excluirRetAnterior);
         } catch (\Throwable $e) {
             http_response_code(500);
             echo 'Error al generar el Excel: ' . $e->getMessage();

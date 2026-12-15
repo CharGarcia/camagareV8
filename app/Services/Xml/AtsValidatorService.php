@@ -42,6 +42,9 @@ class AtsValidatorService
      */
     private array $sustentoTipos = [];
 
+    /** Fecha de hoy (Y-m-d) para el plazo de anulación; null = hoy real. Solo para pruebas. */
+    public ?string $hoy = null;
+
     /**
      * @param array<string, string[]> $sustentoTipos Ver AtsRepository::getSustentosPermitidos()
      * @return array{errores: string[], advertencias: string[]}
@@ -136,7 +139,8 @@ class AtsValidatorService
             $serie    = $this->texto($d, 'establecimiento') . '-'
                       . $this->texto($d, 'puntoEmision') . '-'
                       . $this->texto($d, 'secuencial');
-            $p = "Compra {$serie} (prov. {$idProv}, tipo {$tipoComp})";
+            $p = ($tipoComp === '03' ? 'Liquidación de compra' : 'Compra')
+               . " {$serie} (prov. {$idProv}, tipo {$tipoComp})";
 
             $cod = $this->texto($d, 'codSustento');
             if (!in_array($cod, self::SUSTENTOS, true)) {
@@ -204,16 +208,31 @@ class AtsValidatorService
 
             // La retención se emite al pago o crédito en cuenta y se entrega dentro
             // de los 5 días de recibido el comprobante de venta (Art. 50 LRTI): no
-            // puede ser anterior al documento que la sustenta.
+            // puede ser anterior al documento que la sustenta. Es ERROR porque el
+            // DIMM rechaza el anexo ("La FECHA DE EMISIÓN DEL COMPROBANTE DE
+            // RETENCIÓN [...] es anterior a la FECHA DE EMISIÓN DEL COMPROBANTE DE
+            // VENTA [...]"). Solo se sugiere anular si todavía se puede (día 7 del
+            // mes siguiente); fuera de plazo, la salida es excluir el documento del
+            // anexo (AtsService, excluir_ret_anterior) e ingresarlo a mano en el DIMM.
             $fRet = $this->texto($d, 'fechaEmiRet1');
             if ($fRet !== '' && $this->fechaValida($fRet) && $this->fechaValida($fEmi)
                 && $this->aTs($fRet) < $this->aTs($fEmi)) {
                 $ret = $this->texto($d, 'estabRetencion1') . '-'
                      . $this->texto($d, 'ptoEmiRetencion1') . '-'
                      . $this->texto($d, 'secRetencion1');
-                $err[] = "{$p}: la retención {$ret} tiene fecha {$fRet}, anterior a la del documento que "
-                       . "sustenta ({$fEmi}). Una retención no puede emitirse antes que su comprobante "
-                       . "(Art. 50 LRTI); anúlela y emítala de nuevo con fecha igual o posterior.";
+                $msg = "{$p}: la retención {$ret} tiene fecha {$fRet}, anterior a la del documento que "
+                     . "sustenta ({$fEmi}) (Art. 50 LRTI); el DIMM del SRI rechaza el anexo con este documento. ";
+                $fRetIso = date('Y-m-d', $this->aTs($fRet));
+                $vencio  = \App\Helpers\PlazoAnulacionSri::vencido($fRetIso, $this->hoy);
+                if ($vencio === null) {
+                    $limite = \App\Helpers\PlazoAnulacionSri::fechaLimite($fRetIso);
+                    $msg .= 'Todavía puede anularla (hasta el ' . ($limite ? $limite->format('d-m-Y') : '')
+                          . ') y emitirla de nuevo con fecha igual o posterior al documento. Si no, ';
+                } else {
+                    $msg .= "El plazo para anularla venció el {$vencio}: ";
+                }
+                $msg .= 'genere el anexo excluyendo este documento e ingréselo a mano en el DIMM.';
+                $err[] = $msg;
             }
 
             if (!preg_match('/^\d{3}$/', $this->texto($d, 'establecimiento'))) {

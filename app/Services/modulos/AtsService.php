@@ -120,6 +120,21 @@ class AtsService
      */
     private array $retFechaSustentoDistinta = [];
 
+    /**
+     * La retención del documento tiene fecha anterior a la del documento
+     * (fechaEmiRet1 < fechaEmision). El DIMM rechaza el anexo con este caso.
+     */
+    private function retencionAnterior(array $d): bool
+    {
+        $fRet = (string) ($d['retencionDoc']['fecha'] ?? '');
+        $fDoc = (string) ($d['fechaEmision'] ?? '');
+        $iso  = static function (string $dmY): string {
+            $p = explode('/', $dmY);
+            return count($p) === 3 ? "{$p[2]}-{$p[1]}-{$p[0]}" : '';
+        };
+        return $fRet !== '' && $fDoc !== '' && $iso($fRet) !== '' && $iso($fRet) < $iso($fDoc);
+    }
+
     /** "001-002-000014179 (RAZÓN SOCIAL DEL PROVEEDOR)" para los avisos del anexo. */
     private function etiquetaDoc(string $serie, array $doc): string
     {
@@ -149,9 +164,9 @@ class AtsService
      * @return array{ok:bool, mensaje?:string, registros?:int, nombre_xml?:string,
      *               ruta_xml?:string, nombre_zip?:string, ruta_zip?:string}
      */
-    public function generar(int $idEmpresa, int $idUsuario, string $mes, string $anio, bool $semestral, bool $incluirVentas = true, bool $soloRevisar = false): array
+    public function generar(int $idEmpresa, int $idUsuario, string $mes, string $anio, bool $semestral, bool $incluirVentas = true, bool $soloRevisar = false, bool $excluirRetAnterior = false): array
     {
-        $datos = $this->recopilar($idEmpresa, $mes, $anio, $semestral, $idUsuario, $incluirVentas);
+        $datos = $this->recopilar($idEmpresa, $mes, $anio, $semestral, $idUsuario, $incluirVentas, $excluirRetAnterior);
         if (!$datos['ok']) {
             return ['ok' => false, 'mensaje' => $datos['mensaje']];
         }
@@ -184,6 +199,8 @@ class AtsService
                 'ventas'         => count($datos['ventas']),
                 'errores'        => $validacion['errores'],
                 'advertencias'   => array_merge($datos['advertencias'] ?? [], $validacion['advertencias']),
+                'ret_anterior'   => (int) ($datos['ret_anterior'] ?? 0),
+                'excluidos'      => count($datos['excluidos'] ?? []),
             ];
         }
 
@@ -207,7 +224,11 @@ class AtsService
             null,
             null,
             ['periodo' => $mes . '/' . $anio, 'semestral' => $semestral, 'ambiente' => $ambiente,
-             'registros' => count($documentos), 'ventas' => $incluirVentas]
+             'registros' => count($documentos), 'ventas' => $incluirVentas,
+             'excluidos_ret_anterior' => array_map(
+                 fn (array $d) => $d['establecimiento'] . '-' . $d['puntoEmision'] . '-' . $d['secuencial'],
+                 $datos['excluidos'] ?? []
+             )]
         );
 
         return [
@@ -224,6 +245,8 @@ class AtsService
             // Las advertencias del validador (sobre el XML) se suman a las de la
             // recopilación (sobre los datos de origen: p. ej. compras sin sustento).
             'advertencias'   => array_merge($datos['advertencias'] ?? [], $validacion['advertencias']),
+            'ret_anterior'   => (int) ($datos['ret_anterior'] ?? 0),
+            'excluidos'      => count($datos['excluidos'] ?? []),
         ];
     }
 
@@ -240,7 +263,7 @@ class AtsService
      * @return array{ok:bool, mensaje?:string, mes?:string, anio?:string,
      *               periodo?:string, informante?:array, documentos?:array, retenciones?:array}
      */
-    public function recopilar(int $idEmpresa, string $mes, string $anio, bool $semestral, int $idUsuario = 0, bool $incluirVentas = true): array
+    public function recopilar(int $idEmpresa, string $mes, string $anio, bool $semestral, int $idUsuario = 0, bool $incluirVentas = true, bool $excluirRetAnterior = false): array
     {
         $mes  = str_pad((string) ((int) $mes), 2, '0', STR_PAD_LEFT);
         $anio = (string) ((int) $anio);
@@ -356,6 +379,7 @@ class AtsService
                     $key = $origen . ':' . (int) $f['id_documento'];
                     $cod = strtoupper((string) $f['codigo_impuesto']);
                     $retenciones[] = [
+                        'doc_key'       => $key,
                         'origen'        => $origen,
                         'doc_serie'     => $serie[$key] ?? '',
                         'doc_proveedor' => $proveedor[$key] ?? '',
@@ -539,6 +563,37 @@ class AtsService
             }
         }
 
+        // Compras/liquidaciones cuya retención es ANTERIOR al documento: el DIMM
+        // rechaza el anexo completo ("La FECHA DE EMISIÓN DEL COMPROBANTE DE
+        // RETENCIÓN [...] es anterior a la FECHA DE EMISIÓN DEL COMPROBANTE DE
+        // VENTA [...]"). Si la retención ya no se puede anular, la única salida es
+        // presentar el anexo sin esos documentos e ingresarlos a mano en el DIMM.
+        // Solo se excluyen cuando el usuario lo pide expresamente.
+        $retAnterior = array_values(array_filter($documentos, fn (array $d) => $this->retencionAnterior($d)));
+        $excluidos   = [];
+        if ($excluirRetAnterior && $retAnterior !== []) {
+            $claves = [];
+            foreach ($retAnterior as $d) {
+                $claves[$d['_origen'] . ':' . $d['_id']] = true;
+            }
+            $documentos  = array_values(array_filter($documentos, fn (array $d) => !isset($claves[$d['_origen'] . ':' . $d['_id']])));
+            $retenciones = array_values(array_filter($retenciones, fn (array $r) => !isset($claves[$r['doc_key'] ?? ''])));
+            $excluidos   = $retAnterior;
+        }
+
+        $advertencias = $this->advertenciasDatos();
+        if ($excluidos !== []) {
+            $etiquetas = array_map(
+                fn (array $d) => ($d['_origen'] === 'liquidacion' ? 'Liquidación ' : 'Compra ')
+                    . $d['establecimiento'] . '-' . $d['puntoEmision'] . '-' . $d['secuencial']
+                    . ' (' . $d['_proveedor'] . ')',
+                $excluidos
+            );
+            $advertencias[] = 'Se EXCLUYERON del anexo ' . count($excluidos) . ' documento(s) cuya retención es '
+                . 'anterior al documento, porque el DIMM los rechaza. Ingréselos a mano en el DIMM con los datos '
+                . 'de la hoja «Ingresar en DIMM» del Excel de revisión: ' . implode('; ', $etiquetas);
+        }
+
         $infXml = [
             'id_informante'        => substr((string) $informante['ruc'], 0, 10) . '001',
             'razon_social'         => $this->limpiar(mb_strtoupper((string) $informante['razon_social'], 'UTF-8')),
@@ -563,8 +618,12 @@ class AtsService
             'anulados'           => $anulados,
             // Avisos sobre los datos de origen (no sobre el XML): documentos a los
             // que les falta un dato que el ATS tuvo que asumir.
-            'advertencias'       => $this->advertenciasDatos(),
+            'advertencias'       => $advertencias,
             'incluye_ventas'     => $incluirVentas,
+            // Documentos con retención anterior al documento (detectados) y los que
+            // se sacaron del XML porque el usuario pidió excluirlos.
+            'ret_anterior'       => count($retAnterior),
+            'excluidos'          => $excluidos,
             // Info de la consolidación por RUC (para avisar en el Excel/UI, no forma parte del XML).
             'empresas_grupo'     => count($idsGrupo),
             'duplicados_omitidos'=> $omitidosPorDuplicado,
@@ -620,8 +679,10 @@ class AtsService
             ksort($this->retFechaSustentoDistinta);
             $out[] = 'Retenciones: ' . count($this->retFechaSustentoDistinta) . ' comprobante(s) de retención '
                    . 'declaran una fecha del documento de sustento distinta de la fecha real de la compra o '
-                   . 'liquidación. El anexo reporta la fecha real; la retención no coincide con su sustento y '
-                   . 'debe revisarse con su contador (anular y volver a emitir si aún está en plazo): '
+                   . 'liquidación. El anexo reporta la fecha real del documento, así que no hay que corregir nada '
+                   . 'para presentarlo. Si la retención aún está en plazo de anulación (hasta el día 7 del mes '
+                   . 'siguiente a su emisión) puede anularla y emitirla de nuevo; si no, deje constancia de la '
+                   . 'diferencia con su contador: '
                    . implode('; ', $this->retFechaSustentoDistinta);
         }
 
