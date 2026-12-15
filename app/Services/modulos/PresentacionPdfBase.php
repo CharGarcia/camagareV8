@@ -174,6 +174,20 @@ abstract class PresentacionPdfBase
      *
      * @param list<array{cargo:string, nombre:string, id:string, etiqueta:string}> $firmantes
      */
+    /** @var list<array{id:string, pagina:int, rect:array{0:float,1:float,2:float,3:float}}> espacio de firma de cada firmante */
+    private array $posicionesFirma = [];
+
+    /**
+     * Dónde quedó el espacio de firma de cada firmante (página y recuadro sobre la línea, en
+     * puntos PDF con origen abajo a la izquierda): ahí se dibuja el sello de la firma electrónica.
+     *
+     * @return list<array{id:string, pagina:int, rect:array{0:float,1:float,2:float,3:float}}>
+     */
+    public function posicionesFirma(): array
+    {
+        return $this->posicionesFirma;
+    }
+
     protected function firmas(array $firmantes): void
     {
         $pdf = $this->pdf;
@@ -191,6 +205,13 @@ abstract class PresentacionPdfBase
                 $pdf->SetDrawColor(60, 60, 60);
                 $pdf->SetLineWidth(0.3);
                 $pdf->Line($x, $y + 10, $x + $anchoFirma, $y + 10);
+                // Recuadro sobre la línea (donde iría la firma a mano), en puntos PDF.
+                $k = $pdf->getScaleFactor();
+                $altoPag = $pdf->getPageHeight();
+                $this->posicionesFirma[] = ['id' => trim((string) ($f['id'] ?? '')), 'pagina' => (int) $pdf->getPage(), 'rect' => [
+                    round($x * $k, 2), round(($altoPag - ($y + 9.5)) * $k, 2),
+                    round(($x + $anchoFirma) * $k, 2), round(($altoPag - ($y - 3.5)) * $k, 2),
+                ]];
                 $pdf->SetLineWidth(0.2);
                 $pdf->SetXY($x, $y + 11);
                 $pdf->SetFont('helvetica', 'B', 8.5);

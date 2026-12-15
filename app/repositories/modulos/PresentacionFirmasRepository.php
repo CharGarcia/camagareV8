@@ -55,14 +55,25 @@ class PresentacionFirmasRepository extends BaseRepository
         return $r ?: null;
     }
 
-    public function crearArchivo(int $idEmpresa, int $idPresentacion, string $documento, string $ruta, string $hash, int $requeridas, int $idUsuario): int
+    /** Columna del sello visible (database/2026-12-15_presentacion_firmas_sello.sql). */
+    public function selloListo(): bool
     {
+        return $this->columnaExiste('ef_presentacion_firma_archivos', 'posiciones_firma');
+    }
+
+    public function crearArchivo(int $idEmpresa, int $idPresentacion, string $documento, string $ruta, string $hash, int $requeridas, int $idUsuario, array $posiciones = []): int
+    {
+        $sello = $this->selloListo();
         $st = $this->db->prepare(
             "INSERT INTO ef_presentacion_firma_archivos
-                (id_empresa, id_presentacion, documento, archivo_ruta, hash_sha256, firmas_requeridas, created_by, updated_by)
-             VALUES (:e, :p, :d, :r, :h, :q, :u, :u) RETURNING id"
+                (id_empresa, id_presentacion, documento, archivo_ruta, hash_sha256, firmas_requeridas, created_by, updated_by" . ($sello ? ', posiciones_firma' : '') . ")
+             VALUES (:e, :p, :d, :r, :h, :q, :u, :u" . ($sello ? ', CAST(:pos AS jsonb)' : '') . ") RETURNING id"
         );
-        $st->execute([':e' => $idEmpresa, ':p' => $idPresentacion, ':d' => $documento, ':r' => $ruta, ':h' => $hash, ':q' => $requeridas, ':u' => $idUsuario]);
+        $params = [':e' => $idEmpresa, ':p' => $idPresentacion, ':d' => $documento, ':r' => $ruta, ':h' => $hash, ':q' => $requeridas, ':u' => $idUsuario];
+        if ($sello) {
+            $params[':pos'] = json_encode($posiciones, JSON_UNESCAPED_UNICODE);
+        }
+        $st->execute($params);
         return (int) $st->fetchColumn();
     }
 

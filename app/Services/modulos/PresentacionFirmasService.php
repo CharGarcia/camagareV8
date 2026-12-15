@@ -130,9 +130,11 @@ class PresentacionFirmasService
             // Documentos a firmar: el paquete de estados y cada documento redactado que exista y aplique.
             $docs = [];
             $dPaquete = $this->presentacion->datosPdf($idPresentacion, $idEmpresa);
+            $gen = new PresentacionAnualPdfService();
             $docs['estados'] = [
-                'pdf'       => (new PresentacionAnualPdfService())->contenido($dPaquete),
-                'firmantes' => PresentacionAnualPdfService::firmantesPaquete($dPaquete),
+                'pdf'        => $gen->contenido($dPaquete),
+                'firmantes'  => PresentacionAnualPdfService::firmantesPaquete($dPaquete),
+                'posiciones' => $gen->posicionesFirma(),
             ];
             if ($this->documentos->tablasListas()) {
                 foreach ($this->documentos->listar($idPresentacion, $idEmpresa)['documentos'] as $doc) {
@@ -140,7 +142,8 @@ class PresentacionFirmasService
                         continue;
                     }
                     $d = $this->documentos->datosPdf($idPresentacion, $doc['tipo'], $idEmpresa);
-                    $docs[$doc['tipo']] = ['pdf' => (new PresentacionDocumentoPdfService())->contenido($d), 'firmantes' => $d['firmantes']];
+                    $gen = new PresentacionDocumentoPdfService();
+                    $docs[$doc['tipo']] = ['pdf' => $gen->contenido($d), 'firmantes' => $d['firmantes'], 'posiciones' => $gen->posicionesFirma()];
                 }
             }
 
@@ -150,7 +153,7 @@ class PresentacionFirmasService
                 $requeridas = count(array_filter($personas, static fn (array $f): bool => in_array($documento, $f['documentos'], true)));
                 $ruta = $this->guardarArchivo($idEmpresa, $idPresentacion, $documento, $x['pdf']);
                 $escritos[] = $ruta;
-                $this->repo->crearArchivo($idEmpresa, $idPresentacion, $documento, $ruta, hash('sha256', $x['pdf']), $requeridas, $idUsuario);
+                $this->repo->crearArchivo($idEmpresa, $idPresentacion, $documento, $ruta, hash('sha256', $x['pdf']), $requeridas, $idUsuario, $x['posiciones'] ?? []);
             }
             foreach ($personas as $f) {
                 $this->repo->crearFirmante($idEmpresa, $idPresentacion, $f, bin2hex(random_bytes(24)), $idUsuario);
@@ -362,6 +365,34 @@ class PresentacionFirmasService
     // ─── Firma ────────────────────────────────────────────────────────────
 
     /** Agrega la firma de la persona a cada documento que le falta; todo o nada. */
+    /**
+     * Sello visible de la firma: en el primer espacio de firma de esa persona en el documento
+     * (si se guardaron las posiciones al iniciar). Sin posiciones, la firma queda invisible.
+     *
+     * @return array{pagina:int, rect:array, lineas:list<array{0:string,1:bool}>}|null
+     */
+    private function sello(array $archivo, array $firmante, array $cert): ?array
+    {
+        $pos = json_decode((string) ($archivo['posiciones_firma'] ?? ''), true);
+        if (!is_array($pos)) {
+            return null;
+        }
+        $id = $this->rules->normalizarIdentificacion((string) $firmante['identificacion']);
+        foreach ($pos as $p) {
+            if (isset($p['pagina'], $p['rect']) && count($p['rect']) === 4
+                && $this->rules->normalizarIdentificacion((string) ($p['id'] ?? '')) === $id) {
+                preg_match('/CN=([^,]+)/', (string) $cert['emisor'], $cn);
+                return ['pagina' => (int) $p['pagina'], 'rect' => array_map('floatval', $p['rect']), 'lineas' => array_values(array_filter([
+                    ['Firmado electrónicamente por:', false],
+                    [mb_strtoupper((string) $firmante['nombre']), true],
+                    ['Fecha: ' . date('d-m-Y H:i:s'), false],
+                    isset($cn[1]) ? ['Emisor: ' . trim($cn[1]), false] : null,
+                ]))];
+            }
+        }
+        return null;
+    }
+
     private function firmar(array $f, int $idEmpresa, array $certs, string $metodo, string $ip, ?int $idUsuario): void
     {
         $cert = $this->rules->validarCertificado($certs['cert'], (string) $f['identificacion'], $f['nombre']);
@@ -395,6 +426,7 @@ class PresentacionFirmasService
                     'razon'  => $f['cargos'] . ' — ' . (PresentacionFirmasRules::DOCUMENTOS[$d] ?? $d) . ' ' . $p['anio'],
                     'lugar'  => 'Ecuador',
                     'campo'  => 'Firma ' . $f['identificacion'],
+                    'visible' => $this->sello($a, $f, $cert),
                 ]);
                 $hash = hash('sha256', $firmado);
                 $ruta = $this->guardarArchivo($idEmpresa, $idP, $d, $firmado);

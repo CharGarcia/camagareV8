@@ -8,7 +8,8 @@ use RuntimeException;
 
 /**
  * Firma electrónica de un PDF por actualización incremental (PAdES básico,
- * adbe.pkcs7.detached): agrega al final del archivo un campo de firma invisible, su
+ * adbe.pkcs7.detached): agrega al final del archivo un campo de firma (invisible, o con un
+ * sello visible en la página y el recuadro que se indiquen), su
  * diccionario de firma (CMS/PKCS#7 desprendido, SHA-256) y una nueva tabla xref, sin tocar
  * los bytes anteriores. Así un PDF puede recibir varias firmas, una tras otra, y cada firma
  * anterior sigue siendo válida (cubre la versión del archivo que existía cuando se firmó).
@@ -28,7 +29,9 @@ class PdfFirmaIncremental
      * @param \OpenSSLCertificate|string $certificado
      * @param \OpenSSLAsymmetricKey|string $clavePrivada
      * @param list<\OpenSSLCertificate|string> $cadena certificados intermedios (opcional)
-     * @param array{nombre?:string, razon?:string, lugar?:string, campo?:string} $info
+     * @param array{nombre?:string, razon?:string, lugar?:string, campo?:string, visible?:?array} $info
+     *        visible: sello en la página: ['pagina' => n (desde 1), 'rect' => [x1, y1, x2, y2] en puntos,
+     *        'lineas' => [[texto, negrita], …]]. Sin él, la firma es invisible.
      */
     public function firmar(string $pdf, $certificado, $clavePrivada, array $cadena = [], array $info = []): string
     {
@@ -43,13 +46,15 @@ class PdfFirmaIncremental
         }
 
         $catalogo = $this->dict($this->objeto($pdf, $xref['offsets'], $raiz[0]));
-        $pagina = $this->primeraPagina($pdf, $xref['offsets'], $catalogo);
+        $visible = !empty($info['visible']['rect']) && count($info['visible']['rect']) === 4 ? $info['visible'] : null;
+        $pagina = $this->pagina($pdf, $xref['offsets'], $catalogo, $visible ? max(1, (int) ($info['visible']['pagina'] ?? 1)) : 1);
         $paginaDict = $this->dict($this->objeto($pdf, $xref['offsets'], $pagina));
 
         $siguiente = (int) ($trailer['Size'] ?? 0);
         $nSig = $siguiente++;
         $nCampo = $siguiente++;
         $nForm = $siguiente++;
+        [$nAp, $nF1, $nF2] = $visible ? [$siguiente++, $siguiente++, $siguiente++] : [0, 0, 0];
         $nuevoSize = $siguiente;
 
         // Campos de firma ya existentes (de firmas anteriores)
@@ -72,7 +77,7 @@ class PdfFirmaIncremental
         }
         $nombreCampo = $info['campo'] ?? ('Firma' . (count($campos) + 1));
 
-        // Anotaciones de la primera página + el nuevo campo
+        // Anotaciones de la página del campo + el nuevo campo
         $anotaciones = [];
         $annotsRef = null;
         if (isset($paginaDict['Annots'])) {
@@ -92,8 +97,19 @@ class PdfFirmaIncremental
             . (!empty($info['razon']) ? ' /Reason ' . $this->texto($info['razon']) : '')
             . (!empty($info['lugar']) ? ' /Location ' . $this->texto($info['lugar']) : '')
             . ' >>';
-        $objetos[$nCampo] = '<< /Type /Annot /Subtype /Widget /FT /Sig /Rect [0 0 0 0] /F 132 /T ' . $this->texto($nombreCampo)
-            . ' /V ' . $nSig . ' 0 R /P ' . $pagina . ' 0 R >>';
+        if ($visible) {
+            [$x1, $y1, $x2, $y2] = array_map(static fn ($v): float => round((float) $v, 2), $visible['rect']);
+            $objetos[$nF1] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+            $objetos[$nF2] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+            $flujo = $this->apariencia($x2 - $x1, $y2 - $y1, $visible['lineas'] ?? []);
+            $objetos[$nAp] = '<< /Type /XObject /Subtype /Form /BBox [0 0 ' . ($x2 - $x1) . ' ' . ($y2 - $y1) . ']'
+                . ' /Resources << /Font << /F1 ' . $nF1 . ' 0 R /F2 ' . $nF2 . ' 0 R >> >> /Length ' . strlen($flujo) . " >>\nstream\n" . $flujo . "\nendstream";
+            $objetos[$nCampo] = '<< /Type /Annot /Subtype /Widget /FT /Sig /Rect [' . "$x1 $y1 $x2 $y2" . '] /F 4 /T ' . $this->texto($nombreCampo)
+                . ' /V ' . $nSig . ' 0 R /P ' . $pagina . ' 0 R /AP << /N ' . $nAp . ' 0 R >> >>';
+        } else {
+            $objetos[$nCampo] = '<< /Type /Annot /Subtype /Widget /FT /Sig /Rect [0 0 0 0] /F 132 /T ' . $this->texto($nombreCampo)
+                . ' /V ' . $nSig . ' 0 R /P ' . $pagina . ' 0 R >>';
+        }
         $objetos[$nForm] = '<< /Fields [' . implode(' ', array_map(static fn (int $n): string => $n . ' 0 R', array_merge($campos, [$nCampo]))) . '] /SigFlags 3 >>';
 
         $refsAnnots = '[' . implode(' ', array_map(static fn (int $n): string => $n . ' 0 R', $anotaciones)) . ']';
@@ -313,19 +329,50 @@ class PdfFirmaIncremental
         return $this->valor($pdf, $i);
     }
 
-    private function primeraPagina(string $pdf, array $offsets, array $catalogo): int
+    /** Objeto de la página número $numero (desde 1), recorriendo el árbol de páginas en orden. */
+    private function pagina(string $pdf, array $offsets, array $catalogo, int $numero): int
     {
-        $nodo = $this->ref($catalogo['Pages'] ?? '');
-        for ($n = 0; $nodo && $n < 32; $n++) {
-            $d = $this->dict($this->objeto($pdf, $offsets, $nodo[0]));
-            $tipo = trim($d['Type'] ?? '');
-            if ($tipo === '/Page') {
-                return $nodo[0];
+        $raiz = $this->ref($catalogo['Pages'] ?? '');
+        $pila = $raiz ? [$raiz[0]] : [];
+        $vistas = 0;
+        $pasos = 0;
+        while ($pila && $pasos++ < 20000) {
+            $num = array_shift($pila);
+            $d = $this->dict($this->objeto($pdf, $offsets, $num));
+            if (trim($d['Type'] ?? '') === '/Page') {
+                if (++$vistas === $numero) {
+                    return $num;
+                }
+                continue;
             }
-            $kids = $this->refs($d['Kids'] ?? '');
-            $nodo = $kids ? [$kids[0], 0] : null;
+            array_unshift($pila, ...$this->refs($d['Kids'] ?? ''));
         }
-        throw new RuntimeException('No se encontró la primera página del PDF.');
+        throw new RuntimeException('No se encontró la página ' . $numero . ' del PDF.');
+    }
+
+    /**
+     * Contenido del sello: recuadro celeste con las líneas de texto (Helvetica, WinAnsi),
+     * achicando la letra si una línea no cabe en el ancho.
+     *
+     * @param list<array{0:string,1:bool}> $lineas
+     */
+    private function apariencia(float $w, float $h, array $lineas): string
+    {
+        $c = sprintf("q 0.93 0.96 1 rg 0.16 0.38 0.65 RG 0.6 w 0.3 0.3 %.2F %.2F re B Q\n", $w - 0.6, $h - 0.6);
+        $n = max(1, count($lineas));
+        $paso = min(9.0, ($h - 4) / $n);
+        $y = $h - 2 - $paso * 0.85;
+        foreach ($lineas as [$txt, $negrita]) {
+            $txt = (string) @iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $txt);
+            $tam = min($negrita ? 7.5 : 6.5, $paso * 0.9);
+            while ($tam > 4 && strlen($txt) * $tam * ($negrita ? 0.6 : 0.55) > $w - 6) {
+                $tam -= 0.25;
+            }
+            $esc = strtr($txt, ['\\' => '\\\\', '(' => '\\(', ')' => '\\)', "\r" => ' ', "\n" => ' ']);
+            $c .= sprintf("BT /%s %.2F Tf 0.08 0.22 0.45 rg 3 %.2F Td (%s) Tj ET\n", $negrita ? 'F2' : 'F1', $tam, $y, $esc);
+            $y -= $paso;
+        }
+        return $c;
     }
 
     // ─── Mini analizador de valores PDF ───────────────────────────────────
