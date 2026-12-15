@@ -50,8 +50,11 @@ $meses = [
                 <div>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;" for="ats-mes">Mes</label>
                     <select class="form-select form-select-sm shadow-none border" name="mes" id="ats-mes" style="width:140px;">
-                        <?php foreach ($meses as $cod => $nom): ?>
-                            <option value="<?= $cod ?>" <?= $cod === $mesSugerido ? 'selected' : '' ?>><?= $nom ?></option>
+                        <?php foreach ($meses as $cod => $nom):
+                            // PHP convierte las claves '10', '11' y '12' en enteros: sin
+                            // normalizar, esos meses nunca quedaban seleccionados y se veía Enero.
+                            $cod = sprintf('%02d', (int) $cod); ?>
+                            <option value="<?= $cod ?>" <?= $cod === (string) $mesSugerido ? 'selected' : '' ?>><?= $nom ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
