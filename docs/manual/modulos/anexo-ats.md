@@ -5,8 +5,8 @@ categoria: Impuestos
 ruta_modulo: modulos/anexo-ats
 tipo: modulo
 visibilidad: todos
-etiquetas: ats, anexo transaccional, xml, dimm, declaracion, compras, ventas, anulados, sri, sin ventas, solo compras, nota de debito, valores en cero, forma de pago, 500, pago al exterior, no residente, tipo de regimen, 332
-version: 1.13
+etiquetas: ats, anexo transaccional, xml, dimm, declaracion, compras, ventas, anulados, sri, sin ventas, solo compras, nota de debito, valores en cero, forma de pago, 500, pago al exterior, no residente, tipo de regimen, 332, fecha de retencion, retencion anterior, fecha documento sustento
+version: 1.14
 orden: 30
 estado: activo
 ---
@@ -227,8 +227,22 @@ anexo usa las formas de pago registradas en el documento en **Compras**:
   es un extranjero, regístrelo con pasaporte o identificación del exterior.
   Las ventas ya emitidas no cambian; el anexo toma la identificación de la
   ficha al generarse.
+- **"La retención ... tiene fecha ..., anterior a la del documento que
+  sustenta"**: la retención se emitió antes que la compra o liquidación que la
+  respalda. La Ley de Régimen Tributario Interno (art. 50) pide retener al pago
+  o crédito en cuenta y entregar la retención dentro de los 5 días de recibido
+  el comprobante de venta, así que nunca puede ser anterior a él. Anule la
+  retención en el SRI y emítala de nuevo con fecha igual o posterior a la del
+  documento. Si ya no está en plazo de anulación, revíselo con su contador.
+- **Aviso "Retenciones: ... declaran una fecha del documento de sustento
+  distinta"**: la fecha del documento sustento escrita en la retención no es la
+  fecha real de la compra o liquidación (p. ej. la liquidación se emitió otro
+  día). El anexo reporta la fecha real del documento, pero la retención no
+  coincide con su sustento. Se corrige igual que el caso anterior.
 
 ## Historial de cambios
+
+- **1.14** — La revisión marca como **error** la retención con fecha **anterior** a la compra o liquidación que sustenta, y **avisa** cuando la fecha del documento sustento escrita en la retención no es la fecha real del documento.
 
 - **1.13** — Las **facturas de reembolso recibidas** se reportan como comprobante **tipo 41** (*emitido por reembolso*), como exige el SRI para el bloque *reembolsos*; con tipo 01 lo rechazaba. Si la compra tiene el sustento 08 (que el tipo 41 no admite y que el sistema asignaba por error), el anexo reporta 01 y lo avisa para corregirlo en Compras. El tipo 41 sale **sin retenciones** (ni el 332 automático): el SRI no las admite en ese comprobante; si la compra tiene una retención registrada, el anexo la omite y lo avisa. Los avisos de la revisión muestran cada comprobante con el **nombre del proveedor** (p. ej. *001-002-000014179 (PROVEEDOR S.A.)*), para ubicarlo en Compras.
 - **1.12** — **Facturas de reembolso de gastos** (sustento 08): los comprobantes de los terceros reembolsados salían como campos sueltos dentro de la compra y el SRI rechazaba el archivo con *"El XML esta mal formado"*. Ahora la compra sale una sola vez, con todos sus terceros dentro del bloque *reembolsos* al final del detalle, y el total de bases reembolsadas suma los de todos. El monto de ICE de cada reembolso sale como *montoIceRemb*, el nombre que exige el SRI.

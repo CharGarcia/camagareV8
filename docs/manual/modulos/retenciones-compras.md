@@ -5,8 +5,8 @@ categoria: Compras
 ruta_modulo: modulos/retenciones_compras
 tipo: modulo
 visibilidad: todos
-etiquetas: retencion, retenciones, retencion de liquidacion, retener liquidacion de compra, liquidacion de compra, vincular compra, vincular documento, documento sustento, buscar compra para retener, comprobante de retencion, proveedor, iva, renta, sustento tributario, sri, plazo, base imponible, porcentaje, advertencias, ruc proveedor, ruc del proveedor del sistema, informacion adicional, resolucion 27, pdf, ride, imprimir, imprimir retencion, impresora, descargar pdf, ver pdf, buscar retencion, buscador, filtros, filtrar retenciones, buscar por codigo de retencion, estado de correo, chips, aparecen documentos que no busque, resultados que no corresponden, la busqueda trae otros documentos, archivo no cumple estructura xml, totalDigits, tarifa 14.99, retencion antes de la factura, enlazar retencion, retencion sin compra, factura registrada despues, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, eliminar retencion autorizada, borrar retencion, volver a cargar retencion, superadmin, conceptos sugeridos, retencion predeterminada del proveedor, conceptos del proveedor, codigos sugeridos, numero saltado, secuencial saltado, falta un numero, error 45, secuencial registrado, restaurar retencion, recuperar retencion eliminada, retenciones eliminadas, estado:eliminada, no autorizada, anular retencion, anular fuera de plazo, dia 7, plazo para anular, motivo de la excepcion, codigo repetido, codigo duplicado, mismo codigo dos veces, retencion migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento, asiento bloqueado
-version: 1.39
+etiquetas: retencion, retenciones, retencion de liquidacion, retener liquidacion de compra, liquidacion de compra, vincular compra, vincular documento, documento sustento, buscar compra para retener, comprobante de retencion, proveedor, iva, renta, sustento tributario, sri, plazo, base imponible, porcentaje, advertencias, ruc proveedor, ruc del proveedor del sistema, informacion adicional, resolucion 27, pdf, ride, imprimir, imprimir retencion, impresora, descargar pdf, ver pdf, buscar retencion, buscador, filtros, filtrar retenciones, buscar por codigo de retencion, estado de correo, chips, aparecen documentos que no busque, resultados que no corresponden, la busqueda trae otros documentos, archivo no cumple estructura xml, totalDigits, tarifa 14.99, retencion antes de la factura, enlazar retencion, retencion sin compra, factura registrada despues, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, eliminar retencion autorizada, borrar retencion, volver a cargar retencion, superadmin, conceptos sugeridos, retencion predeterminada del proveedor, conceptos del proveedor, codigos sugeridos, numero saltado, secuencial saltado, falta un numero, error 45, secuencial registrado, restaurar retencion, recuperar retencion eliminada, retenciones eliminadas, estado:eliminada, no autorizada, anular retencion, anular fuera de plazo, dia 7, plazo para anular, motivo de la excepcion, codigo repetido, codigo duplicado, mismo codigo dos veces, retencion migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento, asiento bloqueado, fecha del documento sustento, retencion anterior a la liquidacion, retencion anterior a la factura, fecha no coincide
+version: 1.40
 orden: 30
 estado: activo
 ---
@@ -163,7 +163,7 @@ vigencia (Desde / Hasta) se revisa en **Configuración → Retenciones SRI**.
 | Fecha de emisión | Obligatoria, y no puede ser posterior a hoy |
 | Tipo de documento de sustento | Obligatorio, y debe ser uno de los códigos válidos del SRI |
 | Número del documento de sustento | Obligatorio, con el formato `000-000-000000000` |
-| Fecha de emisión del documento de sustento | Obligatoria, y no posterior a la de la retención |
+| Fecha de emisión del documento de sustento | Obligatoria, no posterior a la de la retención y, si está vinculada a una compra o liquidación, igual a la fecha de ese documento |
 | Período fiscal | Es siempre el mes de la fecha de emisión; se calcula solo |
 
 ## Qué comprueba el sistema al guardar
@@ -192,6 +192,16 @@ un registro inconsistente. Hay que corregirlos:
 - El **documento de sustento vinculado es de otro proveedor**, está anulado o
   pertenece a otra empresa. Ocurre al cambiar el proveedor después de haber
   abierto la retención desde una compra.
+- Con la retención **vinculada a una compra o liquidación del sistema**, las
+  fechas se comparan con la **fecha real de ese documento**, no con la que se
+  escribió en la retención:
+  - La **fecha del documento de sustento** debe ser la fecha de emisión de la
+    compra o liquidación. Si no coincide, sale *"La fecha del documento de
+    sustento (…) no coincide con la fecha de emisión de …"*.
+  - La **retención no puede tener fecha anterior** a la compra o liquidación.
+    Se emite al pago o crédito en cuenta y se entrega dentro de los cinco días
+    de recibido el comprobante (Art. 50 de la Ley de Régimen Tributario
+    Interno), así que nunca puede ser anterior a él.
 - La retención se emite **a la propia empresa** (el proveedor tiene la misma
   identificación que quien retiene).
 - El **porcentaje no es el que fija el catálogo** para ese código (ver más abajo).
@@ -584,6 +594,7 @@ cambio queda en la auditoría. Hace falta permiso para modificar asientos contab
 
 ## Historial de cambios
 
+- **1.40** — Con la retención vinculada a una compra o liquidación, las fechas se comparan con la **fecha real del documento**: la fecha del sustento debe coincidir con ella y la retención no puede ser anterior. Antes solo se comparaban con la fecha escrita en la retención, y así se pudo autorizar una retención fechada antes que su liquidación.
 - **1.39** — Pestaña **Asiento contable** de una retención **migrada** o ya **autorizada**: el asiento ya se puede corregir y guardar (antes quedaba bloqueado junto con el resto de la retención). Período contable cerrado lo sigue bloqueando al guardar. Ver *Corregir el asiento de una retención migrada o autorizada*.
 - **1.38** — Al **enviar al SRI**, si en la misma serie hay números **anteriores sin autorizar** (borradores, devueltos o no autorizados) o números libres por debajo, aparece el aviso *Hay secuenciales anteriores sin autorizar* con la lista (los del mismo mes, resaltados). Solo avisa: se puede continuar o cancelar. Ver el artículo *Comprobantes eliminados y números del SRI*.
 - **1.37** — En el listado, la columna que muestra el estado ante el SRI (borrador, autorizado, anulado…) se llama ahora **Estado SRI** (antes solo «Estado»), igual en el selector de columnas, el filtro y las exportaciones a PDF y Excel, para no confundirla con el estado de pago o de correo.

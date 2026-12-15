@@ -202,6 +202,20 @@ class AtsValidatorService
                 $err[] = "{$p}: fechaEmision ({$fEmi}) no puede ser mayor a fechaRegistro ({$fReg}).";
             }
 
+            // La retención se emite al pago o crédito en cuenta y se entrega dentro
+            // de los 5 días de recibido el comprobante de venta (Art. 50 LRTI): no
+            // puede ser anterior al documento que la sustenta.
+            $fRet = $this->texto($d, 'fechaEmiRet1');
+            if ($fRet !== '' && $this->fechaValida($fRet) && $this->fechaValida($fEmi)
+                && $this->aTs($fRet) < $this->aTs($fEmi)) {
+                $ret = $this->texto($d, 'estabRetencion1') . '-'
+                     . $this->texto($d, 'ptoEmiRetencion1') . '-'
+                     . $this->texto($d, 'secRetencion1');
+                $err[] = "{$p}: la retención {$ret} tiene fecha {$fRet}, anterior a la del documento que "
+                       . "sustenta ({$fEmi}). Una retención no puede emitirse antes que su comprobante "
+                       . "(Art. 50 LRTI); anúlela y emítala de nuevo con fecha igual o posterior.";
+            }
+
             if (!preg_match('/^\d{3}$/', $this->texto($d, 'establecimiento'))) {
                 $err[] = "{$p}: establecimiento debe tener 3 dígitos.";
             }

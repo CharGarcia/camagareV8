@@ -270,6 +270,7 @@ class AtsRepository extends BaseRepository
                        rc.{$columnaVinculo} AS id_documento,
                        rc.establecimiento, rc.punto_emision, rc.secuencial,
                        rc.numero_autorizacion, rc.fecha_emision,
+                       rc.fecha_emision_doc_sustento,
                        rd.codigo_impuesto, rd.codigo_retencion, rd.concepto,
                        rd.base_imponible, rd.porcentaje_retener, rd.valor_retenido,
                        " . CruceRetencionSri::codigoSri('rsc', 'rd.codigo_retencion') . " AS codigo_sri

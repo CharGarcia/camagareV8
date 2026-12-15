@@ -1517,6 +1517,8 @@ class RetencionCompraRepository extends BaseRepository
         if ($idCompra > 0) {
             $st = $this->db->prepare(
                 "SELECT c.id, c.id_proveedor, c.estado, c.eliminado, c.tipo_comprobante,
+                        c.fecha_emision,
+                        COALESCE(c.establecimiento_prov,'') || '-' || COALESCE(c.punto_emision_prov,'') || '-' || COALESCE(c.secuencial_prov,'') AS numero,
                         p.razon_social AS proveedor_razon_social,
                         'compra' AS tipo_documento
                    FROM compras_cabecera c
@@ -1530,6 +1532,7 @@ class RetencionCompraRepository extends BaseRepository
         if ($idLiquidacion > 0) {
             $st = $this->db->prepare(
                 "SELECT l.id, l.id_proveedor, l.estado, l.eliminado, '03' AS tipo_comprobante,
+                        l.fecha_emision,
                         p.razon_social AS proveedor_razon_social,
                         COALESCE(l.establecimiento,'') || '-' || COALESCE(l.punto_emision,'') || '-' || COALESCE(l.secuencial,'') AS numero,
                         'liquidacion' AS tipo_documento

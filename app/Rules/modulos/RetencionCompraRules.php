@@ -575,6 +575,32 @@ class RetencionCompraRules
                 . ', distinto del proveedor de la retención.';
         }
 
+        // Fechas contra el documento REAL, no contra la que se escribió en la
+        // retención. validarFechas() compara la retención con
+        // fecha_emision_doc_sustento, y si esa fecha está mal escrita el control no
+        // sirve: así se autorizó la retención 002-101-1456 (02/10/2026) sobre la
+        // liquidación 002-101-8, que es del 07/10/2026.
+        $fechaReal = substr((string) ($doc['fecha_emision'] ?? ''), 0, 10);
+        if ($fechaReal !== '') {
+            $tipoTexto = ($doc['tipo_documento'] ?? '') === 'liquidacion' ? 'la liquidación de compra' : 'la compra';
+            $numDoc    = trim((string) ($doc['numero'] ?? ''), '-');
+            $nombreDoc = $tipoTexto . ($numDoc !== '' ? ' ' . $numDoc : '');
+            $fmt       = static fn (string $f): string => date('d/m/Y', strtotime($f));
+
+            $fechaSust = substr(trim((string) ($data['fecha_emision_doc_sustento'] ?? '')), 0, 10);
+            if ($fechaSust !== '' && $fechaSust !== $fechaReal) {
+                $errores[] = 'La fecha del documento de sustento (' . $fmt($fechaSust) . ') no coincide con la '
+                    . "fecha de emisión de {$nombreDoc} (" . $fmt($fechaReal) . '). Use la fecha del documento.';
+            }
+
+            $fechaRet = substr(trim((string) ($data['fecha_emision'] ?? '')), 0, 10);
+            if ($fechaRet !== '' && $fechaRet < $fechaReal) {
+                $errores[] = 'La retención no puede tener fecha anterior a ' . $nombreDoc . ' ('
+                    . $fmt($fechaReal) . '): se emite al pago o crédito en cuenta y dentro de los cinco días '
+                    . 'de recibido el comprobante (Art. 50 de la Ley de Régimen Tributario Interno).';
+            }
+        }
+
         $tipoDoc = str_pad(trim((string) ($doc['tipo_comprobante'] ?? '')), 2, '0', STR_PAD_LEFT);
         if ($tipoDoc !== '' && $tipoDoc !== '00' && $tipoDoc !== (string) ($data['tipo_doc_sustento'] ?? '')) {
             // Sin referencia legal: no es una regla tributaria, es una discrepancia

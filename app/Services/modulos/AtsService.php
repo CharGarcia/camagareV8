@@ -112,6 +112,14 @@ class AtsService
      */
     private array $reembolsoSustento08 = [];
 
+    /**
+     * Compras/liquidaciones cuya retención declara una fecha de documento de
+     * sustento distinta de la fecha real del documento.
+     *
+     * @var array<string, string>  serie => texto del aviso
+     */
+    private array $retFechaSustentoDistinta = [];
+
     /** "001-002-000014179 (RAZÓN SOCIAL DEL PROVEEDOR)" para los avisos del anexo. */
     private function etiquetaDoc(string $serie, array $doc): string
     {
@@ -250,6 +258,7 @@ class AtsService
         $this->sinFormaPago  = [];
         $this->reembolsoConRetencion = [];
         $this->reembolsoSustento08   = [];
+        $this->retFechaSustentoDistinta = [];
 
         // El ATS se presenta por RUC completo, no por establecimiento: se consolidan todas las
         // filas de `empresas` con el mismo RUC a las que el usuario tenga acceso. Los queries de
@@ -607,6 +616,15 @@ class AtsService
                    . 'comprobantes de los terceros. Revise con su contador: ' . implode(', ', $series);
         }
 
+        if ($this->retFechaSustentoDistinta !== []) {
+            ksort($this->retFechaSustentoDistinta);
+            $out[] = 'Retenciones: ' . count($this->retFechaSustentoDistinta) . ' comprobante(s) de retención '
+                   . 'declaran una fecha del documento de sustento distinta de la fecha real de la compra o '
+                   . 'liquidación. El anexo reporta la fecha real; la retención no coincide con su sustento y '
+                   . 'debe revisarse con su contador (anular y volver a emitir si aún está en plazo): '
+                   . implode('; ', $this->retFechaSustentoDistinta);
+        }
+
         ksort($this->sinBases);
         foreach ($this->sinBases as $tipoComp => $series) {
             $series  = array_values($series);
@@ -939,6 +957,23 @@ class AtsService
                 'aut'   => (string) ($ret['cab']['numero_autorizacion'] ?: '9999999999'),
                 'fecha' => $this->fecha($ret['cab']['fecha_emision']),
             ];
+
+            // La retención declara en su XML la fecha del documento que sustenta
+            // (fechaEmisionDocSustento). Si no es la fecha real de la compra o
+            // liquidación, el comprobante de retención no cuadra con su sustento
+            // (Reglamento de Comprobantes de Venta y Retención). El ATS reporta la
+            // fecha real, así que solo se avisa para corregirlo en el origen.
+            $fechaSustRet = substr((string) ($ret['cab']['fecha_emision_doc_sustento'] ?? ''), 0, 10);
+            $fechaDocReal = substr((string) $doc['fecha_emision'], 0, 10);
+            if ($fechaSustRet !== '' && $fechaDocReal !== '' && $fechaSustRet !== $fechaDocReal) {
+                $this->retFechaSustentoDistinta["{$estab}-{$pto}-{$sec}"] = sprintf(
+                    '%s: la retención %s-%s-%s dice %s y el documento es del %s',
+                    $this->etiquetaDoc("{$estab}-{$pto}-{$sec}", $doc),
+                    $retDoc['estab'], $retDoc['pto'], $retDoc['sec'],
+                    $this->fecha($fechaSustRet),
+                    $this->fecha($fechaDocReal)
+                );
+            }
         }
 
         // Si no hubo retención de Renta, reportar la base como "no sujeta" (332),
@@ -1301,6 +1336,7 @@ class AtsService
                         'secuencial'          => $f['secuencial'],
                         'numero_autorizacion' => $f['numero_autorizacion'],
                         'fecha_emision'       => $f['fecha_emision'],
+                        'fecha_emision_doc_sustento' => $f['fecha_emision_doc_sustento'] ?? null,
                     ],
                     'lineas' => [],
                 ];
