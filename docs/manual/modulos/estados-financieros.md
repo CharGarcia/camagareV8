@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/estados_financieros
 tipo: modulo
 visibilidad: todos
-etiquetas: estados financieros, cuadre con modulos, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior, datos societarios, socios, accionistas, nomina de socios, administradores, gerente general, presidente, comisario, capital suscrito, capital pagado, expediente supercias, objeto social, niif para pymes, marco contable, representante legal, correo del contador, personalizar, quitar columna codigo, ocultar filtros, pdf horizontal, presentacion anual, paquete anual, estados financieros comparativos, año anterior, notas explicativas, notas a los estados financieros, supercias, superintendencia de compañias, balance anual, estado de cambios en el patrimonio pdf, estado de flujos de efectivo pdf, cerrar presentacion, actualizar cifras, informe de gerencia, informe del gerente, informe del comisario, acta de junta general, acta de junta universal, junta ordinaria, quorum, convocatoria, destino de utilidades, reserva legal, dividendos, utilidades acumuladas, nomina de administradores, documentos para la superintendencia, aprobacion de balances, firma electronica, firmar balances, firmar estados financieros, firma del contador, firma de socios, p12, pfx, firmaec, enlace de firma, firmar por correo, documentos firmados, varias firmas en un pdf, zip, paquete de entrega, cargar a la superintendencia, portal supercias, informe de auditoria externa, auditoria externa, anexos, subir pdf
-version: 1.32
+etiquetas: estados financieros, cuadre con modulos, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior, datos societarios, socios, accionistas, nomina de socios, administradores, gerente general, presidente, comisario, capital suscrito, capital pagado, expediente supercias, objeto social, niif para pymes, marco contable, representante legal, correo del contador, personalizar, quitar columna codigo, ocultar filtros, pdf horizontal, presentacion anual, paquete anual, estados financieros comparativos, año anterior, notas explicativas, notas a los estados financieros, supercias, superintendencia de compañias, balance anual, estado de cambios en el patrimonio pdf, estado de flujos de efectivo pdf, cerrar presentacion, actualizar cifras, informe de gerencia, informe del gerente, informe del comisario, acta de junta general, acta de junta universal, junta ordinaria, quorum, convocatoria, destino de utilidades, reserva legal, dividendos, utilidades acumuladas, nomina de administradores, documentos para la superintendencia, aprobacion de balances, firma electronica, firmar balances, firmar estados financieros, firma del contador, firma de socios, p12, pfx, firmaec, enlace de firma, firmar por correo, documentos firmados, varias firmas en un pdf, zip, paquete de entrega, cargar a la superintendencia, portal supercias, informe de auditoria externa, auditoria externa, anexos, subir pdf, primer ejercicio, primer año, compañia nueva, sin año anterior, sin comparativo, un solo año, borrador del informe, redactar informe de gerencia, redactar acta
+version: 1.33
 orden: 50
 estado: activo
 ---
@@ -345,6 +345,19 @@ mostrarán los estados, y pulse **Crear**. Puede tardar unos segundos: el sistem
 calcula los cuatro estados del año y del año anterior. Hay **una presentación por
 año**.
 
+**¿Por qué aparecen dos años?** Los estados que se presentan a la Superintendencia
+son **comparativos**: junto a las cifras del año (por ejemplo, 2026) va la columna
+del año anterior (2025), como exige la NIC 1. La presentación sigue siendo la del
+año elegido.
+
+**Primer ejercicio.** Si la compañía está en su **primer año de operación**, marque
+**Primer ejercicio** al crear la presentación (o después, en el Resumen, mientras
+esté en borrador). Los estados, las notas y los informes salen con **un solo
+año**, sin la columna del año anterior ni la variación, y los títulos dicen «Por el
+ejercicio terminado el 31 de diciembre de…». Al marcarlo o desmarcarlo, el sistema
+ajusta solo las frases que él escribió en las notas («Período cubierto» y la primera
+línea de cada nota de cuenta); revise las que usted redactó.
+
 Las cifras son una **copia fija** de la contabilidad en ese momento: asientos de
 producción de toda la empresa, sin centro de costo ni proyecto, con los mismos
 cálculos del reporte en pantalla. Si después corrige un asiento, la presentación
@@ -394,8 +407,22 @@ La pestaña **Documentos** los prepara:
 Pulse el lápiz de un documento, complete sus datos y pulse **Generar texto
 base**: el sistema redacta el documento con esos datos, las cifras de la
 presentación y los Datos societarios. Después lo puede editar como una nota y
-pulsar **Guardar**. Lo que el sistema no conoce va **[entre corchetes]** para que
-usted lo complete. Volver a generar reemplaza el texto escrito (lo pregunta antes).
+pulsar **Guardar**. Volver a generar reemplaza el texto escrito (lo pregunta antes).
+
+El **informe de gerencia** y el **acta** salen como un **borrador completo**:
+
+- **Informe de gerencia**: gestión del año, cumplimiento de las resoluciones de la
+  junta, hechos extraordinarios, un análisis escrito con las cifras (ingresos,
+  costos y gastos, resultado, activos, pasivos, patrimonio y endeudamiento, con su
+  variación frente al año anterior) y recomendaciones que cambian según el año: si
+  hubo pérdida, si bajaron las ventas o si el endeudamiento es alto.
+- **Acta**: la resolución de cada punto del orden del día, la convocatoria, la hora
+  de cierre (una hora después del inicio) y, si hubo pérdida, que se compense con
+  utilidades de los años siguientes.
+
+Son textos **propuestos**: léalos y ajústelos a lo que realmente pasó en la
+compañía y en la junta antes de guardar. Lo que el sistema no puede saber (por
+ejemplo, la ciudad o el lugar si no los llenó) va **[entre corchetes]**.
 
 Las marcas `[[CIFRAS]]`, `[[INDICADORES]]`, `[[DESTINO_UTILIDADES]]`,
 `[[ASISTENTES]]`, `[[ADMINISTRADORES]]` y `[[SOCIOS]]` se cambian por tablas en
@@ -777,6 +804,7 @@ los otros módulos.
 
 ## Historial de cambios
 
+- **1.33** — Opción **Primer ejercicio** en la Presentación anual: estados, notas e informes con un solo año, sin la columna del año anterior. El informe de gerencia y el acta salen como borrador completo, redactado con las cifras del año, en lugar de espacios en blanco.
 - **1.32** — Pestaña **Entrega** en la Presentación anual: estado de cada documento, adjuntos en PDF (informe de auditoría externa y otros anexos) y **ZIP** de entrega con los documentos firmados, los adjuntos y un índice. Las firmas reconocen la cédula en cualquier campo de texto del certificado, también en las extensiones de la entidad certificadora.
 - **1.31** — Pestaña **Firmas** en la Presentación anual: firma electrónica de los estados financieros y de los documentos; el representante firma con la firma de la empresa y los demás por un enlace enviado por correo con su propio .p12; varias firmas válidas en cada PDF y registro de firmas. En el acta, identificación de quien preside y del secretario.
 - **1.30** — Pestaña **Documentos** en la Presentación anual: informe de gerencia (con destino de utilidades), informe del comisario, acta de la junta general (con control de quórum) y nómina de administradores y socios; texto base editable y PDF de cada uno con sus firmas.

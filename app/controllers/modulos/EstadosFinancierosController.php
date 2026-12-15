@@ -539,8 +539,10 @@ class EstadosFinancierosController extends BaseModuloController
         $this->requireActualizar();
         $this->responderPresentacion(true, function ($svc, int $idEmpresa, int $idUsuario): array {
             $id = (int) ($_POST['id'] ?? 0);
-            $svc->guardarDatos($id, $idEmpresa, $idUsuario, $_POST);
-            return ['success' => true, 'mensaje' => 'Datos guardados.', 'lista' => $svc->listar($idEmpresa), 'data' => $svc->getDetalle($id, $idEmpresa)];
+            $r = $svc->guardarDatos($id, $idEmpresa, $idUsuario, $_POST);
+            return ['success' => true, 'mensaje' => $r['cambio']
+                    ? 'Datos guardados. Se ajustó el período en ' . $r['notas'] . ' nota(s); revise las notas que usted redactó por si mencionan el año anterior.'
+                    : 'Datos guardados.', 'lista' => $svc->listar($idEmpresa), 'data' => $svc->getDetalle($id, $idEmpresa)];
         });
     }
 

@@ -51,27 +51,36 @@ class PresentacionDocumentosPlantillas
             . 'Superintendencia de Compañías, Valores y Seguros, presento a ustedes el informe de la gestión de la '
             . 'administración correspondiente al ejercicio económico terminado el 31 de diciembre de ' . $anio . '.</p>'
             . '<h4>1. Cumplimiento de los objetivos previstos para el ejercicio</h4>'
-            . '<p>' . $falta('Describa los objetivos del año y su grado de cumplimiento') . '</p>'
+            . $this->gerenciaObjetivos($c)
             . '<h4>2. Cumplimiento de las disposiciones de la junta general y del directorio</h4>'
-            . '<p>' . $falta('Indique cómo se cumplieron las resoluciones de la junta general y, si existe, del directorio') . '</p>'
+            . '<p>' . (empty($c['primer_ejercicio'])
+                ? 'Durante el ejercicio, la administración cumplió las resoluciones adoptadas por la junta general, en particular las '
+                  . 'relativas a la aprobación de los estados financieros del ejercicio ' . ($anio - 1) . ' y al destino de sus resultados, '
+                  . 'así como las disposiciones del estatuto social.'
+                : 'Al ser el primer ejercicio económico de la compañía, la administración se ocupó de su puesta en marcha y cumplió las '
+                  . 'disposiciones del estatuto social y las resoluciones adoptadas por la junta general.') . '</p>'
             . '<h4>3. Hechos extraordinarios en los ámbitos administrativo, laboral y legal</h4>'
-            . '<p>' . $falta('Describa los hechos relevantes del año o indique que no se produjeron') . '</p>'
+            . '<p>Durante el ejercicio no se produjeron hechos extraordinarios en los ámbitos administrativo, laboral o legal que '
+            . 'afecten de manera significativa la situación de la compañía. Se cumplieron oportunamente las obligaciones tributarias, '
+            . 'laborales, con el Instituto Ecuatoriano de Seguridad Social y con la Superintendencia de Compañías, Valores y Seguros.</p>'
             . '<h4>4. Situación financiera y resultados del ejercicio</h4>'
-            . '<p>Los principales rubros de los estados financieros al 31 de diciembre de ' . $anio . ', comparados con el año anterior, son:</p>'
+            . '<p>Los principales rubros de los estados financieros al 31 de diciembre de ' . $anio
+            . (empty($c['primer_ejercicio']) ? ', comparados con el año anterior, son:</p>' : ', primer ejercicio económico de la compañía, son:</p>')
             . '<p>[[CIFRAS]]</p>'
             . '<p>Los indicadores financieros más relevantes son:</p>'
             . '<p>[[INDICADORES]]</p>'
-            . '<p>' . $falta('Comente las variaciones más importantes') . '</p>'
+            . $this->gerenciaAnalisis($c)
             . '<h4>5. Propuesta sobre el destino de las utilidades</h4>';
         if ($dest['utilidad'] > 0) {
             $h .= '<p>El ejercicio ' . $anio . ' arroja una utilidad de USD ' . $this->dinero($dest['utilidad'])
                 . '. Se propone a la junta general el siguiente destino:</p><p>[[DESTINO_UTILIDADES]]</p>';
         } else {
             $h .= '<p>El ejercicio ' . $anio . ' arroja una pérdida de USD ' . $this->dinero(abs($dest['utilidad']))
-                . '. Se propone a la junta general ' . $falta('compensarla con utilidades de ejercicios futuros o con reservas, según corresponda') . '.</p>';
+                . '. Se propone a la junta general mantenerla en resultados acumulados para compensarla con las utilidades de los '
+                . 'ejercicios siguientes, conforme a la ley.</p>';
         }
         $h .= '<h4>6. Recomendaciones para el próximo ejercicio</h4>'
-            . '<p>' . $falta('Escriba las recomendaciones y estrategias propuestas') . '</p>'
+            . $this->gerenciaRecomendaciones($c)
             . '<p>Agradezco a los señores ' . mb_strtolower($junta) . ' por la confianza depositada en la administración.</p>'
             . '<p>' . $this->lugarFecha($c) . '</p>';
         return $h;
@@ -125,9 +134,9 @@ class PresentacionDocumentosPlantillas
             $h .= '<p>Encontrándose presente la totalidad del capital social, los asistentes aceptan por unanimidad constituirse en junta '
                 . 'general universal, conforme a la Ley de Compañías, y tratar el siguiente orden del día:</p>';
         } else {
-            $h .= '<p>La junta fue convocada en ' . ($d['convocatoria'] === 'primera' ? 'primera' : 'segunda') . ' convocatoria mediante '
-                . $falta('medio y fecha de la convocatoria') . '. El secretario constata el quórum y el presidente declara instalada la '
-                . 'junta para tratar el siguiente orden del día:</p>';
+            $h .= '<p>La junta fue convocada en ' . ($d['convocatoria'] === 'primera' ? 'primera' : 'segunda') . ' convocatoria por el '
+                . 'representante legal, en la forma y con la anticipación que señalan la Ley de Compañías y el estatuto social. El secretario '
+                . 'constata el quórum y el presidente declara instalada la junta para tratar el siguiente orden del día:</p>';
         }
 
         $puntos = ['Conocer y resolver sobre el informe del Gerente General correspondiente al ejercicio ' . $anio . '.'];
@@ -145,14 +154,13 @@ class PresentacionDocumentosPlantillas
                 $h .= $dest['utilidad'] > 0
                     ? 'Se da lectura a la propuesta de la administración. La junta, por unanimidad, resuelve aprobar el siguiente destino de las utilidades:</p><p>[[DESTINO_UTILIDADES]]</p>'
                     : 'El ejercicio arroja una pérdida de USD ' . $this->dinero(abs($dest['utilidad'])) . '. La junta, por unanimidad, resuelve '
-                      . $falta('cómo se compensa la pérdida') . '.</p>';
+                      . 'mantenerla en resultados acumulados para compensarla con las utilidades de los ejercicios siguientes.</p>';
             } else {
-                $h .= 'Se da lectura al documento. Luego de las deliberaciones, la junta, por unanimidad, resuelve aprobarlo. '
-                    . $falta('Registre observaciones o votos en contra, si los hubo') . '</p>';
+                $h .= $this->actaResolucion($i, $anio, !empty($c['comisario_aplica'])) . '</p>';
             }
         }
         $h .= '<p>Agotado el orden del día, se concede un receso para la redacción de la presente acta, la que es leída y aprobada por '
-            . 'unanimidad. El presidente levanta la sesión a las ' . $falta('hora') . '.'
+            . 'unanimidad. El presidente levanta la sesión a las ' . $this->horaCierre((string) $d['hora']) . '.'
             . ($universal ? ' Firman todos los asistentes, junto con el presidente y el secretario.' : ' Firman el presidente y el secretario, que certifica.')
             . '</p>';
         return $h;
@@ -165,6 +173,122 @@ class PresentacionDocumentosPlantillas
             . '<h4>Administradores</h4><p>[[ADMINISTRADORES]]</p>'
             . '<h4>' . $this->junta($c) . '</h4><p>[[SOCIOS]]</p>'
             . '<p>' . $this->lugarFecha($c) . '</p>';
+    }
+
+    // ─── Textos propuestos a partir de las cifras ─────────────────────────
+
+    /** Totales [año, año anterior] de la presentación, o null si no hay cifras. */
+    private function totales(array $c): ?array
+    {
+        $esf = $c['cifras']['esf']['totales'] ?? null;
+        $eri = $c['cifras']['eri']['totales'] ?? null;
+        return $esf && $eri ? ['esf' => $esf, 'eri' => $eri] : null;
+    }
+
+    /** « (12.4 % más que en 2025)», « (similar a 2025)» o '' si no hay con qué comparar. */
+    private function variacion(array $v, int $anio): string
+    {
+        [$a, $b] = [(float) ($v[0] ?? 0), (float) ($v[1] ?? 0)];
+        if (abs($b) < 0.005) {
+            return '';
+        }
+        $p = ($a - $b) * 100 / abs($b);
+        return abs($p) < 0.5
+            ? ' (similar a ' . ($anio - 1) . ')'
+            : ' (' . number_format(abs($p), 1, '.', ',') . ' % ' . ($p > 0 ? 'más' : 'menos') . ' que en ' . ($anio - 1) . ')';
+    }
+
+    private function gerenciaObjetivos(array $c): string
+    {
+        $anio = (int) $c['anio'];
+        $h = '<p>Durante el ejercicio ' . $anio . ', la administración orientó su gestión a ' . (empty($c['primer_ejercicio'])
+                ? 'sostener y fortalecer las operaciones de la compañía'
+                : 'poner en marcha las operaciones de la compañía y consolidar su presencia en el mercado')
+            . ', atender oportunamente a clientes y proveedores, y cumplir sus obligaciones tributarias, laborales y societarias.</p>';
+        $t = $this->totales($c);
+        if ($t !== null && abs((float) $t['eri']['ingresos'][0]) >= 0.005) {
+            $h .= '<p>Los ingresos del año alcanzaron USD ' . $this->dinero((float) $t['eri']['ingresos'][0])
+                . (empty($c['primer_ejercicio']) ? $this->variacion($t['eri']['ingresos'], $anio) : '') . '.</p>';
+        }
+        return $h;
+    }
+
+    private function gerenciaAnalisis(array $c): string
+    {
+        $t = $this->totales($c);
+        if ($t === null) {
+            return '';
+        }
+        $anio = (int) $c['anio'];
+        $var = fn (array $v): string => empty($c['primer_ejercicio']) ? $this->variacion($v, $anio) : '';
+        [$esf, $eri] = [$t['esf'], $t['eri']];
+        $costos = [(float) $eri['costos'][0] + (float) $eri['gastos'][0], (float) $eri['costos'][1] + (float) $eri['gastos'][1]];
+        $res = (float) $eri['utilidad_neta'][0];
+        $ing = (float) $eri['ingresos'][0];
+        $act = (float) $esf['activos'][0];
+
+        $p = [];
+        $p[] = 'Los ingresos sumaron USD ' . $this->dinero($ing) . $var($eri['ingresos'])
+            . ' y los costos y gastos, USD ' . $this->dinero($costos[0]) . $var($costos) . '.';
+        $p[] = 'El ejercicio cierra con ' . ($res >= 0 ? 'una utilidad' : 'una pérdida') . ' de USD ' . $this->dinero(abs($res))
+            . (abs($ing) >= 0.005 ? ', equivalente al ' . number_format(abs($res) * 100 / abs($ing), 2, '.', ',') . ' % de los ingresos' : '') . '.';
+        $p[] = 'Al cierre, los activos totales suman USD ' . $this->dinero($act) . $var($esf['activos'])
+            . '; los pasivos, USD ' . $this->dinero((float) $esf['pasivos'][0]) . ', y el patrimonio, USD ' . $this->dinero((float) $esf['patrimonio'][0]) . '.';
+        // Solo con cifras coherentes (activo positivo, pasivo no negativo): si no, el comentario confundiría.
+        if ($act >= 0.005 && (float) $esf['pasivos'][0] >= 0) {
+            $end = (float) $esf['pasivos'][0] * 100 / $act;
+            $p[] = 'El endeudamiento es del ' . number_format($end, 2, '.', ',') . ' % de los activos, '
+                . ($end > 70 ? 'un nivel alto que conviene reducir.' : ($end > 50 ? 'un nivel moderado.' : 'un nivel adecuado que refleja una estructura financiera sólida.'));
+        }
+        return '<p>' . implode(' ', $p) . '</p>';
+    }
+
+    private function gerenciaRecomendaciones(array $c): string
+    {
+        $t = $this->totales($c);
+        $rec = [];
+        if ($t !== null) {
+            $res = (float) $t['eri']['utilidad_neta'][0];
+            $act = (float) $t['esf']['activos'][0];
+            $end = $act >= 0.005 && (float) $t['esf']['pasivos'][0] >= 0 ? (float) $t['esf']['pasivos'][0] * 100 / $act : 0.0;
+            $ingCae = empty($c['primer_ejercicio']) && (float) $t['eri']['ingresos'][1] > 0.005
+                && (float) $t['eri']['ingresos'][0] < (float) $t['eri']['ingresos'][1];
+            if ($res < 0) {
+                $rec[] = 'Revisar la estructura de costos y gastos y tomar medidas para revertir la pérdida del ejercicio.';
+            }
+            if ($ingCae) {
+                $rec[] = 'Impulsar las ventas con nuevas estrategias comerciales para recuperar el nivel de ingresos.';
+            }
+            if ($end > 70) {
+                $rec[] = 'Reducir el nivel de endeudamiento y mejorar la liquidez de la compañía.';
+            }
+        }
+        $rec[] = 'Mantener el control de los costos y gastos operativos y la gestión oportuna de la cartera.';
+        $rec[] = 'Continuar cumpliendo puntualmente las obligaciones tributarias, laborales y societarias.';
+        $rec[] = 'Fortalecer el control interno y la planificación financiera para el próximo ejercicio.';
+        return '<p>Para el próximo ejercicio, la administración recomienda:</p><ul>'
+            . implode('', array_map(static fn (string $r): string => '<li>' . $r . '</li>', $rec)) . '</ul>';
+    }
+
+    /** Resolución propuesta de un punto del orden del día (todos menos el destino de resultados). */
+    private function actaResolucion(int $i, int $anio, bool $comisario): string
+    {
+        $doc = match (true) {
+            $i === 0              => 'al informe del Gerente General sobre la gestión del ejercicio ' . $anio,
+            $i === 1 && $comisario => 'al informe del Comisario sobre el ejercicio ' . $anio,
+            default               => 'a los estados financieros al 31 de diciembre de ' . $anio . ': estado de situación financiera, '
+                                     . 'estado de resultados integrales, estado de cambios en el patrimonio, estado de flujos de efectivo y notas explicativas',
+        };
+        return 'Se da lectura ' . $doc . '. Luego de las deliberaciones y aclaraciones del caso, la junta, por unanimidad de los '
+            . 'presentes, resuelve aprobarlo' . (str_starts_with($doc, 'a los') ? 's' : '') . ' sin observaciones.';
+    }
+
+    /** Hora de cierre propuesta: una hora después de la de inicio. */
+    private function horaCierre(string $inicio): string
+    {
+        return preg_match('/^(\d{1,2}):(\d{2})$/', trim($inicio), $m)
+            ? sprintf('%02d:%s', ((int) $m[1] + 1) % 24, $m[2])
+            : $this->falta('hora');
     }
 
     // ─── Utilitarios ──────────────────────────────────────────────────────

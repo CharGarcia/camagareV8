@@ -160,6 +160,7 @@
 
         $('pa-nivel').value = String(p.nivel);
         $('pa-observaciones').value = p.observaciones || '';
+        $('pa-primer').checked = esPrimer(p);
         pintarResumen(d);
         pintarNotas(d);
         pintarCuentas(d.cuentas || []);
@@ -168,13 +169,20 @@
         cargarEntrega();
     }
 
+    /** Primer ejercicio: sin la columna del año anterior. */
+    function esPrimer(p) {
+        return p.primer_ejercicio === true || p.primer_ejercicio === 't' || p.primer_ejercicio === 1 || p.primer_ejercicio === '1';
+    }
+
     function pintarResumen(d) {
         const anio = Number(d.presentacion.anio);
+        const primer = esPrimer(d.presentacion);
+        $('pa-th-anterior').classList.toggle('d-none', primer);
         $('pa-th-anio').textContent = anio;
         $('pa-th-anterior').textContent = anio - 1;
         const esf = d.resumen.esf || {}, eri = d.resumen.eri || {};
         const fila = (txt, v, negrita) => `<tr class="${negrita ? 'fw-bold table-light' : ''}"><td>${txt}</td>`
-            + `<td class="pa-num">${dinero((v || [])[0])}</td><td class="pa-num">${dinero((v || [])[1])}</td></tr>`;
+            + `<td class="pa-num">${dinero((v || [])[0])}</td>` + (primer ? '' : `<td class="pa-num">${dinero((v || [])[1])}</td>`) + '</tr>';
         $('pa-tbody-resumen').innerHTML =
             '<tr><td colspan="3" class="small text-muted fw-bold">Estado de situación financiera</td></tr>'
             + fila('Activo', esf.activos) + fila('Pasivo', esf.pasivos) + fila('Patrimonio', esf.patrimonio)
@@ -184,7 +192,7 @@
             + fila('Resultado del ejercicio', eri.utilidad_neta, true);
 
         const alertas = [];
-        [0, 1].forEach(i => {
+        (primer ? [0] : [0, 1]).forEach(i => {
             const a = Number((esf.activos || [])[i] || 0), pp = Number((esf.pasivo_patrimonio || [])[i] || 0);
             if (Math.abs(a - pp) >= 0.01) {
                 alertas.push(`El estado de situación de ${anio - i} no cuadra: el activo y el pasivo más patrimonio difieren en ${dinero(a - pp)}.`);
@@ -247,9 +255,9 @@
         }
         return conBoton($('pa-btn-crear'), async () => {
             $('pa-avisos').innerHTML = '<div class="alert alert-info py-2 small"><span class="spinner-border spinner-border-sm me-1"></span>'
-                + 'Calculando los estados de ' + esc(anio) + ' y ' + esc(anio - 1) + '… puede tardar unos segundos.</div>';
+                + 'Calculando los estados de ' + esc(anio) + ($('pa-nueva-primer').checked ? '' : ' y ' + esc(anio - 1)) + '… puede tardar unos segundos.</div>';
             try {
-                const j = await pedir('crearPresentacionAjax', { anio, nivel: $('pa-nueva-nivel').value, token_guardado: tokenNueva });
+                const j = await pedir('crearPresentacionAjax', { anio, nivel: $('pa-nueva-nivel').value, primer_ejercicio: $('pa-nueva-primer').checked ? 1 : 0, token_guardado: tokenNueva });
                 PA_cancelarNueva();
                 tokenNueva = '';
                 pintarLista(j.lista, j.id);
@@ -283,6 +291,7 @@
         return conBoton($('pa-btn-datos'), async () => {
             const j = await pedir('guardarPresentacionAjax', {
                 id: actual.presentacion.id, nivel: $('pa-nivel').value, observaciones: $('pa-observaciones').value,
+                primer_ejercicio: $('pa-primer').checked ? 1 : 0,
             });
             pintarDetalle(j.data);
             aviso('success', j.mensaje);

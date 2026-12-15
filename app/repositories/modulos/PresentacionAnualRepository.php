@@ -28,13 +28,19 @@ class PresentacionAnualRepository extends BaseRepository
         return $this->tablaExiste('ef_presentaciones') && $this->tablaExiste('ef_presentacion_notas');
     }
 
+    /** Columna primer_ejercicio (database/2026-12-15_presentacion_primer_ejercicio.sql). */
+    public function primerEjercicioListo(): bool
+    {
+        return $this->columnaExiste('ef_presentaciones', 'primer_ejercicio');
+    }
+
     // ─── Presentaciones ───────────────────────────────────────────────────
 
     /** Lista sin las cifras (pueden pesar), del año más reciente al más antiguo. */
     public function listar(int $idEmpresa): array
     {
         $st = $this->db->prepare(
-            "SELECT id, anio, nivel, estado, cifras_at, cerrada_at, created_at, updated_at
+            "SELECT id, anio, nivel, estado, " . ($this->primerEjercicioListo() ? 'primer_ejercicio' : 'false AS primer_ejercicio') . ", cifras_at, cerrada_at, created_at, updated_at
                FROM ef_presentaciones
               " . $this->getBaseWhere($idEmpresa) . "
               ORDER BY anio DESC, id DESC"
@@ -78,17 +84,22 @@ class PresentacionAnualRepository extends BaseRepository
         $st->execute([':id' => $id]);
     }
 
-    public function crear(int $idEmpresa, int $anio, int $nivel, string $cifrasJson, int $idUsuario): int
+    public function crear(int $idEmpresa, int $anio, int $nivel, string $cifrasJson, int $idUsuario, bool $primerEjercicio = false): int
     {
+        $col = $this->primerEjercicioListo();
         $st = $this->db->prepare(
-            "INSERT INTO ef_presentaciones (id_empresa, anio, nivel, estado, cifras, cifras_at, cifras_by, created_by, updated_by)
-             VALUES (:id_empresa, :anio, :nivel, 'borrador', CAST(:cifras AS jsonb), CURRENT_TIMESTAMP, :u, :u, :u)
+            "INSERT INTO ef_presentaciones (id_empresa, anio, nivel, estado, cifras, cifras_at, cifras_by, created_by, updated_by" . ($col ? ', primer_ejercicio' : '') . ")
+             VALUES (:id_empresa, :anio, :nivel, 'borrador', CAST(:cifras AS jsonb), CURRENT_TIMESTAMP, :u, :u, :u" . ($col ? ', :primer' : '') . ")
              RETURNING id"
         );
-        $st->execute([
+        $params = [
             ':id_empresa' => $idEmpresa, ':anio' => $anio, ':nivel' => $nivel,
             ':cifras' => $cifrasJson, ':u' => $idUsuario,
-        ]);
+        ];
+        if ($col) {
+            $params[':primer'] = $primerEjercicio ? 'true' : 'false';
+        }
+        $st->execute($params);
         return (int) $st->fetchColumn();
     }
 
@@ -103,15 +114,19 @@ class PresentacionAnualRepository extends BaseRepository
         $st->execute([':cifras' => $cifrasJson, ':u' => $idUsuario, ':id' => $id, ':id_empresa' => $idEmpresa]);
     }
 
-    public function actualizarDatos(int $id, int $idEmpresa, int $nivel, ?string $observaciones, int $idUsuario): void
+    public function actualizarDatos(int $id, int $idEmpresa, int $nivel, ?string $observaciones, int $idUsuario, ?bool $primerEjercicio = null): void
     {
+        $primer = $primerEjercicio !== null && $this->primerEjercicioListo();
         $st = $this->db->prepare(
             "UPDATE ef_presentaciones
-                SET nivel = :nivel, observaciones = :obs, updated_at = CURRENT_TIMESTAMP, updated_by = :u
+                SET nivel = :nivel, observaciones = :obs, " . ($primer ? 'primer_ejercicio = CAST(:primer AS boolean), ' : '') . "updated_at = CURRENT_TIMESTAMP, updated_by = :u
               WHERE id = :id AND id_empresa = :id_empresa AND eliminado = false"
         );
         $st->bindValue(':nivel', $nivel, PDO::PARAM_INT);
         $st->bindValue(':obs', $observaciones, $observaciones === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+        if ($primer) {
+            $st->bindValue(':primer', $primerEjercicio ? 'true' : 'false');
+        }
         $st->bindValue(':u', $idUsuario, PDO::PARAM_INT);
         $st->bindValue(':id', $id, PDO::PARAM_INT);
         $st->bindValue(':id_empresa', $idEmpresa, PDO::PARAM_INT);

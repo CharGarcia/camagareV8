@@ -6,7 +6,7 @@ namespace App\Services\modulos;
 
 /**
  * PDF del paquete anual de estados financieros (Estados Financieros › Presentación anual):
- * portada, los cuatro estados comparativos (año y año anterior) con las firmas del
+ * portada, los cuatro estados comparativos (año y año anterior; solo el año si es el primer ejercicio) con las firmas del
  * representante legal y del contador, y las notas explicativas numeradas.
  *
  * Todo sale de la copia fija de las cifras (ef_presentaciones.cifras), no de la contabilidad
@@ -34,12 +34,36 @@ class PresentacionAnualPdfService extends PresentacionPdfBase
         return $this->pdf->Output('', 'S');
     }
 
+    /** Primer ejercicio: un solo año, sin la columna del año anterior. */
+    private bool $primerEjercicio = false;
+
+    /** «Al 31 de diciembre de 2026 y 2025» (o solo 2026 en el primer ejercicio). */
+    private function al(): string
+    {
+        return 'Al 31 de diciembre de ' . $this->anio . ($this->primerEjercicio ? '' : ' y ' . ($this->anio - 1));
+    }
+
+    /** Período de los estados de flujos y resultados. */
+    private function por(): string
+    {
+        return $this->primerEjercicio
+            ? 'Por el ejercicio terminado el 31 de diciembre de ' . $this->anio
+            : 'Por los años terminados el 31 de diciembre de ' . $this->anio . ' y ' . ($this->anio - 1);
+    }
+
+    /** La fila no tiene valores en ninguno de los años que se muestran. */
+    private function vacia(array $f): bool
+    {
+        return abs((float) $f['actual']) < 0.005 && ($this->primerEjercicio || abs((float) $f['anterior']) < 0.005);
+    }
+
     private function generar(array $d): void
     {
         $this->empresa = $d['empresa'];
         $this->cifras = $d['cifras'];
         $this->nivel = (int) $d['presentacion']['nivel'];
         $this->anio = (int) $d['presentacion']['anio'];
+        $this->primerEjercicio = PresentacionAnualService::esPrimerEjercicio($d['presentacion']);
 
         // Número de cada nota (por orden) y cuentas que detallan.
         foreach (array_values($d['notas']) as $i => $n) {
@@ -114,7 +138,7 @@ class PresentacionAnualPdfService extends PresentacionPdfBase
         $pdf->Cell($w, 9, 'ESTADOS FINANCIEROS', 0, 1, 'C');
         $pdf->SetFont('helvetica', '', 11);
         $pdf->SetTextColor(40, 40, 40);
-        $pdf->Cell($w, 7, 'Al 31 de diciembre de ' . $this->anio . ' y ' . ($this->anio - 1), 0, 1, 'C');
+        $pdf->Cell($w, 7, $this->al(), 0, 1, 'C');
         $pdf->Cell($w, 7, 'con sus notas explicativas', 0, 1, 'C');
         $pdf->Ln(8);
         $pdf->Line($this->mL + 30, $pdf->GetY(), $this->mL + $w - 30, $pdf->GetY());
@@ -137,7 +161,7 @@ class PresentacionAnualPdfService extends PresentacionPdfBase
 
     private function situacionFinanciera(): void
     {
-        $this->nuevaPagina('ESTADO DE SITUACIÓN FINANCIERA', 'Al 31 de diciembre de ' . $this->anio . ' y ' . ($this->anio - 1));
+        $this->nuevaPagina('ESTADO DE SITUACIÓN FINANCIERA', $this->al());
         $this->tablaComparativa();
         $esf = $this->cifras['esf'];
         $t = $esf['totales'];
@@ -149,7 +173,7 @@ class PresentacionAnualPdfService extends PresentacionPdfBase
 
     private function resultados(): void
     {
-        $this->nuevaPagina('ESTADO DE RESULTADOS INTEGRALES', 'Por los años terminados el 31 de diciembre de ' . $this->anio . ' y ' . ($this->anio - 1));
+        $this->nuevaPagina('ESTADO DE RESULTADOS INTEGRALES', $this->por());
         $this->tablaComparativa();
         $eri = $this->cifras['eri'];
         $t = $eri['totales'];
@@ -192,7 +216,7 @@ class PresentacionAnualPdfService extends PresentacionPdfBase
 
     private function flujosEfectivo(): void
     {
-        $this->nuevaPagina('ESTADO DE FLUJOS DE EFECTIVO', 'Por los años terminados el 31 de diciembre de ' . $this->anio . ' y ' . ($this->anio - 1));
+        $this->nuevaPagina('ESTADO DE FLUJOS DE EFECTIVO', $this->por());
         $efe = $this->cifras['efe'] ?? null;
         if (!$efe || empty($efe['filas'])) {
             $this->noDisponible($this->cifras['efe_error'] ?? 'No hay movimientos de efectivo mapeados a la Superintendencia.');
@@ -211,8 +235,10 @@ class PresentacionAnualPdfService extends PresentacionPdfBase
         $w = $this->ancho();
         $anchoValor = 32.0;
         $anchoNota = $conNota ? 12.0 : 0.0;
-        $this->anchos = [$w - $anchoNota - 2 * $anchoValor, $anchoNota, $anchoValor, $anchoValor];
-        $this->cabecera = ['', $conNota ? 'Nota' : '', (string) $this->anio, (string) ($this->anio - 1)];
+        // En el primer ejercicio la columna del año anterior queda con ancho 0 (no se dibuja).
+        $anterior = $this->primerEjercicio ? 0.0 : $anchoValor;
+        $this->anchos = [$w - $anchoNota - $anchoValor - $anterior, $anchoNota, $anchoValor, $anterior];
+        $this->cabecera = ['', $conNota ? 'Nota' : '', (string) $this->anio, $this->primerEjercicio ? '' : (string) ($this->anio - 1)];
         $this->dibujarCabeceraTabla();
     }
 
@@ -221,7 +247,7 @@ class PresentacionAnualPdfService extends PresentacionPdfBase
     {
         foreach ($filas as $f) {
             $nivel = (int) $f['nivel'];
-            if ($nivel > $this->nivel || (abs((float) $f['actual']) < 0.005 && abs((float) $f['anterior']) < 0.005)) {
+            if ($nivel > $this->nivel || $this->vacia($f)) {
                 continue;
             }
             $nota = $this->notaPorCuenta[(string) $f['codigo']] ?? null;
@@ -263,7 +289,7 @@ class PresentacionAnualPdfService extends PresentacionPdfBase
 
     private function notas(array $d): void
     {
-        $this->nuevaPagina('NOTAS A LOS ESTADOS FINANCIEROS', 'Al 31 de diciembre de ' . $this->anio . ' y ' . ($this->anio - 1));
+        $this->nuevaPagina('NOTAS A LOS ESTADOS FINANCIEROS', $this->al());
         $pdf = $this->pdf;
         $w = $this->ancho();
         if (!$d['notas']) {
@@ -302,12 +328,12 @@ class PresentacionAnualPdfService extends PresentacionPdfBase
             return;
         }
         $w = $this->ancho();
-        $this->anchos = [$w - 64, 0, 32, 32];
-        $this->cabecera = ['', '', (string) $this->anio, (string) ($this->anio - 1)];
+        $this->anchos = $this->primerEjercicio ? [$w - 32, 0, 32, 0] : [$w - 64, 0, 32, 32];
+        $this->cabecera = ['', '', (string) $this->anio, $this->primerEjercicio ? '' : (string) ($this->anio - 1)];
         $this->pdf->Ln(1);
         $this->dibujarCabeceraTabla();
         foreach ($hijas as $h) {
-            if (abs((float) $h['actual']) < 0.005 && abs((float) $h['anterior']) < 0.005) {
+            if ($this->vacia($h)) {
                 continue;
             }
             $this->filaTabla([(string) $h['nombre'], '', $this->dinero((float) $h['actual']), $this->dinero((float) $h['anterior'])]);

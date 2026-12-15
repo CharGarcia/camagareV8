@@ -113,6 +113,8 @@ class PresentacionDocumentosService
                     'empresa' => (new \App\models\Empresa())->getPorId($idEmpresa) ?? [],
                     'ficha'   => $soc['ficha'] ?? [],
                     'anio'    => (int) $p['anio'],
+                    'primer_ejercicio' => PresentacionAnualService::esPrimerEjercicio($p),
+                    'cifras'  => $cifras,
                     'datos'   => $d,
                     'destino' => $destino ?? $this->destinoParaActa($idPresentacion, $idEmpresa, $cifras, $soc),
                     'comisario_aplica' => $this->comisarioAplica($soc['ficha']),

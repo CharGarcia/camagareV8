@@ -81,6 +81,10 @@ $paLabel = 'form-label small fw-bold mb-1 d-block';
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <div class="form-check mb-1" title="Primer año de operación de la compañía: los estados se presentan sin la columna del año anterior.">
+                            <input class="form-check-input" type="checkbox" id="pa-nueva-primer">
+                            <label class="form-check-label small" for="pa-nueva-primer">Primer ejercicio</label>
+                        </div>
                         <button type="button" class="btn btn-sm btn-primary" id="pa-btn-crear" onclick="PA_crear()"><i class="bi bi-check-lg me-1"></i>Crear</button>
                         <button type="button" class="btn btn-sm btn-outline-secondary" onclick="PA_cancelarNueva()">Cancelar</button>
                     </div>
@@ -155,7 +159,7 @@ $paLabel = 'form-label small fw-bold mb-1 d-block';
                                 <div class="col-lg-7">
                                     <table class="table table-sm table-bordered mb-0 pa-tabla">
                                         <thead class="table-light"><tr>
-                                            <th>Concepto</th><th class="text-end" id="pa-th-anio"></th><th class="text-end" id="pa-th-anterior"></th>
+                                            <th>Concepto</th><th class="text-end" id="pa-th-anio"></th><th class="text-end pa-col-anterior" id="pa-th-anterior"></th>
                                         </tr></thead>
                                         <tbody id="pa-tbody-resumen"></tbody>
                                     </table>
@@ -168,6 +172,10 @@ $paLabel = 'form-label small fw-bold mb-1 d-block';
                                             <option value="<?= $n ?>">Nivel <?= $n ?></option>
                                             <?php endforeach; ?>
                                         </select>
+                                    </div>
+                                    <div class="form-check mb-2" title="Primer año de operación de la compañía: los estados se presentan sin la columna del año anterior.">
+                                        <input class="form-check-input pa-editable" type="checkbox" id="pa-primer">
+                                        <label class="form-check-label small" for="pa-primer">Primer ejercicio de la compañía (sin el año anterior)</label>
                                     </div>
                                     <div class="mb-2">
                                         <label class="<?= $paLabel ?>" for="pa-observaciones">Observaciones internas (no salen en el PDF)</label>

@@ -29,7 +29,7 @@ class PresentacionAnualRules
     /** Tope del HTML de una nota (texto enriquecido ya depurado). */
     private const MAX_CONTENIDO = 200000;
 
-    /** @return array{anio:int, nivel:int} */
+    /** @return array{anio:int, nivel:int, primer_ejercicio:bool} */
     public function normalizarCreacion(array $in): array
     {
         $anio = (int) ($in['anio'] ?? 0);
@@ -37,17 +37,24 @@ class PresentacionAnualRules
         if ($anio < self::ANIO_MINIMO || $anio > $actual) {
             throw new InvalidArgumentException('Elija un año entre ' . self::ANIO_MINIMO . ' y ' . $actual . '.');
         }
-        return ['anio' => $anio, 'nivel' => $this->nivel($in['nivel'] ?? self::NIVEL_DEFECTO)];
+        return ['anio' => $anio, 'nivel' => $this->nivel($in['nivel'] ?? self::NIVEL_DEFECTO), 'primer_ejercicio' => self::siNo($in['primer_ejercicio'] ?? false)];
     }
 
-    /** @return array{nivel:int, observaciones:?string} */
+    /** @return array{nivel:int, observaciones:?string, primer_ejercicio:bool} */
     public function normalizarDatos(array $in): array
     {
         $obs = trim((string) ($in['observaciones'] ?? ''));
         if (mb_strlen($obs) > 2000) {
             throw new InvalidArgumentException('Las observaciones no pueden pasar de 2000 caracteres.');
         }
-        return ['nivel' => $this->nivel($in['nivel'] ?? self::NIVEL_DEFECTO), 'observaciones' => $obs === '' ? null : $obs];
+        return ['nivel' => $this->nivel($in['nivel'] ?? self::NIVEL_DEFECTO), 'observaciones' => $obs === '' ? null : $obs,
+            'primer_ejercicio' => self::siNo($in['primer_ejercicio'] ?? false)];
+    }
+
+    /** Casilla del formulario: '1', 'true', 'on' o true marcan; lo demás no. */
+    public static function siNo(mixed $v): bool
+    {
+        return in_array(is_string($v) ? strtolower(trim($v)) : $v, [true, 1, '1', 'true', 'on', 't'], true);
     }
 
     public function normalizarEstado(string $estado): string

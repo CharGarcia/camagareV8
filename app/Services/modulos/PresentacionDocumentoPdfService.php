@@ -34,11 +34,15 @@ class PresentacionDocumentoPdfService extends PresentacionPdfBase
         return 'RUC ' . ($this->empresa['ruc'] ?? '') . '  ·  ' . ($this->d['titulo'] ?? '') . ' ' . $this->anio;
     }
 
+    /** Primer ejercicio: las tablas muestran solo el año, sin el anterior ni la variación. */
+    private bool $primerEjercicio = false;
+
     private function generar(array $d): void
     {
         $this->d = $d;
         $this->empresa = $d['empresa'];
         $this->anio = (int) $d['presentacion']['anio'];
+        $this->primerEjercicio = PresentacionAnualService::esPrimerEjercicio($d['presentacion']);
         $this->crearDocumento($d['titulo'] . ' ' . $this->anio);
         $this->nuevaPagina(mb_strtoupper($d['titulo']), 'Ejercicio económico ' . $this->anio);
 
@@ -83,8 +87,8 @@ class PresentacionDocumentoPdfService extends PresentacionPdfBase
         $eri = $c['eri']['totales'];
         $costosGastos = [$eri['costos'][0] + $eri['gastos'][0], $eri['costos'][1] + $eri['gastos'][1]];
         $w = $this->ancho();
-        $this->anchos = [$w - 96, 32, 32, 32];
-        $this->cabecera = ['Concepto', (string) $this->anio, (string) ($this->anio - 1), 'Variación'];
+        $this->anchos = $this->primerEjercicio ? [$w - 32, 32, 0, 0] : [$w - 96, 32, 32, 32];
+        $this->cabecera = ['Concepto', (string) $this->anio, $this->primerEjercicio ? '' : (string) ($this->anio - 1), $this->primerEjercicio ? '' : 'Variación'];
         $this->dibujarCabeceraTabla();
         foreach ([
             ['Activo', $esf['activos']], ['Pasivo', $esf['pasivos']], ['Patrimonio', $esf['patrimonio']],
@@ -105,8 +109,8 @@ class PresentacionDocumentoPdfService extends PresentacionPdfBase
         $eri = $c['eri']['totales'];
         $pct = static fn (float $a, float $b): string => abs($b) >= 0.005 ? number_format($a * 100 / $b, 2, '.', ',') . ' %' : '-';
         $w = $this->ancho();
-        $this->anchos = [$w - 64, 32, 32];
-        $this->cabecera = ['Indicador', (string) $this->anio, (string) ($this->anio - 1)];
+        $this->anchos = $this->primerEjercicio ? [$w - 32, 32, 0] : [$w - 64, 32, 32];
+        $this->cabecera = ['Indicador', (string) $this->anio, $this->primerEjercicio ? '' : (string) ($this->anio - 1)];
         $this->dibujarCabeceraTabla();
         $filas = [
             ['Endeudamiento (pasivo / activo)', 'pasivos', 'activos', $esf, $esf],

@@ -98,10 +98,13 @@ class PresentacionAnualService
             if ($this->repo->existeAnio($idEmpresa, $d['anio'])) {
                 throw new \InvalidArgumentException('Ya existe la presentación de ' . $d['anio'] . '. Ábrala de la lista.');
             }
-            $id = $this->repo->crear($idEmpresa, $d['anio'], $d['nivel'], $this->json($cifras), $idUsuario);
+            if ($d['primer_ejercicio'] && !$this->repo->primerEjercicioListo()) {
+                throw new \InvalidArgumentException('Falta aplicar en la base de datos el script database/2026-12-15_presentacion_primer_ejercicio.sql.');
+            }
+            $id = $this->repo->crear($idEmpresa, $d['anio'], $d['nivel'], $this->json($cifras), $idUsuario, $d['primer_ejercicio']);
 
             $orden = 0;
-            foreach ($this->notasBase($idEmpresa, $cifras) as $nota) {
+            foreach ($this->notasBase($idEmpresa, $cifras, $d['primer_ejercicio']) as $nota) {
                 $this->repo->crearNota($idEmpresa, $id, $orden += 10, $nota, $idUsuario);
             }
 
@@ -141,7 +144,13 @@ class PresentacionAnualService
     }
 
     /** Nivel de cuentas que muestran los estados y observaciones internas. */
-    public function guardarDatos(int $id, int $idEmpresa, int $idUsuario, array $in): void
+    /**
+     * Guarda nivel, observaciones y «primer ejercicio». Si «primer ejercicio» cambió, ajusta las
+     * frases base de las notas y devuelve ['cambio' => true, 'notas' => ajustadas].
+     *
+     * @return array{cambio:bool, notas:int}
+     */
+    public function guardarDatos(int $id, int $idEmpresa, int $idUsuario, array $in): array
     {
         $this->exigirTablas();
         $d = $this->rules->normalizarDatos($in);
@@ -150,10 +159,18 @@ class PresentacionAnualService
             $this->repo->lockPresentacion($id);
             $p = $this->exigirPresentacion($id, $idEmpresa);
             $this->rules->exigirBorrador($p);
-            $this->repo->actualizarDatos($id, $idEmpresa, $d['nivel'], $d['observaciones'], $idUsuario);
+            $antes = self::esPrimerEjercicio($p);
+            if ($d['primer_ejercicio'] !== $antes && !$this->repo->primerEjercicioListo()) {
+                throw new \InvalidArgumentException('Falta aplicar en la base de datos el script database/2026-12-15_presentacion_primer_ejercicio.sql.');
+            }
+            $this->repo->actualizarDatos($id, $idEmpresa, $d['nivel'], $d['observaciones'], $idUsuario, $d['primer_ejercicio']);
+            $cambio = $d['primer_ejercicio'] !== $antes;
+            $notas = $cambio ? $this->ajustarNotasPeriodo($id, $idEmpresa, $idUsuario, (int) $p['anio'], $d['primer_ejercicio']) : 0;
             $this->log->registrar($idUsuario, $idEmpresa, 'actualizar', 'ef_presentaciones', $id,
-                ['nivel' => (int) $p['nivel'], 'observaciones' => $p['observaciones']], $d);
+                ['nivel' => (int) $p['nivel'], 'observaciones' => $p['observaciones'], 'primer_ejercicio' => $antes],
+                $d + ($cambio ? ['notas_ajustadas' => $notas] : []));
             $this->repo->commit();
+            return ['cambio' => $cambio, 'notas' => $notas];
         } catch (\Throwable $e) {
             $this->repo->rollBack();
             throw $e;
@@ -331,7 +348,55 @@ class PresentacionAnualService
      *
      * @return list<array{titulo:string, contenido:?string, anexo:?string, cuenta_codigo:?string}>
      */
-    private function notasBase(int $idEmpresa, array $cifras): array
+    /** Párrafo «Período cubierto» de la nota de bases de preparación. */
+    private static function periodoCubierto(int $anio, bool $primer): string
+    {
+        $corte = '31 de diciembre de ' . $anio;
+        return $primer
+            ? '<p><strong>Período cubierto.</strong> Comprenden el estado de situación financiera al ' . $corte . ' y los '
+              . 'estados de resultados integrales, de cambios en el patrimonio y de flujos de efectivo por el período terminado en '
+              . 'esa fecha. Es el primer ejercicio económico de la compañía, por lo que no se presentan cifras comparativas.</p>'
+            : '<p><strong>Período cubierto.</strong> Comprenden los estados de situación financiera al ' . $corte . ' y '
+              . ($anio - 1) . ', y los estados de resultados integrales, de cambios en el patrimonio y de flujos de efectivo por '
+              . 'los años terminados en esas fechas.</p>';
+    }
+
+    /** Primera línea de las notas por cuenta. */
+    private static function saldoTexto(int $anio, bool $primer): string
+    {
+        return '<p>Al 31 de diciembre de ' . $anio . ($primer ? '' : ' y ' . ($anio - 1)) . ', el saldo se compone de la siguiente manera:</p>';
+    }
+
+    /**
+     * Al marcar o desmarcar «primer ejercicio», cambia en las notas las dos frases base que nombran
+     * el período, solo donde siguen tal como las escribió el sistema (no toca texto del usuario).
+     *
+     * @return int notas ajustadas
+     */
+    private function ajustarNotasPeriodo(int $id, int $idEmpresa, int $idUsuario, int $anio, bool $primer): int
+    {
+        $cambios = [
+            self::periodoCubierto($anio, !$primer) => self::periodoCubierto($anio, $primer),
+            self::saldoTexto($anio, !$primer)      => self::saldoTexto($anio, $primer),
+        ];
+        $n = 0;
+        foreach ($this->repo->getNotas($id, $idEmpresa) as $nota) {
+            $nuevo = strtr((string) $nota['contenido'], $cambios);
+            if ($nuevo !== (string) $nota['contenido']) {
+                $this->repo->actualizarNota((int) $nota['id'], $idEmpresa, ['contenido' => $nuevo] + $nota, $idUsuario);
+                $n++;
+            }
+        }
+        return $n;
+    }
+
+    /** Primer ejercicio de la compañía: los estados se presentan sin el año anterior. */
+    public static function esPrimerEjercicio(array $presentacion): bool
+    {
+        return PresentacionAnualRules::siNo($presentacion['primer_ejercicio'] ?? false);
+    }
+
+    private function notasBase(int $idEmpresa, array $cifras, bool $primerEjercicio = false): array
     {
         $soc = $this->societarios->getDatos($idEmpresa);
         $f = $soc['ficha'] ?? [];
@@ -368,9 +433,7 @@ class PresentacionAnualService
             . 'América, moneda de curso legal en el Ecuador.</p>'
             . '<p><strong>Base de medición.</strong> Los estados financieros se han preparado sobre la base del costo histórico, '
             . 'excepto por las partidas que las normas exigen medir a otro valor.</p>'
-            . '<p><strong>Período cubierto.</strong> Comprenden los estados de situación financiera al ' . $corte . ' y '
-            . ($anio - 1) . ', y los estados de resultados integrales, de cambios en el patrimonio y de flujos de efectivo por '
-            . 'los años terminados en esas fechas.</p>');
+            . self::periodoCubierto($anio, $primerEjercicio));
 
         // 3. Políticas contables (texto base a revisar)
         $notas[] = $this->nota('Resumen de las principales políticas contables',
@@ -390,7 +453,7 @@ class PresentacionAnualService
             . 'utilidad del ejercicio, conforme al Código del Trabajo y a la Ley de Régimen Tributario Interno.</p>');
 
         // 4. Una nota por cuenta con saldo y detalle
-        $saldoTexto = '<p>Al ' . $corte . ' y ' . ($anio - 1) . ', el saldo se compone de la siguiente manera:</p>';
+        $saldoTexto = self::saldoTexto($anio, $primerEjercicio);
         foreach ($this->cuentasAnexables($cifras) as $c) {
             if ($c['para_nota']) {
                 $notas[] = $this->nota($this->tituloCuenta($c['nombre']), $saldoTexto, 'cuenta', $c['codigo']);
