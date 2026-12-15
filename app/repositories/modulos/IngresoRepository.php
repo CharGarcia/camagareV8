@@ -185,6 +185,14 @@ class IngresoRepository extends BaseRepository
                     ...($this->usaProyecto() ? ['pry.nombre'] : []),     // Proyecto
                     ['sql' => 'i.fecha_emision', 'si' => $digitos],       // Fecha
                     ['sql' => 'i.monto_total', 'si' => $digitos],         // Monto
+                    // Columna "Cheque": número de los cheques recibidos. EXISTS
+                    // correlacionado por id_ingreso (idx_ingresos_pagos_cabecera) y solo si
+                    // la palabra tiene dígitos.
+                    [
+                        'col' => 'ipq.numero_cheque',
+                        'sql' => 'EXISTS (SELECT 1 FROM ingresos_pagos ipq WHERE ipq.id_ingreso = i.id AND {cond})',
+                        'si'  => $digitos,
+                    ],
                 ],
                 $parsed['texto_libre'],
                 $params,
@@ -251,6 +259,17 @@ class IngresoRepository extends BaseRepository
                                      'sql' => 'EXISTS (SELECT 1 FROM ingresos_pagos p WHERE p.id_ingreso = i.id AND {cond})'],
                 'pago_monto'     => ['tipo' => 'numerico', 'col' => 'p.monto',
                                      'sql' => 'EXISTS (SELECT 1 FROM ingresos_pagos p WHERE p.id_ingreso = i.id AND {cond})'],
+                // cheque:001234 / banco:pichincha → columna "Cheque" del listado. El banco
+                // es el de la forma de cobro (la cuenta de la empresa donde se deposita).
+                'cheque'         => ['tipo' => 'texto',  'col' => 'p.numero_cheque',
+                                     'sql' => "EXISTS (SELECT 1 FROM ingresos_pagos p WHERE p.id_ingreso = i.id
+                                                         AND NULLIF(TRIM(p.numero_cheque), '') IS NOT NULL AND {cond})"],
+                'banco'          => ['tipo' => 'texto',  'col' => 'bef.nombre_banco',
+                                     'sql' => "EXISTS (SELECT 1 FROM ingresos_pagos p
+                                                       JOIN empresa_formas_pago efb ON efb.id = p.id_forma_cobro
+                                                       JOIN bancos_ecuador bef ON bef.id = efb.id_banco
+                                                       WHERE p.id_ingreso = i.id
+                                                         AND NULLIF(TRIM(p.numero_cheque), '') IS NOT NULL AND {cond})"],
                 'pago_obs'       => ['tipo' => 'texto',  'col' => 'p.observaciones',
                                      'sql' => 'EXISTS (SELECT 1 FROM ingresos_pagos p WHERE p.id_ingreso = i.id AND {cond})'],
                 'documento'      => ['tipo' => 'texto',  'col' => 'd.numero_documento',
@@ -303,7 +322,9 @@ class IngresoRepository extends BaseRepository
                 'perPage'     => $perPage,
                 'conBusqueda' => trim($buscar) !== '',   // sin buscar: forma liviana (ids por índice + COUNT aparte)
                 'offset'      => $offset,
-                'select'      => $this->listadoSelect(),
+                // En pantalla (paginado) cada cheque trae además si ya se cobró; la
+                // exportación (perPage 0 = todo) no lo muestra y se salta esa subconsulta.
+                'select'      => $this->listadoSelect($perPage > 0),
             ],
             $params
         );
@@ -341,9 +362,51 @@ class IngresoRepository extends BaseRepository
             : '');
     }
 
-    private function listadoSelect(): string
+    private function listadoSelect(bool $conCobro = true): string
     {
-        return self::LISTADO_SELECT . ($this->usaProyecto() ? ', pry.nombre AS proyecto_nombre' : '');
+        return self::LISTADO_SELECT
+            . ($this->usaProyecto() ? ', pry.nombre AS proyecto_nombre' : '')
+            . ', ' . $this->sqlChequesListado($conCobro) . ' AS cheques_json';
+    }
+
+    /**
+     * Columna "Cheque" del listado: los cheques recibidos en el ingreso como JSON, en el
+     * orden en que se registraron, con el formato de App\Helpers\ChequesListado — n:
+     * número, b: banco de la forma de cobro (la cuenta de la empresa donde se deposita; el
+     * banco del cliente no se registra), e: estado (vigente | protestado), m: motivo del
+     * protesto, c: Fecha Banco de Control Bancario. NULL si el ingreso no tiene cheques.
+     * Corre solo para las filas de la página (ListadoPaginado arma el SELECT al final).
+     *
+     * El estado y el motivo del protesto llegan con
+     * database/migrations/20261003_cheques_posfechados_cuenta_puente.sql: sin esas
+     * columnas todo cheque sale vigente.
+     *
+     * @param bool $conCobro Incluir la fecha de cobro. La exportación no la muestra y,
+     *        como no pagina, se la salta.
+     */
+    private function sqlChequesListado(bool $conCobro): string
+    {
+        $estado = $this->columnaExiste('ingresos_pagos', 'estado_cheque')
+            ? "COALESCE(ipl.estado_cheque, 'vigente')" : "'vigente'";
+        $motivo = $this->columnaExiste('ingresos_pagos', 'motivo_protesto')
+            ? 'ipl.motivo_protesto' : 'NULL';
+        $cobro  = $conCobro
+            ? "(SELECT MIN(cbm.fecha_banco) FROM control_bancario_movimientos cbm
+                WHERE cbm.origen_tipo = 'ingreso' AND cbm.origen_id = ipl.id
+                  AND cbm.eliminado = FALSE AND cbm.fecha_banco IS NOT NULL)"
+            : 'NULL';
+        return "(SELECT json_agg(json_build_object(
+                        'n', TRIM(ipl.numero_cheque),
+                        'b', TRIM(bel.nombre_banco),
+                        'e', {$estado},
+                        'm', {$motivo},
+                        'c', {$cobro}
+                    ) ORDER BY ipl.id)
+                 FROM ingresos_pagos ipl
+                 LEFT JOIN empresa_formas_pago efl ON efl.id = ipl.id_forma_cobro
+                 LEFT JOIN bancos_ecuador bel ON bel.id = efl.id_banco
+                 WHERE ipl.id_ingreso = i.id
+                   AND NULLIF(TRIM(ipl.numero_cheque), '') IS NOT NULL)";
     }
 
     /** MAPA_ORDEN sin `proyecto` mientras la instalación no tenga la columna. */

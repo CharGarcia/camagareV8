@@ -212,6 +212,15 @@ class EgresoRepository extends BaseRepository
                     ...($this->usaProyecto() ? ['pry.nombre'] : []),     // Proyecto
                     ['sql' => 'e.fecha_emision', 'si' => \App\Helpers\FiltrosBusqueda::SI_DIGITOS], // Fecha
                     ['sql' => 'e.monto_total', 'si' => \App\Helpers\FiltrosBusqueda::SI_DIGITOS],   // Monto
+                    // Columna "Cheque": número de los cheques del egreso. EXISTS
+                    // correlacionado por id_egreso (con índice) y solo si la palabra tiene
+                    // dígitos: un número de cheque nunca es solo letras.
+                    [
+                        'col' => 'epq.numero_cheque',
+                        'sql' => "EXISTS (SELECT 1 FROM egresos_pagos epq
+                                          WHERE epq.id_egreso = e.id AND epq.eliminado = FALSE AND {cond})",
+                        'si'  => \App\Helpers\FiltrosBusqueda::SI_DIGITOS,
+                    ],
                 ],
                 $parsed['texto_libre'],
                 $params,
@@ -266,6 +275,20 @@ class EgresoRepository extends BaseRepository
                 // en '=', nunca hace substring).
                 'secuencial' => 'e.secuencial::numeric',
             ],
+            'existe'   => [
+                // cheque:001234 → egresos con ese cheque (columna "Cheque" del listado).
+                'cheque' => ['tipo' => 'texto', 'col' => 'epf.numero_cheque',
+                             'sql'  => "EXISTS (SELECT 1 FROM egresos_pagos epf
+                                                WHERE epf.id_egreso = e.id AND epf.eliminado = FALSE
+                                                  AND NULLIF(TRIM(epf.numero_cheque), '') IS NOT NULL AND {cond})"],
+                // banco:pichincha → egresos pagados con un cheque de ese banco.
+                'banco'  => ['tipo' => 'texto', 'col' => 'bef.nombre_banco',
+                             'sql'  => "EXISTS (SELECT 1 FROM egresos_pagos epb
+                                                JOIN empresa_formas_pago efb ON efb.id = epb.id_forma_pago
+                                                JOIN bancos_ecuador bef ON bef.id = efb.id_banco
+                                                WHERE epb.id_egreso = e.id AND epb.eliminado = FALSE
+                                                  AND NULLIF(TRIM(epb.numero_cheque), '') IS NOT NULL AND {cond})"],
+            ],
         ]);
 
         // Registros propios: sin acceso total, solo los egresos que creó el usuario.
@@ -304,7 +327,9 @@ class EgresoRepository extends BaseRepository
                 'perPage'     => $perPage,
                 'conBusqueda' => trim($buscar) !== '',   // sin buscar: forma liviana (ids por índice + COUNT aparte)
                 'offset'      => $offset,
-                'select'      => $this->listadoSelect(),
+                // En pantalla (paginado) cada cheque trae además si ya se cobró; la
+                // exportación (perPage 0 = todo) no lo muestra y se salta esa subconsulta.
+                'select'      => $this->listadoSelect($perPage > 0),
             ],
             $params
         );
@@ -341,9 +366,38 @@ class EgresoRepository extends BaseRepository
             : '');
     }
 
-    private function listadoSelect(): string
+    private function listadoSelect(bool $conCobro = true): string
     {
-        return self::LISTADO_SELECT . ($this->usaProyecto() ? ', pry.nombre AS proyecto_nombre' : '');
+        return self::LISTADO_SELECT
+            . ($this->usaProyecto() ? ', pry.nombre AS proyecto_nombre' : '')
+            . ', ' . $this->sqlChequesListado($conCobro) . ' AS cheques_json';
+    }
+
+    /**
+     * Columna "Cheque" del listado: los cheques del egreso como JSON, en el orden en que
+     * se registraron — [{n: número, b: banco, e: estado (vigente|anulado), m: motivo de
+     * anulación, c: fecha en que el banco lo cobró}]. El banco es el de la forma de pago
+     * (la cuenta de la empresa contra la que se giró). NULL si el egreso no tiene cheques.
+     * Corre solo para las filas de la página (ListadoPaginado arma el SELECT al final).
+     *
+     * @param bool $conCobro Incluir la fecha de cobro (Control Bancario). La exportación
+     *        no la muestra y, como no pagina, se la salta.
+     */
+    private function sqlChequesListado(bool $conCobro): string
+    {
+        $cobro = $conCobro ? $this->sqlChequeFechaBanco('epl', 'efl') : 'NULL';
+        return "(SELECT json_agg(json_build_object(
+                        'n', TRIM(epl.numero_cheque),
+                        'b', TRIM(bel.nombre_banco),
+                        'e', COALESCE(epl.estado_cheque, 'vigente'),
+                        'm', epl.motivo_anulacion_cheque,
+                        'c', {$cobro}
+                    ) ORDER BY epl.id)
+                 FROM egresos_pagos epl
+                 LEFT JOIN empresa_formas_pago efl ON efl.id = epl.id_forma_pago
+                 LEFT JOIN bancos_ecuador bel ON bel.id = efl.id_banco
+                 WHERE epl.id_egreso = e.id AND epl.eliminado = FALSE
+                   AND NULLIF(TRIM(epl.numero_cheque), '') IS NOT NULL)";
     }
 
     /** MAPA_ORDEN sin `proyecto` mientras la instalación no tenga la columna. */

@@ -180,9 +180,9 @@ class EgresosController extends BaseModuloController
         $nombreEmpresa = $empresa['nombre'] ?? '';
 
         $conProyecto = $this->conProyecto();
-        $headers    = ['Nº Egreso', 'Fecha', 'Tipo', 'Beneficiario', 'Observaciones', 'Monto', 'Estado'];
+        $headers    = ['Nº Egreso', 'Fecha', 'Tipo', 'Beneficiario', 'Cheque', 'Observaciones', 'Monto', 'Estado'];
         if ($conProyecto) {
-            array_splice($headers, 5, 0, ['Proyecto']);
+            array_splice($headers, 6, 0, ['Proyecto']);
         }
         $exportData = [];
         foreach ($rows as $r) {
@@ -196,12 +196,13 @@ class EgresosController extends BaseModuloController
                 !empty($r['fecha_emision']) ? date('d-m-Y', strtotime($r['fecha_emision'])) : '',
                 $tipoLabel,
                 (string)($r['sujeto_nombre'] ?? ''),
+                \App\Helpers\ChequesListado::texto($r['cheques_json'] ?? null),
                 (string)($r['observaciones'] ?? ''),
                 (float)($r['monto_total'] ?? 0),
                 ucfirst((string)($r['estado'] ?? '')),
             ];
             if ($conProyecto) {
-                array_splice($fila, 5, 0, [(string)($r['proyecto_nombre'] ?? '')]);
+                array_splice($fila, 6, 0, [(string)($r['proyecto_nombre'] ?? '')]);
             }
             $exportData[] = $fila;
         }
@@ -260,9 +261,10 @@ class EgresosController extends BaseModuloController
                             <th style="width: 12%">Nº Egreso</th>
                             <th style="width: 8%">Fecha</th>
                             <th style="width: 14%">Tipo</th>
-                            <th style="width: 20%">Beneficiario</th>
-                            <th style="width: <?= $conProyecto ? 14 : 26 ?>%">Observaciones</th>
-                            <?php if ($conProyecto): ?><th style="width: 12%">Proyecto</th><?php endif; ?>
+                            <th style="width: 17%">Beneficiario</th>
+                            <th style="width: 12%">Cheque</th>
+                            <th style="width: <?= $conProyecto ? 9 : 17 ?>%">Observaciones</th>
+                            <?php if ($conProyecto): ?><th style="width: 8%">Proyecto</th><?php endif; ?>
                             <th style="width: 10%" class="text-end">Monto</th>
                             <th style="width: 10%">Estado</th>
                         </tr>
@@ -281,6 +283,7 @@ class EgresosController extends BaseModuloController
                                 <td><?= !empty($r['fecha_emision']) ? date('d-m-Y', strtotime($r['fecha_emision'])) : '-' ?></td>
                                 <td><?= htmlspecialchars($tipoLabel) ?></td>
                                 <td><?= htmlspecialchars((string)($r['sujeto_nombre'] ?? '')) ?></td>
+                                <td><?= htmlspecialchars(\App\Helpers\ChequesListado::texto($r['cheques_json'] ?? null)) ?></td>
                                 <td><?= htmlspecialchars((string)($r['observaciones'] ?? '')) ?></td>
                                 <?php if ($conProyecto): ?><td><?= htmlspecialchars((string)($r['proyecto_nombre'] ?? '')) ?></td><?php endif; ?>
                                 <td class="text-end"><?= number_format((float)($r['monto_total'] ?? 0), 2) ?></td>
@@ -413,7 +416,7 @@ class EgresosController extends BaseModuloController
 
         ob_start();
         if (empty($rows)) {
-            echo '<tr><td colspan="' . ($this->conProyecto() ? 8 : 7) . '" class="text-center py-5 text-muted"><i class="bi bi-cash-stack fs-3 d-block mb-2"></i>No se encontraron egresos.</td></tr>';
+            echo '<tr><td colspan="' . ($this->conProyecto() ? 9 : 8) . '" class="text-center py-5 text-muted"><i class="bi bi-cash-stack fs-3 d-block mb-2"></i>No se encontraron egresos.</td></tr>';
         } else {
             foreach ($rows as $r) {
                 echo $this->renderFila($r);

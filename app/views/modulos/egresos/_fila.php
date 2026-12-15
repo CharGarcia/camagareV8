@@ -27,6 +27,8 @@ $estadoClass = match ($estado) {
     <td data-col="fecha_emision"><?= !empty($r['fecha_emision']) ? date('d-m-Y', strtotime($r['fecha_emision'])) : '—' ?></td>
     <td data-col="tipo_egreso"><span class="badge bg-light text-dark border"><?= htmlspecialchars($tipoLabel) ?></span></td>
     <td class="fw-medium text-truncate" data-col="sujeto_nombre" style="max-width:200px"><?= htmlspecialchars($r['sujeto_nombre'] ?? '') ?></td>
+    <?php // Cheques del egreso (EgresoRepository::sqlChequesListado), pintados por el helper común. ?>
+    <td class="small" data-col="cheques"><?= \App\Helpers\ChequesListado::celda($r['cheques_json'] ?? null) ?></td>
     <td class="text-truncate text-muted" data-col="observaciones" style="max-width:200px"><?= htmlspecialchars($r['observaciones'] ?? '') ?></td>
     <?php if (!empty($conProyecto)): ?>
     <td class="text-truncate" data-col="proyecto" style="max-width:180px"><?= htmlspecialchars($r['proyecto_nombre'] ?? '') ?></td>

@@ -186,9 +186,9 @@ class IngresosController extends BaseModuloController
         $nombreEmpresa = $empresa['nombre'] ?? '';
 
         $conProyecto = $this->conProyecto();
-        $headers    = ['Nº Ingreso', 'Fecha', 'Tipo', 'Recibo de', 'Observaciones', 'Monto', 'Estado'];
+        $headers    = ['Nº Ingreso', 'Fecha', 'Tipo', 'Recibo de', 'Cheque', 'Observaciones', 'Monto', 'Estado'];
         if ($conProyecto) {
-            array_splice($headers, 5, 0, ['Proyecto']);
+            array_splice($headers, 6, 0, ['Proyecto']);
         }
         $exportData = [];
         foreach ($rows as $r) {
@@ -202,12 +202,13 @@ class IngresosController extends BaseModuloController
                 !empty($r['fecha_emision']) ? date('d-m-Y', strtotime($r['fecha_emision'])) : '',
                 $tipoLabel,
                 (string)($r['recibo_de'] ?? $r['cliente_nombre'] ?? $r['concepto_nombre'] ?? ''),
+                \App\Helpers\ChequesListado::texto($r['cheques_json'] ?? null),
                 (string)($r['observaciones'] ?? ''),
                 (float)($r['monto_total'] ?? 0),
                 ucfirst((string)($r['estado'] ?? '')),
             ];
             if ($conProyecto) {
-                array_splice($fila, 5, 0, [(string)($r['proyecto_nombre'] ?? '')]);
+                array_splice($fila, 6, 0, [(string)($r['proyecto_nombre'] ?? '')]);
             }
             $exportData[] = $fila;
         }
@@ -246,8 +247,8 @@ class IngresosController extends BaseModuloController
 
             // A4 vertical. Html2Pdf solo respeta el ancho si va en cada celda (th y td).
             $w = $conProyecto
-                ? ['num' => 13, 'fecha' => 9, 'tipo' => 12, 'recibo' => 19, 'obs' => 16, 'proy' => 12, 'monto' => 9, 'estado' => 10]
-                : ['num' => 13, 'fecha' => 9, 'tipo' => 14, 'recibo' => 22, 'obs' => 23, 'proy' => 0,  'monto' => 9, 'estado' => 10];
+                ? ['num' => 12, 'fecha' => 8, 'tipo' => 11, 'recibo' => 16, 'chq' => 12, 'obs' => 12, 'proy' => 10, 'monto' => 9, 'estado' => 10]
+                : ['num' => 12, 'fecha' => 9, 'tipo' => 12, 'recibo' => 19, 'chq' => 14, 'obs' => 15, 'proy' => 0,  'monto' => 9, 'estado' => 10];
 
             ob_start();
 ?>
@@ -272,6 +273,7 @@ class IngresosController extends BaseModuloController
                             <th style="width: <?= $w['fecha'] ?>%">Fecha</th>
                             <th style="width: <?= $w['tipo'] ?>%">Tipo</th>
                             <th style="width: <?= $w['recibo'] ?>%">Recibo de</th>
+                            <th style="width: <?= $w['chq'] ?>%">Cheque</th>
                             <th style="width: <?= $w['obs'] ?>%">Observaciones</th>
                             <?php if ($conProyecto): ?><th style="width: <?= $w['proy'] ?>%">Proyecto</th><?php endif; ?>
                             <th style="width: <?= $w['monto'] ?>%" class="text-end">Monto</th>
@@ -292,6 +294,7 @@ class IngresosController extends BaseModuloController
                                 <td style="width: <?= $w['fecha'] ?>%"><?= !empty($r['fecha_emision']) ? date('d-m-Y', strtotime($r['fecha_emision'])) : '-' ?></td>
                                 <td style="width: <?= $w['tipo'] ?>%"><?= htmlspecialchars($tipoLabel) ?></td>
                                 <td style="width: <?= $w['recibo'] ?>%"><?= htmlspecialchars((string)($r['recibo_de'] ?? $r['cliente_nombre'] ?? $r['concepto_nombre'] ?? '')) ?></td>
+                                <td style="width: <?= $w['chq'] ?>%"><?= htmlspecialchars(\App\Helpers\ChequesListado::texto($r['cheques_json'] ?? null)) ?></td>
                                 <td style="width: <?= $w['obs'] ?>%"><?= htmlspecialchars((string)($r['observaciones'] ?? '')) ?></td>
                                 <?php if ($conProyecto): ?><td style="width: <?= $w['proy'] ?>%"><?= htmlspecialchars((string)($r['proyecto_nombre'] ?? '')) ?></td><?php endif; ?>
                                 <td style="width: <?= $w['monto'] ?>%" class="text-end"><?= number_format((float)($r['monto_total'] ?? 0), 2) ?></td>
@@ -344,7 +347,7 @@ class IngresosController extends BaseModuloController
 
         ob_start();
         if (empty($rows)) {
-            echo '<tr><td colspan="' . ($this->conProyecto() ? 8 : 7) . '" class="text-center py-5 text-muted"><i class="bi bi-wallet2 fs-3 d-block mb-2"></i>No se encontraron ingresos.</td></tr>';
+            echo '<tr><td colspan="' . ($this->conProyecto() ? 9 : 8) . '" class="text-center py-5 text-muted"><i class="bi bi-wallet2 fs-3 d-block mb-2"></i>No se encontraron ingresos.</td></tr>';
         } else {
             foreach ($rows as $r) {
                 echo $this->renderFila($r);

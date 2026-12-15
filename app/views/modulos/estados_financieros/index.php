@@ -35,8 +35,20 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
 
     <!-- ── Tarjeta de control fija (título + filtros + indicadores) ── -->
     <div class="card cmg-control-card border-0 shadow-sm rounded-3 mb-3">
-        <div class="card-header bg-white border-bottom py-2 px-3">
+        <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center gap-2">
             <h5 class="mb-0 fw-bold"><i class="bi bi-bar-chart-line me-2 text-primary"></i><?= htmlspecialchars($titulo) ?></h5>
+            <div class="d-flex align-items-center gap-2">
+                <?php if (!empty($esSociedad)): // Datos societarios: base de los documentos de la Superintendencia ?>
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="DS_abrir()" title="Datos de la compañía, socios y administradores (documentos de la Superintendencia de Compañías)">
+                    <i class="bi bi-people"></i><span class="d-none d-md-inline ms-1">Datos societarios</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="PA_abrir()" title="Paquete anual para la Superintendencia de Compañías: estados comparativos y notas">
+                    <i class="bi bi-journal-check"></i><span class="d-none d-md-inline ms-1">Presentación anual</span>
+                </button>
+                <?php endif; ?>
+                <?php // «Personalizar»: columnas, orientación del PDF y filtros visibles (usuario y, niveles 2-3, empresa). ?>
+                <?= \App\Helpers\ColumnasReporte::boton($rutaModulo) ?>
+            </div>
         </div>
         <div class="card-body p-3">
             <form id="formFiltros" class="d-flex flex-wrap align-items-start gap-2" onsubmit="event.preventDefault(); generarReporte();">
@@ -60,7 +72,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                     </select>
                 </div>
                 <?php endif; ?>
-                <div style="width:130px;">
+                <div style="width:130px;"<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'nivel') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Nivel</label>
                     <select class="form-select form-select-sm shadow-none border" id="filtro_nivel">
                         <option value="5">Nivel 5 (Todos)</option>
@@ -96,7 +108,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                         <option value="12">Diciembre</option>
                     </select>
                 </div>
-                <div style="width:160px;">
+                <div style="width:160px;"<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'centro_costo') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">C. Costo</label>
                     <select class="form-select form-select-sm shadow-none border" id="filtro_centro_costo">
                         <option value="">Todos</option>
@@ -105,7 +117,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div style="width:160px;">
+                <div style="width:160px;"<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'proyecto') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Proyecto</label>
                     <select class="form-select form-select-sm shadow-none border" id="filtro_proyecto">
                         <option value="">Todos</option>
@@ -448,7 +460,8 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
     /* Anchos: código y entidades de control al mínimo, valores compactos (1%: el ancho lo fija
        el contenido con nowrap), y la columna Cuenta se queda con todo el espacio restante. */
     .tabla-reporte th.th-codigo, .tabla-reporte th.th-ent-control, .tabla-reporte th.th-valor { width: 1%; white-space: nowrap; }
-    .tabla-reporte td.text-end, .tabla-reporte td:first-child { white-space: nowrap; }
+    /* Sin nowrap en la columna Cuenta: con «Personalizar» puede quedar como primera columna. */
+    .tabla-reporte td.text-end, .tabla-reporte td.ef-td-codigo, .tabla-reporte tr.tr-total td:first-child, .tabla-reporte tr.tr-total-general td:first-child, .tabla-reporte tr.tr-grupo td:first-child { white-space: nowrap; }
     .tabla-reporte td.td-ent-control { white-space: nowrap; font-size: 0.7rem; }
     /* Modal "Ver ECP": la matriz tiene 18 columnas, ocupa casi todo el ancho de la ventana. */
     @media (min-width: 1200px) {
@@ -821,6 +834,30 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         });
     }
 
+    // ── Columnas de etiqueta según «Personalizar» (Código y Ent. control se pueden quitar) ──
+    // EF_COLS: visibilidad por vista del catálogo (UN_PERIODO / PERIODOS); Cuenta es fija.
+    const EF_COLS = <?= json_encode($columnasEf ?? new stdClass(), JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+    window.CMG_vistaReporteActual = () => String(tipoReporteActivo).endsWith('_periodos') ? 'PERIODOS' : 'UN_PERIODO';
+    function EF_col(clave) {
+        const v = EF_COLS[window.CMG_vistaReporteActual()] || {};
+        return v[clave] !== false; // sin dato: visible (como siempre)
+    }
+    function EF_nEtiquetas() { return 1 + (EF_col('codigo') ? 1 : 0) + (EF_col('ent_control') ? 1 : 0); }
+    function EF_thEtiquetas() {
+        return (EF_col('codigo') ? '<th class="th-codigo">Código</th>' : '')
+            + (EF_col('ent_control') ? '<th class="th-ent-control">Ent. control</th>' : '')
+            + '<th>Cuenta</th>';
+    }
+    // Cambió la personalización: repintar el reporte mostrado con las columnas nuevas.
+    document.addEventListener('reportePersonalizado', function (e) {
+        const vistas = (e.detail && e.detail.vistas) || [];
+        vistas.forEach(v => {
+            EF_COLS[v.vista] = EF_COLS[v.vista] || {};
+            (v.columnas || []).forEach(c => { EF_COLS[v.vista][c.clave] = !!c.pantalla; });
+        });
+        if (document.querySelector('#content-reporte table') && typeof generarReporte === 'function') generarReporte();
+    });
+
     // Celda del código: en cuentas de nivel 2 a 5 es clicable y abre la ficha de la cuenta
     // (modal reutilizable de Plan de Cuentas). En nivel 5 incluye además los códigos de
     // entidades de control; en niveles 2 a 4 solo nombre y estado. Nivel 1 (grupos raíz) no.
@@ -830,9 +867,9 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         // La ficha edita el plan de cuentas de la empresa activa: en otro establecimiento, solo texto.
         if (nivelItem >= 2 && idCuenta > 0 && EF_empRender === EF_EMPRESA_ACTUAL) {
             const titulo = PC_PUEDE_ACTUALIZAR ? 'Ver / editar la cuenta contable' : 'Ver la cuenta contable';
-            return `<td class="${fwClass}"><a href="javascript:void(0)" class="text-decoration-none fw-medium" onclick="abrirCuentaContable(${idCuenta})" title="${titulo}"><i class="bi bi-pencil-square small me-1 text-muted"></i>${item.codigo}</a></td>`;
+            return `<td class="ef-td-codigo ${fwClass}"><a href="javascript:void(0)" class="text-decoration-none fw-medium" onclick="abrirCuentaContable(${idCuenta})" title="${titulo}"><i class="bi bi-pencil-square small me-1 text-muted"></i>${item.codigo}</a></td>`;
         }
-        return `<td class="${fwClass}">${item.codigo}</td>`;
+        return `<td class="ef-td-codigo ${fwClass}">${item.codigo}</td>`;
     }
 
     // Celda con los códigos de entidades de control de la cuenta (SRI, Supercias ESF/ERI/ECP).
@@ -850,7 +887,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
 
     function generarCabecera(nivelFiltro) {
         const nf = parseInt(nivelFiltro);
-        let html = `<thead><tr><th class="th-codigo">Código</th><th class="th-ent-control">Ent. control</th><th>Cuenta</th>`;
+        let html = `<thead><tr>${EF_thEtiquetas()}`;
         for (let i = nf; i >= 1; i--) {
             html += `<th class="text-end th-valor">Nivel ${i}</th>`;
         }
@@ -885,8 +922,8 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         // si la cuenta no cuadra. Solo en el establecimiento activo: el cuadre es de esa empresa.
         const attrCuadre = EF_empRender === EF_EMPRESA_ACTUAL ? ` data-ef-cuenta="${EF_esc(item.codigo)}"` : '';
         return `<tr${attrCuadre}>
-            ${celdaCodigo(item, esPadre, fwClass)}
-            ${celdaEntidadesControl(item)}
+            ${EF_col('codigo') ? celdaCodigo(item, esPadre, fwClass) : ''}
+            ${EF_col('ent_control') ? celdaEntidadesControl(item) : ''}
             <td style="${paddingStyle}" class="ef-td-nombre ${fwClass} ${cursorClass}" ${onclickAttr}>${item.nombre}</td>
             ${tdsNiveles}
         </tr>`;
@@ -903,16 +940,16 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                 tdsNiveles += `<td></td>`;
             }
         }
-        return `<tr class="${claseFila}"><td colspan="3" class="text-end ${colorClass}">${titulo}</td>${tdsNiveles}</tr>`;
+        return `<tr class="${claseFila}"><td colspan="${EF_nEtiquetas()}" class="text-end ${colorClass}">${titulo}</td>${tdsNiveles}</tr>`;
     }
 
     function generarFilaGrupo(titulo, icono, nivelFiltro) {
-        const cols = 3 + parseInt(nivelFiltro);
+        const cols = EF_nEtiquetas() + parseInt(nivelFiltro);
         return `<tr class="tr-grupo"><td colspan="${cols}"><i class="${icono} me-2"></i> ${titulo}</td></tr>`;
     }
 
     function generarFilaEspacio(nivelFiltro, h = 15) {
-        const cols = 3 + parseInt(nivelFiltro);
+        const cols = EF_nEtiquetas() + parseInt(nivelFiltro);
         return `<tr><td colspan="${cols}" style="height:${h}px; border:none;"></td></tr>`;
     }
 
@@ -1083,7 +1120,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
     // ── Reportes horizontales "por periodos" (una columna por mes) ─────────────────────────
 
     function generarCabeceraPeriodos(periodos, conTotal) {
-        let html = `<thead><tr><th class="th-codigo">Código</th><th class="th-ent-control">Ent. control</th><th>Cuenta</th>`;
+        let html = `<thead><tr>${EF_thEtiquetas()}`;
         Object.values(periodos).forEach(lbl => { html += `<th class="text-end th-valor">${lbl}</th>`; });
         if (conTotal) html += `<th class="text-end th-valor">Total</th>`;
         return html + `</tr></thead><tbody>`;
@@ -1108,8 +1145,8 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         if (conTotal) tds += `<td class="text-end fw-bold ${fwClass}">${formatMoney(item.total || 0)}</td>`;
 
         return `<tr>
-            ${celdaCodigo(item, esPadre, fwClass)}
-            ${celdaEntidadesControl(item)}
+            ${EF_col('codigo') ? celdaCodigo(item, esPadre, fwClass) : ''}
+            ${EF_col('ent_control') ? celdaEntidadesControl(item) : ''}
             <td style="padding-left: ${15 + indent}px !important;" class="${fwClass} ${cursorClass}" ${onclickAttr}>${item.nombre}</td>
             ${tds}
         </tr>`;
@@ -1119,16 +1156,16 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         let tds = '';
         periodosClaves.forEach(p => { tds += `<td class="text-end ${colorClass}">${formatMoney(porPeriodo[p] || 0)}</td>`; });
         if (conTotal) tds += `<td class="text-end ${colorClass}">${formatMoney(porPeriodo.total || 0)}</td>`;
-        return `<tr class="${claseFila}"><td colspan="3" class="text-end ${colorClass}">${titulo}</td>${tds}</tr>`;
+        return `<tr class="${claseFila}"><td colspan="${EF_nEtiquetas()}" class="text-end ${colorClass}">${titulo}</td>${tds}</tr>`;
     }
 
     function generarFilaGrupoPeriodos(titulo, icono, periodosClaves, conTotal) {
-        const cols = 3 + periodosClaves.length + (conTotal ? 1 : 0);
+        const cols = EF_nEtiquetas() + periodosClaves.length + (conTotal ? 1 : 0);
         return `<tr class="tr-grupo"><td colspan="${cols}"><i class="${icono} me-2"></i> ${titulo}</td></tr>`;
     }
 
     function generarFilaEspacioPeriodos(periodosClaves, conTotal, h = 15) {
-        const cols = 3 + periodosClaves.length + (conTotal ? 1 : 0);
+        const cols = EF_nEtiquetas() + periodosClaves.length + (conTotal ? 1 : 0);
         return `<tr><td colspan="${cols}" style="height:${h}px; border:none;"></td></tr>`;
     }
 
@@ -1680,6 +1717,18 @@ require MVC_APP . '/views/partials/comprobacion_contable_modal.php';
 <?php include __DIR__ . '/../documento_origen/modal_documento.php'; ?>
 <script>window.DOCORIGEN_URL = '<?= $urlBaseReporte ?>/getDocumentoOrigenAjax';</script>
 <script src="<?= $base ?>/js/modulos/documento_origen_modal.js?v=<?= asset_ver('/js/modulos/documento_origen_modal.js') ?>"></script>
+
+<?php // Datos societarios (Presentación Supercias): compañía, socios y administradores. ?>
+<?php if (!empty($esSociedad)): ?>
+<?php include __DIR__ . '/modal_datos_societarios.php'; ?>
+<script src="<?= $base ?>/js/modulos/estados_financieros_societarios.js?v=<?= asset_ver('/js/modulos/estados_financieros_societarios.js') ?>"></script>
+<?php // Presentación anual (Presentación Supercias): 4 estados comparativos y notas explicativas. ?>
+<?php include __DIR__ . '/modal_presentacion_anual.php'; ?>
+<script src="<?= $base ?>/js/modulos/estados_financieros_presentacion.js?v=<?= asset_ver('/js/modulos/estados_financieros_presentacion.js') ?>"></script>
+<?php endif; ?>
+
+<?php // Ventana «Personalizar» (columnas, orientación del PDF y filtros). ?>
+<?php echo \App\Helpers\ColumnasReporte::modal($rutaModulo); ?>
 
 <script>
     // Apilar cada modal que se abre encima de otro (Comprobación con Contabilidad → Asiento;

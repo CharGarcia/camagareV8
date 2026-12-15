@@ -49,11 +49,15 @@ class EstadosFinancierosPdfService
     private array $anchos = [];
     private array $cabeceraCols = [];
 
+    /** Columna Código (se quita con «Personalizar»; su ancho pasa a la columna Cuenta). */
+    private bool $conCodigo = true;
+
     /**
      * @param string $tipo    resultados | situacion | resultados_periodos | situacion_periodos
      * @param array  $datos   Salida de EstadosFinancierosService::getEstado*()
      * @param array  $empresa Fila completa de `empresas`
      * @param array  $filtros fecha_inicio, fecha_fin, nivel, centro_costo (nombre|null), proyecto (nombre|null)
+     *                        y, opcionales (Personalizar): con_codigo (bool), horizontal (bool)
      */
     public function exportar(string $tipo, array $datos, array $empresa, array $filtros): void
     {
@@ -84,8 +88,11 @@ class EstadosFinancierosPdfService
         $this->lineaFiltros = implode('   ·   ', $partes);
 
         $this->logo = $this->resolverLogo($empresa);
+        $this->conCodigo = (bool) ($filtros['con_codigo'] ?? true);
 
-        $this->crearDocumento($porPeriodos ? 'L' : 'P');
+        // Sin personalizar: vertical en un periodo y apaisado por periodos.
+        $horizontal = array_key_exists('horizontal', $filtros) ? (bool) $filtros['horizontal'] : $porPeriodos;
+        $this->crearDocumento($horizontal ? 'L' : 'P');
 
         if ($porPeriodos) {
             $this->cuerpoPorPeriodos($esResultados, $datos);
@@ -277,7 +284,7 @@ class EstadosFinancierosPdfService
         // del ancho para el nombre de la cuenta.
         $this->nivelMax = $this->nivelMaximo($datos);
         $this->pasoNivel = 6.0;
-        $anchoCodigo = 20.0;
+        $anchoCodigo = $this->conCodigo ? 20.0 : 0.0;
         $anchoValor = 34.0 + $this->pasoNivel * ($this->nivelMax - 1);
         $this->anchos = [$anchoCodigo, $this->contentW - $anchoCodigo - $anchoValor, $anchoValor];
         $this->cabeceraCols = ['Código', 'Cuenta', 'Saldo'];
@@ -340,7 +347,7 @@ class EstadosFinancierosPdfService
         }
         $n = max(1, count($labels));
 
-        $anchoCodigo = 18.0;
+        $anchoCodigo = $this->conCodigo ? 18.0 : 0.0;
         $anchoPeriodo = max(14.0, min(26.0, ($this->contentW - $anchoCodigo - 70) / $n));
         $anchoCuenta = $this->contentW - $anchoCodigo - $anchoPeriodo * $n;
         if ($anchoCuenta < 40) {
@@ -457,6 +464,9 @@ class EstadosFinancierosPdfService
         }
 
         foreach ($this->cabeceraCols as $i => $titulo) {
+            if ($this->anchos[$i] <= 0) {
+                continue; // columna quitada (Código): en TCPDF un Cell de ancho 0 llega hasta el margen
+            }
             $align = $i < 2 ? 'L' : 'R';
             $ancho = $this->anchos[$i] - 2;
             if ($i >= 2 && $abreviar) {
@@ -526,7 +536,9 @@ class EstadosFinancierosPdfService
             $nombre = mb_strtoupper($nombre);
         }
 
-        $pdf->Cell($this->anchos[0], $h, $codigo, 'B', 0, 'L', $fill);
+        if ($this->anchos[0] > 0) {
+            $pdf->Cell($this->anchos[0], $h, $codigo, 'B', 0, 'L', $fill);
+        }
         if ($sangria > 0) {
             // En TCPDF un Cell de ancho 0 se extiende hasta el margen derecho: solo dibujar si hay sangría
             $pdf->Cell($sangria, $h, '', 'B', 0, 'L', $fill);

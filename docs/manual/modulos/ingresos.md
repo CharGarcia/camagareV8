@@ -5,8 +5,8 @@ categoria: Tesorería
 ruta_modulo: modulos/ingresos
 tipo: modulo
 visibilidad: todos
-etiquetas: ingresos, saldo a favor pasado a anticipo, traslado a anticipo, ingreso que no se puede modificar, cobrar factura de reembolso, cobro de reembolso, no aparece factura de reembolso, concepto facturas de reembolso, proyecto, filtrar por proyecto, columna proyecto, ingresos de un proyecto, ingreso de un proyecto, obra, asignar proyecto, ingreso por proyecto, proyecto en el pdf, documentos pendientes, no coincide con cuentas por cobrar, solo mis documentos, vendedor, acceso total, cobro, cobrar, buscar ingreso, buscador, filtros, filtrar ingresos, filtrar por forma de cobro, buscar por factura cobrada, buscar por cheque, buscar por transferencia, filtro de fechas, chips, editar ingreso, modificar ingreso, corregir ingreso, cambiar monto cobrado, quitar factura del ingreso, periodo cerrado, solo lectura, no deja editar, no puedo modificar, ordenar por dos columnas, ordenar por recibi de y fecha, recibo, dinero que entra, anticipo, deposito, efectivo, transferencia, caja, excel, exportar, combinar conceptos, mezclar conceptos, otros conceptos, varios documentos, cobro sin factura, tipo real, tipo de ingreso, numero de ingreso, serie, secuencial, numero repetido, numero duplicado, numeracion por fecha, numero con el año, reiniciar numeracion, reinicio anual, reinicio mensual, correlativo por año, correlativo por mes, modo de numeracion, orden de formas de cobro, saldo de la forma de cobro, saldo disponible, ocultar saldo, aparecen documentos que no busque, resultados que no corresponden, buscar por numero de documento cobrado, cuenta del anticipo, anticipo sin cuenta, cuenta contable del concepto, cuenta por defecto, falta cuenta contable, cobrar factura y dejar anticipo, excedente como anticipo, listado no se actualiza, no aparece el ingreso guardado, no se ve el cambio, vuelve a la primera pagina, se pierde la pagina, refrescar listado, recargar tabla, fila resaltada, observaciones automaticas, observaciones se llenan solas, observaciones se completan solas, glosa del ingreso, concepto del comprobante, descripcion del cobro, cobro factura de venta, falta un centavo, centavo pendiente, no puedo cobrar el centavo, diferencia de un centavo, saldo de 0.01, queda un centavo, referencia muy larga, glosa larga, no guarda el ingreso, no se guarda el cobro, error al guardar ingreso, value too long, texto demasiado largo, se corta la referencia, limite de caracteres, imprimir, impresora, doble clic, ingreso duplicado, cobro duplicado, cobrar dos veces, doble cobro, ya no tiene saldo suficiente, crear cliente desde el ingreso, nuevo cliente, registrar cliente, crear forma de cobro, crear concepto, no aparece el boton de crear cliente, falta el boton nuevo cliente, ingreso anulado con asiento vivo, asiento sigue contabilizado, no se anulo el asiento, asiento de documento anulado, no se pudo anular el asiento contable del ingreso, eliminar ingreso, registrar otro ingreso, guardar y nuevo, guardar y crear otro, seguir en este, varios ingresos seguidos, no cerrar el modal, continuar registrando, no pasa nada al guardar, se queda pensando, tarda en guardar, guardando, demora al guardar, no muestra mensaje al guardar, boton mas, boton agregar forma de cobro, olvide agregar la forma de cobro, la suma de cobros no coincide, descuadre, faltan por asignar, forma de cobro no se agrego, en revision, en revisión red, red contable, ingreso en revision, no puedo anular, no deja modificar, lo registro la red, ingreso migrado, asiento migrado, corregir asiento migrado, no deja modificar el asiento
-version: 3.33
+etiquetas: ingresos, columna cheque, numero de cheque en el listado, ver cheque del ingreso, cheque recibido, banco del cheque, cheque protestado, cheque cobrado, filtrar por banco, saldo a favor pasado a anticipo, traslado a anticipo, ingreso que no se puede modificar, cobrar factura de reembolso, cobro de reembolso, no aparece factura de reembolso, concepto facturas de reembolso, proyecto, filtrar por proyecto, columna proyecto, ingresos de un proyecto, ingreso de un proyecto, obra, asignar proyecto, ingreso por proyecto, proyecto en el pdf, documentos pendientes, no coincide con cuentas por cobrar, solo mis documentos, vendedor, acceso total, cobro, cobrar, buscar ingreso, buscador, filtros, filtrar ingresos, filtrar por forma de cobro, buscar por factura cobrada, buscar por cheque, buscar por transferencia, filtro de fechas, chips, editar ingreso, modificar ingreso, corregir ingreso, cambiar monto cobrado, quitar factura del ingreso, periodo cerrado, solo lectura, no deja editar, no puedo modificar, ordenar por dos columnas, ordenar por recibi de y fecha, recibo, dinero que entra, anticipo, deposito, efectivo, transferencia, caja, excel, exportar, combinar conceptos, mezclar conceptos, otros conceptos, varios documentos, cobro sin factura, tipo real, tipo de ingreso, numero de ingreso, serie, secuencial, numero repetido, numero duplicado, numeracion por fecha, numero con el año, reiniciar numeracion, reinicio anual, reinicio mensual, correlativo por año, correlativo por mes, modo de numeracion, orden de formas de cobro, saldo de la forma de cobro, saldo disponible, ocultar saldo, aparecen documentos que no busque, resultados que no corresponden, buscar por numero de documento cobrado, cuenta del anticipo, anticipo sin cuenta, cuenta contable del concepto, cuenta por defecto, falta cuenta contable, cobrar factura y dejar anticipo, excedente como anticipo, listado no se actualiza, no aparece el ingreso guardado, no se ve el cambio, vuelve a la primera pagina, se pierde la pagina, refrescar listado, recargar tabla, fila resaltada, observaciones automaticas, observaciones se llenan solas, observaciones se completan solas, glosa del ingreso, concepto del comprobante, descripcion del cobro, cobro factura de venta, falta un centavo, centavo pendiente, no puedo cobrar el centavo, diferencia de un centavo, saldo de 0.01, queda un centavo, referencia muy larga, glosa larga, no guarda el ingreso, no se guarda el cobro, error al guardar ingreso, value too long, texto demasiado largo, se corta la referencia, limite de caracteres, imprimir, impresora, doble clic, ingreso duplicado, cobro duplicado, cobrar dos veces, doble cobro, ya no tiene saldo suficiente, crear cliente desde el ingreso, nuevo cliente, registrar cliente, crear forma de cobro, crear concepto, no aparece el boton de crear cliente, falta el boton nuevo cliente, ingreso anulado con asiento vivo, asiento sigue contabilizado, no se anulo el asiento, asiento de documento anulado, no se pudo anular el asiento contable del ingreso, eliminar ingreso, registrar otro ingreso, guardar y nuevo, guardar y crear otro, seguir en este, varios ingresos seguidos, no cerrar el modal, continuar registrando, no pasa nada al guardar, se queda pensando, tarda en guardar, guardando, demora al guardar, no muestra mensaje al guardar, boton mas, boton agregar forma de cobro, olvide agregar la forma de cobro, la suma de cobros no coincide, descuadre, faltan por asignar, forma de cobro no se agrego, en revision, en revisión red, red contable, ingreso en revision, no puedo anular, no deja modificar, lo registro la red, ingreso migrado, asiento migrado, corregir asiento migrado, no deja modificar el asiento
+version: 3.34
 orden: 10
 estado: activo
 ---
@@ -417,6 +417,31 @@ del asiento (la actual y la nueva) no esté en un **período contable cerrado**.
 mismas reglas: debe cuadrar, se avisa si no refleja el valor del ingreso y el cambio queda
 en la auditoría. Guardar el ingreso no regenera ese asiento.
 
+## Columna Cheque del listado
+
+El listado tiene la columna **Cheque**, junto a *Recibo de*, con el número de cada
+cheque recibido en el ingreso y el banco, por ejemplo *N° 001234 · PICHINCHA*.
+
+> El banco que se ve es el de la **forma de cobro**: la cuenta de la empresa donde
+> se deposita el cheque. El sistema no registra el banco del cliente que giró el
+> cheque.
+
+- **Dos cheques** se ven uno debajo del otro. Con **tres o más** se ve el
+  primero y una etiqueta **+N**; al pasar el mouse sobre ella aparece la lista
+  completa.
+- Un **cheque protestado** (devuelto por el banco) se ve en gris y tachado; al
+  pasar el mouse muestra el motivo del protesto.
+- Un **cheque ya cobrado** (con *Fecha Banco* en Control Bancario) lleva un
+  visto verde; al pasar el mouse muestra la fecha en que el banco lo acreditó.
+- Si el ingreso no tiene cheques (efectivo, transferencia), la celda muestra
+  **—**.
+
+La columna no se puede ordenar, porque un ingreso puede tener varios cheques. Se
+puede ocultar desde el botón de columnas, como las demás. Para buscar, escriba
+el número en el cuadro de búsqueda o use los filtros **Nº de cheque** y **Banco
+donde se deposita** de la ventana de filtros. En el Excel y el PDF del listado
+sale como *001234 (PICHINCHA); 000871 (PRODUBANCO, protestado)*.
+
 ## Cheques posfechados
 
 Si la empresa configuró la cuenta **Cheques posfechados por cobrar** (Configuración
@@ -434,7 +459,7 @@ Arriba de la tabla hay dos piezas: el botón **Filtros** y el cuadro de búsqued
 **Búsqueda libre.** Escriba cualquier cosa en el cuadro y el listado se filtra
 solo, sin menús ni sugerencias. Busca en las columnas del ingreso: número, serie,
 secuencial, fecha, "Recibo de" (sea el texto escrito, el cliente o el concepto),
-observaciones y monto. Puede escribir varias palabras en cualquier orden
+observaciones, monto y número de cheque. Puede escribir varias palabras en cualquier orden
 (`perez mayo`) y no importan mayúsculas ni tildes. Para limpiar, borre el texto o
 pulse Escape en el cuadro.
 
@@ -466,6 +491,7 @@ recargue a cada paso. Cada pestaña muestra cuántos filtros suyos están activo
 |--------|---------|
 | Documento | Fecha de emisión (con atajos *Hoy*, *Esta semana*, *Este mes*, *Mes pasado*, *Este año*), estado, tipo de ingreso, serie, Nº de ingreso, secuencial, monto (mínimo y máximo), concepto de ingreso, con o sin asiento contable, usuario que registró |
 | Tercero | Recibo de, cliente, RUC / cédula, observaciones |
+| Cheque | Nº de cheque (`cheque:001234`) y banco donde se deposita (`banco:pichincha`) |
 
 **Pestaña Búsqueda por detalle** (lo que hay dentro del ingreso). Es un único cuadro,
 **Buscar libremente dentro de los ingresos**: escriba un número de factura o
@@ -651,6 +677,7 @@ misma revisión al guardar:
 
 ## Historial de cambios
 
+- **3.34** — Columna **Cheque** en el listado, después de *Recibo de*: número de cada cheque recibido y banco donde se deposita, con los protestados tachados y un visto en los ya cobrados. También sale en el Excel y el PDF del listado. El número de cheque entra en la búsqueda libre, y la ventana de filtros suma **Nº de cheque** y **Banco donde se deposita**.
 - **3.33** — Pestaña **Asiento contable** de un **ingreso migrado** enlazado a su asiento del sistema anterior: el asiento ya se puede corregir y guardar (antes la pestaña lo mostraba sin dejar editarlo). Período contable cerrado lo sigue bloqueando. Ver *Corregir el asiento de un ingreso migrado* en *Asiento contable*.
 - **3.32** — Revisión de la Red Contable: al **aprobar** un documento *En revisión (Red)* pasa a *Registrado* con su asiento; al **rechazarlo** queda *Anulado* y libera el saldo.
 - **3.31** — Estado **En revisión (Red)**: lo que registra un miembro de la Red Contable reserva el saldo, pero no tiene asiento ni cuenta en bancos, caja ni reportes hasta que se aprueba; no se puede modificar, anular ni eliminar desde la empresa.

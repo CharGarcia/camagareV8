@@ -76,6 +76,9 @@ class EstadosFinancierosController extends BaseModuloController
             'establecimientosRuc' => count($idsGrupoRuc) > 1 ? $this->establecimientosAccesibles() : [],
             'idEmpresaActual' => $idEmpresa,
             'esSociedad' => $esSociedad,
+            // Columnas de etiqueta visibles en pantalla por vista (botón «Personalizar»):
+            // ['UN_PERIODO' => ['codigo' => true, 'ent_control' => true, 'cuenta' => true], 'PERIODOS' => …]
+            'columnasEf' => $this->columnasPantalla($idEmpresa),
             // "Generar asiento de ajuste" del cuadre con módulos: solo con permiso de crear asientos.
             'permAsientos' => \App\Helpers\Permisos::porRuta('modulos/asientos_contables'),
             'fullWidth' => true
@@ -239,9 +242,12 @@ class EstadosFinancierosController extends BaseModuloController
             $idUsuario = (int) $_SESSION['id_usuario'];
             $fechaInicio = $_GET['fecha_inicio'] ?? date('Y-01-01');
             $fechaFin = $_GET['fecha_fin'] ?? date('Y-12-31');
-            $idCentroCosto = !empty($_GET['centro_costo']) ? (int) $_GET['centro_costo'] : null;
-            $idProyecto = !empty($_GET['proyecto']) ? (int) $_GET['proyecto'] : null;
-            $nivel = !empty($_GET['nivel']) ? (int) $_GET['nivel'] : 5;
+            $fo = $this->aplicarFiltrosOcultos([
+                'centro_costo' => !empty($_GET['centro_costo']) ? (int) $_GET['centro_costo'] : null,
+                'proyecto'     => !empty($_GET['proyecto']) ? (int) $_GET['proyecto'] : null,
+                'nivel'        => !empty($_GET['nivel']) ? (int) $_GET['nivel'] : 5,
+            ]);
+            [$idCentroCosto, $idProyecto, $nivel] = [$fo['centro_costo'], $fo['proyecto'], (int) $fo['nivel']];
 
             $datos = $this->service->getConsolidadoRuc($idEmpresa, $idUsuario, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel);
 
@@ -311,13 +317,19 @@ class EstadosFinancierosController extends BaseModuloController
         $empresaNombre = $empresa['nombre_comercial'] ?: $empresa['nombre'];
         $rangoFechas = $fechaInicio . ' al ' . $fechaFin;
 
+        // Columnas y orientación del PDF según «Personalizar» (empresa + usuario). Sin
+        // personalizar: con Código, vertical en un periodo y apaisado por periodos.
+        $pers = \App\Services\modulos\ReportePersonalizacionService::crear()
+            ->resolver((int) $_SESSION['id_empresa'], $this->getRutaModulo(), self::vistaPersonalizacion($tipo));
+        $presentacionPdf = ['con_codigo' => isset($pers['pdf']['codigo']), 'horizontal' => $pers['horizontal']];
+
         if ($tipo === 'resultados_periodos' || $tipo === 'situacion_periodos') {
             $datos = $tipo === 'resultados_periodos'
                 ? $this->service->getEstadoResultadosPorPeriodos($idEmpresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel)
                 : $this->service->getEstadoSituacionFinancieraPorPeriodos($idEmpresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel);
 
             if ($formato === 'pdf') {
-                $this->service->exportarPdfPorPeriodos($tipo, $datos, $empresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel);
+                $this->service->exportarPdfPorPeriodos($tipo, $datos, $empresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel, $presentacionPdf);
             } else {
                 $this->service->exportarExcelPorPeriodos($tipo, $datos, $empresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel);
             }
@@ -344,7 +356,7 @@ class EstadosFinancierosController extends BaseModuloController
         }
 
         if ($formato === 'pdf') {
-            $this->service->exportarPdf($tipo, $datos, $empresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel);
+            $this->service->exportarPdf($tipo, $datos, $empresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel, $presentacionPdf);
         } else if ($formato === 'sri') {
             $ruc = $empresa['ruc'] ?? '';
             $this->service->exportarSri($tipo, $datos, $empresaNombre, $rangoFechas, $ruc);
@@ -403,6 +415,449 @@ class EstadosFinancierosController extends BaseModuloController
      * Diagnóstico Supercías: qué falta mapear o corregir para que los TXT (ESF/ERI/ECP/EFE)
      * salgan completos y cuadrados, con sugerencias de casillero por cuenta.
      */
+    // ─── Datos societarios (Presentación Supercias) ───────────────────────
+    // Ficha de la compañía, socios y administradores de la empresa ACTIVA. Ver es parte de
+    // leer el módulo; guardar/crear/eliminar piden su permiso. Son datos de toda la empresa:
+    // no se filtran por registros propios.
+
+    public function getDatosSocietariosAjax(): void
+    {
+        $this->requireLeer();
+        $this->responderSocietario(false, function (\App\Services\modulos\DatosSocietariosService $svc, int $idEmpresa): array {
+            if (!$svc->tablasListas()) {
+                return ['success' => true, 'sin_tablas' => true];
+            }
+            return ['success' => true, 'data' => $svc->getDatos($idEmpresa)];
+        });
+    }
+
+    public function guardarDatosSocietariosAjax(): void
+    {
+        $this->requireActualizar();
+        $this->responderSocietario(true, function ($svc, int $idEmpresa, int $idUsuario): array {
+            $svc->guardarFicha($idEmpresa, $idUsuario, $_POST);
+            return ['success' => true, 'mensaje' => 'Datos de la compañía guardados.', 'data' => $svc->getDatos($idEmpresa)];
+        });
+    }
+
+    public function guardarSocioAjax(): void
+    {
+        $id = (int) ($_POST['id'] ?? 0);
+        $id > 0 ? $this->requireActualizar() : $this->requireCrear();
+        $this->responderSocietario(true, function ($svc, int $idEmpresa, int $idUsuario) use ($id): array {
+            $svc->guardarSocio($idEmpresa, $idUsuario, $id, $_POST);
+            return ['success' => true, 'mensaje' => $id > 0 ? 'Socio actualizado.' : 'Socio registrado.', 'data' => $svc->getDatos($idEmpresa)];
+        });
+    }
+
+    public function eliminarSocioAjax(): void
+    {
+        $this->requireEliminar();
+        $this->responderSocietario(true, function ($svc, int $idEmpresa, int $idUsuario): array {
+            $svc->eliminarSocio($idEmpresa, $idUsuario, (int) ($_POST['id'] ?? 0));
+            return ['success' => true, 'mensaje' => 'Socio eliminado.', 'data' => $svc->getDatos($idEmpresa)];
+        });
+    }
+
+    public function guardarAdministradorAjax(): void
+    {
+        $id = (int) ($_POST['id'] ?? 0);
+        $id > 0 ? $this->requireActualizar() : $this->requireCrear();
+        $this->responderSocietario(true, function ($svc, int $idEmpresa, int $idUsuario) use ($id): array {
+            $svc->guardarAdministrador($idEmpresa, $idUsuario, $id, $_POST);
+            return ['success' => true, 'mensaje' => $id > 0 ? 'Administrador actualizado.' : 'Administrador registrado.', 'data' => $svc->getDatos($idEmpresa)];
+        });
+    }
+
+    public function eliminarAdministradorAjax(): void
+    {
+        $this->requireEliminar();
+        $this->responderSocietario(true, function ($svc, int $idEmpresa, int $idUsuario): array {
+            $svc->eliminarAdministrador($idEmpresa, $idUsuario, (int) ($_POST['id'] ?? 0));
+            return ['success' => true, 'mensaje' => 'Administrador eliminado.', 'data' => $svc->getDatos($idEmpresa)];
+        });
+    }
+
+    /** Ejecuta una acción de datos societarios y responde JSON (errores de validación, tal cual). */
+    private function responderSocietario(bool $escribe, callable $accion): void
+    {
+        $this->responderAccion($escribe, static fn (int $idEmpresa, int $idUsuario): array =>
+            $accion(new \App\Services\modulos\DatosSocietariosService(), $idEmpresa, $idUsuario));
+    }
+
+    // ─── Presentación anual (Presentación Supercias, Fase 2) ──────────────
+    // Paquete del año de la empresa ACTIVA: copia fija de los 4 estados y notas explicativas.
+    // Ver es parte de leer el módulo; crear, actualizar y eliminar piden su permiso. Son
+    // documentos de toda la empresa: no se filtran por registros propios.
+
+    public function getPresentacionesAjax(): void
+    {
+        $this->requireLeer();
+        $this->responderPresentacion(false, function ($svc, int $idEmpresa): array {
+            if (!$svc->tablasListas()) {
+                return ['success' => true, 'sin_tablas' => true];
+            }
+            return ['success' => true, 'data' => $svc->listar($idEmpresa)];
+        });
+    }
+
+    public function getPresentacionAjax(): void
+    {
+        $this->requireLeer();
+        $this->responderPresentacion(false, fn ($svc, int $idEmpresa): array =>
+            ['success' => true, 'data' => $svc->getDetalle((int) ($_GET['id'] ?? 0), $idEmpresa)]);
+    }
+
+    public function crearPresentacionAjax(): void
+    {
+        $this->requireCrear();
+        // Calcular los 4 estados de dos años puede tardar: no bloquear la sesión mientras tanto.
+        @set_time_limit(300);
+        $this->responderPresentacion(true, function ($svc, int $idEmpresa, int $idUsuario): array {
+            $r = $svc->crear($idEmpresa, $idUsuario, $_POST, $_POST['token_guardado'] ?? null);
+            return [
+                'success' => true, 'id' => $r['id'],
+                'mensaje' => $r['existente'] ? 'La presentación ya estaba creada; no se creó otra.' : 'Presentación creada con sus cifras y notas base.',
+                'lista' => $svc->listar($idEmpresa), 'data' => $svc->getDetalle($r['id'], $idEmpresa),
+            ];
+        }, true);
+    }
+
+    public function actualizarCifrasPresentacionAjax(): void
+    {
+        $this->requireActualizar();
+        @set_time_limit(300);
+        $this->responderPresentacion(true, function ($svc, int $idEmpresa, int $idUsuario): array {
+            $id = (int) ($_POST['id'] ?? 0);
+            $svc->actualizarCifras($id, $idEmpresa, $idUsuario);
+            return ['success' => true, 'mensaje' => 'Cifras actualizadas con la contabilidad de hoy.', 'lista' => $svc->listar($idEmpresa), 'data' => $svc->getDetalle($id, $idEmpresa)];
+        }, true);
+    }
+
+    public function guardarPresentacionAjax(): void
+    {
+        $this->requireActualizar();
+        $this->responderPresentacion(true, function ($svc, int $idEmpresa, int $idUsuario): array {
+            $id = (int) ($_POST['id'] ?? 0);
+            $svc->guardarDatos($id, $idEmpresa, $idUsuario, $_POST);
+            return ['success' => true, 'mensaje' => 'Datos guardados.', 'lista' => $svc->listar($idEmpresa), 'data' => $svc->getDetalle($id, $idEmpresa)];
+        });
+    }
+
+    public function estadoPresentacionAjax(): void
+    {
+        $this->requireActualizar();
+        $this->responderPresentacion(true, function ($svc, int $idEmpresa, int $idUsuario): array {
+            $id = (int) ($_POST['id'] ?? 0);
+            $estado = (string) ($_POST['estado'] ?? '');
+            $svc->cambiarEstado($id, $idEmpresa, $idUsuario, $estado);
+            return ['success' => true, 'mensaje' => $estado === 'cerrada' ? 'Presentación cerrada.' : 'Presentación reabierta.',
+                'lista' => $svc->listar($idEmpresa), 'data' => $svc->getDetalle($id, $idEmpresa)];
+        });
+    }
+
+    public function eliminarPresentacionAjax(): void
+    {
+        $this->requireEliminar();
+        $this->responderPresentacion(true, function ($svc, int $idEmpresa, int $idUsuario): array {
+            $svc->eliminar((int) ($_POST['id'] ?? 0), $idEmpresa, $idUsuario);
+            return ['success' => true, 'mensaje' => 'Presentación eliminada.', 'lista' => $svc->listar($idEmpresa)];
+        });
+    }
+
+    public function guardarNotaPresentacionAjax(): void
+    {
+        $idNota = (int) ($_POST['id'] ?? 0);
+        $idNota > 0 ? $this->requireActualizar() : $this->requireCrear();
+        $this->responderPresentacion(true, function ($svc, int $idEmpresa, int $idUsuario) use ($idNota): array {
+            $idP = (int) ($_POST['id_presentacion'] ?? 0);
+            $r = $svc->guardarNota($idEmpresa, $idUsuario, $idP, $idNota, $_POST, $_POST['token_guardado'] ?? null);
+            return ['success' => true, 'id' => $r['id'],
+                'mensaje' => $r['existente'] ? 'La nota ya estaba registrada; no se creó otra.' : ($idNota > 0 ? 'Nota actualizada.' : 'Nota agregada.'),
+                'data' => $svc->getDetalle($idP, $idEmpresa)];
+        });
+    }
+
+    public function eliminarNotaPresentacionAjax(): void
+    {
+        $this->requireEliminar();
+        $this->responderPresentacion(true, function ($svc, int $idEmpresa, int $idUsuario): array {
+            $idP = (int) ($_POST['id_presentacion'] ?? 0);
+            $svc->eliminarNota($idEmpresa, $idUsuario, $idP, (int) ($_POST['id'] ?? 0));
+            return ['success' => true, 'mensaje' => 'Nota eliminada.', 'data' => $svc->getDetalle($idP, $idEmpresa)];
+        });
+    }
+
+    public function moverNotaPresentacionAjax(): void
+    {
+        $this->requireActualizar();
+        $this->responderPresentacion(true, function ($svc, int $idEmpresa, int $idUsuario): array {
+            $idP = (int) ($_POST['id_presentacion'] ?? 0);
+            $svc->moverNota($idEmpresa, $idUsuario, $idP, (int) ($_POST['id'] ?? 0), (int) ($_POST['direccion'] ?? 0));
+            return ['success' => true, 'data' => $svc->getDetalle($idP, $idEmpresa)];
+        });
+    }
+
+    /** PDF del paquete (portada, 4 estados, notas y firmas), con la copia fija de las cifras. */
+    public function pdfPresentacion(): void
+    {
+        $this->requireLeer();
+        try {
+            (new \App\Services\modulos\PresentacionAnualService())->exportarPdf((int) ($_GET['id'] ?? 0), (int) $_SESSION['id_empresa']);
+        } catch (\Throwable $th) {
+            $this->responderErrorPdf($th);
+        }
+    }
+
+    // ─── Entrega de la presentación (Presentación Supercias, Fase 5) ───────
+    // Lista de entrega, adjuntos externos (auditoría externa, anexos) y ZIP con todo.
+
+    public function getEntregaPresentacionAjax(): void
+    {
+        $this->requireLeer();
+        $this->responderAccion(false, function (int $idEmpresa): array {
+            $svc = new \App\Services\modulos\PresentacionEntregaService();
+            if (!$svc->tablasListas()) {
+                return ['success' => true, 'sin_tablas' => true];
+            }
+            return ['success' => true, 'data' => $svc->estado((int) ($_GET['id_presentacion'] ?? 0), $idEmpresa)];
+        });
+    }
+
+    public function subirAdjuntoPresentacionAjax(): void
+    {
+        $this->requireActualizar();
+        $this->responderAccion(true, function (int $idEmpresa, int $idUsuario): array {
+            $svc = new \App\Services\modulos\PresentacionEntregaService();
+            $idP = (int) ($_POST['id_presentacion'] ?? 0);
+            $r = $svc->subir($idEmpresa, $idUsuario, $idP, $_POST, $_FILES['archivo'] ?? null);
+            return ['success' => true, 'mensaje' => $r['reemplazados'] ? 'Archivo subido; reemplazó al informe anterior.' : 'Archivo subido.',
+                'data' => $svc->estado($idP, $idEmpresa)];
+        });
+    }
+
+    public function eliminarAdjuntoPresentacionAjax(): void
+    {
+        $this->requireEliminar();
+        $this->responderAccion(true, function (int $idEmpresa, int $idUsuario): array {
+            $svc = new \App\Services\modulos\PresentacionEntregaService();
+            $idP = $svc->eliminarAdjunto($idEmpresa, $idUsuario, (int) ($_POST['id'] ?? 0));
+            return ['success' => true, 'mensaje' => 'Adjunto eliminado.', 'data' => $svc->estado($idP, $idEmpresa)];
+        });
+    }
+
+    /** PDF de un adjunto (auditoría externa u otro anexo). */
+    public function adjuntoPresentacion(): void
+    {
+        $this->requireLeer();
+        try {
+            $a = (new \App\Services\modulos\PresentacionEntregaService())->adjunto((int) ($_GET['id'] ?? 0), (int) $_SESSION['id_empresa']);
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: inline; filename="' . str_replace(['"', "\r", "\n"], '', $a['nombre']) . '"');
+            header('Content-Length: ' . strlen($a['contenido']));
+            header('Cache-Control: private, no-store');
+            echo $a['contenido'];
+        } catch (\Throwable $th) {
+            $this->responderErrorPdf($th);
+        }
+    }
+
+    /** ZIP de entrega: documentos (firmados si se firmaron), adjuntos e índice. */
+    public function zipPresentacion(): void
+    {
+        $this->requireLeer();
+        @set_time_limit(300);
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        session_write_close();
+        try {
+            $z = (new \App\Services\modulos\PresentacionEntregaService())->zip((int) ($_GET['id'] ?? 0), $idEmpresa, $idUsuario);
+            try {
+                header('Content-Type: application/zip');
+                header('Content-Disposition: attachment; filename="' . $z['nombre'] . '"');
+                header('Content-Length: ' . filesize($z['ruta']));
+                header('Cache-Control: private, no-store');
+                readfile($z['ruta']);
+            } finally {
+                @unlink($z['ruta']);
+            }
+        } catch (\Throwable $th) {
+            $this->responderErrorPdf($th);
+        }
+    }
+
+    // ─── Firmas electrónicas de la presentación (Presentación Supercias, Fase 4) ───
+    // Iniciar, firmar con la firma de la empresa y enviar enlaces piden permiso de actualizar.
+    // La firma por enlace es pública: FirmaPresentacionController (/firmar-presentacion/{token}).
+
+    public function getFirmasPresentacionAjax(): void
+    {
+        $this->requireLeer();
+        $this->responderAccion(false, function (int $idEmpresa): array {
+            $svc = new \App\Services\modulos\PresentacionFirmasService();
+            if (!$svc->tablasListas()) {
+                return ['success' => true, 'sin_tablas' => true];
+            }
+            $conEnlaces = !empty($this->getPermisos()['actualizar']);
+            return ['success' => true, 'data' => $svc->estado((int) ($_GET['id_presentacion'] ?? 0), $idEmpresa, $conEnlaces)];
+        });
+    }
+
+    public function iniciarFirmasPresentacionAjax(): void
+    {
+        $this->requireActualizar();
+        @set_time_limit(300);
+        $this->responderAccion(true, function (int $idEmpresa, int $idUsuario): array {
+            $svc = new \App\Services\modulos\PresentacionFirmasService();
+            $idP = (int) ($_POST['id_presentacion'] ?? 0);
+            $svc->iniciar($idEmpresa, $idUsuario, $idP);
+            return ['success' => true, 'mensaje' => 'Firmas iniciadas: se generaron los PDF y la lista de firmantes.', 'data' => $svc->estado($idP, $idEmpresa, true)];
+        }, true);
+    }
+
+    public function correoFirmantePresentacionAjax(): void
+    {
+        $this->requireActualizar();
+        $this->responderAccion(true, function (int $idEmpresa, int $idUsuario): array {
+            $svc = new \App\Services\modulos\PresentacionFirmasService();
+            $svc->guardarCorreo($idEmpresa, $idUsuario, (int) ($_POST['id_firmante'] ?? 0), (string) ($_POST['correo'] ?? ''));
+            return ['success' => true, 'mensaje' => 'Correo guardado.',
+                'data' => $svc->estado((int) ($_POST['id_presentacion'] ?? 0), $idEmpresa, true)];
+        });
+    }
+
+    public function enviarFirmaPresentacionAjax(): void
+    {
+        $this->requireActualizar();
+        $this->responderAccion(true, function (int $idEmpresa, int $idUsuario): array {
+            $svc = new \App\Services\modulos\PresentacionFirmasService();
+            $correo = $svc->enviarEnlace($idEmpresa, $idUsuario, (int) ($_POST['id_firmante'] ?? 0));
+            return ['success' => true, 'mensaje' => 'Enlace de firma enviado a ' . $correo . '.',
+                'data' => $svc->estado((int) ($_POST['id_presentacion'] ?? 0), $idEmpresa, true)];
+        }, true);
+    }
+
+    public function firmarEmpresaPresentacionAjax(): void
+    {
+        $this->requireActualizar();
+        @set_time_limit(300);
+        $this->responderAccion(true, function (int $idEmpresa, int $idUsuario): array {
+            $svc = new \App\Services\modulos\PresentacionFirmasService();
+            $svc->firmarConEmpresa($idEmpresa, $idUsuario, (int) ($_POST['id_firmante'] ?? 0), (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+            return ['success' => true, 'mensaje' => 'Documentos firmados con la firma electrónica de la empresa.',
+                'data' => $svc->estado((int) ($_POST['id_presentacion'] ?? 0), $idEmpresa, true)];
+        }, true);
+    }
+
+    /** PDF vigente de un documento en firma (con las firmas que ya lleve). */
+    public function pdfFirmadoPresentacion(): void
+    {
+        $this->requireLeer();
+        try {
+            $a = (new \App\Services\modulos\PresentacionFirmasService())->archivo(
+                (int) ($_GET['id_presentacion'] ?? 0), (string) ($_GET['documento'] ?? ''), (int) $_SESSION['id_empresa']);
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: inline; filename="' . $a['nombre'] . '"');
+            header('Content-Length: ' . strlen($a['contenido']));
+            header('Cache-Control: private, no-store');
+            echo $a['contenido'];
+        } catch (\Throwable $th) {
+            $this->responderErrorPdf($th);
+        }
+    }
+
+    // ─── Documentos de la presentación (Presentación Supercias, Fase 3) ────
+    // Informe de gerencia, informe del comisario, acta de la junta y nómina. Generarlos o
+    // editarlos modifica la presentación: piden permiso de actualizar.
+
+    public function getDocumentosPresentacionAjax(): void
+    {
+        $this->requireLeer();
+        $this->responderAccion(false, function (int $idEmpresa): array {
+            $svc = new \App\Services\modulos\PresentacionDocumentosService();
+            if (!$svc->tablasListas()) {
+                return ['success' => true, 'sin_tablas' => true];
+            }
+            return ['success' => true, 'data' => $svc->listar((int) ($_GET['id_presentacion'] ?? 0), $idEmpresa)];
+        });
+    }
+
+    public function guardarDocumentoPresentacionAjax(): void
+    {
+        $this->requireActualizar();
+        $this->responderAccion(true, function (int $idEmpresa, int $idUsuario): array {
+            $svc = new \App\Services\modulos\PresentacionDocumentosService();
+            $idP = (int) ($_POST['id_presentacion'] ?? 0);
+            $regenerar = ($_POST['regenerar'] ?? '0') === '1';
+            $svc->guardar($idEmpresa, $idUsuario, $idP, (string) ($_POST['tipo'] ?? ''), $_POST, $regenerar);
+            return ['success' => true, 'mensaje' => $regenerar ? 'Texto base generado. Revíselo y complete lo que está entre corchetes.' : 'Documento guardado.',
+                'data' => $svc->listar($idP, $idEmpresa)];
+        });
+    }
+
+    /** PDF de un documento de la presentación (texto guardado, tablas y firmas). */
+    public function pdfDocumentoPresentacion(): void
+    {
+        $this->requireLeer();
+        try {
+            (new \App\Services\modulos\PresentacionDocumentosService())->exportarPdf(
+                (int) ($_GET['id_presentacion'] ?? 0), (string) ($_GET['tipo'] ?? ''), (int) $_SESSION['id_empresa']);
+        } catch (\Throwable $th) {
+            $this->responderErrorPdf($th);
+        }
+    }
+
+    /** Error de un PDF: el mensaje de validación tal cual; cualquier otro, genérico y registrado. */
+    private function responderErrorPdf(\Throwable $th): void
+    {
+        $esValidacion = ($th instanceof \InvalidArgumentException || $th instanceof \RuntimeException) && !($th instanceof \PDOException);
+        if (!$esValidacion) {
+            \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => 'pdf']);
+        }
+        $msg = $esValidacion ? $th->getMessage() : 'No se pudo generar el archivo. Intente de nuevo.';
+        http_response_code(400);
+        if (!empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['error' => $msg]);
+        } else {
+            echo htmlspecialchars($msg);
+        }
+    }
+    private function responderPresentacion(bool $escribe, callable $accion, bool $liberarSesion = false): void
+    {
+        $this->responderAccion($escribe, static fn (int $idEmpresa, int $idUsuario): array =>
+            $accion(new \App\Services\modulos\PresentacionAnualService(), $idEmpresa, $idUsuario), $liberarSesion);
+    }
+
+    /**
+     * Ejecuta una acción del módulo y responde JSON: los errores de validación (InvalidArgument /
+     * Runtime) se muestran tal cual; los de base de datos y cualquier otro, con un mensaje genérico
+     * y quedan en el registro de errores. $liberarSesion: suelta la sesión antes de un cálculo largo.
+     */
+    private function responderAccion(bool $escribe, callable $accion, bool $liberarSesion = false): void
+    {
+        if ($escribe && ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->json(['success' => false, 'error' => 'Método no permitido.'], 405);
+        }
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        if ($liberarSesion) {
+            session_write_close();
+        }
+        try {
+            $this->json($accion($idEmpresa, $idUsuario));
+        } catch (\PDOException $th) {
+            // PDOException es un RuntimeException: no mostrar el detalle de la base al usuario.
+            \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['success' => false, 'error' => 'No se pudo completar la operación. Intente de nuevo.']);
+        } catch (\InvalidArgumentException | \RuntimeException $e) {
+            $this->json(['success' => false, 'error' => $e->getMessage()]);
+        } catch (\Throwable $th) {
+            \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['success' => false, 'error' => 'No se pudo completar la operación. Intente de nuevo.']);
+        }
+    }
+
     public function diagnosticoSuperciasAjax(): void
     {
         try {
@@ -515,7 +970,7 @@ class EstadosFinancierosController extends BaseModuloController
         $idEmpresa = $todos ? (int) $_SESSION['id_empresa'] : $this->empresaReporte();
         $propia = !$todos && $idEmpresa === (int) $_SESSION['id_empresa'];
 
-        return [
+        return $this->aplicarFiltrosOcultos([
             'todos'        => $todos,
             'id_empresa'   => $idEmpresa,
             'fecha_inicio' => $_GET['fecha_inicio'] ?? date('Y-01-01'),
@@ -523,7 +978,36 @@ class EstadosFinancierosController extends BaseModuloController
             'centro_costo' => $propia && !empty($_GET['centro_costo']) ? (int) $_GET['centro_costo'] : null,
             'proyecto'     => $propia && !empty($_GET['proyecto']) ? (int) $_GET['proyecto'] : null,
             'nivel'        => !empty($_GET['nivel']) ? (int) $_GET['nivel'] : 5,
-        ];
+        ]);
+    }
+
+    /**
+     * Un filtro oculto con «Personalizar» (Nivel, C. Costo, Proyecto) no filtra: vuelve a su
+     * valor por defecto aunque el navegador mande otro (p. ej. un favorito guardado antes).
+     */
+    private function aplicarFiltrosOcultos(array $f): array
+    {
+        return \App\Services\modulos\ReportePersonalizacionService::crear()
+            ->aplicarFiltrosOcultos((int) $_SESSION['id_empresa'], $this->getRutaModulo(), $f);
+    }
+
+    /** Visibilidad en pantalla de las columnas de etiqueta, por vista del catálogo. */
+    private function columnasPantalla(int $idEmpresa): array
+    {
+        $svc = \App\Services\modulos\ReportePersonalizacionService::crear();
+        $out = [];
+        foreach (['UN_PERIODO', 'PERIODOS'] as $vista) {
+            foreach ($svc->pantallaJs($idEmpresa, $this->getRutaModulo(), $vista) as $col) {
+                $out[$vista][$col['clave']] = (bool) $col['visible'];
+            }
+        }
+        return $out;
+    }
+
+    /** Vista del catálogo de Personalizar (ColumnasReporte) según el tipo de reporte. */
+    private static function vistaPersonalizacion(string $tipo): string
+    {
+        return str_ends_with($tipo, '_periodos') ? 'PERIODOS' : 'UN_PERIODO';
     }
 
     /** Datos del reporte $tipo para el establecimiento elegido, o de cada uno si se pidió "Todos". */

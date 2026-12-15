@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/estados_financieros
 tipo: modulo
 visibilidad: todos
-etiquetas: estados financieros, cuadre con modulos, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior
-version: 1.27
+etiquetas: estados financieros, cuadre con modulos, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior, datos societarios, socios, accionistas, nomina de socios, administradores, gerente general, presidente, comisario, capital suscrito, capital pagado, expediente supercias, objeto social, niif para pymes, marco contable, representante legal, correo del contador, personalizar, quitar columna codigo, ocultar filtros, pdf horizontal, presentacion anual, paquete anual, estados financieros comparativos, año anterior, notas explicativas, notas a los estados financieros, supercias, superintendencia de compañias, balance anual, estado de cambios en el patrimonio pdf, estado de flujos de efectivo pdf, cerrar presentacion, actualizar cifras, informe de gerencia, informe del gerente, informe del comisario, acta de junta general, acta de junta universal, junta ordinaria, quorum, convocatoria, destino de utilidades, reserva legal, dividendos, utilidades acumuladas, nomina de administradores, documentos para la superintendencia, aprobacion de balances, firma electronica, firmar balances, firmar estados financieros, firma del contador, firma de socios, p12, pfx, firmaec, enlace de firma, firmar por correo, documentos firmados, varias firmas en un pdf, zip, paquete de entrega, cargar a la superintendencia, portal supercias, informe de auditoria externa, auditoria externa, anexos, subir pdf
+version: 1.32
 orden: 50
 estado: activo
 ---
@@ -97,6 +97,26 @@ indica que no los refleja.
 - Debajo, el **reporte**, con las exportaciones (PDF, Excel, Renta SRI,
   Supercias…) y *Consolidado por RUC* en su cabecera. La
   página completa baja al recorrer el reporte.
+- En la cabecera de la tarjeta, a la derecha: **Datos societarios** (solo
+  sociedades, ver más abajo) y **Personalizar**.
+
+### Personalizar el reporte
+
+El botón **Personalizar** permite, a cada usuario para sí mismo y a los
+administradores (nivel 2 y 3) para toda la empresa:
+
+- Quitar la columna **Código** (en pantalla y en el PDF; su espacio pasa a la
+  columna Cuenta) y la columna **Ent. control** (solo existe en pantalla).
+- Elegir si el **PDF** sale vertical u horizontal. *Automática* es lo de
+  siempre: vertical para un periodo y horizontal para el comparativo por meses.
+- Ocultar los filtros **Nivel**, **C. Costo** y **Proyecto**. Un filtro oculto
+  deja de filtrar: el reporte sale con todos los niveles, todos los centros de
+  costo y todos los proyectos.
+
+Se configura por separado para *Situación financiera y resultados* y para *Por
+periodos*. Las columnas de valores (niveles o meses) siempre se muestran y el
+**Excel** conserva su diseño. Sin personalizar, el reporte sale igual que
+antes. Ver [Personalizar un reporte](guias/personalizar-reportes).
 
 ### Formatos de exportación
 
@@ -268,6 +288,240 @@ casillero ESF o ERI, y se corrige asignándoselo desde Plan de Cuentas o pulsand
 el código en el reporte. Si el tercer control no cuadra, revise cuentas de
 capital de trabajo sin ESF, asientos de saldos iniciales sin tipo *apertura* y
 ajustes sin efectivo pendientes de fórmula.
+
+## Datos societarios: compañía, socios y administradores
+
+Solo en **sociedades** (tercer dígito del RUC 9 o 6). El botón **Datos
+societarios** de la tarjeta de filtros abre una ventana con tres pestañas. Son
+la base de los documentos que la compañía presenta cada año a la
+Superintendencia de Compañías: las notas a los estados financieros (ver
+*Presentación anual*), el informe de gerencia, el informe del comisario, el acta
+de la junta y la nómina de administradores y socios (pestaña *Documentos*).
+
+- **Compañía**: tipo (S.A., Cía. Ltda., S.A.S. u otra), expediente de la
+  Superintendencia, capital suscrito y pagado, valor nominal de cada acción o
+  participación, fechas de constitución e inscripción en el Registro Mercantil,
+  plazo, objeto social, marco contable (NIIF para PYMES o NIIF completas), si
+  tiene **comisario** y los correos del representante legal y del contador. Se
+  guarda con **Guardar datos de la compañía**.
+- **Socios / accionistas**: identificación (cédula, RUC o pasaporte; la cédula y
+  el RUC se validan), nombre, tipo de persona, nacionalidad, capital, número de
+  acciones o participaciones, correo y estado. El **%** de cada socio se calcula
+  sobre el capital de los socios **activos**. No se puede registrar dos veces la
+  misma identificación.
+- **Administradores**: cargo (Gerente General, Presidente, Comisario,
+  Secretario u otro), identificación, nombre, correo, fecha de nombramiento,
+  período en años, inscripción en el Registro Mercantil y estado. Solo **uno**
+  puede estar marcado como **representante legal**: al marcar a otro, el
+  anterior se desmarca solo. Un administrador inactivo no puede ser
+  representante legal.
+
+Arriba de las pestañas aparecen avisos, sin impedir guardar, cuando el capital
+de los socios activos no suma el capital suscrito, cuando ningún administrador
+activo es representante legal o cuando la compañía tiene comisario y no hay
+ninguno activo.
+
+El nombre y la cédula del representante legal y del contador que salen en las
+**firmas del PDF y del Excel** de los reportes se siguen tomando de
+*Configuración › Empresas*. En la **presentación anual** firma como representante
+legal el administrador activo marcado como tal (si no hay, el de la empresa).
+
+**Permisos**: ver la ventana es parte de ver el módulo; guardar los datos de la
+compañía y editar un socio o administrador piden **actualizar**, registrar uno
+nuevo pide **crear** y eliminar pide **eliminar**. Los socios y administradores
+son de toda la empresa (no se limitan a los registros propios). Cada cambio
+queda en el registro de auditoría y eliminar no borra el registro (queda
+marcado como eliminado).
+
+## Presentación anual a la Superintendencia: estados comparativos y notas
+
+Solo en **sociedades**. El botón **Presentación anual** de la tarjeta de filtros abre
+el paquete del año que la compañía presenta a la Superintendencia de Compañías.
+
+### Crear la presentación de un año
+
+Pulse **Nueva presentación**, elija el **año** y el **nivel de cuentas** que
+mostrarán los estados, y pulse **Crear**. Puede tardar unos segundos: el sistema
+calcula los cuatro estados del año y del año anterior. Hay **una presentación por
+año**.
+
+Las cifras son una **copia fija** de la contabilidad en ese momento: asientos de
+producción de toda la empresa, sin centro de costo ni proyecto, con los mismos
+cálculos del reporte en pantalla. Si después corrige un asiento, la presentación
+no cambia sola: use **Actualizar cifras** (las notas se conservan).
+
+### Pestaña Resumen
+
+Totales del año y del anterior (activo, pasivo, patrimonio, ingresos, costos,
+gastos y resultado) y avisos si el estado de situación no cuadra o si el Estado
+de cambios en el patrimonio o el de flujos de efectivo no se pudieron calcular
+(revise el mapeo con *Revisar Supercias* y actualice las cifras). Aquí se cambia
+el **nivel de cuentas** y se escriben observaciones internas, que no salen en el
+PDF.
+
+### Pestaña Notas
+
+Al crear la presentación se generan notas base que se deben revisar y completar:
+
+- **Información general** y **Bases de preparación**, con los Datos societarios
+  (lo que falta aparece entre corchetes, p. ej. *[describa el objeto social]*).
+- **Resumen de las principales políticas contables**: texto base para ajustar.
+- **Una nota por cuenta** con saldo y subcuentas (nivel 3 del estado de situación
+  y nivel 2 del de resultados), que lleva al final el **detalle de la cuenta** con
+  los dos años.
+- **Capital social**, con la lista de socios o accionistas activos.
+- **Hechos posteriores** y **Aprobación de los estados financieros**.
+
+Cada nota se edita con un editor de texto (negrita, listas, títulos, alineación).
+En **Agregar al final** se elige si la nota termina con el detalle de una cuenta
+o con los socios; esas tablas se toman siempre de las cifras de la presentación y
+de Datos societarios, no se escriben a mano. Las notas se **numeran por orden** al
+imprimir y se reordenan con las flechas. En los estados, la columna **Nota**
+indica qué nota detalla cada cuenta.
+
+### Pestaña Documentos: informes, acta y nómina
+
+Además de los estados y las notas, la Superintendencia pide documentos redactados.
+La pestaña **Documentos** los prepara:
+
+| Documento | Firma | Cuándo aplica |
+|---|---|---|
+| Informe de gerencia a la junta | Representante legal | Siempre |
+| Informe del comisario | Comisario | S.A. o compañía marcada con comisario en Datos societarios |
+| Acta de la junta general | Presidente y secretario (y todos los asistentes si es universal) | Siempre |
+| Nómina de administradores y socios | Representante legal | Siempre |
+
+Pulse el lápiz de un documento, complete sus datos y pulse **Generar texto
+base**: el sistema redacta el documento con esos datos, las cifras de la
+presentación y los Datos societarios. Después lo puede editar como una nota y
+pulsar **Guardar**. Lo que el sistema no conoce va **[entre corchetes]** para que
+usted lo complete. Volver a generar reemplaza el texto escrito (lo pregunta antes).
+
+Las marcas `[[CIFRAS]]`, `[[INDICADORES]]`, `[[DESTINO_UTILIDADES]]`,
+`[[ASISTENTES]]`, `[[ADMINISTRADORES]]` y `[[SOCIOS]]` se cambian por tablas en
+el PDF, con los datos del momento. Puede moverlas o borrarlas, pero no cambiar
+su texto.
+
+Datos de cada documento (todos piden **fecha**, posterior al 31 de diciembre del
+año, y **ciudad**):
+
+- **Informe de gerencia**: 15 % de trabajadores e impuesto a la renta (solo si
+  todavía no están registrados como gasto), **reserva legal %** (10 % en S.A. y
+  S.A.S., 5 % en Cía. Ltda., editable) y **dividendos**. La ventana muestra el
+  cálculo: utilidad a distribuir, reserva legal, dividendos y lo que queda como
+  utilidades acumuladas. Los dividendos no pueden pasar de lo que queda después
+  de la reserva.
+- **Informe del comisario**: nombre e identificación (se proponen del
+  administrador con cargo Comisario).
+- **Acta de la junta**: tipo de junta, convocatoria, hora, lugar, quién preside,
+  secretario (con su C.I., necesaria para firmar) y **asistentes** (con quién los representa, si es el caso). El
+  destino de utilidades del acta es el del informe de gerencia.
+- **Nómina**: solo fecha y ciudad; las tablas salen de Datos societarios.
+
+**Quórum** (sobre el capital de los socios activos): la junta **universal**
+necesita todo el capital presente; la **ordinaria en primera convocatoria**,
+más de la mitad; en **segunda convocatoria** se instala con los presentes. La
+ventana lo indica con un visto o una alerta y el sistema no guarda un acta sin
+quórum.
+
+Cada documento tiene su **PDF** con las firmas que le corresponden. Los
+documentos solo se editan con la presentación en borrador; generarlos o
+guardarlos pide permiso de **actualizar**.
+
+### Pestaña Firmas: firma electrónica de los documentos
+
+Con la presentación **cerrada**, la pestaña **Firmas** firma electrónicamente
+los PDF que se presentan a la Superintendencia.
+
+1. Pulse **Iniciar firmas**. El sistema genera el PDF de los estados
+   financieros con sus notas y el de cada documento ya guardado, y arma la
+   lista de firmantes: cada persona aparece **una sola vez**, con todos los
+   documentos que le toca firmar (por ejemplo, el gerente firma los estados,
+   el informe de gerencia, la nómina y, si preside la junta, el acta).
+2. **Representante legal**: el botón de la pluma firma sus documentos con la
+   **firma electrónica de la empresa** (Configuración › Empresas). Solo funciona
+   si el certificado trae la cédula del representante; si no, envíele el enlace.
+3. **Los demás** (contador, comisario, socios, presidente y secretario de la
+   junta): escriba su correo, guárdelo con el visto y pulse el sobre. Les llega
+   un correo con los PDF adjuntos y un enlace. En el enlace ven sus documentos,
+   suben el archivo de su firma (.p12 o .pfx) y escriben su clave. **La firma y
+   la clave no se guardan**: se usan solo para firmar en ese momento.
+
+Cada firma se agrega al final del PDF sin alterar las anteriores, así que el
+documento final lleva todas las firmas válidas (se pueden revisar en Adobe
+Reader o en el validador de FirmaEC). El sistema comprueba antes de firmar que
+el certificado esté **vigente** y que sea **de esa persona** (su identificación
+debe estar en el certificado). El botón PDF de cada documento descarga la
+versión con las firmas que lleve hasta ese momento; el **Registro de firmas**
+muestra quién firmó, cuándo, con qué certificado, de qué forma y desde qué IP.
+
+Requisitos: cada firmante necesita **nombre e identificación** (socios y
+administradores en Datos societarios; el contador en Configuración › Empresas,
+su RUC de persona natural vale; en el acta, la C.I. de quien preside y del
+secretario).
+
+Cosas a saber:
+
+- Después de **8 intentos fallidos** (clave o certificado equivocados) el
+  enlace se bloquea; **reenviarlo** lo desbloquea.
+- El enlace solo funciona mientras la presentación siga cerrada y la empresa
+  esté activa. **Reabrir la presentación anula todas las firmas** y los enlaces
+  enviados: al volver a cerrarla hay que iniciar las firmas otra vez.
+- Iniciar, firmar con la firma de la empresa y enviar enlaces piden permiso de
+  **actualizar**; cada acción queda en el registro de auditoría.
+
+### Pestaña Entrega: ZIP para el portal de la Superintendencia
+
+La pestaña **Entrega** muestra todo lo que se carga en el portal de la
+Superintendencia de Compañías y en qué estado está cada documento: **Firmado**,
+**Firmas pendientes** (con los nombres de quienes faltan), **Generado sin
+firmar**, **Falta** (todavía no se generó en la pestaña Documentos) o **No
+aplica** (por ejemplo, el informe del comisario en una compañía sin comisario).
+
+**Adjuntos.** Los documentos que no hace el sistema se suben en PDF (hasta
+20 MB):
+
+- **Informe de auditoría externa**, si la compañía está obligada. Hay uno solo;
+  si sube otro, reemplaza al anterior.
+- **Otro anexo**, con una descripción (por ejemplo, un certificado o un
+  poder). Puede subir varios.
+
+Cada adjunto se puede ver y eliminar. El sistema guarda su huella digital y
+avisa si el archivo cambió en el servidor después de subirlo.
+
+**Descargar ZIP** (con la presentación cerrada) arma un solo archivo con todo,
+numerado en el orden de entrega:
+
+1. Estados financieros y notas.
+2. Informe de gerencia, informe del comisario, acta de la junta y nómina (los
+   que apliquen y estén generados).
+3. Informe de auditoría externa y los demás anexos.
+4. `00_Indice.txt`, con el contenido, el estado de firmas de cada documento y
+   la lista de lo que quedó pendiente.
+
+Si se iniciaron las firmas, cada documento va con las firmas que lleve (el
+nombre termina en `_firmado` cuando ya las tiene todas). Si hay documentos sin
+firmar o pendientes, el sistema lo avisa antes de descargar. Cada descarga del
+ZIP queda en el registro de auditoría.
+
+### PDF del paquete
+
+El botón PDF genera, en un solo archivo: portada, **Estado de situación
+financiera** y **Estado de resultados integrales** (año y año anterior), **Estado
+de cambios en el patrimonio** (año), **Estado de flujos de efectivo** (año y año
+anterior) y las **notas**, cada parte con las firmas del representante legal y
+del contador. Los valores negativos van entre paréntesis y los ceros como guion.
+
+### Cerrar y reabrir
+
+**Cerrar** deja la presentación como se presentó: ya no se actualizan las cifras
+ni se editan las notas. **Reabrir** la vuelve a borrador. Solo se elimina en
+borrador.
+
+**Permisos**: ver es parte de ver el módulo; crear una presentación o una nota
+pide **crear**; actualizar cifras, editar, ordenar, cerrar y reabrir piden
+**actualizar**; eliminar pide **eliminar**. Las presentaciones son de toda la
+empresa y cada cambio queda en el registro de auditoría.
 
 ## Ver o editar una cuenta desde el reporte
 
@@ -523,6 +777,11 @@ los otros módulos.
 
 ## Historial de cambios
 
+- **1.32** — Pestaña **Entrega** en la Presentación anual: estado de cada documento, adjuntos en PDF (informe de auditoría externa y otros anexos) y **ZIP** de entrega con los documentos firmados, los adjuntos y un índice. Las firmas reconocen la cédula en cualquier campo de texto del certificado, también en las extensiones de la entidad certificadora.
+- **1.31** — Pestaña **Firmas** en la Presentación anual: firma electrónica de los estados financieros y de los documentos; el representante firma con la firma de la empresa y los demás por un enlace enviado por correo con su propio .p12; varias firmas válidas en cada PDF y registro de firmas. En el acta, identificación de quien preside y del secretario.
+- **1.30** — Pestaña **Documentos** en la Presentación anual: informe de gerencia (con destino de utilidades), informe del comisario, acta de la junta general (con control de quórum) y nómina de administradores y socios; texto base editable y PDF de cada uno con sus firmas.
+- **1.29** — Botón **Presentación anual** (solo sociedades): paquete del año para la Superintendencia con copia fija de las cifras, los 4 estados comparativos en PDF (año y año anterior), notas explicativas editables con notas base, firmas y cierre de la presentación.
+- **1.28** — Botón **Datos societarios** (solo sociedades): ficha de la compañía, socios o accionistas y administradores, base de los documentos para la Superintendencia de Compañías. Botón **Personalizar**: quitar las columnas Código y Ent. control, orientación del PDF y ocultar los filtros Nivel, C. Costo y Proyecto.
 - **1.27** — El mayor auxiliar abre con la fila **SALDO INICIAL** (saldo al día anterior a la fecha inicial, con la regla del módulo Mayores) y el saldo de cada movimiento parte de él.
 - **1.26** — El mayor auxiliar termina con las filas **TOTALES** y **SALDO FINAL** (saldo de la cuenta a la fecha final).
 - **1.25** — El botón **Mostrar** pasa al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros.

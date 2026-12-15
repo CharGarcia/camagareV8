@@ -186,6 +186,9 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
                 ['tab' => $tI, 'key' => 'cliente',     'label' => 'Cliente',            'icon' => 'bi-person',          'type' => 'text',         'grupo' => 'Tercero', 'col' => 3],
                 ['tab' => $tI, 'key' => 'ruc',         'label' => 'RUC / Cédula',       'icon' => 'bi-card-text',       'type' => 'text',         'grupo' => 'Tercero', 'col' => 3],
                 ['tab' => $tI, 'key' => 'observaciones','label' => 'Observaciones',     'icon' => 'bi-chat-left-text',  'type' => 'text',         'grupo' => 'Tercero', 'col' => 3],
+                // Cheque (columna "Cheque" del listado)
+                ['tab' => $tI, 'key' => 'cheque',      'label' => 'Nº de cheque',       'icon' => 'bi-credit-card-2-front', 'type' => 'text',     'grupo' => 'Cheque', 'col' => 3, 'placeholder' => '001234'],
+                ['tab' => $tI, 'key' => 'banco',       'label' => 'Banco donde se deposita', 'icon' => 'bi-bank',       'type' => 'text',         'grupo' => 'Cheque', 'col' => 3, 'placeholder' => 'Pichincha'],
             ];
             if ($conProyecto) {
                 // Todos los proyectos de la empresa (también cerrados): un ingreso viejo puede ser de uno ya terminado.
@@ -247,6 +250,7 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
                     'fecha_emision'  => 'Fecha',
                     'tipo_ingreso'   => 'Tipo',
                     'recibo_de'      => 'Recibo de',
+                    'cheques'        => 'Cheque',
                     'observaciones'  => 'Observaciones',
                     ...($conProyecto ? ['proyecto' => 'Proyecto'] : []),
                     'monto_total'    => 'Monto',
@@ -290,6 +294,8 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
                         <th class="sortable-header" role="button" data-sort="recibo_de" data-col="recibo_de">
                             Recibo de <i class="bi <?= $ordenCol === 'recibo_de' ? ($ordenDir === 'ASC' ? 'bi-sort-alpha-down text-primary' : 'bi-sort-alpha-up text-primary') : 'bi-arrow-down-up small text-muted' ?> ms-1"></i>
                         </th>
+                        <?php // Sin orden: un ingreso puede tener varios cheques. Se busca con cheque: / banco: o con el número en el buscador. ?>
+                        <th data-col="cheques" title="Número de los cheques recibidos y banco donde se depositan (el de la forma de cobro)">Cheque</th>
                         <th class="sortable-header" role="button" data-sort="observaciones" data-col="observaciones">
                             Observaciones <i class="bi <?= $ordenCol === 'observaciones' ? ($ordenDir === 'ASC' ? 'bi-sort-alpha-down text-primary' : 'bi-sort-alpha-up text-primary') : 'bi-arrow-down-up small text-muted' ?> ms-1"></i>
                         </th>
@@ -309,7 +315,7 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
                 <tbody id="tbodyIngresos">
                     <?php if (empty($rows)): ?>
                         <tr>
-                            <td colspan="<?= $conProyecto ? 8 : 7 ?>" class="text-center py-5 text-muted"><i class="bi bi-wallet2 fs-3 d-block mb-2"></i>No se encontraron registros.</td>
+                            <td colspan="<?= $conProyecto ? 9 : 8 ?>" class="text-center py-5 text-muted"><i class="bi bi-wallet2 fs-3 d-block mb-2"></i>No se encontraron registros.</td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($rows as $r): ?>

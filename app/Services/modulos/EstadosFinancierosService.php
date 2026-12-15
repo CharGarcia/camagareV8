@@ -1231,9 +1231,10 @@ class EstadosFinancierosService
      * Detalle del EFE para la vista previa: casilleros en el orden de la estructura con su valor
      * ya evaluado, controles de cuadre y el detalle de asientos con su clasificación.
      */
-    public function getEfeDetalle(int $idEmpresa, string $fechaInicio, string $fechaFin, ?int $idCentroCosto = null, ?int $idProyecto = null): array
+    public function getEfeDetalle(int $idEmpresa, string $fechaInicio, string $fechaFin, ?int $idCentroCosto = null, ?int $idProyecto = null, ?array $evaluacion = null): array
     {
-        $ev = $this->evaluarSupercias($idEmpresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto);
+        // $evaluacion: resultado de evaluarSupercias() ya calculado con los mismos filtros (evita repetirlo).
+        $ev = $evaluacion ?? $this->evaluarSupercias($idEmpresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto);
         $casilleros = $ev['casilleros']['EFE'] ?? [];
 
         $filas = [];
@@ -1393,9 +1394,10 @@ class EstadosFinancierosService
      * total por fila, y por columna la diferencia entre la fila 99 (saldo final, normalmente
      * fórmula = ESF) y 9901 + 9902 (saldo inicial + cambios calculados desde los asientos).
      */
-    public function getEcpMatriz(int $idEmpresa, string $fechaInicio, string $fechaFin, ?int $idCentroCosto = null, ?int $idProyecto = null): array
+    public function getEcpMatriz(int $idEmpresa, string $fechaInicio, string $fechaFin, ?int $idCentroCosto = null, ?int $idProyecto = null, ?array $evaluacion = null): array
     {
-        $ev = $this->evaluarSupercias($idEmpresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto);
+        // $evaluacion: resultado de evaluarSupercias() ya calculado con los mismos filtros (evita repetirlo).
+        $ev = $evaluacion ?? $this->evaluarSupercias($idEmpresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto);
         $casilleros = $ev['casilleros']['ECP'] ?? [];
 
         // Columnas y nombres desde la estructura (fila 99 = "SALDO AL FINAL … / <componente>").
@@ -1525,9 +1527,10 @@ class EstadosFinancierosService
      *
      * @param array $empresa Fila completa de `empresas` (logo, RUC, representante legal, contador)
      */
-    public function exportarPdfPorPeriodos(string $tipo, array $datos, array $empresa, string $fechaInicio, string $fechaFin, ?int $idCentroCosto = null, ?int $idProyecto = null, int $nivel = 5): void
+    public function exportarPdfPorPeriodos(string $tipo, array $datos, array $empresa, string $fechaInicio, string $fechaFin, ?int $idCentroCosto = null, ?int $idProyecto = null, int $nivel = 5, array $presentacion = []): void
     {
-        $filtros = $this->filtrosParaPdf((int)($empresa['id'] ?? 0), $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel);
+        // $presentacion: lo elegido con «Personalizar» (con_codigo, horizontal). Ver EstadosFinancierosPdfService.
+        $filtros = $this->filtrosParaPdf((int)($empresa['id'] ?? 0), $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel) + $presentacion;
         (new EstadosFinancierosPdfService())->exportar($tipo, $datos, $empresa, $filtros);
     }
 
@@ -1536,9 +1539,9 @@ class EstadosFinancierosService
      *
      * @param array $empresa Fila completa de `empresas` (logo, RUC, representante legal, contador)
      */
-    public function exportarPdf(string $tipo, array $datos, array $empresa, string $fechaInicio, string $fechaFin, ?int $idCentroCosto = null, ?int $idProyecto = null, int $nivel = 5): void
+    public function exportarPdf(string $tipo, array $datos, array $empresa, string $fechaInicio, string $fechaFin, ?int $idCentroCosto = null, ?int $idProyecto = null, int $nivel = 5, array $presentacion = []): void
     {
-        $filtros = $this->filtrosParaPdf((int)($empresa['id'] ?? 0), $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel);
+        $filtros = $this->filtrosParaPdf((int)($empresa['id'] ?? 0), $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel) + $presentacion;
         (new EstadosFinancierosPdfService())->exportar($tipo, $datos, $empresa, $filtros);
     }
 

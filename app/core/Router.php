@@ -208,6 +208,15 @@ class Router
                 $action        = in_array($sub, ['confirmar', 'rechazar', 'pdf'], true) ? $sub : 'index';
             }
 
+            // /firmar-presentacion/{token}[/firmar|/pdf] → firma electrónica pública de los documentos de la
+            // presentación anual de estados financieros (sin auth: la autorización es el token del correo)
+            if (($parts[0] ?? '') === 'firmar-presentacion') {
+                $controller    = 'FirmaPresentacion';
+                $_GET['token'] = $parts[1] ?? ($_GET['token'] ?? '');
+                $sub           = $parts[2] ?? '';
+                $action        = in_array($sub, ['firmar', 'pdf'], true) ? $sub : 'index';
+            }
+
             // /aprobar-proforma/{token}[/aprobar] → aprobación pública de la proforma por el cliente (sin auth)
             if (($parts[0] ?? '') === 'aprobar-proforma') {
                 $controller    = 'ProformaAprobacion';

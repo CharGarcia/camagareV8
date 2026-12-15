@@ -146,8 +146,47 @@ final class ColumnasReporte
         'MES'   => ['periodo' => ['titulo' => 'Mes', 'fija' => true]] + self::RIE_PERIODO_COLS,
     ];
 
+    /**
+     * Columnas de etiqueta de Estados Financieros (las de valores —un nivel o un mes por
+     * columna— dependen de los datos y siempre se muestran). Ent. control solo existe en
+     * pantalla. El Excel conserva su diseño fijo (Código + Cuenta + niveles): no se ofrece.
+     */
+    private const EF_COLUMNAS = [
+        'codigo'      => ['titulo' => 'Código', 'nombre' => 'Código de la cuenta'],
+        'ent_control' => ['titulo' => 'Ent. control', 'nombre' => 'Códigos de entidades de control (SRI, Supercias)', 'no' => ['pdf']],
+        'cuenta'      => ['titulo' => 'Cuenta', 'fija' => true],
+    ];
+
     /** @var array<string, array{titulo:string, icono:string, vistas: array<string, array{titulo:string, auto:string, columnas: array<string, array<string,mixed>>}>}> */
     public const CATALOGO = [
+        // Estados Financieros (Situación Financiera y Resultados). Sin personalizar, todo como
+        // siempre: pantalla con Código, Ent. control y Cuenta; PDF vertical de un periodo y
+        // apaisado por periodos. Lo personalizable es quitar el Código (pantalla/PDF), las
+        // entidades de control (pantalla), la orientación del PDF y ocultar filtros.
+        'modulos/estados-financieros' => [
+            'titulo' => 'Estados Financieros',
+            'icono'  => 'bi-bar-chart-line',
+            // Filtros ocultables con «Personalizar» (`param` = valor cuando está oculto; lo fuerza el servidor).
+            'filtros' => [
+                'nivel'        => ['titulo' => 'Nivel', 'nombre' => 'Nivel de detalle', 'param' => ['nivel' => 5]],
+                'centro_costo' => ['titulo' => 'C. Costo', 'nombre' => 'Centro de costo', 'param' => ['centro_costo' => null]],
+                'proyecto'     => ['titulo' => 'Proyecto', 'param' => ['proyecto' => null]],
+            ],
+            'vistas' => [
+                'UN_PERIODO' => [
+                    'titulo'       => 'Situación financiera y resultados',
+                    'auto'         => 'P',
+                    'pantalla_txt' => 'Pantalla',
+                    'columnas'     => self::EF_COLUMNAS,
+                ],
+                'PERIODOS' => [
+                    'titulo'       => 'Por periodos (comparativo mensual)',
+                    'auto'         => 'L',
+                    'pantalla_txt' => 'Pantalla',
+                    'columnas'     => self::EF_COLUMNAS,
+                ],
+            ],
+        ],
         'modulos/reporte_compras' => [
             'titulo' => 'Reporte de Compras',
             'icono'  => 'bi-file-earmark-bar-graph',

@@ -407,6 +407,16 @@ class FirmadorXmlService
      * con la flag -legacy, que sí soporta RC2 / 3DES de los certificados
      * emitidos por las CA del SRI Ecuador.
      */
+    /**
+     * Lee un .p12 (con el respaldo para certificados antiguos que OpenSSL 3 rechaza) y
+     * devuelve ['cert', 'pkey', 'extracerts']. Lo usa también la firma de PDF de la
+     * presentación anual (Estados Financieros); no cambia la firma de comprobantes.
+     */
+    public function cargarCertificado(string $p12Path, string $p12Password): array
+    {
+        return $this->cargarP12($p12Path, $p12Password);
+    }
+
     private function cargarP12(string $p12Path, string $p12Password): array
     {
         $p12Raw = @file_get_contents($p12Path);
