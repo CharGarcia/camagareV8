@@ -920,6 +920,149 @@ class AtsService
     }
 
     /** Devuelve la ruta absoluta de un archivo de salida ya generado (para descarga). */
+    // ── Historial del periodo y marca de «presentado en el SRI» ──────────────
+
+    /**
+     * Qué se hizo ya con el ATS de un periodo, en todo el RUC: generaciones y
+     * descargas (auditoría) y presentaciones marcadas en el SRI. La pantalla lo
+     * muestra como aviso para que nadie cargue dos veces el mismo anexo.
+     */
+    public function estadoPeriodo(int $idEmpresa, int $idUsuario, string $mes, string $anio): array
+    {
+        $mes  = str_pad((string) ((int) $mes), 2, '0', STR_PAD_LEFT);
+        $anio = (string) ((int) $anio);
+        $ids  = $this->idsGrupo($idEmpresa, $idUsuario);
+
+        $generaciones = [];
+        $descargas    = [];
+        foreach ($this->repo->getHistorialPeriodo($ids, "{$mes}/{$anio}") as $h) {
+            $datos = json_decode((string) ($h['datos_nuevos'] ?? ''), true) ?: [];
+            $fila  = [
+                'fecha'   => date('d-m-Y H:i:s', strtotime((string) $h['created_at'])),
+                'usuario' => (string) ($h['usuario'] ?? ''),
+            ];
+            if ($h['accion'] === 'generar') {
+                $fila['registros'] = (int) ($datos['registros'] ?? 0);
+                $fila['ambiente']  = ($datos['ambiente'] ?? '') === '2' ? 'Producción' : 'Pruebas';
+                $generaciones[] = $fila;
+            } else {
+                $fila['archivo'] = (string) ($datos['archivo'] ?? '');
+                $descargas[] = $fila;
+            }
+        }
+
+        $presentaciones = array_map(fn (array $p) => [
+            'id'                 => (int) $p['id'],
+            'tipo'               => (string) $p['tipo'],
+            'fecha_presentacion' => date('d-m-Y', strtotime((string) $p['fecha_presentacion'])),
+            'numero_comprobante' => (string) ($p['numero_comprobante'] ?? ''),
+            'observacion'        => (string) ($p['observacion'] ?? ''),
+            'semestral'          => in_array($p['semestral'], [true, 't', '1', 1], true),
+            'usuario'            => (string) ($p['usuario'] ?? ''),
+            'marcado_el'         => date('d-m-Y H:i:s', strtotime((string) $p['created_at'])),
+        ], $this->repo->getPresentaciones($ids, $anio, $mes));
+
+        return [
+            'ok'                 => true,
+            'periodo'            => "{$mes}/{$anio}",
+            'generaciones'       => $generaciones,
+            'descargas'          => $descargas,
+            'presentaciones'     => $presentaciones,
+            'puede_marcar'       => $this->repo->hayTablaPresentaciones(),
+        ];
+    }
+
+    /**
+     * Marca el ATS de un periodo como presentado en el SRI. La primera marca del
+     * periodo es la «original»; las siguientes, «sustitutiva».
+     *
+     * @return int id de la presentación
+     */
+    public function marcarPresentado(int $idEmpresa, int $idUsuario, array $data): int
+    {
+        if (!$this->repo->hayTablaPresentaciones()) {
+            throw new \Exception('Falta ejecutar el SQL 2026-12-15_ats_presentaciones.sql para poder marcar el ATS como presentado.');
+        }
+
+        $mes  = str_pad((string) ((int) ($data['mes'] ?? 0)), 2, '0', STR_PAD_LEFT);
+        $anio = (string) ((int) ($data['anio'] ?? 0));
+        $reg  = [
+            'mes'                => $mes,
+            'anio'               => $anio,
+            'fecha_presentacion' => trim((string) ($data['fecha_presentacion'] ?? '')),
+            'numero_comprobante' => trim((string) ($data['numero_comprobante'] ?? '')) ?: null,
+            'observacion'        => trim((string) ($data['observacion'] ?? '')) ?: null,
+        ];
+        (new \App\Rules\modulos\AtsPresentacionRules())->validar($reg);
+
+        $ids = $this->idsGrupo($idEmpresa, $idUsuario);
+
+        $this->repo->beginTransaction();
+        try {
+            // Dos marcas al mismo tiempo sobre el mismo periodo: ambas serían
+            // «original». El candado ordena leer → decidir el tipo → insertar.
+            $this->repo->getDb()->prepare("SELECT pg_advisory_xact_lock(hashtext(:k))")
+                ->execute([':k' => 'ats_presentacion:' . min($ids) . ':' . $anio . ':' . $mes]);
+
+            $previas = $this->repo->getPresentaciones($ids, $anio, $mes);
+            $reg += [
+                'id_empresa' => $idEmpresa,
+                'semestral'  => !empty($data['semestral']),
+                'tipo'       => $previas === [] ? 'original' : 'sustitutiva',
+                'created_by' => $idUsuario,
+            ];
+            $id = $this->repo->insertPresentacion($reg);
+
+            $this->log->registrar($idUsuario, $idEmpresa, 'marcar_presentado', 'ats_presentaciones', $id, null,
+                $reg + ['periodo' => "{$mes}/{$anio}"]);
+
+            $this->repo->commit();
+            return $id;
+        } catch (\Throwable $e) {
+            $this->repo->rollBack();
+            throw $e;
+        }
+    }
+
+    /** Quita la marca de presentado (eliminación lógica). */
+    public function quitarPresentado(int $idEmpresa, int $idUsuario, int $id): void
+    {
+        $ids  = $this->idsGrupo($idEmpresa, $idUsuario);
+        $this->repo->beginTransaction();
+        try {
+            $fila = $this->repo->getPresentacion($id, $ids);
+            if ($fila === null) {
+                throw new \Exception('La marca de presentado no existe o ya fue quitada.');
+            }
+            $this->repo->eliminarPresentacion($id, $idUsuario);
+            $this->log->registrar($idUsuario, $idEmpresa, 'quitar_presentado', 'ats_presentaciones', $id, $fila, null);
+            $this->repo->commit();
+        } catch (\Throwable $e) {
+            $this->repo->rollBack();
+            throw $e;
+        }
+    }
+
+    /** Deja en la auditoría la descarga del XML o ZIP (para el aviso del periodo). */
+    public function registrarDescarga(int $idEmpresa, int $idUsuario, string $nombre): void
+    {
+        if (!preg_match('/^AT(\d{2})(\d{4})\.(xml|zip)$/', $nombre, $m)) {
+            return; // el Excel de revisión no cuenta como descarga del anexo
+        }
+        $this->log->registrar($idUsuario, $idEmpresa, 'descargar', 'ats', null, null,
+            ['periodo' => "{$m[1]}/{$m[2]}", 'archivo' => $nombre]);
+    }
+
+    /** Empresas del mismo RUC accesibles al usuario (siempre incluye la activa). */
+    private function idsGrupo(int $idEmpresa, int $idUsuario): array
+    {
+        $ids = $this->empresaRepo->getIdsGrupoRucAccesible($idEmpresa, $idUsuario);
+        if (!in_array($idEmpresa, $ids, true)) {
+            $ids[] = $idEmpresa;
+        }
+        return $ids;
+    }
+
     public function rutaArchivo(int $idEmpresa, string $nombre): ?string
     {
         // Solo nombres con el patrón ATmmaaaa(_detalle).(xml|zip|xlsx)

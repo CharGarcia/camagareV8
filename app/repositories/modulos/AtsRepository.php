@@ -542,4 +542,122 @@ class AtsRepository extends BaseRepository
             ':hasta'      => $hasta,
         ])->fetchAll();
     }
+
+    // ── Historial del periodo y presentaciones en el SRI ─────────────────────
+
+    /** @param int[] $ids @return array{0:string,1:array} "IN (...)" y sus parámetros */
+    private function inEmpresas(array $ids): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        $ph = [];
+        $params = [];
+        foreach ($ids as $i => $id) {
+            $ph[] = ":e{$i}";
+            $params[":e{$i}"] = $id;
+        }
+        return [$ph === [] ? '(NULL)' : '(' . implode(',', $ph) . ')', $params];
+    }
+
+    /**
+     * Generaciones y descargas del ATS de un periodo, tomadas de la auditoría
+     * (log_sistema, tabla 'ats', datos_nuevos.periodo = 'mm/aaaa'). Las más
+     * recientes primero.
+     *
+     * @param int[] $idsEmpresa Empresas del mismo RUC accesibles al usuario
+     */
+    public function getHistorialPeriodo(array $idsEmpresa, string $periodo, int $limite = 20): array
+    {
+        [$in, $params] = $this->inEmpresas($idsEmpresa);
+        $params[':periodo'] = $periodo;
+        $params[':limite']  = max(1, $limite);
+        $sql = "SELECT l.accion, l.created_at, l.datos_nuevos, u.nombre AS usuario
+                  FROM log_sistema l
+                  LEFT JOIN usuarios u ON u.id = l.id_usuario
+                 WHERE l.tabla_afectada = 'ats'
+                   AND l.accion IN ('generar', 'descargar')
+                   AND l.id_empresa IN {$in}
+                   AND l.datos_nuevos ->> 'periodo' = :periodo
+                 ORDER BY l.created_at DESC
+                 LIMIT :limite";
+        return $this->query($sql, $params)->fetchAll();
+    }
+
+    /** ¿Ya corrió el SQL de ats_presentaciones? Sin la tabla, el módulo solo no marca. */
+    public function hayTablaPresentaciones(): bool
+    {
+        return $this->tablaExiste('ats_presentaciones');
+    }
+
+    /**
+     * Presentaciones vigentes de un periodo en todo el RUC (original y sustitutivas).
+     *
+     * @param int[] $idsEmpresa
+     */
+    public function getPresentaciones(array $idsEmpresa, string $anio, string $mes): array
+    {
+        if (!$this->hayTablaPresentaciones()) {
+            return [];
+        }
+        [$in, $params] = $this->inEmpresas($idsEmpresa);
+        $params[':anio'] = (int) $anio;
+        $params[':mes']  = $mes;
+        $sql = "SELECT p.id, p.id_empresa, p.anio, p.mes, p.semestral, p.tipo, p.fecha_presentacion,
+                       p.numero_comprobante, p.observacion, p.created_at, u.nombre AS usuario
+                  FROM ats_presentaciones p
+                  LEFT JOIN usuarios u ON u.id = p.created_by
+                 WHERE p.id_empresa IN {$in}
+                   AND p.eliminado = false
+                   AND p.anio = :anio
+                   AND p.mes = :mes
+                 ORDER BY p.fecha_presentacion, p.id";
+        return $this->query($sql, $params)->fetchAll();
+    }
+
+    /** Una presentación vigente de alguna empresa del grupo (para quitar la marca). */
+    public function getPresentacion(int $id, array $idsEmpresa): ?array
+    {
+        if (!$this->hayTablaPresentaciones()) {
+            return null;
+        }
+        [$in, $params] = $this->inEmpresas($idsEmpresa);
+        $params[':id'] = $id;
+        $row = $this->query(
+            "SELECT * FROM ats_presentaciones WHERE id = :id AND id_empresa IN {$in} AND eliminado = false",
+            $params
+        )->fetch();
+        return $row ?: null;
+    }
+
+    public function insertPresentacion(array $d): int
+    {
+        $this->query(
+            "INSERT INTO ats_presentaciones
+                (id_empresa, anio, mes, semestral, tipo, fecha_presentacion, numero_comprobante, observacion,
+                 created_at, created_by, eliminado)
+             VALUES (:id_empresa, :anio, :mes, :semestral, :tipo, :fecha, :numero, :observacion,
+                 NOW(), :created_by, false)",
+            [
+                ':id_empresa'  => $d['id_empresa'],
+                ':anio'        => $d['anio'],
+                ':mes'         => $d['mes'],
+                ':semestral'   => $d['semestral'] ? 'true' : 'false',
+                ':tipo'        => $d['tipo'],
+                ':fecha'       => $d['fecha_presentacion'],
+                ':numero'      => $d['numero_comprobante'],
+                ':observacion' => $d['observacion'],
+                ':created_by'  => $d['created_by'],
+            ]
+        );
+        return (int) $this->db->lastInsertId('ats_presentaciones_id_seq');
+    }
+
+    public function eliminarPresentacion(int $id, int $idUsuario): void
+    {
+        $this->query(
+            "UPDATE ats_presentaciones
+                SET eliminado = true, deleted_at = NOW(), deleted_by = :u, updated_at = NOW(), updated_by = :u2
+              WHERE id = :id AND eliminado = false",
+            [':id' => $id, ':u' => $idUsuario, ':u2' => $idUsuario]
+        );
+    }
 }

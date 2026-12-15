@@ -5,8 +5,8 @@ categoria: Impuestos
 ruta_modulo: modulos/anexo-ats
 tipo: modulo
 visibilidad: todos
-etiquetas: ats, anexo transaccional, xml, dimm, declaracion, compras, ventas, anulados, sri, sin ventas, solo compras, nota de debito, valores en cero, forma de pago, 500, pago al exterior, no residente, tipo de regimen, 332, fecha de retencion, retencion anterior, fecha documento sustento, excluir, ingresar en dimm, ingresar a mano, dimm rechaza
-version: 1.14
+etiquetas: ats, anexo transaccional, xml, dimm, declaracion, compras, ventas, anulados, sri, sin ventas, solo compras, nota de debito, valores en cero, forma de pago, 500, pago al exterior, no residente, tipo de regimen, 332, fecha de retencion, retencion anterior, fecha documento sustento, excluir, ingresar en dimm, ingresar a mano, dimm rechaza, ya generado, ya presentado, presentado en el sri, marcar como presentado, sustitutiva, cargar dos veces, mes pasado
+version: 1.15
 orden: 30
 estado: activo
 ---
@@ -140,12 +140,48 @@ anexo usa las formas de pago registradas en el documento en **Compras**:
 
 ## Cómo se usa
 
-1. Elija el **periodo**.
+1. Elija el **periodo**. La pantalla propone el **mes pasado** (en enero,
+   diciembre del año anterior), que es el que normalmente se presenta.
+   **Limpiar** vuelve a esa sugerencia.
 2. Decida si **incluye el módulo de ventas**.
-3. Pulse **Generar**. Si la revisión previa muestra errores, corríjalos y
-   vuelva a generar.
+3. Pulse **Generar** (abajo a la derecha de la tarjeta). Si la revisión previa
+   muestra errores, corríjalos y vuelva a generar. El pie de la tarjeta resume
+   el último periodo revisado: compras, ventas y errores encontrados.
 4. Revise el **Excel** y cuadre los totales con sus declaraciones.
 5. Descargue el XML o el ZIP y preséntelo.
+6. Después de cargarlo en el SRI, pulse **Marcar como presentado en el SRI**
+   (ver la sección siguiente).
+
+## Aviso de ATS ya generado o presentado
+
+Para no cargar dos veces el mismo anexo en el SRI, al elegir un periodo la
+pantalla muestra, debajo de la tarjeta, lo que ya se hizo con él en **todo el
+RUC** (todos los establecimientos a los que tiene acceso):
+
+- **Aviso amarillo — ya generado**: cuántas veces se generó y se descargó el
+  anexo de ese periodo, la última vez y por quién. Si ya lo cargó en el SRI,
+  márquelo como presentado.
+- **Aviso rojo — ya presentado**: el periodo está marcado como **presentado en
+  el SRI**, con la fecha, el número de comprobante del SRI si se anotó y quién
+  lo marcó. No lo vuelva a cargar.
+
+**Marcar como presentado en el SRI**: botón del aviso. Pide la **fecha de
+presentación** (no puede ser futura ni anterior al periodo), el **número de
+comprobante del SRI** (opcional) y una observación. La primera marca del
+periodo es la **original**; si el periodo se vuelve a presentar, la siguiente
+marca queda como **sustitutiva**. Con el permiso de eliminar se puede
+**Quitar** una marca puesta por error; solo cambia el sistema, no el SRI.
+
+**Al pulsar Generar** sobre un periodo:
+
+- ya **presentado**, se pide confirmar que se trata de una **declaración
+  sustitutiva**;
+- ya **descargado** pero no marcado, se pide confirmar que se quiere generar de
+  nuevo.
+
+Las generaciones y descargas salen de la auditoría del sistema; la marca de
+presentado la pone el usuario, porque el sistema no se entera de la carga en el
+SRI. Marcar el periodo requiere el permiso de **crear** del módulo.
 
 ## Errores frecuentes
 
@@ -260,7 +296,9 @@ compra o liquidación vinculada.
 
 ## Historial de cambios
 
-- **1.14** — La revisión marca como **error** la retención con fecha **anterior** a la compra o liquidación que sustenta, porque el DIMM rechaza el anexo; si la retención ya no se puede anular, el botón **Generar sin … documento(s) con retención anterior** los saca del XML y el Excel los lista en la hoja **«Ingresar en DIMM»** para ingresarlos a mano. Además **avisa** cuando la fecha del documento sustento escrita en la retención no es la fecha real del documento. Los mensajes de la revisión identifican las liquidaciones como *Liquidación de compra* (antes decían *Compra*).
+- **1.15** — Al elegir un periodo, **aviso de ATS ya generado o descargado** (desde la auditoría, en todo el RUC) y nuevo botón **Marcar como presentado en el SRI** (fecha, número de comprobante del SRI, original/sustitutiva). Generar un periodo ya presentado o ya descargado pide confirmación. Las descargas del XML y del ZIP quedan en la auditoría. Ver *Aviso de ATS ya generado o presentado*.
+
+- **1.14** — La revisión marca como **error** la retención con fecha **anterior** a la compra o liquidación que sustenta, porque el DIMM rechaza el anexo; si la retención ya no se puede anular, el botón **Generar sin … documento(s) con retención anterior** los saca del XML y el Excel los lista en la hoja **«Ingresar en DIMM»** para ingresarlos a mano. Además **avisa** cuando la fecha del documento sustento escrita en la retención no es la fecha real del documento. Los mensajes de la revisión identifican las liquidaciones como *Liquidación de compra* (antes decían *Compra*). La pantalla usa la misma tarjeta que los reportes (periodo arriba; resumen, **Limpiar** y **Generar** en el pie) y propone el **mes pasado**.
 
 - **1.13** — Las **facturas de reembolso recibidas** se reportan como comprobante **tipo 41** (*emitido por reembolso*), como exige el SRI para el bloque *reembolsos*; con tipo 01 lo rechazaba. Si la compra tiene el sustento 08 (que el tipo 41 no admite y que el sistema asignaba por error), el anexo reporta 01 y lo avisa para corregirlo en Compras. El tipo 41 sale **sin retenciones** (ni el 332 automático): el SRI no las admite en ese comprobante; si la compra tiene una retención registrada, el anexo la omite y lo avisa. Los avisos de la revisión muestran cada comprobante con el **nombre del proveedor** (p. ej. *001-002-000014179 (PROVEEDOR S.A.)*), para ubicarlo en Compras.
 - **1.12** — **Facturas de reembolso de gastos** (sustento 08): los comprobantes de los terceros reembolsados salían como campos sueltos dentro de la compra y el SRI rechazaba el archivo con *"El XML esta mal formado"*. Ahora la compra sale una sola vez, con todos sus terceros dentro del bloque *reembolsos* al final del detalle, y el total de bases reembolsadas suma los de todos. El monto de ICE de cada reembolso sale como *montoIceRemb*, el nombre que exige el SRI.

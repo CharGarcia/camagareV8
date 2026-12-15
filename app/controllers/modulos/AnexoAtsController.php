@@ -49,11 +49,17 @@ class AnexoAtsController extends BaseModuloController
         $empresaModel = new Empresa();
         $empresaData  = $empresaModel->getPorId($idEmpresa);
 
+        // El ATS se presenta al mes siguiente: se propone el mes pasado. En enero
+        // eso es diciembre del año anterior, por eso el año sale del mismo cálculo.
+        $mesPasado = new \DateTimeImmutable('first day of last month');
+
         $this->viewWithLayout('layouts.main', 'modulos/anexo_ats/index', [
-            'titulo'     => 'Anexo Transaccional Simplificado (ATS)',
-            'perm'       => $this->getPermisos(),
-            'empresa'    => $empresaData,
-            'anioActual' => (int) date('Y'),
+            'titulo'       => 'Anexo Transaccional Simplificado (ATS)',
+            'perm'         => $this->getPermisos(),
+            'empresa'      => $empresaData,
+            'anioActual'   => (int) date('Y'),
+            'mesSugerido'  => $mesPasado->format('m'),
+            'anioSugerido' => (int) $mesPasado->format('Y'),
             'base'       => BASE_URL,
             'rutaModulo' => $this->getRutaModulo(),
             'fullWidth'  => true,
@@ -181,6 +187,56 @@ class AnexoAtsController extends BaseModuloController
         exit;
     }
 
+    /** GET: qué se hizo ya con el ATS del periodo (?mes=&anio=): generado, descargado, presentado. */
+    public function estadoPeriodoAjax(): void
+    {
+        $this->requireLeer();
+        $mes  = trim((string) ($_GET['mes'] ?? ''));
+        $anio = trim((string) ($_GET['anio'] ?? ''));
+        if (!preg_match('/^\d{1,2}$/', $mes) || !preg_match('/^\d{4}$/', $anio)) {
+            $this->json(['ok' => false, 'mensaje' => 'Periodo inválido.'], 422);
+        }
+        try {
+            $this->json($this->service->estadoPeriodo(
+                (int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario'], $mes, $anio
+            ));
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['ok' => false, 'mensaje' => 'No se pudo consultar el historial del periodo.'], 500);
+        }
+    }
+
+    /** POST: marca el periodo como presentado en el SRI. */
+    public function marcarPresentadoAjax(): void
+    {
+        $this->requireCrear();
+        try {
+            $id = $this->service->marcarPresentado((int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario'], [
+                'mes'                => $_POST['mes'] ?? '',
+                'anio'               => $_POST['anio'] ?? '',
+                'semestral'          => in_array((string) ($_POST['semestral'] ?? ''), ['1', 'true'], true),
+                'fecha_presentacion' => $_POST['fecha_presentacion'] ?? '',
+                'numero_comprobante' => $_POST['numero_comprobante'] ?? '',
+                'observacion'        => $_POST['observacion'] ?? '',
+            ]);
+            $this->json(['ok' => true, 'id' => $id]);
+        } catch (\Throwable $e) {
+            $this->json(['ok' => false, 'mensaje' => $e->getMessage()], 422);
+        }
+    }
+
+    /** POST: quita la marca de presentado (eliminación lógica). */
+    public function quitarPresentadoAjax(): void
+    {
+        $this->requireEliminar();
+        try {
+            $this->service->quitarPresentado((int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario'], (int) ($_POST['id'] ?? 0));
+            $this->json(['ok' => true]);
+        } catch (\Throwable $e) {
+            $this->json(['ok' => false, 'mensaje' => $e->getMessage()], 422);
+        }
+    }
+
     /** GET: descarga el archivo generado (?archivo=ATmmaaaa.xml|zip). */
     public function descargar(): void
     {
@@ -194,6 +250,13 @@ class AnexoAtsController extends BaseModuloController
             http_response_code(404);
             echo 'Archivo no encontrado.';
             exit;
+        }
+
+        // Queda en la auditoría: el aviso del periodo dice cuándo se descargó.
+        try {
+            $this->service->registrarDescarga($idEmpresa, (int) $_SESSION['id_usuario'], $nombre);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
         }
 
         $esZip = str_ends_with($nombre, '.zip');
