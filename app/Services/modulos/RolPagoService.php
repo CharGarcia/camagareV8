@@ -540,6 +540,8 @@ class RolPagoService
                 $calc['decimo_tercero_modo'] = (string) ($emp['decimo_tercero'] ?? '');
                 $calc['decimo_cuarto_modo']  = (string) ($emp['decimo_cuarto'] ?? '');
                 $calc['fondos_reserva_modo'] = (string) ($emp['fondos_reserva'] ?? '');
+                $calc['vacaciones_modo']     = (string) ($emp['vacaciones'] ?? '');
+                $calc['desahucio_modo']      = (string) ($emp['desahucio'] ?? '');
 
                 $filasDetalle[] = ['id_empleado' => $idEmp, 'calc' => $calc];
             }

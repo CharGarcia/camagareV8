@@ -5,8 +5,8 @@ categoria: Nómina
 ruta_modulo: modulos/empleados
 tipo: modulo
 visibilidad: todos
-etiquetas: empleados, pestaña contable, cuentas contables del empleado, asiento personalizado, asiento general, cuenta propia del empleado, fondos de reserva, decimo tercero, decimo cuarto, mensualiza, acumula, planilla iess, empleado, personal, trabajadores, nomina, ficha, cedula, sueldo, contratacion, credencial, qr personal, asistencia, marcar, rostro, reconocimiento facial, probar rostro, no me reconoce, vacaciones del empleado, periodos de vacaciones, saldo de vacaciones, vacaciones tomadas, vacaciones pagadas, empleados de otro sistema, horario, turno, asignar turno, punto de servicio, atrasos, tratamiento de atrasos, descuento por atrasos, solicitud de vacaciones, solicitar vacaciones, enviar solicitud por correo, aprobar vacaciones, detalle de vacaciones pdf, cedula falsa, cedula invalida, cedula incorrecta, ruc invalido, digito verificador, validar cedula, comprobar cedula, sueldo neto, cuanto gana, liquido a recibir, resumen de sueldo, imprimir, impresora, pestaña informacion, quien creo el empleado, quien modifico el empleado, historial de cambios del empleado, pdf de empleados, listado de empleados pdf, exportar empleados, descargar empleados, buscar empleado, buscador, filtros, filtrar empleados, empleados inactivos, empleados por cargo, empleados por departamento, empleados por sueldo, chips, relacion de trabajo iess, jornada parcial, codigo sectorial, carga de empleados, importar desde el iess
-version: 1.20
+etiquetas: empleados, vacaciones mensualizadas, provision de vacaciones, desahucio, provision de desahucio, no provisionar, pestaña contable, cuentas contables del empleado, asiento personalizado, asiento general, cuenta propia del empleado, fondos de reserva, decimo tercero, decimo cuarto, mensualiza, acumula, planilla iess, empleado, personal, trabajadores, nomina, ficha, cedula, sueldo, contratacion, credencial, qr personal, asistencia, marcar, rostro, reconocimiento facial, probar rostro, no me reconoce, vacaciones del empleado, periodos de vacaciones, saldo de vacaciones, vacaciones tomadas, vacaciones pagadas, empleados de otro sistema, horario, turno, asignar turno, punto de servicio, atrasos, tratamiento de atrasos, descuento por atrasos, solicitud de vacaciones, solicitar vacaciones, enviar solicitud por correo, aprobar vacaciones, detalle de vacaciones pdf, cedula falsa, cedula invalida, cedula incorrecta, ruc invalido, digito verificador, validar cedula, comprobar cedula, sueldo neto, cuanto gana, liquido a recibir, resumen de sueldo, imprimir, impresora, pestaña informacion, quien creo el empleado, quien modifico el empleado, historial de cambios del empleado, pdf de empleados, listado de empleados pdf, exportar empleados, descargar empleados, buscar empleado, buscador, filtros, filtrar empleados, empleados inactivos, empleados por cargo, empleados por departamento, empleados por sueldo, chips, relacion de trabajo iess, jornada parcial, codigo sectorial, carga de empleados, importar desde el iess
+version: 1.21
 orden: 10
 estado: activo
 ---
@@ -48,7 +48,7 @@ llene los que necesite y pulse **Aplicar**.
 | Contacto | Correo, con o sin correo registrado, teléfono, dirección |
 | Trabajo | Cargo, departamento, lugar de trabajo, región |
 | Remuneración | Sueldo base, valor semanal y valor quincena (mínimo y máximo) |
-| Beneficios | Aporta al IESS, participa en utilidades, fondos de reserva, décimo tercero, décimo cuarto |
+| Beneficios | Aporta al IESS, participa en utilidades, fondos de reserva, décimo tercero, décimo cuarto, vacaciones, desahucio |
 | Pago | Banco, tipo de cuenta, con o sin cuenta bancaria |
 | Registro | Fecha de registro (con atajos *Hoy*, *Este mes*, etc.), usuario que registró |
 
@@ -151,7 +151,7 @@ Las tres formas de cargar empleados por Excel (botón *Importar*, módulo
 con la misma carga: misma validación de cédula, mismo periodo laboral y mismos
 aportes al IESS.
 
-## Cómo se pagan fondos de reserva y décimos
+## Cómo se pagan fondos de reserva, décimos, vacaciones y desahucio
 
 En la pestaña **Laboral**, **Fondos de Reserva** (*No se paga*, *En Rol
 Mensual*, *Se paga a partir del año*, *Planilla IESS*), **Décimo Tercero** y
@@ -159,6 +159,23 @@ Mensual*, *Se paga a partir del año*, *Planilla IESS*), **Décimo Tercero** y
 se paga cada mes en el rol o se provisiona, y también **a qué cuentas va en el
 asiento del rol** (ver *Roles de pago → Fondos de reserva y décimos según cómo se
 pagan*).
+
+**Vacaciones** y **Desahucio** (también en la pestaña **Laboral**) deciden
+si el rol mensual los provisiona:
+
+| Opción | Vacaciones | Desahucio |
+|--------|------------|-----------|
+| **Provisiona** (por defecto) | Cada mes se acumula 1/24 de la base gravada como *Vacaciones por Pagar* | Cada mes se acumula el 25 % de la base gravada / 12 como *Desahucio por Pagar* |
+| **Mensualiza (en rol)** | Ese mismo 1/24 se paga cada mes en el rol como *Vacaciones mensualizadas* y ya no se provisiona | No existe: el desahucio solo se paga al terminar la relación laboral |
+| **No se provisiona** | No genera gasto ni pasivo (p. ej. el dueño o el representante legal) | No genera gasto ni pasivo |
+
+Las *Vacaciones mensualizadas* no aportan al IESS ni entran en la base del
+Décimo Tercero, igual que los décimos mensualizados. Con *Mensualiza*, las
+vacaciones que el empleado tome se registran en el módulo Vacaciones **sin**
+marcar *Afecta al rol*: ya se pagaron mes a mes.
+
+Los empleados registrados antes de esta opción quedan en *Provisiona*, que es
+lo que el rol hacía siempre.
 
 Cambiar estas opciones rige para los roles que se generen desde ese momento: los
 roles ya generados guardan la forma de pago con la que se calcularon. Si el rol
@@ -197,7 +214,9 @@ Solo aparecen los conceptos que corresponden a lo elegido en la pestaña
 **Laboral**, y la lista cambia en cuanto se cambia una opción. Por ejemplo, con
 Fondos de Reserva *En Rol Mensual* sale *Fondos de Reserva pagados en rol*; con
 *Planilla IESS*, *Gasto Fondos de Reserva* y *Fondos de Reserva por Pagar IESS*;
-con un décimo en *Acumula*, su gasto y su pasivo. Una cuenta propia de un
+con un décimo en *Acumula*, su gasto y su pasivo; con Vacaciones *Mensualiza*,
+*Vacaciones mensualizadas*; con Vacaciones o Desahucio en *No se provisiona*,
+sus conceptos no aparecen. Una cuenta propia de un
 concepto que ya no aplica no se borra: se muestra atenuada con la marca **no se
 usa**, por si la opción vuelve.
 
@@ -427,6 +446,7 @@ producción**: es un catálogo maestro, siempre el mismo.
 
 ## Historial de cambios
 
+- **1.21** — Nuevas opciones **Vacaciones** (*Provisiona*, *Mensualiza (en rol)*, *No se provisiona*) y **Desahucio** (*Provisiona*, *No se provisiona*) en la pestaña Laboral. Antes el rol provisionaba ambos a todos los empleados. También salen en los filtros del listado y en el PDF y Excel de la ficha.
 - **1.20** — Nuevo campo **Relación de Trabajo IESS** en la pestaña Puesto. El botón **Importar** abre ahora la misma carga del módulo **Carga de Empleados**: acepta el rol de empleados del IESS además de la plantilla, pide fecha de ingreso y región por empleado y compara con los que ya existen (antes solo creaba).
 - **1.19** — El empleado con cuentas personalizadas siempre tiene su propio asiento del rol. Para los que usan la General, la opción un solo asiento / uno por empleado pasa de Configuración de Empresa a Configuración Contable → Nómina.
 - **1.18** — En la pestaña **Contable**, con el asiento en *General*, las cuentas se pueden cambiar ahí mismo: se cambia la cuenta General de la empresa (todos los empleados), con aviso y confirmación.

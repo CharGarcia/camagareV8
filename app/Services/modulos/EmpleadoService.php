@@ -188,8 +188,10 @@ class EmpleadoService
                 return true;
             }
         }
-        foreach (['fondos_reserva', 'decimo_tercero', 'decimo_cuarto'] as $f) {
-            if (array_key_exists($f, $data) && (string) ($old[$f] ?? '') !== (string) ($data[$f] ?? '')) {
+        foreach (['fondos_reserva', 'decimo_tercero', 'decimo_cuarto', 'vacaciones', 'desahucio'] as $f) {
+            // Vacaciones/desahucio vacíos (sin el SQL o fichas viejas) equivalen a 'provisiona'.
+            $norm = fn($v) => in_array($f, ['vacaciones', 'desahucio'], true) && (string) $v === '' ? 'provisiona' : (string) $v;
+            if (array_key_exists($f, $data) && $norm($old[$f] ?? '') !== $norm($data[$f] ?? '')) {
                 return true;
             }
         }

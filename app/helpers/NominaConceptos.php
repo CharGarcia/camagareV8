@@ -20,6 +20,7 @@ namespace App\Helpers;
  *   Fondos de Reserva pagados en rol   → Gasto Fondos de Reserva → Ingresos No Gravados
  *   Décimo Tercero mensualizado        → Gasto Décimo Tercero    → Ingresos No Gravados
  *   Décimo Cuarto mensualizado         → Gasto Décimo Cuarto     → Ingresos No Gravados
+ *   Vacaciones mensualizadas           → Gasto Vacaciones        → Ingresos No Gravados
  *   Fondos de Reserva por Pagar IESS   → Fondos de Reserva por Pagar
  *
  * El último eslabón (Ingresos No Gravados) es donde iban esos rubros antes de existir esta pieza:
@@ -38,6 +39,8 @@ final class NominaConceptos
     public const DECIMO13_ROL      = 'DECIMOTERCEROROLNOMINA';
     public const DECIMO14_ROL      = 'DECIMOCUARTOROLNOMINA';
     public const FONDOS_IESS_PAGAR = 'FONDOSRESERVAIESSPORPAGARNOMINA';
+    /** Vacaciones pagadas cada mes en el rol (database/2026-12-14_empleados_vacaciones_desahucio.sql). */
+    public const VACACIONES_ROL    = 'VACACIONESROLNOMINA';
 
     /**
      * Cadena de respaldo de los conceptos opcionales (el primero es el propio concepto). Los demás
@@ -48,6 +51,7 @@ final class NominaConceptos
         self::DECIMO13_ROL      => [self::DECIMO13_ROL, 'GASTODECIMOTERCERONOMINA', 'INGRESOSNOGRAVADOSNOMINA'],
         self::DECIMO14_ROL      => [self::DECIMO14_ROL, 'GASTODECIMOCUARTONOMINA', 'INGRESOSNOGRAVADOSNOMINA'],
         self::FONDOS_IESS_PAGAR => [self::FONDOS_IESS_PAGAR, 'FONDOSRESERVAPORPAGARNOMINA'],
+        self::VACACIONES_ROL    => [self::VACACIONES_ROL, 'GASTOVACACIONESNOMINA', 'INGRESOSNOGRAVADOSNOMINA'],
     ];
 
     /**
@@ -55,6 +59,8 @@ final class NominaConceptos
      *   fr   fondos_reserva  (no_se_paga | rol | desde_anio | planilla)
      *   dt   decimo_tercero  (acumula | mensualiza | no_recibe)
      *   dc   decimo_cuarto   (acumula | mensualiza | no_recibe)
+     *   vac  vacaciones      (provisiona | mensualiza | no_provisiona)
+     *   des  desahucio       (provisiona | no_provisiona)
      *   iess aporta_iess     (si | no)
      * Un concepto que no está aquí aplica siempre. 'nunca' = no se resuelve por empleado (lo
      * contabiliza otro módulo solo con la cuenta General).
@@ -78,6 +84,13 @@ final class NominaConceptos
         'GASTOFONDOSRESERVANOMINA'     => ['fr' => ['desde_anio', 'planilla']],
         'FONDOSRESERVAPORPAGARNOMINA'  => ['fr' => ['desde_anio']],
         self::FONDOS_IESS_PAGAR        => ['fr' => ['planilla']],
+
+        'GASTOVACACIONESNOMINA'        => ['vac' => ['provisiona']],
+        'VACACIONESPORPAGARNOMINA'     => ['vac' => ['provisiona']],
+        self::VACACIONES_ROL           => ['vac' => ['mensualiza']],
+
+        'GASTODESAHUCIONOMINA'         => ['des' => ['provisiona']],
+        'DESAHUCIOPORPAGARNOMINA'      => ['des' => ['provisiona']],
 
         // La Participación de Utilidades la contabiliza el módulo Utilidades, solo con la General.
         'GASTOPARTICIPACIONTRABAJADORESNOMINA'    => 'nunca',

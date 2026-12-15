@@ -90,6 +90,11 @@ class EmpleadoRepository extends BaseRepository
         if ($this->columnaExiste($this->table, 'discapacidad')) {
             $exacto['discapacidad'] = "CASE WHEN COALESCE(e.discapacidad, false) THEN 'si' ELSE 'no' END";
         }
+        // database/2026-12-14_empleados_vacaciones_desahucio.sql (NULL = provisiona, lo de siempre).
+        if ($this->columnaExiste($this->table, 'vacaciones')) {
+            $exacto['vacaciones'] = "COALESCE(NULLIF(e.vacaciones, ''), 'provisiona')";
+            $exacto['desahucio']  = "COALESCE(NULLIF(e.desahucio, ''), 'provisiona')";
+        }
 
         \App\Helpers\FiltrosBusqueda::aplicarFiltros($whereSql, $params, $parsed['filtros'], [
             'texto' => [
@@ -224,6 +229,14 @@ class EmpleadoRepository extends BaseRepository
         if (array_key_exists('relacion_trabajo_iess', $data) && $this->columnaExiste($this->table, 'relacion_trabajo_iess')) {
             $v = trim((string) $data['relacion_trabajo_iess']);
             $out['relacion_trabajo_iess'] = $v === '' ? null : mb_substr($v, 0, 100);
+        }
+        // database/2026-12-14_empleados_vacaciones_desahucio.sql: forma de pago de vacaciones y
+        // desahucio. Vacío → 'provisiona' (lo que el rol hacía siempre).
+        foreach (['vacaciones', 'desahucio'] as $c) {
+            if (array_key_exists($c, $data) && $this->columnaExiste($this->table, $c)) {
+                $v = trim((string) $data[$c]);
+                $out[$c] = $v === '' ? 'provisiona' : substr($v, 0, 20);
+            }
         }
         return $out;
     }

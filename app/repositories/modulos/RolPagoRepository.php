@@ -465,12 +465,12 @@ class RolPagoRepository extends BaseRepository
 
     public function insertDetalle(int $idRol, int $idEmpresa, int $idEmpleado, array $t): int
     {
-        $conModo = $this->tieneModalidades();
+        $colsModo = $this->colsModalidadEscritura();
         $sql = "INSERT INTO rol_detalle (id_rol, id_empresa, id_empleado, dias_trabajados, sueldo_base,
                     total_ingresos, total_egresos, aporte_iess, aporte_patronal, retencion_renta, neto"
-                    . ($conModo ? ', ' . implode(', ', self::COLS_MODALIDAD) : '') . ")
+                    . ($colsModo ? ', ' . implode(', ', $colsModo) : '') . ")
                 VALUES (:r, :emp, :e, :dias, :sb, :ti, :te, :ap, :app, :ir, :neto"
-                    . ($conModo ? ', :dtm, :dcm, :frm' : '') . ")";
+                    . ($colsModo ? ', ' . implode(', ', self::placeholdersModalidad($colsModo, '')) : '') . ")";
         $params = [
             ':r' => $idRol, ':emp' => $idEmpresa, ':e' => $idEmpleado,
             ':dias' => $t['dias_trabajados'], ':sb' => $t['sueldo_base'],
@@ -478,9 +478,7 @@ class RolPagoRepository extends BaseRepository
             ':ap' => $t['aporte_iess'], ':app' => $t['aporte_patronal'],
             ':ir' => $t['retencion_renta'] ?? 0, ':neto' => $t['neto'],
         ];
-        if ($conModo) {
-            $params += $this->paramsModalidad($t, '');
-        }
+        $params += $this->paramsModalidad($t, '', $colsModo);
         $st = $this->db->prepare($sql);
         $st->execute($params);
         return $this->lastInsertId();
@@ -495,38 +493,76 @@ class RolPagoRepository extends BaseRepository
      */
     private const COLS_MODALIDAD = ['decimo_tercero_modo', 'decimo_cuarto_modo', 'fondos_reserva_modo'];
 
+    /**
+     * Vacaciones y desahucio (database/2026-12-14_empleados_vacaciones_desahucio.sql): mismas reglas,
+     * pero con su propio SQL, así que se comprueban aparte. Sin él, la ficha tampoco tiene la opción
+     * y todos provisionan, como antes.
+     */
+    private const COLS_MODALIDAD_VD = ['vacaciones_modo', 'desahucio_modo'];
+
+    /** ¿Existen en rol_detalle las columnas de vacaciones/desahucio? */
+    private function tieneModalidadesVD(): bool
+    {
+        return $this->columnaExiste('rol_detalle', 'desahucio_modo');
+    }
+
+    /** Columnas de modalidad que se escriben (lista vacía si no existe ninguna). */
+    private function colsModalidadEscritura(): array
+    {
+        $cols = $this->tieneModalidades() ? self::COLS_MODALIDAD : [];
+        if ($this->tieneModalidadesVD()) {
+            $cols = array_merge($cols, self::COLS_MODALIDAD_VD);
+        }
+        return $cols;
+    }
+
     /** ¿Existen en rol_detalle las columnas de modalidad? */
     private function tieneModalidades(): bool
     {
         return $this->columnaExiste('rol_detalle', 'fondos_reserva_modo');
     }
 
-    /** Parámetros :dtm/:dcm/:frm (con sufijo) a partir del cálculo; vacío → NULL (usa la ficha). */
-    private function paramsModalidad(array $t, string $sufijo): array
+    /**
+     * Parámetros de las columnas de modalidad (placeholder = nombre de la columna + sufijo) a partir
+     * del cálculo, cuyas claves se llaman igual que la columna; vacío → NULL (usa la ficha).
+     */
+    private function paramsModalidad(array $t, string $sufijo, array $cols): array
     {
-        $v = static function ($x): ?string {
-            $x = trim((string) ($x ?? ''));
-            return $x === '' ? null : substr($x, 0, 20);
-        };
-        return [
-            ":dtm{$sufijo}" => $v($t['decimo_tercero_modo'] ?? null),
-            ":dcm{$sufijo}" => $v($t['decimo_cuarto_modo'] ?? null),
-            ":frm{$sufijo}" => $v($t['fondos_reserva_modo'] ?? null),
-        ];
+        $out = [];
+        foreach ($cols as $c) {
+            $x = trim((string) ($t[$c] ?? ''));
+            $out[":{$c}{$sufijo}"] = $x === '' ? null : substr($x, 0, 20);
+        }
+        return $out;
+    }
+
+    /** Placeholders de las columnas de modalidad para un VALUES/SET (con sufijo). */
+    private static function placeholdersModalidad(array $cols, string $sufijo): array
+    {
+        return array_map(fn($c) => ":{$c}{$sufijo}", $cols);
     }
 
     /**
-     * Columnas decimo_tercero / decimo_cuarto / fondos_reserva de una línea del rol: lo guardado en
-     * la línea (cómo se pagó ese mes) y, para las líneas anteriores al SQL, la ficha del empleado.
+     * Columnas decimo_tercero / decimo_cuarto / fondos_reserva / vacaciones / desahucio de una línea
+     * del rol: lo guardado en la línea (cómo se pagó ese mes) y, para las líneas anteriores al SQL,
+     * la ficha del empleado. Sin el SQL de vacaciones/desahucio salen vacías (= provisiona).
      */
     private function colsModalidadLinea(): string
     {
         if ($this->tieneModalidades()) {
-            return "COALESCE(d.decimo_tercero_modo, e.decimo_tercero) AS decimo_tercero,
+            $sql = "COALESCE(d.decimo_tercero_modo, e.decimo_tercero) AS decimo_tercero,
                     COALESCE(d.decimo_cuarto_modo, e.decimo_cuarto) AS decimo_cuarto,
                     COALESCE(d.fondos_reserva_modo, e.fondos_reserva) AS fondos_reserva";
+        } else {
+            $sql = 'e.decimo_tercero, e.decimo_cuarto, e.fondos_reserva';
         }
-        return 'e.decimo_tercero, e.decimo_cuarto, e.fondos_reserva';
+        if ($this->tieneModalidadesVD()) {
+            $sql .= ",\n                    COALESCE(d.vacaciones_modo, e.vacaciones) AS vacaciones,
+                    COALESCE(d.desahucio_modo, e.desahucio) AS desahucio";
+        } elseif ($this->columnaExiste('empleados', 'vacaciones')) {
+            $sql .= ', e.vacaciones, e.desahucio';
+        }
+        return $sql;
     }
 
     public function insertRubro(int $idDetalle, int $idEmpresa, array $r): void
@@ -570,12 +606,13 @@ class RolPagoRepository extends BaseRepository
     /** Actualiza en el sitio (mismo id) los totales calculados de una línea ya existente. */
     public function updateDetalle(int $idDetalle, array $t): void
     {
-        $conModo = $this->tieneModalidades();
+        $colsModo = $this->colsModalidadEscritura();
+        $setModo = implode('', array_map(fn($c) => ", {$c} = :{$c}", $colsModo));
         $sql = "UPDATE rol_detalle SET
                     dias_trabajados = :dias, sueldo_base = :sb,
                     total_ingresos = :ti, total_egresos = :te,
                     aporte_iess = :ap, aporte_patronal = :app, retencion_renta = :ir, neto = :neto"
-                    . ($conModo ? ', decimo_tercero_modo = :dtm, decimo_cuarto_modo = :dcm, fondos_reserva_modo = :frm' : '') . "
+                    . $setModo . "
                 WHERE id = :id";
         $params = [
             ':dias' => $t['dias_trabajados'], ':sb' => $t['sueldo_base'],
@@ -583,9 +620,7 @@ class RolPagoRepository extends BaseRepository
             ':ap' => $t['aporte_iess'], ':app' => $t['aporte_patronal'],
             ':ir' => $t['retencion_renta'] ?? 0, ':neto' => $t['neto'], ':id' => $idDetalle,
         ];
-        if ($conModo) {
-            $params += $this->paramsModalidad($t, '');
-        }
+        $params += $this->paramsModalidad($t, '', $colsModo);
         $st = $this->db->prepare($sql);
         $st->execute($params);
     }
@@ -1028,7 +1063,7 @@ class RolPagoRepository extends BaseRepository
     public function insertDetalleMasivo(int $idRol, int $idEmpresa, array $filas): array
     {
         $map = [];
-        $conModo = $this->tieneModalidades();
+        $colsModo = $this->colsModalidadEscritura();
         foreach (array_chunk($filas, 500) as $chunk) {
             $vals = [];
             $params = [];
@@ -1036,10 +1071,8 @@ class RolPagoRepository extends BaseRepository
             foreach ($chunk as $f) {
                 $t = $f['calc'];
                 $vals[] = "(:r{$i}, :emp{$i}, :e{$i}, :dias{$i}, :sb{$i}, :ti{$i}, :te{$i}, :ap{$i}, :app{$i}, :ir{$i}, :neto{$i}"
-                        . ($conModo ? ", :dtm{$i}, :dcm{$i}, :frm{$i}" : '') . ')';
-                if ($conModo) {
-                    $params += $this->paramsModalidad($t, (string) $i);
-                }
+                        . ($colsModo ? ', ' . implode(', ', self::placeholdersModalidad($colsModo, (string) $i)) : '') . ')';
+                $params += $this->paramsModalidad($t, (string) $i, $colsModo);
                 $params[":r{$i}"] = $idRol;
                 $params[":emp{$i}"] = $idEmpresa;
                 $params[":e{$i}"] = $f['id_empleado'];
@@ -1055,7 +1088,7 @@ class RolPagoRepository extends BaseRepository
             }
             $sql = "INSERT INTO rol_detalle (id_rol, id_empresa, id_empleado, dias_trabajados, sueldo_base,
                         total_ingresos, total_egresos, aporte_iess, aporte_patronal, retencion_renta, neto"
-                        . ($conModo ? ', ' . implode(', ', self::COLS_MODALIDAD) : '') . ")
+                        . ($colsModo ? ', ' . implode(', ', $colsModo) : '') . ")
                     VALUES " . implode(', ', $vals) . " RETURNING id, id_empleado";
             $st = $this->db->prepare($sql);
             $st->execute($params);
@@ -1305,9 +1338,13 @@ class RolPagoRepository extends BaseRepository
                                AND (p.fecha_salida IS NULL OR p.fecha_salida >= :inicio_mes)) AS periodos_json";
         }
 
+        // Vacaciones / desahucio (database/2026-12-14_empleados_vacaciones_desahucio.sql): sin el SQL
+        // no se leen y el cálculo los trata como 'provisiona', lo de siempre.
+        $selVacDes = $this->columnaExiste('empleados', 'vacaciones') ? ' e.vacaciones, e.desahucio,' : '';
+
         $sql = "SELECT e.id, e.identificacion, e.nombres_apellidos, e.sueldo_base, e.valor_semanal, e.valor_quincena,
                        e.aporte_personal, e.aporte_patronal, e.aporta_iess, e.fondos_reserva, e.decimo_tercero, e.decimo_cuarto,
-                       e.excluir_calculo_ir,
+                       e.excluir_calculo_ir,{$selVacDes}
                        {$selPeriodos}
                 FROM empleados e
                 WHERE e.id_empresa = :emp AND e.eliminado = false AND e.estado = 'activo'";

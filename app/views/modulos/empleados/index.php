@@ -77,7 +77,7 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
             //   Contacto:        [Correo 3][Con correo 3][Teléfono 3][Dirección 3]
             //   Trabajo:         [Cargo 3][Departamento 3][Lugar 3][Región 3]
             //   Remuneración:    [Sueldo 4][Semanal 4][Quincena 4]
-            //   Beneficios:      [Aporta IESS 4][Utilidades 4][Fondos de reserva 4][Décimo 3.º 6][Décimo 4.º 6]
+            //   Beneficios:      [Aporta IESS 4][Utilidades 4][Fondos de reserva 4][Décimo 3.º 6][Décimo 4.º 6][Vacaciones 6][Desahucio 6]
             //   Pago:            [Banco 4][Tipo de cuenta 4][Cuenta registrada 4]
             //   Registro:        [Fecha de registro 6][Usuario 6]
             $filtrosEmpleados = [
@@ -131,6 +131,15 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
                 ]],
                 ['tab' => $tE, 'key' => 'decimo_tercero', 'label' => 'Décimo tercero', 'icon' => 'bi-gift', 'type' => 'select', 'grupo' => 'Beneficios', 'col' => 6, 'options' => $opcDecimo],
                 ['tab' => $tE, 'key' => 'decimo_cuarto',  'label' => 'Décimo cuarto',  'icon' => 'bi-gift', 'type' => 'select', 'grupo' => 'Beneficios', 'col' => 6, 'options' => $opcDecimo],
+                ['tab' => $tE, 'key' => 'vacaciones', 'label' => 'Vacaciones', 'icon' => 'bi-umbrella', 'type' => 'select', 'grupo' => 'Beneficios', 'col' => 6, 'options' => [
+                    ['v' => 'provisiona',    'l' => 'Provisiona'],
+                    ['v' => 'mensualiza',    'l' => 'Mensualiza (en rol)'],
+                    ['v' => 'no_provisiona', 'l' => 'No se provisiona'],
+                ]],
+                ['tab' => $tE, 'key' => 'desahucio',  'label' => 'Desahucio',  'icon' => 'bi-door-open', 'type' => 'select', 'grupo' => 'Beneficios', 'col' => 6, 'options' => [
+                    ['v' => 'provisiona',    'l' => 'Provisiona'],
+                    ['v' => 'no_provisiona', 'l' => 'No se provisiona'],
+                ]],
                 // ── Pago ──
                 ['tab' => $tE, 'key' => 'id_banco',    'label' => 'Banco',          'icon' => 'bi-bank',        'type' => 'select', 'grupo' => 'Pago', 'col' => 4, 'options' => $opcIdNombre('bancos')],
                 ['tab' => $tE, 'key' => 'tipo_cuenta', 'label' => 'Tipo de cuenta', 'icon' => 'bi-wallet2',     'type' => 'select', 'grupo' => 'Pago', 'col' => 4, 'options' => [

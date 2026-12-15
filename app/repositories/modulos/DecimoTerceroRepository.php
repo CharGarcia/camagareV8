@@ -325,7 +325,7 @@ class DecimoTerceroRepository extends BaseRepository
     /**
      * Suma los rubros de ingreso de los roles MENSUAL del empleado dentro del
      * período [fechaDesde, fechaHasta] (comparando por mes calendario). Excluye
-     * siempre Fondos de Reserva y los propios décimos mensualizados (no forman
+     * siempre Fondos de Reserva, los propios décimos y las vacaciones mensualizadas (no forman
      * parte de la base, evita circularidad) y los roles anulados (no se pagaron;
      * p. ej. los migrados con status 0 del sistema anterior). Si $soloIess=true,
      * además exige que el rubro aporte IESS.
@@ -339,7 +339,7 @@ class DecimoTerceroRepository extends BaseRepository
                 INNER JOIN rol_cabecera rc ON rc.id = rd.id_rol
                 WHERE rd.id_empleado = :id_emp AND rd.id_empresa = :id_empresa
                   AND rc.tipo_rol = 'MENSUAL' AND rc.eliminado = false AND rc.estado <> 'anulado'
-                  AND rr.tipo = 'ingreso' AND rr.origen NOT IN ('decimo', 'fondos')
+                  AND rr.tipo = 'ingreso' AND rr.origen NOT IN ('decimo', 'fondos', 'vacaciones_rol')
                   {$filtroIess}
                   AND make_date(rc.periodo_anio, rc.periodo_mes, 1)
                       BETWEEN date_trunc('month', :desde::date) AND date_trunc('month', :hasta::date)";

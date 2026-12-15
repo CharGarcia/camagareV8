@@ -14,8 +14,10 @@ namespace App\Services\modulos;
  *   - Vacaciones      = base / 24
  *   - Fondos Reserva  = base * 8.33%
  *   - Desahucio       = base * 25% / 12   (provisión mensual aproximada)
- * Los conceptos que el empleado ya cobra en el rol (décimos 'mensualiza', fondos
- * 'rol') NO se provisionan de nuevo (evita doble contabilización).
+ * Los conceptos que el empleado ya cobra en el rol (décimos y vacaciones 'mensualiza',
+ * fondos 'rol') NO se provisionan de nuevo (evita doble contabilización), y tampoco los
+ * que la ficha marca como que no aplican (décimos 'no_recibe', vacaciones/desahucio
+ * 'no_provisiona', fondos 'no_se_paga').
  */
 class RolProvisionService
 {
@@ -68,12 +70,20 @@ class RolProvisionService
         $dtIncluir = !in_array($dtMode, ['mensualiza', 'no_recibe'], true);
         $dcIncluir = !in_array($dcMode, ['mensualiza', 'no_recibe'], true);
 
+        // Vacaciones (provisiona | mensualiza | no_provisiona) y Desahucio (provisiona |
+        // no_provisiona), pestaña Laboral. Vacío (líneas o fichas anteriores a la opción) =
+        // provisiona, que es lo que se hacía siempre.
+        $vacMode = (string) ($lin['vacaciones'] ?? '');
+        $desMode = (string) ($lin['desahucio'] ?? '');
+        $vacIncluir = !in_array($vacMode, ['mensualiza', 'no_provisiona'], true);
+        $desIncluir = $desMode !== 'no_provisiona';
+
         return [
             $mk('Décimo Tercero', $base / 12, $dtIncluir, $dtMode === 'mensualiza' ? 'Pagado en rol' : ($dtMode === 'no_recibe' ? 'No aplica' : 'Provisión mensual')),
             $mk('Décimo Cuarto', $sbu / 12 * $factorDC, $dcIncluir, $dcMode === 'mensualiza' ? 'Pagado en rol' : ($dcMode === 'no_recibe' ? 'No aplica' : 'Provisión mensual')),
-            $mk('Vacaciones', $base / 24, true, 'Provisión mensual'),
+            $mk('Vacaciones', $base / 24, $vacIncluir, $vacMode === 'mensualiza' ? 'Pagado en rol' : ($vacMode === 'no_provisiona' ? 'No aplica' : 'Provisión mensual')),
             $mk('Fondos de Reserva', $base * $pctFR / 100, $frIncluir, $frPagadoEnRol ? 'Pagado en rol' : ($frMode === 'no_se_paga' ? 'No aplica' : 'Provisión mensual')),
-            $mk('Desahucio', $base * 0.25 / 12, true, 'Provisión mensual'),
+            $mk('Desahucio', $base * 0.25 / 12, $desIncluir, $desIncluir ? 'Provisión mensual' : 'No aplica'),
         ];
     }
 

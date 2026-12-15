@@ -147,6 +147,11 @@
                 document.getElementById('emp_aporta_iess').value = d.aporta_iess ? 'si' : 'no';
                 document.getElementById('emp_decimo_tercero').value = d.decimo_tercero || 'acumula';
                 document.getElementById('emp_decimo_cuarto').value = d.decimo_cuarto || 'acumula';
+                // Vacaciones / Desahucio: sin dato (ficha anterior a la opción) = Provisiona.
+                var _vac = document.getElementById('emp_vacaciones');
+                if (_vac) _vac.value = d.vacaciones || 'provisiona';
+                var _des = document.getElementById('emp_desahucio');
+                if (_des) _des.value = d.desahucio || 'provisiona';
                 document.getElementById('emp_aporte_personal').value = d.aporte_personal || 0;
                 document.getElementById('emp_aporte_patronal').value = d.aporte_patronal || 0;
                 document.getElementById('emp_sueldo_base').value = d.sueldo_base || 0;

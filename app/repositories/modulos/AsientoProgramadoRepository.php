@@ -319,6 +319,7 @@ class AsientoProgramadoRepository extends BaseRepository
         \App\Helpers\NominaConceptos::DECIMO13_ROL      => 'GASTODECIMOTERCERONOMINA',
         \App\Helpers\NominaConceptos::DECIMO14_ROL      => 'GASTODECIMOCUARTONOMINA',
         \App\Helpers\NominaConceptos::FONDOS_IESS_PAGAR => 'FONDOSRESERVAPORPAGARNOMINA',
+        \App\Helpers\NominaConceptos::VACACIONES_ROL    => 'GASTOVACACIONESNOMINA',
     ];
 
     /**

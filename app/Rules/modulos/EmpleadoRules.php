@@ -55,6 +55,15 @@ class EmpleadoRules
             throw new Exception('Opción de décimo cuarto no válida.');
         }
 
+        if (!empty($data['vacaciones']) && !in_array($data['vacaciones'], ['provisiona', 'mensualiza', 'no_provisiona'], true)) {
+            throw new Exception('Opción de vacaciones no válida.');
+        }
+
+        // El desahucio solo se paga al terminar la relación laboral: no se mensualiza.
+        if (!empty($data['desahucio']) && !in_array($data['desahucio'], ['provisiona', 'no_provisiona'], true)) {
+            throw new Exception('Opción de desahucio no válida.');
+        }
+
         if (array_key_exists('porcentaje_discapacidad', $data)) {
             $pct = (int) $data['porcentaje_discapacidad'];
             if ($pct < 0 || $pct > 100) {

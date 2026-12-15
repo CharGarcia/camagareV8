@@ -65,6 +65,7 @@ class EmpleadoPdfService
             . $this->fila('Lugar de Trabajo', $emp['lugar_trabajo'] ?? '', 'Horario', $emp['horario_trabajo'] ?? '')
             . $this->fila('Fondos de Reserva', $this->fondos($emp['fondos_reserva'] ?? ''), 'Aporta IESS', $this->boolSiNo($emp['aporta_iess'] ?? false))
             . $this->fila('Décimo Tercero', $this->cap($emp['decimo_tercero'] ?? ''), 'Décimo Cuarto', $this->cap($emp['decimo_cuarto'] ?? ''))
+            . $this->fila('Vacaciones', $this->provision($emp['vacaciones'] ?? ''), 'Desahucio', $this->provision($emp['desahucio'] ?? ''))
             . $this->fila('Aporte Personal (%)', $this->num($emp['aporte_personal'] ?? 0, 4), 'Aporte Patronal (%)', $this->num($emp['aporte_patronal'] ?? 0, 4))
             . $this->fila('Sueldo Base', '$ ' . $this->num($emp['sueldo_base'] ?? 0), 'V. Semanal', '$ ' . $this->num($emp['valor_semanal'] ?? 0))
             . $this->fila('V. Quincena', '$ ' . $this->num($emp['valor_quincena'] ?? 0), '', '')
@@ -259,6 +260,17 @@ class EmpleadoPdfService
             'rol'        => 'En Rol Mensual',
             'planilla'   => 'Planilla IESS',
             default      => $this->cap($v),
+        };
+    }
+
+    /** Vacaciones / Desahucio (vacío = Provisiona: ficha anterior a la opción). */
+    private function provision(string $v): string
+    {
+        return match ($v) {
+            '', 'provisiona' => 'Provisiona',
+            'mensualiza'     => 'Mensualiza (en rol)',
+            'no_provisiona'  => 'No se provisiona',
+            default          => $this->cap($v),
         };
     }
 }

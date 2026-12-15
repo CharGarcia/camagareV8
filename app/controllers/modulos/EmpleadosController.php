@@ -808,6 +808,15 @@ class EmpleadosController extends BaseModuloController
                     default      => $cap($v),
                 };
             };
+            // Vacaciones / Desahucio: vacío = Provisiona (ficha anterior al SQL).
+            $provision = function ($v) use ($cap) {
+                return match ((string) $v) {
+                    '', 'provisiona'  => 'Provisiona',
+                    'mensualiza'      => 'Mensualiza (en rol)',
+                    'no_provisiona'   => 'No se provisiona',
+                    default           => $cap($v),
+                };
+            };
 
             // Datos generales
             $seccion('DATOS GENERALES');
@@ -836,6 +845,8 @@ class EmpleadosController extends BaseModuloController
             $fila('Aporta IESS', $siNo($emp['aporta_iess'] ?? false));
             $fila('Décimo Tercero', $decimo($emp['decimo_tercero'] ?? ''));
             $fila('Décimo Cuarto', $decimo($emp['decimo_cuarto'] ?? ''));
+            $fila('Vacaciones', $provision($emp['vacaciones'] ?? ''));
+            $fila('Desahucio', $provision($emp['desahucio'] ?? ''));
             $fila('Participa en Utilidades', $siNo($emp['participa_utilidades'] ?? true));
             $fila('Aporte Personal (%)', number_format((float) ($emp['aporte_personal'] ?? 0), 4));
             $fila('Aporte Patronal (%)', number_format((float) ($emp['aporte_patronal'] ?? 0), 4));
@@ -1025,6 +1036,10 @@ class EmpleadosController extends BaseModuloController
         // que no los envía no los reinicie (el repositorio tampoco los toca en ese caso).
         foreach (['participa_utilidades', 'discapacidad'] as $c) {
             if (array_key_exists($c, $_POST)) $data[$c] = trim((string) $_POST[$c]) === 'si' ? 'si' : 'no';
+        }
+        // Vacaciones y desahucio: igual, solo si vienen (el importador y otras llamadas no los traen).
+        foreach (['vacaciones', 'desahucio'] as $c) {
+            if (array_key_exists($c, $_POST)) $data[$c] = trim((string) $_POST[$c]);
         }
         if (array_key_exists('porcentaje_discapacidad', $_POST)) {
             $data['porcentaje_discapacidad'] = (int) $_POST['porcentaje_discapacidad'];

@@ -349,7 +349,7 @@ if (\App\Helpers\Permisos::puedeVer('modulos/configuracion-contable')) {
                         <!-- Panel Laboral -->
                         <div class="tab-pane fade" id="tab-laboral" role="tabpanel">
                             <div class="row g-3">
-                                <!-- Fila 1: Fondos de Reserva · Décimo Tercero · Décimo Cuarto · Aporta al IESS · Participa en utilidades -->
+                                <!-- Fila 1: Fondos de Reserva · Décimo Tercero · Décimo Cuarto · Participa en utilidades -->
                                 <div class="col-md-3">
                                     <label class="form-label mb-1 small fw-bold text-muted">Fondos de Reserva <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito('empleados', 'emp_fondos_reserva', 'fondos_reserva') ?><span id="emp_fr_aviso" class="d-none"><i id="emp_fr_aviso_icono" class="bi"></i></span></label>
                                     <select class="form-select form-select-sm shadow-none" name="fondos_reserva" id="emp_fondos_reserva"
@@ -360,7 +360,7 @@ if (\App\Helpers\Permisos::puedeVer('modulos/configuracion-contable')) {
                                         <option value="planilla">Planilla IESS</option>
                                     </select>
                                 </div>
-                                <div class="col-md-2">
+                                <div class="col-md-3">
                                     <label class="form-label mb-1 small fw-bold text-muted">Décimo Tercero <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito('empleados', 'emp_decimo_tercero', 'decimo_tercero') ?></label>
                                     <select class="form-select form-select-sm shadow-none" name="decimo_tercero" id="emp_decimo_tercero">
                                         <option value="acumula">Acumula</option>
@@ -368,19 +368,12 @@ if (\App\Helpers\Permisos::puedeVer('modulos/configuracion-contable')) {
                                         <option value="no_recibe">No recibe</option>
                                     </select>
                                 </div>
-                                <div class="col-md-2">
+                                <div class="col-md-3">
                                     <label class="form-label mb-1 small fw-bold text-muted">Décimo Cuarto <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito('empleados', 'emp_decimo_cuarto', 'decimo_cuarto') ?></label>
                                     <select class="form-select form-select-sm shadow-none" name="decimo_cuarto" id="emp_decimo_cuarto">
                                         <option value="acumula">Acumula</option>
                                         <option value="mensualiza">Mensualiza</option>
                                         <option value="no_recibe">No recibe</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-2">
-                                    <label class="form-label mb-1 small fw-bold text-muted">Aporta al IESS <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito('empleados', 'emp_aporta_iess', 'aporta_iess') ?></label>
-                                    <select class="form-select form-select-sm shadow-none" name="aporta_iess" id="emp_aporta_iess" onchange="window.toggleIessFields()">
-                                        <option value="si">Sí</option>
-                                        <option value="no">No</option>
                                     </select>
                                 </div>
                                 <div class="col-md-3">
@@ -390,7 +383,36 @@ if (\App\Helpers\Permisos::puedeVer('modulos/configuracion-contable')) {
                                         <option value="no">No</option>
                                     </select>
                                 </div>
-                                <!-- Fila 2: Aporte Personal · Aporte Patronal (condicionales) · Sueldo Base · V. Semanal · V. Quincena -->
+                                <!-- Fila 2: Aporta al IESS · Vacaciones · Desahucio · Sueldo Base -->
+                                <div class="col-md-3">
+                                    <label class="form-label mb-1 small fw-bold text-muted">Aporta al IESS <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito('empleados', 'emp_aporta_iess', 'aporta_iess') ?></label>
+                                    <select class="form-select form-select-sm shadow-none" name="aporta_iess" id="emp_aporta_iess" onchange="window.toggleIessFields()">
+                                        <option value="si">Sí</option>
+                                        <option value="no">No</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label mb-1 small fw-bold text-muted">Vacaciones <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito('empleados', 'emp_vacaciones', 'vacaciones') ?></label>
+                                    <select class="form-select form-select-sm shadow-none" name="vacaciones" id="emp_vacaciones"
+                                            title="Provisiona: acumula cada mes 1/24 de la base como pasivo. Mensualiza: paga ese valor en el rol mensual. No se provisiona: no genera gasto ni pasivo.">
+                                        <option value="provisiona">Provisiona</option>
+                                        <option value="mensualiza">Mensualiza (en rol)</option>
+                                        <option value="no_provisiona">No se provisiona</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label mb-1 small fw-bold text-muted">Desahucio <?= \App\Helpers\PreferenciasHelper::renderEstrellaFavorito('empleados', 'emp_desahucio', 'desahucio') ?></label>
+                                    <select class="form-select form-select-sm shadow-none" name="desahucio" id="emp_desahucio"
+                                            title="Provisiona: acumula cada mes el 25% de la base / 12 como pasivo. Solo se paga al terminar la relación laboral, por eso no se mensualiza.">
+                                        <option value="provisiona">Provisiona</option>
+                                        <option value="no_provisiona">No se provisiona</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label mb-1 small fw-bold text-muted">Sueldo Base ($)</label>
+                                    <input type="number" step="0.01" class="form-control form-control-sm shadow-none fw-bold" name="sueldo_base" id="emp_sueldo_base">
+                                </div>
+                                <!-- Fila 3: Aporte Personal · Aporte Patronal (solo si aporta al IESS) · V. Semanal · V. Quincena -->
                                 <div class="col-md-3 col-aporte-iess">
                                     <label class="form-label mb-1 small fw-bold text-muted">Aporte Personal (%)</label>
                                     <input type="number" step="0.0001" class="form-control form-control-sm shadow-none iess-field" name="aporte_personal" id="emp_aporte_personal">
@@ -399,15 +421,11 @@ if (\App\Helpers\Permisos::puedeVer('modulos/configuracion-contable')) {
                                     <label class="form-label mb-1 small fw-bold text-muted">Aporte Patronal (%)</label>
                                     <input type="number" step="0.0001" class="form-control form-control-sm shadow-none iess-field" name="aporte_patronal" id="emp_aporte_patronal">
                                 </div>
-                                <div class="col-md-2">
-                                    <label class="form-label mb-1 small fw-bold text-muted">Sueldo Base ($)</label>
-                                    <input type="number" step="0.01" class="form-control form-control-sm shadow-none fw-bold" name="sueldo_base" id="emp_sueldo_base">
-                                </div>
-                                <div class="col-md-2">
+                                <div class="col-md-3">
                                     <label class="form-label mb-1 small fw-bold text-muted">V. Semanal</label>
                                     <input type="number" step="0.01" class="form-control form-control-sm shadow-none" name="valor_semanal" id="emp_valor_semanal">
                                 </div>
-                                <div class="col-md-2">
+                                <div class="col-md-3">
                                     <label class="form-label mb-1 small fw-bold text-muted">V. Quincena</label>
                                     <input type="number" step="0.01" class="form-control form-control-sm shadow-none" name="valor_quincena" id="emp_valor_quincena">
                                 </div>
@@ -856,10 +874,12 @@ if (\App\Helpers\Permisos::puedeVer('modulos/configuracion-contable')) {
                                     'fr'   => 'emp_fondos_reserva',
                                     'dt'   => 'emp_decimo_tercero',
                                     'dc'   => 'emp_decimo_cuarto',
+                                    'vac'  => 'emp_vacaciones',
+                                    'des'  => 'emp_desahucio',
                                     'iess' => 'emp_aporta_iess',
                                 ],
                                 'ayuda'           => 'Cuentas del asiento del <b>rol mensual</b> de este empleado. Solo se muestran los conceptos que '
-                                    . 'corresponden a lo elegido en la pestaña <b>Laboral</b> (Fondos de Reserva, Décimos, Aporta al IESS). '
+                                    . 'corresponden a lo elegido en la pestaña <b>Laboral</b> (Fondos de Reserva, Décimos, Vacaciones, Desahucio, Aporta al IESS). '
                                     . 'En <b>Personalizado</b>, cada cuenta se guarda al elegirla y al vaciar el campo se quita; lo que quede vacío '
                                     . 'usa la cuenta que se muestra en gris. Los cambios rigen para los roles que se contabilicen desde ahora.',
                             ];

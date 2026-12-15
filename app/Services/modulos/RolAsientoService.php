@@ -73,6 +73,8 @@ class RolAsientoService
      *                            (origen 'fondos' / 'decimo'). Van a su concepto por forma de pago
      *                            (App\Helpers\NominaConceptos), que sin cuenta cae al Gasto del
      *                            beneficio y, si tampoco hay, a Ingresos No Gravados (donde iban antes).
+     *   - vacaciones_rol:        vacaciones mensualizadas (origen 'vacaciones_rol'), mismo criterio:
+     *                            Vacaciones mensualizadas → Gasto Vacaciones → Ingresos No Gravados.
      *   - anticipos:             novedad codigo 3 (Anticipo) y 15 (Quincena) + "Neteo semanas/quincenas del mes"
      *                            (lo ya pagado en quincena/semana, ver AsientoBuilderService::
      *                            sumaRolNoMensualPorEgreso — misma cuenta ANTICIPOSDESCUENTOSNOMINA).
@@ -93,7 +95,7 @@ class RolAsientoService
             'sueldo_base' => 0.0, 'horas_extra' => 0.0,
             'ingresos_gravados' => 0.0, 'ingresos_no_gravados' => 0.0,
             'anticipos' => 0.0, 'descuentos' => 0.0, 'saldo_contra' => 0.0,
-            'fondos_rol' => 0.0, 'decimo13_rol' => 0.0, 'decimo14_rol' => 0.0,
+            'fondos_rol' => 0.0, 'decimo13_rol' => 0.0, 'decimo14_rol' => 0.0, 'vacaciones_rol' => 0.0,
             'prestamos' => array_fill_keys(array_keys(self::PRESTAMOS), 0.0),
         ];
         foreach ($rubros as $r) {
@@ -115,6 +117,8 @@ class RolAsientoService
                     $grp['decimo14_rol'] += $valor;
                 } elseif ($origen === 'decimo') {
                     $grp['decimo13_rol'] += $valor;
+                } elseif ($origen === 'vacaciones_rol') {
+                    $grp['vacaciones_rol'] += $valor;
                 } elseif ($aportaIess) {
                     $grp['ingresos_gravados'] += $valor;
                 } else {
@@ -252,6 +256,7 @@ class RolAsientoService
         $add(NominaConceptos::FONDOS_ROL, 'debe', $grp['fondos_rol'], 'Fondos de Reserva pagados en rol');
         $add(NominaConceptos::DECIMO13_ROL, 'debe', $grp['decimo13_rol'], 'Décimo Tercero mensualizado');
         $add(NominaConceptos::DECIMO14_ROL, 'debe', $grp['decimo14_rol'], 'Décimo Cuarto mensualizado');
+        $add(NominaConceptos::VACACIONES_ROL, 'debe', $grp['vacaciones_rol'], 'Vacaciones mensualizadas');
         $add('GASTOAPORTEPATRONALNOMINA', 'debe', (float) $lin['aporte_patronal'], 'Gasto Aporte Patronal IESS');
         foreach ($provIncl as $p) {
             $add(self::PROV_MAP[$p['concepto']][0] ?? '', 'debe', (float) $p['valor'], 'Gasto ' . $p['concepto']);

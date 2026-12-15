@@ -243,6 +243,17 @@ class RolCalculoService
                     $ingresos += $dc;
                 }
             }
+            // Vacaciones mensualizadas: 1/24 de la base gravada del mes (la misma base con la que
+            // RolProvisionService las provisiona, así pasar de Provisiona a Mensualiza da el mismo
+            // valor). No aporta al IESS, igual que los décimos mensualizados; con esta opción ya no
+            // se provisionan.
+            if (($emp['vacaciones'] ?? '') === 'mensualiza') {
+                $vm = round(max(0.0, $baseIess) / 24, 2);
+                if ($vm > 0) {
+                    $rubros[] = $this->r('ingreso', 'Vacaciones mensualizadas', null, 'vacaciones_rol', $vm, false);
+                    $ingresos += $vm;
+                }
+            }
         }
 
         // 5) IESS personal y patronal (solo MENSUAL, y solo si el empleado aporta al
