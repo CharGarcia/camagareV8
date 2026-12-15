@@ -18,9 +18,10 @@
             <div class="modal-body">
                 <ul class="nav nav-tabs mb-3" role="tablist">
                     <li class="nav-item"><a class="nav-link active py-2 small" data-bs-toggle="tab" href="#rolemp-general" role="tab"><i class="bi bi-cash-coin me-1"></i>General</a></li>
-                    <li class="nav-item"><a class="nav-link py-2 small" data-bs-toggle="tab" href="#rolemp-prov" role="tab"><i class="bi bi-piggy-bank me-1"></i>Provisiones</a></li>
+                    <?php // Provisiones y Asiento solo aplican al rol MENSUAL: en quincena/semana el JS los oculta (solo_mensual). ?>
+                    <li class="nav-item" data-solo-mensual="1"><a class="nav-link py-2 small" data-bs-toggle="tab" href="#rolemp-prov" role="tab"><i class="bi bi-piggy-bank me-1"></i>Provisiones</a></li>
                     <?php if (\App\Helpers\AsientoPestana::puedeVer()): // solo con acceso a Contabilidad → Asientos Contables ?>
-                    <li class="nav-item"><a class="nav-link py-2 small" data-bs-toggle="tab" href="#rolemp-asiento" role="tab"><i class="bi bi-journal-text me-1"></i>Asiento contable</a></li>
+                    <li class="nav-item" data-solo-mensual="1"><a class="nav-link py-2 small" data-bs-toggle="tab" href="#rolemp-asiento" role="tab"><i class="bi bi-journal-text me-1"></i>Asiento contable</a></li>
                     <?php endif; ?>
                     <li class="nav-item"><a class="nav-link py-2 small" data-bs-toggle="tab" href="#rolemp-asist" role="tab"><i class="bi bi-clock-history me-1"></i>Asistencia</a></li>
                     <li class="nav-item"><a class="nav-link py-2 small" id="rolemp-tab-pago" data-bs-toggle="tab" href="#rolemp-pago" role="tab"><i class="bi bi-cash-stack me-1"></i>Pago <span id="rolemp_pago_badge" class="badge ms-1 d-none"></span></a></li>

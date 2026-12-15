@@ -605,6 +605,15 @@
             btnMail.disabled = false;
             btnMail.title = 'Enviar por correo';
             btnMail.onclick = () => window.rolEmailEmpleado(detActual, d.email || '');
+            // Provisiones y Asiento contable solo aplican al rol MENSUAL (quincenas y semanas se
+            // netean en él): en los demás tipos esas pestañas no se muestran.
+            const esMensual = ((d.cabecera && d.cabecera.tipo_rol) || 'MENSUAL') === 'MENSUAL';
+            document.querySelectorAll('#modalRolEmp [data-solo-mensual]').forEach(li => li.classList.toggle('d-none', !esMensual));
+            if (!esMensual) {
+                const activa = document.querySelector('#modalRolEmp [data-solo-mensual] .nav-link.active');
+                const general = document.querySelector('a[href="#rolemp-general"]');
+                if (activa && general && typeof bootstrap !== 'undefined') bootstrap.Tab.getOrCreateInstance(general).show();
+            }
             renderGeneral(d);
             renderProvisiones(d);
             renderAsiento(d);

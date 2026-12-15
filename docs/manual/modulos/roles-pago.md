@@ -6,7 +6,7 @@ ruta_modulo: modulos/roles-pago
 tipo: modulo
 visibilidad: todos
 etiquetas: rol de pago, vacaciones mensualizadas, provision de vacaciones, provision de desahucio, desahucio, no provisionar, fondos de reserva en rol, fondos de reserva planilla iess, fondos de reserva por pagar iess, decimo mensualizado, decimo acumulado, ingresos no gravados, gasto fondos de reserva, cuentas propias del empleado, asiento por empleado, un asiento general, asiento automatico, cambie la forma de pago, recibos, recibo para firmar, firma del empleado, neto cero, sin valor a pagar, imprimir recibos, empleado en contra, descuento automatico, cuenta por cobrar empleado, saldo en contra mes siguiente, sale en contra, neto negativo, valor negativo, saldo en contra, debe a la empresa, mover prestamo al siguiente mes, roles, enviar rol por correo, correo del empleado, editar correo, varios correos, destinatario, avisos del rol, avisos tapan el modal, no se puede cerrar el rol, empleados sin periodo, pendientes de desembolso, nomina, sueldo, quincena, semanal, mensual, pago de empleados, descuentos, liquido a recibir, neteo, quincena sin pagar, quincena pendiente, no aparece el rol mensual en egresos, no puedo pagar el rol mensual, doble pago, pagar dos veces, anticipo sin pagar, prestamo sin desembolsar, no puedo desembolsar el prestamo, cuota perdida, cargar novedades por excel, por pagar, ya entregado, ingresos de quincena, bono en quincena, horas extra en quincena, observacion, observaciones, detalle de novedad, motivo del descuento, asiento contable, contabilizacion, cuentas de nomina, prestamo quirografario, prestamo hipotecario, prestamo empresa, prestamos iess, aporte iess, base del iess, con iess, sin iess, bonos, comisiones, horas extra, dias no laborados, faltas, dias laborados, sueldo ganado, fondos de reserva, decimo tercero, decimo cuarto, buscar rol de pago, buscador, filtros, filtrar roles, buscar empleado en el rol, buscar rubro, chips, ordenar, ordenamiento, ordenar por periodo, ordenar columnas, orden del listado, periodo mas reciente, imprimir, impresora, eliminar rol, anular rol, rol eliminado, nomina duplicada, nomina contabilizada dos veces, asiento duplicado, asiento general e individual, rol migrado, asiento migrado, cuadre del asiento, asiento no cuadra con el rol, gasto de nomina inflado, asiento sigue contabilizado, asiento de rol eliminado, pagado, pago pendiente, pago parcial, estado de pago, referencia del pago, egreso del rol, ver egreso, pdf del egreso, comprobante de egreso, con que se pago, como se pago, transferencia, cheque, pestaña pago, rol migrado incompleto, faltan empleados en el rol, empleados inactivos desaparecen, rol migrado cambio de valores, rol migrado se recalcula, quincena en novedades, empleado omitido en la quincena, falta un empleado en la quincena, quincena cargada por excel
-version: 1.29
+version: 1.30
 orden: 30
 estado: activo
 ---
@@ -241,6 +241,11 @@ Al abrir el detalle de un empleado en una corrida ya generada, el encabezado del
 modal tiene un botón rojo para el **PDF** del rol individual y, junto a él, uno
 verde para el **Excel**: una tabla Concepto/Ingreso/Egreso con los mismos
 rubros del PDF, más el neto a recibir.
+
+Las pestañas **Provisiones** y **Asiento contable** solo aparecen en el rol
+**mensual**. En una quincena o una semana no se muestran: esos roles no
+provisionan ni se contabilizan por sí solos (se netean en el rol mensual, y su
+pago se registra al hacer el egreso).
 
 ### Enviar el rol por correo
 
@@ -580,6 +585,7 @@ módulo. Para regresar al orden de fábrica, ordene por *Período* de mayor a me
 
 ## Historial de cambios
 
+- **1.30** — En el detalle de un empleado de una quincena o semana ya no aparecen las pestañas **Provisiones** y **Asiento contable**, que no aplican a esos roles (antes se veían con el aviso de que solo aplican al rol mensual).
 - **1.29** — Vacaciones y desahucio se provisionan **según la ficha del empleado** (antes siempre, a todos): *Provisiona*, *No se provisiona* y, solo vacaciones, *Mensualiza (en rol)*, que paga cada mes 1/24 de la base gravada como **Vacaciones mensualizadas** (no aporta al IESS) y va al nuevo concepto opcional del mismo nombre (sin cuenta, a *Gasto Vacaciones*). Cada rol guarda también estas dos opciones al generarse.
 - **1.28** — La opción del asiento del rol pasa de Configuración de Empresa a *Configuración Contable → Nómina → Configuración General* y solo decide cómo salen los empleados que usan las cuentas generales: **un solo asiento para todos** (por defecto) o **uno por cada empleado**. El empleado con cuentas personalizadas siempre tiene su propio asiento. Antes, en *Automático*, bastaba un empleado con cuentas propias para que todo el rol saliera en un asiento por empleado.
 
