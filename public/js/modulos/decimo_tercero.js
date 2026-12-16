@@ -250,4 +250,11 @@
         CMG_descargar(`${urlModulo}/exportarCsv?id=${idFinal}`);
     };
 
+    // ─── PDF borrador (revisión antes del formulario del Ministerio) ─────────
+    window.exportarBorradorPdf = function (id) {
+        const idFinal = id || $('dt_det_id').value;
+        if (!idFinal) return;
+        CMG_descargar(`${urlModulo}/exportarBorradorPdf?id=${idFinal}`);
+    };
+
 })(window, document);

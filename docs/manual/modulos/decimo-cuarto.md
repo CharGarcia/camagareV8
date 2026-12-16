@@ -6,7 +6,7 @@ ruta_modulo: modulos/decimo-cuarto
 tipo: modulo
 visibilidad: todos
 etiquetas: decimo cuarto, bono escolar, recalcular, volver a calcular, actualizar al abrir, recalculo automatico, declaracion, ministerio de trabajo, region, sierra, costa, acumulado, filtros, buscar declaracion, ordenar, columnas, exportar pdf, exportar excel
-version: 1.2
+version: 1.3
 orden: 60
 estado: activo
 ---
@@ -25,8 +25,9 @@ las fechas de pago, así que es lo primero a verificar.
 1. **Cree la declaración** indicando el año y la **región**.
 2. **Calcule** los valores de cada empleado.
 3. **Revise** el detalle.
-4. **Exporte** el archivo para el Ministerio.
-5. **Pague**: los pagos se registran como egresos.
+4. **Revise en PDF** (opcional): descargue el **PDF borrador** para revisarlo o hacerlo aprobar.
+5. **Exporte** el archivo para el Ministerio.
+6. **Pague**: los pagos se registran como egresos.
 
 No se puede exportar sin haber calculado antes.
 
@@ -38,6 +39,19 @@ No se puede exportar sin haber calculado antes.
 - **Columnas**: el botón de columnas permite ocultar o mostrar las que quiera; se recuerda por usuario.
 - **PDF y Excel**: descargan el listado con la búsqueda, los filtros y el orden que tenga en pantalla.
 - El ícono de hoja de cálculo al final de cada fila descarga el **archivo CSV para el Ministerio** de esa declaración; no es lo mismo que el Excel del listado.
+- El ícono rojo de PDF al final de cada fila descarga el **PDF borrador** de esa declaración (ver abajo).
+
+## PDF borrador para revisar antes del Ministerio
+
+Antes de subir el archivo al Sistema de Salarios en Línea del Ministerio del Trabajo
+conviene revisar los valores en papel o pasarlos a quien aprueba. Para eso está el
+**PDF borrador**:
+
+- Se descarga con el ícono rojo de PDF al final de cada fila del listado, o con el botón **PDF borrador** dentro de la declaración.
+- Trae la empresa, el período, la región con el SBU aplicado, la fecha límite de pago y una fila por empleado con lo mismo que va al archivo del Ministerio, más el **valor del décimo**, la **retención** y el **neto a pagar**, con totales al pie.
+- Abajo tiene espacios para firmar *Elaborado por*, *Revisado por* y *Aprobado por*.
+- Cada página dice **BORRADOR**: no reemplaza el formulario del Ministerio, que se saca después desde su portal con el archivo CSV.
+- Se puede descargar aunque la declaración todavía no esté calculada (saldrá sin empleados) y cuantas veces haga falta: muestra siempre lo que está guardado en ese momento.
 
 ## Tipos de pago
 
@@ -77,6 +91,8 @@ anular los egresos.
   la correcta, porque define el periodo de cálculo.
 
 ## Historial de cambios
+
+- **1.3** — Nuevo **PDF borrador** de la declaración, para revisar los valores (y firmarlos) antes de subir el archivo al Ministerio del Trabajo.
 
 - **1.2** — Se documenta que al abrir una declaración ya generada se vuelve a calcular sola (ahora solo para usuarios con permiso de Crear; los demás ven lo guardado sin aviso de error). Se corrige la explicación: con pagos registrados se recalcula a los empleados sin pago; lo que se bloquea es anular.
 - **1.1** — El listado estrena buscador con ventana de filtros, orden por columnas (hasta tres con Shift + clic), columnas configurables, las columnas Período y Registrado, y descarga en PDF y Excel.

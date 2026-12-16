@@ -76,6 +76,7 @@
                     <?php endif; ?>
                 </div>
                 <div>
+                    <button type="button" class="btn btn-outline-danger btn-sm" onclick="window.exportarBorradorPdf()" title="Para revisar los valores antes de subir el archivo al Ministerio"><i class="bi bi-file-earmark-pdf me-1"></i> PDF borrador</button>
                     <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.exportarCsv()"><i class="bi bi-file-earmark-spreadsheet me-1"></i> Exportar CSV</button>
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"><i class="fa-solid fa-xmark me-1"></i>Cerrar</button>
                 </div>

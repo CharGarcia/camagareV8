@@ -11,6 +11,7 @@ use App\Rules\modulos\DecimoCuartoRules;
 use App\Services\LogSistemaService;
 use App\Services\modulos\DecimoCuartoService;
 use App\Services\modulos\DecimoCuartoExportService;
+use App\Services\modulos\DecimoCuartoBorradorPdfService;
 
 class DecimoCuartoController extends BaseModuloController
 {
@@ -168,6 +169,7 @@ class DecimoCuartoController extends BaseModuloController
             . '<td class="text-center" data-col="estado">' . $estado . '</td>'
             . '<td data-col="registro">' . $h($t['registro']) . '</td>'
             . '<td class="text-center pe-3" data-col="acciones" onclick="event.stopPropagation()">'
+            . '<button class="btn btn-outline-danger btn-xs border-0 px-2" onclick="exportarBorradorPdf(' . (int) $r['id'] . ')" title="PDF borrador para revisión"><i class="bi bi-file-earmark-pdf"></i></button>'
             . '<button class="btn btn-outline-secondary btn-xs border-0 px-2" onclick="exportarCsv(' . (int) $r['id'] . ')" title="Archivo CSV para el Ministerio"><i class="bi bi-file-earmark-spreadsheet"></i></button>'
             . '</td></tr>';
     }
@@ -333,6 +335,32 @@ class DecimoCuartoController extends BaseModuloController
         } catch (\Throwable $e) {
             http_response_code(400);
             echo 'No se pudo generar el archivo: ' . $e->getMessage();
+        }
+        exit;
+    }
+
+    /**
+     * PDF borrador de la declaración, para revisar los valores antes de subir el
+     * archivo al Ministerio del Trabajo. Sale en cualquier estado (es de revisión).
+     */
+    public function exportarBorradorPdf(): void
+    {
+        $this->requireLeer();
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $id = (int) ($_GET['id'] ?? 0);
+        try {
+            $empresa = (new \App\models\Empresa())->getPorId($idEmpresa) ?? [];
+            $usuario = (string) ($_SESSION['nombre'] ?? '');
+            [$pdf, $nombre] = (new DecimoCuartoBorradorPdfService(new DecimoCuartoRepository()))->generar($id, $idEmpresa, $empresa, $usuario);
+
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: attachment; filename="' . $nombre . '"');
+            header('Content-Length: ' . strlen($pdf));
+            echo $pdf;
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            http_response_code(400);
+            echo 'No se pudo generar el PDF: ' . $e->getMessage();
         }
         exit;
     }

@@ -6,7 +6,7 @@ ruta_modulo: modulos/decimo-tercero
 tipo: modulo
 visibilidad: todos
 etiquetas: decimo tercero, decimo, bono navideno, declaracion, ministerio de trabajo, acumulado, mensualizado, base de calculo, solo lo que aporta iess, todos los ingresos, aporta iess, total ganado, recalcular, volver a calcular, actualizar al abrir, recalculo automatico, decimo bajo, decimo incompleto, roles migrados, sistema anterior, roles anulados, fuera del sistema, ingresos fuera del sistema, ingresos anteriores, empleado migrado, empleado nuevo en el sistema, meses sin rol, meses con rol, faltan roles, periodo completo
-version: 1.4
+version: 1.5
 orden: 50
 estado: activo
 ---
@@ -20,8 +20,9 @@ registrar su pago.
 1. **Cree la declaración** del año.
 2. **Calcule**: el sistema determina el valor de cada empleado según la base de cálculo elegida.
 3. **Revise** los valores empleado por empleado, sobre todo los que tengan el aviso de *Meses con rol*.
-4. **Exporte** el archivo para el Ministerio.
-5. **Pague**: los pagos se registran como egresos.
+4. **Revise en PDF** (opcional): descargue el **PDF borrador** para revisarlo o hacerlo aprobar.
+5. **Exporte** el archivo para el Ministerio.
+6. **Pague**: los pagos se registran como egresos.
 
 El orden importa: **no se puede exportar sin haber calculado antes**.
 
@@ -33,6 +34,7 @@ El orden importa: **no se puede exportar sin haber calculado antes**.
 - **Columnas**: el botón de columnas permite ocultar o mostrar las que quiera; se recuerda por usuario.
 - **PDF y Excel**: descargan el listado con la búsqueda, los filtros y el orden que tenga en pantalla.
 - El ícono de hoja de cálculo al final de cada fila descarga el **archivo CSV para el Ministerio** de esa declaración; no es lo mismo que el Excel del listado.
+- El ícono rojo de PDF al final de cada fila descarga el **PDF borrador** de esa declaración (ver abajo).
 
 ## Cómo se calcula el valor
 
@@ -122,6 +124,18 @@ otra. Se puede cambiar la base de cálculo.
 Lo que sí queda bloqueado con pagos es **anular** la declaración: primero hay que
 anular los egresos.
 
+## PDF borrador para revisar antes del Ministerio
+
+Antes de subir el archivo al Sistema de Salarios en Línea del Ministerio del Trabajo
+conviene revisar los valores en papel o pasarlos a quien aprueba. Para eso está el
+**PDF borrador**:
+
+- Se descarga con el ícono rojo de PDF al final de cada fila del listado, o con el botón **PDF borrador** dentro de la declaración.
+- Trae la empresa, el período, la base de cálculo, la fecha límite de pago y una fila por empleado con lo mismo que va al archivo del Ministerio, más el **valor del décimo**, la **retención** y el **neto a pagar**, con totales al pie.
+- Abajo tiene espacios para firmar *Elaborado por*, *Revisado por* y *Aprobado por*.
+- Cada página dice **BORRADOR**: no reemplaza el formulario del Ministerio, que se saca después desde su portal con el archivo CSV.
+- Se puede descargar aunque la declaración todavía no esté calculada (saldrá sin empleados) y cuantas veces haga falta: muestra siempre lo que está guardado en ese momento.
+
 ## Tipos de pago
 
 Cada empleado se marca con el tipo que le corresponde:
@@ -169,6 +183,8 @@ Cada cambio de *Fuera del sistema* queda en el registro de auditoría con el val
 - **Ya no puedo escribir el Total Ganado**: ahora se arma solo. Lo que antes se corregía ahí se escribe en *Fuera del sistema*.
 
 ## Historial de cambios
+
+- **1.5** — Nuevo **PDF borrador** de la declaración, para revisar los valores (y firmarlos) antes de subir el archivo al Ministerio del Trabajo.
 
 - **1.4** — Al abrir una declaración ya generada se vuelve a calcular automáticamente (mismo año y base), como en Décimo cuarto: ya no hace falta pulsar *Calcular* para ver los cambios de los roles. Solo para usuarios con permiso de Crear; conserva lo editado a mano y no toca a los empleados con pago.
 - **1.3** — **Fuera del sistema** ahora trae un valor sugerido (sueldo base × meses sin rol) que se toma con un clic. Con la base *Solo lo que aporta IESS* el sistema lo aplica solo a quien le faltan meses de rol y lo vuelve a calcular en cada recálculo.
