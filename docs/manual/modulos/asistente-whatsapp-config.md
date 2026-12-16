@@ -143,6 +143,8 @@ llegar al 100 %). Al pulsarlo abre la pestaña **Consumo**.
 
 ## Campos del formulario
 
+Cada campo tiene un ícono **(?)**: al pasar el mouse explica para qué sirve.
+
 | Campo | Obligatorio | Qué significa |
 |-------|-------------|---------------|
 | Modo | Sí | Apagado, Propio o Compartido (este último solo lo cambia CaMaGaRe). |
@@ -242,4 +244,4 @@ cliente* al enviarlo, *Foto* cuando leyó una foto, *Nota de voz* cuando escuch�
 - **1.3** — Notas de voz (clave de OpenAI en modo propio), solicitud de paquetes de créditos en
   Consumo y reportes programados desde Automatizaciones (16-12-2026).
 - **1.4** — Los superadministradores aparecen siempre en Usuarios, aunque no tengan la empresa
-  asignada, y pueden vincular su celular (16-12-2026).
+  asignada, y pueden vincular su celular; ayuda **(?)** en cada campo (16-12-2026).

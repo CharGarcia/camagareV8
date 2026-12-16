@@ -172,4 +172,9 @@
             entrada.focus();
         });
     }
+    // Ícono (?) de ayuda de cada campo. Bootstrap se carga al final de la página, después de este archivo.
+    window.addEventListener('load', () => {
+        if (typeof bootstrap === 'undefined') return;
+        document.querySelectorAll('.awc-ayuda[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el, { trigger: 'hover focus' }));
+    });
 })();

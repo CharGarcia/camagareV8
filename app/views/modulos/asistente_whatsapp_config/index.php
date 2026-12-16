@@ -9,6 +9,12 @@
 $base = rtrim(BASE_URL, '/');
 $urlModulo = $base . '/modulos/asistente-whatsapp-config';
 $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+// Ícono (?) con la explicación del campo (tooltip; se activa en public/js/modulos/asistente_whatsapp_config.js).
+$ayuda = fn(string $t) => ' <span tabindex="0" class="text-primary awc-ayuda" style="cursor:help" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-custom-class="awc-tooltip" title="'
+    . $h($t) . '"><i class="bi bi-question-circle-fill"></i></span>';
+?>
+<style>.awc-tooltip .tooltip-inner{max-width:380px;text-align:left;}</style>
+<?php
 $fecha = fn($v) => $v ? date('d-m-Y H:i:s', strtotime((string) $v)) : '';
 $puede = !empty($permisos['actualizar']);
 ?>
@@ -51,7 +57,7 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
     <div class="tab-pane fade show active" id="awc-general">
         <form id="awc-form" class="row g-3" autocomplete="off" onsubmit="return false">
             <div class="col-md-6">
-                <label class="form-label small fw-bold d-block">Modo</label>
+                <label class="form-label small fw-bold d-block">Modo<?= $ayuda('Cómo funciona el asistente en esta empresa. APAGADO: nadie puede usarlo. COMPARTIDO: los usuarios escriben al número de WhatsApp de CaMaGaRe y responde la inteligencia artificial de CaMaGaRe; la empresa usa los créditos del plan que le asigna CaMaGaRe (solo CaMaGaRe lo activa o lo cambia). PROPIO: los usuarios escriben al número de WhatsApp de la propia empresa (Configuración de WhatsApp) y responde la IA con la clave de Anthropic de la empresa (IA Soporte → Configuración); el costo lo paga la empresa a Meta y Anthropic, sin créditos de CaMaGaRe.') ?></label>
                 <?php if ($modo === 'compartido'): ?>
                     <div class="form-control form-control-sm bg-light"><?= $h($etiquetasModo['compartido']) ?> · Plan <?= $h($cfg['plan_nombre'] ?? '') ?></div>
                     <input type="hidden" name="modo" value="compartido">
@@ -65,7 +71,7 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
                 <?php endif; ?>
             </div>
             <div class="col-md-6">
-                <label class="form-label small fw-bold d-block">Créditos de este mes</label>
+                <label class="form-label small fw-bold d-block">Créditos de este mes<?= $ayuda('Lo que le queda a la empresa para usar el asistente este mes. Cada acción descuenta créditos: consultar datos 1; reporte, foto o nota de voz 2; documento emitido 3; enviar el documento por correo 1. Saludar o conversar no descuenta. Los del plan se renuevan el 1.º de cada mes y no se acumulan. «Sin límite» = modo propio sin tope.') ?></label>
                 <?php if ($saldo['controlado']): ?>
                     <div class="form-control form-control-sm bg-light">
                         <strong><?= (int) $saldo['saldo'] ?></strong> disponibles de <?= (int) $saldo['total'] ?> (<?= (int) $saldo['usado_pct'] ?>% usado)
@@ -77,16 +83,16 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
             </div>
             <?php if ($modo !== 'compartido'): ?>
             <div class="col-md-4">
-                <label class="form-label small fw-bold d-block">Límite de créditos por mes (modo propio)</label>
+                <label class="form-label small fw-bold d-block">Límite de créditos por mes (modo propio)<?= $ayuda('Solo en modo propio: un tope mensual que la empresa se pone para controlar su gasto en la IA. Al llegar, el asistente deja de atender hasta el mes siguiente. Vacío = sin límite.') ?></label>
                 <input type="number" min="0" name="limite_creditos_propio" class="form-control form-control-sm" value="<?= $h($cfg['limite_creditos_propio'] ?? '') ?>" placeholder="Vacío = sin límite" <?= $puede ? '' : 'disabled' ?>>
             </div>
             <?php endif; ?>
             <div class="col-md-4">
-                <label class="form-label small fw-bold d-block">Atiende desde</label>
+                <label class="form-label small fw-bold d-block">Atiende desde<?= $ayuda('Hora desde la que el asistente responde. Fuera del horario contesta que no está atendiendo y no consume créditos. Puede cruzar la medianoche (ej.: 22:00 a 06:00). Vacías las dos = todo el día.') ?></label>
                 <input type="time" name="hora_desde" class="form-control form-control-sm" value="<?= $h(substr((string) ($cfg['hora_desde'] ?? ''), 0, 5)) ?>" <?= $puede ? '' : 'disabled' ?>>
             </div>
             <div class="col-md-4">
-                <label class="form-label small fw-bold d-block">Hasta</label>
+                <label class="form-label small fw-bold d-block">Hasta<?= $ayuda('Hora hasta la que el asistente responde. Vacías las dos = todo el día.') ?></label>
                 <input type="time" name="hora_hasta" class="form-control form-control-sm" value="<?= $h(substr((string) ($cfg['hora_hasta'] ?? ''), 0, 5)) ?>" <?= $puede ? '' : 'disabled' ?>>
                 <div class="form-text small">Vacías = todo el día.</div>
             </div>
@@ -95,7 +101,7 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
                 $docs = ['factura' => 'Facturas', 'pedido' => 'Pedidos', 'proforma' => 'Proformas']; ?>
             <div class="col-12">
                 <div class="border rounded-3 p-2">
-                    <div class="small fw-bold mb-1"><i class="bi bi-file-earmark-plus me-1"></i>Documentos por WhatsApp</div>
+                    <div class="small fw-bold mb-1"><i class="bi bi-file-earmark-plus me-1"></i>Documentos por WhatsApp<?= $ayuda('Permite que los usuarios pidan facturas, pedidos o proformas por WhatsApp. El asistente muestra una propuesta con cliente, productos, IVA y total, y el documento se crea solo cuando el usuario responde SÍ (escrito). Si no activa nada aquí, el asistente solo consulta y envía reportes.') ?></div>
                     <div class="small text-muted mb-2">
                         El asistente arma una propuesta (cliente, productos, precios e IVA reales) y el documento se emite
                         solo cuando el usuario responde <strong>SÍ</strong>. Cada usuario necesita además el permiso
@@ -107,7 +113,7 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
                             <div class="form-check form-switch mb-1">
                                 <input class="form-check-input" type="checkbox" name="permite_<?= $tipo ?>" value="1" id="awc-permite-<?= $tipo ?>"
                                        <?= $esSi($cfg["permite_{$tipo}"] ?? false) ? 'checked' : '' ?> <?= $puede ? '' : 'disabled' ?>>
-                                <label class="form-check-label small" for="awc-permite-<?= $tipo ?>">Permitir <?= mb_strtolower($etq) ?></label>
+                                <label class="form-check-label small" for="awc-permite-<?= $tipo ?>">Permitir <?= mb_strtolower($etq) ?></label><?= $ayuda(['factura' => 'Activa la emisión de facturas por WhatsApp con la serie elegida debajo. Al confirmar con SÍ se envían al SRI y el usuario recibe el PDF.', 'pedido' => 'Activa la creación de pedidos por WhatsApp con la serie elegida debajo.', 'proforma' => 'Activa la creación de proformas (cotizaciones) por WhatsApp con la serie elegida debajo.'][$tipo]) ?>
                             </div>
                             <select name="id_punto_<?= $tipo ?>" class="form-select form-select-sm" title="Serie (punto de emisión)" <?= $puede ? '' : 'disabled' ?>>
                                 <option value="">— Serie —</option>
@@ -120,7 +126,7 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
                         </div>
                         <?php endforeach; ?>
                         <div class="col-md-6">
-                            <label class="form-label small fw-bold d-block mb-1">Forma de pago de las facturas</label>
+                            <label class="form-label small fw-bold d-block mb-1">Forma de pago de las facturas<?= $ayuda('Forma de pago del SRI que llevan las facturas emitidas por WhatsApp (por ejemplo 01 = sin utilización del sistema financiero, 20 = otros con utilización del sistema financiero).') ?></label>
                             <select name="forma_pago_factura" class="form-select form-select-sm" <?= $puede ? '' : 'disabled' ?>>
                                 <?php foreach ($datos['formas_pago'] as $cod => $nom): ?>
                                     <option value="<?= $h($cod) ?>" <?= (string) ($cfg['forma_pago_factura'] ?? '01') === (string) $cod ? 'selected' : '' ?>><?= $h($cod . ' - ' . $nom) ?></option>
@@ -128,7 +134,7 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
                             </select>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small fw-bold d-block mb-1">Monto máximo por factura</label>
+                            <label class="form-label small fw-bold d-block mb-1">Monto máximo por factura<?= $ayuda('Control de seguridad: si el total de una factura pedida por WhatsApp supera este valor, se guarda en BORRADOR y no se envía al SRI; alguien debe revisarla en Facturas de Venta. Vacío = sin límite.') ?></label>
                             <input type="number" step="0.01" min="0" name="monto_maximo_documento" class="form-control form-control-sm"
                                    value="<?= $h($cfg['monto_maximo_documento'] ?? '') ?>" placeholder="Vacío = sin límite" <?= $puede ? '' : 'disabled' ?>>
                         </div>
@@ -140,7 +146,7 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
             <?php if (!empty($datos['fase4']) && $modo !== 'apagado'): ?>
             <div class="col-12">
                 <div class="border rounded-3 p-2">
-                    <div class="small fw-bold mb-1"><i class="bi bi-mic me-1"></i>Notas de voz</div>
+                    <div class="small fw-bold mb-1"><i class="bi bi-mic me-1"></i>Notas de voz<?= $ayuda('Permite que los usuarios manden audios en lugar de escribir; el asistente los transcribe y responde igual (2 créditos cada uno). En modo compartido las activa CaMaGaRe; en modo propio se necesita una clave de OpenAI de la empresa. Un documento nunca se confirma por voz.') ?></div>
                     <?php if ($modo === 'compartido'): ?>
                         <div class="small"><?= !empty($datos['voz_compartida'])
                             ? '<i class="bi bi-check-circle text-success me-1"></i>Activas: el asistente escucha las notas de voz (2 créditos cada una).'
@@ -167,7 +173,7 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
             <?php endif; ?>
             <div class="col-12">
                 <div class="border rounded-3 p-2 small bg-light">
-                    <strong><i class="bi bi-shield-lock me-1"></i>Aviso de privacidad.</strong>
+                    <strong><i class="bi bi-shield-lock me-1"></i>Aviso de privacidad.</strong><?= $ayuda('Obligatorio para activar el asistente. Lo acepta una sola vez un administrador en nombre de la empresa y queda registrado quién y cuándo.') ?>
                     Para responder, el asistente envía a un proveedor de inteligencia artificial (Anthropic) el mensaje del
                     usuario y los datos que consulta (por ejemplo, el nombre y saldo de un cliente o el stock de un producto);
                     las notas de voz se transcriben con OpenAI.
@@ -195,7 +201,7 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
     <div class="tab-pane fade" id="awc-usuarios">
         <div class="table-responsive">
             <table class="table table-sm align-middle small">
-                <thead><tr><th>Usuario</th><th>Correo</th><th>Celular vinculado</th><th style="width:120px" class="text-center">Habilitado</th></tr></thead>
+                <thead><tr><th>Usuario</th><th>Correo</th><th>Celular vinculado<?= $ayuda('El celular que el usuario vinculó desde Mi perfil → WhatsApp. Solo los celulares vinculados pueden escribirle al asistente.') ?></th><th style="width:120px" class="text-center">Habilitado<?= $ayuda('Active el interruptor para que el usuario pueda usar el asistente en esta empresa (se guarda al instante). Luego el usuario vincula su celular en Mi perfil. Lo que puede consultar o emitir depende de sus permisos en el sistema.') ?></th></tr></thead>
                 <tbody>
                 <?php foreach ($datos['usuarios'] as $u):
                     $hab = in_array($u['habilitado'], [true, 't', 'true', 1, '1'], true); ?>
@@ -226,7 +232,7 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
             $esAdmin = $puede && (int) ($_SESSION['nivel'] ?? 0) >= 2;
             $estados = ['pendiente' => ['Pendiente', 'warning'], 'acreditada' => ['Acreditada', 'success'], 'rechazada' => ['Rechazada', 'danger'], 'cancelada' => ['Cancelada', 'secondary']]; ?>
         <div class="border rounded-3 p-2 mb-3">
-            <div class="small fw-bold mb-1"><i class="bi bi-bag-plus me-1"></i>Paquetes de créditos extra</div>
+            <div class="small fw-bold mb-1"><i class="bi bi-bag-plus me-1"></i>Paquetes de créditos extra<?= $ayuda('Créditos adicionales al plan del mes. Se piden aquí a CaMaGaRe, el pago se coordina con CaMaGaRe fuera del sistema y, cuando lo confirma, se suman al saldo. Vencen al cerrar el mes siguiente. Solo una solicitud pendiente a la vez.') ?></div>
             <div class="small text-muted mb-2">Si los créditos del mes no alcanzan, pida un paquete a CaMaGaRe. Se suman cuando CaMaGaRe confirma el pago y vencen al cerrar el mes siguiente. El pago se coordina con CaMaGaRe (no se cobra desde aquí).</div>
             <?php if ($pendiente): ?>
                 <div class="alert alert-warning py-1 px-2 small mb-2">
