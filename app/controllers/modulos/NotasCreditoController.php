@@ -570,6 +570,42 @@ class NotasCreditoController extends BaseModuloController
         exit;
     }
 
+    /**
+     * Verifica que el documento modificado exista en la empresa (factura o saldo inicial)
+     * y que sea del cliente de la NC. Solo informa: el JS advierte y el usuario decide.
+     * Una NC a un número que no existe no se cruza en la cartera (caso 001-101-000002720).
+     */
+    public function verificarDocumentoModificadoAjax(): void
+    {
+        $this->requireLeer();
+        header('Content-Type: application/json');
+
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $numero    = trim((string) ($_GET['num'] ?? ''));
+        $idCliente = (int) ($_GET['id_cliente'] ?? 0);
+
+        if ($numero === '') {
+            echo json_encode(['ok' => true, 'existe' => true]);
+            exit;
+        }
+
+        try {
+            $doc = $this->repository->buscarDocumentoModificado($numero, $idEmpresa);
+            echo json_encode([
+                'ok'           => true,
+                'existe'       => $doc !== null,
+                'anulado'      => $doc !== null && strtolower($doc['estado']) === 'anulado',
+                'otro_cliente' => $doc !== null && $idCliente > 0 && $doc['id_cliente'] > 0 && $doc['id_cliente'] !== $idCliente,
+                'documento'    => $doc,
+            ]);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            // Si la verificación falla no se bloquea el guardado.
+            echo json_encode(['ok' => false, 'existe' => true]);
+        }
+        exit;
+    }
+
     public function getFacturaDetallesAjax(): void
     {
         $this->requireLeer();

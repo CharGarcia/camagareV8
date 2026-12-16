@@ -193,7 +193,7 @@ $vistaConfigNC = \App\Helpers\PreferenciasHelper::getPreferenciasVista('notas_cr
                             <!-- Tabla de Detalles -->
                             <div class="p-3">
                                 <div class="border rounded-3 overflow-hidden bg-white shadow-sm">
-                                    <div class="table-responsive" style="max-height: 300px;">
+                                    <div class="table-responsive" style="max-height: 350px;">
                                         <?php /* Lote / NUP: visibles solo si el establecimiento de la serie los exige
                                                  (notas_credito.js → NC_cargarLotesFactura pone nc-con-lote / nc-con-nup). */ ?>
                                         <style>
@@ -201,7 +201,7 @@ $vistaConfigNC = \App\Helpers\PreferenciasHelper::getPreferenciasVista('notas_cr
                                             #nc_tabla_detalle:not(.nc-con-nup) .nc-col-nup { display: none; }
                                             #nc_tabla_detalle .nc-col-lote select, #nc_tabla_detalle .nc-col-nup select { min-width: 120px; }
                                         </style>
-                                        <table class="table table-sm table-detalle mb-0" id="nc_tabla_detalle">
+                                        <table class="table table-sm table-detalle mb-0 text-nowrap" id="nc_tabla_detalle">
                                             <thead>
                                                 <tr class="table-light border-bottom">
                                                     <th class="ps-3 py-2 small fw-bold text-muted" data-det-col="codigo" style="width: 12%;">Código</th>
@@ -223,10 +223,13 @@ $vistaConfigNC = \App\Helpers\PreferenciasHelper::getPreferenciasVista('notas_cr
                                             </tbody>
                                         </table>
                                     </div>
-                                    <div class="p-2 border-top bg-light nc-edit-only">
-                                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-bold ms-2" onclick="window.NC_agregarFila()">
-                                            <i class="bi bi-plus-circle me-1"></i> Agregar línea manual
+                                    <div class="p-2 border-top bg-light d-flex justify-content-between align-items-center">
+                                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-bold nc-edit-only" onclick="window.NC_agregarFila()">
+                                            <i class="bi bi-plus-circle me-1"></i> Agregar línea
                                         </button>
+                                        <div class="small fw-bold text-muted pe-3 ms-auto">
+                                            Items: <span id="nc_count_items">0</span>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -468,24 +471,45 @@ $vistaConfigNC = \App\Helpers\PreferenciasHelper::getPreferenciasVista('notas_cr
         margin-bottom: 3px !important;
     }
 
+    /* Detalle de ítems con el mismo diseño que Facturas de Venta (#m-tabla-detalle):
+       celdas sin padding, controles sin borde ni fondo y foco con borde azul interno.
+       Acotado a .modal-nc porque este modal también se incluye en Facturas de Venta. */
+    .modal-nc .table-detalle th {
+        font-size: 0.7rem !important;
+        text-transform: uppercase;
+        background-color: #f8f9fa;
+        padding: 4px 8px !important;
+    }
+
+    .modal-nc .table-detalle tr.row-det > td {
+        padding: 0 !important;
+        vertical-align: middle;
+    }
+
     .modal-nc .input-detalle {
-        border: 1px solid #dee2e6;
-        background: #fff;
+        border: none;
+        border-radius: 0;
+        background-color: transparent;
         width: 100%;
-        padding: 4px 8px;
-        font-size: 0.82rem;
-        border-radius: 4px;
-        height: 32px !important;
+        padding: 2px 8px !important;
+        font-size: 0.82rem !important;
+        height: 30px !important;
     }
 
     .modal-nc .input-detalle:focus {
-        border-color: var(--bs-primary);
+        background-color: #fff;
+        box-shadow: inset 0 0 0 1px #0d6efd;
         outline: none;
-        box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.15);
+    }
+
+    /* Nota emitida (solo lectura): sin el gris de Bootstrap de los controles deshabilitados. */
+    .modal-nc .input-detalle:disabled,
+    .modal-nc .input-detalle[readonly] {
+        background-color: transparent;
     }
 
     .modal-nc .row-det:hover {
-        background-color: rgba(13, 110, 253, 0.02) !important;
+        background-color: rgba(13, 110, 253, 0.03);
     }
 
     /* Modo solo lectura: ocultar controles de edición (agregar/eliminar/guardar) */

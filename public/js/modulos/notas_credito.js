@@ -1287,7 +1287,7 @@
         };
     }
 
-    // Acepta datos opcionales: el botón "Agregar línea manual" la llama sin argumentos
+    // Acepta datos opcionales: el botón "Agregar línea" la llama sin argumentos
     // (fila en blanco) y la restauración del borrador la llama con la línea guardada.
     window.NC_agregarFila = (data) => {
         agregarFila(data && !(data instanceof Event) ? data : {});
@@ -1313,38 +1313,38 @@
         const sinNegativos = `min="0" onkeydown="if(event.key==='-'||event.key==='e'||event.key==='E')event.preventDefault()"`;
 
         tr.innerHTML = `
-            <td class="ps-3 py-1">
+            <td class="ps-3">
                 <input type="hidden" name="det_id_producto[]" value="${idProducto}">
                 <input type="hidden" name="det_id_venta_detalle[]" value="${idVentaDetalle}">
-                <input type="text" name="det_codigo_principal[]" class="input-detalle input-codigo" value="${String(codigoPrincipal).replace(/"/g, '&quot;')}" placeholder="Código" autocomplete="off">
+                <input type="text" name="det_codigo_principal[]" class="form-control form-control-sm input-detalle input-codigo" value="${String(codigoPrincipal).replace(/"/g, '&quot;')}" placeholder="Código" autocomplete="off">
             </td>
-            <td class="py-1 position-relative">
-                <textarea rows="2" name="det_descripcion[]" class="input-detalle input-descripcion" placeholder="Buscar producto/servicio o escribir..." autocomplete="off"></textarea>
+            <td class="position-relative">
+                <textarea rows="2" name="det_descripcion[]" class="form-control form-control-sm input-detalle input-descripcion" placeholder="Buscar producto/servicio o escribir..." autocomplete="off"></textarea>
             </td>
-            <td class="py-1 nc-col-lote">
-                <select name="det_lote[]" class="input-detalle" data-pre="${NC_escAttr(loteIni)}" onchange="window.NC_cambioLoteFila(this)"></select>
+            <td class="nc-col-lote">
+                <select name="det_lote[]" class="form-select form-select-sm input-detalle" style="font-size:0.75rem;" data-pre="${NC_escAttr(loteIni)}" onchange="window.NC_cambioLoteFila(this)"></select>
             </td>
-            <td class="py-1 nc-col-nup">
-                <select name="det_nup[]" class="input-detalle" data-pre="${NC_escAttr(nupIni)}" onchange="window.NC_cambioLoteFila(this)"></select>
+            <td class="nc-col-nup">
+                <select name="det_nup[]" class="form-select form-select-sm input-detalle" style="font-size:0.75rem;" data-pre="${NC_escAttr(nupIni)}" onchange="window.NC_cambioLoteFila(this)"></select>
             </td>
-            <td class="py-1">
-                <input type="number" name="det_cantidad[]" class="input-detalle text-center" value="${NC_cantCfg(cantidad)}" step="any" ${sinNegativos} oninput="window.NC_calcFila(this)" onchange="window.NC_formatearCampo(this)">
+            <td>
+                <input type="number" name="det_cantidad[]" class="form-control form-control-sm input-detalle text-center" value="${NC_cantCfg(cantidad)}" step="any" ${sinNegativos} oninput="window.NC_calcFila(this)" onchange="window.NC_formatearCampo(this)">
             </td>
-            <td class="py-1">
-                <input type="number" name="det_precio_unitario[]" class="input-detalle text-end" value="${NC_precioCfg(precioUnitario)}" step="any" ${sinNegativos} oninput="window.NC_calcFila(this)" onchange="window.NC_formatearCampo(this)">
+            <td>
+                <input type="number" name="det_precio_unitario[]" class="form-control form-control-sm input-detalle text-end" value="${NC_precioCfg(precioUnitario)}" step="any" ${sinNegativos} oninput="window.NC_calcFila(this)" onchange="window.NC_formatearCampo(this)">
             </td>
-            <td class="py-1">
-                <input type="number" name="det_descuento[]" class="input-detalle text-end" value="${NC_fmtDec(descuento, 2, false)}" step="any" ${sinNegativos} oninput="window.NC_calcFila(this)" onchange="window.NC_formatearCampo(this)">
+            <td>
+                <input type="number" name="det_descuento[]" class="form-control form-control-sm input-detalle text-end text-danger" value="${NC_fmtDec(descuento, 2, false)}" step="any" ${sinNegativos} oninput="window.NC_calcFila(this)" onchange="window.NC_formatearCampo(this)">
             </td>
-            <td class="py-1">
-                <select name="det_id_tarifa_iva[]" class="input-detalle text-center" onchange="window.NC_calcFila(this)">
+            <td>
+                <select name="det_id_tarifa_iva[]" class="form-select form-select-sm input-detalle text-center" onchange="window.NC_calcFila(this)">
                     ${listadoTarifasIva.filter(t => t.status == 1 || t.status === '1' || t.id == idTarifaIva).map(t => `<option value="${t.id}" data-porcentaje="${t.porcentaje_iva}" data-codigo="${t.codigo}" ${t.id == idTarifaIva ? 'selected' : ''}>${t.tarifa}</option>`).join('')}
                 </select>
             </td>
-            <td class="text-end pe-4 fw-bold nc-fila-total py-1">0.00</td>
-            <td class="py-1">
-                <button type="button" class="btn btn-link btn-sm text-danger p-0 nc-edit-only" onclick="window.NC_removerFila(this)">
-                    <i class="bi bi-trash"></i>
+            <td class="text-end pe-4 align-middle nc-fila-total">0.00</td>
+            <td class="text-center p-0 align-middle" style="width: 40px;">
+                <button type="button" class="btn btn-link btn-sm text-danger p-0 shadow-none border-0 nc-edit-only" onclick="window.NC_removerFila(this)" title="Eliminar ítem">
+                    <i class="bi bi-trash3 fs-6"></i>
                 </button>
             </td>
         `;
@@ -1641,6 +1641,9 @@
         const pctPorTarifa = {};
 
         const rows = tableBody.querySelectorAll('tr.row-det');
+        // Contador del pie del detalle ("Items: N", como en Facturas de Venta).
+        const ncCountItems = document.getElementById('nc_count_items');
+        if (ncCountItems) ncCountItems.textContent = rows.length;
         rows.forEach(tr => {
             const cantInput = tr.querySelector('input[name="det_cantidad[]"]');
             const precInput = tr.querySelector('input[name="det_precio_unitario[]"]');
@@ -1919,6 +1922,61 @@
         }
     }
 
+    /**
+     * Advierte si el documento modificado no existe en el sistema (factura o saldo inicial),
+     * está anulado o es de otro cliente. Una NC a un número inexistente no se cruza en la
+     * cartera (p. ej. 001-001-… escrito en vez de 001-101-…). No bloquea: el usuario puede
+     * continuar (facturas de otro sistema). Devuelve true si se sigue con el guardado.
+     */
+    async function NC_confirmarDocModificado() {
+        const num = (document.getElementById('nc_factura_search')?.value || '').trim();
+        if (!num) return true;
+        const idCliente = document.getElementById('nc_id_cliente')?.value || '';
+        let r;
+        try {
+            const resp = await fetch(`${BASE_URL}/modulos/notas_credito/verificarDocumentoModificadoAjax?num=${encodeURIComponent(num)}&id_cliente=${encodeURIComponent(idCliente)}`);
+            r = await resp.json();
+        } catch (e) {
+            return true; // Si no se pudo verificar, no se bloquea el guardado.
+        }
+        if (!r || !r.ok) return true;
+
+        const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        let titulo = '', html = '';
+        if (!r.existe) {
+            titulo = 'La factura no existe en el sistema';
+            html = `No se encontró la factura <b>${esc(num)}</b> ni un saldo inicial con ese número en esta empresa.<br><br>`
+                 + 'Si el número está mal (por ejemplo, otro punto de emisión), la nota de crédito <b>no se cruzará</b> con la factura en la cartera '
+                 + 'y, una vez autorizada por el SRI, habría que anularla y emitir otra.<br><br>Revise el número antes de continuar.';
+        } else if (r.anulado) {
+            titulo = 'La factura está anulada';
+            html = `La factura <b>${esc(r.documento?.numero || num)}</b> está <b>anulada</b> en el sistema.`;
+        } else if (r.otro_cliente) {
+            titulo = 'La factura es de otro cliente';
+            html = `La factura <b>${esc(r.documento?.numero || num)}</b> pertenece a <b>${esc(r.documento?.cliente || 'otro cliente')}</b>, no al cliente de esta nota de crédito.`;
+        } else {
+            return true;
+        }
+
+        const res = await Swal.fire({
+            icon: 'warning',
+            title: titulo,
+            html: `<div class="text-start small">${html}</div>`,
+            showCancelButton: true,
+            confirmButtonText: 'Guardar de todas formas',
+            cancelButtonText: 'Revisar el número',
+            reverseButtons: true,
+            focusCancel: true
+        });
+        if (!res.isConfirmed) {
+            document.getElementById('nc_factura_search')?.focus();
+            return false;
+        }
+        return true;
+    }
+
+    let NC_verificandoDoc = false;
+
     window.NC_guardar = async () => {
         const idActual = document.getElementById('nc_id').value;
         if (idActual && NC_estadoActual && !['borrador', 'edicion'].includes(NC_estadoActual)) {
@@ -1926,6 +1984,18 @@
         }
 
         if (!NC_validarObligatorios()) return;
+
+        // Verificar el documento modificado antes de guardar (bandera: un doble clic no
+        // abre dos avisos ni lanza dos guardados mientras se espera la respuesta).
+        if (NC_verificandoDoc) return;
+        NC_verificandoDoc = true;
+        let seguir;
+        try {
+            seguir = await NC_confirmarDocModificado();
+        } finally {
+            NC_verificandoDoc = false;
+        }
+        if (!seguir) return;
 
         const formData = new FormData(formNC);
         const detalles = [];

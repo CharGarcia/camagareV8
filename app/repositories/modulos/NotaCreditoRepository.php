@@ -744,6 +744,67 @@ class NotaCreditoRepository extends BaseRepository
         return null;
     }
 
+    /**
+     * Busca en la empresa el documento que la NC dice modificar, con la MISMA regla con
+     * que la cartera cruza la NC (AbonosVentaSql: número normalizado 3-3-9 para facturas,
+     * solo dígitos para saldos iniciales). Sirve para advertir al usuario antes de guardar
+     * una NC que no se cruzaría con nada. Devuelve null si no existe.
+     *
+     * @return array{origen:string,id:int,numero:string,estado:string,id_cliente:int,cliente:string}|null
+     */
+    public function buscarDocumentoModificado(string $numero, int $idEmpresa): ?array
+    {
+        $norm = \App\Helpers\AbonosVentaSql::normalizarValor($numero);
+        if ($norm === '') {
+            return null;
+        }
+        $sec = ltrim(substr($norm, -9), '0');
+
+        $numV = \App\Helpers\AbonosVentaSql::numFactura('v');
+        $sql = "SELECT 'factura' AS origen, v.id,
+                       v.establecimiento || '-' || v.punto_emision || '-' || v.secuencial AS numero,
+                       v.estado, v.id_cliente, c.nombre AS cliente
+                FROM ventas_cabecera v
+                LEFT JOIN clientes c ON c.id = v.id_cliente
+                WHERE v.id_empresa = :id_empresa
+                  AND v.eliminado = false
+                  AND regexp_replace(v.secuencial::text, '^0+', '') = :sec
+                  AND {$numV} = :norm
+                ORDER BY (v.estado = 'anulado'), v.id DESC
+                LIMIT 1";
+        $st = $this->db->prepare($sql);
+        $st->execute([':id_empresa' => $idEmpresa, ':sec' => $sec, ':norm' => $norm]);
+        $row = $st->fetch(PDO::FETCH_ASSOC);
+
+        if (!$row) {
+            $digitos = preg_replace('/[^0-9]/', '', $numero) ?? '';
+            $sql = "SELECT 'saldo_inicial' AS origen, s.id, s.nro_documento AS numero,
+                           'saldo_inicial' AS estado, s.id_cliente, c.nombre AS cliente
+                    FROM saldos_iniciales_cxc s
+                    LEFT JOIN clientes c ON c.id = s.id_cliente
+                    WHERE s.id_empresa = :id_empresa
+                      AND s.eliminado = false
+                      AND regexp_replace(s.nro_documento, '[^0-9]', '', 'g') IN (:dig, :norm)
+                    ORDER BY s.id DESC
+                    LIMIT 1";
+            $st = $this->db->prepare($sql);
+            $st->execute([':id_empresa' => $idEmpresa, ':dig' => $digitos, ':norm' => $norm]);
+            $row = $st->fetch(PDO::FETCH_ASSOC);
+        }
+
+        if (!$row) {
+            return null;
+        }
+        return [
+            'origen'     => (string) $row['origen'],
+            'id'         => (int) $row['id'],
+            'numero'     => (string) $row['numero'],
+            'estado'     => (string) ($row['estado'] ?? ''),
+            'id_cliente' => (int) ($row['id_cliente'] ?? 0),
+            'cliente'    => (string) ($row['cliente'] ?? ''),
+        ];
+    }
+
     public function getPorDocumentoModificado(string $numeroFactura, int $idEmpresa): array
     {
         $sql = "SELECT nc.*, u.nombre as usuario_nombre

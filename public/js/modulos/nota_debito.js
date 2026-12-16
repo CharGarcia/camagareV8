@@ -839,14 +839,15 @@
         const tr = document.createElement('tr');
         tr.className = 'row-det row-motivo-nd';
         tr.innerHTML = `
-            <td class="ps-2"><input type="text" class="input-detalle" name="mot_razon[]" placeholder="Razón de la modificación..." value="${String(razon).replace(/"/g, '&quot;')}"></td>
-            <td><input type="number" step="0.01" min="0" class="input-detalle text-end" name="mot_valor[]" placeholder="0.00" value="${valor}" oninput="window.ND_calcTotales()"></td>
-            <td class="text-center">
-                <button type="button" class="btn btn-link btn-sm p-0 text-danger shadow-none nd-edit-only" onclick="this.closest('tr').remove(); window.ND_calcTotales();">
-                    <i class="bi bi-x-circle-fill"></i>
+            <td class="ps-3"><input type="text" class="form-control form-control-sm input-detalle" name="mot_razon[]" placeholder="Razón de la modificación..." value="${String(razon).replace(/"/g, '&quot;')}"></td>
+            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm input-detalle text-end" name="mot_valor[]" placeholder="0.00" value="${valor}" oninput="window.ND_calcTotales()"></td>
+            <td class="text-center p-0 align-middle" style="width: 40px;">
+                <button type="button" class="btn btn-link btn-sm text-danger p-0 shadow-none border-0 nd-edit-only" onclick="this.closest('tr').remove(); window.ND_calcTotales();" title="Eliminar motivo">
+                    <i class="bi bi-trash3 fs-6"></i>
                 </button>
             </td>`;
         motivosBody.appendChild(tr);
+        ND_contarMotivos();
         const inputRazon = tr.querySelector('input[name="mot_razon[]"]');
         // Razón del motivo: colapsar espacios dobles y recortar extremos al salir del campo.
         inputRazon.addEventListener('blur', () => {
@@ -1080,7 +1081,14 @@
         }
     }
 
+    // Contador del pie de la tabla de motivos ("Items: N", como en Facturas de Venta).
+    function ND_contarMotivos() {
+        const el = document.getElementById('nd_count_items');
+        if (el) el.textContent = document.querySelectorAll('#nd_motivos_body tr.row-motivo-nd').length;
+    }
+
     window.ND_calcTotales = () => {
+        ND_contarMotivos();
         let subtotal = 0;
         document.querySelectorAll('#nd_motivos_body tr.row-motivo-nd input[name="mot_valor[]"]').forEach(inp => {
             subtotal += parseFloat(inp.value) || 0;
