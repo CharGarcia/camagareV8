@@ -14,14 +14,93 @@ class WhatsappMensajeRepository
     }
 
     /**
-     * Busca el id_empresa dado un phone_number_id.
+     * Busca el id_empresa dado un phone_number_id (solo empresas activas).
      */
     public function getEmpresaIdByPhoneNumberId(string $phoneNumberId): ?int
     {
-        $stmt = $this->db->prepare("SELECT id_empresa FROM empresa_whatsapp_config WHERE phone_number_id = ? AND status = TRUE AND eliminado = FALSE LIMIT 1");
+        $cfg = $this->getConfigWebhook($phoneNumberId);
+        return $cfg ? (int) $cfg['id_empresa'] : null;
+    }
+
+    /**
+     * Configuración que necesita el webhook para un número: empresa dueña y la
+     * clave secreta de la app (cifrada, para validar la firma). Endpoint público
+     * (§6 de CLAUDE.md): si la empresa está inactiva o eliminada, el número se
+     * comporta como si no estuviera configurado.
+     *
+     * @return array{id_empresa:int, app_secret_cifrado:string}|null
+     */
+    public function getConfigWebhook(string $phoneNumberId): ?array
+    {
+        $colSecreto = $this->columnaExiste('empresa_whatsapp_config', 'app_secret_cifrado')
+            ? 'w.app_secret_cifrado' : "''";
+        $stmt = $this->db->prepare(
+            "SELECT w.id_empresa, COALESCE({$colSecreto}, '') AS app_secret_cifrado
+               FROM empresa_whatsapp_config w
+               INNER JOIN empresas e ON e.id = w.id_empresa
+              WHERE w.phone_number_id = ?
+                AND w.status = TRUE AND w.eliminado = FALSE
+                AND e.estado = '1' AND e.eliminado = false
+              ORDER BY w.id
+              LIMIT 1"
+        );
         $stmt->execute([$phoneNumberId]);
         $row = $stmt->fetch(\PDO::FETCH_ASSOC);
-        return $row ? (int)$row['id_empresa'] : null;
+        return $row ? ['id_empresa' => (int) $row['id_empresa'], 'app_secret_cifrado' => (string) $row['app_secret_cifrado']] : null;
+    }
+
+    public function beginTransaction(): void
+    {
+        $this->db->beginTransaction();
+    }
+
+    public function commit(): void
+    {
+        $this->db->commit();
+    }
+
+    public function rollBack(): void
+    {
+        if ($this->db->inTransaction()) {
+            $this->db->rollBack();
+        }
+    }
+
+    /**
+     * Candado por mensaje de Meta (wamid) dentro de la transacción en curso: dos
+     * reintentos simultáneos del mismo evento no pueden guardarlo dos veces (§8).
+     */
+    public function bloquearMensajeEntrante(int $idEmpresa, string $metaMessageId): void
+    {
+        $stmt = $this->db->prepare("SELECT pg_advisory_xact_lock(hashtext(?))");
+        $stmt->execute(['wa_msg_in:' . $idEmpresa . ':' . $metaMessageId]);
+    }
+
+    /** ¿Ya se guardó este mensaje entrante? (Meta reintenta si no recibe 200 a tiempo). */
+    public function existeMensajeEntrante(int $idEmpresa, string $metaMessageId): bool
+    {
+        $stmt = $this->db->prepare(
+            "SELECT 1 FROM whatsapp_mensajes
+              WHERE id_empresa = ? AND meta_message_id = ? AND direccion = 'IN'
+              LIMIT 1"
+        );
+        $stmt->execute([$idEmpresa, $metaMessageId]);
+        return (bool) $stmt->fetchColumn();
+    }
+
+    private array $columnas = [];
+
+    private function columnaExiste(string $tabla, string $columna): bool
+    {
+        $k = $tabla . '.' . $columna;
+        if (!array_key_exists($k, $this->columnas)) {
+            $stmt = $this->db->prepare(
+                "SELECT 1 FROM information_schema.columns WHERE table_name = ? AND column_name = ? LIMIT 1"
+            );
+            $stmt->execute([$tabla, $columna]);
+            $this->columnas[$k] = (bool) $stmt->fetchColumn();
+        }
+        return $this->columnas[$k];
     }
 
     /**

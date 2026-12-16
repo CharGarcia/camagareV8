@@ -2,6 +2,10 @@
 /** @var string $titulo */
 /** @var array $permisos */
 /** @var array|null $config */
+/** @var string $pistaToken */
+/** @var string $pistaSecreto */
+$pistaToken   = $pistaToken   ?? '';
+$pistaSecreto = $pistaSecreto ?? '';
 
 $base = BASE_URL;
 $urlModulo  = rtrim($base, '/') . '/modulos/configuracion-whatsapp';
@@ -66,8 +70,37 @@ $webhookUrl = 'https://erp.camagare.com.ec/whatsapp-webhook';
                         <i class="bi bi-question-circle-fill"></i>
                     </span>
                 </label>
-                <textarea class="form-control" name="access_token" rows="3"
-                          placeholder="EAAxxxxxxxxxxxxxxxx..." required><?= htmlspecialchars($config['access_token'] ?? '') ?></textarea>
+                <textarea class="form-control" name="access_token" rows="3" autocomplete="off"
+                          placeholder="<?= $pistaToken !== ''
+                              ? htmlspecialchars('Guardado y cifrado (' . $pistaToken . '). Déjelo vacío para conservarlo; escriba uno nuevo para reemplazarlo.')
+                              : 'EAAxxxxxxxxxxxxxxxx...' ?>"
+                          <?= $pistaToken === '' ? 'required' : '' ?>></textarea>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-medium small text-muted">
+                    Clave secreta de la app
+                    <span tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top"
+                          title="En Meta for Developers → tu App → Configuración de la app → Básica → 'Clave secreta de la app' (botón Mostrar). Con ella el sistema comprueba que cada mensaje que llega al webhook lo envió Meta y no un tercero."
+                          class="text-primary ms-1" style="cursor:pointer;">
+                        <i class="bi bi-question-circle-fill"></i>
+                    </span>
+                </label>
+                <input type="password" class="form-control" name="app_secret" autocomplete="new-password"
+                       placeholder="<?= $pistaSecreto !== ''
+                           ? htmlspecialchars('Guardada y cifrada (' . $pistaSecreto . '). Déjela vacía para conservarla.')
+                           : 'Ej: 0a1b2c3d4e5f…' ?>">
+                <?php if ($pistaSecreto === ''): ?>
+                    <div class="form-text text-warning">
+                        <i class="bi bi-shield-exclamation me-1"></i>
+                        Sin esta clave el sistema no puede comprobar que los mensajes recibidos vienen de Meta. Regístrela.
+                    </div>
+                <?php else: ?>
+                    <div class="form-text text-success">
+                        <i class="bi bi-shield-check me-1"></i>
+                        Los mensajes recibidos se verifican con la firma de Meta.
+                    </div>
+                <?php endif; ?>
             </div>
 
             <div class="mb-4">

@@ -76,6 +76,13 @@ $defaults = [
         // peticiones que se habrían rechazado. Si tras usar el sistema con
         // normalidad ese archivo sigue vacío, pasar a 'enforce'.
         'csrf' => 'log',
+
+        // Firma del webhook de WhatsApp (X-Hub-Signature-256): 'si_hay_clave' | 'obligatoria'.
+        // 'si_hay_clave': se valida la firma de cada empresa que registró la «Clave secreta
+        // de la app» en Configuración → Whatsapp; las que aún no la registran siguen
+        // recibiendo mensajes (transición). Cuando todas la tengan, pasar a 'obligatoria'
+        // desde config/local.php: entonces un número sin clave no recibe nada.
+        'whatsapp_firma' => 'si_hay_clave',
     ],
 
     // Opciones SSL del SMTP.

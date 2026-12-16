@@ -39,10 +39,19 @@ class ConfiguracionWhatsappController extends BaseModuloController
         $config = $this->configModel->obtenerConfiguracion($idEmpresa);
         $permisos = $this->getPermisos();
 
+        // Los secretos nunca vuelven al navegador: solo una pista de que están guardados.
+        $pistaToken   = \App\Helpers\SecretoGuardado::pista((string) ($config['access_token'] ?? ''));
+        $pistaSecreto = \App\Helpers\SecretoGuardado::pista((string) ($config['app_secret'] ?? ''));
+        if ($config) {
+            unset($config['access_token'], $config['app_secret']);
+        }
+
         $data = [
             'titulo' => 'Configuración de WhatsApp',
             'config' => $config,
-            'permisos' => $permisos
+            'permisos' => $permisos,
+            'pistaToken' => $pistaToken,
+            'pistaSecreto' => $pistaSecreto,
         ];
 
         $this->viewWithLayout('layouts.main', 'modulos.configuracion_whatsapp.index', $data);
@@ -70,10 +79,15 @@ class ConfiguracionWhatsappController extends BaseModuloController
             'phone_number_id' => $_POST['phone_number_id'] ?? '',
             'waba_id' => $_POST['waba_id'] ?? '',
             'app_id' => $_POST['app_id'] ?? '',
-            'webhook_verify_token' => $_POST['webhook_verify_token'] ?? ''
+            'webhook_verify_token' => $_POST['webhook_verify_token'] ?? '',
+            'app_secret' => $_POST['app_secret'] ?? '',
         ];
 
-        if (empty($datos['access_token']) || empty($datos['phone_number_id']) || empty($datos['waba_id']) || empty($datos['app_id'])) {
+        // Token y clave secreta vacíos = conservar los guardados (no se muestran en pantalla).
+        $actual = $this->configModel->obtenerConfiguracion($idEmpresa);
+        $hayToken = trim((string) $datos['access_token']) !== '' || !empty($actual['access_token']);
+
+        if (!$hayToken || empty($datos['phone_number_id']) || empty($datos['waba_id']) || empty($datos['app_id'])) {
             echo json_encode(['ok' => false, 'error' => 'Los campos de Token, Phone ID, WABA ID y App ID son obligatorios']);
             return;
         }

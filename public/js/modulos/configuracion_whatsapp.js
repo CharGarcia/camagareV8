@@ -33,7 +33,12 @@ async function WACFG_guardarConfig() {
         const data = await resp.json();
 
         if (data.ok) {
-            Swal.fire('¡Éxito!', data.mensaje, 'success');
+            // Token y clave secreta no se vuelven a mostrar: si se escribió alguno,
+            // recargar para ver el aviso de «guardado y cifrado».
+            const cambioSecreto = (formData.get('access_token') || '').trim() !== ''
+                || (formData.get('app_secret') || '').trim() !== '';
+            await Swal.fire('¡Éxito!', data.mensaje, 'success');
+            if (cambioSecreto) location.reload();
         } else {
             Swal.fire('Error', data.error || 'No se pudo guardar la configuración', 'error');
         }
