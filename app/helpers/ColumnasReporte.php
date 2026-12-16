@@ -158,6 +158,45 @@ final class ColumnasReporte
     ];
 
     /** @var array<string, array{titulo:string, icono:string, vistas: array<string, array{titulo:string, auto:string, columnas: array<string, array<string,mixed>>}>}> */
+    /** Reporte de Inventarios, desgloses de Existencias por lote/caducidad: columnas comunes. */
+    private const RI_EX_DESG_INI = [
+        'codigo'   => ['titulo' => 'Código', 'nombre' => 'Código del producto', 'ancho' => 8],
+        'producto' => ['titulo' => 'Producto', 'ancho' => 22, 'fija' => true],
+        'bodega'   => ['titulo' => 'Bodega', 'ancho' => 11],
+    ];
+    private const RI_EX_DESG_FIN = [
+        'stock'       => ['titulo' => 'Stock', 'alinear' => 'der', 'ancho' => 8],
+        'consignado'  => ['titulo' => 'Consignación', 'nombre' => 'Consignación (en poder de clientes)', 'alinear' => 'der', 'ancho' => 8],
+        'stock_total' => ['titulo' => 'Stock Total', 'alinear' => 'der', 'ancho' => 8],
+        'costo'       => ['titulo' => 'Costo Unit.', 'nombre' => 'Costo unitario', 'alinear' => 'der', 'ancho' => 8],
+        'valor'       => ['titulo' => 'Valor total', 'alinear' => 'der', 'ancho' => 9],
+    ];
+    /** Agrupados de Existencias (por producto / por categoría o bodega), tras la columna del grupo. */
+    private const RI_EX_AGR = [
+        'productos'   => ['titulo' => 'Productos', 'alinear' => 'centro', 'ancho' => 8],
+        'consignado'  => ['titulo' => 'Consignación', 'nombre' => 'Consignación (en poder de clientes)', 'alinear' => 'der', 'ancho' => 9],
+        'stock'       => ['titulo' => 'Stock', 'alinear' => 'der', 'ancho' => 9],
+        'stock_total' => ['titulo' => 'Stock Total', 'alinear' => 'der', 'ancho' => 9],
+        'minimo'      => ['titulo' => 'Mínimo', 'nombre' => 'Stock mínimo', 'alinear' => 'der', 'ancho' => 8, 'no' => ['excel', 'pdf']],
+        'costo'       => ['titulo' => 'Costo Unit.', 'nombre' => 'Costo unitario', 'alinear' => 'der', 'ancho' => 9],
+        'valor'       => ['titulo' => 'Valor total', 'alinear' => 'der', 'ancho' => 10],
+    ];
+    /** Agrupados de Movimientos, tras la columna del grupo. */
+    private const RI_MV_AGR = [
+        'movimientos' => ['titulo' => 'Movimientos', 'alinear' => 'centro', 'ancho' => 10],
+        'entradas'    => ['titulo' => 'Entradas', 'alinear' => 'der', 'ancho' => 11],
+        'salidas'     => ['titulo' => 'Salidas', 'alinear' => 'der', 'ancho' => 11],
+        'saldo_neto'  => ['titulo' => 'Saldo neto', 'alinear' => 'der', 'ancho' => 11],
+        'costo_total' => ['titulo' => 'Costo total', 'alinear' => 'der', 'ancho' => 12],
+    ];
+    /** Valorización, tras la columna del grupo. */
+    private const RI_VA = [
+        'productos'      => ['titulo' => 'Productos', 'alinear' => 'centro', 'ancho' => 10],
+        'stock'          => ['titulo' => 'Stock', 'alinear' => 'der', 'ancho' => 12],
+        'costo_promedio' => ['titulo' => 'Costo promedio', 'alinear' => 'der', 'ancho' => 12],
+        'valor'          => ['titulo' => 'Valor total', 'alinear' => 'der', 'ancho' => 13],
+    ];
+
     public const CATALOGO = [
         // Estados Financieros (Situación Financiera y Resultados). Sin personalizar, todo como
         // siempre: pantalla con Código, Ent. control y Cuenta; PDF vertical de un periodo y
@@ -949,12 +988,14 @@ final class ColumnasReporte
             ],
         ],
         // Reporte de Inventarios: cada pestaña lleva su propio botón «Personalizar», que abre
-        // la ventana en las vistas de esa pestaña (CMG_vistaReporteActual en
-        // reporte_inventarios.js). Por ahora solo Consignaciones: una vista por «Agrupar por».
-        // Las claves de vista y de filtro llevan el prefijo de la pestaña (CONS_, cv_) para que
-        // las demás pestañas puedan sumarse sin chocar. Los defaults reproducen lo de siempre.
-        // En Detallado la pantalla muestra una fila por DOCUMENTO y el Excel/PDF una por LÍNEA:
-        // por eso el Excel se elige aparte y varias columnas solo existen en los archivos.
+        // la ventana en la vista de esa pestaña que se está viendo (CMG_vistaReporteActual en
+        // reporte_inventarios.js): una vista por «Detalle» / «Agrupar por». Las claves de vista
+        // llevan el prefijo de la pestaña (EX_, MV_, VA_, CONS_, AU_) y las de filtro, el de la
+        // suya (cv_). Los defaults reproducen lo de siempre; el PDF del módulo es apaisado.
+        // Varias vistas eligen el Excel aparte porque pantalla y archivo no tienen las mismas
+        // columnas (p. ej. Estado del stock solo va en el Excel; Mínimo y Caducidad, solo en
+        // pantalla). En Consignaciones · Detallado la pantalla muestra una fila por DOCUMENTO y
+        // el Excel/PDF una por LÍNEA. Auditoría no tiene Excel ni PDF: solo pantalla.
         'modulos/reporte_inventarios' => [
             'titulo' => 'Reporte de Inventarios',
             'icono'  => 'bi-box-seam',
@@ -975,6 +1016,125 @@ final class ColumnasReporte
                 'cv_saldo'       => ['titulo' => 'Saldo', 'nombre' => 'Consignaciones: Saldo (con / sin saldo)', 'param' => ['saldo_documento' => '']],
             ],
             'vistas' => [
+                // ── Existencias ─────────────────────────────────────────────────────
+                'EX_DETALLE' => [
+                    'titulo' => 'Existencias · En general (detallado)', 'auto' => 'L', 'excel_propio' => true,
+                    'columnas' => [
+                        'codigo'      => ['titulo' => 'Código', 'nombre' => 'Código del producto', 'ancho' => 7, 'sort' => 'producto_codigo'],
+                        'producto'    => ['titulo' => 'Producto', 'ancho' => 18, 'fija' => true, 'sort' => 'producto_nombre'],
+                        'categoria'   => ['titulo' => 'Categoría', 'ancho' => 10, 'sort' => 'categoria_nombre'],
+                        'bodega'      => ['titulo' => 'Bodega', 'ancho' => 9, 'sort' => 'bodega_nombre'],
+                        'consignado'  => ['titulo' => 'Consignación', 'nombre' => 'Consignación (en poder de clientes)', 'alinear' => 'der', 'ancho' => 7, 'sort' => 'consignado'],
+                        'stock'       => ['titulo' => 'Stock', 'alinear' => 'der', 'ancho' => 7, 'sort' => 'stock_actual'],
+                        'stock_total' => ['titulo' => 'Stock Total', 'alinear' => 'der', 'ancho' => 7, 'sort' => 'stock_total'],
+                        'minimo'      => ['titulo' => 'Mínimo', 'nombre' => 'Stock mínimo', 'alinear' => 'der', 'ancho' => 6, 'sort' => 'stock_minimo'],
+                        'maximo'      => ['titulo' => 'Máximo', 'nombre' => 'Stock máximo', 'alinear' => 'der', 'ancho' => 6, 'sort' => 'stock_maximo'],
+                        'costo'       => ['titulo' => 'Costo Unit.', 'nombre' => 'Costo unitario', 'alinear' => 'der', 'ancho' => 7, 'sort' => 'costo_unitario'],
+                        'valor'       => ['titulo' => 'Valor total', 'alinear' => 'der', 'ancho' => 8, 'sort' => 'valor_total'],
+                        'estado'      => ['titulo' => 'Estado', 'nombre' => 'Estado del stock (bajo mínimo, etc.)', 'ancho' => 8, 'no' => ['pantalla']],
+                    ],
+                ],
+                'EX_LOTE' => [
+                    'titulo' => 'Existencias · Por lotes', 'auto' => 'L',
+                    'columnas' => self::RI_EX_DESG_INI
+                        + ['lote' => ['titulo' => 'Lote', 'ancho' => 9]]
+                        + self::RI_EX_DESG_FIN,
+                ],
+                'EX_CADUCIDAD' => [
+                    'titulo' => 'Existencias · Por caducidad', 'auto' => 'L',
+                    'columnas' => self::RI_EX_DESG_INI
+                        + ['caducidad' => ['titulo' => 'Caducidad', 'alinear' => 'centro', 'ancho' => 8]]
+                        + self::RI_EX_DESG_FIN,
+                ],
+                'EX_LOTE_CADUCIDAD' => [
+                    'titulo' => 'Existencias · Lote + caducidad', 'auto' => 'L',
+                    'columnas' => self::RI_EX_DESG_INI
+                        + ['lote' => ['titulo' => 'Lote', 'ancho' => 9], 'nup' => ['titulo' => 'NUP', 'ancho' => 8],
+                           'caducidad' => ['titulo' => 'Caducidad', 'alinear' => 'centro', 'ancho' => 8]]
+                        + self::RI_EX_DESG_FIN,
+                ],
+                'EX_LOTE_CONSIGNACION' => [
+                    'titulo' => 'Existencias · Lote + consignación', 'auto' => 'L',
+                    'columnas' => [
+                        'fecha'       => ['titulo' => 'Fecha', 'alinear' => 'centro', 'ancho' => 6],
+                        'secuencial'  => ['titulo' => 'Secuencial', 'nombre' => 'N° de consignación', 'ancho' => 7],
+                        'cliente'     => ['titulo' => 'Cliente', 'ancho' => 11],
+                        'asesor'      => ['titulo' => 'Asesor', 'ancho' => 7],
+                        'codigo'      => ['titulo' => 'Código', 'nombre' => 'Código del producto', 'ancho' => 6],
+                        'producto'    => ['titulo' => 'Descripción', 'nombre' => 'Descripción del producto', 'ancho' => 12, 'fija' => true],
+                        'lote'        => ['titulo' => 'Lote', 'ancho' => 6],
+                        'nup'         => ['titulo' => 'NUP', 'ancho' => 6],
+                        'responsable' => ['titulo' => 'Responsable traslado', 'corto' => 'Responsable de traslado', 'excel' => 'Responsable de traslado', 'ancho' => 7],
+                        'bodega'      => ['titulo' => 'Bodega', 'ancho' => 6],
+                        'consignado'  => ['titulo' => 'Consignado', 'alinear' => 'der', 'ancho' => 5],
+                        'retornado'   => ['titulo' => 'Retornado', 'alinear' => 'der', 'ancho' => 5],
+                        'facturado'   => ['titulo' => 'Facturado', 'alinear' => 'der', 'ancho' => 5],
+                        'cambiado'    => ['titulo' => 'A cambio', 'nombre' => 'Entregado a cambio', 'alinear' => 'der', 'ancho' => 5, 'tip' => 'Entregado al cliente a cambio de otro producto (Cambios de productos)'],
+                        'saldo'       => ['titulo' => 'Saldo', 'alinear' => 'der', 'ancho' => 6],
+                    ],
+                ],
+                'EX_PRODUCTO' => [
+                    'titulo' => 'Existencias · Por producto', 'auto' => 'L', 'excel_propio' => true,
+                    'columnas' => [
+                        'codigo'   => ['titulo' => 'Código', 'nombre' => 'Código del producto', 'ancho' => 9],
+                        'producto' => ['titulo' => 'Producto', 'ancho' => 26, 'fija' => true],
+                    ] + self::RI_EX_AGR,
+                ],
+                'EX_GRUPO' => [
+                    'titulo' => 'Existencias · Por categoría / por bodega', 'auto' => 'L', 'excel_propio' => true,
+                    'columnas' => [
+                        'grupo' => ['titulo' => 'Grupo', 'nombre' => 'Grupo (categoría o bodega)', 'ancho' => 30, 'fija' => true],
+                    ] + self::RI_EX_AGR,
+                ],
+                // ── Movimientos ─────────────────────────────────────────────────────
+                // Saldo se quita solo cuando un filtro de Tipo/Origen/Usuario/Observaciones hace
+                // que el saldo corrido deje de ser stock (eso no lo cambia la personalización).
+                'MV_DETALLE' => [
+                    'titulo' => 'Movimientos · Detallado', 'auto' => 'L', 'excel_propio' => true,
+                    'columnas' => [
+                        'codigo'        => ['titulo' => 'Código', 'nombre' => 'Código del producto', 'ancho' => 7],
+                        'fecha'         => ['titulo' => 'Fecha', 'ancho' => 8],
+                        'producto'      => ['titulo' => 'Producto', 'ancho' => 16, 'fija' => true],
+                        'bodega'        => ['titulo' => 'Bodega', 'ancho' => 9],
+                        'tipo'          => ['titulo' => 'Tipo', 'nombre' => 'Tipo de movimiento', 'alinear' => 'centro', 'ancho' => 6],
+                        'origen'        => ['titulo' => 'Origen', 'nombre' => 'Origen (documento)', 'ancho' => 10],
+                        'entradas'      => ['titulo' => 'Entradas', 'alinear' => 'der', 'ancho' => 6],
+                        'salidas'       => ['titulo' => 'Salidas', 'alinear' => 'der', 'ancho' => 6],
+                        'saldo'         => ['titulo' => 'Saldo', 'nombre' => 'Saldo corrido', 'alinear' => 'der', 'ancho' => 6],
+                        'costo'         => ['titulo' => 'Costo Unit.', 'nombre' => 'Costo unitario', 'alinear' => 'der', 'ancho' => 6],
+                        'lote'          => ['titulo' => 'Lote', 'ancho' => 6],
+                        'caducidad'     => ['titulo' => 'Caducidad', 'ancho' => 6, 'no' => ['excel', 'pdf']],
+                        'observaciones' => ['titulo' => 'Observaciones', 'ancho' => 14],
+                    ],
+                ],
+                'MV_PRODUCTO' => [
+                    'titulo' => 'Movimientos · Por producto', 'auto' => 'L',
+                    'columnas' => [
+                        'codigo'   => ['titulo' => 'Código', 'nombre' => 'Código del producto', 'ancho' => 10],
+                        'producto' => ['titulo' => 'Producto', 'ancho' => 35, 'fija' => true],
+                    ] + self::RI_MV_AGR,
+                ],
+                'MV_GRUPO' => [
+                    'titulo' => 'Movimientos · Por bodega, tipo, origen, fecha o mes', 'auto' => 'L',
+                    'columnas' => [
+                        'grupo' => ['titulo' => 'Grupo', 'nombre' => 'Grupo (bodega, tipo, origen, fecha o mes)', 'ancho' => 45, 'fija' => true],
+                    ] + self::RI_MV_AGR,
+                ],
+                // ── Valorización ────────────────────────────────────────────────────
+                'VA_PRODUCTO' => [
+                    'titulo' => 'Valorización · Por producto', 'auto' => 'L',
+                    'columnas' => [
+                        'codigo'   => ['titulo' => 'Código', 'nombre' => 'Código del producto', 'ancho' => 12],
+                        'producto' => ['titulo' => 'Producto', 'ancho' => 41, 'fija' => true],
+                    ] + self::RI_VA,
+                ],
+                'VA_GRUPO' => [
+                    'titulo' => 'Valorización · Por categoría, bodega o marca', 'auto' => 'L',
+                    'columnas' => [
+                        'grupo' => ['titulo' => 'Grupo', 'nombre' => 'Grupo (categoría, bodega o marca)', 'ancho' => 53, 'fija' => true],
+                    ] + self::RI_VA,
+                ],
+                // ── Consignaciones ──────────────────────────────────────────────────
                 'CONS_DETALLE' => [
                     'titulo' => 'Consignaciones · Detallado', 'auto' => 'L', 'excel_propio' => true,
                     'pantalla_txt' => 'Pantalla (una fila por consignación)',
@@ -1018,6 +1178,20 @@ final class ColumnasReporte
                         'consignaciones'  => ['titulo' => 'Consignaciones', 'alinear' => 'centro', 'ancho' => 13],
                         'saldo'           => ['titulo' => 'Saldo', 'alinear' => 'der', 'ancho' => 13],
                         'valor_saldo'     => ['titulo' => 'Valor saldo', 'nombre' => 'Valor del saldo (a costo)', 'alinear' => 'der', 'ancho' => 13, 'pantalla' => false, 'pdf' => false],
+                    ],
+                ],
+                // ── Auditoría (solo pantalla: la pestaña no exporta) ────────────────
+                'AU_DETALLE' => [
+                    'titulo' => 'Auditoría · Discrepancias de stock', 'auto' => 'L',
+                    'medios' => ['pantalla'], 'pantalla_txt' => 'Pantalla',
+                    'columnas' => [
+                        'codigo'     => ['titulo' => 'Código', 'nombre' => 'Código del producto'],
+                        'producto'   => ['titulo' => 'Producto', 'fija' => true],
+                        'bodega'     => ['titulo' => 'Bodega'],
+                        'guardado'   => ['titulo' => 'Guardado', 'nombre' => 'Stock guardado', 'alinear' => 'der'],
+                        'real'       => ['titulo' => 'Real (Kardex)', 'nombre' => 'Stock real según el kardex', 'alinear' => 'der'],
+                        'diferencia' => ['titulo' => 'Diferencia', 'alinear' => 'der'],
+                        'accion'     => ['titulo' => 'Acción', 'nombre' => 'Botón Corregir', 'alinear' => 'centro', 'fija' => true],
                     ],
                 ],
             ],

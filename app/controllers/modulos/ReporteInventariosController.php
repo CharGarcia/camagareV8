@@ -539,11 +539,104 @@ class ReporteInventariosController extends BaseModuloController
      */
     private function columnasConsignaciones(string $modo): array
     {
-        return \App\Services\modulos\ReportePersonalizacionService::crear()->resolver(
-            (int) $_SESSION['id_empresa'],
-            self::RUTA_MODULO,
-            self::VISTAS_CONSIGNACIONES[$modo] ?? self::VISTAS_CONSIGNACIONES['NINGUNO']
-        );
+        return $this->columnasVista(self::VISTAS_CONSIGNACIONES[$modo] ?? self::VISTAS_CONSIGNACIONES['NINGUNO']);
+    }
+
+    // ─── «Personalizar» en todas las pestañas (ColumnasReporte, ruta de este módulo) ─────
+    // Cada pestaña elige su vista según su «Detalle» / «Agrupar por»; pantalla, Excel y PDF
+    // se pintan recorriendo las columnas que resuelve el servicio (empresa + usuario).
+
+    /** Columnas resueltas de una vista: ['pantalla', 'excel', 'pdf' => clave => definición, 'horizontal']. */
+    private function columnasVista(string $vista): array
+    {
+        return \App\Services\modulos\ReportePersonalizacionService::crear()
+            ->resolver((int) $_SESSION['id_empresa'], self::RUTA_MODULO, $vista);
+    }
+
+    /** Vista de Existencias para un modo (desglose o agrupación). */
+    private static function vistaExistencias(string $modo): string
+    {
+        return match ($modo) {
+            'NINGUNO'                   => 'EX_DETALLE',
+            'LOTE'                      => 'EX_LOTE',
+            'CADUCIDAD'                 => 'EX_CADUCIDAD',
+            'LOTE_CADUCIDAD'            => 'EX_LOTE_CADUCIDAD',
+            self::DESGLOSE_CONSIGNACION => 'EX_LOTE_CONSIGNACION',
+            'PRODUCTO'                  => 'EX_PRODUCTO',
+            'CATEGORIA', 'BODEGA'       => 'EX_GRUPO',
+            // Igual que las consultas: un valor desconocido es el detallado.
+            default                     => 'EX_DETALLE',
+        };
+    }
+
+    private static function vistaMovimientos(string $modo): string
+    {
+        return match ($modo) {
+            'PRODUCTO' => 'MV_PRODUCTO',
+            'BODEGA', 'TIPO', 'ORIGEN', 'FECHA', 'MES' => 'MV_GRUPO',
+            default    => 'MV_DETALLE',
+        };
+    }
+
+    private static function vistaValorizacion(string $modo): string
+    {
+        return $modo === 'PRODUCTO' ? 'VA_PRODUCTO' : 'VA_GRUPO';
+    }
+
+    /** Lo que el JS necesita para dibujar la cabecera: una entrada por columna visible, en orden. */
+    private static function columnasJs(array $pantalla): array
+    {
+        $out = [];
+        foreach ($pantalla as $k => $c) {
+            $out[] = [
+                'clave'  => $k,
+                'titulo' => $c['titulo'],
+                'clase'  => \App\Helpers\ColumnasReporte::claseAlinear($c['alinear']),
+                'sort'   => $c['sort'] ?? null,
+                'tip'    => $c['tip'] ?? null,
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * Columnas de un archivo (Excel o PDF) de una vista, sin las claves de $quitar (columnas que
+     * dependen de los datos, p. ej. Saldo de Movimientos). Si todo quedó oculto, las del otro medio.
+     *
+     * @return array{0: array<string,array>, 1: bool} [columnas, horizontal]
+     */
+    private function columnasArchivo(string $vista, string $medio, array $quitar = []): array
+    {
+        $cols = $this->columnasVista($vista);
+        $sin  = static fn(array $c): array => array_diff_key($c, array_flip($quitar));
+        $columnas = $sin($medio === 'pdf' ? $cols['pdf'] : $cols['excel']);
+        if (!$columnas) {
+            $columnas = $sin($medio === 'pdf' ? $cols['excel'] : $cols['pdf']);
+        }
+        return [$columnas, $cols['horizontal']];
+    }
+
+    /**
+     * Encabezados y filas de un archivo recorriendo las columnas: $valor($fila, $clave) da cada
+     * celda. Encabezado: el `corto` en el PDF y el del Excel en el Excel.
+     *
+     * @return array{0: array, 1: array}
+     */
+    private static function exportPorColumnas(array $rows, array $columnas, string $medio, callable $valor): array
+    {
+        $headers = [];
+        foreach ($columnas as $c) {
+            $headers[] = $medio === 'pdf' ? $c['corto'] : (string) ($c['excel'][0] ?? $c['titulo']);
+        }
+        $claves = array_keys($columnas);
+        $data = array_map(static fn($r) => array_map(static fn($k) => $valor($r, $k), $claves), $rows);
+        return [$headers, $data];
+    }
+
+    /** Anchos (%) del PDF repartidos entre las columnas dadas, en su orden. */
+    private static function anchosPdf(array $columnas): array
+    {
+        return array_values(\App\Helpers\ColumnasReporte::anchosPdf(array_map(static fn(array $c): float => $c['ancho'], $columnas)));
     }
 
     private function getFiltrosConsignaciones(): array
@@ -702,12 +795,16 @@ class ReporteInventariosController extends BaseModuloController
                 'fecha_caducidad_hasta' => (string) ($filtros['fecha_caducidad_hasta'] ?? ''),
             ];
         }
-        $colSpan = self::colSpanExistencias($modo);
+        // Columnas visibles según «Personalizar»: la cabecera (JS) y cada fila recorren las mismas claves.
+        $pantalla = $this->columnasVista(self::vistaExistencias($modo))['pantalla'];
+        $claves   = array_keys($pantalla);
+        $colSpan  = max(1, count($claves));
 
         return [
-            'rows'       => $this->renderRows($rows, fn($r) => $this->filaExistencias($r, $modo), $colSpan)
+            'rows'       => $this->renderRows($rows, fn($r) => $this->filaExistencias($r, $modo, $claves), $colSpan)
                             . ($hayMas ? self::filaTopeAlcanzado($limite, $colSpan) : ''),
             'agrupacion' => $modo,
+            'columnas'   => self::columnasJs($pantalla),
             // Con qué filtros se pintó ESTA tabla, para que el seguimiento de un negativo
             // reproduzca la misma suma (el formulario puede haber cambiado sin pulsar Mostrar).
             'filtros_saldo' => $filtrosSaldo,
@@ -741,13 +838,19 @@ class ReporteInventariosController extends BaseModuloController
         // Con filtros de Tipo/Origen/Usuario/Observaciones el saldo corrido no es stock: el
         // detalle va sin la columna Saldo.
         $conSaldo = ReporteInventarioRepository::saldoCorridoEsStock($filtros);
-        // +1 columna (Código) en detalle y en el agrupado por producto; el resto de agrupados no la lleva.
-        $colSpan = $modo === 'NINGUNO' ? ($conSaldo ? 13 : 12) : ($modo === 'PRODUCTO' ? 7 : 6);
+        // Columnas visibles según «Personalizar»; sin Saldo cuando el saldo corrido no es stock.
+        $pantalla = $this->columnasVista(self::vistaMovimientos($modo))['pantalla'];
+        if (!$conSaldo) {
+            unset($pantalla['saldo']);
+        }
+        $claves  = array_keys($pantalla);
+        $colSpan = max(1, count($claves));
 
         return [
-            'rows'       => $this->renderRows($rows, fn($r) => $this->filaMovimientos($r, $modo, $conSaldo), $colSpan)
+            'rows'       => $this->renderRows($rows, fn($r) => $this->filaMovimientos($r, $modo, $claves), $colSpan)
                             . ($hayMas ? self::filaTopeAlcanzado($limite, $colSpan) : ''),
             'agrupacion' => $modo,
+            'columnas'   => self::columnasJs($pantalla),
             'con_saldo'  => $conSaldo,
             'tope'       => $hayMas ? $limite : null,
             'resumen'    => $this->htmlResumenCuadre($idEmpresa, $filtros),
@@ -872,9 +975,12 @@ class ReporteInventariosController extends BaseModuloController
         // a repetir la consulta completa en cada Mostrar (medido: otros 15 s, sobre la misma base que ya se acaba de consultar). El único
         // indicador que sí se usa, el de Auditoría, se cuenta en PHP sobre las filas ya traídas.
 
+        $pantalla = $this->columnasVista(self::vistaValorizacion($modo))['pantalla'];
+        $claves   = array_keys($pantalla);
         return [
-            'rows'       => $this->renderRows($rows, fn($r) => $this->filaValorizacion($r, $modo), $modo === 'PRODUCTO' ? 6 : 5),
+            'rows'       => $this->renderRows($rows, fn($r) => $this->filaValorizacion($r, $claves), max(1, count($claves))),
             'agrupacion' => $modo,
+            'columnas'   => self::columnasJs($pantalla),
         ];
     }
 
@@ -899,11 +1005,7 @@ class ReporteInventariosController extends BaseModuloController
         return [
             'rows'       => $this->renderRows($rows, fn($r) => $this->filaConsignaciones($r, $modo, $claves), max(1, count($claves))),
             'agrupacion' => $modo,
-            'columnas'   => array_map(static fn(string $k, array $c): array => [
-                'clave'  => $k,
-                'titulo' => $c['titulo'],
-                'clase'  => \App\Helpers\ColumnasReporte::claseAlinear($c['alinear']),
-            ], $claves, array_values($columnas)),
+            'columnas'   => self::columnasJs($columnas),
         ];
     }
 
@@ -917,9 +1019,14 @@ class ReporteInventariosController extends BaseModuloController
             $rows = array_slice($rows, 0, $limite);
         }
 
+        $pantalla = $this->columnasVista('AU_DETALLE')['pantalla'];
+        $claves   = array_keys($pantalla);
+        $colSpan  = max(1, count($claves));
+
         return [
-            'rows'       => $this->renderRows($rows, fn($r) => $this->filaAuditoria($r), 7)
-                            . ($hayMas ? self::filaTopeAlcanzado($limite, 7) : ''),
+            'rows'       => $this->renderRows($rows, fn($r) => $this->filaAuditoria($r, $claves), $colSpan)
+                            . ($hayMas ? self::filaTopeAlcanzado($limite, $colSpan) : ''),
+            'columnas'   => self::columnasJs($pantalla),
             // Este sí lo lee la pantalla (el contador de discrepancias), y no cuesta una
             // consulta aparte: sale de las filas ya traídas. Con tope, es "al menos N".
             'kpis'       => ['total_discrepancias' => count($rows)],
@@ -957,21 +1064,6 @@ class ReporteInventariosController extends BaseModuloController
     // ────────────────────────────────────────────────────────────────
     // RENDER DE FILAS POR PESTAÑA
     // ────────────────────────────────────────────────────────────────
-    /** Columnas de la tabla de Existencias según el modo (para el colspan del mensaje vacío).
-     *  Incluye la columna Código, que va primera en todo modo cuya fila es un producto
-     *  (detalle, desgloses y agrupado por producto); los demás agrupados no la tienen. */
-    private static function colSpanExistencias(string $modo): int
-    {
-        return match ($modo) {
-            'NINGUNO'        => 11,
-            'LOTE_CADUCIDAD' => 11,
-            'LOTE', 'CADUCIDAD' => 9,
-            'PRODUCTO'       => 9,
-            self::DESGLOSE_CONSIGNACION => 15,
-            default          => 8,
-        };
-    }
-
     /** Valorización siempre agrupa; cualquier valor fuera de la lista cae en "por Producto". */
     private static function modoValorizacion(?string $agruparPor): string
     {
@@ -1044,12 +1136,13 @@ class ReporteInventariosController extends BaseModuloController
     }
 
 
-    private function filaExistencias(array $r, string $modo): string
+    /** @param string[] $claves columnas visibles en pantalla, en orden (ColumnasReporte, vistas EX_*). */
+    private function filaExistencias(array $r, string $modo, array $claves): string
     {
         // "Lote + consignación": la fila es una línea de consignación, no un par
         // producto×bodega, así que sus columnas son las del documento que la entregó.
         if ($modo === self::DESGLOSE_CONSIGNACION) {
-            return $this->filaExistenciaConsignacion($r);
+            return $this->filaExistenciaConsignacion($r, $claves);
         }
 
         $costo = number_format((float) ($r['costo_unitario'] ?? 0), 4);
@@ -1062,6 +1155,20 @@ class ReporteInventariosController extends BaseModuloController
             $stockMinimo = (float) ($r['stock_minimo'] ?? 0);
             $stockMaximo = (float) ($r['stock_maximo'] ?? 0);
 
+            $celdas = [
+                'codigo'      => self::tdCodigo($r['producto_codigo'] ?? ''),
+                'producto'    => '<td><span class="fw-bold">' . htmlspecialchars($r['producto_nombre'] ?? '') . '</span></td>',
+                'categoria'   => '<td class="small">' . htmlspecialchars($r['categoria_nombre'] ?? '') . '</td>',
+                'bodega'      => '<td class="small">' . htmlspecialchars($r['bodega_nombre'] ?? '') . '</td>',
+                'consignado'  => '<td class="text-end small text-info">' . number_format((float) ($r['consignado'] ?? 0), 2) . '</td>',
+                'stock'       => self::tdStockConSeguimiento($r, $modo),
+                'stock_total' => '<td class="text-end fw-bold text-primary">' . number_format((float) ($r['stock_total'] ?? 0), 2) . '</td>',
+                'minimo'      => '<td class="text-end small text-muted">' . number_format($stockMinimo, 2) . '</td>',
+                'maximo'      => '<td class="text-end small text-muted">' . number_format($stockMaximo, 2) . '</td>',
+                'costo'       => '<td class="text-end">' . $costo . '</td>',
+                'valor'       => '<td class="text-end fw-bold text-primary">' . $valor . '</td>',
+            ];
+
             return '<tr class="ri-ex-row" style="cursor:pointer;" title="Editar mínimo, máximo y categoría"'
                 . ' onclick="window.RI_Existencias.abrirModalEditar(this)"'
                 . ' data-id-producto="' . $idProducto . '"'
@@ -1073,110 +1180,103 @@ class ReporteInventariosController extends BaseModuloController
                 . ' data-id-categoria="' . $idCategoriaActual . '"'
                 . ' data-costo-unitario="' . (float) ($r['costo_unitario'] ?? 0) . '"'
                 . '>'
-                . self::tdCodigo($r['producto_codigo'] ?? '')
-                . '<td><span class="fw-bold">' . htmlspecialchars($r['producto_nombre'] ?? '') . '</span></td>'
-                . '<td class="small">' . htmlspecialchars($r['categoria_nombre'] ?? '') . '</td>'
-                . '<td class="small">' . htmlspecialchars($r['bodega_nombre'] ?? '') . '</td>'
-                . '<td class="text-end small text-info">' . number_format((float) ($r['consignado'] ?? 0), 2) . '</td>'
-                . self::tdStockConSeguimiento($r, $modo)
-                . '<td class="text-end fw-bold text-primary">' . number_format((float) ($r['stock_total'] ?? 0), 2) . '</td>'
-                . '<td class="text-end small text-muted">' . number_format($stockMinimo, 2) . '</td>'
-                . '<td class="text-end small text-muted">' . number_format($stockMaximo, 2) . '</td>'
-                . '<td class="text-end">' . $costo . '</td>'
-                . '<td class="text-end fw-bold text-primary">' . $valor . '</td>'
+                . self::celdasEnOrden($celdas, $claves)
                 . '</tr>';
         }
 
-        // Desgloses por debajo de producto×bodega: cada uno muestra solo las columnas
-        // que su agrupación puede afirmar ("Por lotes" no tiene una caducidad única, etc.).
+        // Desgloses por debajo de producto×bodega: cada uno tiene solo las columnas que su
+        // agrupación puede afirmar ("Por lotes" no tiene una caducidad única, etc.): las
+        // define su vista del catálogo.
         if (in_array($modo, self::DESGLOSES_EXISTENCIAS, true)) {
             $cad = !empty($r['fecha_caducidad']) ? date('d-m-Y', strtotime($r['fecha_caducidad'])) : '—';
-            $celdasClave = '';
-            if ($modo === 'LOTE' || $modo === 'LOTE_CADUCIDAD') {
-                $celdasClave .= '<td class="small">' . self::texto($r['lote'] ?? null) . '</td>';
-            }
-            if ($modo === 'LOTE_CADUCIDAD') {
-                $celdasClave .= '<td class="small">' . self::texto($r['nup'] ?? null) . '</td>';
-            }
-            if ($modo === 'CADUCIDAD' || $modo === 'LOTE_CADUCIDAD') {
-                $celdasClave .= '<td class="small">' . $cad . '</td>';
-            }
-            return '<tr>'
-                . self::tdCodigo($r['producto_codigo'] ?? '')
-                . '<td><span class="fw-bold">' . htmlspecialchars($r['producto_nombre'] ?? '') . '</span></td>'
-                . '<td class="small">' . htmlspecialchars($r['bodega_nombre'] ?? '') . '</td>'
-                . $celdasClave
-                . self::tdStockConSeguimiento($r, $modo)
-                . '<td class="text-end small text-info">' . number_format((float) ($r['consignado'] ?? 0), 2) . '</td>'
-                . '<td class="text-end fw-bold text-primary">' . number_format((float) ($r['stock_total'] ?? 0), 2) . '</td>'
-                . '<td class="text-end">' . $costo . '</td>'
-                . '<td class="text-end fw-bold text-primary">' . $valor . '</td>'
-                . '</tr>';
+            $celdas = [
+                'codigo'      => self::tdCodigo($r['producto_codigo'] ?? ''),
+                'producto'    => '<td><span class="fw-bold">' . htmlspecialchars($r['producto_nombre'] ?? '') . '</span></td>',
+                'bodega'      => '<td class="small">' . htmlspecialchars($r['bodega_nombre'] ?? '') . '</td>',
+                'lote'        => '<td class="small">' . self::texto($r['lote'] ?? null) . '</td>',
+                'nup'         => '<td class="small">' . self::texto($r['nup'] ?? null) . '</td>',
+                'caducidad'   => '<td class="small">' . $cad . '</td>',
+                'stock'       => self::tdStockConSeguimiento($r, $modo),
+                'consignado'  => '<td class="text-end small text-info">' . number_format((float) ($r['consignado'] ?? 0), 2) . '</td>',
+                'stock_total' => '<td class="text-end fw-bold text-primary">' . number_format((float) ($r['stock_total'] ?? 0), 2) . '</td>',
+                'costo'       => '<td class="text-end">' . $costo . '</td>',
+                'valor'       => '<td class="text-end fw-bold text-primary">' . $valor . '</td>',
+            ];
+            return '<tr>' . self::celdasEnOrden($celdas, $claves) . '</tr>';
         }
 
-        // Agrupado por producto: el código viaja aparte del label y encabeza la fila.
-        return '<tr>'
-            . ($modo === 'PRODUCTO' ? self::tdCodigo($r['codigo_grupo'] ?? '') : '')
-            . '<td class="fw-bold">' . htmlspecialchars((string) ($r['nombre_grupo'] ?? '')) . '</td>'
-            . '<td class="text-center">' . (int) ($r['cantidad_productos'] ?? 0) . '</td>'
-            . '<td class="text-end small text-info">' . number_format((float) ($r['consignado'] ?? 0), 2) . '</td>'
-            . '<td class="text-end fw-bold">' . number_format((float) ($r['stock_actual'] ?? 0), 2) . '</td>'
-            . '<td class="text-end fw-bold text-primary">' . number_format((float) ($r['stock_total'] ?? 0), 2) . '</td>'
-            . '<td class="text-end small text-muted">' . number_format((float) ($r['stock_minimo'] ?? 0), 2) . '</td>'
-            . '<td class="text-end">' . $costo . '</td>'
-            . '<td class="text-end fw-bold text-primary">' . $valor . '</td>'
-            . '</tr>';
+        // Agrupados (por producto, categoría o bodega).
+        $nombre = '<td class="fw-bold">' . htmlspecialchars((string) ($r['nombre_grupo'] ?? '')) . '</td>';
+        $celdas = [
+            'codigo'      => self::tdCodigo($r['codigo_grupo'] ?? ''),
+            'producto'    => $nombre,
+            'grupo'       => $nombre,
+            'productos'   => '<td class="text-center">' . (int) ($r['cantidad_productos'] ?? 0) . '</td>',
+            'consignado'  => '<td class="text-end small text-info">' . number_format((float) ($r['consignado'] ?? 0), 2) . '</td>',
+            'stock'       => '<td class="text-end fw-bold">' . number_format((float) ($r['stock_actual'] ?? 0), 2) . '</td>',
+            'stock_total' => '<td class="text-end fw-bold text-primary">' . number_format((float) ($r['stock_total'] ?? 0), 2) . '</td>',
+            'minimo'      => '<td class="text-end small text-muted">' . number_format((float) ($r['stock_minimo'] ?? 0), 2) . '</td>',
+            'costo'       => '<td class="text-end">' . $costo . '</td>',
+            'valor'       => '<td class="text-end fw-bold text-primary">' . $valor . '</td>',
+        ];
+        return '<tr>' . self::celdasEnOrden($celdas, $claves) . '</tr>';
     }
 
     /** Fila del desglose "Lote + consignación" de Existencias: una línea de consignación
      *  con su documento, su lote/NUP y el desglose de lo que ya salió del saldo. */
-    private function filaExistenciaConsignacion(array $r): string
+    private function filaExistenciaConsignacion(array $r, array $claves): string
     {
         $saldo = (float) ($r['saldo'] ?? 0);
         $num   = static fn($v) => number_format((float) $v, 2);
+
+        $celdas = [
+            'fecha'       => '<td class="small text-nowrap">' . date('d-m-Y', strtotime($r['fecha_emision'] ?? '')) . '</td>',
+            'secuencial'  => '<td class="small text-nowrap">' . htmlspecialchars($r['secuencial'] ?? '') . '</td>',
+            'cliente'     => '<td class="small">' . htmlspecialchars($r['cliente_nombre'] ?? '-') . '</td>',
+            'asesor'      => '<td class="small">' . htmlspecialchars($r['vendedor_nombre'] ?? '-') . '</td>',
+            'codigo'      => self::tdCodigo($r['producto_codigo'] ?? ''),
+            'producto'    => '<td><span class="fw-bold">' . htmlspecialchars($r['producto_nombre'] ?? '') . '</span></td>',
+            'lote'        => '<td class="small">' . htmlspecialchars($r['numero_lote'] ?? '-') . '</td>',
+            'nup'         => '<td class="small">' . htmlspecialchars($r['nup'] ?? '-') . '</td>',
+            'responsable' => '<td class="small">' . htmlspecialchars($r['responsable_traslado_nombre'] ?? '-') . '</td>',
+            'bodega'      => '<td class="small">' . htmlspecialchars($r['bodega_nombre'] ?? '-') . '</td>',
+            'consignado'  => '<td class="text-end small">' . $num($r['cantidad_consignada'] ?? 0) . '</td>',
+            'retornado'   => '<td class="text-end small">' . $num($r['cantidad_retornada'] ?? 0) . '</td>',
+            'facturado'   => '<td class="text-end small">' . $num($r['cantidad_facturada'] ?? 0) . '</td>',
+            'cambiado'    => '<td class="text-end small" title="Entregado al cliente a cambio de otro producto (módulo Cambios de productos)">'
+                             . $num($r['cantidad_cambiada'] ?? 0) . '</td>',
+            'saldo'       => '<td class="text-end fw-bold ' . ($saldo > 0 ? 'text-primary' : 'text-muted') . '">' . $num($saldo) . '</td>',
+        ];
 
         // sinFiltros = true: el modal es el de la pestaña Consignaciones y por defecto reaplica
         // los filtros de ESA pestaña, que aquí no son los que produjeron la fila.
         return '<tr class="ri-cv-row" style="cursor:pointer;" title="Ver detalle de la consignación"'
             . ' onclick="window.RI_Consignaciones.verDetalle(' . (int) ($r['id_consignacion'] ?? 0) . ', true)">'
-            . '<td class="small text-nowrap">' . date('d-m-Y', strtotime($r['fecha_emision'] ?? '')) . '</td>'
-            . '<td class="small text-nowrap">' . htmlspecialchars($r['secuencial'] ?? '') . '</td>'
-            . '<td class="small">' . htmlspecialchars($r['cliente_nombre'] ?? '-') . '</td>'
-            . '<td class="small">' . htmlspecialchars($r['vendedor_nombre'] ?? '-') . '</td>'
-            . self::tdCodigo($r['producto_codigo'] ?? '')
-            . '<td><span class="fw-bold">' . htmlspecialchars($r['producto_nombre'] ?? '') . '</span></td>'
-            . '<td class="small">' . htmlspecialchars($r['numero_lote'] ?? '-') . '</td>'
-            . '<td class="small">' . htmlspecialchars($r['nup'] ?? '-') . '</td>'
-            . '<td class="small">' . htmlspecialchars($r['responsable_traslado_nombre'] ?? '-') . '</td>'
-            . '<td class="small">' . htmlspecialchars($r['bodega_nombre'] ?? '-') . '</td>'
-            . '<td class="text-end small">' . $num($r['cantidad_consignada'] ?? 0) . '</td>'
-            . '<td class="text-end small">' . $num($r['cantidad_retornada'] ?? 0) . '</td>'
-            . '<td class="text-end small">' . $num($r['cantidad_facturada'] ?? 0) . '</td>'
-            . '<td class="text-end small" title="Entregado al cliente a cambio de otro producto (módulo Cambios de productos)">'
-            . $num($r['cantidad_cambiada'] ?? 0) . '</td>'
-            . '<td class="text-end fw-bold ' . ($saldo > 0 ? 'text-primary' : 'text-muted') . '">' . $num($saldo) . '</td>'
+            . self::celdasEnOrden($celdas, $claves)
             . '</tr>';
     }
 
-    private function filaMovimientos(array $r, string $modo, bool $conSaldo = true): string
+    /** @param string[] $claves columnas visibles en pantalla, en orden (vistas MV_*; sin Saldo si no es stock). */
+    private function filaMovimientos(array $r, string $modo, array $claves): string
     {
         if ($modo === 'NINGUNO' && !empty($r['es_saldo_inicial'])) {
             // Saldo con el que arranca el periodo (kardex anterior a la fecha "Desde").
-            return '<tr class="table-light">'
-                . self::tdCodigo($r['producto_codigo'] ?? '')
-                . '<td class="small text-nowrap">' . date('d-m-Y', strtotime($r['fecha_movimiento'] ?? '')) . '</td>'
-                . '<td><span class="fw-bold">' . htmlspecialchars($r['producto_nombre'] ?? '') . '</span></td>'
-                . '<td class="small">' . htmlspecialchars($r['bodega_nombre'] ?? '') . '</td>'
-                . '<td class="text-center small text-uppercase fw-bold text-primary">Saldo inicial</td>'
-                . '<td class="small fst-italic text-muted">Antes del periodo</td>'
-                . '<td class="text-end">-</td>'
-                . '<td class="text-end">-</td>'
-                . '<td class="text-end fw-bold text-primary">' . number_format((float) ($r['saldo'] ?? 0), 2) . '</td>'
-                . '<td class="text-end small">' . number_format((float) ($r['costo_unitario'] ?? 0), 4) . '</td>'
-                . '<td class="small">-</td>'
-                . '<td class="small">-</td>'
-                . '<td class="small">-</td>'
-                . '</tr>';
+            $celdas = [
+                'codigo'        => self::tdCodigo($r['producto_codigo'] ?? ''),
+                'fecha'         => '<td class="small text-nowrap">' . date('d-m-Y', strtotime($r['fecha_movimiento'] ?? '')) . '</td>',
+                'producto'      => '<td><span class="fw-bold">' . htmlspecialchars($r['producto_nombre'] ?? '') . '</span></td>',
+                'bodega'        => '<td class="small">' . htmlspecialchars($r['bodega_nombre'] ?? '') . '</td>',
+                'tipo'          => '<td class="text-center small text-uppercase fw-bold text-primary">Saldo inicial</td>',
+                'origen'        => '<td class="small fst-italic text-muted">Antes del periodo</td>',
+                'entradas'      => '<td class="text-end">-</td>',
+                'salidas'       => '<td class="text-end">-</td>',
+                'saldo'         => '<td class="text-end fw-bold text-primary">' . number_format((float) ($r['saldo'] ?? 0), 2) . '</td>',
+                'costo'         => '<td class="text-end small">' . number_format((float) ($r['costo_unitario'] ?? 0), 4) . '</td>',
+                'lote'          => '<td class="small">-</td>',
+                'caducidad'     => '<td class="small">-</td>',
+                'observaciones' => '<td class="small">-</td>',
+            ];
+            return '<tr class="table-light">' . self::celdasEnOrden($celdas, $claves) . '</tr>';
         }
         if ($modo === 'NINGUNO') {
             $cant = (float) ($r['cantidad'] ?? 0);
@@ -1186,24 +1286,27 @@ class ReporteInventariosController extends BaseModuloController
             $cad = !empty($r['fecha_caducidad']) ? date('d-m-Y', strtotime($r['fecha_caducidad'])) : '-';
             // Pulsar la fila abre el detalle del movimiento (RI_MovDetalle, por delegación).
             $idMov = (int) ($r['id'] ?? 0);
+            $celdas = [
+                'codigo'        => self::tdCodigo($r['producto_codigo'] ?? ''),
+                'fecha'         => '<td class="small text-nowrap">' . date('d-m-Y H:i', strtotime($r['fecha_movimiento'] ?? '')) . '</td>',
+                'producto'      => '<td><span class="fw-bold">' . htmlspecialchars($r['producto_nombre'] ?? '') . '</span></td>',
+                'bodega'        => '<td class="small">' . htmlspecialchars($r['bodega_nombre'] ?? '') . '</td>',
+                'tipo'          => '<td class="text-center small text-uppercase">' . htmlspecialchars($r['tipo_movimiento'] ?? '') . '</td>',
+                'origen'        => '<td class="small">' . htmlspecialchars($r['origen_label'] ?? '')
+                    . (!empty($r['es_correccion'])
+                        ? ' <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25" title="Corrige un movimiento anterior del mismo documento (reverso, reactivación, eliminación o edición); no es mercadería nueva">Corrección</span>'
+                        : '')
+                    . '</td>',
+                'entradas'      => '<td class="text-end text-success">' . $entrada . '</td>',
+                'salidas'       => '<td class="text-end text-danger">' . $salida . '</td>',
+                'saldo'         => '<td class="text-end fw-bold">' . number_format($saldo, 2) . '</td>',
+                'costo'         => '<td class="text-end small">' . number_format((float) ($r['costo_unitario'] ?? 0), 4) . '</td>',
+                'lote'          => '<td class="small">' . htmlspecialchars($r['numero_lote'] ?? '-') . '</td>',
+                'caducidad'     => '<td class="small">' . $cad . '</td>',
+                'observaciones' => '<td class="small" style="max-width:280px;white-space:normal;word-break:break-word;">' . htmlspecialchars($r['observaciones'] ?? '-') . '</td>',
+            ];
             return '<tr' . ($idMov > 0 ? ' data-ri-mov="' . $idMov . '" style="cursor:pointer;" title="Ver el detalle de este movimiento"' : '') . '>'
-                . self::tdCodigo($r['producto_codigo'] ?? '')
-                . '<td class="small text-nowrap">' . date('d-m-Y H:i', strtotime($r['fecha_movimiento'] ?? '')) . '</td>'
-                . '<td><span class="fw-bold">' . htmlspecialchars($r['producto_nombre'] ?? '') . '</span></td>'
-                . '<td class="small">' . htmlspecialchars($r['bodega_nombre'] ?? '') . '</td>'
-                . '<td class="text-center small text-uppercase">' . htmlspecialchars($r['tipo_movimiento'] ?? '') . '</td>'
-                . '<td class="small">' . htmlspecialchars($r['origen_label'] ?? '')
-                . (!empty($r['es_correccion'])
-                    ? ' <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25" title="Corrige un movimiento anterior del mismo documento (reverso, reactivación, eliminación o edición); no es mercadería nueva">Corrección</span>'
-                    : '')
-                . '</td>'
-                . '<td class="text-end text-success">' . $entrada . '</td>'
-                . '<td class="text-end text-danger">' . $salida . '</td>'
-                . ($conSaldo ? '<td class="text-end fw-bold">' . number_format($saldo, 2) . '</td>' : '')
-                . '<td class="text-end small">' . number_format((float) ($r['costo_unitario'] ?? 0), 4) . '</td>'
-                . '<td class="small">' . htmlspecialchars($r['numero_lote'] ?? '-') . '</td>'
-                . '<td class="small">' . $cad . '</td>'
-                . '<td class="small" style="max-width:280px;white-space:normal;word-break:break-word;">' . htmlspecialchars($r['observaciones'] ?? '-') . '</td>'
+                . self::celdasEnOrden($celdas, $claves)
                 . '</tr>';
         }
 
@@ -1211,27 +1314,34 @@ class ReporteInventariosController extends BaseModuloController
         if ($modo === 'FECHA' && !empty($label)) {
             $label = date('d/m/Y', strtotime((string) $label));
         }
-        return '<tr>'
-            . ($modo === 'PRODUCTO' ? self::tdCodigo($r['codigo_grupo'] ?? '') : '')
-            . '<td class="fw-bold">' . htmlspecialchars((string) $label) . '</td>'
-            . '<td class="text-center">' . (int) ($r['cantidad_movimientos'] ?? 0) . '</td>'
-            . '<td class="text-end text-success">' . number_format((float) ($r['total_entradas'] ?? 0), 2) . '</td>'
-            . '<td class="text-end text-danger">' . number_format((float) ($r['total_salidas'] ?? 0), 2) . '</td>'
-            . '<td class="text-end fw-bold">' . number_format((float) ($r['saldo_neto'] ?? 0), 2) . '</td>'
-            . '<td class="text-end small text-muted">' . number_format((float) ($r['costo_total'] ?? 0), 2) . '</td>'
-            . '</tr>';
+        $nombre = '<td class="fw-bold">' . htmlspecialchars((string) $label) . '</td>';
+        $celdas = [
+            'codigo'      => self::tdCodigo($r['codigo_grupo'] ?? ''),
+            'producto'    => $nombre,
+            'grupo'       => $nombre,
+            'movimientos' => '<td class="text-center">' . (int) ($r['cantidad_movimientos'] ?? 0) . '</td>',
+            'entradas'    => '<td class="text-end text-success">' . number_format((float) ($r['total_entradas'] ?? 0), 2) . '</td>',
+            'salidas'     => '<td class="text-end text-danger">' . number_format((float) ($r['total_salidas'] ?? 0), 2) . '</td>',
+            'saldo_neto'  => '<td class="text-end fw-bold">' . number_format((float) ($r['saldo_neto'] ?? 0), 2) . '</td>',
+            'costo_total' => '<td class="text-end small text-muted">' . number_format((float) ($r['costo_total'] ?? 0), 2) . '</td>',
+        ];
+        return '<tr>' . self::celdasEnOrden($celdas, $claves) . '</tr>';
     }
 
-    private function filaValorizacion(array $r, string $modo): string
+    /** @param string[] $claves columnas visibles en pantalla, en orden (vistas VA_*). */
+    private function filaValorizacion(array $r, array $claves): string
     {
-        return '<tr>'
-            . ($modo === 'PRODUCTO' ? self::tdCodigo($r['codigo_grupo'] ?? '') : '')
-            . '<td class="fw-bold">' . htmlspecialchars((string) ($r['nombre_grupo'] ?? '')) . '</td>'
-            . '<td class="text-center">' . (int) ($r['cantidad_productos'] ?? 0) . '</td>'
-            . '<td class="text-end">' . number_format((float) ($r['stock_actual'] ?? 0), 2) . '</td>'
-            . '<td class="text-end">' . number_format((float) ($r['costo_promedio'] ?? 0), 4) . '</td>'
-            . '<td class="text-end fw-bold text-primary">' . number_format((float) ($r['valor_total'] ?? 0), 2) . '</td>'
-            . '</tr>';
+        $nombre = '<td class="fw-bold">' . htmlspecialchars((string) ($r['nombre_grupo'] ?? '')) . '</td>';
+        $celdas = [
+            'codigo'         => self::tdCodigo($r['codigo_grupo'] ?? ''),
+            'producto'       => $nombre,
+            'grupo'          => $nombre,
+            'productos'      => '<td class="text-center">' . (int) ($r['cantidad_productos'] ?? 0) . '</td>',
+            'stock'          => '<td class="text-end">' . number_format((float) ($r['stock_actual'] ?? 0), 2) . '</td>',
+            'costo_promedio' => '<td class="text-end">' . number_format((float) ($r['costo_promedio'] ?? 0), 4) . '</td>',
+            'valor'          => '<td class="text-end fw-bold text-primary">' . number_format((float) ($r['valor_total'] ?? 0), 2) . '</td>',
+        ];
+        return '<tr>' . self::celdasEnOrden($celdas, $claves) . '</tr>';
     }
 
     /** @param string[] $claves columnas visibles en pantalla, en orden (ColumnasReporte, vistas CONS_*). */
@@ -1303,30 +1413,32 @@ class ReporteInventariosController extends BaseModuloController
         return $html;
     }
 
-    private function filaAuditoria(array $r): string
+    /** @param string[] $claves columnas visibles en pantalla, en orden (vista AU_DETALLE). */
+    private function filaAuditoria(array $r, array $claves): string
     {
         $cacheado = (float) ($r['cacheado'] ?? 0);
         $real = (float) ($r['real_kardex'] ?? 0);
         $diferencia = $cacheado - $real;
         $colorDif = $diferencia > 0 ? 'text-danger' : 'text-warning';
-        return '<tr>'
-            . self::tdCodigo($r['producto_codigo'] ?? '')
-            . '<td><span class="fw-bold">' . htmlspecialchars($r['producto_nombre'] ?? '') . '</span></td>'
-            . '<td class="small">' . htmlspecialchars($r['bodega_nombre'] ?? '') . '</td>'
-            . '<td class="text-end">' . number_format($cacheado, 2) . '</td>'
-            . '<td class="text-end fw-bold">' . number_format($real, 2) . '</td>'
-            . '<td class="text-end fw-bold ' . $colorDif . '">' . ($diferencia > 0 ? '+' : '') . number_format($diferencia, 2) . '</td>'
-            . '<td class="text-center">'
-            . '<button type="button" class="btn btn-sm btn-outline-primary" title="Corregir: dejar el stock guardado igual al del kardex"'
-            . ' onclick="window.RI_Auditoria.corregir(this)"'
-            . ' data-id-producto="' . (int) ($r['id_producto'] ?? 0) . '"'
-            . ' data-id-bodega="' . (int) ($r['id_bodega'] ?? 0) . '"'
-            . ' data-producto-nombre="' . htmlspecialchars($r['producto_nombre'] ?? '', ENT_QUOTES) . '"'
-            . ' data-bodega-nombre="' . htmlspecialchars($r['bodega_nombre'] ?? '', ENT_QUOTES) . '"'
-            . ' data-cacheado="' . $cacheado . '" data-real="' . $real . '"'
-            . '><i class="bi bi-check2-circle me-1"></i>Corregir</button>'
-            . '</td>'
-            . '</tr>';
+        $celdas = [
+            'codigo'     => self::tdCodigo($r['producto_codigo'] ?? ''),
+            'producto'   => '<td><span class="fw-bold">' . htmlspecialchars($r['producto_nombre'] ?? '') . '</span></td>',
+            'bodega'     => '<td class="small">' . htmlspecialchars($r['bodega_nombre'] ?? '') . '</td>',
+            'guardado'   => '<td class="text-end">' . number_format($cacheado, 2) . '</td>',
+            'real'       => '<td class="text-end fw-bold">' . number_format($real, 2) . '</td>',
+            'diferencia' => '<td class="text-end fw-bold ' . $colorDif . '">' . ($diferencia > 0 ? '+' : '') . number_format($diferencia, 2) . '</td>',
+            'accion'     => '<td class="text-center">'
+                . '<button type="button" class="btn btn-sm btn-outline-primary" title="Corregir: dejar el stock guardado igual al del kardex"'
+                . ' onclick="window.RI_Auditoria.corregir(this)"'
+                . ' data-id-producto="' . (int) ($r['id_producto'] ?? 0) . '"'
+                . ' data-id-bodega="' . (int) ($r['id_bodega'] ?? 0) . '"'
+                . ' data-producto-nombre="' . htmlspecialchars($r['producto_nombre'] ?? '', ENT_QUOTES) . '"'
+                . ' data-bodega-nombre="' . htmlspecialchars($r['bodega_nombre'] ?? '', ENT_QUOTES) . '"'
+                . ' data-cacheado="' . $cacheado . '" data-real="' . $real . '"'
+                . '><i class="bi bi-check2-circle me-1"></i>Corregir</button>'
+                . '</td>',
+        ];
+        return '<tr>' . self::celdasEnOrden($celdas, $claves) . '</tr>';
     }
 
     /** Fila de línea de producto dentro del modal de detalle de una consignación. */
@@ -3045,56 +3157,46 @@ class ReporteInventariosController extends BaseModuloController
                     'MES'      => $this->repository->getMovimientosAgrupadoMes($idEmpresa, $filtros),
                     default    => $this->repository->getMovimientosDetalle($idEmpresa, $filtros, ReporteInventarioRepository::LIMITE_FILAS_EXPORT),
                 };
+                // Columnas según «Personalizar». Con filtros de Tipo/Origen/Usuario/Observaciones
+                // el saldo corrido no es stock: el archivo sale sin Saldo, igual que la pantalla.
+                $quitar = ($modo === 'NINGUNO' && !ReporteInventarioRepository::saldoCorridoEsStock($filtros)) ? ['saldo'] : [];
+                [$columnas, $horizontal] = $this->columnasArchivo(self::vistaMovimientos($modo), $medio, $quitar);
                 if ($modo === 'NINGUNO') {
-                    $headers = ['Código', 'Fecha', 'Producto', 'Bodega', 'Tipo', 'Origen', 'Entradas', 'Salidas', 'Saldo', 'Costo Unit.', 'Lote', 'Observaciones'];
-                    $data = array_map(function ($r) {
-                        if (!empty($r['es_saldo_inicial'])) {
-                            return [
-                                $r['producto_codigo'] ?? '',
-                                date('d-m-Y', strtotime($r['fecha_movimiento'])),
-                                $r['producto_nombre'] ?? '', $r['bodega_nombre'] ?? '',
-                                'SALDO INICIAL', 'Antes del periodo',
-                                0, 0, (float) $r['saldo'],
-                                (float) $r['costo_unitario'], '', '',
-                            ];
-                        }
-                        $cant = (float) $r['cantidad'];
-                        return [
-                            $r['producto_codigo'] ?? '',
-                            date('d-m-Y H:i', strtotime($r['fecha_movimiento'])),
-                            $r['producto_nombre'] ?? '', $r['bodega_nombre'] ?? '',
-                            strtoupper($r['tipo_movimiento'] ?? ''),
-                            ($r['origen_label'] ?? '') . (!empty($r['es_correccion']) ? ' [Corrección]' : ''),
-                            $cant > 0 ? $cant : 0, $cant < 0 ? abs($cant) : 0, (float) $r['saldo'],
-                            (float) $r['costo_unitario'], $r['numero_lote'] ?? '', $r['observaciones'] ?? '',
-                        ];
-                    }, $rows);
-                    // Con filtros de Tipo/Origen/Usuario/Observaciones el saldo corrido no es
-                    // stock: el archivo sale sin esa columna, igual que la pantalla.
-                    if (!ReporteInventarioRepository::saldoCorridoEsStock($filtros)) {
-                        $sinSaldo = static function (array $fila): array {
-                            array_splice($fila, 8, 1);
-                            return $fila;
+                    $valor = static function (array $r, string $k) {
+                        $inicial = !empty($r['es_saldo_inicial']);
+                        $cant = (float) ($r['cantidad'] ?? 0);
+                        return match ($k) {
+                            'codigo'        => $r['producto_codigo'] ?? '',
+                            'fecha'         => date($inicial ? 'd-m-Y' : 'd-m-Y H:i', strtotime((string) $r['fecha_movimiento'])),
+                            'producto'      => $r['producto_nombre'] ?? '',
+                            'bodega'        => $r['bodega_nombre'] ?? '',
+                            'tipo'          => $inicial ? 'SALDO INICIAL' : strtoupper($r['tipo_movimiento'] ?? ''),
+                            'origen'        => $inicial ? 'Antes del periodo'
+                                : ($r['origen_label'] ?? '') . (!empty($r['es_correccion']) ? ' [Corrección]' : ''),
+                            'entradas'      => $inicial ? 0 : ($cant > 0 ? $cant : 0),
+                            'salidas'       => $inicial ? 0 : ($cant < 0 ? abs($cant) : 0),
+                            'saldo'         => (float) $r['saldo'],
+                            'costo'         => (float) $r['costo_unitario'],
+                            'lote'          => $inicial ? '' : ($r['numero_lote'] ?? ''),
+                            'caducidad'     => (!$inicial && !empty($r['fecha_caducidad'])) ? date('d-m-Y', strtotime((string) $r['fecha_caducidad'])) : '',
+                            'observaciones' => $inicial ? '' : ($r['observaciones'] ?? ''),
+                            default         => '',
                         };
-                        $headers = $sinSaldo($headers);
-                        $data = array_map($sinSaldo, $data);
-                    }
-                } elseif ($modo === 'PRODUCTO') {
-                    $headers = ['Código', 'Producto', 'Movimientos', 'Entradas', 'Salidas', 'Saldo neto', 'Costo total'];
-                    $data = array_map(fn($r) => [
-                        (string) ($r['codigo_grupo'] ?? ''), (string) $r['nombre_grupo'], (int) $r['cantidad_movimientos'],
-                        (float) $r['total_entradas'], (float) $r['total_salidas'],
-                        (float) $r['saldo_neto'], (float) $r['costo_total'],
-                    ], $rows);
+                    };
                 } else {
-                    $headers = ['Grupo', 'Movimientos', 'Entradas', 'Salidas', 'Saldo neto', 'Costo total'];
-                    $data = array_map(fn($r) => [
-                        (string) $r['nombre_grupo'], (int) $r['cantidad_movimientos'],
-                        (float) $r['total_entradas'], (float) $r['total_salidas'],
-                        (float) $r['saldo_neto'], (float) $r['costo_total'],
-                    ], $rows);
+                    $valor = static fn(array $r, string $k) => match ($k) {
+                        'codigo'              => (string) ($r['codigo_grupo'] ?? ''),
+                        'producto', 'grupo'   => (string) $r['nombre_grupo'],
+                        'movimientos'         => (int) $r['cantidad_movimientos'],
+                        'entradas'            => (float) $r['total_entradas'],
+                        'salidas'             => (float) $r['total_salidas'],
+                        'saldo_neto'          => (float) $r['saldo_neto'],
+                        'costo_total'         => (float) $r['costo_total'],
+                        default               => '',
+                    };
                 }
-                return [$headers, self::recortarExport($data, count($headers)), 'Movimientos de Inventario'];
+                [$headers, $data] = self::exportPorColumnas($rows, $columnas, $medio, $valor);
+                return [$headers, self::recortarExport($data, count($headers)), 'Movimientos de Inventario', $horizontal, self::anchosPdf($columnas)];
 
             case 'valorizacion':
                 $filtros = $this->getFiltrosValorizacion();
@@ -3105,20 +3207,17 @@ class ReporteInventariosController extends BaseModuloController
                     'MARCA'     => $this->repository->getValorizacionAgrupadoMarca($idEmpresa, $filtros),
                     default     => $this->repository->getValorizacionAgrupadoProducto($idEmpresa, $filtros),
                 };
-                if ($modo === 'PRODUCTO') {
-                    $headers = ['Código', 'Producto', 'Productos', 'Stock', 'Costo promedio', 'Valor total'];
-                    $data = array_map(fn($r) => [
-                        (string) ($r['codigo_grupo'] ?? ''), (string) $r['nombre_grupo'], (int) $r['cantidad_productos'],
-                        (float) $r['stock_actual'], (float) $r['costo_promedio'], (float) $r['valor_total'],
-                    ], $rows);
-                } else {
-                    $headers = ['Grupo', 'Productos', 'Stock', 'Costo promedio', 'Valor total'];
-                    $data = array_map(fn($r) => [
-                        (string) $r['nombre_grupo'], (int) $r['cantidad_productos'],
-                        (float) $r['stock_actual'], (float) $r['costo_promedio'], (float) $r['valor_total'],
-                    ], $rows);
-                }
-                return [$headers, $data, 'Valorización de Inventario'];
+                [$columnas, $horizontal] = $this->columnasArchivo(self::vistaValorizacion($modo), $medio);
+                [$headers, $data] = self::exportPorColumnas($rows, $columnas, $medio, static fn(array $r, string $k) => match ($k) {
+                    'codigo'            => (string) ($r['codigo_grupo'] ?? ''),
+                    'producto', 'grupo' => (string) $r['nombre_grupo'],
+                    'productos'         => (int) $r['cantidad_productos'],
+                    'stock'             => (float) $r['stock_actual'],
+                    'costo_promedio'    => (float) $r['costo_promedio'],
+                    'valor'             => (float) $r['valor_total'],
+                    default             => '',
+                });
+                return [$headers, $data, 'Valorización de Inventario', $horizontal, self::anchosPdf($columnas)];
 
             case 'consignaciones':
                 $filtros = $this->getFiltrosConsignaciones();
@@ -3167,67 +3266,63 @@ class ReporteInventariosController extends BaseModuloController
                         default     => $this->repository->getExistenciasDetalle($idEmpresa, $filtros, $topeExport),
                     };
                 }
+                // Columnas según «Personalizar» (vista del desglose / agrupación).
+                [$columnas, $horizontal] = $this->columnasArchivo(self::vistaExistencias($modo), $medio);
                 if ($modo === self::DESGLOSE_CONSIGNACION) {
-                    $headers = ['Fecha', 'Secuencial', 'Cliente', 'Asesor', 'Código', 'Descripción', 'Lote', 'NUP',
-                                'Responsable de traslado', 'Bodega', 'Consignado', 'Retornado', 'Facturado', 'A cambio', 'Saldo'];
-                    $data = array_map(fn($r) => [
-                        date('d-m-Y', strtotime($r['fecha_emision'])), $r['secuencial'] ?? '',
-                        $r['cliente_nombre'] ?? '', $r['vendedor_nombre'] ?? '',
-                        $r['producto_codigo'] ?? '',
-                        $r['producto_nombre'] ?? '', $r['numero_lote'] ?? '-', $r['nup'] ?? '-',
-                        $r['responsable_traslado_nombre'] ?? '', $r['bodega_nombre'] ?? '',
-                        (float) $r['cantidad_consignada'], (float) $r['cantidad_retornada'],
-                        (float) $r['cantidad_facturada'], (float) ($r['cantidad_cambiada'] ?? 0),
-                        (float) $r['saldo'],
-                    ], $rows);
-                } elseif ($modo === 'NINGUNO') {
-                    $headers = ['Código', 'Producto', 'Categoría', 'Bodega', 'Consignación', 'Stock', 'Stock Total', 'Mínimo', 'Máximo', 'Costo Unit.', 'Valor total', 'Estado'];
-                    $data = array_map(fn($r) => [
-                        $r['producto_codigo'] ?? '', $r['producto_nombre'] ?? '', $r['categoria_nombre'] ?? '', $r['bodega_nombre'] ?? '',
-                        (float) $r['consignado'], (float) $r['stock_actual'], (float) $r['stock_total'], (float) $r['stock_minimo'], (float) $r['stock_maximo'],
-                        (float) $r['costo_unitario'], (float) $r['valor_total'], $r['estado_stock'] ?? '',
-                    ], $rows);
-                } elseif (in_array($modo, self::DESGLOSES_EXISTENCIAS, true)) {
-                    // Mismas columnas que la pantalla: solo las que el desglose puede afirmar.
-                    $conLote = $modo === 'LOTE' || $modo === 'LOTE_CADUCIDAD';
-                    $conNup  = $modo === 'LOTE_CADUCIDAD';
-                    // "Por lotes" NO lleva Caducidad (a pedido del usuario se retiró la que se
-                    // le había agregado): solo los desgloses que agrupan por caducidad la muestran.
-                    $conCad  = $modo === 'CADUCIDAD' || $modo === 'LOTE_CADUCIDAD';
-                    $headers = array_merge(
-                        ['Código', 'Producto', 'Bodega'],
-                        $conLote ? ['Lote'] : [],
-                        $conNup  ? ['NUP'] : [],
-                        $conCad  ? ['Caducidad'] : [],
-                        ['Stock', 'Consignación', 'Stock Total', 'Costo Unit.', 'Valor total']
-                    );
-                    $data = array_map(function ($r) use ($conLote, $conNup, $conCad) {
-                        $cad = !empty($r['fecha_caducidad']) ? date('d-m-Y', strtotime($r['fecha_caducidad'])) : '';
-                        return array_merge(
-                            [$r['producto_codigo'] ?? '', $r['producto_nombre'] ?? '', $r['bodega_nombre'] ?? ''],
-                            $conLote ? [$r['lote'] ?? ''] : [],
-                            $conNup  ? [$r['nup'] ?? ''] : [],
-                            $conCad  ? [$cad] : [],
-                            [
-                                (float) $r['stock_actual'], (float) $r['consignado'], (float) $r['stock_total'],
-                                (float) $r['costo_unitario'], (float) $r['valor_total'],
-                            ]
-                        );
-                    }, $rows);
-                } elseif ($modo === 'PRODUCTO') {
-                    $headers = ['Código', 'Producto', 'Productos', 'Consignación', 'Stock', 'Stock Total', 'Costo Unit.', 'Valor total'];
-                    $data = array_map(fn($r) => [
-                        (string) ($r['codigo_grupo'] ?? ''), (string) $r['nombre_grupo'], (int) $r['cantidad_productos'],
-                        (float) $r['consignado'], (float) $r['stock_actual'], (float) $r['stock_total'], (float) $r['costo_unitario'], (float) $r['valor_total'],
-                    ], $rows);
+                    $valor = static fn(array $r, string $k) => match ($k) {
+                        'fecha'       => date('d-m-Y', strtotime((string) $r['fecha_emision'])),
+                        'secuencial'  => $r['secuencial'] ?? '',
+                        'cliente'     => $r['cliente_nombre'] ?? '',
+                        'asesor'      => $r['vendedor_nombre'] ?? '',
+                        'codigo'      => $r['producto_codigo'] ?? '',
+                        'producto'    => $r['producto_nombre'] ?? '',
+                        'lote'        => $r['numero_lote'] ?? '-',
+                        'nup'         => $r['nup'] ?? '-',
+                        'responsable' => $r['responsable_traslado_nombre'] ?? '',
+                        'bodega'      => $r['bodega_nombre'] ?? '',
+                        'consignado'  => (float) $r['cantidad_consignada'],
+                        'retornado'   => (float) $r['cantidad_retornada'],
+                        'facturado'   => (float) $r['cantidad_facturada'],
+                        'cambiado'    => (float) ($r['cantidad_cambiada'] ?? 0),
+                        'saldo'       => (float) $r['saldo'],
+                        default       => '',
+                    };
+                } elseif ($modo === 'NINGUNO' || in_array($modo, self::DESGLOSES_EXISTENCIAS, true)) {
+                    // Detallado y desgloses: la fila es un producto×bodega (×lote/caducidad).
+                    $valor = static fn(array $r, string $k) => match ($k) {
+                        'codigo'      => $r['producto_codigo'] ?? '',
+                        'producto'    => $r['producto_nombre'] ?? '',
+                        'categoria'   => $r['categoria_nombre'] ?? '',
+                        'bodega'      => $r['bodega_nombre'] ?? '',
+                        'lote'        => $r['lote'] ?? '',
+                        'nup'         => $r['nup'] ?? '',
+                        'caducidad'   => !empty($r['fecha_caducidad']) ? date('d-m-Y', strtotime((string) $r['fecha_caducidad'])) : '',
+                        'consignado'  => (float) $r['consignado'],
+                        'stock'       => (float) $r['stock_actual'],
+                        'stock_total' => (float) $r['stock_total'],
+                        'minimo'      => (float) ($r['stock_minimo'] ?? 0),
+                        'maximo'      => (float) ($r['stock_maximo'] ?? 0),
+                        'costo'       => (float) $r['costo_unitario'],
+                        'valor'       => (float) $r['valor_total'],
+                        'estado'      => $r['estado_stock'] ?? '',
+                        default       => '',
+                    };
                 } else {
-                    $headers = ['Grupo', 'Productos', 'Consignación', 'Stock', 'Stock Total', 'Costo Unit.', 'Valor total'];
-                    $data = array_map(fn($r) => [
-                        (string) $r['nombre_grupo'], (int) $r['cantidad_productos'],
-                        (float) $r['consignado'], (float) $r['stock_actual'], (float) $r['stock_total'], (float) $r['costo_unitario'], (float) $r['valor_total'],
-                    ], $rows);
+                    $valor = static fn(array $r, string $k) => match ($k) {
+                        'codigo'            => (string) ($r['codigo_grupo'] ?? ''),
+                        'producto', 'grupo' => (string) $r['nombre_grupo'],
+                        'productos'         => (int) $r['cantidad_productos'],
+                        'consignado'        => (float) $r['consignado'],
+                        'stock'             => (float) $r['stock_actual'],
+                        'stock_total'       => (float) $r['stock_total'],
+                        'minimo'            => (float) ($r['stock_minimo'] ?? 0),
+                        'costo'             => (float) $r['costo_unitario'],
+                        'valor'             => (float) $r['valor_total'],
+                        default             => '',
+                    };
                 }
-                return [$headers, self::recortarExport($data, count($headers)), 'Existencias de Inventario'];
+                [$headers, $data] = self::exportPorColumnas($rows, $columnas, $medio, $valor);
+                return [$headers, self::recortarExport($data, count($headers)), 'Existencias de Inventario', $horizontal, self::anchosPdf($columnas)];
         }
     }
 }

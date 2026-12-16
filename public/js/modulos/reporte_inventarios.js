@@ -535,6 +535,29 @@ const RI_DESGLOSES = ['LOTE', 'CADUCIDAD', 'LOTE_CADUCIDAD'];
 // con ReporteInventariosController::DESGLOSE_CONSIGNACION.
 const RI_DESGLOSE_CONSIGNACION = 'LOTE_CONSIGNACION';
 
+/**
+ * Cabecera de una tabla con las columnas visibles que devuelve el servidor según «Personalizar»
+ * (ColumnasReporte): [{clave, titulo, clase, sort, tip}], en orden.
+ * opts: sortable (encabezados ordenables por `sort`, para CMG_initSort), padding (ps-3/pe-3 en
+ * la primera y la última), trClass y extra (clases adicionales por clave).
+ */
+function RI_cabeceraColumnas(columnas, opts = {}) {
+    const { sortable = false, padding = true, trClass = 'text-secondary', extra = {} } = opts;
+    const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const sortIcon = '<i class="bi bi-arrow-down-up small text-muted ms-1"></i>';
+    const ult = columnas.length - 1;
+    const th = columnas.map((c, i) => {
+        const ordena = sortable && c.sort;
+        const clases = [ordena ? 'sortable-header' : '', c.clase || '', extra[c.clave] || '',
+            padding && i === 0 ? 'ps-3' : '', padding && i === ult ? 'pe-3' : ''].filter(Boolean).join(' ');
+        const attrs = (clases ? ` class="${clases}"` : '')
+            + (ordena ? ` data-sort="${esc(c.sort)}" data-col="${esc(c.sort)}"` : '')
+            + (c.tip ? ` title="${esc(c.tip)}"` : '');
+        return `<th${attrs}>${esc(c.titulo)}${ordena ? sortIcon : ''}</th>`;
+    }).join('');
+    return `<tr${trClass ? ` class="${trClass}"` : ''}>${th}</tr>`;
+}
+
 window.RI_Existencias = {
     orden: '',
     dir: 'ASC',
@@ -788,7 +811,16 @@ window.RI_Existencias = {
         }
         th += '</tr>';
         document.getElementById('ri-ex-thead').innerHTML = th;
+        this._activarCabecera(modo);
+    },
 
+    /** Cabecera con las columnas que rigen según «Personalizar» (respuesta del servidor). */
+    dibujarCabeceraColumnas(columnas, modo) {
+        document.getElementById('ri-ex-thead').innerHTML = RI_cabeceraColumnas(columnas, { sortable: modo === 'NINGUNO' });
+        this._activarCabecera(modo);
+    },
+
+    _activarCabecera(modo) {
         if (modo === 'NINGUNO' && typeof window.CMG_initSort === 'function') {
             // reload:false porque el callback ya repinta la tabla. Sin él, CMG_initSort
             // guardaba el orden y RECARGABA la página: la consulta recién lanzada se perdía,
@@ -864,7 +896,9 @@ window.RI_Existencias = {
         const tbody = document.getElementById('ri-ex-tbody');
         const colSpan = this.colSpan(modo);
         RI_fetchGenerar('existencias', params, (res) => {
+            if (Array.isArray(res.columnas) && res.columnas.length) this.dibujarCabeceraColumnas(res.columnas, modo);
             tbody.innerHTML = res.rows;
+            this._generado = true;
             // Filtros con los que se pintó esta tabla: el seguimiento de un negativo los reusa
             // para rehacer la misma suma, en vez de releer el formulario (que pudo cambiar).
             this.filtrosSaldo = res.filtros_saldo || {};
@@ -880,6 +914,15 @@ window.RI_Existencias = {
             params.set('dir', this.dir);
         }
         return params;
+    },
+
+    /** Vista de «Personalizar» (ColumnasReporte) del Detalle / Agrupar por elegido. */
+    vistaPersonalizar() {
+        const modo = this.modoActual();
+        return {
+            NINGUNO: 'EX_DETALLE', LOTE: 'EX_LOTE', CADUCIDAD: 'EX_CADUCIDAD', LOTE_CADUCIDAD: 'EX_LOTE_CADUCIDAD',
+            [RI_DESGLOSE_CONSIGNACION]: 'EX_LOTE_CONSIGNACION', PRODUCTO: 'EX_PRODUCTO', CATEGORIA: 'EX_GRUPO', BODEGA: 'EX_GRUPO',
+        }[modo] || 'EX_DETALLE';
     },
 
     exportarExcel() {
@@ -1012,14 +1055,26 @@ window.RI_Movimientos = {
         const resumen = document.getElementById('ri-mv-resumen');
         const colSpan = modo === 'NINGUNO' ? 13 : (modo === 'PRODUCTO' ? 7 : 6);
         RI_fetchGenerar('movimientos', params, (res) => {
-            if (modo === 'NINGUNO' && res.con_saldo === false) this.dibujarCabecera(modo, false);
+            // Columnas según «Personalizar»; sin Saldo cuando el saldo corrido no es stock.
+            if (Array.isArray(res.columnas) && res.columnas.length) {
+                document.getElementById('ri-mv-thead').innerHTML = RI_cabeceraColumnas(res.columnas);
+            } else if (modo === 'NINGUNO' && res.con_saldo === false) {
+                this.dibujarCabecera(modo, false);
+            }
             tbody.innerHTML = res.rows;
+            this._generado = true;
             // Resumen de cuadre del producto, o el aviso de que el Saldo no es stock.
             if (resumen) resumen.innerHTML = res.resumen || '';
         }, (msg) => {
             if (resumen) resumen.innerHTML = '';
             tbody.innerHTML = `<tr><td colspan="${colSpan}" class="text-center py-4 text-danger">${msg}</td></tr>`;
         }, { prefijo: 'ri-mv', colSpan });
+    },
+
+    /** Vista de «Personalizar» (ColumnasReporte) del Agrupar por elegido. */
+    vistaPersonalizar() {
+        const modo = (document.getElementById('ri-mv-agrupar') || {}).value || 'NINGUNO';
+        return modo === 'NINGUNO' ? 'MV_DETALLE' : (modo === 'PRODUCTO' ? 'MV_PRODUCTO' : 'MV_GRUPO');
     },
 
     exportarExcel() {
@@ -1083,7 +1138,11 @@ window.RI_Valorizacion = {
         const tbody = document.getElementById('ri-va-tbody');
         const colSpan = modo === 'PRODUCTO' ? 6 : 5;
         RI_fetchGenerar('valorizacion', params, (res) => {
+            if (Array.isArray(res.columnas) && res.columnas.length) {
+                document.getElementById('ri-va-thead').innerHTML = RI_cabeceraColumnas(res.columnas);
+            }
             tbody.innerHTML = res.rows;
+            this._generado = true;
         }, (msg) => {
             tbody.innerHTML = `<tr><td colspan="${colSpan}" class="text-center py-4 text-danger">${msg}</td></tr>`;
         }, { prefijo: 'ri-va', colSpan });
@@ -1104,6 +1163,12 @@ window.RI_Valorizacion = {
         });
         params.set('tab', 'valorizacion');
         return params;
+    },
+
+    /** Vista de «Personalizar» (ColumnasReporte) del Agrupar por elegido. */
+    vistaPersonalizar() {
+        const modo = (document.getElementById('ri-va-agrupar') || {}).value || 'PRODUCTO';
+        return modo === 'PRODUCTO' ? 'VA_PRODUCTO' : 'VA_GRUPO';
     },
 };
 
@@ -1326,13 +1391,7 @@ window.RI_Consignaciones = {
 
     /** Cabecera con las columnas visibles que devuelve el servidor ([{clave, titulo, clase}]). */
     dibujarCabeceraColumnas(columnas) {
-        const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-        const ult = columnas.length - 1;
-        const th = columnas.map((c, i) => {
-            const clases = [c.clase || '', i === 0 ? 'ps-3' : '', i === ult ? 'pe-3' : ''].join(' ').trim();
-            return `<th${clases ? ` class="${clases}"` : ''}>${esc(c.titulo)}</th>`;
-        }).join('');
-        document.getElementById('ri-cv-thead').innerHTML = `<tr class="text-secondary">${th}</tr>`;
+        document.getElementById('ri-cv-thead').innerHTML = RI_cabeceraColumnas(columnas);
         this._nColumnas = columnas.length;
     },
 
@@ -1343,11 +1402,25 @@ window.RI_Consignaciones = {
     },
 };
 
-// «Personalizar» abre en la vista de lo que se está viendo; al guardar, si ya había datos en
-// pantalla se vuelven a pedir con las columnas nuevas (los filtros ocultos recargan la página).
-window.CMG_vistaReporteActual = () => window.RI_Consignaciones.vistaPersonalizar();
+// «Personalizar» (un botón por pestaña) abre en la vista de lo que se está viendo en la pestaña
+// activa; al guardar, si esa pestaña ya tenía datos se vuelven a pedir con las columnas nuevas
+// (los filtros ocultos recargan la página).
+function RI_pestanaActiva() {
+    const pane = document.querySelector('.tab-pane.active[id^="ri-tab-"]');
+    const clave = pane ? pane.id.replace('ri-tab-', '') : '';
+    return {
+        existencias: window.RI_Existencias, movimientos: window.RI_Movimientos,
+        valorizacion: window.RI_Valorizacion, consignaciones: window.RI_Consignaciones,
+        auditoria: window.RI_Auditoria,
+    }[clave] || null;
+}
+window.CMG_vistaReporteActual = () => {
+    const tab = RI_pestanaActiva();
+    return tab && typeof tab.vistaPersonalizar === 'function' ? tab.vistaPersonalizar() : 'EX_DETALLE';
+};
 document.addEventListener('reportePersonalizado', () => {
-    if (window.RI_Consignaciones._generado) window.RI_Consignaciones.generar();
+    const tab = RI_pestanaActiva();
+    if (tab && tab._generado) tab.generar();
 });
 
 // ════════════════════════════════════════════════════════════════════
@@ -1402,14 +1475,24 @@ window.RI_Auditoria = {
         });
     },
 
+    vistaPersonalizar() {
+        return 'AU_DETALLE';
+    },
+
     generar() {
         const params = this._filtros();
         const colSpan = 7;
 
         const tbody = document.getElementById('ri-au-tbody');
         RI_fetchGenerar('auditoria', params, (res) => {
-            this.dibujarCabecera();
+            if (Array.isArray(res.columnas) && res.columnas.length) {
+                document.getElementById('ri-au-thead').innerHTML = RI_cabeceraColumnas(res.columnas,
+                    { padding: false, trClass: '', extra: { accion: 'ri-no-orden' } });
+            } else {
+                this.dibujarCabecera();
+            }
             tbody.innerHTML = res.rows;
+            this._generado = true;
             const info = document.getElementById('ri-au-info-total');
             const total = (res.kpis && res.kpis.total_discrepancias) || 0;
             this.ultimoTotal = total;

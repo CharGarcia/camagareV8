@@ -96,7 +96,10 @@ $riSubtitulo = count($riNombres) > 1
         <div class="tab-pane fade<?= $riShow("existencias") ?>" id="ri-tab-existencias" role="tabpanel">
             <div class="card cmg-control-card border-0 shadow-sm rounded-3 mb-3">
                 <div class="card-header bg-white border-bottom py-2 px-3">
-                    <h5 class="mb-0 fw-bold"><i class="bi bi-box-seam me-2 text-primary"></i>Existencias</h5>
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                        <h5 class="mb-0 fw-bold"><i class="bi bi-box-seam me-2 text-primary"></i>Existencias</h5>
+                        <?= \App\Helpers\ColumnasReporte::boton($rutaModulo) ?>
+                    </div>
                 </div>
                 <div class="card-body p-3">
                     <form id="ri-ex-form" onsubmit="event.preventDefault(); window.RI_Existencias.generar();">
@@ -256,7 +259,10 @@ $riSubtitulo = count($riNombres) > 1
         <div class="tab-pane fade<?= $riShow("movimientos") ?>" id="ri-tab-movimientos" role="tabpanel">
             <div class="card cmg-control-card border-0 shadow-sm rounded-3 mb-3">
                 <div class="card-header bg-white border-bottom py-2 px-3">
-                    <h5 class="mb-0 fw-bold"><i class="bi bi-arrow-left-right me-2 text-primary"></i>Movimientos (Kardex)</h5>
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                        <h5 class="mb-0 fw-bold"><i class="bi bi-arrow-left-right me-2 text-primary"></i>Movimientos (Kardex)</h5>
+                        <?= \App\Helpers\ColumnasReporte::boton($rutaModulo) ?>
+                    </div>
                 </div>
                 <div class="card-body p-3">
                     <form id="ri-mv-form" onsubmit="event.preventDefault(); window.RI_Movimientos.generar();">
@@ -428,7 +434,10 @@ $riSubtitulo = count($riNombres) > 1
         <div class="tab-pane fade<?= $riShow("valorizacion") ?>" id="ri-tab-valorizacion" role="tabpanel">
             <div class="card cmg-control-card border-0 shadow-sm rounded-3 mb-3">
                 <div class="card-header bg-white border-bottom py-2 px-3">
-                    <h5 class="mb-0 fw-bold"><i class="bi bi-cash-coin me-2 text-primary"></i>Valorización</h5>
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                        <h5 class="mb-0 fw-bold"><i class="bi bi-cash-coin me-2 text-primary"></i>Valorización</h5>
+                        <?= \App\Helpers\ColumnasReporte::boton($rutaModulo) ?>
+                    </div>
                 </div>
                 <div class="card-body p-3">
                     <form id="ri-va-form" onsubmit="event.preventDefault(); window.RI_Valorizacion.generar();">
@@ -681,7 +690,10 @@ $riSubtitulo = count($riNombres) > 1
             </div>
             <div class="card cmg-control-card border-0 shadow-sm rounded-3 mb-3">
                 <div class="card-header bg-white border-bottom py-2 px-3">
-                    <h5 class="mb-0 fw-bold"><i class="bi bi-shield-check me-2 text-primary"></i>Auditoría</h5>
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                        <h5 class="mb-0 fw-bold"><i class="bi bi-shield-check me-2 text-primary"></i>Auditoría</h5>
+                        <?= \App\Helpers\ColumnasReporte::boton($rutaModulo) ?>
+                    </div>
                 </div>
                 <div class="card-body p-3">
                     <form id="ri-au-form" onsubmit="event.preventDefault(); window.RI_Auditoria.generar();">
@@ -1058,8 +1070,8 @@ $riSubtitulo = count($riNombres) > 1
     </div>
 </div>
 
-<?php /* Ventana de «Personalizar»: hoy solo la usa la pestaña Consignaciones. */ ?>
-<?php if (!empty($pestanas["consignaciones"])) { echo \App\Helpers\ColumnasReporte::modal($rutaModulo); } ?>
+<?php /* Ventana de «Personalizar» (una para todas las pestañas: abre en la vista de la pestaña activa). */ ?>
+<?php if ($pestanaInicial !== "") { echo \App\Helpers\ColumnasReporte::modal($rutaModulo); } ?>
 
 <?php if (!empty($puedeComprobarContabilidad)) {
     require MVC_APP . '/views/partials/comprobacion_contable_modal.php';
