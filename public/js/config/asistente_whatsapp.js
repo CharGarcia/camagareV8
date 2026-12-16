@@ -232,7 +232,9 @@
     document.getElementById('aw-buscar')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); AW_cargarEmpresas(1); } });
 
     // Ícono (?) de ayuda de cada campo.
-    if (typeof bootstrap !== 'undefined') {
+    // Bootstrap se carga al final de la página (partials/scripts.php), después de este archivo.
+    window.addEventListener('load', () => {
+        if (typeof bootstrap === 'undefined') return;
         document.querySelectorAll('.aw-ayuda[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el, { trigger: 'hover focus' }));
-    }
+    });
 })();

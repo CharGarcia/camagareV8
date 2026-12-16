@@ -6,7 +6,7 @@ ruta_modulo: modulos/asistente-whatsapp-config
 tipo: modulo
 visibilidad: todos
 etiquetas: asistente whatsapp, bot whatsapp, inteligencia artificial, ia, chatbot, consultar por whatsapp, stock por whatsapp, saldo de clientes por whatsapp, ventas por whatsapp, créditos, creditos del asistente, modo propio, modo compartido, aviso de privacidad, habilitar usuarios, reportes por whatsapp, probar asistente, aviso de créditos, facturar por whatsapp, pedidos por whatsapp, proformas por whatsapp, confirmar con sí, monto máximo, serie por whatsapp, foto de pedido, notas de voz, clave de openai, audio, paquete de créditos, comprar créditos, solicitar créditos, más créditos, reportes programados
-version: 1.3
+version: 1.4
 orden: 12
 estado: activo
 ---
@@ -167,6 +167,8 @@ cliente* al enviarlo, *Foto* cuando leyó una foto, *Nota de voz* cuando escuch�
 - **Ver** el módulo: ver la configuración, los usuarios y el consumo.
 - **Modificar**: cambiar el modo, el horario, el límite y habilitar usuarios.
 - **Solicitar o cancelar paquetes**: nivel 2 o 3 con permiso de modificar.
+- La pestaña **Usuarios** muestra a los usuarios asignados a la empresa y, siempre, a los
+  superadministradores (nivel 3), que tienen acceso a todas las empresas.
 - Lo que cada usuario puede consultar por WhatsApp depende de **sus** permisos en Productos,
   Clientes, Cuentas por Cobrar y Reporte de Ventas, y de si tiene acceso total.
 - Los reportes que puede pedir son los que puede **ver**: Reporte de Ventas, Reporte de Compras,
@@ -239,3 +241,5 @@ cliente* al enviarlo, *Foto* cuando leyó una foto, *Nota de voz* cuando escuch�
   forma de pago y monto máximo; envío al cliente por correo y lectura de fotos (16-12-2026).
 - **1.3** — Notas de voz (clave de OpenAI en modo propio), solicitud de paquetes de créditos en
   Consumo y reportes programados desde Automatizaciones (16-12-2026).
+- **1.4** — Los superadministradores aparecen siempre en Usuarios, aunque no tengan la empresa
+  asignada, y pueden vincular su celular (16-12-2026).

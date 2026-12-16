@@ -201,30 +201,39 @@ class AsistenteWhatsappRepository extends BaseRepository
 
     // ── Usuarios habilitados ────────────────────────────────────────────────
 
-    /** Usuarios asignados a la empresa, con si están habilitados y si vincularon su celular. */
+    /**
+     * Usuarios de la empresa, con si están habilitados y si vincularon su celular.
+     * Nivel 3 (superadministrador) tiene acceso a todas las empresas sin fila en
+     * empresa_asignada (CLAUDE.md §6), así que se incluye siempre.
+     */
     public function usuariosDeEmpresa(int $idEmpresa): array
     {
         $st = $this->db->prepare(
             "SELECT u.id, u.nombre, u.nivel, u.mail,
                     (ue.id IS NOT NULL) AS habilitado,
                     n.telefono, n.verificado_at
-               FROM empresa_asignada ea
-               JOIN usuarios u ON u.id = ea.id_usuario AND u.eliminado = false AND u.estado = 1
-                              AND COALESCE(u.solo_red, false) = false
+               FROM usuarios u
                LEFT JOIN asistente_usuarios_empresa ue
-                      ON ue.id_empresa = ea.id_empresa AND ue.id_usuario = u.id AND ue.eliminado = false
+                      ON ue.id_empresa = :e AND ue.id_usuario = u.id AND ue.eliminado = false
                LEFT JOIN asistente_numeros_usuario n ON n.id_usuario = u.id AND n.eliminado = false
-              WHERE ea.id_empresa = :e
+              WHERE u.eliminado = false AND u.estado = 1 AND COALESCE(u.solo_red, false) = false
+                AND (u.nivel = 3 OR EXISTS (SELECT 1 FROM empresa_asignada ea WHERE ea.id_empresa = :e2 AND ea.id_usuario = u.id))
               GROUP BY u.id, u.nombre, u.nivel, u.mail, ue.id, n.telefono, n.verificado_at
               ORDER BY u.nombre, u.id"
         );
-        $st->execute([':e' => $idEmpresa]);
+        $st->execute([':e' => $idEmpresa, ':e2' => $idEmpresa]);
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function usuarioAsignado(int $idEmpresa, int $idUsuario): bool
     {
-        $st = $this->db->prepare('SELECT 1 FROM empresa_asignada WHERE id_empresa = :e AND id_usuario = :u LIMIT 1');
+        // Nivel 3 accede a todas las empresas aunque no tenga fila en empresa_asignada (CLAUDE.md §6).
+        $st = $this->db->prepare(
+            "SELECT 1 FROM usuarios u
+              WHERE u.id = :u AND u.eliminado = false AND u.estado = 1
+                AND (u.nivel = 3 OR EXISTS (SELECT 1 FROM empresa_asignada ea WHERE ea.id_empresa = :e AND ea.id_usuario = u.id))
+              LIMIT 1"
+        );
         $st->execute([':e' => $idEmpresa, ':u' => $idUsuario]);
         return (bool) $st->fetchColumn();
     }
@@ -282,8 +291,9 @@ class AsistenteWhatsappRepository extends BaseRepository
                FROM asistente_usuarios_empresa ue
                JOIN asistente_config_empresa c ON c.id_empresa = ue.id_empresa AND c.eliminado = false AND c.modo = :m
                JOIN empresas e ON e.id = ue.id_empresa AND e.estado = '1' AND e.eliminado = false
-               JOIN empresa_asignada ea ON ea.id_empresa = e.id AND ea.id_usuario = ue.id_usuario
+               JOIN usuarios u ON u.id = ue.id_usuario AND u.eliminado = false AND u.estado = 1
               WHERE ue.id_usuario = :u AND ue.eliminado = false
+                AND (u.nivel = 3 OR EXISTS (SELECT 1 FROM empresa_asignada ea WHERE ea.id_empresa = e.id AND ea.id_usuario = ue.id_usuario))
               GROUP BY e.id, e.nombre_comercial, e.nombre, e.establecimiento
               ORDER BY 2, e.id"
         );
