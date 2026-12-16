@@ -450,3 +450,22 @@ CRM): permisos, registros propios, empresa inactiva, saldo agotado y concurrenci
   + `AsistenteWhatsappService::esParaCentral`): código VINCULAR o usuario vinculado con alguna
   empresa en compartido → asistente; lo demás y los `statuses` → Chat de la empresa. Además:
   ayuda (?) por campo y paginador (25/50/100) en `/config/asistente-whatsapp` → Empresas.
+- 16-12-2026: **factura en borrador + envío al SRI aparte, y cobros por WhatsApp** (sin commit):
+  - SQL `database/2026-12-16_asistente_whatsapp_sri_cobros.sql` (requiere el de la fase 3):
+    `asistente_propuestas.tipo` admite `enviar_sri` y `cobro`; `asistente_config_empresa` gana
+    `permite_cobro` + `id_punto_cobro`. Aplicado en local. Sin el SQL, *Cobros* no aparece.
+  - Factura: `emitirReal` solo la crea en borrador. Tras el SÍ, `confirmar()` crea una propuesta
+    `enviar_sri` (10 min) que pregunta si se envía; el segundo SÍ llama
+    `enviarFacturaSri()` (revisa que siga en borrador; si ya está autorizada no reenvía), sin
+    costo extra; autorizada → PDF. NO/vencida → queda en borrador. Sobre el monto máximo no se
+    pregunta. `documentosHoy`/`documentosEmitidos` excluyen `enviar_sri`.
+  - Cobros: `AsistenteWhatsappRules::DOCUMENTOS['cobro'] = 'modulos/ingresos'` (permiso Crear de
+    Ingresos). Herramienta `preparar_cobro` (cliente, facturas [{numero, monto?}], forma_cobro,
+    referencia): pendientes de `IngresoService::getFacturasPendientes` (solo FACTURA), número
+    completo o secuencial, monto ≤ saldo, forma de cobro por nombre entre las de INGRESO sin
+    anticipos (si no coincide, la IA recibe la lista). Al SÍ, `emitirCobro()` arma el Ingreso
+    `FACTURA_VENTA` como el módulo: transacción → `SecuencialService` (Ingresos) →
+    `IngresoService::crear` (revalida saldos bajo candado) → commit → `tareasPostCommit`. PDF con
+    `IngresosController::pdf`. 3 créditos.
+  - Prueba `php tools/test_asistente_whatsapp.php` → TODO OK (incluye un Ingreso real dentro de la
+    transacción de la prueba, que se revierte). Sin probar con Meta ni Anthropic reales.

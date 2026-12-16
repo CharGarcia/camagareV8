@@ -65,11 +65,30 @@ class AsistenteDocumentosService
     /** Herramientas de la fase 3 para la IA (solo si hay algún documento permitido). */
     public function herramientas(array $tipos): array
     {
+        $out = [];
+        if (in_array('cobro', $tipos, true)) {
+            $out[] = ['nombre' => 'preparar_cobro',
+             'descripcion' => 'Arma una propuesta de COBRO de facturas de venta de un cliente (crea un Ingreso), SIN guardarla. '
+                 . 'El sistema se la muestra al usuario y él la confirma respondiendo SÍ (o NO). Necesitas el id del cliente (buscar_cliente). '
+                 . 'Llámala sin facturas para ver las facturas pendientes del cliente con su saldo. Sin monto, se cobra el saldo completo de la factura. '
+                 . 'La forma de cobro es la que dijo el usuario (efectivo, transferencia, banco…); si no la dijo o no coincide, el sistema te da la lista para preguntarle. '
+                 . 'Si el usuario pide un cambio, vuelve a llamarla con todo actualizado: solo la última propuesta vale.',
+             'esquema' => ['type' => 'object', 'properties' => [
+                 'id_cliente' => ['type' => 'integer'],
+                 'facturas'   => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
+                     'numero' => ['type' => 'string', 'description' => 'Número de la factura, completo (001-001-000000123) o solo el secuencial.'],
+                     'monto'  => ['type' => 'number', 'description' => 'Valor que se cobra. Omítelo para cobrar todo el saldo.'],
+                 ], 'required' => ['numero']]],
+                 'forma_cobro' => ['type' => 'string', 'description' => 'Nombre de la forma de cobro (p. ej. Efectivo, Banco Pichincha).'],
+                 'referencia'  => ['type' => 'string', 'description' => 'Opcional: número de transferencia, depósito o cheque, si el usuario lo dio.'],
+             ], 'required' => ['id_cliente']]];
+        }
+        $tipos = array_values(array_diff($tipos, ['cobro']));
         if (!$tipos) {
-            return [];
+            return $out;
         }
         $lista = implode(', ', $tipos);
-        return [
+        return array_merge($out, [
             ['nombre' => 'preparar_documento',
              'descripcion' => "Arma una propuesta de {$lista} con los precios y el IVA reales del sistema, SIN guardarla. "
                  . 'El sistema se la muestra al usuario completa y él la confirma respondiendo SÍ (o NO). '
@@ -92,7 +111,7 @@ class AsistenteDocumentosService
                  'tipo'   => ['type' => 'string', 'enum' => $tipos],
                  'numero' => ['type' => 'string', 'description' => 'Ej. 001-001-000000123. Opcional.'],
              ], 'required' => ['tipo']]],
-        ];
+        ]);
     }
 
     // ── Propuestas ──────────────────────────────────────────────────────────
@@ -224,6 +243,134 @@ class AsistenteDocumentosService
             'resumen' => $resumen . "\n\nResponde *SÍ* para enviarlo o *NO* para cancelar."];
     }
 
+    /**
+     * preparar_cobro: propuesta de cobro de facturas de venta de un cliente (crea un Ingreso
+     * al confirmar). Las facturas y sus saldos salen del mismo cálculo que el módulo Ingresos.
+     * @return array{para_ia:string, resumen:?string}
+     */
+    public function prepararCobro(array $in, array $ctx): array
+    {
+        $idEmpresa = (int) $ctx['id_empresa'];
+        $u = $ctx['usuario'];
+        if (!in_array('cobro', $this->tiposPermitidos($ctx['config'], $idEmpresa, (int) $u['id'], (int) $u['nivel']), true)) {
+            return ['para_ia' => 'Los cobros por WhatsApp no están habilitados en esta empresa o el usuario no tiene permiso para crear Ingresos.', 'resumen' => null];
+        }
+        $permCli = Permisos::porRutaEnEmpresa('modulos/clientes', $idEmpresa, (int) $u['id'], (int) $u['nivel']);
+        $filtro = empty($permCli['todo']) && (int) $u['nivel'] < 2 ? (int) $u['id'] : null;
+        $cliente = $this->repo->clientePorId($idEmpresa, (int) ($in['id_cliente'] ?? 0), $filtro);
+        if (!$cliente) {
+            return ['para_ia' => 'No encontré ese cliente (búscalo con buscar_cliente y usa su id).', 'resumen' => null];
+        }
+        $pendientes = $this->facturasPendientes((int) $cliente['id'], $idEmpresa);
+        if (!$pendientes) {
+            return ['para_ia' => 'El cliente ' . $cliente['nombre'] . ' no tiene facturas pendientes de cobro.', 'resumen' => null];
+        }
+        $lista = self::json(array_map(fn($f) => ['numero' => $f['numero_documento'], 'fecha' => $f['fecha_emision'],
+            'total' => round((float) $f['importe_total'], 2), 'saldo' => round((float) $f['saldo_pendiente'], 2)], array_slice($pendientes, 0, 40)));
+        if (empty($in['facturas'])) {
+            return ['para_ia' => 'Facturas pendientes de ' . $cliente['nombre'] . ': ' . $lista
+                . '. Pregunta al usuario cuáles cobra (y cuánto, si no es todo el saldo) y vuelve a llamar a preparar_cobro con las facturas.', 'resumen' => null];
+        }
+        try {
+            $sel = $this->rules->validarCobros($in['facturas']);
+        } catch (\InvalidArgumentException $e) {
+            return ['para_ia' => $e->getMessage(), 'resumen' => null];
+        }
+        $facturas = [];
+        foreach ($sel as $s) {
+            // El número que dio el usuario puede ser completo o solo el secuencial.
+            $hall = array_values(array_filter($pendientes, function ($f) use ($s) {
+                $num = preg_replace('/[^0-9]/', '', (string) $f['numero_documento']);
+                return $num === $s['numero'] || ltrim(substr($num, -9), '0') === ltrim($s['numero'], '0');
+            }));
+            if (count($hall) !== 1) {
+                return ['para_ia' => ($hall ? 'Hay varias facturas pendientes que terminan en ' . $s['numero'] . '; pide el número completo.'
+                    : 'La factura ' . $s['numero'] . ' no está entre las pendientes del cliente.') . ' Pendientes: ' . $lista, 'resumen' => null];
+            }
+            $f = $hall[0];
+            if (isset($facturas[(int) $f['id']])) {
+                return ['para_ia' => 'La factura ' . $f['numero_documento'] . ' está repetida.', 'resumen' => null];
+            }
+            $saldo = round((float) $f['saldo_pendiente'], 2);
+            $monto = $s['monto'] ?? $saldo;
+            if ($monto > $saldo + 0.001) {
+                return ['para_ia' => 'La factura ' . $f['numero_documento'] . ' tiene saldo $' . self::dinero($saldo) . ': no se puede cobrar $' . self::dinero($monto) . '.', 'resumen' => null];
+            }
+            $facturas[(int) $f['id']] = ['id' => (int) $f['id'], 'numero' => (string) $f['numero_documento'],
+                'total' => round((float) $f['importe_total'], 2), 'saldo' => $saldo, 'monto' => round((float) $monto, 2)];
+        }
+        $formas = (new \App\repositories\modulos\FormaPagoRepository())->getFormasFiltradas($idEmpresa, 'INGRESO', true);
+        $formas = array_values(array_filter($formas, fn($f) => ($f['tipo'] ?? '') !== 'ANTICIPO'));
+        if (!$formas) {
+            return ['para_ia' => 'La empresa no tiene formas de cobro configuradas (Formas de Cobros y Pagos). El cobro debe registrarse en el sistema.', 'resumen' => null];
+        }
+        $forma = self::elegirForma($formas, (string) ($in['forma_cobro'] ?? ''));
+        if (!$forma) {
+            return ['para_ia' => 'Pregunta al usuario con qué forma de cobro recibió el dinero. Disponibles: '
+                . implode(', ', array_column($formas, 'nombre')) . '. Luego vuelve a llamar a preparar_cobro con forma_cobro.', 'resumen' => null];
+        }
+        $punto = $this->repo->puntoEmision((int) ($ctx['config']['id_punto_cobro'] ?? 0), $idEmpresa);
+        if (!$punto) {
+            return ['para_ia' => 'La serie configurada para los cobros ya no está activa. El administrador debe revisarla en Asistente WhatsApp → General.', 'resumen' => null];
+        }
+        $total = round(array_sum(array_column($facturas, 'monto')), 2);
+        $ref = mb_substr(trim((string) ($in['referencia'] ?? '')), 0, 100);
+        $datos = [
+            'tipo' => 'cobro', 'id_cliente' => (int) $cliente['id'], 'cliente' => (string) $cliente['nombre'],
+            'identificacion' => (string) $cliente['identificacion'], 'id_punto' => (int) $punto['id'],
+            'id_establecimiento' => (int) $punto['id_establecimiento'], 'establecimiento' => (string) $punto['establecimiento'],
+            'punto' => (string) $punto['punto'], 'facturas' => array_values($facturas), 'total' => $total,
+            'id_forma_cobro' => (int) $forma['id'], 'forma_cobro' => (string) $forma['nombre'], 'referencia' => $ref,
+        ];
+        $l = ['*Propuesta de cobro*', 'Cliente: ' . $cliente['nombre'] . ' (' . $cliente['identificacion'] . ')', ''];
+        foreach ($datos['facturas'] as $f) {
+            $l[] = '• Factura ' . $f['numero'] . ': $' . self::dinero($f['monto'])
+                . ($f['monto'] < $f['saldo'] ? ' (abono; saldo $' . self::dinero($f['saldo']) . ')' : ' (saldo completo)');
+        }
+        $l[] = '';
+        $l[] = 'Forma de cobro: ' . $forma['nombre'] . ($ref !== '' ? ' · Ref. ' . $ref : '');
+        $l[] = '*Total cobrado: $' . self::dinero($total) . '*';
+        $resumen = implode("\n", $l);
+
+        if (!empty($ctx['prueba'])) {
+            return ['para_ia' => self::json(['propuesta' => 'mostrada', 'prueba' => true, 'total' => $total,
+                'nota' => 'Es una prueba desde el sistema: la propuesta se muestra pero no se puede confirmar. No repitas el detalle.']),
+                'resumen' => $resumen . "\n\n_(Prueba: aquí no se registra. Por WhatsApp se registraría al responder SÍ.)_"];
+        }
+        $id = $this->repo->crearPropuesta(['id_empresa' => $idEmpresa, 'id_usuario' => (int) $u['id'],
+            'id_conversacion' => $ctx['id_conversacion'] ?? null, 'tipo' => 'cobro', 'datos' => $datos,
+            'resumen' => $resumen, 'total' => $total, 'minutos' => AsistenteWhatsappRules::MINUTOS_PROPUESTA]);
+        $this->repo->reemplazarPropuestas($idEmpresa, (int) $u['id'], $id);
+        return ['para_ia' => self::json(['propuesta' => 'creada', 'total' => $total,
+            'nota' => 'El sistema le muestra al usuario la propuesta de cobro con la instrucción de responder SÍ o NO, justo después de tu respuesta. No repitas el detalle: di en una frase que la revise. No digas que el cobro ya está registrado.']),
+            'resumen' => $resumen . "\n\nResponde *SÍ* para registrar el cobro o *NO* para cancelar (vence en " . AsistenteWhatsappRules::MINUTOS_PROPUESTA . ' min).'];
+    }
+
+    /** Facturas de venta pendientes del cliente (mismo cálculo de saldo que el módulo Ingresos). */
+    private function facturasPendientes(int $idCliente, int $idEmpresa): array
+    {
+        $svc = new \App\Services\modulos\IngresoService(new \App\repositories\modulos\IngresoRepository(), new \App\Rules\modulos\IngresoRules(), $this->log);
+        return array_values(array_filter($svc->getFacturasPendientes($idCliente, $idEmpresa),
+            fn($f) => ($f['tipo_documento'] ?? '') === 'FACTURA' && (float) $f['saldo_pendiente'] > 0.004));
+    }
+
+    /** Forma de cobro por su nombre (sin tildes ni mayúsculas); con una sola forma, esa. */
+    private static function elegirForma(array $formas, string $texto): ?array
+    {
+        $norm = fn(string $s) => trim(preg_replace('/\s+/u', ' ', strtr(mb_strtolower($s), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n'])));
+        $t = $norm($texto);
+        if ($t === '') {
+            return count($formas) === 1 ? $formas[0] : null;
+        }
+        foreach ($formas as $f) {
+            if ($norm((string) $f['nombre']) === $t) {
+                return $f;
+            }
+        }
+        $parecidas = array_values(array_filter($formas, fn($f) => str_contains($norm((string) $f['nombre']), $t) || str_contains($t, $norm((string) $f['nombre']))));
+        return count($parecidas) === 1 ? $parecidas[0] : null;
+    }
+
     // ── Confirmación («SÍ» / «NO», sin IA) ──────────────────────────────────
 
     /** ¿Hay una propuesta pendiente (aunque vencida) del usuario? */
@@ -239,6 +386,9 @@ class AsistenteDocumentosService
             return 'No tienes nada pendiente de confirmar.';
         }
         $this->repo->actualizarPropuesta((int) $p['id'], ['estado' => 'cancelada'], $idUsuario);
+        if ($p['tipo'] === 'enviar_sri') {
+            return 'Listo, la factura *' . $p['numero'] . '* quedó en *borrador* y no se envió al SRI. Puedes enviarla desde Facturas de Venta.';
+        }
         return 'Listo, cancelé la propuesta. No se emitió nada.';
     }
 
@@ -259,16 +409,23 @@ class AsistenteDocumentosService
         }
         if (in_array($p['vencida'], [true, 't', 1, '1'], true)) {
             $this->repo->actualizarPropuesta((int) $p['id'], ['estado' => 'vencida'], $idUsuario);
+            if ($p['tipo'] === 'enviar_sri') {
+                return $nada('Pasaron más de ' . AsistenteWhatsappRules::MINUTOS_PROPUESTA . ' min: la factura *' . $p['numero'] . '* sigue en *borrador*. Envíala al SRI desde Facturas de Venta.');
+            }
             return $nada('Esa propuesta venció (' . AsistenteWhatsappRules::MINUTOS_PROPUESTA . ' min). Pídemela de nuevo y la vuelvo a armar con los precios de ahora.');
         }
         $datos = json_decode((string) $p['datos'], true) ?: [];
-        $tipoDoc = $p['tipo'] === 'correo' ? (string) ($datos['tipo_doc'] ?? '') : (string) $p['tipo'];
+        $tipoDoc = match ($p['tipo']) {
+            'correo' => (string) ($datos['tipo_doc'] ?? ''),
+            'enviar_sri' => 'factura',
+            default => (string) $p['tipo'],
+        };
         // Se vuelve a comprobar todo: la configuración o los permisos pudieron cambiar.
         if (!in_array($tipoDoc, $this->tiposPermitidos($ctx['config'], $idEmpresa, $idUsuario, (int) $u['nivel']), true)) {
             $this->repo->actualizarPropuesta((int) $p['id'], ['estado' => 'fallida', 'mensaje' => 'Sin permiso o documento deshabilitado'], $idUsuario);
             return $nada('Ya no puedes emitir este documento por WhatsApp (cambió la configuración o tus permisos).');
         }
-        if ($p['tipo'] !== 'correo' && $this->repo->documentosHoy($idUsuario) >= AsistenteWhatsappRules::MAX_DOCUMENTOS_DIA) {
+        if (!in_array($p['tipo'], ['correo', 'enviar_sri'], true) && $this->repo->documentosHoy($idUsuario) >= AsistenteWhatsappRules::MAX_DOCUMENTOS_DIA) {
             return $nada('Llegaste al máximo de ' . AsistenteWhatsappRules::MAX_DOCUMENTOS_DIA . ' documentos por día desde WhatsApp. Puedes seguir en el sistema.');
         }
         $p = $this->repo->tomarPropuesta((int) $p['id'], $idEmpresa, $idUsuario);
@@ -276,10 +433,16 @@ class AsistenteDocumentosService
             return $nada('Esa propuesta ya se procesó.');
         }
         $idProp = (int) $p['id'];
-        $costo = $p['tipo'] === 'correo' ? AsistenteCreditosService::CONSULTA : AsistenteCreditosService::DOCUMENTO;
+        // Enviar al SRI no cobra: ya se cobró al crear la factura.
+        $costo = match ($p['tipo']) {
+            'correo' => AsistenteCreditosService::CONSULTA,
+            'enviar_sri' => 0,
+            default => AsistenteCreditosService::DOCUMENTO,
+        };
         $idAccion = $this->repo->registrarAccion(['id_empresa' => $idEmpresa, 'id_usuario' => $idUsuario,
             'id_conversacion' => $ctx['id_conversacion'] ?? null, 'modo' => (string) $ctx['modo'],
-            'herramientas' => $p['tipo'] === 'correo' ? 'enviar_correo' : 'emitir_' . $p['tipo'], 'resultado' => 'en_curso']);
+            'herramientas' => match ($p['tipo']) { 'correo' => 'enviar_correo', 'enviar_sri' => 'enviar_sri', default => 'emitir_' . $p['tipo'] },
+            'resultado' => 'en_curso']);
         $this->repo->actualizarPropuesta($idProp, ['id_accion' => $idAccion], $idUsuario);
         if (!$this->creditos->reservar($idEmpresa, $costo, $idAccion)) {
             $this->repo->actualizarPropuesta($idProp, ['estado' => 'fallida', 'mensaje' => 'Sin créditos'], $idUsuario);
@@ -289,10 +452,13 @@ class AsistenteDocumentosService
         }
 
         try {
-            $res = $p['tipo'] === 'correo'
-                ? $this->ejecutarCorreo($datos, $ctx)
-                : ContextoUsuario::como($idUsuario, $idEmpresa, (int) $u['nivel'],
-                    fn() => ($this->emisor)((string) $p['tipo'], $datos, $ctx, 'wa-prop-' . $idProp));
+            $res = match ($p['tipo']) {
+                'correo' => $this->ejecutarCorreo($datos, $ctx),
+                'enviar_sri' => ContextoUsuario::como($idUsuario, $idEmpresa, (int) $u['nivel'],
+                    fn() => $this->enviarFacturaSri($datos, $idEmpresa, $idUsuario)),
+                default => ContextoUsuario::como($idUsuario, $idEmpresa, (int) $u['nivel'],
+                    fn() => ($this->emisor)((string) $p['tipo'], $datos, $ctx, 'wa-prop-' . $idProp)),
+            };
         } catch (\Throwable $e) {
             $this->creditos->devolver($idAccion);
             $msg = $this->mensajeUsuario($e);
@@ -301,13 +467,18 @@ class AsistenteDocumentosService
             if (!($e instanceof \InvalidArgumentException) && !($e instanceof \RuntimeException && !($e instanceof \PDOException))) {
                 \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => 'confirmar_' . $p['tipo']]);
             }
+            if ($p['tipo'] === 'enviar_sri') {
+                return ['texto' => "No se pudo enviar la factura *{$p['numero']}* al SRI: {$msg}\n\nSigue en borrador; revísala en Facturas de Venta.",
+                    'adjuntos' => [], 'creditos' => 0, 'id_accion' => $idAccion];
+            }
             return ['texto' => "No se pudo " . ($p['tipo'] === 'correo' ? 'enviar' : 'emitir') . ": {$msg}\n\nNo se cobró. Puedes corregirlo y pedírmelo de nuevo, o hacerlo en el sistema.",
                 'adjuntos' => [], 'creditos' => 0, 'id_accion' => $idAccion];
         }
 
         $this->repo->actualizarPropuesta($idProp, ['estado' => 'emitida', 'id_documento' => $res['id'], 'numero' => $res['numero']], $idUsuario);
         $this->repo->actualizarAccion($idAccion, ['resultado' => 'respondido', 'creditos' => $costo]);
-        $this->log->registrar($idUsuario, $idEmpresa, $p['tipo'] === 'correo' ? 'ENVIAR_CORREO_WHATSAPP' : 'EMITIR_DOCUMENTO_WHATSAPP',
+        $this->log->registrar($idUsuario, $idEmpresa,
+            match ($p['tipo']) { 'correo' => 'ENVIAR_CORREO_WHATSAPP', 'enviar_sri' => 'ENVIAR_SRI_WHATSAPP', default => 'EMITIR_DOCUMENTO_WHATSAPP' },
             'asistente_propuestas', $idProp, null,
             ['tipo' => $p['tipo'], 'id_documento' => $res['id'], 'numero' => $res['numero'], 'total' => $p['total'], 'origen' => 'asistente_whatsapp']);
 
@@ -316,15 +487,53 @@ class AsistenteDocumentosService
                 'adjuntos' => [], 'creditos' => $costo, 'id_accion' => $idAccion];
         }
 
+        // Factura recién creada: queda en borrador y se pregunta si se envía al SRI (otro SÍ).
+        if ($p['tipo'] === 'factura' && $res['estado'] === 'borrador') {
+            $texto = '✅ Factura *' . $res['numero'] . '* guardada en *borrador* para ' . $datos['cliente'] . ' por $' . self::dinero((float) $p['total']) . '.';
+            if (!empty($datos['solo_borrador'])) {
+                return ['texto' => $texto . ($res['aviso'] !== '' ? "\n\n" . $res['aviso'] : ''), 'adjuntos' => [], 'creditos' => $costo, 'id_accion' => $idAccion];
+            }
+            $idSri = $this->repo->crearPropuesta(['id_empresa' => $idEmpresa, 'id_usuario' => $idUsuario,
+                'id_conversacion' => $ctx['id_conversacion'] ?? null, 'tipo' => 'enviar_sri',
+                'datos' => ['id_documento' => (int) $res['id'], 'numero' => $res['numero'], 'cliente' => $datos['cliente'], 'total' => $p['total']],
+                'resumen' => 'Enviar al SRI la factura ' . $res['numero'], 'total' => $p['total'], 'minutos' => AsistenteWhatsappRules::MINUTOS_PROPUESTA]);
+            $this->repo->actualizarPropuesta($idSri, ['id_documento' => (int) $res['id'], 'numero' => $res['numero']], $idUsuario);
+            $this->repo->reemplazarPropuestas($idEmpresa, $idUsuario, $idSri);
+            return ['texto' => $texto . "\n\n¿La envío al *SRI* para autorizarla? Responde *SÍ* para enviarla o *NO* para dejarla en borrador (vence en "
+                . AsistenteWhatsappRules::MINUTOS_PROPUESTA . ' min).', 'adjuntos' => [], 'creditos' => $costo, 'id_accion' => $idAccion];
+        }
+
+        // Enviada al SRI: se avisa el resultado y, si quedó autorizada, va el PDF.
+        if ($p['tipo'] === 'enviar_sri') {
+            $autorizada = $res['estado'] === 'autorizado';
+            $texto = ($autorizada ? '✅ Factura *' . $res['numero'] . '* *autorizada* por el SRI.' : '⚠ Factura *' . $res['numero'] . '*: ')
+                . ($res['aviso'] !== '' ? ($autorizada ? ' ' : '') . $res['aviso'] : '');
+            $adjuntos = [];
+            if ($autorizada) {
+                $pdf = $this->pdf('factura', (int) $res['id'], $u, $idEmpresa);
+                if ($pdf['ok']) {
+                    $adjuntos[] = ['ruta' => $pdf['ruta'], 'nombre' => 'Factura_' . $res['numero'] . '.pdf',
+                        'mime' => 'application/pdf', 'titulo' => 'Factura ' . $res['numero'], 'reporte' => false];
+                } else {
+                    $texto .= "\n\nNo pude generar el PDF; descárgalo desde el sistema.";
+                }
+            }
+            return ['texto' => $texto, 'adjuntos' => $adjuntos, 'creditos' => 0, 'id_accion' => $idAccion];
+        }
+
         // PDF del documento para el usuario (lo puede reenviar a su cliente).
         $adjuntos = [];
+        $nombreDoc = $p['tipo'] === 'cobro' ? 'Ingreso' : ucfirst((string) $p['tipo']);
         $pdf = $this->pdf((string) $p['tipo'], (int) $res['id'], $u, $idEmpresa);
         if ($pdf['ok']) {
-            $adjuntos[] = ['ruta' => $pdf['ruta'], 'nombre' => ucfirst((string) $p['tipo']) . '_' . $res['numero'] . '.pdf',
-                'mime' => 'application/pdf', 'titulo' => ucfirst((string) $p['tipo']) . ' ' . $res['numero'], 'reporte' => false];
+            $adjuntos[] = ['ruta' => $pdf['ruta'], 'nombre' => $nombreDoc . '_' . $res['numero'] . '.pdf',
+                'mime' => 'application/pdf', 'titulo' => $nombreDoc . ' ' . $res['numero'], 'reporte' => false];
         }
-        $texto = '✅ ' . ucfirst((string) $p['tipo']) . ' *' . $res['numero'] . '* ' . ($p['tipo'] === 'factura' ? 'emitida' : 'creada')
-            . ' para ' . $datos['cliente'] . ' por $' . self::dinero((float) $p['total']) . '.';
+        $texto = $p['tipo'] === 'cobro'
+            ? '✅ Cobro registrado: Ingreso *' . $res['numero'] . '* de ' . $datos['cliente'] . ' por $' . self::dinero((float) $p['total'])
+                . ' (' . implode(', ', array_column($datos['facturas'] ?? [], 'numero')) . ').'
+            : '✅ ' . ucfirst((string) $p['tipo']) . ' *' . $res['numero'] . '* ' . ($p['tipo'] === 'factura' ? 'emitida' : 'creada')
+                . ' para ' . $datos['cliente'] . ' por $' . self::dinero((float) $p['total']) . '.';
         if ($res['aviso'] !== '') {
             $texto .= "\n\n" . $res['aviso'];
         }
@@ -347,6 +556,9 @@ class AsistenteDocumentosService
         $idUsuario = (int) $ctx['usuario']['id'];
         if (!$this->repo->empresaActiva($idEmpresa)) {
             throw new \InvalidArgumentException('La empresa no está activa.');
+        }
+        if ($tipo === 'cobro') {
+            return $this->emitirCobro($datos, $idEmpresa, $idUsuario);
         }
         $config = ConfigEstablecimiento::empresa($idEmpresa, (int) $datos['id_establecimiento'], (int) $datos['id_punto']);
         $hoy = date('Y-m-d');
@@ -391,7 +603,7 @@ class AsistenteDocumentosService
             return ['id' => $id, 'numero' => self::numero($row), 'estado' => 'borrador', 'aviso' => ''];
         }
 
-        // Factura: se guarda (estado borrador) y, salvo que supere el monto máximo, se envía al SRI.
+        // Factura: se guarda en BORRADOR. El envío al SRI se hace aparte, con un segundo «SÍ» (enviarFacturaSri).
         $fsvc = new FacturaVentaService(new \App\repositories\modulos\FacturaVentaRepository(), new \App\Rules\modulos\FacturaVentaRules(), new LogSistemaService());
         $id = $fsvc->crear([
             'id_empresa' => $idEmpresa, 'id_usuario' => $idUsuario, 'id_cliente' => $datos['id_cliente'],
@@ -404,9 +616,103 @@ class AsistenteDocumentosService
         ]);
         $repoF = new \App\repositories\modulos\FacturaVentaRepository();
         $numero = self::numero($repoF->getPorId($id) ?? []);
-        if (!empty($datos['solo_borrador'])) {
-            return ['id' => $id, 'numero' => $numero, 'estado' => 'borrador',
-                'aviso' => 'Supera el monto máximo para WhatsApp: quedó en *borrador* para que la revisen y envíen al SRI desde el sistema.'];
+        return ['id' => $id, 'numero' => $numero, 'estado' => 'borrador',
+            'aviso' => !empty($datos['solo_borrador'])
+                ? 'Supera el monto máximo para WhatsApp: quedó en *borrador* para que la revisen y envíen al SRI desde el sistema.' : ''];
+    }
+
+    /**
+     * Registra el cobro como un Ingreso (tipo FACTURA_VENTA) con IngresoService, igual que el
+     * módulo Ingresos: el secuencial se reserva dentro de la misma transacción que el INSERT y
+     * el saldo de cada factura se revalida bajo candado al guardar (CLAUDE.md §8).
+     * @return array{id:int, numero:string, estado:string, aviso:string}
+     */
+    private function emitirCobro(array $datos, int $idEmpresa, int $idUsuario): array
+    {
+        // Saldos de ahora (la propuesta pudo armarse hace unos minutos).
+        $pend = [];
+        foreach ($this->facturasPendientes((int) $datos['id_cliente'], $idEmpresa) as $f) {
+            $pend[(int) $f['id']] = round((float) $f['saldo_pendiente'], 2);
+        }
+        $detalles = [];
+        foreach ($datos['facturas'] ?? [] as $f) {
+            $saldo = $pend[(int) $f['id']] ?? null;
+            if ($saldo === null) {
+                throw new \InvalidArgumentException('la factura ' . $f['numero'] . ' ya no tiene saldo pendiente.');
+            }
+            if ((float) $f['monto'] > $saldo + 0.001) {
+                throw new \InvalidArgumentException('la factura ' . $f['numero'] . ' ahora tiene saldo $' . self::dinero($saldo) . ', menor que lo que se iba a cobrar.');
+            }
+            $detalles[] = ['tipo_documento' => 'FACTURA', 'id_referencia_documento' => (int) $f['id'], 'numero_documento' => (string) $f['numero'],
+                'descripcion' => 'Cobro factura ' . $f['numero'], 'monto_documento' => (float) $f['total'], 'saldo_anterior' => $saldo,
+                'monto_cobrado' => (float) $f['monto'], 'saldo_actual' => round($saldo - (float) $f['monto'], 2)];
+        }
+        if (!$detalles) {
+            throw new \InvalidArgumentException('no hay facturas que cobrar.');
+        }
+        $total = round(array_sum(array_column($detalles, 'monto_cobrado')), 2);
+        $hoy = date('Y-m-d');
+        $ref = trim((string) ($datos['referencia'] ?? ''));
+        $ing = new \App\Services\modulos\IngresoService(new \App\repositories\modulos\IngresoRepository(), new \App\Rules\modulos\IngresoRules(), $this->log);
+
+        $db = \App\core\Database::getConnection();
+        $propia = !$db->inTransaction();
+        if ($propia) {
+            $db->beginTransaction();
+        }
+        try {
+            $sec = (new \App\Services\SecuencialService())->obtenerSiguienteSecuencial((int) $datos['id_punto'], 'Ingresos', $hoy);
+            $numero = $datos['establecimiento'] . '-' . $datos['punto'] . '-' . $sec['formateado'];
+            $payload = [
+                'id_empresa' => $idEmpresa, 'id_usuario' => $idUsuario,
+                'id_establecimiento' => (int) $datos['id_establecimiento'], 'id_punto_emision' => (int) $datos['id_punto'],
+                'id_cliente' => (int) $datos['id_cliente'], 'fecha_emision' => $hoy,
+                'establecimiento' => (string) $datos['establecimiento'], 'punto_emision' => (string) $datos['punto'],
+                'secuencial' => $sec['formateado'], 'numero_ingreso' => $numero, 'tipo_ingreso' => 'FACTURA_VENTA',
+                'monto_total' => $total, 'observaciones' => 'Cobro registrado por WhatsApp' . ($ref !== '' ? ' — Ref. ' . $ref : ''),
+                'recibo_de' => (string) $datos['cliente'], 'id_recibo_cliente' => (int) $datos['id_cliente'],
+                'detalles' => $detalles,
+                'pagos' => [['id_forma_cobro' => (int) $datos['id_forma_cobro'], 'monto' => $total,
+                    'referencia' => $ref !== '' ? $ref : null, 'tipo_operacion_bancaria' => null, 'numero_cheque' => null, 'fecha_cobro' => null]],
+            ];
+            $id = $ing->crear($payload);
+            if ($propia) {
+                $db->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($propia && $db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $e;
+        }
+        if ($propia) {
+            // Asiento y recálculos fuera de la transacción, como en el módulo (IngresosController).
+            $ing->tareasPostCommit($id, $payload);
+        }
+        return ['id' => $id, 'numero' => $numero, 'estado' => 'registrado', 'aviso' => ''];
+    }
+
+    /**
+     * Envía al SRI una factura que el usuario creó por WhatsApp (segundo «SÍ»), ya dentro de
+     * ContextoUsuario. Solo si sigue en borrador: si alguien ya la envió o la anuló desde el
+     * sistema, no se vuelve a enviar.
+     * @return array{id:int, numero:string, estado:string, aviso:string}
+     */
+    public function enviarFacturaSri(array $datos, int $idEmpresa, int $idUsuario): array
+    {
+        $id = (int) ($datos['id_documento'] ?? 0);
+        $numero = (string) ($datos['numero'] ?? '');
+        $repoF = new \App\repositories\modulos\FacturaVentaRepository();
+        $f = $repoF->getPorId($id);
+        if (!$f || (int) ($f['id_empresa'] ?? 0) !== $idEmpresa || !empty($f['eliminado']) && $f['eliminado'] !== 'f') {
+            throw new \InvalidArgumentException('la factura ya no existe.');
+        }
+        $estadoActual = strtolower((string) ($f['estado'] ?? ''));
+        if ($estadoActual === 'autorizado') {
+            return ['id' => $id, 'numero' => $numero, 'estado' => 'autorizado', 'aviso' => 'Ya estaba autorizada (la enviaron desde el sistema).'];
+        }
+        if ($estadoActual !== 'borrador') {
+            throw new \InvalidArgumentException("la factura está en estado «{$estadoActual}» y no se puede enviar desde aquí.");
         }
         try {
             $sri = ($this->enviarSri)($id, $idEmpresa, $idUsuario);
@@ -416,10 +722,10 @@ class AsistenteDocumentosService
         $estado = (string) ($sri['estado'] ?? '');
         if (!empty($sri['ok']) && $estado === 'autorizado') {
             return ['id' => $id, 'numero' => $numero, 'estado' => 'autorizado',
-                'aviso' => 'Autorizada por el SRI.' . (($sri['estado_correo'] ?? '') === 'enviado' ? ' El cliente la recibió por correo.' : '')];
+                'aviso' => ($sri['estado_correo'] ?? '') === 'enviado' ? 'El cliente la recibió por correo.' : ''];
         }
         return ['id' => $id, 'numero' => $numero, 'estado' => $estado !== '' ? $estado : 'borrador',
-            'aviso' => '⚠ Quedó guardada, pero el SRI aún no la autoriza: ' . mb_substr(trim((string) ($sri['mensaje'] ?? 'sin respuesta')), 0, 300)
+            'aviso' => 'el SRI aún no la autoriza: ' . mb_substr(trim((string) ($sri['mensaje'] ?? 'sin respuesta')), 0, 300)
                 . ' Revísala en Facturas de Venta.'];
     }
 
@@ -447,6 +753,7 @@ class AsistenteDocumentosService
             'factura'  => [\App\controllers\modulos\FacturaVentaController::class, 'exportarPdfAjax'],
             'pedido'   => [\App\controllers\modulos\PedidosController::class, 'pdf'],
             'proforma' => [\App\controllers\modulos\ProformasController::class, 'exportarPdfAjax'],
+            'cobro'    => [\App\controllers\modulos\IngresosController::class, 'pdf'],
         ];
         [$clase, $accion] = $acciones[$tipo];
         return $this->archivos->accionDocumento($clase, $accion, ['id' => (string) $id], 'GET', 'pdf', $usuario,
@@ -473,7 +780,7 @@ class AsistenteDocumentosService
             if ($d['solo_borrador']) {
                 $l[] = '⚠ Supera el monto máximo para WhatsApp ($' . self::dinero((float) $max) . '): quedará en borrador para revisarla en el sistema.';
             } else {
-                $l[] = 'Se enviará al SRI al confirmar.';
+                $l[] = 'Se guardará en borrador; luego te pregunto si la envío al SRI.';
             }
         }
         if ($d['observaciones'] !== '') {

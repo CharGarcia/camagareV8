@@ -243,6 +243,7 @@ class AsistenteConfigService
             'numero_central' => (string) ($g['numero_visible'] ?? ''),
             // Fase 3: documentos por WhatsApp (series y formas de pago para elegir).
             'fase3'          => $this->repo->fase3Disponible(),
+            'cobros'         => $this->repo->cobrosDisponible(),
             'puntos'         => $this->repo->fase3Disponible() ? $this->repo->puntosEmision($idEmpresa) : [],
             'formas_pago'    => $this->repo->fase3Disponible() ? $this->repo->formasPagoSri() : [],
             // Fase 4: notas de voz y paquetes de créditos.
@@ -261,7 +262,8 @@ class AsistenteConfigService
             $campos = $this->rules->validarConfigEmpresa($in, $antes);
             if ($this->repo->fase3Disponible() && isset($in['forma_pago_factura'])) {
                 $campos += $this->rules->validarDocumentosEmpresa($in,
-                    array_map('intval', array_column($this->repo->puntosEmision($idEmpresa), 'id')), $this->repo->formasPagoSri());
+                    array_map('intval', array_column($this->repo->puntosEmision($idEmpresa), 'id')), $this->repo->formasPagoSri(),
+                    $this->repo->cobrosDisponible());
             }
             if ($this->repo->fase4Disponible() && $campos['modo'] === 'propio') {
                 $clave = trim((string) ($in['voz_api_key'] ?? ''));

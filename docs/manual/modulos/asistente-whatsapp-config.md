@@ -5,8 +5,8 @@ categoria: Configuración
 ruta_modulo: modulos/asistente-whatsapp-config
 tipo: modulo
 visibilidad: todos
-etiquetas: asistente whatsapp, bot whatsapp, inteligencia artificial, ia, chatbot, consultar por whatsapp, stock por whatsapp, saldo de clientes por whatsapp, ventas por whatsapp, créditos, creditos del asistente, modo propio, modo compartido, aviso de privacidad, habilitar usuarios, reportes por whatsapp, probar asistente, aviso de créditos, facturar por whatsapp, pedidos por whatsapp, proformas por whatsapp, confirmar con sí, monto máximo, serie por whatsapp, foto de pedido, notas de voz, clave de openai, audio, paquete de créditos, comprar créditos, solicitar créditos, más créditos, reportes programados
-version: 1.4
+etiquetas: asistente whatsapp, bot whatsapp, inteligencia artificial, ia, chatbot, consultar por whatsapp, stock por whatsapp, saldo de clientes por whatsapp, ventas por whatsapp, créditos, creditos del asistente, modo propio, modo compartido, aviso de privacidad, habilitar usuarios, reportes por whatsapp, probar asistente, aviso de créditos, facturar por whatsapp, pedidos por whatsapp, proformas por whatsapp, confirmar con sí, monto máximo, serie por whatsapp, foto de pedido, notas de voz, clave de openai, audio, paquete de créditos, comprar créditos, solicitar créditos, más créditos, reportes programados, cobro por whatsapp, cobrar facturas por whatsapp, ingreso por whatsapp, enviar al sri por whatsapp, factura en borrador
+version: 1.5
 orden: 12
 estado: activo
 ---
@@ -66,11 +66,12 @@ Hay dos formas de tenerlo (el **modo**):
 
 En la pestaña **General**, la sección **Documentos por WhatsApp** decide qué puede emitirse:
 
-1. Active **Permitir facturas**, **pedidos** o **proformas** y elija la **serie** (punto de
-   emisión) con que se numerará cada uno.
+1. Active **Permitir facturas**, **pedidos**, **proformas** o **cobros** y elija la **serie**
+   (punto de emisión) con que se numerará cada uno. La serie de los cobros debe tener configurado
+   el secuencial de **Ingresos** (Empresa → Secuenciales).
 2. Elija la **forma de pago** que llevarán las facturas.
-3. Opcional: un **monto máximo por factura**. Una factura que lo supere se guarda en
-   **borrador** en vez de enviarse al SRI.
+3. Opcional: un **monto máximo por factura**. Una factura que lo supere queda en **borrador** y
+   el asistente no ofrece enviarla al SRI.
 
 Cómo funciona para el usuario:
 
@@ -82,7 +83,16 @@ Cómo funciona para el usuario:
 - Al confirmar se usa el mismo proceso del módulo (Facturas de Venta, Pedidos o Proformas): se
   vuelven a validar stock, período, secuencial e IVA; queda creado por el usuario y en la
   auditoría. Un «sí» repetido no crea otro documento.
-- Las facturas se envían al SRI al confirmar; autorizadas, el cliente las recibe por correo.
+- Las facturas se guardan en **borrador** con el primer **SÍ**. Luego el asistente pregunta si
+  la envía al SRI: con un segundo **SÍ** la envía (autorizada, el usuario recibe el PDF y el
+  cliente el correo); con **NO** o pasados 10 minutos queda en borrador para enviarla desde
+  Facturas de Venta. Si alguien ya la envió desde el sistema, no se vuelve a enviar. El envío no
+  consume créditos adicionales.
+- Los **cobros** (*Juan pagó $50 en efectivo de la factura 123*): el asistente busca las facturas
+  pendientes del cliente, arma la propuesta (factura, monto o saldo completo, forma de cobro) y,
+  con **SÍ**, crea un **Ingreso** con el mismo proceso del módulo Ingresos (saldo revalidado al
+  guardar, período, secuencial, asiento). Requiere el permiso **Crear** de Ingresos. Solo facturas
+  de venta; anticipos, saldos iniciales y anulaciones se hacen en el sistema.
 - El usuario recibe el **PDF** por el chat y puede pedir que se envíe al **correo del cliente**
   (también con propuesta y **SÍ**).
 
@@ -152,16 +162,17 @@ Cada campo tiene un ícono **(?)**: al pasar el mouse explica para qué sirve.
 | Límite de créditos por mes | No | Solo en modo propio. Vacío = sin límite. |
 | Atiende desde / Hasta | No | Fuera de ese horario el asistente responde que no está atendiendo. Puede cruzar la medianoche (22:00 a 06:00). Vacías = todo el día. |
 | Aviso de privacidad | Sí, para activar | Se acepta una sola vez y queda registrado quién y cuándo. |
-| Permitir facturas / pedidos / proformas | No | Habilita ese documento por WhatsApp. Exige elegir su serie. |
+| Permitir facturas / pedidos / proformas / cobros | No | Habilita ese documento por WhatsApp. Exige elegir su serie. *Cobros* aparece cuando se aplicó su SQL. |
 | Serie | Sí, si se permite | Punto de emisión activo con el que se numera el documento. |
 | Forma de pago de las facturas | Sí | Forma de pago del SRI que llevan las facturas emitidas por WhatsApp. |
-| Monto máximo por factura | No | Sobre este total la factura queda en borrador. Vacío = sin límite. |
+| Monto máximo por factura | No | Sobre este total la factura queda en borrador y no se ofrece enviarla al SRI. Vacío = sin límite. |
 | Clave de OpenAI (notas de voz) | No | Solo en modo propio. Vacío = conservar la guardada. |
 | Paquete / Nota (Consumo) | — | Solo en modo compartido: el paquete que se pide a CaMaGaRe y un comentario. |
 
 En **Consumo**, la columna *Consulta* dice *Reporte* cuando el mensaje generó un archivo,
-*Propuesta* cuando armó un documento, *Factura*, *Pedido* o *Proforma* al emitirlo, *Correo al
-cliente* al enviarlo, *Foto* cuando leyó una foto, *Nota de voz* cuando escuchó un audio y
+*Propuesta* cuando armó un documento, *Factura*, *Pedido* o *Proforma* al emitirlo, *Envío al
+SRI* al enviar la factura, *Propuesta de cobro* y *Cobro* en los cobros, *Correo al cliente* al
+enviarlo, *Foto* cuando leyó una foto, *Nota de voz* cuando escuchó un audio y
 *Reporte programado* cuando lo envió una automatización.
 
 ## Permisos
@@ -184,7 +195,8 @@ cliente* al enviarlo, *Foto* cuando leyó una foto, *Nota de voz* cuando escuch�
 ## Reglas de negocio
 
 - **Créditos**: cada consulta de datos usa **1 crédito**; cada reporte en Excel o PDF y cada
-  foto leída o nota de voz escuchada, **2**; cada documento emitido, **3**; enviarlo por correo al
+  foto leída o nota de voz escuchada, **2**; cada documento emitido o cobro registrado, **3**
+  (enviar la factura al SRI no cobra más); enviarlo por correo al
   cliente, **1**; un reporte programado, **2** (más **2** si va con plantilla).
   Saludar, agradecer o preguntar qué puede hacer no consume. Si la inteligencia artificial falla,
   o el reporte, la foto o el documento no se pueden hacer, los créditos se devuelven.
@@ -224,8 +236,12 @@ cliente* al enviarlo, *Foto* cuando leyó una foto, *Nota de voz* cuando escuch�
   elegir su serie.
 - **«La serie configurada para este documento ya no está activa»**: se desactivó el punto de
   emisión; elija otra serie en General.
-- **La factura quedó en borrador**: superó el monto máximo; revísela y envíela al SRI desde
-  Facturas de Venta.
+- **La factura quedó en borrador**: el usuario respondió NO al envío al SRI, dejó pasar 10
+  minutos o la factura superó el monto máximo; revísela y envíela desde Facturas de Venta.
+- **Un cobro responde «…secuencial…»**: la serie elegida para los cobros no tiene el secuencial
+  de Ingresos; configúrelo o elija otra serie.
+- **«La empresa no tiene formas de cobro configuradas»**: cree al menos una en Formas de Cobros y
+  Pagos (para Ingresos).
 - **«La clave de OpenAI debe empezar con sk-»**: copie la clave completa desde la cuenta de
   OpenAI de la empresa.
 - **«Ya hay una solicitud pendiente…»**: espere la respuesta de CaMaGaRe o cancélela.
@@ -245,3 +261,5 @@ cliente* al enviarlo, *Foto* cuando leyó una foto, *Nota de voz* cuando escuch�
   Consumo y reportes programados desde Automatizaciones (16-12-2026).
 - **1.4** — Los superadministradores aparecen siempre en Usuarios, aunque no tengan la empresa
   asignada, y pueden vincular su celular; ayuda **(?)** en cada campo (16-12-2026).
+- **1.5** — La factura se guarda en borrador y el asistente pregunta si la envía al SRI (segundo
+  **SÍ**); **cobros** de facturas de venta por WhatsApp con su serie de Ingresos (16-12-2026).

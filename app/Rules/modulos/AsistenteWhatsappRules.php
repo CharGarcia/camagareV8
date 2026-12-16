@@ -36,8 +36,12 @@ class AsistenteWhatsappRules
         'factura'  => 'modulos/factura-venta',
         'pedido'   => 'modulos/pedidos',
         'proforma' => 'modulos/proformas',
+        // Cobro de facturas de venta: crea un Ingreso (permiso Crear de Ingresos).
+        'cobro'    => 'modulos/ingresos',
     ];
-    public const NOMBRE_DOCUMENTO = ['factura' => 'factura', 'pedido' => 'pedido', 'proforma' => 'proforma'];
+    public const NOMBRE_DOCUMENTO = ['factura' => 'factura', 'pedido' => 'pedido', 'proforma' => 'proforma', 'cobro' => 'cobro'];
+    /** Facturas que puede cobrar un mismo cobro por WhatsApp. */
+    public const MAX_FACTURAS_COBRO = 20;
     /** Minutos que una propuesta se puede confirmar con «SÍ». */
     public const MINUTOS_PROPUESTA = 10;
     public const MAX_ITEMS_DOCUMENTO = 30;
@@ -147,10 +151,13 @@ class AsistenteWhatsappRules
      * la forma de pago de las facturas y el monto máximo. Una serie debe ser un punto de
      * emisión activo de la empresa ($puntos = ids válidos).
      */
-    public function validarDocumentosEmpresa(array $in, array $puntos, array $formasPago): array
+    public function validarDocumentosEmpresa(array $in, array $puntos, array $formasPago, bool $conCobro = true): array
     {
         $out = [];
         foreach (array_keys(self::DOCUMENTOS) as $tipo) {
+            if ($tipo === 'cobro' && !$conCobro) {
+                continue;   // SQL de cobros aún no aplicado: sin columnas donde guardarlo
+            }
             $permite = filter_var($in["permite_{$tipo}"] ?? false, FILTER_VALIDATE_BOOLEAN);
             $punto = (int) ($in["id_punto_{$tipo}"] ?? 0);
             if ($punto > 0 && !in_array($punto, $puntos, true)) {
@@ -172,6 +179,39 @@ class AsistenteWhatsappRules
             throw new \InvalidArgumentException('El monto máximo debe ser mayor que cero, o quedar vacío (sin límite).');
         }
         $out['monto_maximo_documento'] = $monto !== '' ? round((float) $monto, 2) : null;
+        return $out;
+    }
+
+    /**
+     * Facturas que la IA propone cobrar: [{numero, monto?}]. Sin monto = el saldo completo.
+     * Los números se buscan entre las pendientes del cliente en el Service.
+     * @return list<array{numero:string, monto:?float}>
+     */
+    public function validarCobros(mixed $facturas): array
+    {
+        if (!is_array($facturas) || !$facturas) {
+            throw new \InvalidArgumentException('Indica al menos una factura (su número) a cobrar.');
+        }
+        if (count($facturas) > self::MAX_FACTURAS_COBRO) {
+            throw new \InvalidArgumentException('Máximo ' . self::MAX_FACTURAS_COBRO . ' facturas por cobro desde WhatsApp.');
+        }
+        $out = [];
+        foreach (array_values($facturas) as $i => $f) {
+            $num = preg_replace('/[^0-9]/', '', (string) (is_array($f) ? ($f['numero'] ?? '') : $f));
+            if ($num === '' || ltrim($num, '0') === '') {
+                throw new \InvalidArgumentException('Factura ' . ($i + 1) . ': falta el número.');
+            }
+            $monto = is_array($f) ? ($f['monto'] ?? null) : null;
+            if ($monto !== null && $monto !== '') {
+                if (!is_numeric($monto) || (float) $monto <= 0) {
+                    throw new \InvalidArgumentException('Factura ' . ($i + 1) . ': el monto debe ser mayor que cero.');
+                }
+                $monto = round((float) $monto, 2);
+            } else {
+                $monto = null;
+            }
+            $out[] = ['numero' => $num, 'monto' => $monto];
+        }
         return $out;
     }
 

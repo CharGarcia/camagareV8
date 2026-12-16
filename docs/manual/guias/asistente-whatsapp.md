@@ -1,11 +1,11 @@
 ---
 titulo: Usar el asistente por WhatsApp
-resumen: Cómo vincular tu celular y qué le puedes pedir al asistente de CaMaGaRe por WhatsApp — stock, precios, saldos de clientes, ventas, reportes en Excel o PDF, y facturas, pedidos y proformas que confirmas con SÍ.
+resumen: Cómo vincular tu celular y qué le puedes pedir al asistente de CaMaGaRe por WhatsApp — stock, precios, saldos de clientes, ventas, reportes en Excel o PDF, facturas, pedidos y proformas que confirmas con SÍ, envío de facturas al SRI y cobros de facturas.
 categoria: Guías
 tipo: guia
 visibilidad: todos
-etiquetas: whatsapp, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp
-version: 1.3
+etiquetas: whatsapp, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp, enviar al sri por whatsapp, autorizar factura, factura en borrador, cobrar factura, cobro por whatsapp, registrar cobro, registrar pago de cliente, abono, ingreso por whatsapp
+version: 1.4
 orden: 0
 estado: activo
 ---
@@ -73,19 +73,32 @@ El asistente busca el cliente y los productos (si hay varios parecidos, te pregu
 muestra una **propuesta**: cliente, serie, cada producto con su precio, subtotal, IVA, total y, en
 las facturas, la forma de pago. **Nada se guarda todavía.**
 
-- Responde **SÍ** para emitirla, o **NO** para cancelarla.
+- Responde **SÍ** para crearla, o **NO** para cancelarla.
 - ¿Algo no está bien? Dilo (*cámbiale la cantidad a 3*) y te muestra una propuesta nueva: solo
   la **última** se puede confirmar.
 - La propuesta vence a los **10 minutos**; después hay que pedirla de nuevo (con los precios de
   ese momento).
 - Al confirmar, el documento se guarda con **tu usuario**, como si lo hubieras hecho en el sistema
   (mismas validaciones de stock, período y numeración), y te llega su **PDF** por el chat.
-- Las **facturas** se envían al SRI en el acto; si quedan autorizadas, el cliente las recibe por
-  correo como siempre. Si superan el monto máximo que fijó tu empresa, quedan en **borrador**
-  para revisarlas en Facturas de Venta.
+- Las **facturas** se guardan primero en **borrador** (ver *Enviar la factura al SRI*, abajo).
 - Los precios son los del catálogo, salvo que tú digas otro (sale marcado como *precio indicado*).
 - Por WhatsApp no se anulan, eliminan ni modifican documentos ya emitidos, ni se hacen notas de
   crédito, egresos o pagos: eso se hace en el sistema.
+
+### Enviar la factura al SRI
+
+Con tu primer **SÍ**, la factura se guarda en **borrador** (todavía no va al SRI) y el asistente
+te pregunta: *¿La envío al SRI para autorizarla?*
+
+- Responde **SÍ** para enviarla. Si el SRI la autoriza, te llega su **PDF** y el cliente la
+  recibe por correo como siempre. Si el SRI no la autoriza, el mensaje dice el motivo y la
+  factura sigue en borrador para revisarla en Facturas de Venta.
+- Responde **NO** (o deja pasar 10 minutos) y la factura queda en **borrador**: la envías cuando
+  quieras desde Facturas de Venta.
+- Si alguien ya la envió desde el sistema, el asistente te lo dice y no la vuelve a enviar.
+- Enviarla al SRI no consume créditos adicionales.
+- Si la factura supera el monto máximo que fijó tu empresa, queda en borrador y el asistente no
+  ofrece enviarla: alguien debe revisarla en Facturas de Venta.
 
 ### Enviar el documento al cliente
 
@@ -98,6 +111,28 @@ Solo se pueden enviar los documentos que emitiste por WhatsApp.
 Puedes mandar la **foto** de una lista o un pedido escrito (con o sin texto): el asistente la lee
 y la usa para armar la propuesta, que igual debes confirmar con **SÍ**. Lee hasta 3 fotos por
 mensaje (JPG, PNG o WEBP); no lee otros archivos.
+
+## Registrar cobros de facturas
+
+Si tu empresa habilitó los cobros y tienes permiso para **crear** en Ingresos, cuéntale al
+asistente el cobro con tus palabras:
+
+- *Juan Pérez pagó $50 en efectivo de la factura 123*
+- *cobra completa la factura 001-001-000000456 de Ferretería López, transferencia Pichincha, ref. 98765*
+- *¿qué facturas me debe Ana Torres?* y luego *cóbrale la 120 y la 121 en efectivo*
+
+El asistente busca el cliente y sus facturas pendientes (puedes decir solo el secuencial de la
+factura) y te muestra una **propuesta de cobro**: cada factura con lo que se cobra (*saldo
+completo* o *abono*), la forma de cobro y el total. **Nada se guarda todavía.**
+
+- Responde **SÍ** para registrarlo, o **NO** para cancelarlo. Vence a los **10 minutos**.
+- Al confirmar se crea un **Ingreso** con tu usuario, igual que en el módulo Ingresos (mismas
+  validaciones de saldo, período y numeración), y te llega su **PDF**.
+- Sin monto, se cobra todo el saldo de la factura. No se puede cobrar más que el saldo.
+- La forma de cobro es una de las configuradas en tu empresa (Efectivo, bancos, tarjetas…); si
+  no la dices o no coincide, el asistente te pregunta cuál.
+- Solo se cobran facturas de venta. Los anticipos, saldos iniciales y la anulación de cobros se
+  hacen en el sistema.
 
 ## Hablarle con notas de voz
 
@@ -137,7 +172,7 @@ o PDF y cuándo se envía.
 
 Cada consulta de datos usa 1 crédito de tu empresa; cada reporte, foto o nota de voz, 2 (un
 reporte programado fuera de las 24 horas, 4); cada documento
-emitido, 3; enviarlo por correo, 1. Conversar no consume. Si el reporte, la foto o el documento
+emitido o cobro registrado, 3 (enviar la factura al SRI no consume más); enviarlo por correo, 1. Conversar no consume. Si el reporte, la foto o el documento
 no se pueden hacer, no se cobra. Si se acaban, el asistente te avisa y se
 renuevan el mes siguiente (o el administrador puede pedir más).
 
@@ -157,8 +192,12 @@ renuevan el mes siguiente (o el administrador puede pedir más).
 - **«Esa propuesta venció»**: pasaron más de 10 minutos; pídela de nuevo.
 - **«No se pudo emitir: …»**: el sistema rechazó el documento (por ejemplo, sin stock o período
   cerrado). El motivo viene en el mensaje; no se cobró.
-- **La factura quedó «guardada, pero el SRI aún no la autoriza»**: revísala y reenvíala desde
-  Facturas de Venta.
+- **«No se pudo enviar la factura … al SRI»** o **«el SRI aún no la autoriza»**: la factura sigue
+  en borrador; revísala y envíala desde Facturas de Venta.
+- **«La factura … no está entre las pendientes del cliente»**: ya está cobrada, es de otro
+  cliente o el número no coincide; el asistente te muestra las pendientes.
+- **«… ahora tiene saldo …, menor que lo que se iba a cobrar»**: alguien registró otro cobro
+  mientras tanto; pide el cobro de nuevo.
 - **«El cliente no tiene correo registrado»**: regístralo en la ficha del cliente.
 - **«Las notas de voz no están activas en esta empresa»**: escribe el mensaje; el administrador
   puede activarlas (ver *Asistente WhatsApp* en Configuración).
@@ -172,3 +211,5 @@ renuevan el mes siguiente (o el administrador puede pedir más).
 - **1.2** — Facturas, pedidos y proformas con confirmación **SÍ**, envío al cliente por correo y
   lectura de fotos (16-12-2026).
 - **1.3** — Notas de voz y reportes programados desde Automatizaciones (16-12-2026).
+- **1.4** — La factura se guarda en borrador y el asistente pregunta si la envía al SRI (segundo
+  **SÍ**); cobros de facturas de venta por WhatsApp (crean un Ingreso) (16-12-2026).

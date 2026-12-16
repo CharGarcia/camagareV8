@@ -98,22 +98,27 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
             </div>
             <?php if (!empty($datos['fase3'])):
                 $esSi = fn($v) => in_array($v, [true, 't', 'true', 1, '1'], true);
-                $docs = ['factura' => 'Facturas', 'pedido' => 'Pedidos', 'proforma' => 'Proformas']; ?>
+                $docs = ['factura' => 'Facturas', 'pedido' => 'Pedidos', 'proforma' => 'Proformas'];
+                if (!empty($datos['cobros'])) {
+                    $docs['cobro'] = 'Cobros';
+                }
+                $colDoc = count($docs) > 3 ? 'col-md-3' : 'col-md-4'; ?>
             <div class="col-12">
                 <div class="border rounded-3 p-2">
-                    <div class="small fw-bold mb-1"><i class="bi bi-file-earmark-plus me-1"></i>Documentos por WhatsApp<?= $ayuda('Permite que los usuarios pidan facturas, pedidos o proformas por WhatsApp. El asistente muestra una propuesta con cliente, productos, IVA y total, y el documento se crea solo cuando el usuario responde SÍ (escrito). Si no activa nada aquí, el asistente solo consulta y envía reportes.') ?></div>
+                    <div class="small fw-bold mb-1"><i class="bi bi-file-earmark-plus me-1"></i>Documentos por WhatsApp<?= $ayuda('Permite que los usuarios pidan facturas, pedidos o proformas, y registren cobros de facturas, por WhatsApp. El asistente muestra una propuesta (cliente, productos, IVA y total, o las facturas que se cobran) y el documento se crea solo cuando el usuario responde SÍ (escrito). Si no activa nada aquí, el asistente solo consulta y envía reportes.') ?></div>
                     <div class="small text-muted mb-2">
                         El asistente arma una propuesta (cliente, productos, precios e IVA reales) y el documento se emite
                         solo cuando el usuario responde <strong>SÍ</strong>. Cada usuario necesita además el permiso
-                        <em>Crear</em> del módulo. Las facturas se envían al SRI al confirmar.
+                        <em>Crear</em> del módulo. Las facturas se guardan en <em>borrador</em> y el asistente pregunta si se
+                        envían al SRI (un segundo <strong>SÍ</strong>). Los cobros crean un Ingreso.
                     </div>
                     <div class="row g-2 align-items-end">
                         <?php foreach ($docs as $tipo => $etq): ?>
-                        <div class="col-md-4">
+                        <div class="<?= $colDoc ?>">
                             <div class="form-check form-switch mb-1">
                                 <input class="form-check-input" type="checkbox" name="permite_<?= $tipo ?>" value="1" id="awc-permite-<?= $tipo ?>"
                                        <?= $esSi($cfg["permite_{$tipo}"] ?? false) ? 'checked' : '' ?> <?= $puede ? '' : 'disabled' ?>>
-                                <label class="form-check-label small" for="awc-permite-<?= $tipo ?>">Permitir <?= mb_strtolower($etq) ?></label><?= $ayuda(['factura' => 'Activa la emisión de facturas por WhatsApp con la serie elegida debajo. Al confirmar con SÍ se envían al SRI y el usuario recibe el PDF.', 'pedido' => 'Activa la creación de pedidos por WhatsApp con la serie elegida debajo.', 'proforma' => 'Activa la creación de proformas (cotizaciones) por WhatsApp con la serie elegida debajo.'][$tipo]) ?>
+                                <label class="form-check-label small" for="awc-permite-<?= $tipo ?>">Permitir <?= mb_strtolower($etq) ?></label><?= $ayuda(['factura' => 'Activa las facturas por WhatsApp con la serie elegida debajo. Con el primer SÍ la factura se guarda en borrador; luego el asistente pregunta si la envía al SRI y, con un segundo SÍ, la envía y le manda el PDF autorizado. Si responde NO, queda en borrador para enviarla desde Facturas de Venta.', 'pedido' => 'Activa la creación de pedidos por WhatsApp con la serie elegida debajo.', 'proforma' => 'Activa la creación de proformas (cotizaciones) por WhatsApp con la serie elegida debajo.', 'cobro' => 'Permite registrar cobros de facturas de venta por WhatsApp (p. ej. «Juan pagó $50 en efectivo de la factura 123»). Se crea un Ingreso con la serie elegida debajo, que debe tener configurado el secuencial de Ingresos. Cada usuario necesita el permiso Crear de Ingresos.'][$tipo]) ?>
                             </div>
                             <select name="id_punto_<?= $tipo ?>" class="form-select form-select-sm" title="Serie (punto de emisión)" <?= $puede ? '' : 'disabled' ?>>
                                 <option value="">— Serie —</option>
@@ -134,12 +139,12 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
                             </select>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small fw-bold d-block mb-1">Monto máximo por factura<?= $ayuda('Control de seguridad: si el total de una factura pedida por WhatsApp supera este valor, se guarda en BORRADOR y no se envía al SRI; alguien debe revisarla en Facturas de Venta. Vacío = sin límite.') ?></label>
+                            <label class="form-label small fw-bold d-block mb-1">Monto máximo por factura<?= $ayuda('Control de seguridad: si el total de una factura pedida por WhatsApp supera este valor, se guarda en BORRADOR y el asistente ni siquiera ofrece enviarla al SRI; alguien debe revisarla en Facturas de Venta. Vacío = sin límite.') ?></label>
                             <input type="number" step="0.01" min="0" name="monto_maximo_documento" class="form-control form-control-sm"
                                    value="<?= $h($cfg['monto_maximo_documento'] ?? '') ?>" placeholder="Vacío = sin límite" <?= $puede ? '' : 'disabled' ?>>
                         </div>
                     </div>
-                    <div class="form-text small">Una factura que supere el monto máximo se guarda en <em>borrador</em> para revisarla y enviarla al SRI desde el sistema.</div>
+                    <div class="form-text small">Una factura que supere el monto máximo se guarda en <em>borrador</em> y solo se puede enviar al SRI desde el sistema.</div>
                 </div>
             </div>
             <?php endif; ?>
@@ -298,7 +303,7 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
                     <tbody>
                     <?php
                     $res = ['respondido' => 'Respondido', 'sin_creditos' => 'Sin créditos', 'error' => 'Error', 'rechazado' => 'No atendido', 'en_curso' => 'En curso'];
-                    $herr = ['buscar_cliente' => 'Clientes', 'buscar_producto' => 'Productos', 'saldo_cliente' => 'Saldos', 'resumen_ventas' => 'Ventas', 'generar_reporte' => 'Reporte', 'preparar_documento' => 'Propuesta', 'enviar_documento_cliente' => 'Propuesta de correo', 'emitir_factura' => 'Factura', 'emitir_pedido' => 'Pedido', 'emitir_proforma' => 'Proforma', 'enviar_correo' => 'Correo al cliente', 'leer_foto' => 'Foto', 'nota_voz' => 'Nota de voz', 'reporte_programado' => 'Reporte programado'];
+                    $herr = ['buscar_cliente' => 'Clientes', 'buscar_producto' => 'Productos', 'saldo_cliente' => 'Saldos', 'resumen_ventas' => 'Ventas', 'generar_reporte' => 'Reporte', 'preparar_documento' => 'Propuesta', 'enviar_documento_cliente' => 'Propuesta de correo', 'emitir_factura' => 'Factura', 'emitir_pedido' => 'Pedido', 'emitir_proforma' => 'Proforma', 'enviar_sri' => 'Envío al SRI', 'preparar_cobro' => 'Propuesta de cobro', 'emitir_cobro' => 'Cobro', 'enviar_correo' => 'Correo al cliente', 'leer_foto' => 'Foto', 'nota_voz' => 'Nota de voz', 'reporte_programado' => 'Reporte programado'];
                     foreach ($datos['acciones'] as $a):
                         $hs = array_filter(explode(',', (string) $a['herramientas']));
                         $hs = $hs ? implode(', ', array_map(fn($x) => $herr[$x] ?? $x, $hs)) : 'Conversación'; ?>

@@ -141,6 +141,8 @@ class AsistenteWhatsappRepository extends BaseRepository
             // Fase 3 (documentos por WhatsApp)
             'permite_factura', 'permite_pedido', 'permite_proforma',
             'id_punto_factura', 'id_punto_pedido', 'id_punto_proforma', 'forma_pago_factura',
+            // Cobros de facturas (database/2026-12-16_asistente_whatsapp_sri_cobros.sql)
+            'permite_cobro', 'id_punto_cobro',
             // Fase 4 (notas de voz en modo propio)
             'voz_api_key'];
         $campos = array_intersect_key($campos, array_flip($permitidas));
@@ -826,6 +828,14 @@ class AsistenteWhatsappRepository extends BaseRepository
         return $this->fase3 ??= $this->tablaExiste('asistente_propuestas');
     }
 
+    private ?bool $cobros = null;
+
+    /** ¿Ya se aplicó el SQL de cobros por WhatsApp (permite_cobro / id_punto_cobro)? */
+    public function cobrosDisponible(): bool
+    {
+        return $this->cobros ??= $this->fase3Disponible() && $this->columnaExiste('asistente_config_empresa', 'permite_cobro');
+    }
+
     /** Puntos de emisión activos de la empresa (para elegir la serie de cada documento). */
     public function puntosEmision(int $idEmpresa): array
     {
@@ -973,7 +983,7 @@ class AsistenteWhatsappRepository extends BaseRepository
             "SELECT id, tipo, id_documento, numero, total, datos->>'id_cliente' AS id_cliente,
                     datos->>'cliente' AS cliente, created_at
                FROM asistente_propuestas
-              WHERE id_empresa = :e AND id_usuario = :u AND estado = 'emitida' AND tipo <> 'correo'
+              WHERE id_empresa = :e AND id_usuario = :u AND estado = 'emitida' AND tipo NOT IN ('correo', 'enviar_sri')
                 AND id_documento IS NOT NULL AND eliminado = false
               ORDER BY id DESC LIMIT " . max(1, min(30, $limite))
         );
@@ -986,7 +996,7 @@ class AsistenteWhatsappRepository extends BaseRepository
     {
         $st = $this->db->prepare(
             "SELECT COUNT(*) FROM asistente_propuestas
-              WHERE id_usuario = :u AND estado = 'emitida' AND tipo <> 'correo' AND created_at >= CURRENT_DATE"
+              WHERE id_usuario = :u AND estado = 'emitida' AND tipo NOT IN ('correo', 'enviar_sri') AND created_at >= CURRENT_DATE"
         );
         $st->execute([':u' => $idUsuario]);
         return (int) $st->fetchColumn();
