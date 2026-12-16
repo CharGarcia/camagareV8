@@ -66,6 +66,9 @@ class ContadoresNavbarService
 
     /** Umbral en días para avisar que la firma electrónica está por caducar (incluye caducadas). */
     private const UMBRAL_FIRMA_DIAS = 5;
+    /** Asistente por WhatsApp: aviso desde el 80 % de los créditos o del tope global. */
+    public const RUTA_ASISTENTE = 'modulos/asistente-whatsapp-config';
+    private const UMBRAL_ASISTENTE_PCT = 80;
 
     /** Ruta MVC del módulo de suscripciones (aviso para la empresa ADMINISTRADORA). */
     public const RUTA_SUSCRIPCIONES = 'modulos/suscripciones';
@@ -431,6 +434,57 @@ class ContadoresNavbarService
     }
 
     /**
+     * Avisos del asistente por WhatsApp (docs/diseno/asistente-whatsapp.md §11).
+     * empresa: créditos usados ≥ 80 % del mes; global: gasto del modo compartido ≥ 80 % del
+     * tope en USD. Caché de 60 s; sin el SQL del asistente no devuelve nada.
+     *
+     * @return array{empresa: ?array, global: ?array}
+     */
+    private function avisoAsistente(int $idEmpresa, bool $verGlobal): array
+    {
+        $out = ['empresa' => null, 'global' => null];
+        try {
+            $repo = new \App\repositories\modulos\AsistenteWhatsappRepository();
+            $hay = Cache::get('cmg_asistente_disponible');
+            if (!is_bool($hay)) {
+                $hay = $repo->disponible();
+                Cache::set('cmg_asistente_disponible', $hay, 300);
+            }
+            if (!$hay) {
+                return $out;
+            }
+            $emp = Cache::get('cmg_asistente_saldo_' . $idEmpresa);
+            if (!is_array($emp)) {
+                $s = (new \App\Services\modulos\AsistenteCreditosService($repo))->saldo($idEmpresa);
+                $emp = ['ok' => !empty($s['controlado']) && (int) $s['total'] > 0,
+                    'usado_pct' => (int) round((float) ($s['usado_pct'] ?? 0)),
+                    'saldo' => (int) ($s['saldo'] ?? 0), 'total' => (int) ($s['total'] ?? 0)];
+                Cache::set('cmg_asistente_saldo_' . $idEmpresa, $emp, 60);
+            }
+            if ($emp['ok'] && $emp['usado_pct'] >= self::UMBRAL_ASISTENTE_PCT) {
+                $out['empresa'] = ['usado_pct' => $emp['usado_pct'], 'saldo' => $emp['saldo'], 'total' => $emp['total']];
+            }
+            if ($verGlobal) {
+                $glo = Cache::get('cmg_asistente_tope');
+                if (!is_array($glo)) {
+                    $cfg = $repo->configGlobal() ?? [];
+                    $tope = (float) ($cfg['tope_usd_mes'] ?? 0);
+                    $costo = $tope > 0 ? $repo->costoCompartidoMes(date('Y-m')) : 0.0;
+                    $glo = ['tope' => $tope, 'costo' => round($costo, 2),
+                        'usado_pct' => $tope > 0 ? (int) floor($costo * 100 / $tope) : 0];
+                    Cache::set('cmg_asistente_tope', $glo, 60);
+                }
+                if ($glo['tope'] > 0 && $glo['usado_pct'] >= self::UMBRAL_ASISTENTE_PCT) {
+                    $out['global'] = $glo;
+                }
+            }
+        } catch (\Throwable $e) {
+            // Nunca rompe el navbar.
+        }
+        return $out;
+    }
+
+    /**
      * Contadores que el usuario puede ver, listos para el navbar.
      *
      * @param callable(string):bool $puedeVer  Evalúa permiso 'ver' por ruta MVC.
@@ -511,6 +565,18 @@ class ContadoresNavbarService
                             'estado' => $dias < 0 ? 'caducada' : 'por_caducar',
                         ];
                     }
+                }
+            }
+
+            // Asistente por WhatsApp: créditos del mes al 80 % o agotados (niveles 2 y 3 con el
+            // módulo de configuración) y, solo nivel 3, el gasto del modo compartido contra su tope.
+            if ($nivel >= 2) {
+                $av = $this->avisoAsistente($idEmpresa, $nivel >= 3);
+                if ($av['empresa'] !== null && $puedeVer(self::RUTA_ASISTENTE)) {
+                    $out['asistente_creditos'] = $av['empresa'];
+                }
+                if ($av['global'] !== null) {
+                    $out['asistente_tope'] = $av['global'];
                 }
             }
 

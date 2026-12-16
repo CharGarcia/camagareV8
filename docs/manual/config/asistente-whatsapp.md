@@ -6,7 +6,7 @@ ruta_modulo: config/asistente-whatsapp
 tipo: modulo
 visibilidad: superadmin
 etiquetas: asistente whatsapp, número central, numero central, modo compartido, planes de créditos, paquetes de créditos, tope de gasto, costo ia, anthropic, haiku, webhook central, clave secreta, consumo por empresa
-version: 1.0
+version: 1.1
 orden: 0
 estado: activo
 ---
@@ -73,6 +73,13 @@ propia pantalla; aquí solo se ve.
 - **Consumo y costos** muestra, por empresa, los mensajes, créditos y el costo de IA del mes. En
   modo propio el costo lo paga la empresa y no se muestra.
 - Cada cambio queda en el Log del sistema (sin los secretos).
+- Al llegar al **80 % del tope mensual** en dólares, a los usuarios de nivel 3 les aparece en la
+  barra superior un ícono de billetes con el porcentaje gastado (rojo al 100 %), que abre esta
+  pantalla.
+- Los reportes que piden los usuarios se arman en un proceso aparte del servidor con la misma
+  exportación del reporte (`scripts/asistente_exportar_reporte.php`), usan el PHP configurado en
+  `sri_lote_php_bin` y se envían como documento por el número que recibió el mensaje. El archivo
+  temporal se borra al enviarlo.
 
 ## Integraciones con otros módulos
 
@@ -87,7 +94,11 @@ propia pantalla; aquí solo se ve.
   suscripción del webhook.
 - **Responde «todavía no está activo»**: falta la clave de Anthropic o el tope mensual.
 - **Responde «en pausa temporal»**: se alcanzó el tope mensual; súbalo o espere al mes siguiente.
+- **Los reportes no llegan**: en *Errores del sistema* aparece «Asistente WhatsApp: no se generó el
+  reporte…» (revise el PHP del servidor y el tiempo máximo de 4 minutos) o «no se pudo enviar el
+  archivo…» (lo rechazó Meta; el token debe tener permiso para subir archivos).
 
 ## Historial de cambios
 
 - **1.0** — Versión inicial (16-12-2026).
+- **1.1** — Reportes en Excel o PDF por WhatsApp y aviso del tope en la barra superior (16-12-2026).

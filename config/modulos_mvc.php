@@ -625,9 +625,9 @@ return [
         'id_submodulo' => 0,
         'legacy_rutas' => [],
     ],
-    // Asistente por WhatsApp (docs/diseno/asistente-whatsapp.md): lo registra el superadmin en submodulos_menu.
+    // Asistente por WhatsApp (docs/diseno/asistente-whatsapp.md): submodulos_menu 307, módulo Configuración (310).
     'modulos/asistente-whatsapp-config' => [
-        'id_submodulo' => 0,
+        'id_submodulo' => 307,
         'legacy_rutas' => [],
     ],
     'modulos/plantillas-whatsapp' => [

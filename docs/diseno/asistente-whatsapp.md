@@ -358,11 +358,32 @@ CRM): permisos, registros propios, empresa inactiva, saldo agotado y concurrenci
     no al Chat. El GET de verificación acepta también el token del número central.
   - Pantallas: `/config/asistente-whatsapp` (nivel 3: número, IA, planes, empresas, consumo),
     `modulos/asistente-whatsapp-config` (empresa: general, usuarios, consumo) y la tarjeta de
-    Mi perfil. La pestaña «Probar» de §11 y los avisos del navbar al 80/100 % quedan para la
-    fase 2 (hoy el aviso del 80 % va al pie de cada respuesta y el saldo se ve en la pantalla).
+    Mi perfil. La pestaña «Probar» de §11 y los avisos del navbar al 80/100 % se hicieron en la
+    fase 2.
   - Comandos sin IA: ayuda, créditos, cambiar empresa, desvincular. Freno: 10 mensajes/min y 40
     turnos de conversación sin crédito por día y usuario.
   - Manuales: `modulos/asistente-whatsapp-config`, `config/asistente-whatsapp`,
     `guias/asistente-whatsapp`.
   - Prueba `php tools/test_asistente_whatsapp.php` → TODO OK (IA y Meta falsas, base real en
     transacción revertida). Sin probar con Meta ni Anthropic reales.
+- 16-12-2026: **fase 2 hecha en código** (sin commit; sin SQL nuevo):
+  - `generar_reporte` (2 créditos): `AsistenteReportesService` con lista cerrada — ventas
+    (detallado/cliente/producto/día/mes/cajero), compras (detallado/proveedor/producto/día/mes),
+    cuentas por cobrar (documento/cliente/antigüedad) y por pagar (documento/proveedor/antigüedad),
+    Excel o PDF, rango máximo de un año. Solo se ofrecen los reportes que el usuario puede ver.
+  - El archivo lo arma la **exportación existente** del reporte en un subproceso
+    (`scripts/asistente_exportar_reporte.php`): sesión en memoria con el usuario y la empresa,
+    `$_GET`/`$_REQUEST` con los filtros validados y `exportExcel()`/`exportPdf()` del
+    controlador con la salida a `storage/tmp/asistente/`. Así respeta permisos, registros
+    propios, vendedores visibles y personalización sin duplicar código. Tiempo máximo 240 s.
+  - `AsistenteEnvioService::enviarDocumento()`: sube a `/{phone_number_id}/media` y manda
+    `type: document`. Si falla la generación o el envío, se devuelven los créditos del reporte.
+  - Topes: 2 reportes por mensaje y 20 por usuario y día (`AsistenteWhatsappRules`).
+  - Pestaña **Probar** en `modulos/asistente-whatsapp-config` (`probarAjax` →
+    `AsistenteWhatsappService::probar()`): IA real con los permisos del usuario, cobra igual;
+    los reportes no se generan (se describen). El turno con IA quedó en `turnoIa()`, común a
+    WhatsApp y Probar.
+  - Navbar (`ContadoresNavbarService::avisoAsistente`): `asistente_creditos` al 80 % (niveles 2 y
+    3 con el módulo) y `asistente_tope` del modo compartido (nivel 3). Caché de 60 s.
+  - Prueba `php tools/test_asistente_whatsapp.php` → TODO OK, con dos generaciones reales en
+    subproceso. Sin probar con Meta ni Anthropic reales.

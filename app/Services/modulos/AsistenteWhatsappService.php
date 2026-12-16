@@ -37,6 +37,9 @@ class AsistenteWhatsappService
     private ?IaProviderHerramientasInterface $proveedorFijo;
     /** Herramientas usadas en el turno en curso. */
     private array $usadas = [];
+    /** Turno en curso: acción, usuario, empresa y archivos por enviar (generar_reporte). */
+    private array $turno = [];
+    private AsistenteReportesService $reportes;
 
     public function __construct(
         private AsistenteWhatsappRepository $repo,
@@ -45,12 +48,14 @@ class AsistenteWhatsappService
         private AsistenteEnvioService $envio,
         private IaConfigRepository $iaConfig,
         private LogSistemaService $log,
-        ?IaProviderHerramientasInterface $proveedorFijo = null
+        ?IaProviderHerramientasInterface $proveedorFijo = null,
+        ?AsistenteReportesService $reportes = null
     ) {
         $this->proveedorFijo = $proveedorFijo;
+        $this->reportes = $reportes ?? new AsistenteReportesService();
     }
 
-    public static function crear(?IaProviderHerramientasInterface $proveedor = null, ?AsistenteEnvioService $envio = null): self
+    public static function crear(?IaProviderHerramientasInterface $proveedor = null, ?AsistenteEnvioService $envio = null, ?AsistenteReportesService $reportes = null): self
     {
         $repo = new AsistenteWhatsappRepository();
         return new self(
@@ -60,7 +65,8 @@ class AsistenteWhatsappService
             $envio ?? new AsistenteEnvioService($repo),
             new IaConfigRepository(),
             new LogSistemaService(),
-            $proveedor
+            $proveedor,
+            $reportes
         );
     }
 
@@ -340,18 +346,95 @@ class AsistenteWhatsappService
             return $fin('Llegaste al máximo de mensajes de conversación de hoy. Puedes seguir consultando datos concretos (stock, saldos, ventas).', $idEmpresa);
         }
 
-        // 5. Reserva de créditos (se devuelve si el turno no consulta datos o falla).
+        // 5-7. Reserva, IA con herramientas y cobro.
+        $historial = $this->historialParaModelo($this->repo->historial($idConv, $idEmpresa, self::MAX_HISTORIAL), $texto);
+        $t = $this->turnoIa($usuario, $idEmpresa, $modo, $ia, $historial, $idConv, false);
+        if ($t['estado'] === 'sin_creditos') {
+            return $fin($t['respuesta'], $idEmpresa);
+        }
+        if ($t['estado'] === 'error') {
+            if ($this->repo->reencolar($idConv, 20) <= self::MAX_INTENTOS) {
+                return 'error';   // se reintenta; los mensajes siguen sin procesar
+            }
+            return $fin('No pude procesar tu mensaje en este momento. Intenta de nuevo en unos minutos.', $idEmpresa);
+        }
+        $res = $fin($t['respuesta'], $idEmpresa);
+        $this->enviarAdjuntos($canal, $tel, $idConv, $idEmpresa, $t['id_accion'], $t['creditos']);
+        return $res;
+    }
+
+    /**
+     * Pestaña «Probar» (Asistente WhatsApp de la empresa): el usuario conversa con el
+     * asistente desde el sistema, con SUS permisos, sin WhatsApp. Usa la IA real, así que
+     * consume créditos igual que por WhatsApp; los reportes no se generan (se describen).
+     *
+     * @param array $historial [{rol: user|assistant, texto}] de la misma prueba (lo guarda el navegador)
+     * @return array{respuesta:string, creditos:int, herramientas:array}
+     */
+    public function probar(array $usuario, int $idEmpresa, string $texto, array $historial): array
+    {
+        $texto = trim(mb_substr($texto, 0, 1000));
+        if ($texto === '') {
+            throw new \InvalidArgumentException('Escribe un mensaje.');
+        }
+        $config = $this->repo->configEmpresa($idEmpresa);
+        $modo = (string) ($config['modo'] ?? 'apagado');
+        if ($modo === 'apagado') {
+            throw new \InvalidArgumentException('El asistente está apagado en esta empresa. Actívalo en la pestaña General.');
+        }
+        $idUsuario = (int) $usuario['id'];
+        $nivel = (int) $usuario['nivel'];
+        // Mismas condiciones que por WhatsApp: la empresa activa y el usuario habilitado.
+        if (!$this->repo->empresaActiva($idEmpresa) || !$this->repo->usuarioHabilitado($idEmpresa, $idUsuario)) {
+            throw new \InvalidArgumentException('Para probar, primero habilítate en la pestaña Usuarios.');
+        }
+        $comando = mb_strtolower($texto);
+        if (in_array($comando, ['ayuda', 'menu', 'menú', 'hola', '?'], true)) {
+            return ['respuesta' => $this->textoAyuda($idEmpresa, $idUsuario, $nivel), 'creditos' => 0, 'herramientas' => []];
+        }
+        if (in_array($comando, ['creditos', 'créditos'], true)) {
+            return ['respuesta' => $this->textoCreditos($idEmpresa), 'creditos' => 0, 'herramientas' => []];
+        }
+        $ia = $this->proveedorIa($modo, $idEmpresa);
+        if (isset($ia['error'])) {
+            return ['respuesta' => $ia['error'], 'creditos' => 0, 'herramientas' => []];
+        }
+        // El historial viene del navegador: se toma solo rol y texto, acotados.
+        $previo = [];
+        foreach (array_slice($historial, -self::MAX_HISTORIAL) as $m) {
+            $t = trim(mb_substr((string) ($m['texto'] ?? ''), 0, 2000));
+            if ($t !== '') {
+                $previo[] = ['direccion' => ($m['rol'] ?? '') === 'user' ? 'IN' : 'OUT', 'texto' => $t];
+            }
+        }
+        $t = $this->turnoIa($usuario, $idEmpresa, $modo, $ia, $this->historialParaModelo($previo, $texto), null, true);
+        if ($t['estado'] === 'error') {
+            return ['respuesta' => 'La IA no respondió. Intenta de nuevo en un momento.', 'creditos' => 0, 'herramientas' => []];
+        }
+        return ['respuesta' => $t['respuesta'], 'creditos' => $t['creditos'], 'herramientas' => $t['herramientas']];
+    }
+
+    /**
+     * Un turno con IA: reserva 1 crédito, conversa «como» el usuario con sus herramientas
+     * y cobra (1 si consultó datos + 2 por reporte). Lo usan WhatsApp y la pestaña Probar.
+     *
+     * @return array{estado:string, respuesta:string, creditos:int, id_accion:int, herramientas:array}
+     *         estado: ok | sin_creditos | error
+     */
+    private function turnoIa(array $usuario, int $idEmpresa, string $modo, array $ia, array $historial, ?int $idConv, bool $prueba): array
+    {
+        $idUsuario = (int) $usuario['id'];
+        $nivel = (int) $usuario['nivel'];
         $idAccion = $this->repo->registrarAccion(['id_empresa' => $idEmpresa, 'id_usuario' => $idUsuario,
-            'id_conversacion' => $idConv, 'modo' => $modo, 'resultado' => 'en_curso']);
+            'id_conversacion' => $idConv, 'modo' => $modo, 'resultado' => 'en_curso', 'detalle' => $prueba ? 'Prueba desde el sistema' : null]);
         if (!$this->creditos->reservar($idEmpresa, AsistenteCreditosService::CONSULTA, $idAccion)) {
             $this->repo->actualizarAccion($idAccion, ['resultado' => 'sin_creditos']);
-            return $fin($this->textoSinCreditos($modo), $idEmpresa);
+            return ['estado' => 'sin_creditos', 'respuesta' => $this->textoSinCreditos($modo), 'creditos' => 0, 'id_accion' => $idAccion, 'herramientas' => []];
         }
 
-        // 6. IA con herramientas, fuera de transacción y «como» el usuario.
         $this->usadas = [];
+        $this->turno = ['id_accion' => $idAccion, 'usuario' => $usuario, 'id_empresa' => $idEmpresa, 'adjuntos' => [], 'reportes' => 0, 'prueba' => $prueba];
         $herramientas = $this->herramientasPermitidas($idEmpresa, $idUsuario, $nivel);
-        $historial = $this->historialParaModelo($this->repo->historial($idConv, $idEmpresa, self::MAX_HISTORIAL), $texto);
         try {
             $r = $ia['proveedor']->conversar(
                 $this->promptFijo(),
@@ -366,19 +449,19 @@ class AsistenteWhatsappService
                 ]
             );
         } catch (\Throwable $e) {
+            $this->descartarAdjuntos();
             $this->creditos->devolver($idAccion);
-            $this->repo->actualizarAccion($idAccion, ['resultado' => 'error', 'detalle' => $e->getMessage()]);
+            $this->repo->actualizarAccion($idAccion, ['resultado' => 'error', 'detalle' => mb_substr($e->getMessage(), 0, 500)]);
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => 'conversar', 'id_conversacion' => $idConv]);
-            if ($this->repo->reencolar($idConv, 20) <= self::MAX_INTENTOS) {
-                return 'error';   // se reintenta; los mensajes siguen sin procesar
-            }
-            return $fin('No pude procesar tu mensaje en este momento. Intenta de nuevo en unos minutos.', $idEmpresa);
+            return ['estado' => 'error', 'respuesta' => '', 'creditos' => 0, 'id_accion' => $idAccion, 'herramientas' => []];
         }
 
-        // 7. Cobro: solo si consultó datos.
-        $creditos = $this->usadas ? AsistenteCreditosService::CONSULTA : 0;
-        if ($creditos === 0) {
-            $this->creditos->devolver($idAccion);
+        // Cobro: 1 crédito si consultó datos (por mensaje) + 2 por cada reporte generado
+        // (esos 2 ya se reservaron al generarlo). Sin consultas, se devuelve el 1 inicial.
+        $consulto = (bool) array_diff($this->usadas, ['generar_reporte']);
+        $creditos = ($consulto ? AsistenteCreditosService::CONSULTA : 0) + AsistenteCreditosService::REPORTE * $this->turno['reportes'];
+        if (!$consulto) {
+            $this->creditos->devolver($idAccion, AsistenteCreditosService::CONSULTA);
         }
         $this->repo->actualizarAccion($idAccion, [
             'resultado' => !empty($r['rechazado']) ? 'rechazado' : 'respondido',
@@ -394,7 +477,7 @@ class AsistenteWhatsappService
         if ($creditos > 0) {
             $respuesta .= $this->avisoSaldo($idEmpresa);
         }
-        return $fin($respuesta, $idEmpresa);
+        return ['estado' => 'ok', 'respuesta' => $respuesta, 'creditos' => $creditos, 'id_accion' => $idAccion, 'herramientas' => array_values(array_unique($this->usadas))];
     }
 
     /**
@@ -534,12 +617,19 @@ class AsistenteWhatsappService
                 $h[] = $todas[$nombre];
             }
         }
+        // Fase 2: reportes en Excel/PDF, solo los que el usuario puede ver.
+        if ($rep = $this->reportes->herramienta($idEmpresa, $idUsuario, $nivel)) {
+            $h[] = $rep;
+        }
         return $h;
     }
 
     /** Ejecuta una herramienta (ya dentro de ContextoUsuario). Lo que devuelve vuelve al modelo como dato. */
     public function ejecutarHerramienta(string $nombre, array $in, int $idEmpresa, int $idUsuario, int $nivel): string
     {
+        if ($nombre === 'generar_reporte') {
+            return $this->generarReporte($in, $idEmpresa, $idUsuario, $nivel);
+        }
         if (!isset(self::RUTAS[$nombre])) {
             return 'Herramienta no disponible.';
         }
@@ -668,6 +758,82 @@ class AsistenteWhatsappService
         ]);
     }
 
+    // ── Reportes (fase 2) ───────────────────────────────────────────────────
+
+    /**
+     * generar_reporte: reserva 2 créditos, arma el archivo con la exportación del propio
+     * reporte y lo deja listo para enviarse después de la respuesta de texto.
+     */
+    private function generarReporte(array $in, int $idEmpresa, int $idUsuario, int $nivel): string
+    {
+        if (!$this->turno || (int) $this->turno['id_empresa'] !== $idEmpresa) {
+            return 'Los reportes solo se generan dentro de una conversación.';
+        }
+        if ($this->turno['reportes'] >= AsistenteWhatsappRules::MAX_REPORTES_MENSAJE) {
+            return 'Máximo ' . AsistenteWhatsappRules::MAX_REPORTES_MENSAJE . ' reportes por mensaje. Pide el siguiente en otro mensaje.';
+        }
+        if ($this->repo->reportesHoy($idUsuario) + $this->turno['reportes'] >= AsistenteWhatsappRules::MAX_REPORTES_DIA) {
+            return 'El usuario llegó al máximo de ' . AsistenteWhatsappRules::MAX_REPORTES_DIA . ' reportes por día por WhatsApp. Puede descargarlos desde el sistema.';
+        }
+        try {
+            $prep = $this->reportes->preparar($in, $this->reportes->disponibles($idEmpresa, $idUsuario, $nivel));
+        } catch (\InvalidArgumentException $e) {
+            return $e->getMessage();
+        }
+        if (!empty($this->turno['prueba'])) {
+            // Pestaña Probar: no se genera el archivo ni se cobra; solo se confirma qué saldría.
+            return self::json(['prueba' => true, 'archivo' => $prep['nombre'], 'reporte' => $prep['titulo'],
+                'nota' => 'Es una prueba desde el sistema: el archivo no se genera. Responde que por WhatsApp se enviaría ese archivo (y costaría ' . AsistenteCreditosService::REPORTE . ' créditos).']);
+        }
+        $this->usadas[] = 'generar_reporte';
+        $idAccion = (int) $this->turno['id_accion'];
+        if (!$this->creditos->reservar($idEmpresa, AsistenteCreditosService::REPORTE, $idAccion)) {
+            return 'No hay créditos suficientes: un reporte cuesta ' . AsistenteCreditosService::REPORTE . ' créditos. Dile al usuario que su empresa llegó al límite.';
+        }
+        $r = $this->reportes->generar($prep, $this->turno['usuario'], ['id' => $idEmpresa, 'ruc' => $this->repo->rucEmpresa($idEmpresa)]);
+        if (!$r['ok']) {
+            $this->creditos->devolver($idAccion, AsistenteCreditosService::REPORTE);
+            return $r['error'] . ' No se cobró.';
+        }
+        $this->turno['reportes']++;
+        $this->turno['adjuntos'][] = ['ruta' => $r['ruta'], 'nombre' => $prep['nombre'], 'mime' => $prep['mime'], 'titulo' => $prep['titulo']];
+        $this->log->registrar($idUsuario, $idEmpresa, 'GENERAR_REPORTE_WHATSAPP', 'asistente_acciones', $idAccion, null,
+            ['reporte' => $prep['clave'], 'archivo' => $prep['nombre'], 'filtros' => $prep['params']]);
+        return self::json(['generado' => true, 'archivo' => $prep['nombre'], 'reporte' => $prep['titulo'],
+            'nota' => 'El archivo se envía como documento justo después de tu respuesta. Responde en una línea que ahí va el reporte; no repitas sus datos.']);
+    }
+
+    /** Envía los archivos del turno; si alguno no llega, devuelve sus créditos y lo avisa. */
+    private function enviarAdjuntos(string $canal, string $tel, int $idConv, int $idEmpresa, int $idAccion, int $creditos): void
+    {
+        $fallidos = 0;
+        foreach ($this->turno['adjuntos'] ?? [] as $a) {
+            $r = $this->envio->enviarDocumento($canal, $tel, $a['ruta'], $a['nombre'], $a['mime'], $a['titulo']);
+            @unlink($a['ruta']);
+            $this->repo->guardarSaliente($idConv, $idEmpresa, '📎 ' . $a['nombre'] . ($r['ok'] ? '' : ' (no se pudo enviar)'), $r['wamid']);
+            if (!$r['ok']) {
+                $fallidos++;
+                \App\Services\ErrorLogService::registrarManual('Asistente WhatsApp: no se pudo enviar el archivo ' . $a['nombre'] . ': ' . $r['error'],
+                    ['ruta' => static::class, 'accion' => 'enviar_documento']);
+            }
+        }
+        $this->turno['adjuntos'] = [];
+        if ($fallidos > 0) {
+            $devolver = AsistenteCreditosService::REPORTE * $fallidos;
+            $this->creditos->devolver($idAccion, $devolver);
+            $this->repo->actualizarAccion($idAccion, ['creditos' => max(0, $creditos - $devolver), 'detalle' => "{$fallidos} archivo(s) sin enviar"]);
+            $this->responder($canal, $tel, $idConv, $idEmpresa, 'No pude enviarte el archivo por WhatsApp (no se cobró). Puedes descargarlo desde el sistema o intentarlo de nuevo en un momento.');
+        }
+    }
+
+    private function descartarAdjuntos(): void
+    {
+        foreach ($this->turno['adjuntos'] ?? [] as $a) {
+            @unlink($a['ruta']);
+        }
+        $this->turno['adjuntos'] = [];
+    }
+
     // ── Textos y prompt ─────────────────────────────────────────────────────
 
     public function promptFijo(): string
@@ -677,7 +843,8 @@ Eres el asistente de CaMaGaRe, el sistema contable y de facturación que usa la 
 
 Reglas:
 - Responde SOLO con datos que devuelvan tus herramientas. Nunca inventes clientes, productos, precios, stock ni montos. Si una herramienta no devuelve nada, dilo.
-- En esta versión solo consultas: no puedes crear, modificar, anular ni enviar documentos. Si te lo piden, explica que esa función llegará pronto y que por ahora se hace desde el sistema.
+- En esta versión consultas datos y generas reportes en Excel o PDF (generar_reporte): no puedes crear, modificar, anular ni enviar documentos como facturas. Si te lo piden, explica que esa función llegará pronto y que por ahora se hace desde el sistema.
+- Para un reporte, si el usuario no dice formato usa Excel; si no dice período en ventas o compras, pregúntalo antes de generarlo. No generes un reporte que no pidió.
 - Si el usuario no tiene permiso para algo, díselo con amabilidad: lo asigna el administrador de su empresa.
 - Mensajes cortos y claros para WhatsApp: *negrita* con asteriscos, listas con «•», sin tablas ni Markdown de títulos.
 - Montos en dólares con dos decimales (ej. $1.234,56). Fechas como dd-mm-aaaa.
@@ -727,6 +894,7 @@ TXT;
             'buscar_cliente'  => '• *datos de Juan Pérez* — identificación, teléfono y correo',
             'saldo_cliente'   => "• *¿cuánto debe Juan Pérez?* — saldo y documentos vencidos\n• *¿quién me debe más?*",
             'resumen_ventas'  => '• *ventas de este mes* — totales de un período',
+            'generar_reporte' => '• *reporte de ventas por cliente de este mes en Excel* — te envío el archivo (Excel o PDF)',
         ];
         foreach ($ej as $n => $t) {
             if (in_array($n, $nombres, true)) {

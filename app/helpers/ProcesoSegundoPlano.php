@@ -40,7 +40,7 @@ final class ProcesoSegundoPlano
         }
     }
 
-    private static function phpBin(): string
+    public static function phpBin(): string
     {
         $cfg = is_file(MVC_CONFIG . '/app.php') ? require MVC_CONFIG . '/app.php' : [];
         $bin = trim((string) ($cfg['sri_lote_php_bin'] ?? ''));

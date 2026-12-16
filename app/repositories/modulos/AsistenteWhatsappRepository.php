@@ -575,6 +575,24 @@ class AsistenteWhatsappRepository extends BaseRepository
         return (int) $st->fetchColumn();
     }
 
+    /** Turnos de hoy del usuario en que se generó al menos un reporte (tope diario). */
+    public function reportesHoy(int $idUsuario): int
+    {
+        $st = $this->db->prepare(
+            "SELECT COUNT(*) FROM asistente_acciones
+              WHERE id_usuario = :u AND created_at >= CURRENT_DATE AND herramientas LIKE '%generar_reporte%'"
+        );
+        $st->execute([':u' => $idUsuario]);
+        return (int) $st->fetchColumn();
+    }
+
+    public function rucEmpresa(int $idEmpresa): string
+    {
+        $st = $this->db->prepare('SELECT ruc FROM empresas WHERE id = :e');
+        $st->execute([':e' => $idEmpresa]);
+        return (string) $st->fetchColumn();
+    }
+
     /** Consumo del mes de una empresa por usuario. */
     public function consumoPorUsuario(int $idEmpresa, string $periodo): array
     {

@@ -57,6 +57,37 @@ class AsistenteWhatsappConfigController extends BaseModuloController
         ), 'Listo.');
     }
 
+    /**
+     * Pestaña Probar: conversa con el asistente como el usuario en sesión, sin WhatsApp.
+     * Usa la IA real (consume créditos); el historial de la prueba lo manda el navegador.
+     */
+    public function probarAjax(): void
+    {
+        $this->requireLeer();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['ok' => false, 'mensaje' => 'Método no permitido.'], 405);
+        }
+        if (!$this->svc->disponible()) {
+            $this->json(['ok' => false, 'mensaje' => 'El asistente aún no está instalado en el sistema.']);
+        }
+        session_write_close();   // la IA puede tardar: no retener la sesión
+        $historial = json_decode((string) ($_POST['historial'] ?? '[]'), true);
+        try {
+            $r = \App\Services\modulos\AsistenteWhatsappService::crear()->probar(
+                ['id' => (int) $_SESSION['id_usuario'], 'nivel' => (int) ($_SESSION['nivel'] ?? 1), 'nombre' => (string) ($_SESSION['nombre'] ?? '')],
+                (int) $_SESSION['id_empresa'],
+                (string) ($_POST['texto'] ?? ''),
+                is_array($historial) ? $historial : []
+            );
+            $this->json(['ok' => true] + $r);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'mensaje' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => $this->getRutaModulo(), 'accion' => 'probar']);
+            $this->json(['ok' => false, 'mensaje' => 'No se pudo procesar la prueba. Intente de nuevo.']);
+        }
+    }
+
     private function ejecutar(callable $fn, string $ok): void
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {

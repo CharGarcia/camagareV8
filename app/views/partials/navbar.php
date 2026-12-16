@@ -470,6 +470,17 @@ $urlManual = $base . '/documentacion' . ($rutaActualAyuda !== '' ? '?ruta=' . ur
                     <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark cmg-firma-badge" style="font-size: 0.6rem; padding: 0.25em 0.5em;">0</span>
                 </a>
 
+                <!-- Asistente por WhatsApp: créditos del mes al 80 % / agotados (niveles 2 y 3) -->
+                <a href="<?= $base ?>/modulos/asistente-whatsapp-config?tab=consumo" class="text-white text-decoration-none position-relative d-none cmg-asis-wrap" title="Créditos del asistente por WhatsApp">
+                    <i class="bi bi-robot" style="font-size: 1.1rem;"></i>
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark cmg-asis-badge" style="font-size: 0.6rem; padding: 0.25em 0.5em;">0</span>
+                </a>
+                <!-- Asistente por WhatsApp: gasto del modo compartido cerca del tope (solo nivel 3) -->
+                <a href="<?= $base ?>/config/asistente-whatsapp" class="text-white text-decoration-none position-relative d-none cmg-asistope-wrap" title="Tope del asistente compartido">
+                    <i class="bi bi-cash-coin" style="font-size: 1.1rem;"></i>
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark cmg-asistope-badge" style="font-size: 0.6rem; padding: 0.25em 0.5em;">0</span>
+                </a>
+
                 <!-- Suscripción del sistema por vencer / vencida (empresa activa) -->
                 <a href="<?= $base ?>/modulos/empresa" class="text-white text-decoration-none position-relative d-none cmg-suscripcion-wrap" data-aviso-suscripcion title="Suscripción del sistema">
                     <i class="bi bi-shield-exclamation" style="font-size: 1.1rem;"></i>
@@ -723,6 +734,16 @@ $urlManual = $base . '/documentacion' . ($rutaActualAyuda !== '' ? '?ruta=' . ur
                     <i class="bi bi-file-earmark-lock-fill text-danger"></i>
                     <span class="position-absolute badge rounded-pill bg-warning text-dark cmg-firma-badge">0</span>
                     <small>Firma</small>
+                </a>
+                <a class="cmg-asis-wrap d-none" href="<?= $base ?>/modulos/asistente-whatsapp-config?tab=consumo">
+                    <i class="bi bi-robot text-success"></i>
+                    <span class="position-absolute badge rounded-pill bg-warning text-dark cmg-asis-badge">0</span>
+                    <small>Asistente</small>
+                </a>
+                <a class="cmg-asistope-wrap d-none" href="<?= $base ?>/config/asistente-whatsapp">
+                    <i class="bi bi-cash-coin text-danger"></i>
+                    <span class="position-absolute badge rounded-pill bg-warning text-dark cmg-asistope-badge">0</span>
+                    <small>Tope IA</small>
                 </a>
                 <a class="cmg-suscripcion-wrap d-none" href="<?= $base ?>/modulos/empresa" data-aviso-suscripcion>
                     <i class="bi bi-shield-exclamation text-danger"></i>
@@ -1292,6 +1313,30 @@ $urlManual = $base . '/documentacion' . ($rutaActualAyuda !== '' ? '?ruta=' . ur
                 } else {
                     firmaWraps.forEach(function(w) { w.classList.add('d-none'); });
                 }
+
+                // Asistente por WhatsApp: créditos del mes (empresa) y tope del modo compartido (nivel 3).
+                // Badge = % usado; rojo al 100 %.
+                [[c.asistente_creditos || null, '.cmg-asis-wrap', '.cmg-asis-badge', function(a) {
+                    return a.saldo <= 0
+                        ? 'Asistente por WhatsApp: se acabaron los créditos del mes — clic para ver el consumo'
+                        : ('Asistente por WhatsApp: usado el ' + a.usado_pct + '% de los créditos del mes (quedan ' + a.saldo + ') — clic para ver el consumo');
+                  }],
+                 [c.asistente_tope || null, '.cmg-asistope-wrap', '.cmg-asistope-badge', function(a) {
+                    return 'Asistente compartido: gastado US$ ' + Number(a.costo).toFixed(2) + ' de US$ ' + Number(a.tope).toFixed(2) + ' este mes (' + a.usado_pct + '%)';
+                  }]
+                ].forEach(function(cfg) {
+                    const a = cfg[0];
+                    const wraps = document.querySelectorAll(cfg[1]);
+                    if (!a) { wraps.forEach(function(w) { w.classList.add('d-none'); }); return; }
+                    const lleno = a.usado_pct >= 100 || (a.saldo !== undefined && a.saldo <= 0);
+                    document.querySelectorAll(cfg[2]).forEach(function(b) {
+                        b.textContent = Math.min(a.usado_pct, 100) + '%';
+                        b.classList.remove('bg-warning', 'text-dark', 'bg-danger', 'text-white');
+                        b.classList.add(lleno ? 'bg-danger' : 'bg-warning', lleno ? 'text-white' : 'text-dark');
+                    });
+                    const titulo = cfg[3](a);
+                    wraps.forEach(function(w) { w.classList.remove('d-none'); w.setAttribute('title', titulo); });
+                });
 
                 // Campana de tareas: tooltip con el desglose (vencidas vs por vencer). Va en el
                 // enlace que despliega la lista, no en su contenedor, para que no aparezca al

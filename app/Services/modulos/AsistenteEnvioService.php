@@ -83,16 +83,60 @@ class AsistenteEnvioService
         return ['ok' => false, 'wamid' => '', 'error' => (string) ($json['error']['message'] ?? ('HTTP ' . $r['codigo']))];
     }
 
+    /**
+     * Envía un archivo (Excel/PDF): lo sube a Meta y lo manda como documento.
+     * @return array{ok:bool, wamid:string, error:string}
+     */
+    public function enviarDocumento(string $canal, string $telefono, string $ruta, string $nombre, string $mime, string $leyenda = ''): array
+    {
+        $cred = $this->credenciales($canal);
+        if ($cred === null) {
+            return ['ok' => false, 'wamid' => '', 'error' => 'El canal de WhatsApp no está configurado.'];
+        }
+        if (!is_file($ruta)) {
+            return ['ok' => false, 'wamid' => '', 'error' => 'No se encontró el archivo.'];
+        }
+        try {
+            $r = ($this->http)(self::API . $cred['phone_number_id'] . '/media', $cred['access_token'], [
+                '__multipart' => true, 'archivo' => $ruta, 'mime' => $mime, 'nombre' => $nombre,
+            ]);
+            $json = json_decode((string) $r['cuerpo'], true);
+            $idMedia = (string) ($json['id'] ?? '');
+            if ($r['codigo'] < 200 || $r['codigo'] >= 300 || $idMedia === '') {
+                return ['ok' => false, 'wamid' => '', 'error' => (string) ($json['error']['message'] ?? ('Subida HTTP ' . $r['codigo']))];
+            }
+            $doc = ['id' => $idMedia, 'filename' => $nombre];
+            if (trim($leyenda) !== '') {
+                $doc['caption'] = mb_substr(trim($leyenda), 0, 1000);
+            }
+            $r = ($this->http)(self::API . $cred['phone_number_id'] . '/messages', $cred['access_token'], [
+                'messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => $telefono,
+                'type' => 'document', 'document' => $doc,
+            ]);
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'wamid' => '', 'error' => 'No se pudo conectar con WhatsApp.'];
+        }
+        $json = json_decode((string) $r['cuerpo'], true);
+        if ($r['codigo'] >= 200 && $r['codigo'] < 300 && !empty($json['messages'][0]['id'])) {
+            return ['ok' => true, 'wamid' => (string) $json['messages'][0]['id'], 'error' => ''];
+        }
+        return ['ok' => false, 'wamid' => '', 'error' => (string) ($json['error']['message'] ?? ('HTTP ' . $r['codigo']))];
+    }
+
     /** @return array{codigo:int, cuerpo:string} */
     public static function post(string $url, string $token, array $payload): array
     {
         $ch = curl_init($url);
+        $multipart = !empty($payload['__multipart']);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
-            CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $token, 'Content-Type: application/json'],
-            CURLOPT_TIMEOUT        => 20,
+            // Subida de archivos (/media): multipart con el archivo; lo demás, JSON.
+            CURLOPT_POSTFIELDS     => $multipart
+                ? ['messaging_product' => 'whatsapp', 'type' => $payload['mime'], 'file' => new \CURLFile($payload['archivo'], $payload['mime'], $payload['nombre'])]
+                : json_encode($payload, JSON_UNESCAPED_UNICODE),
+            CURLOPT_HTTPHEADER     => $multipart ? ['Authorization: Bearer ' . $token] : ['Authorization: Bearer ' . $token, 'Content-Type: application/json'],
+            CURLOPT_TIMEOUT        => $multipart ? 120 : 20,
             CURLOPT_CONNECTTIMEOUT => 8,
         ]);
         $cuerpo = curl_exec($ch);

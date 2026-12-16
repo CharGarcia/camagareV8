@@ -31,7 +31,8 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
 <div class="alert alert-info bg-info bg-opacity-10 border-info border-opacity-25 py-2 px-3 small">
     <i class="bi bi-info-circle me-1"></i>
     Los usuarios habilitados pueden consultar por WhatsApp el stock y precio de productos, los datos y el saldo de
-    clientes y el resumen de ventas, <strong>con sus mismos permisos</strong> del sistema. Cada usuario vincula su
+    clientes y el resumen de ventas, y pedir reportes en Excel o PDF (ventas, compras, cuentas por cobrar y por pagar),
+    <strong>con sus mismos permisos</strong> del sistema. Cada usuario vincula su
     celular en <strong>Mi perfil → WhatsApp</strong>.
 </div>
 
@@ -39,6 +40,7 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
     <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#awc-general" type="button"><i class="bi bi-sliders me-1"></i>General</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#awc-usuarios" type="button"><i class="bi bi-people me-1"></i>Usuarios</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#awc-consumo" type="button"><i class="bi bi-graph-up me-1"></i>Consumo</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#awc-probar" type="button"><i class="bi bi-chat-dots me-1"></i>Probar</button></li>
 </ul>
 
 <div class="tab-content card border-0 border-start border-end border-bottom shadow-sm rounded-bottom-3 bg-white p-3">
@@ -169,7 +171,7 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
                     <tbody>
                     <?php
                     $res = ['respondido' => 'Respondido', 'sin_creditos' => 'Sin créditos', 'error' => 'Error', 'rechazado' => 'No atendido', 'en_curso' => 'En curso'];
-                    $herr = ['buscar_cliente' => 'Clientes', 'buscar_producto' => 'Productos', 'saldo_cliente' => 'Saldos', 'resumen_ventas' => 'Ventas'];
+                    $herr = ['buscar_cliente' => 'Clientes', 'buscar_producto' => 'Productos', 'saldo_cliente' => 'Saldos', 'resumen_ventas' => 'Ventas', 'generar_reporte' => 'Reporte'];
                     foreach ($datos['acciones'] as $a):
                         $hs = array_filter(explode(',', (string) $a['herramientas']));
                         $hs = $hs ? implode(', ', array_map(fn($x) => $herr[$x] ?? $x, $hs)) : 'Conversación'; ?>
@@ -181,6 +183,26 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
                 </table>
             </div>
         </div>
+    </div>
+
+    <!-- Probar: conversación con el asistente desde el sistema, sin WhatsApp -->
+    <div class="tab-pane fade" id="awc-probar">
+        <div class="alert alert-warning bg-warning bg-opacity-10 border-warning border-opacity-25 py-2 px-3 small">
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            Escribe como lo harías por WhatsApp. Responde con <strong>tus</strong> permisos y usa la IA real, así que
+            <strong>consume créditos</strong> igual que por WhatsApp. Los reportes no se generan aquí: el asistente solo
+            te dice qué archivo enviaría (sin costo). Para probar, debes estar habilitado en la pestaña Usuarios.
+        </div>
+        <?php if ($modo === 'apagado'): ?>
+            <div class="text-muted small">El asistente está apagado en esta empresa.</div>
+        <?php else: ?>
+            <div id="awc-chat" class="border rounded-3 p-2 mb-2 bg-light" style="height:360px;overflow-y:auto;font-size:.85rem;"></div>
+            <form id="awc-form-probar" class="d-flex gap-2" autocomplete="off">
+                <input type="text" class="form-control form-control-sm" id="awc-probar-texto" maxlength="1000" placeholder="Ej.: ¿cuánto me debe Juan Pérez?">
+                <button type="submit" class="btn btn-sm btn-success text-nowrap" id="awc-probar-enviar"><i class="bi bi-send me-1"></i>Enviar</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" id="awc-probar-limpiar" title="Empezar una conversación nueva"><i class="bi bi-arrow-counterclockwise"></i></button>
+            </form>
+        <?php endif; ?>
     </div>
 </div>
 

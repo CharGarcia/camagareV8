@@ -1,12 +1,12 @@
 ---
 titulo: Asistente WhatsApp
-resumen: Activa el asistente con inteligencia artificial que responde por WhatsApp a los usuarios de la empresa — stock, precios, saldos de clientes y ventas — y decide quién lo usa.
+resumen: Activa el asistente con inteligencia artificial que responde por WhatsApp a los usuarios de la empresa — stock, precios, saldos de clientes, ventas y reportes en Excel o PDF —, decide quién lo usa y pruébalo desde el sistema.
 categoria: Configuración
 ruta_modulo: modulos/asistente-whatsapp-config
 tipo: modulo
 visibilidad: todos
-etiquetas: asistente whatsapp, bot whatsapp, inteligencia artificial, ia, chatbot, consultar por whatsapp, stock por whatsapp, saldo de clientes por whatsapp, ventas por whatsapp, créditos, creditos del asistente, modo propio, modo compartido, aviso de privacidad, habilitar usuarios
-version: 1.0
+etiquetas: asistente whatsapp, bot whatsapp, inteligencia artificial, ia, chatbot, consultar por whatsapp, stock por whatsapp, saldo de clientes por whatsapp, ventas por whatsapp, créditos, creditos del asistente, modo propio, modo compartido, aviso de privacidad, habilitar usuarios, reportes por whatsapp, probar asistente, aviso de créditos
+version: 1.1
 orden: 12
 estado: activo
 ---
@@ -56,6 +56,25 @@ Hay dos formas de tenerlo (el **modo**):
    *Celular vinculado* muestra quién ya vinculó su celular.
 6. Cada usuario habilitado vincula su celular en **Mi perfil → WhatsApp**.
 
+## Probar el asistente sin WhatsApp
+
+La pestaña **Probar** es una conversación con el asistente dentro del sistema: escriba como lo
+haría por WhatsApp y vea qué respondería.
+
+- Responde con **sus** permisos, igual que a usted por WhatsApp. Para probar, usted debe estar
+  habilitado en la pestaña **Usuarios**.
+- Usa la inteligencia artificial real, así que las consultas de datos **consumen créditos**
+  (debajo de cada respuesta se indica cuántos).
+- Los reportes **no** se generan en la prueba: el asistente solo dice qué archivo enviaría, sin
+  costo.
+- El botón con la flecha circular empieza una conversación nueva.
+
+## Aviso de créditos en la barra superior
+
+Cuando la empresa usó el **80 %** de sus créditos del mes, a los usuarios de nivel 2 y 3 con
+este módulo les aparece en la barra superior un ícono de robot con el porcentaje usado (rojo al
+llegar al 100 %). Al pulsarlo abre la pestaña **Consumo**.
+
 ## Campos del formulario
 
 | Campo | Obligatorio | Qué significa |
@@ -66,17 +85,26 @@ Hay dos formas de tenerlo (el **modo**):
 | Atiende desde / Hasta | No | Fuera de ese horario el asistente responde que no está atendiendo. Puede cruzar la medianoche (22:00 a 06:00). Vacías = todo el día. |
 | Aviso de privacidad | Sí, para activar | Se acepta una sola vez y queda registrado quién y cuándo. |
 
+En **Consumo**, la columna *Consulta* dice *Reporte* cuando el mensaje generó un archivo.
+
 ## Permisos
 
 - **Ver** el módulo: ver la configuración, los usuarios y el consumo.
 - **Modificar**: cambiar el modo, el horario, el límite y habilitar usuarios.
 - Lo que cada usuario puede consultar por WhatsApp depende de **sus** permisos en Productos,
   Clientes, Cuentas por Cobrar y Reporte de Ventas, y de si tiene acceso total.
+- Los reportes que puede pedir son los que puede **ver**: Reporte de Ventas, Reporte de Compras,
+  Cuentas por Cobrar y Cuentas por Pagar. El archivo respeta además los vendedores que puede
+  ver y la personalización de columnas de la empresa y del usuario.
+- **Probar** lo puede usar quien ve el módulo y está habilitado en Usuarios.
 
 ## Reglas de negocio
 
-- **Créditos**: cada consulta de datos usa **1 crédito**. Saludar, agradecer o preguntar qué
-  puede hacer no consume. Si la inteligencia artificial falla, el crédito se devuelve.
+- **Créditos**: cada consulta de datos usa **1 crédito** y cada reporte en Excel o PDF, **2**.
+  Saludar, agradecer o preguntar qué puede hacer no consume. Si la inteligencia artificial falla,
+  o el reporte no se puede generar o enviar, los créditos se devuelven.
+- **Reportes**: hasta 2 por mensaje y 20 por usuario y día; en ventas y compras, un período de
+  hasta un año. Salen solo documentos de producción.
 - Los créditos del plan se renuevan el 1.º de cada mes y **no se acumulan**. Un paquete extra
   vence al cerrar el mes siguiente a la compra. Se gasta primero lo que vence antes.
 - Al quedar menos del 20 %, el asistente lo avisa al final de cada respuesta. Sin créditos,
@@ -109,3 +137,5 @@ Hay dos formas de tenerlo (el **modo**):
 
 - **1.0** — Versión inicial (16-12-2026): consultas de productos, clientes, saldos y ventas; modos
   propio y compartido; créditos; horario; usuarios habilitados.
+- **1.1** — Reportes en Excel o PDF por WhatsApp (2 créditos), pestaña **Probar** y aviso de
+  créditos al 80 % en la barra superior (16-12-2026).

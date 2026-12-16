@@ -26,6 +26,9 @@ class AsistenteWhatsappRules
     /** Intentos fallidos de vinculación por teléfono en una hora. */
     public const MAX_INTENTOS_VINCULACION = 5;
     public const MINUTOS_CODIGO = 15;
+    /** Reportes en Excel/PDF (fase 2): por mensaje y por usuario y día. */
+    public const MAX_REPORTES_MENSAJE = 2;
+    public const MAX_REPORTES_DIA = 20;
 
     /**
      * Teléfono a solo dígitos con código de país. Un celular ecuatoriano escrito como
