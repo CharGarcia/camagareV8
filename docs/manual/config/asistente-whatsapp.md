@@ -5,8 +5,8 @@ categoria: Configuración
 ruta_modulo: config/asistente-whatsapp
 tipo: modulo
 visibilidad: superadmin
-etiquetas: asistente whatsapp, número central, numero central, modo compartido, planes de créditos, paquetes de créditos, tope de gasto, costo ia, anthropic, haiku, webhook central, clave secreta, consumo por empresa, documentos por whatsapp, lectura de fotos, notas de voz, openai, transcripción, plantilla de reportes, solicitudes de paquetes, acreditar créditos
-version: 1.3
+etiquetas: asistente whatsapp, número central, numero central, modo compartido, planes de créditos, paquetes de créditos, tope de gasto, costo ia, anthropic, haiku, webhook central, clave secreta, consumo por empresa, documentos por whatsapp, lectura de fotos, notas de voz, openai, transcripción, plantilla de reportes, solicitudes de paquetes, acreditar créditos, mismo número, número compartido, paginador de empresas, ayuda de campos
+version: 1.4
 orden: 0
 estado: activo
 ---
@@ -54,6 +54,28 @@ WhatsApp (CaMaGaRe)**. La configuración de cada empresa está en el artículo *
 8. **Paquetes** (pestaña Planes): escriba los paquetes que las empresas pueden pedir, separados
    por coma, en la forma `créditos:precio` (el precio es solo de referencia), por ejemplo
    `50:5, 100:9`. Hasta 6.
+
+Cada campo tiene un ícono **(?)**: al pasar el mouse explica qué es y de dónde se copia en Meta,
+Anthropic u OpenAI. La pestaña **Empresas** muestra 25, 50 o 100 empresas por página, con buscador
+por nombre o RUC.
+
+## Usar el mismo número de la empresa que administra el sistema
+
+El número central puede ser el mismo que la empresa ya tiene en su *Configuración de WhatsApp*.
+Copie de allí el *Identificador del número de teléfono* (Phone Number ID), el *Identificador de la
+cuenta* (WABA ID) y el *Identificador de verificación*. El **token** y la **clave secreta de la
+app** no se pueden copiar de esa pantalla porque están cifrados: cópielos de Meta (son los mismos
+si es la misma app). No hay que tocar el webhook en Meta.
+
+Con el número compartido, el sistema reparte cada mensaje:
+
+- **Al asistente**: los códigos «VINCULAR ######» y los mensajes de usuarios con el celular
+  vinculado que tengan alguna empresa en modo compartido.
+- **Al Chat de WhatsApp de la empresa**: todos los demás (clientes, proveedores, usuarios sin
+  asistente) y los estados de los mensajes enviados.
+
+La pantalla lo avisa debajo del Phone Number ID. Un usuario vinculado que quiera hablar con una
+persona (soporte) debe escribir desde otro número o desvincularse con **desvincular**.
 
 ## Solicitudes de paquetes
 
@@ -154,3 +176,5 @@ propia pantalla; aquí solo se ve.
   (16-12-2026). Requiere `database/2026-12-16_asistente_whatsapp_fase3.sql`.
 - **1.3** — Notas de voz con OpenAI, plantilla de reportes programados, paquetes y solicitudes de
   paquetes de las empresas (16-12-2026). Requiere `database/2026-12-16_asistente_whatsapp_fase4.sql`.
+- **1.4** — El número central puede ser el mismo de la empresa que administra el sistema; ayuda
+  **(?)** en cada campo; paginador en la pestaña Empresas (16-12-2026).

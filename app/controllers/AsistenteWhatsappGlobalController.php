@@ -62,7 +62,9 @@ class AsistenteWhatsappGlobalController extends Controller
         $this->requireAuth();
         $this->requireNivel(3);
         try {
-            $this->json(['ok' => true, 'empresas' => $this->svc->empresas(mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 100))]);
+            $r = $this->svc->empresas(mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 100), (int) ($_GET['pagina'] ?? 1), (int) ($_GET['por_pagina'] ?? 25));
+            $this->json(['ok' => true, 'empresas' => $r['filas'], 'total' => $r['total'], 'pagina' => $r['pagina'],
+                'paginas' => $r['paginas'], 'por_pagina' => $r['por_pagina']]);
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['accion' => 'asistente_whatsapp:empresas']);
             $this->json(['ok' => false, 'mensaje' => 'No se pudo cargar la lista de empresas.']);

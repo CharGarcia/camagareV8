@@ -24,6 +24,10 @@ use App\repositories\modulos\WhatsappMensajeRepository;
  *    asistente (firma siempre obligatoria); en el número propio de una empresa, los
  *    códigos «VINCULAR ######» y los usuarios vinculados con el asistente en modo
  *    propio también, y el resto sigue al Chat de WhatsApp de siempre.
+ *  - Número compartido: si el número central es también el de una empresa (la que
+ *    administra el sistema), los códigos «VINCULAR ######» y los usuarios vinculados con
+ *    alguna empresa en modo compartido van al asistente; los demás (clientes) y los
+ *    estados de los mensajes van al Chat de WhatsApp de esa empresa.
  */
 class WhatsappWebhookService
 {
@@ -126,6 +130,11 @@ class WhatsappWebhookService
                         continue;
                     }
                     $res['aceptados']++;
+                    $empresa = $this->config($phoneNumberId);   // ¿es también el número de una empresa?
+                    if ($empresa !== null) {
+                        $this->procesarNumeroCompartido($empresa['id_empresa'], $value, $res);
+                        continue;
+                    }
                     foreach ((array) ($value['messages'] ?? []) as $message) {
                         if (is_array($message)) {
                             $this->alAsistente('central', $message, $res);
@@ -212,6 +221,26 @@ class WhatsappWebhookService
                 continue;
             }
             $this->guardarEntrante($idEmpresa, $message, $contactName, $res);
+        }
+    }
+
+    /**
+     * Número central que es también el de una empresa: los usuarios del asistente van al
+     * asistente y el resto al Chat de WhatsApp de la empresa, como cualquier número propio.
+     */
+    private function procesarNumeroCompartido(int $idEmpresa, array $value, array &$res): void
+    {
+        $this->procesarCambio($idEmpresa, ['statuses' => $value['statuses'] ?? []], $res);
+        $contactName = (string) ($value['contacts'][0]['profile']['name'] ?? '');
+        foreach ((array) ($value['messages'] ?? []) as $message) {
+            if (!is_array($message)) {
+                continue;
+            }
+            if ($this->asistente->esParaCentral($message)) {
+                $this->alAsistente('central', $message, $res);
+            } else {
+                $this->guardarEntrante($idEmpresa, $message, $contactName, $res);
+            }
         }
     }
 

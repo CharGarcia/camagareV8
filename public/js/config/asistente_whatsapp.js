@@ -129,13 +129,46 @@
     const opcionesPlan = (sel) => (window.AW_PLANES || []).map(p =>
         `<option value="${p.id}" ${String(p.id) === String(sel) ? 'selected' : ''}>${esc(p.nombre)} (${p.creditos_mes})</option>`).join('');
 
-    window.AW_cargarEmpresas = async function () {
+    // Paginador de la pestaña Empresas (la página y el total los calcula el servidor).
+    let paginaEmpresas = 1;
+
+    function pintarPaginador(res) {
+        const info = document.getElementById('aw-empresas-info');
+        const ul = document.getElementById('aw-empresas-pag');
+        if (!info || !ul) return;
+        const desde = res.total ? (res.pagina - 1) * res.por_pagina + 1 : 0;
+        const hasta = Math.min(res.total, res.pagina * res.por_pagina);
+        info.textContent = res.total ? `Mostrando ${desde}–${hasta} de ${res.total} empresas` : '';
+        const item = (p, txt, activo, deshab) => `<li class="page-item ${activo ? 'active' : ''} ${deshab ? 'disabled' : ''}">
+            <a class="page-link" href="#" data-pagina="${p}">${txt}</a></li>`;
+        const ini = Math.max(1, res.pagina - 2), fin = Math.min(res.paginas, res.pagina + 2);
+        let h = item(1, '«', false, res.pagina === 1) + item(res.pagina - 1, '‹', false, res.pagina === 1);
+        for (let p = ini; p <= fin; p++) h += item(p, p, p === res.pagina, false);
+        h += item(res.pagina + 1, '›', false, res.pagina === res.paginas) + item(res.paginas, '»', false, res.pagina === res.paginas);
+        ul.innerHTML = res.paginas > 1 ? h : '';
+    }
+
+    document.getElementById('aw-empresas-pag')?.addEventListener('click', (e) => {
+        const a = e.target.closest('[data-pagina]');
+        if (!a) return;
+        e.preventDefault();
+        if (a.parentElement.classList.contains('disabled') || a.parentElement.classList.contains('active')) return;
+        AW_cargarEmpresas(parseInt(a.dataset.pagina, 10));
+    });
+    document.getElementById('aw-por-pagina')?.addEventListener('change', () => AW_cargarEmpresas(1));
+
+    window.AW_cargarEmpresas = async function (pagina) {
+        // Sin página (buscar) vuelve a la 1; al guardar una fila se recarga la página actual.
+        if (typeof pagina === 'number') paginaEmpresas = pagina;
         const body = document.getElementById('aw-empresas-body');
         body.innerHTML = '<tr><td colspan="6" class="text-muted">Cargando…</td></tr>';
         try {
             const q = encodeURIComponent(document.getElementById('aw-buscar').value.trim());
-            const res = await (await fetch(`${URL_BASE}?action=empresas&q=${q}`)).json();
+            const pp = document.getElementById('aw-por-pagina')?.value || 25;
+            const res = await (await fetch(`${URL_BASE}?action=empresas&q=${q}&pagina=${paginaEmpresas}&por_pagina=${pp}`)).json();
             if (!res.ok) { body.innerHTML = `<tr><td colspan="6" class="text-danger">${esc(res.mensaje)}</td></tr>`; return; }
+            paginaEmpresas = res.pagina;
+            pintarPaginador(res);
             if (!res.empresas.length) { body.innerHTML = '<tr><td colspan="6" class="text-muted">Sin resultados.</td></tr>'; return; }
             body.innerHTML = res.empresas.map(e => {
                 const nombre = e.nombre_comercial || e.nombre;
@@ -195,6 +228,11 @@
         if (await enviar('agregarCreditos', fd, false)) AW_cargarEmpresas();
     };
 
-    document.getElementById('aw-tab-empresas')?.addEventListener('shown.bs.tab', () => AW_cargarEmpresas(), { once: true });
-    document.getElementById('aw-buscar')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); AW_cargarEmpresas(); } });
+    document.getElementById('aw-tab-empresas')?.addEventListener('shown.bs.tab', () => AW_cargarEmpresas(1), { once: true });
+    document.getElementById('aw-buscar')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); AW_cargarEmpresas(1); } });
+
+    // Ícono (?) de ayuda de cada campo.
+    if (typeof bootstrap !== 'undefined') {
+        document.querySelectorAll('.aw-ayuda[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el, { trigger: 'hover focus' }));
+    }
 })();

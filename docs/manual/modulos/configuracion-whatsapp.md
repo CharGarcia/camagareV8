@@ -6,7 +6,7 @@ ruta_modulo: modulos/configuracion-whatsapp
 tipo: modulo
 visibilidad: todos
 etiquetas: whatsapp, configurar whatsapp, meta, cloud api, token, identificador de acceso, clave secreta de la app, app secret, webhook, firma, phone number id, waba, avisos de mensajes no leidos
-version: 1.2
+version: 1.3
 orden: 10
 estado: activo
 ---
@@ -66,6 +66,10 @@ de mensajes no leídos.
   tiempo), el sistema lo guarda una sola vez.
 - **Empresa inactiva**: si la empresa está inactiva, los mensajes que lleguen a su número
   se ignoran.
+- **Número compartido con el asistente de CaMaGaRe**: si este número es también el número
+  central del Asistente WhatsApp, los mensajes de los usuarios vinculados al asistente (y los
+  códigos «VINCULAR») los atiende el asistente y no aparecen en el Chat; los de los clientes
+  siguen llegando al Chat como siempre.
 
 ## Integraciones con otros módulos
 
@@ -85,6 +89,8 @@ Chat de WhatsApp, Plantillas de WhatsApp, Campañas de WhatsApp, envío de docum
 
 ## Historial de cambios
 
+- **1.3** — 16-12-2026: el número de la empresa puede ser también el número central del
+  Asistente WhatsApp (los usuarios vinculados van al asistente; los clientes, al Chat).
 - **1.2** — 16-12-2026: si la empresa activa el **Asistente WhatsApp** en modo propio, los
   mensajes de sus usuarios vinculados (y los códigos «VINCULAR») los atiende el asistente y no
   aparecen en el Chat. Ver el artículo *Asistente WhatsApp*.

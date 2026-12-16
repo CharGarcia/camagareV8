@@ -168,7 +168,17 @@ class AsistenteWhatsappRepository extends BaseRepository
     }
 
     /** Empresas activas con su configuración del asistente (pantalla del superadmin). */
-    public function empresasConConfig(string $buscar = ''): array
+    /** Total de empresas activas que coinciden con la búsqueda (paginador de la pestaña Empresas). */
+    public function contarEmpresasConConfig(string $buscar = ''): int
+    {
+        $p = [];
+        $cond = FiltrosBusqueda::condicionTexto(['e.nombre', 'e.nombre_comercial', 'e.ruc'], $buscar, $p, 'bq');
+        $st = $this->db->prepare("SELECT COUNT(*) FROM empresas e WHERE e.estado = '1' AND e.eliminado = false" . ($cond !== '' ? " AND {$cond}" : ''));
+        $st->execute($p);
+        return (int) $st->fetchColumn();
+    }
+
+    public function empresasConConfig(string $buscar = '', int $limite = 25, int $desde = 0): array
     {
         $p = [];
         $cond = FiltrosBusqueda::condicionTexto(['e.nombre', 'e.nombre_comercial', 'e.ruc'], $buscar, $p, 'bq');
@@ -183,7 +193,7 @@ class AsistenteWhatsappRepository extends BaseRepository
                LEFT JOIN asistente_planes p ON p.id = c.id_plan
               WHERE e.estado = '1' AND e.eliminado = false" . ($cond !== '' ? " AND {$cond}" : '') . "
               ORDER BY (COALESCE(c.modo, 'apagado') = 'apagado'), e.nombre_comercial, e.nombre, e.id
-              LIMIT 300"
+              LIMIT " . max(1, min(200, $limite)) . " OFFSET " . max(0, $desde)
         );
         $st->execute($p);
         return $st->fetchAll(PDO::FETCH_ASSOC);
@@ -250,6 +260,21 @@ class AsistenteWhatsappRepository extends BaseRepository
      * Empresas en las que el usuario puede usar el asistente con el modo dado: empresa
      * activa, usuario asignado y habilitado.
      */
+    /** Empresa activa que usa este Phone Number ID en su Configuración de WhatsApp (número compartido). */
+    public function empresaConNumero(string $phoneNumberId): ?string
+    {
+        $st = $this->db->prepare(
+            "SELECT COALESCE(NULLIF(TRIM(e.nombre_comercial), ''), e.nombre)
+               FROM empresa_whatsapp_config w
+               JOIN empresas e ON e.id = w.id_empresa AND e.estado = '1' AND e.eliminado = false
+              WHERE w.phone_number_id = :p AND w.status = TRUE AND w.eliminado = FALSE
+              ORDER BY w.id LIMIT 1"
+        );
+        $st->execute([':p' => $phoneNumberId]);
+        $n = $st->fetchColumn();
+        return $n === false ? null : (string) $n;
+    }
+
     public function empresasDelUsuario(int $idUsuario, string $modo): array
     {
         $st = $this->db->prepare(

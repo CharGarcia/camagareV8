@@ -444,3 +444,9 @@ CRM): permisos, registros propios, empresa inactiva, saldo agotado y concurrenci
   - Prueba `php tools/test_asistente_whatsapp.php` → TODO OK (sección en
     `tools/test_asistente_whatsapp_fase4.inc.php`, transcriptor, Meta y exportación dobles).
     Sin probar con OpenAI, Meta ni Anthropic reales.
+- 16-12-2026: **número compartido** (sin commit, sin SQL): el número central puede ser también
+  el de una empresa (`empresa_whatsapp_config` con el mismo `phone_number_id`). El webhook valida
+  la firma con la clave central y reparte por mensaje (`WhatsappWebhookService::procesarNumeroCompartido`
+  + `AsistenteWhatsappService::esParaCentral`): código VINCULAR o usuario vinculado con alguna
+  empresa en compartido → asistente; lo demás y los `statuses` → Chat de la empresa. Además:
+  ayuda (?) por campo y paginador (25/50/100) en `/config/asistente-whatsapp` → Empresas.

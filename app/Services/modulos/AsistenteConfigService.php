@@ -59,6 +59,8 @@ class AsistenteConfigService
             'tope_usd_mes'        => $g['tope_usd_mes'] ?? null,
             'pausado'             => in_array($g['pausado'] ?? false, [true, 't', 'true', 1, '1'], true),
             'costo_mes'           => $this->repo->costoCompartidoMes($periodo),
+            'empresa_mismo_numero' => trim((string) ($g['phone_number_id'] ?? '')) !== ''
+                ? $this->repo->empresaConNumero(trim((string) $g['phone_number_id'])) : null,
             // Fase 4
             'fase4'               => $this->repo->fase4Disponible(),
             'pista_openai'        => SecretoGuardado::pista(SecretoGuardado::leer($g['openai_api_key'] ?? '')),
@@ -163,15 +165,23 @@ class AsistenteConfigService
         });
     }
 
-    public function empresas(string $buscar): array
+    public const EMPRESAS_POR_PAGINA = [25, 50, 100];
+
+    /** @return array{filas:array, total:int, pagina:int, paginas:int, por_pagina:int} */
+    public function empresas(string $buscar, int $pagina = 1, int $porPagina = 25): array
     {
-        $filas = $this->repo->empresasConConfig($buscar);
+        $porPagina = in_array($porPagina, self::EMPRESAS_POR_PAGINA, true) ? $porPagina : 25;
+        $total = $this->repo->contarEmpresasConConfig($buscar);
+        $paginas = max(1, (int) ceil($total / $porPagina));
+        $pagina = min(max(1, $pagina), $paginas);
+        $filas = $this->repo->empresasConConfig($buscar, $porPagina, ($pagina - 1) * $porPagina);
         foreach ($filas as &$f) {
             $s = in_array($f['modo'], ['compartido', 'propio'], true) ? $this->creditos->saldo((int) $f['id_empresa']) : null;
             $f['saldo'] = $s && $s['controlado'] ? $s['saldo'] : null;
             $f['usado_pct'] = $s && $s['controlado'] ? $s['usado_pct'] : null;
         }
-        return $filas;
+        unset($f);
+        return ['filas' => $filas, 'total' => $total, 'pagina' => $pagina, 'paginas' => $paginas, 'por_pagina' => $porPagina];
     }
 
     /** El superadmin asigna modo y plan (decisión 7: plan manual). */

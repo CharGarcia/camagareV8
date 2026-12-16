@@ -145,6 +145,25 @@ class AsistenteWhatsappService
     }
 
     /**
+     * Un mensaje al número central cuando ese número es también el de una empresa:
+     * ¿es para el asistente? Sí si es un código de vinculación o si lo escribe un usuario
+     * vinculado que tiene alguna empresa en modo compartido. Lo demás (clientes, o usuarios
+     * sin asistente) va al Chat de WhatsApp de la empresa dueña del número.
+     */
+    public function esParaCentral(array $message): bool
+    {
+        if (!$this->disponible()) {
+            return false;
+        }
+        if (AsistenteWhatsappRules::codigoVinculacion((string) ($message['text']['body'] ?? '')) !== null) {
+            return true;
+        }
+        $tel = AsistenteWhatsappRules::normalizarTelefono((string) ($message['from'] ?? ''));
+        $u = $tel !== '' ? $this->repo->usuarioPorTelefono($tel) : null;
+        return $u !== null && $this->repo->empresasDelUsuario((int) $u['id'], 'compartido') !== [];
+    }
+
+    /**
      * Guarda el mensaje (una sola vez) y deja la conversación en cola.
      * @return string encolado | duplicado | vinculacion | ignorado
      */
