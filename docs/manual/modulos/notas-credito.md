@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/notas_credito
 tipo: modulo
 visibilidad: todos
-etiquetas: falta completar, campo obligatorio, campo vacio, texto gris, cursor en el campo, nota de credito, notas de credito, devolucion, descuento, anular factura, corregir factura, sri, buscar nota de credito, buscador, filtros, filtrar notas de credito, buscar por producto, filtro de fechas, documento modificado, chips, aparecen notas que no busque, resultados que no corresponden, buscar por clave de acceso, lote, lotes, nup, serial, numero de serie, caducidad, vencimiento, fecha de vencimiento, devolver al inventario, reingreso de stock, devolucion de mercaderia, lote equivocado, bodega de reintegro, sin bodegas asignadas, no tiene bodegas, no se refleja en inventario, no aparece en inventario, no devolvio stock, informacion adicional, info adicional, limite de caracteres, maximo 300 caracteres, value too long, no se pudo guardar la nota, codigo, codigo del producto, columna codigo, buscar por codigo, iva, tarifa iva, iva 12, 12%, iva anterior, iva historico, factura año anterior, exento, no objeto de impuesto, tarifa 0, descuento por pronto pago, pronto pago, descuento posterior, descuento comercial, rebaja de precio, bonificacion, no afecta inventario, sin afectar inventario, sin devolver mercaderia, nota de credito sin productos, linea libre, linea manual, subtotal negativo, valor negativo, descuento mayor, sin bodega, invalid input syntax for type integer, vendedor, asesor, vendedor de la nota de credito, cambiar vendedor, comision, motivo, cambiar vendedor nota autorizada, corregir vendedor, vendedor de la factura, vendedor equivocado, vendedor del cliente, imprimir, impresora, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, pdf en dos hojas, segunda hoja casi vacia, totales en otra pagina, el pdf corta la pagina, hoja de mas, registrar otra nota, nueva nota despues de guardar, seguir en esta, crear otra, elegir lote, escoger lote, que lote devolver, columna lote, columna nup, devolver a otro lote, lote no salio con la factura, solo quedan por devolver, numero saltado, se salto un numero, falta un numero, no sigue el secuencial, secuencial no consecutivo, error 45, secuencial registrado, no autorizada, reusar numero, estado:eliminada, ver notas eliminadas, nota de credito eliminada, nota borrada, restaurar nota de credito, recuperar nota eliminada, deshacer eliminar, no puedo buscar clientes, no aparecen clientes, no aparecen productos, no puedo buscar productos, usuario nivel 1 no ve clientes, nota de credito migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento
-version: 1.49
+etiquetas: falta completar, campo obligatorio, campo vacio, texto gris, cursor en el campo, nota de credito, notas de credito, devolucion, descuento, anular factura, corregir factura, sri, buscar nota de credito, buscador, filtros, filtrar notas de credito, buscar por producto, filtro de fechas, documento modificado, chips, aparecen notas que no busque, resultados que no corresponden, buscar por clave de acceso, lote, lotes, nup, serial, numero de serie, caducidad, vencimiento, fecha de vencimiento, devolver al inventario, reingreso de stock, devolucion de mercaderia, lote equivocado, bodega de reintegro, sin bodegas asignadas, no tiene bodegas, no se refleja en inventario, no aparece en inventario, no devolvio stock, informacion adicional, info adicional, limite de caracteres, maximo 300 caracteres, value too long, no se pudo guardar la nota, codigo, codigo del producto, columna codigo, buscar por codigo, iva, tarifa iva, iva 12, 12%, iva anterior, iva historico, factura año anterior, exento, no objeto de impuesto, tarifa 0, descuento por pronto pago, pronto pago, descuento posterior, descuento comercial, rebaja de precio, bonificacion, no afecta inventario, sin afectar inventario, sin devolver mercaderia, nota de credito sin productos, linea libre, linea manual, subtotal negativo, valor negativo, descuento mayor, sin bodega, invalid input syntax for type integer, vendedor, asesor, vendedor de la nota de credito, cambiar vendedor, comision, motivo, cambiar vendedor nota autorizada, corregir vendedor, vendedor de la factura, vendedor equivocado, vendedor del cliente, imprimir, impresora, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, pdf en dos hojas, segunda hoja casi vacia, totales en otra pagina, el pdf corta la pagina, hoja de mas, registrar otra nota, nueva nota despues de guardar, seguir en esta, crear otra, elegir lote, escoger lote, que lote devolver, columna lote, columna nup, devolver a otro lote, lote no salio con la factura, solo quedan por devolver, numero saltado, se salto un numero, falta un numero, no sigue el secuencial, secuencial no consecutivo, error 45, secuencial registrado, no autorizada, reusar numero, estado:eliminada, ver notas eliminadas, nota de credito eliminada, nota borrada, restaurar nota de credito, recuperar nota eliminada, deshacer eliminar, no puedo buscar clientes, no aparecen clientes, no aparecen productos, no puedo buscar productos, usuario nivel 1 no ve clientes, nota de credito migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento, boton actualizar, guardar o actualizar, dice actualizar, descripcion cortada, no se ve toda la descripcion, ancho de columna, ensanchar columna, pdf de la nota de credito
+version: 1.51
 orden: 30
 estado: activo
 ---
@@ -88,6 +88,15 @@ completan código, descripción, precio e IVA. Si escribe un código a mano sin 
 de la lista, la línea queda como ítem libre con ese código. Editar la descripción
 limpia el código, porque deja de corresponder al producto.
 
+### Ver la descripción completa de cada ítem
+
+El detalle se ve igual que en **Facturas de Venta**: la **Descripción** muestra
+todo su texto y la fila crece en alto según lo que se escriba (pasadas unas diez
+líneas, el campo muestra su propia barra). Las columnas **Código** y
+**Descripción** se ensanchan arrastrando el borde derecho de su encabezado; con
+**doble clic** en ese borde se ajustan al texto más largo. El ancho elegido queda
+guardado para su usuario.
+
 ### El IVA de cada línea viene de la factura
 
 Al cargar la factura de origen, cada línea toma la **tarifa de IVA con la que se
@@ -166,6 +175,12 @@ mal, hay que gestionarlo como cualquier comprobante autorizado erróneo.
 cambia el vendedor (el vendedor no va en el XML del SRI, solo se usa en los
 reportes), y el cambio queda en el historial del registro. Requiere el permiso de
 modificar. Funciona igual que en **Factura de Venta**.
+
+**Botón Guardar o Actualizar.** El botón del pie dice **Guardar** al crear la nota,
+al abrirla y justo después de guardarla. Pasa a decir **Actualizar** solo cuando la
+nota ya existe y modificas algo (fecha, motivo, bodega, vendedor, ítems o
+información adicional). Si deshaces el cambio, vuelve a decir *Guardar*, igual que en
+**Factura de Venta**.
 
 ## Número saltado: nota de crédito eliminada que ya pasó por el SRI
 
@@ -350,6 +365,11 @@ un botón **Excel** (icono verde) que descarga el detalle y los totales de esa
 nota de crédito puntual. Igual que PDF y XML, solo se habilita cuando el
 documento ya está guardado.
 
+En el **PDF**, el detalle sigue el diseño del PDF de la factura: la descripción y
+el detalle adicional salen completos en varias líneas, y el código y las cifras
+toman el ancho que necesitan (si son muy largos, con letra más estrecha, sin
+salirse de su celda).
+
 ## Buscar y filtrar el listado
 
 Arriba de la tabla hay un solo grupo: el botón del **embudo**, el cuadro de
@@ -506,6 +526,8 @@ nota de crédito **no regenera** ese asiento: queda como lo deja el usuario.
 
 ## Historial de cambios
 
+- **1.51** — El detalle de la nota se ve como en Facturas de Venta: la **Descripción** muestra el texto completo (crece en alto con su contenido) y las columnas Código y Descripción se ensanchan arrastrando el encabezado; el ancho se guarda por usuario. En el **PDF**, una cantidad o un valor grande ensancha su columna en lugar de salirse de la celda. Ver *Ver la descripción completa de cada ítem*.
+- **1.50** — El botón del pie dice **Guardar** al abrir o recién guardar una nota de crédito y cambia a **Actualizar** solo cuando modificas algo. Ver *Editar y eliminar*.
 - **1.49** — Pestaña **Asiento contable** de una **nota de crédito migrada**: su asiento histórico ya se puede corregir y guardar (antes se veía como vista previa, sin poder editarlo). Período contable cerrado lo sigue bloqueando. Ver *Corregir el asiento de una nota de crédito migrada*.
 
 - **1.48** — Al **enviar al SRI**, si en la misma serie hay números **anteriores sin autorizar** (borradores, devueltos o no autorizados) o números libres por debajo, aparece el aviso *Hay secuenciales anteriores sin autorizar* con la lista (los del mismo mes, resaltados). Solo avisa: se puede continuar o cancelar. Ver el artículo *Comprobantes eliminados y números del SRI*.

@@ -84,8 +84,12 @@ usen pantalla y asistente (§3 de CLAUDE.md).
 
 ## 5. Vincular el número del usuario
 
-- En **Mi perfil** el usuario escribe su celular → el sistema le manda un código de 6 dígitos
-  por WhatsApp (plantilla de autenticación) → lo ingresa → queda **verificado**.
+- **Cambio al implementar (16-12-2026)**: el código va al revés. En **Mi perfil** el usuario pulsa
+  «Vincular mi celular» → el sistema muestra «VINCULAR 123456» (vence en 15 min, un solo uso) →
+  el usuario lo **envía** desde su WhatsApp al número central (botón wa.me) o al número propio de
+  su empresa → el webhook vincula el teléfono que lo envió. No necesita plantilla aprobada por
+  Meta ni escribir el número, y prueba que el celular es suyo. 5 códigos errados por hora y
+  teléfono bloquean nuevos intentos.
 - El número es del **usuario** (sirve para todas sus empresas). Un número = un usuario.
 - La empresa (nivel 2/3) decide **qué usuarios pueden usar el asistente** en ella, desde la
   configuración del asistente; puede quitar a cualquiera en cualquier momento.
@@ -341,3 +345,24 @@ CRM): permisos, registros propios, empresa inactiva, saldo agotado y concurrenci
   - Configuración → Whatsapp: el token ya no se muestra; nuevo campo «Clave secreta de la app».
   - Manual `docs/manual/modulos/configuracion-whatsapp.md` (nuevo).
   - Prueba `php tools/test_whatsapp_webhook.php` → TODO OK. Sin probar con Meta real.
+- 16-12-2026: **fase 1 hecha en código** (sin commit):
+  - SQL `database/2026-12-16_asistente_whatsapp_fase1.sql` (requiere el de la fase 0).
+  - `AsistenteWhatsappService` (recepción, vinculación, cola con proceso en vivo
+    `scripts/asistente_whatsapp_tiempo_real.php` + respaldo en el cron, elección de empresa,
+    herramientas `buscar_cliente`, `buscar_producto`, `saldo_cliente`, `resumen_ventas` con los
+    permisos del usuario vía `App\Helpers\ContextoUsuario`), `AsistenteCreditosService` (bolsas
+    con candado), `AsistenteEnvioService`, `AsistenteConfigService`, `AsistenteWhatsappRules`,
+    `AsistenteWhatsappRepository`.
+  - Webhook: el número central va al asistente con firma siempre obligatoria; en un número de
+    empresa, los «VINCULAR ######» y los usuarios vinculados con modo propio van al asistente y
+    no al Chat. El GET de verificación acepta también el token del número central.
+  - Pantallas: `/config/asistente-whatsapp` (nivel 3: número, IA, planes, empresas, consumo),
+    `modulos/asistente-whatsapp-config` (empresa: general, usuarios, consumo) y la tarjeta de
+    Mi perfil. La pestaña «Probar» de §11 y los avisos del navbar al 80/100 % quedan para la
+    fase 2 (hoy el aviso del 80 % va al pie de cada respuesta y el saldo se ve en la pantalla).
+  - Comandos sin IA: ayuda, créditos, cambiar empresa, desvincular. Freno: 10 mensajes/min y 40
+    turnos de conversación sin crédito por día y usuario.
+  - Manuales: `modulos/asistente-whatsapp-config`, `config/asistente-whatsapp`,
+    `guias/asistente-whatsapp`.
+  - Prueba `php tools/test_asistente_whatsapp.php` → TODO OK (IA y Meta falsas, base real en
+    transacción revertida). Sin probar con Meta ni Anthropic reales.

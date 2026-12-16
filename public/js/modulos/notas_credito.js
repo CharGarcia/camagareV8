@@ -10,6 +10,90 @@
     let NC_estadoActual = 'borrador';
     let listadoTarifasIva = [];
 
+    // Detalle de ítems como en Factura de Venta: la Descripción crece en alto con su
+    // texto y Código / Descripción se ensanchan arrastrando el borde del encabezado
+    // (ancho por usuario). Ver public/js/components/detalle_columnas.js. Se crea la
+    // primera vez que se pinta una fila: este modal también vive dentro de Factura de
+    // Venta, donde el componente puede cargarse en otro orden. Sin el componente, el
+    // módulo sigue funcionando igual.
+    let _ncDet = null;
+    function ncDet() {
+        if (_ncDet) return _ncDet;
+        _ncDet = typeof window.CMG_detalleColumnas !== 'function'
+            ? { engancharDescripcion() {}, ajustarDescripciones() {}, pausarAjuste() {} }
+            : window.CMG_detalleColumnas({
+                tabla:   '#nc_tabla_detalle',
+                tbody:   '#nc_detalles_body',
+                modal:   '#modalNC',
+                anchos:  window.NC_DET_ANCHOS || {},
+                modulo:  window.NC_RUTA_MODULO || 'modulos/notas_credito',
+                urlBase: (typeof BASE_URL !== 'undefined') ? BASE_URL : (window.BASE_URL || ''),
+            });
+        return _ncDet;
+    }
+
+    /** Pinta varias filas de una vez sin medir el alto de cada descripción (O(n²)). */
+    function ncEnBloque(fn) {
+        ncDet().pausarAjuste(true);
+        try { fn(); } finally { ncDet().pausarAjuste(false); }
+    }
+
+    // Botón Guardar / Actualizar: "Actualizar" SOLO si la NC ya existe y el usuario
+    // cambió algo respecto de lo cargado del servidor; recién abierta o recién guardada
+    // dice "Guardar" (mismo criterio que Facturas de Venta).
+    let NC_firmaCargada = null;
+    let NC_hayCambios   = false;
+    let NC_timerCambios = null;
+
+    /** Lo editable de la NC, sin textos informativos del cliente. */
+    function NC_firmaEdicion() {
+        const e = NC_capturarEstado();
+        delete e.cliente_nombre;
+        delete e.cliente_ruc;
+        delete e.cliente_direccion;
+        delete e.cliente_correo;
+        return JSON.stringify(e);
+    }
+
+    function NC_pintarBotonGuardar() {
+        const btn = document.getElementById('btnGuardarNC');
+        if (!btn) return;
+        const existente  = !!document.getElementById('nc_id')?.value;
+        const actualizar = existente && NC_hayCambios;
+        btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> ' + (actualizar ? 'Actualizar' : 'Guardar');
+        btn.title = actualizar ? 'Guardar los cambios hechos en esta nota de crédito' : '';
+    }
+
+    function NC_marcarSinCambios() {
+        NC_firmaCargada = document.getElementById('nc_id')?.value ? NC_firmaEdicion() : null;
+        NC_hayCambios = false;
+        NC_pintarBotonGuardar();
+    }
+
+    function NC_sinReferencia() {
+        NC_firmaCargada = null;
+        NC_hayCambios = false;
+        clearTimeout(NC_timerCambios);
+        NC_pintarBotonGuardar();
+    }
+
+    function NC_revisarCambios() {
+        if (NC_firmaCargada === null || !document.getElementById('nc_id')?.value) return;
+        const hay = NC_firmaEdicion() !== NC_firmaCargada;
+        if (hay !== NC_hayCambios) { NC_hayCambios = hay; NC_pintarBotonGuardar(); }
+    }
+
+    // Solo acciones del usuario (isTrusted): la carga dispara eventos por código y no
+    // cuenta como cambio. En el documento, porque los desplegables van fuera del modal.
+    ['input', 'change', 'click'].forEach(tipo => {
+        document.addEventListener(tipo, ev => {
+            if (!ev.isTrusted || NC_firmaCargada === null) return;
+            if (!document.getElementById('modalNC')?.classList.contains('show')) return;
+            clearTimeout(NC_timerCambios);
+            NC_timerCambios = setTimeout(NC_revisarCambios, 250);
+        }, true);
+    });
+
     // Redondeo monetario a 2 decimales: los importes del documento (y del XML del SRI)
     // son siempre de 2 decimales, sin importar los decimales de presentación de la empresa.
     const r2 = v => window.CMG_r2(v); // redondeo común (public/js/app.js): 98,10 × 15% = 14,72, no 14,71
@@ -127,7 +211,7 @@
                     if (e.key === 'Enter') {
                         e.preventDefault();
                         const body = document.getElementById('nc_detalles_body');
-                        const primeraDesc = body && body.querySelector('input[name="det_descripcion[]"]');
+                        const primeraDesc = body && body.querySelector('[name="det_descripcion[]"]');
                         if (primeraDesc) primeraDesc.focus();
                     }
                 });
@@ -281,6 +365,8 @@
             // correo/anular/eliminar, y Guardar vuelve a estar activo (quedaba
             // deshabilitado si la NC anterior se había autorizado).
             toggleBotonesAccion(false, 'borrador');
+            // NC nueva: sin foto de referencia, el botón dice "Guardar".
+            NC_sinReferencia();
             // En una NC nueva, el documento a modificar arranca deshabilitado
             // hasta que se seleccione un cliente.
             NC_setFacturaHabilitada(false);
@@ -384,10 +470,16 @@
             
             actualizarBadgeEstado(data.estado);
             toggleBotonesAccion(true, data.estado);
+            // Mientras carga no hay foto de referencia: "Guardar" (no arrastra el
+            // "Actualizar" de la NC que estaba abierta antes).
+            NC_sinReferencia();
+            let ncCargaOk = false;
+            let ncLotes = null;
+            const ncToken = (window.NC_aperturaToken = (window.NC_aperturaToken || 0) + 1);
 
             // Cargar detalles y datos completos del cliente (incluye cliente_email)
             try {
-                const token = (window.NC_aperturaToken = (window.NC_aperturaToken || 0) + 1);
+                const token = ncToken;
                 const resp = await fetch(`${BASE_URL}/modulos/notas_credito/getNcAjax?id=${data.id}`, { cache: 'no-store' });
                 const result = await resp.json();
                 // Solo pinta la ÚLTIMA nota pedida: si se abren dos seguidas, la
@@ -455,7 +547,8 @@
                     const soloLectura = (data && data._soloLectura === true) || (estadoEfectivo !== 'borrador');
                     NC_setModoLectura(!!soloLectura);
                     // Columnas Lote / NUP con la serie y la factura ya repobladas.
-                    NC_cargarLotesFactura();
+                    ncLotes = NC_cargarLotesFactura();
+                    ncCargaOk = true;
                 }
             } catch (e) {
                 console.error('Error al cargar datos NC:', e);
@@ -523,6 +616,14 @@
             if (typeof window.aplicarFavoritosModal === 'function') window.aplicarFavoritosModal('#modalNC');
 
             modalNC.show();
+
+            // Foto de lo cargado (cuando ya se pintaron los lotes): desde aquí solo un
+            // cambio del usuario pasa el botón a "Actualizar".
+            if (ncCargaOk) {
+                Promise.resolve(ncLotes).catch(() => {}).then(() => setTimeout(() => {
+                    if (ncToken === window.NC_aperturaToken) NC_marcarSinCambios();
+                }, 0));
+            }
         } catch (err) {
             console.error('Error al abrir modal edición:', err);
             Swal.fire('Error', 'Ocurrió un error al cargar la nota de crédito.', 'error');
@@ -584,7 +685,7 @@
         });
 
         // Detalle e información adicional
-        modal.querySelectorAll('#nc_detalles_body input, #nc_detalles_body select, #nc-tbody-info-adicional input')
+        modal.querySelectorAll('#nc_detalles_body input, #nc_detalles_body textarea, #nc_detalles_body select, #nc-tbody-info-adicional input')
             .forEach(el => {
                 if (el.tagName === 'SELECT') el.disabled = !!lock;
                 else el.readOnly = !!lock;
@@ -1041,6 +1142,7 @@
         tableBody.innerHTML = '';
         NC_CARGANDO_FILAS = true;
         try {
+        ncDet().pausarAjuste(true);   // carga en bloque: los altos se miden al final
         detalles.forEach(d => {
             const idTarifa = resolverIdTarifa(d.impuestos, d.id_tarifa_iva);
             agregarFila({
@@ -1058,6 +1160,7 @@
         });
         } finally {
             NC_CARGANDO_FILAS = false;
+            ncDet().pausarAjuste(false);
         }
         calcTotales();
     }
@@ -1067,12 +1170,14 @@
         tableBody.innerHTML = '';
         NC_CARGANDO_FILAS = true;
         try {
+        ncDet().pausarAjuste(true);   // carga en bloque: los altos se miden al final
         detalles.forEach(d => {
             const idTarifa = resolverIdTarifa(d.impuestos, d.id_tarifa_iva);
             agregarFila({ ...d, id_tarifa_iva: idTarifa });
         });
         } finally {
             NC_CARGANDO_FILAS = false;
+            ncDet().pausarAjuste(false);
         }
         calcTotales();
     }
@@ -1211,10 +1316,10 @@
             <td class="ps-3 py-1">
                 <input type="hidden" name="det_id_producto[]" value="${idProducto}">
                 <input type="hidden" name="det_id_venta_detalle[]" value="${idVentaDetalle}">
-                <input type="text" name="det_codigo_principal[]" class="input-detalle" value="${String(codigoPrincipal).replace(/"/g, '&quot;')}" placeholder="Código" autocomplete="off">
+                <input type="text" name="det_codigo_principal[]" class="input-detalle input-codigo" value="${String(codigoPrincipal).replace(/"/g, '&quot;')}" placeholder="Código" autocomplete="off">
             </td>
             <td class="py-1 position-relative">
-                <input type="text" name="det_descripcion[]" class="input-detalle" value="${descripcion}" placeholder="Buscar producto/servicio o escribir..." autocomplete="off">
+                <textarea rows="2" name="det_descripcion[]" class="input-detalle input-descripcion" placeholder="Buscar producto/servicio o escribir..." autocomplete="off"></textarea>
             </td>
             <td class="py-1 nc-col-lote">
                 <select name="det_lote[]" class="input-detalle" data-pre="${NC_escAttr(loteIni)}" onchange="window.NC_cambioLoteFila(this)"></select>
@@ -1245,6 +1350,21 @@
         `;
         
         tableBody.appendChild(tr);
+
+        // Descripción completa, como en Factura de Venta: textarea que crece en alto con
+        // su texto. El valor va por .value (no interpolado en el HTML): comillas o "<"
+        // del texto ya no rompen la fila.
+        const taDesc = tr.querySelector('[name="det_descripcion[]"]');
+        ncDet().engancharDescripcion(taDesc);
+        taDesc.value = descripcion;
+        // Sin saltos de línea (el SRI la recibe como un solo texto): Enter no escribe
+        // uno y, al salir, se colapsan los espacios y saltos de un texto pegado.
+        taDesc.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+        taDesc.addEventListener('blur', () => {
+            const limpio = taDesc.value.replace(/\s+/g, ' ').trim();
+            if (limpio !== taDesc.value) taDesc.value = limpio;
+        });
+
         NC_pintarLotesFila(tr);
         NC_attachProductoAutocomplete(tr);
         window.NC_calcFila(tr.querySelector('input[name="det_cantidad[]"]'));
@@ -1259,7 +1379,7 @@
 
     // Autocomplete de productos/servicios sobre los campos código y descripción de la fila.
     function NC_attachProductoAutocomplete(tr) {
-        const inpDesc = tr.querySelector('input[name="det_descripcion[]"]');
+        const inpDesc = tr.querySelector('[name="det_descripcion[]"]');
         const inpId   = tr.querySelector('input[name="det_id_producto[]"]');
         if (!inpDesc) return;
         let inpActivo = inpDesc;   // input bajo el cual se posiciona el dropdown
@@ -1365,7 +1485,7 @@
 
         const inpId   = tr.querySelector('input[name="det_id_producto[]"]');
         const inpCod  = tr.querySelector('input[name="det_codigo_principal[]"]');
-        const inpDesc = tr.querySelector('input[name="det_descripcion[]"]');
+        const inpDesc = tr.querySelector('[name="det_descripcion[]"]');
         const inpCant = tr.querySelector('input[name="det_cantidad[]"]');
         const inpPrec = tr.querySelector('input[name="det_precio_unitario[]"]');
         const selIva  = tr.querySelector('select[name="det_id_tarifa_iva[]"]');
@@ -1742,7 +1862,7 @@
         const rows = Array.from(tableBody.querySelectorAll('tr.row-det'));
         if (rows.length === 0) { NC_focusYError(document.getElementById('nc_factura_search'), 'Debe agregar al menos un ítem a la nota de crédito.'); return false; }
         for (const tr of rows) {
-            const desc = tr.querySelector('input[name="det_descripcion[]"]');
+            const desc = tr.querySelector('[name="det_descripcion[]"]');
             const cant = tr.querySelector('input[name="det_cantidad[]"]');
             if (!desc.value.trim()) { NC_focusYError(desc, 'La descripción del ítem es obligatoria.'); return false; }
             if (!(parseFloat(cant.value) > 0)) { NC_focusYError(cant, 'La cantidad del ítem debe ser mayor a cero.'); return false; }
@@ -1787,13 +1907,15 @@
             const data = await resp.json();
             if (!data.ok) { Swal.fire('Error', data.mensaje, 'error'); return; }
             window.NC_fetchSearch();
+            // Vendedor guardado: lo que se ve ya es lo guardado.
+            NC_marcarSinCambios();
             Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: data.mensaje || 'Guardado', showConfirmButton: false, timer: 2500, timerProgressBar: true });
         } catch (e) {
             console.error('Error al actualizar el vendedor de la NC:', e);
             Swal.fire('Error', 'No se pudo actualizar el vendedor.', 'error');
         } finally {
             btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Guardar';
+            NC_pintarBotonGuardar();
         }
     }
 
@@ -1827,7 +1949,7 @@
                 id_producto: tr.querySelector('input[name="det_id_producto[]"]').value,
                 id_venta_detalle: (tr.querySelector('input[name="det_id_venta_detalle[]"]')?.value || null),
                 codigo_principal: (tr.querySelector('input[name="det_codigo_principal[]"]')?.value || ''),
-                descripcion: tr.querySelector('input[name="det_descripcion[]"]').value,
+                descripcion: tr.querySelector('[name="det_descripcion[]"]').value,
                 lote_elegido: loteFila.lote,
                 nup_elegido: loteFila.nup,
                 cantidad: cant,
@@ -1931,7 +2053,9 @@
             Swal.fire('Error', 'No se pudo guardar la nota de crédito. Se ha guardado un borrador local.', 'error');
         } finally {
             btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Guardar';
+            // Texto según haya cambios sin guardar: tras guardar bien, la recarga toma la
+            // foto nueva y dice "Guardar"; si falló, sigue "Actualizar".
+            NC_pintarBotonGuardar();
         }
     };
 
@@ -1960,7 +2084,7 @@
                 id_producto: tr.querySelector('input[name="det_id_producto[]"]').value,
                 id_venta_detalle: (tr.querySelector('input[name="det_id_venta_detalle[]"]')?.value || ''),
                 codigo_principal: (tr.querySelector('input[name="det_codigo_principal[]"]')?.value || ''),
-                descripcion: tr.querySelector('input[name="det_descripcion[]"]').value,
+                descripcion: tr.querySelector('[name="det_descripcion[]"]').value,
                 lote_elegido: tr.querySelector('select[name="det_lote[]"]')?.value || '',
                 nup_elegido: tr.querySelector('select[name="det_nup[]"]')?.value || '',
                 cantidad: tr.querySelector('input[name="det_cantidad[]"]').value,
@@ -2066,9 +2190,9 @@
         if (tableBody) {
             NC_limpiarDropdownsProducto();
             tableBody.innerHTML = '';
-            (data.detalles || []).forEach(det => {
+            ncEnBloque(() => (data.detalles || []).forEach(det => {
                 window.NC_agregarFila(det);
-            });
+            }));
         }
 
         NC_renderInfoAdicional(data.info_adicional);

@@ -327,34 +327,65 @@ class ComprasPdfService
         $mL  = $this->marginL;
         $cW  = $this->contentW;
 
+        // Anchos como en el PDF de Factura de Venta: el código y las cifras se miden con
+        // su CONTENIDO real (entre un ancho base y un tope) y la Descripción se queda con
+        // todo lo que sobra. Antes eran anchos fijos: la descripción quedaba angosta
+        // mientras las columnas de números tenían espacio de más.
+        // 'w' = ancho base (deja caber el título); 'max' = tope.
         $cols = [
-            ['key' => 'codp', 'titulo' => "Cod.\nPrincipal",  'w' => 22, 'align' => 'L'],
-            ['key' => 'cant', 'titulo' => "Cantidad",         'w' => 18, 'align' => 'R'],
-            ['key' => 'desc', 'titulo' => "Descripción",      'w' => 82, 'align' => 'L'],
-            ['key' => 'pu',   'titulo' => "Precio\nUnitario", 'w' => 24, 'align' => 'R'],
-            ['key' => 'dcto', 'titulo' => "Descuento",        'w' => 20, 'align' => 'R'],
-            ['key' => 'ptot', 'titulo' => "Precio\nTotal",    'w' => 24, 'align' => 'R'],
+            ['key' => 'codp', 'titulo' => "Cod.\nPrincipal",  'w' => 16.0, 'max' => 42.0, 'align' => 'L'],
+            ['key' => 'cant', 'titulo' => "Cantidad",         'w' => 14.0, 'max' => 28.0, 'align' => 'R'],
+            ['key' => 'desc', 'titulo' => "Descripción",      'w' => 0.0,  'max' => 0.0,  'align' => 'L'],
+            ['key' => 'pu',   'titulo' => "Precio\nUnitario", 'w' => 16.0, 'max' => 30.0, 'align' => 'R'],
+            ['key' => 'dcto', 'titulo' => "Descuento",        'w' => 14.0, 'max' => 26.0, 'align' => 'R'],
+            ['key' => 'ptot', 'titulo' => "Precio\nTotal",    'w' => 16.0, 'max' => 30.0, 'align' => 'R'],
         ];
 
         // "Det. Adicional" solo se dibuja si algún ítem trae información (mismo criterio
-        // que la factura y la liquidación); su ancho sale de la descripción.
+        // que la factura y la liquidación).
         $hayDetalle = false;
         foreach ($detalles as $d) {
             if (trim((string)($d['info_adicional'] ?? '')) !== '') { $hayDetalle = true; break; }
         }
         if ($hayDetalle) {
-            $cols[2]['w'] -= 32;
-            array_splice($cols, 3, 0, [['key' => 'deta', 'titulo' => "Det.\nAdicional", 'w' => 32, 'align' => 'L']]);
+            array_splice($cols, 3, 0, [['key' => 'deta', 'titulo' => "Det.\nAdicional", 'w' => 32.0, 'max' => 0.0, 'align' => 'L']]);
         }
 
-        // Ajustar Descripción para que la suma sea exactamente contentW
-        $sumaW = array_sum(array_column($cols, 'w'));
-        if ($sumaW !== (int)$cW) {
+        // Medir el código y las cifras tal como se imprimen (misma fuente de las filas).
+        $pdf->SetFont('helvetica', '', 7);
+        $medir = [
+            'codp' => fn($d) => (string)($d['codigo_principal'] ?? ($d['producto_codigo'] ?? '')),
+            'cant' => fn($d) => $this->valorXml($d, 'cantidad'),
+            'pu'   => fn($d) => $this->valorXml($d, 'precio_unitario'),
+            'dcto' => fn($d) => $this->valorXml($d, 'descuento'),
+            'ptot' => fn($d) => $this->valorXml($d, 'precio_total_sin_impuesto'),
+        ];
+        foreach ($cols as &$c) {
+            if (!isset($medir[$c['key']])) { continue; }
+            $wTexto = 0.0;
+            foreach ($detalles as $d) {
+                $wTexto = max($wTexto, $pdf->GetStringWidth($medir[$c['key']]($d)));
+            }
+            // +2 mm: relleno izquierdo/derecho de la celda.
+            $c['w'] = round(max($c['w'], min($c['max'], $wTexto + 2.0)), 1);
+        }
+        unset($c);
+
+        // La Descripción se queda con el resto. Piso: si el código se llevó demasiado,
+        // se le devuelve (lo que no quepa lo condensa TCPDF al dibujarlo).
+        $minDesc = 45.0;
+        $resto   = (float)$cW - array_sum(array_column($cols, 'w'));
+        if ($resto < $minDesc) {
             foreach ($cols as &$c) {
-                if ($c['key'] === 'desc') { $c['w'] += ((int)$cW - $sumaW); break; }
+                if ($c['key'] === 'codp') { $c['w'] = max(16.0, $c['w'] - ($minDesc - $resto)); }
             }
             unset($c);
+            $resto = (float)$cW - array_sum(array_column($cols, 'w'));
         }
+        foreach ($cols as &$c) {
+            if ($c['key'] === 'desc') { $c['w'] = $resto; }
+        }
+        unset($c);
 
         // Encabezado. Se encapsula porque hay que repetirlo al inicio de cada
         // página cuando el detalle no cabe en una sola.
@@ -392,14 +423,13 @@ class ComprasPdfService
                 'ptot' => $this->valorXml($d, 'precio_total_sin_impuesto'),
             ];
 
-            // Alto de la fila: el de la columna de texto (Descripción / Det. Adicional) que más
-            // ocupe. Se toma también el alto real del texto: la estimación por ancho se queda
-            // corta cuando el corte por palabras deja líneas incompletas (columnas angostas).
+            // Alto de la fila = alto REAL del texto más largo (Descripción / Det. Adicional),
+            // como en la factura. La estimación por ancho de texto × 4,5 mm que había antes
+            // dejaba filas con espacio en blanco de sobra.
             $ch = 5;
             foreach ($cols as $col) {
                 if ($col['key'] === 'desc' || $col['key'] === 'deta') {
-                    $nLineas = max(1, (int)ceil($pdf->GetStringWidth($vals[$col['key']]) / ($col['w'] - 2)));
-                    $ch = max($ch, $nLineas * 4.5, $pdf->getStringHeight($col['w'], $vals[$col['key']], false, true, null, 1));
+                    $ch = max($ch, $pdf->getStringHeight($col['w'], $vals[$col['key']], false, true, null, 1));
                 }
             }
 
@@ -420,7 +450,8 @@ class ComprasPdfService
                 $val = $vals[$col['key']];
                 $pdf->SetXY($xCur, $yRow);
                 if ($col['key'] === 'desc' || $col['key'] === 'deta') {
-                    $pdf->MultiCell($col['w'], $ch, $val, 1, $col['align'], true, 0, '', '', true, 0, false, true, 0, 'M');
+                    // maxh = alto de la fila: sin él, TCPDF ignora el centrado vertical ('M').
+                    $pdf->MultiCell($col['w'], $ch, $val, 1, $col['align'], true, 0, '', '', true, 0, false, true, $ch, 'M');
                 } else {
                     // stretch = 1: un valor largo del XML (p. ej. "1250000.000000") se
                     // condensa dentro de su celda en vez de montarse sobre la vecina.

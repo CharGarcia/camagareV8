@@ -5,8 +5,8 @@ categoria: Compras
 ruta_modulo: modulos/liquidacion-compra
 tipo: modulo
 visibilidad: todos
-etiquetas: liquidacion de compra, liquidacion, proveedor sin factura, comprobante 03, sri, sustento, eliminar, borrar, borrador, anular, buscar liquidacion, buscador, filtros, filtrar liquidaciones, buscar por producto, saldo pendiente, estado de pago, chips, aparecen documentos que no busque, resultados que no corresponden, la busqueda trae otros documentos, totales, subtotal, descuento, iva, redondeo, centavos, decimales, decimales de precio, calculo del iva, al subtotal, linea por linea, no cuadra, diferencia de un centavo, error en diferencias, exento, no objeto de iva, codigo del item, item sin codigo, item sin descripcion, falta el codigo, error en estructura de comprobante, rechazado por estructura, no autorizado, informacion adicional, ruc proveedor, campo que no se puede borrar, no me deja eliminar la fila, concepto muy largo, limite de caracteres, maximo 100 caracteres, value too long, no se pudo guardar la liquidacion, registrar pago, pagar liquidacion, egreso de liquidacion, pestaña pagos, no deja pagar, error al registrar pago, secuencial de egreso, imprimir, impresora, retencion, emitir retencion, retener liquidacion, pestaña retenciones, comprobante de retencion, columna saldo, cuanto se debe, saldo por pagar, datos de otra liquidacion, modal no se actualiza, pestaña liquidacion, pagada en el sistema anterior, liquidaciones migradas pendientes, liquidaciones 2020, liquidaciones antiguas sin pago, sistema anterior no registraba pagos, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, proveedor del exterior, proveedor extranjero, no residente, identificacion del exterior, pasaporte, importacion de servicios, servicios del exterior, pago al exterior, pais de pago, convenio de doble tributacion, ats pago exterior, no aparece el proveedor, numero saltado, secuencial saltado, falta un numero, error 45, secuencial registrado, restaurar liquidacion, recuperar liquidacion eliminada, liquidaciones eliminadas, estado:eliminada, liquidacion migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento
-version: 1.35
+etiquetas: liquidacion de compra, liquidacion, proveedor sin factura, comprobante 03, sri, sustento, eliminar, borrar, borrador, anular, buscar liquidacion, buscador, filtros, filtrar liquidaciones, buscar por producto, saldo pendiente, estado de pago, chips, aparecen documentos que no busque, resultados que no corresponden, la busqueda trae otros documentos, totales, subtotal, descuento, iva, redondeo, centavos, decimales, decimales de precio, calculo del iva, al subtotal, linea por linea, no cuadra, diferencia de un centavo, error en diferencias, exento, no objeto de iva, codigo del item, item sin codigo, item sin descripcion, falta el codigo, error en estructura de comprobante, rechazado por estructura, no autorizado, informacion adicional, ruc proveedor, campo que no se puede borrar, no me deja eliminar la fila, concepto muy largo, limite de caracteres, maximo 100 caracteres, value too long, no se pudo guardar la liquidacion, registrar pago, pagar liquidacion, egreso de liquidacion, pestaña pagos, no deja pagar, error al registrar pago, secuencial de egreso, imprimir, impresora, retencion, emitir retencion, retener liquidacion, pestaña retenciones, comprobante de retencion, columna saldo, cuanto se debe, saldo por pagar, datos de otra liquidacion, modal no se actualiza, pestaña liquidacion, pagada en el sistema anterior, liquidaciones migradas pendientes, liquidaciones 2020, liquidaciones antiguas sin pago, sistema anterior no registraba pagos, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, proveedor del exterior, proveedor extranjero, no residente, identificacion del exterior, pasaporte, importacion de servicios, servicios del exterior, pago al exterior, pais de pago, convenio de doble tributacion, ats pago exterior, no aparece el proveedor, numero saltado, secuencial saltado, falta un numero, error 45, secuencial registrado, restaurar liquidacion, recuperar liquidacion eliminada, liquidaciones eliminadas, estado:eliminada, liquidacion migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento, descripcion cortada, no se ve toda la descripcion, texto completo del item, ancho de columna, ensanchar columna, pdf descripcion cortada, codigo partido en el pdf, espacios en blanco en el pdf
+version: 1.36
 orden: 40
 estado: activo
 ---
@@ -96,6 +96,24 @@ SRI** revisa las líneas y, si encuentra alguna incompleta, muestra el número d
 ítem y deja el cursor en el primer campo que falta. La misma comprobación se hace
 en el servidor, así que una liquidación guardada hace tiempo con ítems sin código
 también se detiene antes de firmarse y enviarse.
+
+### Ver la descripción completa de cada ítem
+
+El detalle de ítems se ve igual que en **Facturas de Venta**: la **Descripción**
+y el **Adicional** muestran todo su texto y la fila crece en alto según lo que se
+escriba (pasadas unas diez líneas, el campo muestra su propia barra).
+
+Las columnas **Código**, **Descripción** y **Adicional** se ensanchan arrastrando
+el borde derecho de su encabezado; con **doble clic** en ese borde se ajustan al
+texto más largo. El ancho elegido queda guardado para su usuario.
+
+En el **PDF** de la liquidación el detalle sigue el mismo diseño que el PDF de la
+factura: la descripción y el detalle adicional salen completos en varias líneas,
+el código sale en una sola línea (si es muy largo, con letra más estrecha, sin
+partirse) y la descripción se queda con todo el ancho que no usan el código y las
+cifras. Cada fila mide lo que ocupa su texto, sin espacios en blanco de sobra.
+Si la empresa usa una plantilla de PDF personalizada, rige el diseño de esa
+plantilla.
 
 ## Cómo se calculan los totales
 
@@ -459,6 +477,8 @@ auditoría. Guardar la liquidación **no regenera** ese asiento: queda como lo d
 usuario.
 
 ## Historial de cambios
+
+- **1.36** — El detalle de ítems se ve como en Facturas de Venta: **Descripción** y **Adicional** muestran el texto completo (crecen en alto con su contenido) y las columnas Código, Descripción y Adicional se ensanchan arrastrando el encabezado; el ancho se guarda por usuario. En el **PDF**, el detalle sigue el diseño del PDF de la factura: código en una sola línea sin partirse, descripción más ancha y filas sin espacios en blanco de sobra. Ver *Ver la descripción completa de cada ítem*.
 
 - **1.35** — Pestaña **Asiento contable** de una **liquidación migrada**: su asiento histórico ya se puede corregir y guardar (antes la pestaña no lo encontraba). Período contable cerrado lo sigue bloqueando. Ver *Corregir el asiento de una liquidación migrada*.
 

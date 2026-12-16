@@ -204,8 +204,8 @@ $vistaConfigNC = \App\Helpers\PreferenciasHelper::getPreferenciasVista('notas_cr
                                         <table class="table table-sm table-detalle mb-0" id="nc_tabla_detalle">
                                             <thead>
                                                 <tr class="table-light border-bottom">
-                                                    <th class="ps-3 py-2 small fw-bold text-muted" style="width: 12%;">Código</th>
-                                                    <th class="py-2 small fw-bold text-muted" style="width: 31%;">Descripción</th>
+                                                    <th class="ps-3 py-2 small fw-bold text-muted" data-det-col="codigo" style="width: 12%;">Código</th>
+                                                    <th class="py-2 small fw-bold text-muted" data-det-col="descripcion" style="width: 31%;">Descripción</th>
                                                     <th class="py-2 small fw-bold text-muted nc-col-lote">Lote</th>
                                                     <th class="py-2 small fw-bold text-muted nc-col-nup">NUP</th>
                                                     <th class="py-2 small fw-bold text-muted text-center" style="width: 10%;">Cant.</th>

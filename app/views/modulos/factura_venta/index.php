@@ -3010,22 +3010,18 @@ $totalPages = $totalPagesOriginal;
         const esAnulado  = st === 'anulado';
         const puedeEliminarForzado = ES_SUPERADMIN && !esBorrador && PERM_ELIMINAR;
 
-        // Guardar: en borrador "Guardar"; ya emitido, "Actualizar" (el vendedor y el
-        // asiento son lo único que admite una factura autorizada).
+        // Guardar: visible en borrador; ya emitido, solo con permiso de actualizar (el
+        // vendedor y el asiento son lo único que admite). El texto (Guardar /
+        // Actualizar) lo decide fvPintarBotonGuardar() según haya cambios sin guardar.
         const btnGuardar = document.getElementById('btnGuardarFacturaModal');
         if (btnGuardar) {
-            if (esBorrador) {
+            if (esBorrador || (!esAnulado && PERM_ACTUALIZAR)) {
                 btnGuardar.classList.remove('d-none');
-                btnGuardar.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Guardar';
-                btnGuardar.title = '';
-            } else if (!esAnulado && PERM_ACTUALIZAR) {
-                btnGuardar.classList.remove('d-none');
-                btnGuardar.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Actualizar';
-                btnGuardar.title = 'Actualizar datos de la factura y generar asiento si no lo tiene';
             } else {
                 btnGuardar.classList.add('d-none');
             }
         }
+        fvPintarBotonGuardar(st);
 
         // Eliminar: solo borrador con permiso, o superadmin en cualquier estado.
         const btnElim = document.getElementById('btnEliminarFacturaModal');
@@ -3051,6 +3047,72 @@ $totalPages = $totalPagesOriginal;
             window.CMG_Bloqueo.detener();
         }
     }
+
+    // =====================================================================
+    // Botón Guardar / Actualizar: "Actualizar" SOLO si la factura ya existe y el
+    // usuario cambió algo respecto de lo que se cargó del servidor. Recién guardada
+    // (o recién abierta) dice "Guardar".
+    //
+    // Antes el texto dependía del estado que traía el objeto con que se abría el
+    // modal; tras guardar se reabre solo con {id} (sin estado) y caía en
+    // "Actualizar" aunque no se hubiera tocado nada.
+    // =====================================================================
+    let FV_FIRMA_CARGADA = null;   // foto de lo editable al terminar de cargar la factura
+    let FV_HAY_CAMBIOS   = false;
+    let FV_TIMER_CAMBIOS = null;
+
+    /** Lo editable de la factura, sin textos informativos (RUC, dirección, correo). */
+    function fvFirmaEdicion() {
+        const e = fvCapturarEstado();
+        delete e.search_cliente;
+        delete e.cliente_ruc;
+        delete e.cliente_direccion;
+        delete e.cliente_correo;
+        delete e.cliente_tipo_id;
+        delete e.cliente_nombre_tipo_id;
+        e.placa = (document.getElementById('m-input-placa')?.value || '').trim();
+        return JSON.stringify(e);
+    }
+
+    function fvPintarBotonGuardar(estado) {
+        const btn = document.getElementById('btnGuardarFacturaModal');
+        if (!btn) return;
+        const existente  = (parseInt(FV_ID_ACTIVO) || 0) > 0;
+        const actualizar = existente && FV_HAY_CAMBIOS;
+        const st = (estado ?? window.FV_ESTADO_ACTIVO ?? '').toLowerCase().trim();
+        btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> ' + (actualizar ? 'Actualizar' : 'Guardar');
+        btn.title = (existente && st && st !== 'borrador' && st !== 'nuevo')
+            ? 'Guardar el vendedor de la factura y generar el asiento si no lo tiene'
+            : (actualizar ? 'Guardar los cambios hechos en esta factura' : '');
+    }
+
+    /** Toma la foto de referencia: desde aquí, "sin cambios". */
+    function fvMarcarSinCambios() {
+        FV_FIRMA_CARGADA = (parseInt(FV_ID_ACTIVO) || 0) > 0 ? fvFirmaEdicion() : null;
+        FV_HAY_CAMBIOS = false;
+        fvPintarBotonGuardar();
+    }
+
+    function fvRevisarCambios() {
+        if (FV_FIRMA_CARGADA === null || (parseInt(FV_ID_ACTIVO) || 0) === 0) return;
+        const hay = fvFirmaEdicion() !== FV_FIRMA_CARGADA;
+        if (hay !== FV_HAY_CAMBIOS) {
+            FV_HAY_CAMBIOS = hay;
+            fvPintarBotonGuardar();
+        }
+    }
+
+    // Solo acciones del usuario (isTrusted): la carga de la factura dispara eventos
+    // change por código y no debe contar como cambio. Se escucha en el documento
+    // porque algunos desplegables (productos, clientes) se pintan fuera del modal.
+    ['input', 'change', 'click'].forEach(tipo => {
+        document.addEventListener(tipo, ev => {
+            if (!ev.isTrusted || FV_FIRMA_CARGADA === null) return;
+            if (!document.getElementById('modalNuevaFactura')?.classList.contains('show')) return;
+            clearTimeout(FV_TIMER_CAMBIOS);
+            FV_TIMER_CAMBIOS = setTimeout(fvRevisarCambios, 250);
+        }, true);
+    });
 
     /**
      * Aplica el modo lectura/edición a la pestaña de la factura.
@@ -3268,6 +3330,12 @@ $totalPages = $totalPagesOriginal;
             _btnGuardar.classList.remove('d-none');
             _btnGuardar.disabled = false;
         }
+        // Sin factura cargada: no hay foto de referencia y el botón dice "Guardar"
+        // (si se venía de una factura con cambios, el texto "Actualizar" no se arrastra).
+        FV_FIRMA_CARGADA = null;
+        FV_HAY_CAMBIOS = false;
+        clearTimeout(FV_TIMER_CAMBIOS);
+        fvPintarBotonGuardar('nuevo');
 
         // Resetear campos SRI
         const badgeSri = document.getElementById('sri-badge-estado');
@@ -3861,6 +3929,9 @@ $totalPages = $totalPagesOriginal;
             const _btnGuardar = document.getElementById('btnGuardarFacturaModal');
             if (_btnElim) _btnElim.classList.add('d-none');
             if (_btnGuardar) _btnGuardar.classList.remove('d-none');
+            FV_FIRMA_CARGADA = null;
+            FV_HAY_CAMBIOS = false;
+            fvPintarBotonGuardar('nuevo');
 
             // 7. Resetear campos SRI y Trazabilidad Completa
             const fieldsSri = ['sri-clave-acceso', 'sri-numero-autorizacion', 'sri-fecha-autorizacion'];
@@ -6280,6 +6351,22 @@ $totalPages = $totalPagesOriginal;
         if (typeof window.CMG_Bloqueo !== 'undefined') window.CMG_Bloqueo.detener();
     });
 
+    /** Toma el bloqueo de edición de una factura en borrador (ver bloqueo-edicion.js). */
+    function fvIniciarBloqueoFactura(id) {
+        if (typeof window.CMG_Bloqueo === 'undefined') return;
+        window.CMG_Bloqueo.iniciar({
+            urlBase: `${B_URL}/${RUTA_MODULO}`,
+            idRegistro: id,
+            moduloContexto: 'Factura de Venta',
+            onBloqueado: FV_mostrarAvisoBloqueo,
+            onPerdido: () => {
+                Swal.fire({ icon: 'warning', title: 'Perdiste el control de esta factura', text: 'Otro usuario la tomó. Guarda tus cambios pendientes con cuidado o recarga.' });
+                document.getElementById('btnGuardarFacturaModal')?.classList.add('d-none');
+                document.getElementById('btnEliminarFacturaModal')?.classList.add('d-none');
+            }
+        });
+    }
+
     window.abrirModalFacturaVer = async function(row) {
         const data = JSON.parse(row.dataset.row);
         const id = parseInt(data.id) || 0;
@@ -6386,20 +6473,18 @@ $totalPages = $totalPagesOriginal;
                 btnAnular.classList.add('d-none');
             }
         }
-        // BotÃ³n guardar: en borrador dice "Guardar", en autorizado dice "Actualizar Vendedor"
+        // Botón guardar: visible en borrador; ya emitida, solo con permiso de actualizar.
+        // El texto lo pone fvPintarBotonGuardar(): "Guardar" hasta que el usuario cambie
+        // algo (se recalcula con el estado real cuando llega la cabecera del servidor).
         const btnGuardar = document.getElementById('btnGuardarFacturaModal');
         if (btnGuardar) {
-            if (esBorrador) {
+            if (esBorrador || (!esAnulado && PERM_ACTUALIZAR)) {
                 btnGuardar.classList.remove('d-none');
-                btnGuardar.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Guardar';
-            } else if (!esAnulado && PERM_ACTUALIZAR) {
-                btnGuardar.classList.remove('d-none');
-                btnGuardar.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Actualizar';
-                btnGuardar.title = 'Actualizar datos de la factura y generar asiento si no lo tiene';
             } else {
                 btnGuardar.classList.add('d-none');
             }
         }
+        fvPintarBotonGuardar(data.estado || '');
 
         // Limpiar campos de trazabilidad inicial
         if (document.getElementById('m-lbl-creado-por')) document.getElementById('m-lbl-creado-por').textContent = '...';
@@ -6418,19 +6503,7 @@ $totalPages = $totalPagesOriginal;
             // Esperado: si no, esta liberación puede llegar al servidor DESPUÉS del "tomar" de
             // abajo y borrar el lock recién tomado (ver comentario en bloqueo-edicion.js).
             await window.CMG_Bloqueo.detener(); // libera el lock de la factura anterior, si había uno
-            if (esBorrador) {
-                window.CMG_Bloqueo.iniciar({
-                    urlBase: `${B_URL}/${RUTA_MODULO}`,
-                    idRegistro: id,
-                    moduloContexto: 'Factura de Venta',
-                    onBloqueado: FV_mostrarAvisoBloqueo,
-                    onPerdido: () => {
-                        Swal.fire({ icon: 'warning', title: 'Perdiste el control de esta factura', text: 'Otro usuario la tomó. Guarda tus cambios pendientes con cuidado o recarga.' });
-                        document.getElementById('btnGuardarFacturaModal')?.classList.add('d-none');
-                        document.getElementById('btnEliminarFacturaModal')?.classList.add('d-none');
-                    }
-                });
-            }
+            if (esBorrador) fvIniciarBloqueoFactura(id);
         }
 
         modalMain.show();
@@ -6445,6 +6518,7 @@ $totalPages = $totalPagesOriginal;
         // Solo pinta la ÚLTIMA factura pedida: si se abren dos seguidas, la respuesta
         // tardía de la primera no debe sobrescribir el modal de la segunda.
         const token = (window.FV_aperturaToken = (window.FV_aperturaToken || 0) + 1);
+        let _cargaCompleta = false;
 
         // Cargar datos completos vÃ­a AJAX
         try {
@@ -7085,6 +7159,20 @@ $totalPages = $totalPagesOriginal;
             // en realidad ya estaba autorizada.
             fvActualizarEstadoBotones(cab.estado);
 
+            // Mismo problema en el PIE (Guardar / Eliminar) y el bloqueo de edición: si se
+            // abrió con un objeto sin estado (tras guardar se reabre solo con {id}) o con un
+            // estado viejo del listado, se montaron como "no borrador". Se rehacen con el
+            // estado real; si es borrador y no se tomó el bloqueo, se toma ahora.
+            const _estadoAbierto = (data.estado || '').toLowerCase().trim();
+            const _estadoReal    = (cab.estado || '').toLowerCase().trim();
+            if (_estadoAbierto !== _estadoReal) {
+                fvAplicarEstadoTrasSri(_estadoReal);
+                if (_estadoReal === 'borrador' && _estadoAbierto !== 'borrador') {
+                    fvIniciarBloqueoFactura(id);
+                }
+            }
+            _cargaCompleta = true;
+
         } catch (err) {
             console.error('Error cargando factura:', err);
             Swal.fire({ icon: 'error', title: 'No se pudo cargar la factura', text: 'Ocurrió un error de conexión. Intenta cerrar y volver a abrir esta factura.' });
@@ -7095,6 +7183,12 @@ $totalPages = $totalPagesOriginal;
                 // podrÃ¡ volver a cargar el siguiente consecutivo normalmente
                 FV_BLOQUEAR_SECUENCIAL = false;
                 document.getElementById('fv-modal-loader')?.classList.add('d-none');
+                // Foto de lo cargado: desde aquí, solo un cambio del usuario pasa el
+                // botón a "Actualizar". Se toma al final del ciclo para que lo que la
+                // carga pinta por código (eventos change) ya esté asentado.
+                if (_cargaCompleta) setTimeout(() => {
+                    if (token === window.FV_aperturaToken) fvMarcarSinCambios();
+                }, 0);
             }
         }
     };

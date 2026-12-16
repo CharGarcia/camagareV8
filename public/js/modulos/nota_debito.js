@@ -11,6 +11,61 @@
     let formasPagoListas = null; // Promise: resuelve cuando listadoFormasPago ya tiene datos.
     let ND_estadoActual = 'borrador'; // usado por ND_eliminar() para el aviso de eliminación forzada
 
+    // Botón Guardar / Actualizar: "Actualizar" SOLO si la ND ya existe y el usuario
+    // cambió algo respecto de lo cargado del servidor; recién abierta o recién guardada
+    // dice "Guardar" (mismo criterio que Facturas de Venta).
+    let ND_firmaCargada = null;
+    let ND_hayCambios   = false;
+    let ND_timerCambios = null;
+
+    /** Lo editable de la ND, sin textos informativos del cliente. */
+    function ND_firmaEdicion() {
+        const e = ND_capturarEstado();
+        delete e.cliente_nombre;
+        delete e.cliente_ruc;
+        delete e.cliente_direccion;
+        delete e.cliente_correo;
+        return JSON.stringify(e);
+    }
+
+    function ND_pintarBotonGuardar() {
+        const btn = document.getElementById('btnGuardarND');
+        if (!btn) return;
+        const actualizar = !!document.getElementById('nd_id')?.value && ND_hayCambios;
+        btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> ' + (actualizar ? 'Actualizar' : 'Guardar');
+        btn.title = actualizar ? 'Guardar los cambios hechos en esta nota de débito' : '';
+    }
+
+    function ND_marcarSinCambios() {
+        ND_firmaCargada = document.getElementById('nd_id')?.value ? ND_firmaEdicion() : null;
+        ND_hayCambios = false;
+        ND_pintarBotonGuardar();
+    }
+
+    function ND_sinReferencia() {
+        ND_firmaCargada = null;
+        ND_hayCambios = false;
+        clearTimeout(ND_timerCambios);
+        ND_pintarBotonGuardar();
+    }
+
+    function ND_revisarCambios() {
+        if (ND_firmaCargada === null || !document.getElementById('nd_id')?.value) return;
+        const hay = ND_firmaEdicion() !== ND_firmaCargada;
+        if (hay !== ND_hayCambios) { ND_hayCambios = hay; ND_pintarBotonGuardar(); }
+    }
+
+    // Solo acciones del usuario (isTrusted): la carga dispara eventos por código y no
+    // cuenta como cambio. En el documento, porque los desplegables van fuera del modal.
+    ['input', 'change', 'click'].forEach(tipo => {
+        document.addEventListener(tipo, ev => {
+            if (!ev.isTrusted || ND_firmaCargada === null) return;
+            if (!document.getElementById('modalND')?.classList.contains('show')) return;
+            clearTimeout(ND_timerCambios);
+            ND_timerCambios = setTimeout(ND_revisarCambios, 250);
+        }, true);
+    });
+
     document.addEventListener('DOMContentLoaded', () => {
         initModal();
         cargarTarifasIva();
@@ -234,6 +289,8 @@
             if (typeof window.ND_limpiarFacturaRelacionada === 'function') window.ND_limpiarFacturaRelacionada();
 
             toggleBotonesAccion(false, 'borrador');
+            // ND nueva: sin foto de referencia, el botón dice "Guardar".
+            ND_sinReferencia();
 
             // Volver a la primera pestaña: tras un rechazo del SRI el modal
             // quedaba abierto en la pestaña SRI.
@@ -296,10 +353,16 @@
 
             actualizarBadgeEstado(data.estado);
             toggleBotonesAccion(true, data.estado);
+            // Mientras carga no hay foto de referencia: "Guardar" (no arrastra el
+            // "Actualizar" de la ND que estaba abierta antes).
+            ND_sinReferencia();
+            let ndCargaOk = false;
+            const ndToken = (window.ND_aperturaToken = (window.ND_aperturaToken || 0) + 1);
 
             try {
                 const resp = await fetch(`${BASE_URL}/modulos/nota_debito/getNdAjax?id=${data.id}`);
                 const result = await resp.json();
+                if (result.ok && ndToken === window.ND_aperturaToken) ndCargaOk = true;
                 if (result.ok) {
                     ND_renderMotivos(result.motivos);
                     ND_renderPagos(result.pagos);
@@ -404,6 +467,14 @@
             if (typeof window.aplicarFavoritosModal === 'function') window.aplicarFavoritosModal('#modalND');
 
             modalND.show();
+
+            // Foto de lo cargado (con el catálogo de formas de pago ya listo): desde aquí
+            // solo un cambio del usuario pasa el botón a "Actualizar".
+            if (ndCargaOk) {
+                Promise.resolve(formasPagoListas).catch(() => {}).then(() => setTimeout(() => {
+                    if (ndToken === window.ND_aperturaToken) ND_marcarSinCambios();
+                }, 0));
+            }
         } catch (err) {
             console.error('Error al abrir modal edición:', err);
             Swal.fire('Error', 'Ocurrió un error al cargar la nota de débito.', 'error');
@@ -1178,7 +1249,9 @@
             Swal.fire('Error', 'No se pudo guardar la nota de débito. Se ha guardado un borrador local.', 'error');
         } finally {
             btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Guardar';
+            // Texto según haya cambios sin guardar: tras guardar bien, la recarga ya
+            // quitó la referencia y dice "Guardar"; si falló, sigue "Actualizar".
+            ND_pintarBotonGuardar();
         }
     };
 

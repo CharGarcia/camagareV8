@@ -118,6 +118,30 @@ $pestanasConfigLiq = array_merge(
         background-color: rgba(13, 110, 253, 0.03);
     }
 
+    /* Detalle de ítems como en Factura de Venta: el código se ensancha a su contenido y la
+       descripción y el adicional (textarea) se ven completos y crecen en alto con su texto
+       (CMG_detalleColumnas). Si la tabla no cabe, scroll horizontal. */
+    #liq-tabla-detalle .input-codigo {
+        field-sizing: content;
+        min-width: 100%;
+        max-width: 320px;
+    }
+
+    #liq-tabla-detalle textarea.input-detalle {
+        resize: none;
+        line-height: 1.15;
+    }
+
+    /* Mínimos solo mientras el usuario no fije un ancho arrastrando el encabezado
+       (CMG_detalleColumnas marca la tabla con .cmg-det-anchos-usuario). */
+    #liq-tabla-detalle:not(.cmg-det-anchos-usuario) .input-descripcion {
+        min-width: 260px;
+    }
+
+    #liq-tabla-detalle:not(.cmg-det-anchos-usuario) .input-adicional {
+        min-width: 200px;
+    }
+
     .dropdown-predictivo {
         z-index: 2050 !important;
     }
@@ -487,12 +511,12 @@ $pestanasConfigLiq = array_merge(
                                 <div class="col-md-12 mt-3">
                                     <div class="border rounded-3 overflow-hidden bg-white shadow-sm">
                                         <div class="table-responsive" style="max-height: 400px;">
-                                            <table class="table table-sm table-detalle mb-0 text-nowrap">
+                                            <table class="table table-sm table-detalle mb-0 text-nowrap" id="liq-tabla-detalle">
                                                 <thead class="table-light">
                                                     <tr>
-                                                        <th class="ps-3 py-2 small fw-bold text-muted" style="width: 12%;">Código</th>
-                                                        <th class="py-2 small fw-bold text-muted" style="width: 25%;">Descripción</th>
-                                                        <th class="py-2 small fw-bold text-muted" style="width: 15%;">Adicional</th>
+                                                        <th class="ps-3 py-2 small fw-bold text-muted" data-det-col="codigo" style="width: 9%;">Código</th>
+                                                        <th class="py-2 small fw-bold text-muted" data-det-col="descripcion" style="width: 28%;">Descripción</th>
+                                                        <th class="py-2 small fw-bold text-muted" data-det-col="adicional" style="width: 15%;">Adicional</th>
                                                         <th class="py-2 small fw-bold text-muted text-center" style="width: 8%;">Cant.</th>
                                                         <th class="py-2 small fw-bold text-muted text-end" style="width: 10%;">P. Unitario</th>
                                                         <th class="py-2 small fw-bold text-muted text-end" style="width: 8%;">Desc.</th>
@@ -1013,6 +1037,9 @@ if (!empty($permRetencion['ver'])) {
     window.BASE_URL  = '<?= $base ?>';
     window.B_URL     = window.BASE_URL;
     window.R_MODULO  = '<?= $rutaModulo ?>';
+    // Anchos de Código / Descripción / Adicional del detalle elegidos por el usuario
+    // (CMG_detalleColumnas, mismo componente que Factura de Venta).
+    window.LC_DET_ANCHOS = <?= json_encode((object) \App\Helpers\PreferenciasHelper::getAnchosDetalle($vistaConfig ?? [])) ?>;
     window.ID_EMPRESA = <?= (int)($_SESSION['id_empresa'] ?? 0) ?>;
     window.ID_USUARIO = <?= (int)($_SESSION['id_usuario'] ?? 0) ?>;
     // Estado inicial de ordenamiento (desde la preferencia persistida en el servidor)
@@ -1061,6 +1088,7 @@ if (!empty($permRetencion['ver'])) {
 <!-- Scripts -->
 <script src="<?= $base ?>/js/modulos/asiento_contable_tab.js?v=<?= asset_ver('/js/modulos/asiento_contable_tab.js') ?>"></script>
 <script src="<?= $base ?>/js/modulos/proveedores_modal.js?v=<?= asset_ver('/js/modulos/proveedores_modal.js') ?>"></script>
+<script src="<?= $base ?>/js/components/detalle_columnas.js?v=<?= asset_ver('/js/components/detalle_columnas.js') ?>"></script>
 <script src="<?= $base ?>/js/modulos/liquidacion_compra.js?v=<?= asset_ver('/js/modulos/liquidacion_compra.js') ?>"></script>
 <?php if (!empty($permRetencion['ver'])): ?>
 <script src="<?= $base ?>/js/modulos/retenciones_compras.js?v=<?= asset_ver('/js/modulos/retenciones_compras.js') ?>"></script>

@@ -6,7 +6,7 @@ ruta_modulo: modulos/configuracion-whatsapp
 tipo: modulo
 visibilidad: todos
 etiquetas: whatsapp, configurar whatsapp, meta, cloud api, token, identificador de acceso, clave secreta de la app, app secret, webhook, firma, phone number id, waba, avisos de mensajes no leidos
-version: 1.1
+version: 1.2
 orden: 10
 estado: activo
 ---
@@ -85,6 +85,9 @@ Chat de WhatsApp, Plantillas de WhatsApp, Campañas de WhatsApp, envío de docum
 
 ## Historial de cambios
 
+- **1.2** — 16-12-2026: si la empresa activa el **Asistente WhatsApp** en modo propio, los
+  mensajes de sus usuarios vinculados (y los códigos «VINCULAR») los atiende el asistente y no
+  aparecen en el Chat. Ver el artículo *Asistente WhatsApp*.
 - **1.1** — 16-12-2026: el token se guarda cifrado y ya no se muestra; nuevo campo
   **Clave secreta de la app** para verificar la firma de Meta en el webhook; los mensajes
   repetidos se guardan una sola vez y los números de empresas inactivas se ignoran.

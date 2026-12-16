@@ -20,6 +20,10 @@ use App\repositories\modulos\WhatsappMensajeRepository;
  *    si no estuviera configurado (§6, endpoints públicos).
  *  - Deduplicación: cada mensaje entrante se guarda una sola vez por wamid, bajo
  *    candado transaccional (Meta reintenta el mismo evento si no recibe 200 a tiempo).
+ *  - Asistente interno (fase 1): los mensajes al número central de CaMaGaRe van al
+ *    asistente (firma siempre obligatoria); en el número propio de una empresa, los
+ *    códigos «VINCULAR ######» y los usuarios vinculados con el asistente en modo
+ *    propio también, y el resto sigue al Chat de WhatsApp de siempre.
  */
 class WhatsappWebhookService
 {
@@ -43,14 +47,23 @@ class WhatsappWebhookService
     /** @var array<string, array{id_empresa:int, app_secret_cifrado:string}|null> */
     private array $configs = [];
 
+    /** @var callable(): void lanza el proceso en vivo del asistente */
+    private $lanzarAsistente;
+    private bool $asistenteEncolado = false;
+
     /**
      * @param callable|null $descargarMedia Solo pruebas: reemplaza la descarga de Meta.
      */
     public function __construct(
         private WhatsappMensajeRepository $repo,
         private string $modoFirma = self::FIRMA_SI_HAY_CLAVE,
-        ?callable $descargarMedia = null
+        ?callable $descargarMedia = null,
+        private ?AsistenteWhatsappService $asistente = null,
+        ?callable $lanzarAsistente = null
     ) {
+        $this->lanzarAsistente = $lanzarAsistente ?? static function (): void {
+            \App\Helpers\ProcesoSegundoPlano::lanzar('asistente_whatsapp_tiempo_real.php');
+        };
         $this->descargarMedia = $descargarMedia ?? static function (int $idEmpresa, string $mediaId, string $savePath): array {
             return (new \App\services\WhatsappService())->downloadMedia($idEmpresa, $mediaId, $savePath);
         };
@@ -63,7 +76,14 @@ class WhatsappWebhookService
         if (!in_array($modo, [self::FIRMA_SI_HAY_CLAVE, self::FIRMA_OBLIGATORIA], true)) {
             $modo = self::FIRMA_SI_HAY_CLAVE;
         }
-        return new self(new WhatsappMensajeRepository(), $modo);
+        $asistente = null;
+        try {
+            $a = AsistenteWhatsappService::crear();
+            $asistente = $a->disponible() ? $a : null;
+        } catch (\Throwable) {
+            $asistente = null;   // sin el SQL de la fase 1: el webhook sigue como siempre
+        }
+        return new self(new WhatsappMensajeRepository(), $modo, null, $asistente);
     }
 
     public static function firmaValida(string $cuerpo, string $cabecera, string $secreto): bool
@@ -98,6 +118,22 @@ class WhatsappWebhookService
                     continue;
                 }
 
+                if ($this->asistente && $phoneNumberId === $this->asistente->phoneNumberIdCentral()) {
+                    // Número central de CaMaGaRe: firma siempre obligatoria.
+                    if (!self::firmaValida($cuerpo, $cabeceraFirma, $this->asistente->appSecretCentral())) {
+                        $this->anotar('Firma inválida o sin clave secreta en el número central del asistente.');
+                        $res['rechazados']++;
+                        continue;
+                    }
+                    $res['aceptados']++;
+                    foreach ((array) ($value['messages'] ?? []) as $message) {
+                        if (is_array($message)) {
+                            $this->alAsistente('central', $message, $res);
+                        }
+                    }
+                    continue;
+                }
+
                 $cfg = $this->config($phoneNumberId);
                 if ($cfg === null) {
                     continue; // número no configurado o empresa inactiva
@@ -110,6 +146,14 @@ class WhatsappWebhookService
                 $res['aceptados']++;
 
                 $this->procesarCambio($cfg['id_empresa'], $value, $res);
+            }
+        }
+
+        if ($this->asistenteEncolado) {
+            try {
+                ($this->lanzarAsistente)();
+            } catch (\Throwable) {
+                // el cron atiende la cola de respaldo
             }
         }
 
@@ -163,6 +207,10 @@ class WhatsappWebhookService
             if (!is_array($message)) {
                 continue;
             }
+            if ($this->asistente && $this->asistente->esParaAsistente($idEmpresa, $message)) {
+                $this->alAsistente('empresa:' . $idEmpresa, $message, $res);
+                continue;
+            }
             $this->guardarEntrante($idEmpresa, $message, $contactName, $res);
         }
     }
@@ -200,6 +248,19 @@ class WhatsappWebhookService
         } catch (\Throwable $e) {
             $this->repo->rollBack();
             throw $e;
+        }
+    }
+
+    private function alAsistente(string $canal, array $message, array &$res): void
+    {
+        $r = $this->asistente->recibir($canal, $message);
+        if ($r === 'duplicado') {
+            $res['duplicados']++;
+            return;
+        }
+        $res['asistente'] = ($res['asistente'] ?? 0) + 1;
+        if ($r === 'encolado') {
+            $this->asistenteEncolado = true;
         }
     }
 

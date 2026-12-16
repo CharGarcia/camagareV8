@@ -924,6 +924,23 @@ class ConfigController extends Controller
         }
     }
 
+    /** Despachador de la tarjeta "Asistente WhatsApp (CaMaGaRe)" (/config/asistente-whatsapp), solo nivel 3. */
+    public function asistenteWhatsapp(): void
+    {
+        $sub = $_GET['action'] ?? $_POST['action'] ?? 'index';
+        $c = new AsistenteWhatsappGlobalController();
+        $method = match ($sub) {
+            'guardarConfig'   => 'guardarConfigAjax',
+            'guardarPlan'     => 'guardarPlanAjax',
+            'eliminarPlan'    => 'eliminarPlanAjax',
+            'empresas'        => 'empresasAjax',
+            'asignarEmpresa'  => 'asignarEmpresaAjax',
+            'agregarCreditos' => 'agregarCreditosAjax',
+            default           => 'index',
+        };
+        $c->$method();
+    }
+
     /** Despachador de la tarjeta "Métricas del sistema" (/config/metricas-sistema), solo nivel 3. */
     public function metricasSistema(): void
     {

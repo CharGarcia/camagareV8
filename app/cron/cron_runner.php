@@ -164,6 +164,22 @@ try {
     echo "[" . date('Y-m-d H:i:s') . "] Error publicando en redes (CRM): " . $e->getMessage() . "\n";
 }
 
+// ── Asistente por WhatsApp: respaldo de la cola (FIJO, en CADA tick) ─────────
+//    Lo normal es que responda el proceso en vivo que lanza el webhook
+//    (scripts/asistente_whatsapp_tiempo_real.php); esto atiende lo que haya quedado.
+//    Sin el SQL de la fase 1 no hace nada. Diseño: docs/diseno/asistente-whatsapp.md.
+try {
+    $svcAsis = \App\Services\modulos\AsistenteWhatsappService::crear();
+    if ($svcAsis->disponible()) {
+        $rAsis = $svcAsis->procesarPendientes(20);
+        if ($rAsis['respondidas'] || $rAsis['errores']) {
+            echo "[" . date('Y-m-d H:i:s') . "] Asistente WhatsApp: {$rAsis['respondidas']} respuesta(s), {$rAsis['errores']} con error.\n";
+        }
+    }
+} catch (\Throwable $e) {
+    echo "[" . date('Y-m-d H:i:s') . "] Error atendiendo el asistente por WhatsApp: " . $e->getMessage() . "\n";
+}
+
 // ── CRM: métricas de lo publicado (FIJO, en CADA tick) y seguidores (1 vez al día) ─
 //    Cortes a las 24 h, 7 días y 30 días de publicada; de a 30 por tick. Los
 //    seguidores de las cuentas de Instagram, una vez al día desde las 06:00.

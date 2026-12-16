@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/nota_debito
 tipo: modulo
 visibilidad: todos
-etiquetas: nota de debito, notas de debito, cargo adicional, interes por mora, sri, buscar nota de debito, buscador, filtros, filtrar notas de debito, buscar por motivo, filtro de fechas, documento modificado, chips, aparecen notas que no busque, resultados que no corresponden, buscar por clave de acceso, imprimir, impresora, pdf en dos hojas, segunda hoja casi vacia, totales en otra pagina, el pdf corta la pagina, hoja de mas, numero saltado, se salto un numero, falta un numero, no sigue el secuencial, secuencial no consecutivo, error 45, secuencial registrado, no autorizada, reusar numero, estado:eliminada, ver notas eliminadas, nota de debito eliminada, nota borrada, restaurar nota de debito, recuperar nota eliminada, deshacer eliminar, nota de debito migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento
-version: 1.20
+etiquetas: nota de debito, notas de debito, cargo adicional, interes por mora, sri, buscar nota de debito, buscador, filtros, filtrar notas de debito, buscar por motivo, filtro de fechas, documento modificado, chips, aparecen notas que no busque, resultados que no corresponden, buscar por clave de acceso, imprimir, impresora, pdf en dos hojas, segunda hoja casi vacia, totales en otra pagina, el pdf corta la pagina, hoja de mas, numero saltado, se salto un numero, falta un numero, no sigue el secuencial, secuencial no consecutivo, error 45, secuencial registrado, no autorizada, reusar numero, estado:eliminada, ver notas eliminadas, nota de debito eliminada, nota borrada, restaurar nota de debito, recuperar nota eliminada, deshacer eliminar, nota de debito migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento, boton actualizar, guardar o actualizar, dice actualizar
+version: 1.21
 orden: 31
 estado: activo
 ---
@@ -42,6 +42,12 @@ conjunto forman el subtotal del documento.
 Solo se pueden **editar** o **eliminar** notas de débito en estado
 **borrador**. Una vez enviada y autorizada, el documento es definitivo ante el
 SRI.
+
+**Botón Guardar o Actualizar.** El botón del pie dice **Guardar** al crear la nota,
+al abrirla y justo después de guardarla. Pasa a decir **Actualizar** solo cuando la
+nota ya existe y modificas algo (fecha, motivos, tarifa de IVA, formas de pago o
+información adicional). Si deshaces el cambio, vuelve a decir *Guardar*, igual que en
+**Factura de Venta**.
 
 ## Número saltado: nota de débito eliminada que ya pasó por el SRI
 
@@ -219,6 +225,7 @@ nota de débito **no regenera** ese asiento: queda como lo deja el usuario.
 
 ## Historial de cambios
 
+- **1.21** — El botón del pie dice **Guardar** al abrir o recién guardar una nota de débito y cambia a **Actualizar** solo cuando modificas algo. Ver *Editar y eliminar*.
 - **1.20** — Pestaña **Asiento contable** de una **nota de débito migrada**: su asiento histórico ya se puede corregir y guardar (antes se veía como vista previa, sin poder editarlo). Período contable cerrado lo sigue bloqueando. Ver *Corregir el asiento de una nota de débito migrada*.
 
 - **1.19** — Al **enviar al SRI**, si en la misma serie hay números **anteriores sin autorizar** (borradores, devueltos o no autorizados) o números libres por debajo, aparece el aviso *Hay secuenciales anteriores sin autorizar* con la lista (los del mismo mes, resaltados). Solo avisa: se puede continuar o cancelar. Ver el artículo *Comprobantes eliminados y números del SRI*.

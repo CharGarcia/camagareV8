@@ -123,6 +123,11 @@
     // avisar cuando se manda a pedidos algo que todavía se puede editar.
     let _estadoActual = '';
 
+    // Botón Guardar / Actualizar (ver _pintarBotonGuardar): foto de lo cargado y si hay cambios.
+    let _firmaCargada = null;
+    let _hayCambios   = false;
+    let _timerCambios = null;
+
     function _aplicarEstado(estado) {
         _estadoActual = String(estado || '');
         const badge = $id('pf_estadoBadge');
@@ -267,6 +272,11 @@
             const btn = $id('pf_btnGuardar');
             if (btn) btn.classList.remove('d-none');
         }
+        // Sin proforma cargada: sin foto de referencia y el botón dice "Guardar".
+        _firmaCargada = null;
+        _hayCambios = false;
+        clearTimeout(_timerCambios);
+        _pintarBotonGuardar();
 
         // Volver a pestaña principal
         const tabPrincipal = document.getElementById('pf-tab-proforma-btn');
@@ -1725,11 +1735,61 @@
             _cargarFacturas(id);
             _cargarPedidos(id);
             _renderInfoProductos();
+
+            // Foto de lo cargado: desde aquí solo un cambio del usuario pasa el botón a
+            // "Actualizar". Al final del ciclo, para que lo pintado por código ya esté.
+            setTimeout(() => { if (String($id('pf_id').value) === String(c.id)) _marcarSinCambios(); }, 0);
         } catch(e) {
             console.error(e);
             toast('Error de conexión', 'error');
         }
     }
+
+    /* ── Botón Guardar / Actualizar ──────────────────────────────
+     * "Actualizar" SOLO si la proforma ya existe y el usuario cambió algo respecto
+     * de lo que se cargó del servidor; recién abierta o recién guardada dice
+     * "Guardar" (mismo criterio que Facturas de Venta). Variables: junto a _estadoActual. */
+
+    /** Lo editable de la proforma, sin textos informativos del cliente. */
+    function _firmaEdicion() {
+        const e = _capturarBorrador();
+        delete e.cliente_buscar;
+        delete e.cliente_ruc;
+        delete e.cliente_nombre;
+        delete e.cliente_email;
+        return JSON.stringify(e);
+    }
+
+    function _pintarBotonGuardar() {
+        const btn = $id('pf_btnGuardar');
+        if (!btn) return;
+        const actualizar = !!$id('pf_id')?.value && _hayCambios;
+        btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> ' + (actualizar ? 'Actualizar' : 'Guardar');
+        btn.title = actualizar ? 'Guardar los cambios hechos en esta proforma' : '';
+    }
+
+    function _marcarSinCambios() {
+        _firmaCargada = $id('pf_id')?.value ? _firmaEdicion() : null;
+        _hayCambios = false;
+        _pintarBotonGuardar();
+    }
+
+    function _revisarCambios() {
+        if (_firmaCargada === null || !$id('pf_id')?.value) return;
+        const hay = _firmaEdicion() !== _firmaCargada;
+        if (hay !== _hayCambios) { _hayCambios = hay; _pintarBotonGuardar(); }
+    }
+
+    // Solo acciones del usuario (isTrusted): la carga dispara eventos por código y no
+    // cuenta como cambio. En el documento, porque algunos desplegables van fuera del modal.
+    ['input', 'change', 'click'].forEach(tipo => {
+        document.addEventListener(tipo, ev => {
+            if (!ev.isTrusted || _firmaCargada === null) return;
+            if (!$id('modalProforma')?.classList.contains('show')) return;
+            clearTimeout(_timerCambios);
+            _timerCambios = setTimeout(_revisarCambios, 250);
+        }, true);
+    });
 
     /* ── Helper escape HTML ──────────────────────────────────── */
     function _esc(s) {
@@ -2075,7 +2135,9 @@
                 console.error(e);
                 toast('Error de conexión', 'error');
             } finally {
-                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Guardar'; }
+                // Texto según haya cambios sin guardar: tras guardar bien, la recarga ya
+                // tomó la foto nueva (dice "Guardar"); si falló, sigue "Actualizar".
+                if (btn) { btn.disabled = false; _pintarBotonGuardar(); }
             }
         },
 

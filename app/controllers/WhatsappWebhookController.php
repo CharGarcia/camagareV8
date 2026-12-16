@@ -42,7 +42,7 @@ class WhatsappWebhookController extends Controller
         $challenge = (string) ($_GET['hub_challenge'] ?? '');
 
         if ($mode !== 'subscribe' || $token === '' || $challenge === ''
-            || !(new WhatsappConfig())->verificarWebhookToken($token)) {
+            || !((new WhatsappConfig())->verificarWebhookToken($token) || self::tokenCentral($token))) {
             http_response_code(403);
             echo 'Forbidden';
             exit;
@@ -51,6 +51,16 @@ class WhatsappWebhookController extends Controller
         // Meta manda un número; se filtra para no reflejar nada más.
         echo preg_replace('/[^A-Za-z0-9_\-]/', '', $challenge);
         exit;
+    }
+
+    /** Token de verificación del número central del asistente (sin el SQL de la fase 1: false). */
+    private static function tokenCentral(string $token): bool
+    {
+        try {
+            return \App\Services\modulos\AsistenteWhatsappService::crear()->tokenVerificacionValido($token);
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     private function handleWebhookEvent(): never

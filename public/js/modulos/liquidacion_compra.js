@@ -17,6 +17,21 @@
     // liqAplicarBloqueoEdicion al abrir el modal).
     let LC_BLOQUEADO = false;
 
+    // Detalle de ítems como en Factura de Venta: Descripción y Adicional crecen en alto
+    // con su texto y Código / Descripción / Adicional se ensanchan arrastrando el borde
+    // del encabezado (ancho por usuario). Ver public/js/components/detalle_columnas.js.
+    // Sin el componente (caché, despliegue a medias) el módulo sigue funcionando.
+    const LC_DET = typeof window.CMG_detalleColumnas !== 'function'
+        ? { engancharDescripcion() {}, ajustarDescripciones() {}, pausarAjuste() {} }
+        : window.CMG_detalleColumnas({
+            tabla:   '#liq-tabla-detalle',
+            tbody:   '#tbodyDetalles',
+            modal:   '#modalLiquidacion',
+            anchos:  window.LC_DET_ANCHOS || {},
+            modulo:  (typeof R_MODULO !== 'undefined') ? R_MODULO : 'modulos/liquidacion-compra',
+            urlBase: (typeof B_URL !== 'undefined') ? B_URL : (window.location.origin + '/sistema/public'),
+        });
+
 
     const r2 = v => window.CMG_r2(v); // redondeo común (public/js/app.js): 98,10 × 15% = 14,72, no 14,71
 
@@ -395,7 +410,7 @@
 
         // Controles dentro de detalles, pagos e info adicional
         document.querySelectorAll(
-            '#tbodyDetalles input, #tbodyDetalles select, #tbodyDetalles button, ' +
+            '#tbodyDetalles input, #tbodyDetalles textarea, #tbodyDetalles select, #tbodyDetalles button, ' +
             '#container-pagos input, #container-pagos select, #container-pagos button, ' +
             '#container-info-adicional input, #container-info-adicional select, #container-info-adicional button'
         ).forEach(el => { el.disabled = bloqueado; });
@@ -630,12 +645,12 @@
         const total = item ? parseFloat(item.total || 0) : 0;
 
         tr.innerHTML = `
-            <td>
-                <input type="text" class="input-detalle input-codigo" placeholder="Código" value="${codigo}">
-                <input type="hidden" class="input-id-producto" value="${id_producto}">
+            <td class="ps-3">
+                <input type="text" class="input-detalle input-codigo" placeholder="Código">
+                <input type="hidden" class="input-id-producto">
             </td>
-            <td><input type="text" class="input-detalle input-descripcion" placeholder="Descripción" value="${descripcion}"></td>
-            <td><input type="text" class="input-detalle input-adicional" placeholder="Info extra..." value="${adicional}"></td>
+            <td><textarea rows="2" class="input-detalle input-descripcion" placeholder="Descripción"></textarea></td>
+            <td><textarea rows="2" class="input-detalle input-adicional" placeholder="Info extra..."></textarea></td>
             <td><input type="number" class="input-detalle text-center input-cantidad" value="${lcFmt(cantidad, decCantLc())}" step="any" oninput="window.LC_calcFila(this)"></td>
             <td><input type="number" class="input-detalle text-end input-precio" value="${lcFmt(p_unitario, decPrecioLc())}" step="any" oninput="window.LC_calcSinImp(this)"></td>
             <td><input type="number" class="input-detalle text-end input-desc" value="${descuento.toFixed(2)}" step="0.01" oninput="window.LC_calcFila(this)"></td>
@@ -657,13 +672,28 @@
         `;
 
         tbody.appendChild(tr);
-        
+
         // Manejo de navegación con Enter
         const inputCant = tr.querySelector('.input-cantidad');
         const inputPrec = tr.querySelector('.input-precio');
         const inputDesc = tr.querySelector('.input-descripcion');
         const inputAdic = tr.querySelector('.input-adicional');
         const inputCod = tr.querySelector('.input-codigo');
+
+        // Valores por .value (no interpolados en el HTML): comillas o "<" del texto no
+        // rompen la fila. Descripción y Adicional crecen en alto con su texto.
+        LC_DET.engancharDescripcion(inputDesc);
+        LC_DET.engancharDescripcion(inputAdic);
+        inputCod.value = codigo;
+        tr.querySelector('.input-id-producto').value = id_producto;
+        inputDesc.value = descripcion;
+        inputAdic.value = adicional;
+        // Sin saltos de línea (el SRI los recibe como un solo texto): al salir del campo
+        // se colapsan los espacios y saltos que vengan de un pegado.
+        [inputDesc, inputAdic].forEach(ta => ta.addEventListener('blur', () => {
+            const limpio = ta.value.replace(/\s+/g, ' ').trim();
+            if (limpio !== ta.value) ta.value = limpio;
+        }));
 
         inputDesc.addEventListener('keydown', e => {
             if (e.key === 'Enter') { e.preventDefault(); inputAdic.focus(); inputAdic.select(); }
@@ -706,7 +736,11 @@
     function renderDetalles() {
         const tbody = document.getElementById('tbodyDetalles');
         tbody.innerHTML = '';
-        detalles.forEach(d => agregarFilaFn(d));
+        // Carga en bloque: medir el alto de cada descripción al asignarla sería O(n²);
+        // se miden todas juntas al reanudar.
+        LC_DET.pausarAjuste(true);
+        try { detalles.forEach(d => agregarFilaFn(d)); }
+        finally { LC_DET.pausarAjuste(false); }
     }
 
     function actualizarContadorItems() {
@@ -931,7 +965,9 @@
         const tbody = document.getElementById('tbodyDetalles');
         tbody.innerHTML = '';
         if (estado.detalles && estado.detalles.length > 0) {
-            estado.detalles.forEach(d => agregarFilaFn(d));
+            LC_DET.pausarAjuste(true);
+            try { estado.detalles.forEach(d => agregarFilaFn(d)); }
+            finally { LC_DET.pausarAjuste(false); }
         } else {
             agregarFilaFn();
         }

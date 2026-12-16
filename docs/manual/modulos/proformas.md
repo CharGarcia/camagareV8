@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/proformas
 tipo: modulo
 visibilidad: todos
-etiquetas: proforma, proformas, crm, oportunidad, proforma desde el crm, embudo de ventas, ordenar por dos columnas, ordenar por estado y fecha, cotizacion, cotizar, presupuesto, oferta, duplicar, duplicar proforma, copiar proforma, repetir cotizacion, volver a cotizar, regresar a borrador, volver a borrador, reabrir proforma, reabrir, desaprobar, quitar aprobacion, editar proforma aprobada, convertir a factura, enviar a pedidos, generar pedido, pasar a pedido, crear pedido desde proforma, despacho, orden de despacho, items sin producto, concepto libre, linea sin producto, pestana pedidos, enviar por whatsapp, exportar excel, info productos, ficha de productos, catalogo, imagenes de productos, informacion adicional, plantillas, plantilla de proforma, guardar como plantilla, condiciones, terminos y condiciones, anexo, pdf de condiciones, texto con formato, clausulas, numeracion por fecha, numero con el año, reiniciar numeracion, reinicio anual, reinicio mensual, correlativo por año, correlativo por mes, modo de numeracion, pdf de la proforma, codigo del producto en el pdf, columna codigo, buscar por codigo, codigo en el detalle, columna codigo en la proforma, observaciones en el pdf, numero repetido, secuencial repetido, secuencial duplicado, dos proformas con el mismo numero, buscar proforma, buscador, filtros, filtrar proformas, buscar por producto, proformas vencidas, proformas sin facturar, filtro de fechas, chips, imprimir, impresora, vendedor del cliente, vendedor asignado, vendedor por defecto, celular, movil, telefono, columnas cortadas, descripcion completa, iva al subtotal, iva item por item, iva linea por linea, calculo del iva, cambiar la descripcion del producto en la proforma, editar descripcion, modificar descripcion del item, item libre, items libres, servicio libre, facturacion libre, registros libremente, producto que no esta en el catalogo, crear servicio desde la proforma
-version: 1.35
+etiquetas: proforma, proformas, crm, oportunidad, proforma desde el crm, embudo de ventas, ordenar por dos columnas, ordenar por estado y fecha, cotizacion, cotizar, presupuesto, oferta, duplicar, duplicar proforma, copiar proforma, repetir cotizacion, volver a cotizar, regresar a borrador, volver a borrador, reabrir proforma, reabrir, desaprobar, quitar aprobacion, editar proforma aprobada, convertir a factura, enviar a pedidos, generar pedido, pasar a pedido, crear pedido desde proforma, despacho, orden de despacho, items sin producto, concepto libre, linea sin producto, pestana pedidos, enviar por whatsapp, exportar excel, info productos, ficha de productos, catalogo, imagenes de productos, informacion adicional, plantillas, plantilla de proforma, guardar como plantilla, condiciones, terminos y condiciones, anexo, pdf de condiciones, texto con formato, clausulas, numeracion por fecha, numero con el año, reiniciar numeracion, reinicio anual, reinicio mensual, correlativo por año, correlativo por mes, modo de numeracion, pdf de la proforma, codigo del producto en el pdf, columna codigo, buscar por codigo, codigo en el detalle, columna codigo en la proforma, observaciones en el pdf, numero repetido, secuencial repetido, secuencial duplicado, dos proformas con el mismo numero, buscar proforma, buscador, filtros, filtrar proformas, buscar por producto, proformas vencidas, proformas sin facturar, filtro de fechas, chips, imprimir, impresora, vendedor del cliente, vendedor asignado, vendedor por defecto, celular, movil, telefono, columnas cortadas, descripcion completa, iva al subtotal, iva item por item, iva linea por linea, calculo del iva, cambiar la descripcion del producto en la proforma, editar descripcion, modificar descripcion del item, item libre, items libres, servicio libre, facturacion libre, registros libremente, producto que no esta en el catalogo, crear servicio desde la proforma, boton actualizar, guardar o actualizar, dice actualizar
+version: 1.36
 orden: 15
 estado: activo
 ---
@@ -169,6 +169,12 @@ bloqueado desde que se abre. Si ya está aprobada y necesita cambiarla, tiene do
 caminos: anularla y crear una nueva, o —cuando el cambio es menor— convertirla a
 factura y corregir en la factura antes de enviarla. Si es **administrador o
 superadministrador**, tiene un tercer camino: regresarla a borrador.
+
+**Botón Guardar o Actualizar.** El botón del pie dice **Guardar** al crear la
+proforma, al abrirla y justo después de guardarla. Pasa a decir **Actualizar** solo
+cuando la proforma ya existe y modificas algo (cliente, fecha, vigencia, vendedor,
+ítems, observaciones, condiciones o información adicional). Si deshaces el cambio,
+vuelve a decir *Guardar*, igual que en **Facturas de Venta**.
 
 ## Regresar a borrador
 
@@ -571,6 +577,7 @@ manual del **CRM**.
 
 ## Historial de cambios
 
+- **1.36** — El botón del pie dice **Guardar** al abrir o recién guardar una proforma y cambia a **Actualizar** solo cuando modificas algo. Ver *Editar*.
 - **1.35** — Las **plantillas** también siguen la regla de ítems libres: con *Permitir ingreso de registros libremente* encendido, un ítem escrito a mano se ofrece como «servicio libre» y se crea en el catálogo al guardar la plantilla; apagado, solo productos del catálogo (las líneas libres ya guardadas se conservan).
 - **1.34** — **Ítems libres como en Facturas de Venta**: con *Permitir ingreso de registros libremente* encendido, un ítem escrito a mano se ofrece como «servicio libre» y al guardar la proforma se crea en el catálogo como servicio (así puede pasar a pedido, factura o recibo). Con la opción apagada solo se cotizan productos del catálogo; las líneas libres ya guardadas se conservan.
 

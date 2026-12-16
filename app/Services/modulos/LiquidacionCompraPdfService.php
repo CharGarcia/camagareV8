@@ -384,26 +384,48 @@ class LiquidacionCompraPdfService
         $pdf->SetFillColor(240, 240, 240);
         $pdf->Cell($pageW, 5, 'DETALLE', 1, 1, 'C', true);
 
-        $anchos = [
-            'codigo'  => $pageW * 0.12,
-            'desc'    => $pageW * 0.40,
-            'cant'    => $pageW * 0.10,
-            'precio'  => $pageW * 0.13,
-            'descto'  => $pageW * 0.11,
-            'total'   => $pageW * 0.14,
-        ];
-
         // "Det. Adicional" solo se dibuja si algún ítem trae información (mismo
-        // criterio que la factura); su ancho sale de la descripción. En el XML
-        // del SRI el dato sí viaja siempre que exista.
+        // criterio que la factura). En el XML del SRI el dato sí viaja siempre que exista.
         $hayDetalle = false;
         foreach ($detalles as $d) {
             if (trim((string)($d['info_adicional'] ?? '')) !== '') { $hayDetalle = true; break; }
         }
-        if ($hayDetalle) {
-            $anchos['deta']  = $pageW * 0.16;
-            $anchos['desc'] -= $anchos['deta'];
+
+        // Anchos como en el PDF de Factura de Venta: el código y las cifras se miden
+        // con su CONTENIDO real (entre un ancho base y un tope) y la Descripción se
+        // queda con todo lo que sobra. Antes eran porcentajes fijos: el código se
+        // partía a mitad de palabra y la descripción quedaba angosta mientras las
+        // columnas de números tenían espacio de más.
+        $pdf->SetFont(self::FUENTE, '', 7);
+        $fmt = [
+            'codigo' => fn($d) => trim((string)($d['codigo_principal'] ?? '')),
+            'cant'   => fn($d) => number_format((float)($d['cantidad'] ?? 0), $decCant),
+            'precio' => fn($d) => number_format((float)($d['precio_unitario'] ?? 0), $decPrecio),
+            'descto' => fn($d) => number_format((float)($d['descuento'] ?? 0), 2),
+            'total'  => fn($d) => number_format((float)($d['precio_total_sin_impuesto'] ?? 0), 2),
+        ];
+        // [base, tope] en mm. El base deja caber el título de la columna.
+        $limites = ['codigo' => [16.0, 42.0], 'cant' => [13.0, 26.0], 'precio' => [17.0, 30.0], 'descto' => [14.0, 24.0], 'total' => [19.0, 30.0]];
+        $anchos = [];
+        foreach ($limites as $k => [$base, $tope]) {
+            $wTexto = 0.0;
+            foreach ($detalles as $d) {
+                $wTexto = max($wTexto, $pdf->GetStringWidth($fmt[$k]($d)));
+            }
+            // +2 mm: relleno izquierdo/derecho de la celda.
+            $anchos[$k] = round(max($base, min($tope, $wTexto + 2.0)), 1);
         }
+        if ($hayDetalle) {
+            $anchos['deta'] = round($pageW * 0.18, 1);
+        }
+        // Piso de la descripción: si el código se llevó demasiado, se le devuelve.
+        $minDesc = 45.0;
+        $resto   = $pageW - array_sum($anchos);
+        if ($resto < $minDesc) {
+            $anchos['codigo'] = max($limites['codigo'][0], $anchos['codigo'] - ($minDesc - $resto));
+            $resto = $pageW - array_sum($anchos);
+        }
+        $anchos['desc'] = $resto;
 
         // Encabezado de la tabla. Se encapsula porque hay que repetirlo al inicio de cada
         // página cuando el detalle no cabe en una sola.
@@ -433,15 +455,12 @@ class LiquidacionCompraPdfService
             $desc   = (string)($d['descripcion'] ?? '');
             $deta   = $hayDetalle ? trim((string)($d['info_adicional'] ?? '')) : '';
 
-            $nLineas = max(ceil(mb_strlen($desc) / ($hayDetalle ? 33 : 55)), 1);
-            // Si la descripción —o un código largo— necesita más alto que la estimación por
-            // caracteres (pasa con textos en mayúsculas), manda su alto real; si no, el texto
-            // pisaría la fila siguiente y el control de salto de abajo fallaría.
+            // Alto de la fila = alto REAL del texto más largo (descripción o detalle
+            // adicional), como en la factura. La estimación por número de caracteres
+            // que había antes dejaba filas con espacio en blanco de sobra.
             $h = max(
                 4.5,
-                $nLineas * 4.5,
                 $pdf->getStringHeight($anchos['desc'], $desc, false, true, null, 1),
-                $pdf->getStringHeight($anchos['codigo'], $codigo, false, true, null, 1),
                 $hayDetalle ? $pdf->getStringHeight($anchos['deta'], $deta, false, true, null, 1) : 0
             );
 
@@ -457,15 +476,19 @@ class LiquidacionCompraPdfService
             $pdf->SetX($x);
             $yBefore = $pdf->GetY();
 
-            $pdf->MultiCell($anchos['codigo'], $h, $codigo,                                            1, 'C', false, 0);
-            $pdf->MultiCell($anchos['desc'],   $h, $desc,                                              1, 'L', false, 0);
+            // Código y cifras en una sola línea, centrados en alto; stretch = 1: si aun
+            // con el tope no caben, TCPDF los condensa dentro de su celda (se ven
+            // completos y no se parten ni pisan la columna vecina). Descripción y
+            // detalle adicional, en varias líneas centradas en alto.
+            $pdf->Cell($anchos['codigo'], $h, $codigo, 1, 0, 'C', false, '', 1);
+            $pdf->MultiCell($anchos['desc'], $h, $desc, 1, 'L', false, 0, '', '', true, 0, false, true, $h, 'M');
             if ($hayDetalle) {
-                $pdf->MultiCell($anchos['deta'], $h, $deta,                                            1, 'L', false, 0);
+                $pdf->MultiCell($anchos['deta'], $h, $deta, 1, 'L', false, 0, '', '', true, 0, false, true, $h, 'M');
             }
-            $pdf->MultiCell($anchos['cant'],   $h, number_format((float)($d['cantidad'] ?? 0), $decCant),         1, 'C', false, 0);
-            $pdf->MultiCell($anchos['precio'], $h, number_format((float)($d['precio_unitario'] ?? 0), $decPrecio), 1, 'R', false, 0);
-            $pdf->MultiCell($anchos['descto'], $h, number_format((float)($d['descuento'] ?? 0), 2),               1, 'R', false, 0);
-            $pdf->MultiCell($anchos['total'],  $h, number_format((float)($d['precio_total_sin_impuesto'] ?? 0), 2), 1, 'R', false, 1);
+            $pdf->Cell($anchos['cant'],   $h, $fmt['cant']($d),   1, 0, 'C', false, '', 1);
+            $pdf->Cell($anchos['precio'], $h, $fmt['precio']($d), 1, 0, 'R', false, '', 1);
+            $pdf->Cell($anchos['descto'], $h, $fmt['descto']($d), 1, 0, 'R', false, '', 1);
+            $pdf->Cell($anchos['total'],  $h, $fmt['total']($d),  1, 1, 'R', false, '', 1);
 
             $pdf->SetY(max($pdf->GetY(), $yBefore + $h));
         }

@@ -82,3 +82,41 @@ $nivelTexto = match ((int)($usuario['nivel'] ?? 1)) {
         </a>
     </div>
 </div>
+
+<?php
+// Asistente por WhatsApp: vincular el celular (solo si el usuario lo tiene habilitado en alguna empresa).
+$whatsapp = $whatsapp ?? null;
+if ($whatsapp):
+    $wa = $whatsapp;
+    $central = (string) $wa['numero_central'];
+?>
+<div class="card shadow-sm mt-3" style="max-width: 520px;" id="perfil-whatsapp">
+    <div class="card-body">
+        <div class="fw-bold mb-1"><i class="bi bi-whatsapp text-success me-1"></i>Asistente por WhatsApp</div>
+        <?php if ($wa['telefono'] !== ''): ?>
+            <div class="small mb-2">
+                Celular vinculado: <strong>+<?= htmlspecialchars($wa['telefono']) ?></strong>
+                <span class="text-muted">(desde <?= htmlspecialchars(date('d-m-Y H:i:s', strtotime((string) $wa['verificado_at']))) ?>)</span>
+            </div>
+            <?php if ($wa['empresas_central'] && $central !== ''): ?>
+                <div class="small text-muted mb-2">Escríbele al asistente de CaMaGaRe:
+                    <a href="https://wa.me/<?= htmlspecialchars($central) ?>" target="_blank" rel="noopener">+<?= htmlspecialchars($central) ?></a>
+                </div>
+            <?php endif; ?>
+            <button type="button" class="btn btn-outline-danger btn-sm" onclick="PERFIL_waDesvincular()"><i class="bi bi-x-circle me-1"></i>Desvincular</button>
+        <?php else: ?>
+            <div class="text-muted small mb-2">Consulta stock, saldos de clientes y ventas desde tu WhatsApp. Vincula tu celular enviando un código.</div>
+            <button type="button" class="btn btn-success btn-sm" id="perfil-wa-generar" onclick="PERFIL_waCodigo()"><i class="bi bi-qr-code me-1"></i>Vincular mi celular</button>
+            <div id="perfil-wa-codigo" class="mt-2 small d-none"></div>
+        <?php endif; ?>
+    </div>
+</div>
+<script>
+    window.PERFIL_WA = <?= json_encode([
+        'url'      => rtrim($base, '/') . '/perfil',
+        'central'  => $wa['empresas_central'] ? $central : '',
+        'propias'  => array_column($wa['empresas_propio'], 'nombre'),
+    ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>;
+</script>
+<script src="<?= $base ?>/js/perfil_whatsapp.js?v=<?= asset_ver('/js/perfil_whatsapp.js') ?>"></script>
+<?php endif; ?>

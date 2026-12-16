@@ -94,6 +94,26 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
     .row-detalle:hover {
         background-color: rgba(13, 110, 253, 0.03);
     }
+
+    /* Detalle de ítems como en Factura de Venta: el código se ensancha a su contenido y la
+       descripción (textarea) se ve completa y crece en alto con su texto
+       (CMG_detalleColumnas). Si la tabla no cabe, scroll horizontal. */
+    #nc_tabla_detalle .input-codigo {
+        field-sizing: content;
+        min-width: 100%;
+        max-width: 320px;
+    }
+
+    #nc_tabla_detalle textarea.input-detalle {
+        resize: none;
+        line-height: 1.15;
+    }
+
+    /* Mínimo solo mientras el usuario no fije un ancho arrastrando el encabezado
+       (CMG_detalleColumnas marca la tabla con .cmg-det-anchos-usuario). */
+    #nc_tabla_detalle:not(.cmg-det-anchos-usuario) .input-descripcion {
+        min-width: 260px;
+    }
 </style>
 
 <?= \App\Helpers\PreferenciasHelper::renderEstilosColumnasOcultas($vistaConfig ?? []) ?>
@@ -378,7 +398,12 @@ include_once dirname(__DIR__) . '/clientes/modal_cliente.php';
     window.NC_ORDEN_DIR = <?= json_encode($ordenDir ?? 'DESC') ?>;
     window.currentSort  = window.NC_ORDEN_COL;
     window.currentDir   = window.NC_ORDEN_DIR;
+    // Anchos de Código / Descripción del detalle elegidos por el usuario
+    // (CMG_detalleColumnas, mismo componente que Factura de Venta).
+    window.NC_DET_ANCHOS = <?= json_encode((object) \App\Helpers\PreferenciasHelper::getAnchosDetalle($vistaConfig ?? [])) ?>;
+    window.NC_RUTA_MODULO = <?= json_encode($rutaModulo ?? 'modulos/notas_credito') ?>;
 </script>
+<script src="<?= rtrim($base, '/') ?>/js/components/detalle_columnas.js?v=<?= asset_ver('/js/components/detalle_columnas.js') ?>" defer></script>
 <script src="<?= rtrim($base, '/') ?>/js/modulos/asiento_contable_tab.js?v=<?= asset_ver('/js/modulos/asiento_contable_tab.js') ?>" defer></script>
 <script src="<?= rtrim($base, '/') ?>/js/modulos/clientes_modal.js?v=<?= asset_ver('/js/modulos/clientes_modal.js') ?>" defer></script>
 <script src="<?= rtrim($base, '/') ?>/js/modulos/notas_credito.js?v=<?= asset_ver('/js/modulos/notas_credito.js') ?>" defer></script>
