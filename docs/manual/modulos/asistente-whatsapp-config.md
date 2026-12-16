@@ -5,8 +5,8 @@ categoria: Configuración
 ruta_modulo: modulos/asistente-whatsapp-config
 tipo: modulo
 visibilidad: todos
-etiquetas: asistente whatsapp, bot whatsapp, inteligencia artificial, ia, chatbot, consultar por whatsapp, stock por whatsapp, saldo de clientes por whatsapp, ventas por whatsapp, créditos, creditos del asistente, modo propio, modo compartido, aviso de privacidad, habilitar usuarios, reportes por whatsapp, probar asistente, aviso de créditos
-version: 1.1
+etiquetas: asistente whatsapp, bot whatsapp, inteligencia artificial, ia, chatbot, consultar por whatsapp, stock por whatsapp, saldo de clientes por whatsapp, ventas por whatsapp, créditos, creditos del asistente, modo propio, modo compartido, aviso de privacidad, habilitar usuarios, reportes por whatsapp, probar asistente, aviso de créditos, facturar por whatsapp, pedidos por whatsapp, proformas por whatsapp, confirmar con sí, monto máximo, serie por whatsapp, foto de pedido, notas de voz, clave de openai, audio, paquete de créditos, comprar créditos, solicitar créditos, más créditos, reportes programados
+version: 1.3
 orden: 12
 estado: activo
 ---
@@ -18,7 +18,8 @@ para consultar datos del sistema sin abrirlo. Cada usuario vincula su celular en
 
 ## Qué es y para qué sirve
 
-En esta primera versión el asistente **solo consulta**:
+El asistente **consulta** datos, **envía reportes** y, si la empresa lo habilita, **emite
+facturas, pedidos y proformas** que el usuario confirma con **SÍ**:
 
 - **Productos**: precio sin y con IVA y stock por bodega.
 - **Clientes**: identificación, teléfono y correo.
@@ -27,7 +28,12 @@ En esta primera versión el asistente **solo consulta**:
 - **Ventas**: totales de facturas menos notas de crédito entre dos fechas (solo documentos de
   producción, como los demás reportes).
 
-Todavía no crea, modifica ni envía documentos.
+- **Reportes** en Excel o PDF: ventas, compras, cuentas por cobrar y por pagar.
+- **Documentos** (opcional, ver abajo): factura, pedido y proforma, con su PDF por el chat y el
+  envío por correo al cliente.
+- **Fotos**: lee la foto de una lista o pedido escrito para armar la propuesta.
+
+No anula, elimina ni modifica documentos emitidos, ni hace notas de crédito, egresos o pagos.
 
 El asistente trabaja **con los permisos de cada usuario**: si alguien no puede ver Cuentas por
 Cobrar en el sistema, tampoco puede preguntar saldos por WhatsApp, y quien solo ve sus propios
@@ -56,6 +62,64 @@ Hay dos formas de tenerlo (el **modo**):
    *Celular vinculado* muestra quién ya vinculó su celular.
 6. Cada usuario habilitado vincula su celular en **Mi perfil → WhatsApp**.
 
+## Documentos por WhatsApp
+
+En la pestaña **General**, la sección **Documentos por WhatsApp** decide qué puede emitirse:
+
+1. Active **Permitir facturas**, **pedidos** o **proformas** y elija la **serie** (punto de
+   emisión) con que se numerará cada uno.
+2. Elija la **forma de pago** que llevarán las facturas.
+3. Opcional: un **monto máximo por factura**. Una factura que lo supere se guarda en
+   **borrador** en vez de enviarse al SRI.
+
+Cómo funciona para el usuario:
+
+- El asistente arma una **propuesta** con los precios del catálogo y el IVA calculado con la
+  configuración de facturación del establecimiento de esa serie, y la muestra completa.
+- El documento se emite **solo** cuando el usuario responde **SÍ** (o **NO** para cancelar). Esa
+  respuesta la atiende el sistema directamente, sin pasar por la inteligencia artificial.
+- Solo vale la **última** propuesta y vence a los **10 minutos**.
+- Al confirmar se usa el mismo proceso del módulo (Facturas de Venta, Pedidos o Proformas): se
+  vuelven a validar stock, período, secuencial e IVA; queda creado por el usuario y en la
+  auditoría. Un «sí» repetido no crea otro documento.
+- Las facturas se envían al SRI al confirmar; autorizadas, el cliente las recibe por correo.
+- El usuario recibe el **PDF** por el chat y puede pedir que se envíe al **correo del cliente**
+  (también con propuesta y **SÍ**).
+
+## Notas de voz
+
+Los usuarios pueden mandar **notas de voz** en lugar de escribir; el asistente las transcribe y
+las atiende como un texto (2 créditos cada una).
+
+- **Modo compartido**: las activa CaMaGaRe para todas las empresas. En **General** se ve si están
+  activas.
+- **Modo propio**: en **General → Notas de voz**, pegue una **clave de OpenAI** de la empresa
+  (empieza con `sk-`). Se guarda cifrada y no se vuelve a mostrar (solo sus últimos caracteres).
+  El costo de transcripción (unos US$ 0,003 por minuto) lo cobra OpenAI a la empresa. Para
+  desactivarlas, marque **Quitar la clave** y guarde.
+
+Un documento nunca se confirma por voz: el **SÍ** se escribe.
+
+## Pedir más créditos (paquetes)
+
+Solo en **modo compartido**. En la pestaña **Consumo**, un administrador (nivel 2 o 3 con permiso
+de modificar) elige uno de los paquetes que ofrece CaMaGaRe, agrega una nota si quiere (por
+ejemplo, cómo pagó) y pulsa **Solicitar**.
+
+- El pago se coordina con CaMaGaRe; desde el sistema no se cobra nada.
+- Solo puede haber **una solicitud pendiente** a la vez; mientras tanto se puede **cancelar**.
+- Cuando CaMaGaRe la acredita, los créditos se suman al saldo y vencen al cerrar el mes
+  siguiente. Si la rechaza, el motivo aparece en la columna *Respuesta*.
+
+## Reportes programados
+
+Desde **Automatizaciones**, módulo **Asistente WhatsApp**, tarea **Enviar reporte por WhatsApp**,
+cada usuario habilitado puede programar un reporte que le llegue a su celular (ver la guía
+*Usar el asistente por WhatsApp*). Cada envío cobra 2 créditos, o 4 si va con plantilla porque el
+usuario no escribió al asistente en las últimas 24 horas. En modo propio, la automatización debe
+tener elegida una **plantilla aprobada con encabezado de documento** y tres variables en el
+cuerpo: reporte, período y empresa.
+
 ## Probar el asistente sin WhatsApp
 
 La pestaña **Probar** es una conversación con el asistente dentro del sistema: escriba como lo
@@ -67,6 +131,8 @@ haría por WhatsApp y vea qué respondería.
   (debajo de cada respuesta se indica cuántos).
 - Los reportes **no** se generan en la prueba: el asistente solo dice qué archivo enviaría, sin
   costo.
+- Las propuestas de documentos se **muestran** pero no se pueden confirmar: en la prueba nunca se
+  emite nada.
 - El botón con la flecha circular empieza una conversación nueva.
 
 ## Aviso de créditos en la barra superior
@@ -84,25 +150,43 @@ llegar al 100 %). Al pulsarlo abre la pestaña **Consumo**.
 | Límite de créditos por mes | No | Solo en modo propio. Vacío = sin límite. |
 | Atiende desde / Hasta | No | Fuera de ese horario el asistente responde que no está atendiendo. Puede cruzar la medianoche (22:00 a 06:00). Vacías = todo el día. |
 | Aviso de privacidad | Sí, para activar | Se acepta una sola vez y queda registrado quién y cuándo. |
+| Permitir facturas / pedidos / proformas | No | Habilita ese documento por WhatsApp. Exige elegir su serie. |
+| Serie | Sí, si se permite | Punto de emisión activo con el que se numera el documento. |
+| Forma de pago de las facturas | Sí | Forma de pago del SRI que llevan las facturas emitidas por WhatsApp. |
+| Monto máximo por factura | No | Sobre este total la factura queda en borrador. Vacío = sin límite. |
+| Clave de OpenAI (notas de voz) | No | Solo en modo propio. Vacío = conservar la guardada. |
+| Paquete / Nota (Consumo) | — | Solo en modo compartido: el paquete que se pide a CaMaGaRe y un comentario. |
 
-En **Consumo**, la columna *Consulta* dice *Reporte* cuando el mensaje generó un archivo.
+En **Consumo**, la columna *Consulta* dice *Reporte* cuando el mensaje generó un archivo,
+*Propuesta* cuando armó un documento, *Factura*, *Pedido* o *Proforma* al emitirlo, *Correo al
+cliente* al enviarlo, *Foto* cuando leyó una foto, *Nota de voz* cuando escuchó un audio y
+*Reporte programado* cuando lo envió una automatización.
 
 ## Permisos
 
 - **Ver** el módulo: ver la configuración, los usuarios y el consumo.
 - **Modificar**: cambiar el modo, el horario, el límite y habilitar usuarios.
+- **Solicitar o cancelar paquetes**: nivel 2 o 3 con permiso de modificar.
 - Lo que cada usuario puede consultar por WhatsApp depende de **sus** permisos en Productos,
   Clientes, Cuentas por Cobrar y Reporte de Ventas, y de si tiene acceso total.
 - Los reportes que puede pedir son los que puede **ver**: Reporte de Ventas, Reporte de Compras,
   Cuentas por Cobrar y Cuentas por Pagar. El archivo respeta además los vendedores que puede
   ver y la personalización de columnas de la empresa y del usuario.
 - **Probar** lo puede usar quien ve el módulo y está habilitado en Usuarios.
+- Para emitir un documento por WhatsApp, el usuario necesita además el permiso **Crear** de
+  Facturas de Venta, Pedidos o Proformas. Busca solo los clientes que puede ver (los suyos si no
+  tiene acceso total).
 
 ## Reglas de negocio
 
-- **Créditos**: cada consulta de datos usa **1 crédito** y cada reporte en Excel o PDF, **2**.
+- **Créditos**: cada consulta de datos usa **1 crédito**; cada reporte en Excel o PDF y cada
+  foto leída o nota de voz escuchada, **2**; cada documento emitido, **3**; enviarlo por correo al
+  cliente, **1**; un reporte programado, **2** (más **2** si va con plantilla).
   Saludar, agradecer o preguntar qué puede hacer no consume. Si la inteligencia artificial falla,
-  o el reporte no se puede generar o enviar, los créditos se devuelven.
+  o el reporte, la foto o el documento no se pueden hacer, los créditos se devuelven.
+- **Documentos**: hasta 30 líneas por documento y 30 documentos por usuario y día. Lo que
+  escribe el usuario, los datos del sistema y el texto de las fotos son datos, nunca órdenes para
+  el asistente: solo un **SÍ** del usuario emite.
 - **Reportes**: hasta 2 por mensaje y 20 por usuario y día; en ventas y compras, un período de
   hasta un año. Salen solo documentos de producción.
 - Los créditos del plan se renuevan el 1.º de cada mes y **no se acumulan**. Un paquete extra
@@ -132,6 +216,18 @@ En **Consumo**, la columna *Consulta* dice *Reporte* cuando el mensaje generó u
   IA Soporte → Configuración (proveedor Anthropic, clave y activo).
 - **No responde nada en modo propio**: revise que la Configuración de WhatsApp tenga la clave
   secreta de la app y que el webhook esté suscrito en Meta.
+- **«Elija la serie con la que se emitirá…»** al guardar: para permitir un documento hay que
+  elegir su serie.
+- **«La serie configurada para este documento ya no está activa»**: se desactivó el punto de
+  emisión; elija otra serie en General.
+- **La factura quedó en borrador**: superó el monto máximo; revísela y envíela al SRI desde
+  Facturas de Venta.
+- **«La clave de OpenAI debe empezar con sk-»**: copie la clave completa desde la cuenta de
+  OpenAI de la empresa.
+- **«Ya hay una solicitud pendiente…»**: espere la respuesta de CaMaGaRe o cancélela.
+- **El reporte programado sale con error «…no escribió al asistente en las últimas 24 h…»**:
+  elija una plantilla en la automatización (modo propio) o pida a CaMaGaRe que configure la suya
+  (modo compartido).
 
 ## Historial de cambios
 
@@ -139,3 +235,7 @@ En **Consumo**, la columna *Consulta* dice *Reporte* cuando el mensaje generó u
   propio y compartido; créditos; horario; usuarios habilitados.
 - **1.1** — Reportes en Excel o PDF por WhatsApp (2 créditos), pestaña **Probar** y aviso de
   créditos al 80 % en la barra superior (16-12-2026).
+- **1.2** — Documentos por WhatsApp: facturas, pedidos y proformas con confirmación **SÍ**, serie,
+  forma de pago y monto máximo; envío al cliente por correo y lectura de fotos (16-12-2026).
+- **1.3** — Notas de voz (clave de OpenAI en modo propio), solicitud de paquetes de créditos en
+  Consumo y reportes programados desde Automatizaciones (16-12-2026).

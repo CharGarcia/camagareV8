@@ -1,6 +1,7 @@
 <?php
 /**
- * Worker CLI — genera el Excel/PDF de un reporte para el asistente por WhatsApp.
+ * Worker CLI — genera el Excel/PDF de un reporte (fase 2) o el PDF / correo de un documento
+ * emitido por el asistente (fase 3), para el asistente por WhatsApp.
  *
  * Uso (solo lo lanza AsistenteReportesService):
  *   php scripts/asistente_exportar_reporte.php <archivo-trabajo.json>
@@ -59,13 +60,18 @@ $_SESSION = [
     'ruc_empresa' => (string) ($job['ruc_empresa'] ?? ''),
     'origen'      => 'asistente_whatsapp',
 ];
-$_GET = $_REQUEST = array_map('strval', (array) ($job['params'] ?? []));
-$_POST = [];
-$_SERVER['REQUEST_METHOD'] = 'GET';
+$params = array_map('strval', (array) ($job['params'] ?? []));
+$esPost = ($job['metodo'] ?? 'GET') === 'POST';
+$_GET = $esPost ? [] : $params;
+$_POST = $esPost ? $params : [];
+$_REQUEST = $params;
+$_SERVER['REQUEST_METHOD'] = $esPost ? 'POST' : 'GET';
 
 $clase = (string) $job['clase'];
 $accion = (string) $job['accion'];
-if (!str_starts_with($clase, 'App\\controllers\\modulos\\') || !in_array($accion, ['exportExcel', 'exportPdf'], true) || !class_exists($clase)) {
+// Lista cerrada: exportaciones de reportes, PDF de un documento y su envío por correo.
+$acciones = ['exportExcel', 'exportPdf', 'exportarPdfAjax', 'pdf', 'enviarCorreoAjax', 'reenviarCorreoAjax'];
+if (!str_starts_with($clase, 'App\\controllers\\modulos\\') || !in_array($accion, $acciones, true) || !class_exists($clase)) {
     fwrite(STDERR, "Reporte no permitido.\n");
     exit(2);
 }

@@ -123,10 +123,110 @@ class AsistenteEnvioService
         return ['ok' => false, 'wamid' => '', 'error' => (string) ($json['error']['message'] ?? ('HTTP ' . $r['codigo']))];
     }
 
+    /**
+     * Fase 4 (reportes programados): fuera de la ventana de 24 h Meta solo acepta una
+     * plantilla aprobada. Se sube el archivo y se manda la plantilla con el archivo como
+     * encabezado DOCUMENTO y $variables como {{1}}, {{2}}… del cuerpo.
+     * @return array{ok:bool, wamid:string, error:string}
+     */
+    public function enviarPlantillaDocumento(string $canal, string $telefono, string $plantilla, string $idioma, string $ruta,
+        string $nombre, string $mime, array $variables): array
+    {
+        $cred = $this->credenciales($canal);
+        if ($cred === null) {
+            return ['ok' => false, 'wamid' => '', 'error' => 'El canal de WhatsApp no está configurado.'];
+        }
+        if (!is_file($ruta) || $plantilla === '') {
+            return ['ok' => false, 'wamid' => '', 'error' => 'Falta el archivo o la plantilla.'];
+        }
+        try {
+            $r = ($this->http)(self::API . $cred['phone_number_id'] . '/media', $cred['access_token'], [
+                '__multipart' => true, 'archivo' => $ruta, 'mime' => $mime, 'nombre' => $nombre,
+            ]);
+            $json = json_decode((string) $r['cuerpo'], true);
+            $idMedia = (string) ($json['id'] ?? '');
+            if ($r['codigo'] < 200 || $r['codigo'] >= 300 || $idMedia === '') {
+                return ['ok' => false, 'wamid' => '', 'error' => (string) ($json['error']['message'] ?? ('Subida HTTP ' . $r['codigo']))];
+            }
+            $componentes = [['type' => 'header', 'parameters' => [['type' => 'document', 'document' => ['id' => $idMedia, 'filename' => $nombre]]]]];
+            if ($variables) {
+                $componentes[] = ['type' => 'body', 'parameters' => array_map(
+                    fn($v) => ['type' => 'text', 'text' => mb_substr(trim((string) $v) !== '' ? (string) $v : '-', 0, 200)],
+                    array_values($variables)
+                )];
+            }
+            $r = ($this->http)(self::API . $cred['phone_number_id'] . '/messages', $cred['access_token'], [
+                'messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => $telefono, 'type' => 'template',
+                'template' => ['name' => $plantilla, 'language' => ['code' => $idioma !== '' ? $idioma : 'es'], 'components' => $componentes],
+            ]);
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'wamid' => '', 'error' => 'No se pudo conectar con WhatsApp.'];
+        }
+        $json = json_decode((string) $r['cuerpo'], true);
+        if ($r['codigo'] >= 200 && $r['codigo'] < 300 && !empty($json['messages'][0]['id'])) {
+            return ['ok' => true, 'wamid' => (string) $json['messages'][0]['id'], 'error' => ''];
+        }
+        return ['ok' => false, 'wamid' => '', 'error' => (string) ($json['error']['message'] ?? ('HTTP ' . $r['codigo']))];
+    }
+
+    /**
+     * Fase 3 (fotos): descarga un archivo que el usuario envió. Meta entrega primero la
+     * URL temporal (GET /{media_id}) y luego el archivo, ambos con el token del canal.
+     * @return array{ok:bool, contenido:string, mime:string, error:string}
+     */
+    public function descargarMedio(string $canal, string $mediaId, int $maxBytes): array
+    {
+        $cred = $this->credenciales($canal);
+        if ($cred === null || !preg_match('/^[A-Za-z0-9_.-]{1,200}$/', $mediaId)) {
+            return ['ok' => false, 'contenido' => '', 'mime' => '', 'error' => 'Canal no configurado o archivo no válido.'];
+        }
+        try {
+            $r = ($this->http)(self::API . $mediaId, $cred['access_token'], ['__get' => true]);
+            $json = json_decode((string) $r['cuerpo'], true);
+            $url = (string) ($json['url'] ?? '');
+            if ($r['codigo'] < 200 || $r['codigo'] >= 300 || !str_starts_with($url, 'https://')) {
+                return ['ok' => false, 'contenido' => '', 'mime' => '', 'error' => (string) ($json['error']['message'] ?? 'HTTP ' . $r['codigo'])];
+            }
+            if ((int) ($json['file_size'] ?? 0) > $maxBytes) {
+                return ['ok' => false, 'contenido' => '', 'mime' => '', 'error' => 'La foto es demasiado grande.'];
+            }
+            $r = ($this->http)($url, $cred['access_token'], ['__get' => true, '__max' => $maxBytes]);
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'contenido' => '', 'mime' => '', 'error' => 'No se pudo conectar con WhatsApp.'];
+        }
+        if ($r['codigo'] < 200 || $r['codigo'] >= 300 || $r['cuerpo'] === '' || strlen($r['cuerpo']) > $maxBytes) {
+            return ['ok' => false, 'contenido' => '', 'mime' => '', 'error' => 'No se pudo descargar la foto.'];
+        }
+        return ['ok' => true, 'contenido' => $r['cuerpo'], 'mime' => (string) ($json['mime_type'] ?? ''), 'error' => ''];
+    }
+
     /** @return array{codigo:int, cuerpo:string} */
     public static function post(string $url, string $token, array $payload): array
     {
         $ch = curl_init($url);
+        if (!empty($payload['__get'])) {
+            // Descarga (fotos): GET con el token, con tope de tamaño.
+            $max = (int) ($payload['__max'] ?? 0);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $token],
+                CURLOPT_TIMEOUT        => 30,
+                CURLOPT_CONNECTTIMEOUT => 8,
+                CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
+            ]);
+            if ($max > 0) {
+                curl_setopt($ch, CURLOPT_NOPROGRESS, false);
+                curl_setopt($ch, CURLOPT_PROGRESSFUNCTION, fn($c, $dt, $d) => $d > $max ? 1 : 0);
+            }
+            $cuerpo = curl_exec($ch);
+            $codigo = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $err = curl_error($ch);
+            curl_close($ch);
+            if ($cuerpo === false) {
+                throw new \RuntimeException($err ?: 'Error de red');
+            }
+            return ['codigo' => $codigo, 'cuerpo' => (string) $cuerpo];
+        }
         $multipart = !empty($payload['__multipart']);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,

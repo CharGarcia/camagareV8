@@ -57,6 +57,29 @@ class AsistenteWhatsappConfigController extends BaseModuloController
         ), 'Listo.');
     }
 
+    /** Fase 4: pedir a CaMaGaRe un paquete de créditos (modo compartido). Solo administradores (niveles 2 y 3). */
+    public function solicitarPaqueteAjax(): void
+    {
+        $this->requireActualizar();
+        $this->soloAdministrador();
+        $this->ejecutar(fn(int $e, int $u) => $this->svc->solicitarPaquete($e, $_POST['creditos'] ?? 0, (string) ($_POST['nota'] ?? ''), $u),
+            'Solicitud enviada a CaMaGaRe. Los créditos se suman cuando la acrediten.');
+    }
+
+    public function cancelarSolicitudAjax(): void
+    {
+        $this->requireActualizar();
+        $this->soloAdministrador();
+        $this->ejecutar(fn(int $e, int $u) => $this->svc->cancelarSolicitud($e, (int) ($_POST['id'] ?? 0), $u), 'Solicitud cancelada.');
+    }
+
+    private function soloAdministrador(): void
+    {
+        if ((int) ($_SESSION['nivel'] ?? 0) < 2) {
+            $this->json(['ok' => false, 'mensaje' => 'Solo un administrador de la empresa puede solicitar paquetes.'], 403);
+        }
+    }
+
     /**
      * Pestaña Probar: conversa con el asistente como el usuario en sesión, sin WhatsApp.
      * Usa la IA real (consume créditos); el historial de la prueba lo manda el navegador.

@@ -1,11 +1,11 @@
 ---
 titulo: Usar el asistente por WhatsApp
-resumen: Cómo vincular tu celular y qué le puedes pedir al asistente de CaMaGaRe por WhatsApp — stock, precios, saldos de clientes, ventas y reportes en Excel o PDF.
+resumen: Cómo vincular tu celular y qué le puedes pedir al asistente de CaMaGaRe por WhatsApp — stock, precios, saldos de clientes, ventas, reportes en Excel o PDF, y facturas, pedidos y proformas que confirmas con SÍ.
 categoria: Guías
 tipo: guia
 visibilidad: todos
-etiquetas: whatsapp, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular
-version: 1.1
+etiquetas: whatsapp, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp
+version: 1.3
 orden: 0
 estado: activo
 ---
@@ -35,8 +35,7 @@ Escribe como le escribirías a un compañero:
 - *¿quién me debe más?* — los clientes con mayor saldo.
 - *ventas de este mes* — totales de un período.
 
-Solo verás lo que ya puedes ver en el sistema con tus permisos. Por ahora el asistente
-**consulta** y **envía reportes**; no crea facturas ni otros documentos.
+Solo verás lo que ya puedes ver en el sistema con tus permisos.
 
 ## Pedir un reporte en Excel o PDF
 
@@ -61,6 +60,70 @@ Pide el reporte con sus palabras y el asistente te lo envía como archivo en el 
 - Solo salen documentos de producción, como en todos los reportes.
 - Hasta 2 reportes por mensaje y 20 por día. Para períodos de más de un año, usa el sistema.
 
+## Emitir facturas, pedidos y proformas
+
+Si tu empresa lo habilitó y tienes permiso para **crear** ese documento en el sistema, pídelo con
+tus palabras:
+
+- *factúrale 2 martillos y 1 taladro a Juan Pérez*
+- *hazle un pedido a Ferretería López de 10 cajas de clavos*
+- *proforma para Ana Torres: 3 sillas a $45*
+
+El asistente busca el cliente y los productos (si hay varios parecidos, te pregunta cuál) y te
+muestra una **propuesta**: cliente, serie, cada producto con su precio, subtotal, IVA, total y, en
+las facturas, la forma de pago. **Nada se guarda todavía.**
+
+- Responde **SÍ** para emitirla, o **NO** para cancelarla.
+- ¿Algo no está bien? Dilo (*cámbiale la cantidad a 3*) y te muestra una propuesta nueva: solo
+  la **última** se puede confirmar.
+- La propuesta vence a los **10 minutos**; después hay que pedirla de nuevo (con los precios de
+  ese momento).
+- Al confirmar, el documento se guarda con **tu usuario**, como si lo hubieras hecho en el sistema
+  (mismas validaciones de stock, período y numeración), y te llega su **PDF** por el chat.
+- Las **facturas** se envían al SRI en el acto; si quedan autorizadas, el cliente las recibe por
+  correo como siempre. Si superan el monto máximo que fijó tu empresa, quedan en **borrador**
+  para revisarlas en Facturas de Venta.
+- Los precios son los del catálogo, salvo que tú digas otro (sale marcado como *precio indicado*).
+- Por WhatsApp no se anulan, eliminan ni modifican documentos ya emitidos, ni se hacen notas de
+  crédito, egresos o pagos: eso se hace en el sistema.
+
+### Enviar el documento al cliente
+
+Pide *envíale el pedido al cliente* (o la proforma o la factura). El asistente te muestra a qué
+correo se enviará (el registrado en la ficha del cliente) y lo envía cuando respondes **SÍ**.
+Solo se pueden enviar los documentos que emitiste por WhatsApp.
+
+### Enviar una foto
+
+Puedes mandar la **foto** de una lista o un pedido escrito (con o sin texto): el asistente la lee
+y la usa para armar la propuesta, que igual debes confirmar con **SÍ**. Lee hasta 3 fotos por
+mensaje (JPG, PNG o WEBP); no lee otros archivos.
+
+## Hablarle con notas de voz
+
+Si tu empresa tiene activas las notas de voz, puedes **grabar** lo que necesitas en lugar de
+escribirlo: el asistente la escucha y responde igual que a un texto. Hasta 2 notas por mensaje
+(de hasta 4 MB cada una, unos 4 minutos).
+
+- Habla claro y di los nombres como están en el sistema; si entendió mal un cliente o producto,
+  te preguntará.
+- Un documento **nunca** se emite por voz: el **SÍ** de confirmación hay que **escribirlo**.
+- Si no están activas, el asistente te pide que escribas (no se cobra).
+
+## Recibir reportes programados
+
+Puedes recibir un reporte en tu WhatsApp todos los días, semanas o meses, sin pedirlo. Se crea en
+**Automatizaciones** → *Nueva* → módulo **Asistente WhatsApp** → **Enviar reporte por WhatsApp**:
+eliges el reporte, el período (ayer, hoy, la semana anterior, el mes en curso o el anterior), Excel
+o PDF y cuándo se envía.
+
+- Llega **solo a quien creó la automatización**, a su celular vinculado, y con **sus** permisos.
+- Si no le escribiste al asistente en las últimas 24 horas, WhatsApp exige enviarlo con una
+  plantilla aprobada (cuesta 2 créditos más). En el número de CaMaGaRe la pone CaMaGaRe; con el
+  número propio de la empresa, se elige en la automatización.
+- Si algo falla (sin créditos, sin permiso, celular sin vincular) no se cobra y el motivo queda en
+  el historial de la automatización.
+
 ## Comandos
 
 | Escribe | Qué hace |
@@ -72,8 +135,10 @@ Pide el reporte con sus palabras y el asistente te lo envía como archivo en el 
 
 ## Créditos
 
-Cada consulta de datos usa 1 crédito de tu empresa y cada reporte, 2; conversar no consume. Si
-el reporte no se puede generar o enviar, no se cobra. Si se acaban, el asistente te avisa y se
+Cada consulta de datos usa 1 crédito de tu empresa; cada reporte, foto o nota de voz, 2 (un
+reporte programado fuera de las 24 horas, 4); cada documento
+emitido, 3; enviarlo por correo, 1. Conversar no consume. Si el reporte, la foto o el documento
+no se pueden hacer, no se cobra. Si se acaban, el asistente te avisa y se
 renuevan el mes siguiente (o el administrador puede pedir más).
 
 ## Errores frecuentes
@@ -87,8 +152,23 @@ renuevan el mes siguiente (o el administrador puede pedir más).
   grande). No se cobró: acota el período o descárgalo desde el sistema.
 - **«El usuario no tiene permiso»** al pedir un reporte: necesitas permiso para ver ese reporte en
   el sistema.
+- **«Ese documento no está habilitado»**: tu empresa no activó ese documento para WhatsApp o no
+  tienes permiso de crear en ese módulo.
+- **«Esa propuesta venció»**: pasaron más de 10 minutos; pídela de nuevo.
+- **«No se pudo emitir: …»**: el sistema rechazó el documento (por ejemplo, sin stock o período
+  cerrado). El motivo viene en el mensaje; no se cobró.
+- **La factura quedó «guardada, pero el SRI aún no la autoriza»**: revísala y reenvíala desde
+  Facturas de Venta.
+- **«El cliente no tiene correo registrado»**: regístralo en la ficha del cliente.
+- **«Las notas de voz no están activas en esta empresa»**: escribe el mensaje; el administrador
+  puede activarlas (ver *Asistente WhatsApp* en Configuración).
+- **El reporte programado no llegó**: abre la automatización y revisa el historial; el mensaje
+  dice el motivo (celular sin vincular, sin permiso, sin créditos o sin plantilla).
 
 ## Historial de cambios
 
 - **1.0** — Versión inicial (16-12-2026).
 - **1.1** — Reportes de ventas, compras, cuentas por cobrar y por pagar en Excel o PDF (16-12-2026).
+- **1.2** — Facturas, pedidos y proformas con confirmación **SÍ**, envío al cliente por correo y
+  lectura de fotos (16-12-2026).
+- **1.3** — Notas de voz y reportes programados desde Automatizaciones (16-12-2026).

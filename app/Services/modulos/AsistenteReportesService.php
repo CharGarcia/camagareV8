@@ -225,6 +225,46 @@ class AsistenteReportesService
         return ['ok' => true, 'ruta' => $salida, 'error' => ''];
     }
 
+    /**
+     * Fase 3: ejecuta una acción de un controlador de documento (PDF o correo) como el
+     * usuario, en el mismo proceso aparte. $ext: 'pdf' (devuelve la ruta del archivo) o
+     * 'json' (devuelve la respuesta decodificada en 'json').
+     * @return array{ok:bool, ruta:string, json:?array, error:string}
+     */
+    public function accionDocumento(string $clase, string $accion, array $params, string $metodo, string $ext, array $usuario, array $empresa): array
+    {
+        $dir = MVC_ROOT . '/storage/tmp/asistente';
+        if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) {
+            return ['ok' => false, 'ruta' => '', 'json' => null, 'error' => 'No se pudo preparar la carpeta temporal.'];
+        }
+        $salida = $dir . '/' . bin2hex(random_bytes(8)) . '.' . ($ext === 'pdf' ? 'pdf' : 'json');
+        $r = ($this->ejecutor)([
+            'id_usuario' => (int) $usuario['id'], 'nivel' => (int) $usuario['nivel'], 'nombre' => (string) ($usuario['nombre'] ?? ''),
+            'id_empresa' => (int) $empresa['id'], 'ruc_empresa' => (string) ($empresa['ruc'] ?? ''),
+            'clase' => $clase, 'accion' => $accion, 'params' => $params, 'metodo' => $metodo, 'salida' => $salida,
+        ]);
+        $contenido = is_file($salida) ? (string) file_get_contents($salida) : '';
+        if ($ext === 'pdf') {
+            if ($r['codigo'] !== 0 || !str_starts_with($contenido, '%PDF')) {
+                @unlink($salida);
+                \App\Services\ErrorLogService::registrarManual('Asistente WhatsApp: no se generó el PDF (' . $accion . ', código ' . $r['codigo'] . '): '
+                    . ($r['error'] ?: mb_substr(trim(strip_tags($contenido)), 0, 200) ?: 'archivo vacío'), ['ruta' => static::class, 'accion' => 'pdf_documento']);
+                return ['ok' => false, 'ruta' => '', 'json' => null, 'error' => 'No se pudo generar el PDF.'];
+            }
+            return ['ok' => true, 'ruta' => $salida, 'json' => null, 'error' => ''];
+        }
+        @unlink($salida);
+        // La acción imprime JSON; si antes salió otra cosa (avisos), se toma el último objeto.
+        $json = json_decode(trim($contenido), true);
+        if (!is_array($json) && ($i = strrpos($contenido, '{"')) !== false) {
+            $json = json_decode(substr($contenido, $i), true);
+        }
+        if ($r['codigo'] !== 0 || !is_array($json)) {
+            return ['ok' => false, 'ruta' => '', 'json' => null, 'error' => $r['error'] ?: 'Respuesta no válida.'];
+        }
+        return ['ok' => true, 'ruta' => '', 'json' => $json, 'error' => ''];
+    }
+
     /** Lanza scripts/asistente_exportar_reporte.php y espera, con tiempo máximo. */
     public function ejecutarProceso(array $job): array
     {

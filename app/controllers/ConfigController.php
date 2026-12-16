@@ -936,6 +936,9 @@ class ConfigController extends Controller
             'empresas'        => 'empresasAjax',
             'asignarEmpresa'  => 'asignarEmpresaAjax',
             'agregarCreditos' => 'agregarCreditosAjax',
+            'guardarPaquetes'    => 'guardarPaquetesAjax',
+            'acreditarSolicitud' => 'acreditarSolicitudAjax',
+            'rechazarSolicitud'  => 'rechazarSolicitudAjax',
             default           => 'index',
         };
         $c->$method();

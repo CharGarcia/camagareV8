@@ -54,6 +54,37 @@ una nota de crédito a un número que no existe **no rebaja el saldo** de ningun
 factura en la cartera, y una vez autorizada por el SRI no se corrige: hay que
 anularla en el SRI y emitir otra con el número correcto.
 
+### Por qué el número de factura se puede escribir libremente
+
+El campo *Factura / Documento a modificar* acepta cualquier número **a propósito**:
+algunas empresas emiten la nota de crédito en CaMaGaRe sobre facturas hechas en
+**otro sistema** (antes de usar CaMaGaRe o en otro programa). Si el campo solo
+aceptara facturas registradas aquí, esas notas de crédito no se podrían emitir. Por
+eso el sistema avisa, pero no bloquea.
+
+Según el Reglamento de Comprobantes de Venta del SRI, la nota de crédito debe
+indicar el **número y la fecha de la factura que modifica**. Además, solo puede
+emitirla **quien emitió esa factura** y a nombre del **mismo cliente**. El SRI **no
+comprueba** que ese número corresponda a una factura real: autoriza el documento con
+el número que se le envía. Que el número sea el correcto es responsabilidad de quien
+emite la nota de crédito.
+
+Recomendaciones:
+
+- Elija la factura de la **lista** que aparece al seleccionar el cliente, en lugar
+  de escribir el número a mano.
+- Si la escribe, use el **número completo** con su establecimiento y punto de
+  emisión (por ejemplo `001-101-000031159`). Si escribe solo el secuencial, se
+  completa como `001-001-`, que puede no ser su punto de emisión.
+
+### Si la nota se emitió con un número de factura equivocado
+
+Una nota de crédito autorizada por el SRI no se puede modificar. Para corregirla:
+
+1. **Anúlela en el SRI**.
+2. **Anúlela también en el sistema**.
+3. **Emita una nueva nota de crédito** sobre la factura correcta.
+
 ## No puede superar el total de la factura
 
 La suma de **todas** las notas de crédito de una factura no puede exceder su
@@ -547,7 +578,7 @@ nota de crédito **no regenera** ese asiento: queda como lo deja el usuario.
 
 ## Historial de cambios
 
-- **1.53** — Al guardar, aviso si la **factura a modificar no existe** en el sistema (ni como saldo inicial), está **anulada** o es de **otro cliente**; se puede revisar el número o guardar de todas formas. Ver *Aviso si la factura no existe en el sistema*.
+- **1.53** — Al guardar, aviso si la **factura a modificar no existe** en el sistema (ni como saldo inicial), está **anulada** o es de **otro cliente**; se puede revisar el número o guardar de todas formas. Ver *Aviso si la factura no existe en el sistema*, *Por qué el número de factura se puede escribir libremente* y *Si la nota se emitió con un número de factura equivocado*.
 - **1.52** — La tabla de productos de la nota tiene el mismo diseño que la de Facturas de Venta: casillas sin borde que se marcan en azul al escribir, el pie dice **Agregar línea** (antes *Agregar línea manual*) y a la derecha muestra **Items:** con el número de líneas.
 - **1.51** — El detalle de la nota se ve como en Facturas de Venta: la **Descripción** muestra el texto completo (crece en alto con su contenido) y las columnas Código y Descripción se ensanchan arrastrando el encabezado; el ancho se guarda por usuario. En el **PDF**, una cantidad o un valor grande ensancha su columna en lugar de salirse de la celda. Ver *Ver la descripción completa de cada ítem*.
 - **1.50** — El botón del pie dice **Guardar** al abrir o recién guardar una nota de crédito y cambia a **Actualizar** solo cuando modificas algo. Ver *Editar y eliminar*.

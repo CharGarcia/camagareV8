@@ -5,8 +5,8 @@ categoria: Herramientas
 ruta_modulo: modulos/automatizaciones
 tipo: modulo
 visibilidad: todos
-etiquetas: automatizaciones, automatizacion, tareas programadas, tarea programada, programar, cron, robot, automatico, automatica, ejecutar solo, ejecutar ahora, frecuencia, cada dia, diario, semanal, mensual, cada hora, cada minutos, horario, proxima ejecucion, ultima ejecucion, historial de ejecuciones, enviar al sri automatico, enviar facturas al sri, enviar correo automatico, reenviar correos, correo duplicado, estado de cuenta automatico, cobranza automatica, recordatorio de pago, aviso whatsapp, mensajes no leidos, aviso iva, iva a pagar, rol de pagos automatico, quincena, nomina semanal, suscripciones, facturacion recurrente, generar facturas suscripciones, cobro nuvei, aviso de vencimiento, devengar ingresos, car wash, recordatorio de cita, cambio de aceite, aviso de mantenimiento, plantilla whatsapp
-version: 1.0
+etiquetas: automatizaciones, automatizacion, tareas programadas, tarea programada, programar, cron, robot, automatico, automatica, ejecutar solo, ejecutar ahora, frecuencia, cada dia, diario, semanal, mensual, cada hora, cada minutos, horario, proxima ejecucion, ultima ejecucion, historial de ejecuciones, enviar al sri automatico, enviar facturas al sri, enviar correo automatico, reenviar correos, correo duplicado, estado de cuenta automatico, cobranza automatica, recordatorio de pago, aviso whatsapp, mensajes no leidos, aviso iva, iva a pagar, rol de pagos automatico, quincena, nomina semanal, suscripciones, facturacion recurrente, generar facturas suscripciones, cobro nuvei, aviso de vencimiento, devengar ingresos, car wash, recordatorio de cita, cambio de aceite, aviso de mantenimiento, plantilla whatsapp, asistente whatsapp, reporte por whatsapp, reporte programado, reporte diario, reporte semanal
+version: 1.1
 orden: 0
 estado: activo
 ---
@@ -144,6 +144,7 @@ va el valor que trae cada opción por defecto.
 | Suscripciones | Devengar ingresos del mes | NO hace falta programarla: el sistema ya devenga solo, todos los días, en todas las empresas (asiento NIIF 15 que pasa al ingreso lo diferido de los meses cumplidos y provisiona el mes caído). Esta acción solo sirve para forzar una corrida en un horario propio; correrla de más no duplica nada. | Ninguna. |
 | Suscripciones | Cobrar suscripciones (Nuvei) | Cobra con la tarjeta guardada (Nuvei) los períodos ya generados que quedaron pendientes de cobro. Si el cobro es aprobado, registra el Ingreso (con su asiento contable) y avisa al cliente. Si es rechazado, avisa al cliente y a la empresa, y reintenta en las próximas corridas hasta el tope de intentos. | **Máximo de intentos** (3). |
 | Suscripciones | Enviar aviso de vencimiento (Correo) | Envía un correo a los clientes cuya suscripción vence en exactamente N días. Usa el correo configurado en la empresa. | **Avisar con anticipación (días)** (5). **Asunto del correo** (`Su suscripción vence el {fecha_vencimiento}`). **Cuerpo del correo**. Etiquetas: `{cliente} {empresa} {fecha_vencimiento} {dias} {periodicidad}`. |
+| Asistente WhatsApp | Enviar reporte por WhatsApp | Genera un reporte (Ventas, Compras, Cuentas por cobrar o por pagar, en la vista elegida) con los permisos de **quien creó la automatización** y se lo envía **solo a él**, a su celular vinculado al asistente. Cobra 2 créditos del asistente (4 si va con plantilla). Ver [Asistente WhatsApp](modulos/asistente-whatsapp-config). | **Reporte** (Reporte de Ventas — detallado). **Período**: Ayer, Hoy, Semana anterior, Mes en curso o Mes anterior (Ayer). **Formato**: Excel o PDF (Excel). **Plantilla de WhatsApp**: solo para el número propio de la empresa, cuando el usuario no escribió al asistente en las últimas 24 horas; con encabezado de documento y {{1}} reporte, {{2}} período, {{3}} empresa. |
 | Suscripciones | Enviar aviso de vencimiento (WhatsApp) | Envía un WhatsApp a los clientes cuya suscripción vence en exactamente N días, usando una plantilla aprobada por Meta. El mensaje lo define la plantilla; sus variables se rellenan automáticamente EN ESTE ORDEN: {{1}}=cliente, {{2}}=fecha de vencimiento, {{3}}=días, {{4}}=periodicidad, {{5}}=empresa. | **Avisar con anticipación (días)** (5). **Plantilla de WhatsApp**. |
 
 > **Importante:** aunque *Enviar al SRI* y *Enviar correo* aparecen en Retenciones
@@ -282,3 +283,4 @@ había nada pendiente o que falta elegir la plantilla).
 ## Historial de cambios
 
 - **1.0** — Versión inicial del manual.
+- **1.1** — Nueva tarea *Asistente WhatsApp → Enviar reporte por WhatsApp* (16-12-2026).

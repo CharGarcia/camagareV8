@@ -45,7 +45,62 @@
         if (form.querySelector('input[type=checkbox][name=pausado]')) {
             fd.set('pausado', form.querySelector('[name=pausado]').checked ? '1' : '0');
         }
+        // Notas de voz (fase 4): apagado también se envía.
+        if (form.querySelector('input[type=checkbox][name=voz_activa]')) {
+            fd.set('voz_activa', form.querySelector('[name=voz_activa]').checked ? '1' : '0');
+        }
         enviar('guardarConfig', fd);
+    };
+
+    // ── Paquetes de créditos (fase 4) ───────────────────────────────────────
+
+    window.AW_guardarPaquetes = function () {
+        const fd = new FormData();
+        fd.append('paquetes', document.getElementById('aw-paquetes').value);
+        enviar('guardarPaquetes', fd);
+    };
+
+    window.AW_acreditar = async function (btn) {
+        const tr = btn.closest('tr');
+        const creditos = tr.children[3].textContent.trim();
+        const empresa = tr.querySelector('.fw-semibold')?.textContent || '';
+        let nota = '';
+        if (typeof Swal !== 'undefined') {
+            const r = await Swal.fire({
+                title: `¿Acreditar ${creditos} créditos?`, text: empresa,
+                input: 'text', inputPlaceholder: 'Nota (p. ej. factura 001-001-… o transferencia)', inputAttributes: { maxlength: 200 },
+                showCancelButton: true, confirmButtonText: 'Acreditar', cancelButtonText: 'Cancelar', confirmButtonColor: '#198754',
+            });
+            if (!r.isConfirmed) return;
+            nota = r.value || '';
+        } else if (!confirm(`¿Acreditar ${creditos} créditos a ${empresa}?`)) {
+            return;
+        }
+        const fd = new FormData();
+        fd.append('id', tr.dataset.solicitud);
+        fd.append('nota', nota);
+        enviar('acreditarSolicitud', fd);
+    };
+
+    window.AW_rechazar = async function (btn) {
+        const tr = btn.closest('tr');
+        let motivo = '';
+        if (typeof Swal !== 'undefined') {
+            const r = await Swal.fire({
+                title: 'Rechazar la solicitud', input: 'text', inputPlaceholder: 'Motivo (la empresa lo verá)', inputAttributes: { maxlength: 300 },
+                inputValidator: (v) => (!v || !v.trim()) ? 'Escriba el motivo.' : undefined,
+                showCancelButton: true, confirmButtonText: 'Rechazar', cancelButtonText: 'Cancelar', confirmButtonColor: '#dc3545',
+            });
+            if (!r.isConfirmed) return;
+            motivo = r.value;
+        } else {
+            motivo = prompt('Motivo del rechazo (la empresa lo verá):') || '';
+            if (!motivo.trim()) return;
+        }
+        const fd = new FormData();
+        fd.append('id', tr.dataset.solicitud);
+        fd.append('motivo', motivo);
+        enviar('rechazarSolicitud', fd);
     };
 
     function datosPlan(btn) {

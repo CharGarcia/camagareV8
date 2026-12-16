@@ -8,6 +8,7 @@
  * @var array  $global
  * @var array  $planes
  * @var array  $consumo
+ * @var array  $solicitudes  fase 4: solicitudes de paquetes pendientes
  * @var array  $modelos
  * @var string $webhookUrl
  */
@@ -48,7 +49,7 @@ $usd = fn($v) => '$' . number_format((float) $v, 2, ',', '.');
         <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#aw-numero" type="button"><i class="bi bi-telephone me-1"></i>Número central</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#aw-ia" type="button"><i class="bi bi-robot me-1"></i>IA de CaMaGaRe</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#aw-planes" type="button"><i class="bi bi-box me-1"></i>Planes</button></li>
-        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#aw-empresas" type="button" id="aw-tab-empresas"><i class="bi bi-buildings me-1"></i>Empresas</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#aw-empresas" type="button" id="aw-tab-empresas"><i class="bi bi-buildings me-1"></i>Empresas<?php if (!empty($solicitudes)): ?> <span class="badge rounded-pill bg-danger" title="Solicitudes de paquetes por atender"><?= count($solicitudes) ?></span><?php endif; ?></button></li>
         <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#aw-consumo" type="button"><i class="bi bi-graph-up me-1"></i>Consumo y costos</button></li>
     </ul>
 
@@ -91,6 +92,17 @@ $usd = fn($v) => '$' . number_format((float) $v, 2, ',', '.');
                     <label class="form-label small fw-bold d-block">Token de verificación del webhook</label>
                     <input type="text" name="webhook_verify_token" class="form-control form-control-sm" value="<?= $h($global['webhook_verify_token']) ?>" placeholder="Invente uno y péguelo también en Meta">
                 </div>
+                <?php if (!empty($global['fase4'])): ?>
+                <div class="col-md-6">
+                    <label class="form-label small fw-bold d-block">Plantilla para reportes programados</label>
+                    <input type="text" name="plantilla_reporte" class="form-control form-control-sm" value="<?= $h($global['plantilla_reporte']) ?>" placeholder="nombre_de_la_plantilla">
+                    <div class="form-text small">Aprobada en Meta para este número: encabezado <strong>Documento</strong> y cuerpo con {{1}} reporte, {{2}} período, {{3}} empresa. Se usa cuando el usuario no escribió en las últimas 24 h.</div>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold d-block">Idioma</label>
+                    <input type="text" name="plantilla_reporte_idioma" class="form-control form-control-sm" value="<?= $h($global['plantilla_reporte_idioma']) ?>" placeholder="es">
+                </div>
+                <?php endif; ?>
                 <input type="hidden" name="ia_modelo" value="<?= $h($global['ia_modelo']) ?>">
                 <input type="hidden" name="tope_usd_mes" value="<?= $h($global['tope_usd_mes']) ?>">
                 <input type="hidden" name="pausado" value="<?= $global['pausado'] ? '1' : '0' ?>">
@@ -132,6 +144,22 @@ $usd = fn($v) => '$' . number_format((float) $v, 2, ',', '.');
                         <label class="form-check-label small" for="aw-pausado">Pausar el asistente compartido</label>
                     </div>
                 </div>
+                <?php if (!empty($global['fase4'])): ?>
+                <div class="col-12"><hr class="my-1"><div class="small fw-bold"><i class="bi bi-mic me-1"></i>Notas de voz</div>
+                    <div class="form-text small mt-0">Las notas de voz del modo compartido se transcriben con OpenAI (<?= $h(\App\Services\modulos\AsistenteVozService::MODELO) ?>, unos US$ 0,003 por minuto) y cuestan 2 créditos a la empresa.</div></div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-bold d-block">Clave de OpenAI</label>
+                    <input type="password" name="openai_api_key" class="form-control form-control-sm" autocomplete="new-password"
+                           placeholder="<?= $global['pista_openai'] !== '' ? 'Guardada (' . $h($global['pista_openai']) . '). Vacío = conservar' : 'sk-…' ?>">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-bold d-block">Estado</label>
+                    <div class="form-check form-switch mt-1">
+                        <input class="form-check-input" type="checkbox" name="voz_activa" value="1" id="aw-voz" <?= $global['voz_activa'] ? 'checked' : '' ?>>
+                        <label class="form-check-label small" for="aw-voz">Atender notas de voz en el modo compartido</label>
+                    </div>
+                </div>
+                <?php endif; ?>
                 <input type="hidden" name="numero_visible" value="<?= $h($global['numero_visible']) ?>">
                 <input type="hidden" name="phone_number_id" value="<?= $h($global['phone_number_id']) ?>">
                 <input type="hidden" name="waba_id" value="<?= $h($global['waba_id']) ?>">
@@ -170,11 +198,50 @@ $usd = fn($v) => '$' . number_format((float) $v, 2, ',', '.');
                     </tbody>
                 </table>
             </div>
-            <div class="form-text small">Cada consulta de datos usa 1 crédito; conversar no consume. Los créditos del plan se renuevan cada mes y no se acumulan.</div>
+            <div class="form-text small">Consulta de datos: 1 crédito · reporte, foto o nota de voz: 2 · documento emitido: 3 · reporte programado fuera de las 24 h: +2. Conversar no consume. Los créditos del plan se renuevan cada mes y no se acumulan.</div>
+            <?php if (!empty($global['fase4'])): ?>
+            <hr>
+            <div class="row g-2 align-items-end">
+                <div class="col-md-8">
+                    <label class="form-label small fw-bold d-block">Paquetes que las empresas pueden solicitar</label>
+                    <input type="text" id="aw-paquetes" class="form-control form-control-sm" value="<?= $h($global['paquetes_texto']) ?>" placeholder="50:5.00, 100:9.00">
+                    <div class="form-text small">Créditos y precio de referencia (opcional), separados por comas. La empresa los pide en su pestaña Consumo; usted los acredita en la pestaña Empresas cuando confirme el pago. Vencen al cerrar el mes siguiente.</div>
+                </div>
+                <div class="col-md-4 text-end">
+                    <button type="button" class="btn btn-success btn-sm" onclick="AW_guardarPaquetes()"><i class="bi bi-save me-1"></i>Guardar paquetes</button>
+                </div>
+            </div>
+            <?php endif; ?>
         </div>
 
         <!-- Empresas -->
         <div class="tab-pane fade" id="aw-empresas">
+            <?php if (!empty($solicitudes)): ?>
+            <div class="border border-warning rounded-3 p-2 mb-3 bg-warning bg-opacity-10">
+                <div class="small fw-bold mb-1"><i class="bi bi-bag-plus me-1"></i>Solicitudes de paquetes por atender</div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle small mb-0">
+                        <thead><tr><th>Fecha</th><th>Empresa</th><th>Solicitó</th><th class="text-end">Créditos</th><th class="text-end">Precio ref.</th><th>Nota</th><th style="width:150px"></th></tr></thead>
+                        <tbody>
+                        <?php foreach ($solicitudes as $sol): ?>
+                            <tr data-solicitud="<?= (int) $sol['id'] ?>">
+                                <td class="text-nowrap"><?= $h(date('d-m-Y H:i:s', strtotime((string) $sol['created_at']))) ?></td>
+                                <td><div class="fw-semibold"><?= $h($sol['empresa']) ?></div><div class="text-muted"><?= $h($sol['ruc']) ?></div></td>
+                                <td><?= $h($sol['solicitante']) ?><div class="text-muted"><?= $h($sol['mail']) ?></div></td>
+                                <td class="text-end fw-bold"><?= (int) $sol['creditos'] ?></td>
+                                <td class="text-end"><?= $sol['precio'] !== null ? $usd($sol['precio']) : '—' ?></td>
+                                <td><?= $h($sol['nota']) ?></td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" class="btn btn-success btn-sm" onclick="AW_acreditar(this)"><i class="bi bi-check-lg me-1"></i>Acreditar</button>
+                                    <button type="button" class="btn btn-outline-danger btn-sm" title="Rechazar" onclick="AW_rechazar(this)"><i class="bi bi-x-lg"></i></button>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <?php endif; ?>
             <div class="d-flex gap-2 mb-2" style="max-width:440px">
                 <input type="text" id="aw-buscar" class="form-control form-control-sm" placeholder="Buscar empresa por nombre o RUC">
                 <button type="button" class="btn btn-outline-secondary btn-sm" onclick="AW_cargarEmpresas()"><i class="bi bi-search"></i></button>

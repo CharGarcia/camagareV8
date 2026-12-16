@@ -1322,15 +1322,18 @@ $urlManual = $base . '/documentacion' . ($rutaActualAyuda !== '' ? '?ruta=' . ur
                         : ('Asistente por WhatsApp: usado el ' + a.usado_pct + '% de los créditos del mes (quedan ' + a.saldo + ') — clic para ver el consumo');
                   }],
                  [c.asistente_tope || null, '.cmg-asistope-wrap', '.cmg-asistope-badge', function(a) {
-                    return 'Asistente compartido: gastado US$ ' + Number(a.costo).toFixed(2) + ' de US$ ' + Number(a.tope).toFixed(2) + ' este mes (' + a.usado_pct + '%)';
+                    const sol = a.solicitudes > 0 ? (a.solicitudes + ' solicitud(es) de paquete de créditos por atender') : '';
+                    if (a.alerta_tope === false) { return 'Asistente compartido: ' + sol; }
+                    return 'Asistente compartido: gastado US$ ' + Number(a.costo).toFixed(2) + ' de US$ ' + Number(a.tope).toFixed(2) + ' este mes (' + a.usado_pct + '%)' + (sol ? ' · ' + sol : '');
                   }]
                 ].forEach(function(cfg) {
                     const a = cfg[0];
                     const wraps = document.querySelectorAll(cfg[1]);
                     if (!a) { wraps.forEach(function(w) { w.classList.add('d-none'); }); return; }
-                    const lleno = a.usado_pct >= 100 || (a.saldo !== undefined && a.saldo <= 0);
+                    const soloSolicitudes = a.alerta_tope === false && a.solicitudes > 0;
+                    const lleno = !soloSolicitudes && (a.usado_pct >= 100 || (a.saldo !== undefined && a.saldo <= 0));
                     document.querySelectorAll(cfg[2]).forEach(function(b) {
-                        b.textContent = Math.min(a.usado_pct, 100) + '%';
+                        b.textContent = soloSolicitudes ? String(a.solicitudes) : (Math.min(a.usado_pct, 100) + '%');
                         b.classList.remove('bg-warning', 'text-dark', 'bg-danger', 'text-white');
                         b.classList.add(lleno ? 'bg-danger' : 'bg-warning', lleno ? 'text-white' : 'text-dark');
                     });

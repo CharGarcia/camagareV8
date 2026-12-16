@@ -30,6 +30,183 @@ class AsistenteWhatsappRules
     public const MAX_REPORTES_MENSAJE = 2;
     public const MAX_REPORTES_DIA = 20;
 
+    // ── Fase 3: documentos con confirmación ─────────────────────────────────
+    /** Documentos que se pueden emitir por WhatsApp => ruta del módulo cuyo permiso «crear» exige. */
+    public const DOCUMENTOS = [
+        'factura'  => 'modulos/factura-venta',
+        'pedido'   => 'modulos/pedidos',
+        'proforma' => 'modulos/proformas',
+    ];
+    public const NOMBRE_DOCUMENTO = ['factura' => 'factura', 'pedido' => 'pedido', 'proforma' => 'proforma'];
+    /** Minutos que una propuesta se puede confirmar con «SÍ». */
+    public const MINUTOS_PROPUESTA = 10;
+    public const MAX_ITEMS_DOCUMENTO = 30;
+    /** Documentos emitidos por usuario y día. */
+    public const MAX_DOCUMENTOS_DIA = 30;
+    /** Fotos que se leen por mensaje y tamaño máximo de cada una. */
+    public const MAX_FOTOS_MENSAJE = 3;
+    public const MAX_BYTES_FOTO = 5 * 1024 * 1024;
+    public const MIME_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
+
+    // ── Fase 4 ──────────────────────────────────────────────────────────────
+    /** Notas de voz que se transcriben por mensaje y tamaño máximo (~20 min de nota de voz). */
+    public const MAX_AUDIOS_MENSAJE = 2;
+    public const MAX_BYTES_AUDIO = 4 * 1024 * 1024;
+    /** Formatos que acepta la transcripción (WhatsApp manda las notas de voz en audio/ogg). */
+    public const MIME_AUDIO = ['audio/ogg' => 'ogg', 'audio/mpeg' => 'mp3', 'audio/mp4' => 'm4a', 'audio/webm' => 'webm', 'audio/wav' => 'wav'];
+    /** Períodos de los reportes programados. */
+    public const PERIODOS_PROGRAMADOS = [
+        'ayer'            => 'Ayer',
+        'hoy'             => 'Hoy (hasta la hora de envío)',
+        'semana_anterior' => 'Semana anterior (lunes a domingo)',
+        'mes_en_curso'    => 'Mes en curso (hasta hoy)',
+        'mes_anterior'    => 'Mes anterior',
+    ];
+    public const MAX_PAQUETES = 6;
+
+    /**
+     * Rango de fechas de un período de reporte programado.
+     * @return array{0:string, 1:string, 2:string} [desde, hasta, texto para el mensaje]
+     */
+    public static function rangoPeriodo(string $periodo, ?\DateTimeImmutable $hoy = null): array
+    {
+        $hoy = ($hoy ?? new \DateTimeImmutable('today'))->setTime(0, 0);
+        [$d, $h] = match ($periodo) {
+            'hoy'             => [$hoy, $hoy],
+            'semana_anterior' => [$hoy->modify('monday this week')->modify('-7 days'), $hoy->modify('monday this week')->modify('-1 day')],
+            'mes_en_curso'    => [$hoy->modify('first day of this month'), $hoy],
+            'mes_anterior'    => [$hoy->modify('first day of last month'), $hoy->modify('last day of last month')],
+            'ayer'            => [$hoy->modify('-1 day'), $hoy->modify('-1 day')],
+            default           => throw new \InvalidArgumentException('Período no válido.'),
+        };
+        $texto = $d == $h ? $d->format('d-m-Y') : $d->format('d-m-Y') . ' al ' . $h->format('d-m-Y');
+        return [$d->format('Y-m-d'), $h->format('Y-m-d'), $texto];
+    }
+
+    /**
+     * Paquetes que las empresas pueden solicitar, escritos como «50:5.00, 100:9» (créditos:precio;
+     * el precio es opcional y referencial).
+     * @return list<array{creditos:int, precio:?float}>
+     */
+    public function validarPaquetes(string $texto): array
+    {
+        $out = [];
+        foreach (array_filter(array_map('trim', preg_split('/[,;\n]+/', $texto) ?: [])) as $parte) {
+            if (!preg_match('/^(\d{1,6})(?:\s*:\s*\$?\s*(\d{1,7}(?:[.,]\d{1,2})?))?$/', $parte, $m)) {
+                throw new \InvalidArgumentException("Paquete no válido: «{$parte}». Escríbalos como créditos:precio, p. ej. 50:5.00, 100:9.00");
+            }
+            $c = (int) $m[1];
+            if ($c < 1 || $c > 100000) {
+                throw new \InvalidArgumentException('Cada paquete debe tener entre 1 y 100.000 créditos.');
+            }
+            $out[$c] = ['creditos' => $c, 'precio' => isset($m[2]) && $m[2] !== '' ? round((float) str_replace(',', '.', $m[2]), 2) : null];
+        }
+        if (count($out) > self::MAX_PAQUETES) {
+            throw new \InvalidArgumentException('Máximo ' . self::MAX_PAQUETES . ' paquetes.');
+        }
+        ksort($out);
+        return array_values($out);
+    }
+
+    /** Nombre de una plantilla de Meta: minúsculas, números y guion bajo. */
+    public function validarPlantilla(string $nombre, string $idioma): array
+    {
+        $nombre = trim($nombre);
+        $idioma = trim($idioma) !== '' ? trim($idioma) : 'es';
+        if ($nombre !== '' && !preg_match('/^[a-z0-9_]{1,100}$/', $nombre)) {
+            throw new \InvalidArgumentException('El nombre de la plantilla solo lleva minúsculas, números y guion bajo, como en Meta.');
+        }
+        if (!preg_match('/^[a-z]{2}(_[A-Z]{2})?$/', $idioma)) {
+            throw new \InvalidArgumentException('El idioma de la plantilla se escribe como en Meta: es, es_EC, en_US…');
+        }
+        return ['plantilla_reporte' => $nombre !== '' ? $nombre : null, 'plantilla_reporte_idioma' => $idioma];
+    }
+
+    /** Respuestas que confirman la propuesta pendiente (sin pasar por la IA). */
+    public static function esConfirmacion(string $texto): bool
+    {
+        $t = self::normalizarRespuesta($texto);
+        return in_array($t, ['si', 'sí', 'si emitir', 'sí emitir', 'confirmo', 'confirmar', 'si confirmo', 'sí confirmo', 'emitir', 'si enviar', 'sí enviar'], true);
+    }
+
+    /** Respuestas que cancelan la propuesta pendiente. */
+    public static function esCancelacion(string $texto): bool
+    {
+        return in_array(self::normalizarRespuesta($texto), ['no', 'cancelar', 'cancela', 'cancelado', 'no gracias', 'anular propuesta'], true);
+    }
+
+    private static function normalizarRespuesta(string $texto): string
+    {
+        $t = mb_strtolower(trim($texto));
+        $t = preg_replace('/[¡!¿?.,;:*_~"\']+/u', '', $t);
+        return trim(preg_replace('/\s+/u', ' ', (string) $t));
+    }
+
+    /**
+     * Documentos por WhatsApp (pestaña General): cuáles se permiten, la serie de cada uno,
+     * la forma de pago de las facturas y el monto máximo. Una serie debe ser un punto de
+     * emisión activo de la empresa ($puntos = ids válidos).
+     */
+    public function validarDocumentosEmpresa(array $in, array $puntos, array $formasPago): array
+    {
+        $out = [];
+        foreach (array_keys(self::DOCUMENTOS) as $tipo) {
+            $permite = filter_var($in["permite_{$tipo}"] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $punto = (int) ($in["id_punto_{$tipo}"] ?? 0);
+            if ($punto > 0 && !in_array($punto, $puntos, true)) {
+                throw new \InvalidArgumentException('La serie elegida para ' . self::NOMBRE_DOCUMENTO[$tipo] . ' no es un punto de emisión activo de la empresa.');
+            }
+            if ($permite && $punto <= 0) {
+                throw new \InvalidArgumentException('Elija la serie con la que se emitirá cada ' . self::NOMBRE_DOCUMENTO[$tipo] . ' por WhatsApp.');
+            }
+            $out["permite_{$tipo}"] = $permite ? 'true' : 'false';   // PDO: false llegaría como cadena vacía
+            $out["id_punto_{$tipo}"] = $punto > 0 ? $punto : null;
+        }
+        $fp = trim((string) ($in['forma_pago_factura'] ?? '01'));
+        if (!isset($formasPago[$fp])) {
+            throw new \InvalidArgumentException('Forma de pago no válida.');
+        }
+        $out['forma_pago_factura'] = $fp;
+        $monto = trim(str_replace(',', '.', (string) ($in['monto_maximo_documento'] ?? '')));
+        if ($monto !== '' && (!is_numeric($monto) || (float) $monto <= 0)) {
+            throw new \InvalidArgumentException('El monto máximo debe ser mayor que cero, o quedar vacío (sin límite).');
+        }
+        $out['monto_maximo_documento'] = $monto !== '' ? round((float) $monto, 2) : null;
+        return $out;
+    }
+
+    /**
+     * Ítems que propone la IA: [{id_producto, cantidad, precio_unitario?}]. Devuelve la lista
+     * limpia; los productos se revisan contra el catálogo en el Service.
+     */
+    public function validarItems(mixed $items): array
+    {
+        if (!is_array($items) || !$items) {
+            throw new \InvalidArgumentException('Indica al menos un producto (id_producto de buscar_producto) con su cantidad.');
+        }
+        if (count($items) > self::MAX_ITEMS_DOCUMENTO) {
+            throw new \InvalidArgumentException('Máximo ' . self::MAX_ITEMS_DOCUMENTO . ' líneas por documento desde WhatsApp.');
+        }
+        $out = [];
+        foreach (array_values($items) as $i => $it) {
+            $id = (int) ($it['id_producto'] ?? 0);
+            $cant = $it['cantidad'] ?? null;
+            if ($id <= 0) {
+                throw new \InvalidArgumentException('Línea ' . ($i + 1) . ': falta id_producto (búscalo con buscar_producto).');
+            }
+            if (!is_numeric($cant) || (float) $cant <= 0 || (float) $cant > 1000000) {
+                throw new \InvalidArgumentException('Línea ' . ($i + 1) . ': la cantidad debe ser mayor que cero.');
+            }
+            $precio = $it['precio_unitario'] ?? null;
+            if ($precio !== null && $precio !== '' && (!is_numeric($precio) || (float) $precio < 0)) {
+                throw new \InvalidArgumentException('Línea ' . ($i + 1) . ': precio no válido.');
+            }
+            $out[] = ['id_producto' => $id, 'cantidad' => round((float) $cant, 4),
+                'precio_unitario' => $precio === null || $precio === '' ? null : round((float) $precio, 6)];
+        }
+        return $out;
+    }
+
     /**
      * Teléfono a solo dígitos con código de país. Un celular ecuatoriano escrito como
      * 09XXXXXXXX se convierte a 5939XXXXXXXX. Devuelve '' si no es válido.

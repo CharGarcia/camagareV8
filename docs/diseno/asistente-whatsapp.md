@@ -387,3 +387,60 @@ CRM): permisos, registros propios, empresa inactiva, saldo agotado y concurrenci
     3 con el módulo) y `asistente_tope` del modo compartido (nivel 3). Caché de 60 s.
   - Prueba `php tools/test_asistente_whatsapp.php` → TODO OK, con dos generaciones reales en
     subproceso. Sin probar con Meta ni Anthropic reales.
+- 16-12-2026: **fase 3 hecha en código** (sin commit):
+  - SQL `database/2026-12-16_asistente_whatsapp_fase3.sql` (requiere el de la fase 1):
+    `asistente_propuestas`; en `asistente_config_empresa` documentos permitidos, serie de cada uno
+    y forma de pago de la factura (el `monto_maximo_documento` ya existía); en
+    `asistente_mensajes` `media_id`/`media_mime` de las fotos. Aplicado en local.
+  - `AsistenteDocumentosService`: la IA solo llama `preparar_documento` (factura/pedido/proforma)
+    o `enviar_documento_cliente`; el servicio calcula con el precio del catálogo y el IVA de la
+    serie (`IvaSubtotal::modoPunto` + `repartir`), guarda la propuesta (vence a los 10 min, solo
+    vale la última) y agrega el resumen a la respuesta **tal cual**, no redactado por la IA.
+    Se apartó de §6 en un punto: no hay `emitir_*` para la IA. El «SÍ»/«NO» lo atiende
+    `atenderBloqueada()` **sin IA** (`AsistenteWhatsappRules::esConfirmacion`), así ningún texto
+    de los datos o de una foto puede emitir.
+  - Emisión con los Services de cada módulo dentro de `ContextoUsuario`: `PedidoRules::validar` +
+    `PedidoService::guardarPedido`, `ProformaService::crear`, `FacturaVentaService::crear`
+    (`secuencial_automatico`) + `SriEnvioService::enviarFacturaVenta` (salvo sobre el monto
+    máximo: queda en borrador). Token de guardado único `wa-prop-{id}`. 3 créditos reservados
+    bajo candado y devueltos si falla; antes de emitir se revalidan configuración, permiso
+    «crear» y tope diario (30).
+  - PDF al usuario y correo al cliente: el proceso aparte de la fase 2 ahora admite
+    `exportarPdfAjax`, `pdf`, `enviarCorreoAjax` y `reenviarCorreoAjax` (POST para el correo).
+  - Fotos (`AsistenteFotosService`, 2 créditos c/u, máx. 3 por mensaje): descarga de Meta
+    (`AsistenteEnvioService::descargarMedio`), transcripción con `IaProviderJsonInterface` y el
+    texto entra al turno marcado como dato. Notas de voz: fuera de alcance (aviso).
+  - Pantalla de la empresa: sección «Documentos por WhatsApp» en General; Consumo nombra las
+    acciones nuevas. Probar muestra la propuesta pero no la guarda.
+  - Prueba `php tools/test_asistente_whatsapp.php` → TODO OK (sección en
+    `tools/test_asistente_whatsapp_fase3.inc.php`, emisor y lector de fotos dobles). Emisión real
+    de pedido, proforma y factura verificada en `ConexionEnsayo` (revertida, SRI doble): total
+    igual a la propuesta, `created_by` = usuario y token repetido → mismo documento. PDF real por
+    el proceso aparte verificado para factura y pedido. Sin probar con Meta ni Anthropic reales.
+- 16-12-2026: **fase 4 hecha en código** (sin commit):
+  - SQL `database/2026-12-16_asistente_whatsapp_fase4.sql` (requiere el de la fase 3): en
+    `asistente_config_global` `openai_api_key` (cifrada), `voz_activa`, `plantilla_reporte`,
+    `plantilla_reporte_idioma` y `paquetes` (JSONB); en `asistente_config_empresa` `voz_api_key`;
+    tabla `asistente_solicitudes_paquete`. Aplicado en local.
+  - **Notas de voz** (`AsistenteVozService`, 2 créditos c/u, máx. 2 por mensaje y 4 MB): descarga
+    de Meta y transcripción con OpenAI `gpt-4o-mini-transcribe` (clave global con interruptor en
+    compartido; `voz_api_key` de la empresa en propio). El texto entra al turno marcado como lo
+    que dijo el usuario; si falla, se devuelven los créditos. Sin clave, el audio solo recibe el
+    aviso de escribir. Un documento nunca se confirma por voz (el «SÍ» se escribe).
+  - **Reportes programados**: acción `asistente_whatsapp / enviar_reporte` en Automatizaciones
+    (`Handlers/AsistenteWhatsappHandler` → `AsistenteProgramadosService::enviarReporte`). Se envía
+    solo a quien creó la automatización, con sus permisos (`ContextoUsuario`), período relativo
+    (`AsistenteWhatsappRules::rangoPeriodo`). Dentro de las 24 h, documento libre; fuera, plantilla
+    con encabezado de documento (`AsistenteEnvioService::enviarPlantillaDocumento`): la global
+    `plantilla_reporte` en compartido o la elegida en la automatización en propio. Cobra 2
+    (+2 con plantilla); si falla, devuelve y la ejecución queda en error con el motivo.
+  - **Paquetes**: sin pago en línea. La empresa compartida (nivel ≥ 2 con modificar) solicita uno
+    de la lista global; una pendiente a la vez bajo candado. El nivel 3 acredita
+    (`agregarPaquete`, vence al cerrar el mes siguiente) o rechaza con motivo; `FOR UPDATE` evita
+    la doble acreditación. Aviso en el navbar (`asistente_tope` con el número de solicitudes).
+  - Pantallas: `/config/asistente-whatsapp` (OpenAI y voz en IA, plantilla en Número central,
+    paquetes en Planes, solicitudes en Empresas) y la de la empresa (clave de voz en General,
+    solicitar/cancelar paquete e historial en Consumo).
+  - Prueba `php tools/test_asistente_whatsapp.php` → TODO OK (sección en
+    `tools/test_asistente_whatsapp_fase4.inc.php`, transcriptor, Meta y exportación dobles).
+    Sin probar con OpenAI, Meta ni Anthropic reales.

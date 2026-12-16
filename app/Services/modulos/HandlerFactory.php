@@ -107,6 +107,30 @@ class HandlerFactory
                 ],
             ],
 
+            'asistente_whatsapp' => [
+                'label'   => 'Asistente WhatsApp',
+                'icono'   => 'fa-robot',
+                'acciones' => [
+                    'enviar_reporte' => [
+                        'label'       => 'Enviar reporte por WhatsApp',
+                        'descripcion' => 'Genera un reporte (ventas, compras, cuentas por cobrar o por pagar) en Excel o PDF y se lo envía por WhatsApp a quien creó esta automatización, con sus permisos. Requiere el asistente activo en la empresa, el usuario habilitado y su celular vinculado. Cuesta 2 créditos (4 si hay que usar plantilla porque no escribió al asistente en las últimas 24 h).',
+                        'handler'     => Handlers\AsistenteWhatsappHandler::class,
+                        'parametros'  => [
+                            ['key' => 'reporte', 'label' => 'Reporte', 'tipo' => 'select', 'default' => 'ventas:NINGUNO',
+                             'opciones' => \App\Services\modulos\AsistenteProgramadosService::opcionesReporte(),
+                             'ayuda' => 'Sale igual que al exportarlo desde la pantalla del reporte, con su personalización y solo documentos de producción.'],
+                            ['key' => 'periodo', 'label' => 'Período', 'tipo' => 'select', 'default' => 'ayer',
+                             'opciones' => \App\Rules\modulos\AsistenteWhatsappRules::PERIODOS_PROGRAMADOS,
+                             'ayuda' => 'Solo para ventas y compras. Cuentas por cobrar y por pagar salen con el saldo pendiente al día del envío.'],
+                            ['key' => 'formato', 'label' => 'Formato', 'tipo' => 'select', 'default' => 'excel',
+                             'opciones' => ['excel' => 'Excel', 'pdf' => 'PDF']],
+                            ['key' => 'plantilla_whatsapp', 'label' => 'Plantilla de WhatsApp (solo modo propio)', 'tipo' => 'select_dinamico', 'fuente' => 'whatsapp_plantillas', 'default' => '',
+                             'ayuda' => 'Meta solo permite enviar el archivo libremente si el usuario escribió al asistente en las últimas 24 h. Si no, se usa esta plantilla aprobada: encabezado DOCUMENTO y en el cuerpo {{1}} reporte, {{2}} período, {{3}} empresa. En modo compartido la pone CaMaGaRe.'],
+                        ],
+                    ],
+                ],
+            ],
+
 /*
             'descargas_sri' => [
                 'label'   => 'Descargas del SRI',

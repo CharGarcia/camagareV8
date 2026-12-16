@@ -43,6 +43,52 @@
         }
     };
 
+    // ── Paquetes de créditos (fase 4) ───────────────────────────────────────
+
+    window.AWC_solicitarPaquete = async function () {
+        if (guardando) return;
+        const form = document.getElementById('awc-form-paquete');
+        const creditos = form.querySelector('[name=creditos]').value;
+        if (typeof Swal !== 'undefined') {
+            const r = await Swal.fire({ icon: 'question', title: `¿Solicitar ${creditos} créditos a CaMaGaRe?`,
+                text: 'Se suman cuando CaMaGaRe confirme el pago.', showCancelButton: true,
+                confirmButtonText: 'Solicitar', cancelButtonText: 'Cancelar', confirmButtonColor: '#198754' });
+            if (!r.isConfirmed) return;
+        }
+        guardando = true;
+        const btn = document.getElementById('awc-solicitar');
+        btn.disabled = true;
+        try {
+            const res = await post('solicitarPaqueteAjax', new FormData(form));
+            if (typeof Swal !== 'undefined') await Swal.fire({ icon: 'success', title: res.mensaje, confirmButtonColor: '#198754' });
+            location.href = `${URL_MOD}?tab=consumo`;
+        } catch (e) {
+            await avisar('error', 'No se pudo solicitar', e.message);
+            btn.disabled = false;
+        } finally {
+            guardando = false;
+        }
+    };
+
+    window.AWC_cancelarSolicitud = async function (id) {
+        if (guardando) return;
+        const ok = typeof Swal !== 'undefined'
+            ? (await Swal.fire({ icon: 'warning', title: '¿Cancelar la solicitud?', showCancelButton: true, confirmButtonText: 'Sí, cancelar', cancelButtonText: 'No', confirmButtonColor: '#dc3545' })).isConfirmed
+            : confirm('¿Cancelar la solicitud?');
+        if (!ok) return;
+        guardando = true;
+        const fd = new FormData();
+        fd.append('id', id);
+        try {
+            await post('cancelarSolicitudAjax', fd);
+            location.href = `${URL_MOD}?tab=consumo`;
+        } catch (e) {
+            await avisar('error', 'No se pudo cancelar', e.message);
+        } finally {
+            guardando = false;
+        }
+    };
+
     window.AWC_usuario = async function (chk, idUsuario) {
         chk.disabled = true;
         const fd = new FormData();

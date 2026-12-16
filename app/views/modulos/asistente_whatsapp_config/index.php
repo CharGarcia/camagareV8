@@ -31,7 +31,9 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
 <div class="alert alert-info bg-info bg-opacity-10 border-info border-opacity-25 py-2 px-3 small">
     <i class="bi bi-info-circle me-1"></i>
     Los usuarios habilitados pueden consultar por WhatsApp el stock y precio de productos, los datos y el saldo de
-    clientes y el resumen de ventas, y pedir reportes en Excel o PDF (ventas, compras, cuentas por cobrar y por pagar),
+    clientes y el resumen de ventas, pedir reportes en Excel o PDF (ventas, compras, cuentas por cobrar y por pagar),
+    emitir facturas, pedidos y proformas con confirmación (si se habilitan abajo), enviar fotos de un pedido escrito o notas de voz
+    y recibir reportes programados (módulo <em>Automatizaciones</em> → <em>Asistente WhatsApp</em>),
     <strong>con sus mismos permisos</strong> del sistema. Cada usuario vincula su
     celular en <strong>Mi perfil → WhatsApp</strong>.
 </div>
@@ -71,7 +73,7 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
                 <?php else: ?>
                     <div class="form-control form-control-sm bg-light">Sin límite</div>
                 <?php endif; ?>
-                <div class="form-text small">Cada consulta de datos usa 1 crédito; conversar no consume.</div>
+                <div class="form-text small">Consulta de datos: 1 crédito · reporte, foto o nota de voz: 2 · documento emitido: 3. Conversar no consume.</div>
             </div>
             <?php if ($modo !== 'compartido'): ?>
             <div class="col-md-4">
@@ -88,11 +90,87 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
                 <input type="time" name="hora_hasta" class="form-control form-control-sm" value="<?= $h(substr((string) ($cfg['hora_hasta'] ?? ''), 0, 5)) ?>" <?= $puede ? '' : 'disabled' ?>>
                 <div class="form-text small">Vacías = todo el día.</div>
             </div>
+            <?php if (!empty($datos['fase3'])):
+                $esSi = fn($v) => in_array($v, [true, 't', 'true', 1, '1'], true);
+                $docs = ['factura' => 'Facturas', 'pedido' => 'Pedidos', 'proforma' => 'Proformas']; ?>
+            <div class="col-12">
+                <div class="border rounded-3 p-2">
+                    <div class="small fw-bold mb-1"><i class="bi bi-file-earmark-plus me-1"></i>Documentos por WhatsApp</div>
+                    <div class="small text-muted mb-2">
+                        El asistente arma una propuesta (cliente, productos, precios e IVA reales) y el documento se emite
+                        solo cuando el usuario responde <strong>SÍ</strong>. Cada usuario necesita además el permiso
+                        <em>Crear</em> del módulo. Las facturas se envían al SRI al confirmar.
+                    </div>
+                    <div class="row g-2 align-items-end">
+                        <?php foreach ($docs as $tipo => $etq): ?>
+                        <div class="col-md-4">
+                            <div class="form-check form-switch mb-1">
+                                <input class="form-check-input" type="checkbox" name="permite_<?= $tipo ?>" value="1" id="awc-permite-<?= $tipo ?>"
+                                       <?= $esSi($cfg["permite_{$tipo}"] ?? false) ? 'checked' : '' ?> <?= $puede ? '' : 'disabled' ?>>
+                                <label class="form-check-label small" for="awc-permite-<?= $tipo ?>">Permitir <?= mb_strtolower($etq) ?></label>
+                            </div>
+                            <select name="id_punto_<?= $tipo ?>" class="form-select form-select-sm" title="Serie (punto de emisión)" <?= $puede ? '' : 'disabled' ?>>
+                                <option value="">— Serie —</option>
+                                <?php foreach ($datos['puntos'] as $pt): ?>
+                                    <option value="<?= (int) $pt['id'] ?>" <?= (int) ($cfg["id_punto_{$tipo}"] ?? 0) === (int) $pt['id'] ? 'selected' : '' ?>>
+                                        <?= $h($pt['establecimiento'] . '-' . $pt['punto'] . ' · ' . $pt['nombre']) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <?php endforeach; ?>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold d-block mb-1">Forma de pago de las facturas</label>
+                            <select name="forma_pago_factura" class="form-select form-select-sm" <?= $puede ? '' : 'disabled' ?>>
+                                <?php foreach ($datos['formas_pago'] as $cod => $nom): ?>
+                                    <option value="<?= $h($cod) ?>" <?= (string) ($cfg['forma_pago_factura'] ?? '01') === (string) $cod ? 'selected' : '' ?>><?= $h($cod . ' - ' . $nom) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold d-block mb-1">Monto máximo por factura</label>
+                            <input type="number" step="0.01" min="0" name="monto_maximo_documento" class="form-control form-control-sm"
+                                   value="<?= $h($cfg['monto_maximo_documento'] ?? '') ?>" placeholder="Vacío = sin límite" <?= $puede ? '' : 'disabled' ?>>
+                        </div>
+                    </div>
+                    <div class="form-text small">Una factura que supere el monto máximo se guarda en <em>borrador</em> para revisarla y enviarla al SRI desde el sistema.</div>
+                </div>
+            </div>
+            <?php endif; ?>
+            <?php if (!empty($datos['fase4']) && $modo !== 'apagado'): ?>
+            <div class="col-12">
+                <div class="border rounded-3 p-2">
+                    <div class="small fw-bold mb-1"><i class="bi bi-mic me-1"></i>Notas de voz</div>
+                    <?php if ($modo === 'compartido'): ?>
+                        <div class="small"><?= !empty($datos['voz_compartida'])
+                            ? '<i class="bi bi-check-circle text-success me-1"></i>Activas: el asistente escucha las notas de voz (2 créditos cada una).'
+                            : '<i class="bi bi-dash-circle text-muted me-1"></i>Todavía no están activas en el asistente de CaMaGaRe.' ?></div>
+                    <?php else: ?>
+                        <div class="small text-muted mb-2">Para que el asistente escuche notas de voz, ponga una clave de OpenAI de la empresa (se transcriben con <?= $h(\App\Services\modulos\AsistenteVozService::MODELO) ?>, unos US$ 0,003 por minuto, que cobra OpenAI a la empresa). Sin clave, el asistente pide escribir.</div>
+                        <div class="row g-2 align-items-center">
+                            <div class="col-md-6">
+                                <input type="password" name="voz_api_key" class="form-control form-control-sm" autocomplete="new-password" <?= $puede ? '' : 'disabled' ?>
+                                       placeholder="<?= ($cfg['pista_voz'] ?? '') !== '' ? 'Guardada (' . $h($cfg['pista_voz']) . '). Vacío = conservar' : 'sk-…' ?>">
+                            </div>
+                            <?php if (($cfg['pista_voz'] ?? '') !== ''): ?>
+                            <div class="col-md-6">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="voz_quitar" value="1" id="awc-voz-quitar" <?= $puede ? '' : 'disabled' ?>>
+                                    <label class="form-check-label small" for="awc-voz-quitar">Quitar la clave (desactivar notas de voz)</label>
+                                </div>
+                            </div>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php endif; ?>
             <div class="col-12">
                 <div class="border rounded-3 p-2 small bg-light">
                     <strong><i class="bi bi-shield-lock me-1"></i>Aviso de privacidad.</strong>
                     Para responder, el asistente envía a un proveedor de inteligencia artificial (Anthropic) el mensaje del
-                    usuario y los datos que consulta (por ejemplo, el nombre y saldo de un cliente o el stock de un producto).
+                    usuario y los datos que consulta (por ejemplo, el nombre y saldo de un cliente o el stock de un producto);
+                    las notas de voz se transcriben con OpenAI.
                     Esos datos se usan solo para generar la respuesta y no se usan para entrenar modelos. Los mensajes quedan
                     guardados en CaMaGaRe para auditoría.
                     <?php if ($aceptada): ?>
@@ -142,6 +220,49 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
 
     <!-- Consumo -->
     <div class="tab-pane fade" id="awc-consumo">
+        <?php if (!empty($datos['fase4']) && $modo === 'compartido'):
+            $solicitudes = $datos['solicitudes'];
+            $pendiente = array_values(array_filter($solicitudes, fn($x) => $x['estado'] === 'pendiente'))[0] ?? null;
+            $esAdmin = $puede && (int) ($_SESSION['nivel'] ?? 0) >= 2;
+            $estados = ['pendiente' => ['Pendiente', 'warning'], 'acreditada' => ['Acreditada', 'success'], 'rechazada' => ['Rechazada', 'danger'], 'cancelada' => ['Cancelada', 'secondary']]; ?>
+        <div class="border rounded-3 p-2 mb-3">
+            <div class="small fw-bold mb-1"><i class="bi bi-bag-plus me-1"></i>Paquetes de créditos extra</div>
+            <div class="small text-muted mb-2">Si los créditos del mes no alcanzan, pida un paquete a CaMaGaRe. Se suman cuando CaMaGaRe confirma el pago y vencen al cerrar el mes siguiente. El pago se coordina con CaMaGaRe (no se cobra desde aquí).</div>
+            <?php if ($pendiente): ?>
+                <div class="alert alert-warning py-1 px-2 small mb-2">
+                    Solicitud de <strong><?= (int) $pendiente['creditos'] ?> créditos</strong> enviada el <?= $h($fecha($pendiente['created_at'])) ?>, pendiente de CaMaGaRe.
+                    <?php if ($esAdmin): ?><button type="button" class="btn btn-link btn-sm p-0 ms-2" onclick="AWC_cancelarSolicitud(<?= (int) $pendiente['id'] ?>)">Cancelar</button><?php endif; ?>
+                </div>
+            <?php elseif (!$datos['paquetes']): ?>
+                <div class="small text-muted">CaMaGaRe todavía no ofrece paquetes. Comuníquese con soporte.</div>
+            <?php elseif ($esAdmin): ?>
+                <form id="awc-form-paquete" class="d-flex flex-wrap gap-2 align-items-start" onsubmit="return false">
+                    <select name="creditos" class="form-select form-select-sm" style="width:220px">
+                        <?php foreach ($datos['paquetes'] as $pq): ?>
+                            <option value="<?= (int) $pq['creditos'] ?>"><?= (int) $pq['creditos'] ?> créditos<?= $pq['precio'] !== null ? ' · $' . number_format((float) $pq['precio'], 2, ',', '.') : '' ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <input type="text" name="nota" maxlength="300" class="form-control form-control-sm" style="width:320px" placeholder="Nota para CaMaGaRe (opcional)">
+                    <button type="button" id="awc-solicitar" class="btn btn-success btn-sm" onclick="AWC_solicitarPaquete()"><i class="bi bi-send me-1"></i>Solicitar</button>
+                </form>
+            <?php else: ?>
+                <div class="small text-muted">Solo un administrador de la empresa puede solicitar paquetes.</div>
+            <?php endif; ?>
+            <?php if ($solicitudes): ?>
+            <table class="table table-sm small mt-2 mb-0">
+                <thead><tr><th>Fecha</th><th>Solicitó</th><th class="text-end">Créditos</th><th>Estado</th><th>Respuesta</th></tr></thead>
+                <tbody>
+                <?php foreach ($solicitudes as $x): [$et, $co] = $estados[$x['estado']] ?? [$x['estado'], 'secondary']; ?>
+                    <tr data-anulado="0"><td class="text-nowrap"><?= $h($fecha($x['created_at'])) ?></td><td><?= $h($x['solicitante']) ?></td>
+                        <td class="text-end"><?= (int) $x['creditos'] ?></td>
+                        <td><span class="badge bg-<?= $co ?> bg-opacity-10 text-<?= $co ?> border border-<?= $co ?> border-opacity-25"><?= $h($et) ?></span></td>
+                        <td><?= $h($x['respuesta']) ?></td></tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+            <?php endif; ?>
+        </div>
+        <?php endif; ?>
         <div class="row g-3">
             <div class="col-lg-5">
                 <h6 class="small fw-bold text-uppercase text-muted" style="font-size:.7rem;">Este mes por usuario</h6>
@@ -171,7 +292,7 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
                     <tbody>
                     <?php
                     $res = ['respondido' => 'Respondido', 'sin_creditos' => 'Sin créditos', 'error' => 'Error', 'rechazado' => 'No atendido', 'en_curso' => 'En curso'];
-                    $herr = ['buscar_cliente' => 'Clientes', 'buscar_producto' => 'Productos', 'saldo_cliente' => 'Saldos', 'resumen_ventas' => 'Ventas', 'generar_reporte' => 'Reporte'];
+                    $herr = ['buscar_cliente' => 'Clientes', 'buscar_producto' => 'Productos', 'saldo_cliente' => 'Saldos', 'resumen_ventas' => 'Ventas', 'generar_reporte' => 'Reporte', 'preparar_documento' => 'Propuesta', 'enviar_documento_cliente' => 'Propuesta de correo', 'emitir_factura' => 'Factura', 'emitir_pedido' => 'Pedido', 'emitir_proforma' => 'Proforma', 'enviar_correo' => 'Correo al cliente', 'leer_foto' => 'Foto', 'nota_voz' => 'Nota de voz', 'reporte_programado' => 'Reporte programado'];
                     foreach ($datos['acciones'] as $a):
                         $hs = array_filter(explode(',', (string) $a['herramientas']));
                         $hs = $hs ? implode(', ', array_map(fn($x) => $herr[$x] ?? $x, $hs)) : 'Conversación'; ?>

@@ -471,10 +471,13 @@ class ContadoresNavbarService
                     $tope = (float) ($cfg['tope_usd_mes'] ?? 0);
                     $costo = $tope > 0 ? $repo->costoCompartidoMes(date('Y-m')) : 0.0;
                     $glo = ['tope' => $tope, 'costo' => round($costo, 2),
-                        'usado_pct' => $tope > 0 ? (int) floor($costo * 100 / $tope) : 0];
+                        'usado_pct' => $tope > 0 ? (int) floor($costo * 100 / $tope) : 0,
+                        // Fase 4: solicitudes de paquetes de créditos por atender.
+                        'solicitudes' => $repo->fase4Disponible() ? $repo->contarSolicitudesPendientes() : 0];
                     Cache::set('cmg_asistente_tope', $glo, 60);
                 }
-                if ($glo['tope'] > 0 && $glo['usado_pct'] >= self::UMBRAL_ASISTENTE_PCT) {
+                $glo['alerta_tope'] = $glo['tope'] > 0 && $glo['usado_pct'] >= self::UMBRAL_ASISTENTE_PCT;
+                if ($glo['alerta_tope'] || (int) ($glo['solicitudes'] ?? 0) > 0) {
                     $out['global'] = $glo;
                 }
             }

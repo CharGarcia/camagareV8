@@ -5,8 +5,8 @@ categoria: Configuración
 ruta_modulo: config/asistente-whatsapp
 tipo: modulo
 visibilidad: superadmin
-etiquetas: asistente whatsapp, número central, numero central, modo compartido, planes de créditos, paquetes de créditos, tope de gasto, costo ia, anthropic, haiku, webhook central, clave secreta, consumo por empresa
-version: 1.1
+etiquetas: asistente whatsapp, número central, numero central, modo compartido, planes de créditos, paquetes de créditos, tope de gasto, costo ia, anthropic, haiku, webhook central, clave secreta, consumo por empresa, documentos por whatsapp, lectura de fotos, notas de voz, openai, transcripción, plantilla de reportes, solicitudes de paquetes, acreditar créditos
+version: 1.3
 orden: 0
 estado: activo
 ---
@@ -45,6 +45,27 @@ WhatsApp (CaMaGaRe)**. La configuración de cada empresa está en el artículo *
 5. **Empresas**: busque la empresa, elija *Compartido* y el plan, y guarde. Con el botón **+**
    agrega un **paquete** (vence al cerrar el mes siguiente) o una **cortesía/ajuste** (vence este
    mes).
+6. **Notas de voz** (pestaña IA): pegue la clave de OpenAI y active el interruptor. Sin clave no
+   se puede activar.
+7. **Plantilla de reportes** (pestaña Número central): cree en Meta una plantilla de categoría
+   *utilidad*, con **encabezado de documento** y tres variables en el cuerpo, en este orden:
+   {{1}} reporte, {{2}} período, {{3}} empresa. Cuando Meta la apruebe, escriba aquí su nombre e
+   idioma. Se usa para los reportes programados de usuarios que no escribieron en 24 horas.
+8. **Paquetes** (pestaña Planes): escriba los paquetes que las empresas pueden pedir, separados
+   por coma, en la forma `créditos:precio` (el precio es solo de referencia), por ejemplo
+   `50:5, 100:9`. Hasta 6.
+
+## Solicitudes de paquetes
+
+Las empresas en modo compartido piden paquetes desde su pantalla. Aparecen en la pestaña
+**Empresas → Solicitudes de paquetes por atender**, y en la barra superior sale el ícono del
+asistente con el número de solicitudes.
+
+- **Acreditar**: después de confirmar el pago, suma los créditos como paquete (vence al cerrar el
+  mes siguiente). Se puede dejar una nota (por ejemplo, la factura emitida).
+- **Rechazar**: pide el motivo, que la empresa ve en su historial.
+- Una solicitud se atiende una sola vez; si dos personas la atienden a la vez, la segunda recibe
+  el aviso de que ya fue atendida.
 
 ## Campos del formulario
 
@@ -59,6 +80,10 @@ WhatsApp (CaMaGaRe)**. La configuración de cada empresa está en el artículo *
 | Modelo | Sí | Haiku (económico), Sonnet u Opus. |
 | Tope de gasto por mes (USD) | Sí | Al llegar, el asistente compartido se pausa para todas las empresas. |
 | Pausa manual | No | Detiene el modo compartido sin borrar nada. |
+| Clave de OpenAI | Para notas de voz | Se guarda cifrada. Vacío = conservar. |
+| Notas de voz activas | No | Las empresas en modo compartido pueden mandar audios. |
+| Plantilla de reportes / idioma | No | Nombre exacto (minúsculas, números y _) e idioma (es, es_EC…) de la plantilla aprobada. |
+| Paquetes | No | Lista `créditos:precio` que ven las empresas al solicitar. |
 
 ## Permisos
 
@@ -80,6 +105,21 @@ propia pantalla; aquí solo se ve.
   exportación del reporte (`scripts/asistente_exportar_reporte.php`), usan el PHP configurado en
   `sri_lote_php_bin` y se envían como documento por el número que recibió el mensaje. El archivo
   temporal se borra al enviarlo.
+- **Documentos (fase 3)**: cada empresa habilita en su pantalla facturas, pedidos o proformas con
+  su serie. La IA solo **propone**; el «SÍ» del usuario lo atiende el sistema sin IA y emite con el
+  Service del módulo, con el token de guardado único `wa-prop-{id de la propuesta}`. El PDF que
+  recibe el usuario y el correo al cliente salen, en el mismo proceso aparte, de las acciones PDF y
+  de correo de cada módulo.
+- **Fotos**: se descargan de Meta con el token del canal (máximo 5 MB, JPG/PNG/WEBP), las
+  transcribe la misma IA del turno (Anthropic) y el archivo se borra enseguida. Su costo en dólares
+  se suma al del mensaje.
+- **Notas de voz (fase 4)**: se descargan de Meta (máximo 4 MB), las transcribe OpenAI
+  (`gpt-4o-mini-transcribe`, unos US$ 0,003 por minuto) y el audio se borra enseguida. Su costo se
+  suma al del mensaje y cuenta para el tope mensual. En modo propio usa la clave de OpenAI de la
+  empresa.
+- **Reportes programados**: tarea de Automatizaciones que genera el reporte con los permisos de
+  quien la creó y se lo envía solo a él. Dentro de las 24 horas va como documento libre; fuera de
+  ellas, con la plantilla de reportes (o la que elija la empresa en modo propio).
 
 ## Integraciones con otros módulos
 
@@ -97,8 +137,20 @@ propia pantalla; aquí solo se ve.
 - **Los reportes no llegan**: en *Errores del sistema* aparece «Asistente WhatsApp: no se generó el
   reporte…» (revise el PHP del servidor y el tiempo máximo de 4 minutos) o «no se pudo enviar el
   archivo…» (lo rechazó Meta; el token debe tener permiso para subir archivos).
+- **El usuario no recibe el PDF del documento**: en *Errores del sistema* aparece «Asistente
+  WhatsApp: no se generó el PDF…» con el motivo. El documento sí quedó emitido.
+- **«No pude descargar la foto»**: el token del canal no puede leer archivos de Meta o la foto
+  pasa de 5 MB.
+- **Las notas de voz no se entienden**: en *Consumo* la acción aparece sin costo de voz; revise
+  que la clave de OpenAI sea válida y tenga saldo.
+- **Los reportes programados fallan con «…CaMaGaRe aún no configuró la plantilla de reportes»**:
+  configure la plantilla en Número central.
 
 ## Historial de cambios
 
 - **1.0** — Versión inicial (16-12-2026).
 - **1.1** — Reportes en Excel o PDF por WhatsApp y aviso del tope en la barra superior (16-12-2026).
+- **1.2** — Documentos con confirmación «SÍ», envío al cliente por correo y lectura de fotos
+  (16-12-2026). Requiere `database/2026-12-16_asistente_whatsapp_fase3.sql`.
+- **1.3** — Notas de voz con OpenAI, plantilla de reportes programados, paquetes y solicitudes de
+  paquetes de las empresas (16-12-2026). Requiere `database/2026-12-16_asistente_whatsapp_fase4.sql`.

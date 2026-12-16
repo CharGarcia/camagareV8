@@ -59,7 +59,32 @@ class AsistenteConfigService
             'tope_usd_mes'        => $g['tope_usd_mes'] ?? null,
             'pausado'             => in_array($g['pausado'] ?? false, [true, 't', 'true', 1, '1'], true),
             'costo_mes'           => $this->repo->costoCompartidoMes($periodo),
+            // Fase 4
+            'fase4'               => $this->repo->fase4Disponible(),
+            'pista_openai'        => SecretoGuardado::pista(SecretoGuardado::leer($g['openai_api_key'] ?? '')),
+            'voz_activa'          => in_array($g['voz_activa'] ?? false, [true, 't', 'true', 1, '1'], true),
+            'plantilla_reporte'   => (string) ($g['plantilla_reporte'] ?? ''),
+            'plantilla_reporte_idioma' => (string) ($g['plantilla_reporte_idioma'] ?? 'es'),
+            'paquetes'            => self::paquetes($g),
+            'paquetes_texto'      => implode(', ', array_map(fn($p) => $p['creditos'] . ($p['precio'] !== null ? ':' . number_format((float) $p['precio'], 2, '.', '') : ''), self::paquetes($g))),
         ];
+    }
+
+    /** Paquetes que las empresas pueden solicitar. @return list<array{creditos:int, precio:?float}> */
+    public static function paquetes(array $g): array
+    {
+        $l = is_string($g['paquetes'] ?? null) ? json_decode($g['paquetes'], true) : ($g['paquetes'] ?? null);
+        if (!is_array($l)) {
+            return [];
+        }
+        $out = [];
+        foreach ($l as $p) {
+            $c = (int) ($p['creditos'] ?? 0);
+            if ($c > 0) {
+                $out[] = ['creditos' => $c, 'precio' => isset($p['precio']) && $p['precio'] !== null ? (float) $p['precio'] : null];
+            }
+        }
+        return $out;
     }
 
     public function guardarConfigGlobal(array $in, int $idUsuario): void
@@ -77,6 +102,23 @@ class AsistenteConfigService
         }
         $campos['webhook_verify_token'] = $token !== '' ? $token : null;
         $campos['pausado'] = filter_var($in['pausado'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        // Fase 4: voz (clave de OpenAI), plantilla de los reportes programados y paquetes.
+        if ($this->repo->fase4Disponible()) {
+            $v = trim((string) ($in['openai_api_key'] ?? ''));
+            if ($v !== '') {
+                $campos['openai_api_key'] = SecretoGuardado::cifrar($v);
+            }
+            if (array_key_exists('voz_activa', $in)) {
+                $campos['voz_activa'] = filter_var($in['voz_activa'], FILTER_VALIDATE_BOOLEAN);
+                $hayClave = $v !== '' || SecretoGuardado::leer(($this->repo->configGlobal() ?? [])['openai_api_key'] ?? '') !== '';
+                if ($campos['voz_activa'] && !$hayClave) {
+                    throw new \InvalidArgumentException('Para activar las notas de voz, guarde la clave de OpenAI.');
+                }
+            }
+            if (array_key_exists('plantilla_reporte', $in)) {
+                $campos += $this->rules->validarPlantilla((string) $in['plantilla_reporte'], (string) ($in['plantilla_reporte_idioma'] ?? 'es'));
+            }
+        }
 
         $this->enTransaccion(function () use ($campos, $idUsuario) {
             $antes = $this->sinSecretos($this->repo->configGlobal() ?? []);
@@ -176,6 +218,11 @@ class AsistenteConfigService
     {
         $cfg = $this->repo->configEmpresa($idEmpresa);
         $g = $this->repo->configGlobal() ?? [];
+        $fase4 = $this->repo->fase4Disponible();
+        if ($cfg !== null) {
+            $cfg['pista_voz'] = SecretoGuardado::pista(SecretoGuardado::leer($cfg['voz_api_key'] ?? ''));
+            unset($cfg['voz_api_key']);   // el secreto nunca va a la vista
+        }
         return [
             'config'         => $cfg ?? ['modo' => 'apagado'],
             'saldo'          => $this->creditos->saldo($idEmpresa),
@@ -184,6 +231,16 @@ class AsistenteConfigService
             'acciones'       => $this->repo->ultimasAcciones($idEmpresa, 50),
             'movimientos'    => $this->repo->movimientosEmpresa($idEmpresa, 50),
             'numero_central' => (string) ($g['numero_visible'] ?? ''),
+            // Fase 3: documentos por WhatsApp (series y formas de pago para elegir).
+            'fase3'          => $this->repo->fase3Disponible(),
+            'puntos'         => $this->repo->fase3Disponible() ? $this->repo->puntosEmision($idEmpresa) : [],
+            'formas_pago'    => $this->repo->fase3Disponible() ? $this->repo->formasPagoSri() : [],
+            // Fase 4: notas de voz y paquetes de créditos.
+            'fase4'          => $fase4,
+            'voz_compartida' => $fase4 && in_array($g['voz_activa'] ?? false, [true, 't', 'true', 1, '1'], true)
+                                && SecretoGuardado::leer($g['openai_api_key'] ?? '') !== '',
+            'paquetes'       => $fase4 ? self::paquetes($g) : [],
+            'solicitudes'    => $fase4 ? $this->repo->solicitudesEmpresa($idEmpresa, 20) : [],
         ];
     }
 
@@ -192,6 +249,21 @@ class AsistenteConfigService
         $this->enTransaccion(function () use ($idEmpresa, $in, $idUsuario) {
             $antes = $this->repo->configEmpresa($idEmpresa);
             $campos = $this->rules->validarConfigEmpresa($in, $antes);
+            if ($this->repo->fase3Disponible() && isset($in['forma_pago_factura'])) {
+                $campos += $this->rules->validarDocumentosEmpresa($in,
+                    array_map('intval', array_column($this->repo->puntosEmision($idEmpresa), 'id')), $this->repo->formasPagoSri());
+            }
+            if ($this->repo->fase4Disponible() && $campos['modo'] === 'propio') {
+                $clave = trim((string) ($in['voz_api_key'] ?? ''));
+                if ($clave !== '') {
+                    if (!preg_match('/^sk-[A-Za-z0-9_\-]{20,300}$/', $clave)) {
+                        throw new \InvalidArgumentException('La clave de OpenAI empieza con «sk-». Revísela.');
+                    }
+                    $campos['voz_api_key'] = SecretoGuardado::cifrar($clave);
+                } elseif (filter_var($in['voz_quitar'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                    $campos['voz_api_key'] = null;
+                }
+            }
             $activo = $campos['modo'] !== 'apagado';
             $acepta = filter_var($in['acepta_privacidad'] ?? false, FILTER_VALIDATE_BOOLEAN);
             if ($activo && empty($antes['privacidad_aceptada_at']) && !$acepta) {
@@ -203,7 +275,110 @@ class AsistenteConfigService
             }
             $this->repo->guardarConfigEmpresa($idEmpresa, $campos, $idUsuario);
             $this->log->registrar($idUsuario, $idEmpresa, $antes ? 'ACTUALIZAR' : 'CREAR', 'asistente_config_empresa', null,
-                $antes, $this->repo->configEmpresa($idEmpresa));
+                $antes ? $this->sinSecretos($antes) : null, $this->sinSecretos($this->repo->configEmpresa($idEmpresa) ?? []));
+        });
+    }
+
+    // ── Paquetes de créditos (fase 4) ───────────────────────────────────────
+
+    /** La empresa (modo compartido) pide un paquete de la lista de CaMaGaRe; una solicitud pendiente a la vez. */
+    public function solicitarPaquete(int $idEmpresa, mixed $creditos, string $nota, int $idUsuario): int
+    {
+        if (!$this->repo->fase4Disponible()) {
+            throw new \InvalidArgumentException('Falta instalar la fase 4 del asistente.');
+        }
+        if (($this->repo->configEmpresa($idEmpresa)['modo'] ?? '') !== 'compartido') {
+            throw new \InvalidArgumentException('Los paquetes son para el modo compartido. En modo propio, ajuste su límite en la pestaña General.');
+        }
+        $n = (int) $creditos;
+        $paquete = null;
+        foreach (self::paquetes($this->repo->configGlobal() ?? []) as $p) {
+            if ($p['creditos'] === $n) {
+                $paquete = $p;
+            }
+        }
+        if ($paquete === null) {
+            throw new \InvalidArgumentException('Elija un paquete de la lista.');
+        }
+        $nota = mb_substr(trim($nota), 0, 300);
+        return $this->enTransaccion(function () use ($idEmpresa, $paquete, $nota, $idUsuario) {
+            $this->repo->bloquearSolicitudes($idEmpresa);
+            if ($this->repo->solicitudPendienteEmpresa($idEmpresa)) {
+                throw new \InvalidArgumentException('Ya hay una solicitud pendiente. Espere a que CaMaGaRe la atienda o cancélela.');
+            }
+            $id = $this->repo->crearSolicitudPaquete($idEmpresa, $paquete['creditos'], $paquete['precio'], $nota, $idUsuario);
+            $this->log->registrar($idUsuario, $idEmpresa, 'CREAR', 'asistente_solicitudes_paquete', $id, null,
+                ['creditos' => $paquete['creditos'], 'precio' => $paquete['precio'], 'nota' => $nota]);
+            return $id;
+        });
+    }
+
+    public function cancelarSolicitud(int $idEmpresa, int $id, int $idUsuario): void
+    {
+        $this->enTransaccion(function () use ($idEmpresa, $id, $idUsuario) {
+            $s = $this->repo->tomarSolicitud($id, $idEmpresa);
+            if (!$s) {
+                throw new \InvalidArgumentException('La solicitud ya fue atendida o no existe.');
+            }
+            $this->repo->cerrarSolicitud($id, 'cancelada', null, null, $idUsuario);
+            $this->log->registrar($idUsuario, $idEmpresa, 'CANCELAR', 'asistente_solicitudes_paquete', $id, ['estado' => 'pendiente'], ['estado' => 'cancelada']);
+        });
+    }
+
+    public function solicitudesPendientes(): array
+    {
+        return $this->repo->fase4Disponible() ? $this->repo->solicitudesPendientes() : [];
+    }
+
+    /** CaMaGaRe acredita la solicitud: suma el paquete (vence al cerrar el mes siguiente) en la misma transacción. */
+    public function acreditarSolicitud(int $id, string $nota, int $idUsuario): void
+    {
+        $this->enTransaccion(function () use ($id, $nota, $idUsuario) {
+            $s = $this->repo->tomarSolicitud($id);
+            if (!$s) {
+                throw new \InvalidArgumentException('La solicitud ya fue atendida o no existe.');
+            }
+            $idEmpresa = (int) $s['id_empresa'];
+            if (!$this->repo->empresaActiva($idEmpresa)) {
+                throw new \InvalidArgumentException('La empresa no está activa.');
+            }
+            $nota = mb_substr(trim($nota), 0, 200);
+            $idMov = $this->creditos->agregarPaquete($idEmpresa, (int) $s['creditos'],
+                $nota !== '' ? $nota : 'Paquete de ' . (int) $s['creditos'] . ' créditos (solicitud #' . $id . ')', $idUsuario);
+            $this->repo->cerrarSolicitud($id, 'acreditada', $nota, $idMov, $idUsuario);
+            $this->log->registrar($idUsuario, $idEmpresa, 'ACREDITAR', 'asistente_solicitudes_paquete', $id, ['estado' => 'pendiente'],
+                ['estado' => 'acreditada', 'creditos' => (int) $s['creditos'], 'id_movimiento' => $idMov, 'nota' => $nota]);
+        });
+    }
+
+    public function rechazarSolicitud(int $id, string $motivo, int $idUsuario): void
+    {
+        $motivo = mb_substr(trim($motivo), 0, 300);
+        if ($motivo === '') {
+            throw new \InvalidArgumentException('Escriba el motivo: la empresa lo verá.');
+        }
+        $this->enTransaccion(function () use ($id, $motivo, $idUsuario) {
+            $s = $this->repo->tomarSolicitud($id);
+            if (!$s) {
+                throw new \InvalidArgumentException('La solicitud ya fue atendida o no existe.');
+            }
+            $this->repo->cerrarSolicitud($id, 'rechazada', $motivo, null, $idUsuario);
+            $this->log->registrar($idUsuario, (int) $s['id_empresa'], 'RECHAZAR', 'asistente_solicitudes_paquete', $id,
+                ['estado' => 'pendiente'], ['estado' => 'rechazada', 'motivo' => $motivo]);
+        });
+    }
+
+    /** Lista de paquetes que ofrece CaMaGaRe (texto «50:5.00, 100:9.00»). */
+    public function guardarPaquetes(string $texto, int $idUsuario): void
+    {
+        if (!$this->repo->fase4Disponible()) {
+            throw new \InvalidArgumentException('Falta aplicar database/2026-12-16_asistente_whatsapp_fase4.sql.');
+        }
+        $lista = $this->rules->validarPaquetes($texto);
+        $this->enTransaccion(function () use ($lista, $idUsuario) {
+            $antes = self::paquetes($this->repo->configGlobal() ?? []);
+            $this->repo->guardarConfigGlobal(['paquetes' => json_encode($lista)], $idUsuario);
+            $this->log->registrar($idUsuario, null, 'ACTUALIZAR', 'asistente_config_global', 1, ['paquetes' => $antes], ['paquetes' => $lista]);
         });
     }
 
@@ -264,7 +439,10 @@ class AsistenteConfigService
 
     private function sinSecretos(array $g): array
     {
-        foreach (['access_token', 'app_secret', 'ia_api_key'] as $s) {
+        foreach (['access_token', 'app_secret', 'ia_api_key', 'openai_api_key', 'voz_api_key'] as $s) {
+            if (!array_key_exists($s, $g)) {
+                continue;
+            }
             $g[$s] = !empty($g[$s]) ? '(guardado)' : null;
         }
         return $g;

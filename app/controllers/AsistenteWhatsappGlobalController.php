@@ -35,6 +35,7 @@ class AsistenteWhatsappGlobalController extends Controller
             'global'     => $disponible ? $this->svc->configGlobalVista() : [],
             'planes'     => $disponible ? $this->svc->planes() : [],
             'consumo'    => $disponible ? $this->svc->consumoGlobal() : [],
+            'solicitudes' => $disponible ? $this->svc->solicitudesPendientes() : [],
             'modelos'    => AsistenteWhatsappRules::MODELOS,
             'webhookUrl' => rtrim(BASE_URL, '/') . '/whatsapp-webhook',
         ]);
@@ -87,6 +88,24 @@ class AsistenteWhatsappGlobalController extends Controller
             (string) ($_POST['nota'] ?? ''),
             $u
         ), 'Créditos agregados.');
+    }
+
+    /** Fase 4: paquetes que pueden solicitar las empresas y atención de solicitudes. */
+    public function guardarPaquetesAjax(): void
+    {
+        $this->accion(fn(int $u) => $this->svc->guardarPaquetes((string) ($_POST['paquetes'] ?? ''), $u), 'Paquetes guardados.');
+    }
+
+    public function acreditarSolicitudAjax(): void
+    {
+        $this->accion(fn(int $u) => $this->svc->acreditarSolicitud((int) ($_POST['id'] ?? 0), (string) ($_POST['nota'] ?? ''), $u),
+            'Créditos acreditados.');
+    }
+
+    public function rechazarSolicitudAjax(): void
+    {
+        $this->accion(fn(int $u) => $this->svc->rechazarSolicitud((int) ($_POST['id'] ?? 0), (string) ($_POST['motivo'] ?? ''), $u),
+            'Solicitud rechazada.');
     }
 
     private function accion(callable $fn, string $ok): void

@@ -38,7 +38,9 @@ class AsistenteWhatsappRepository extends BaseRepository
     public function guardarConfigGlobal(array $campos, int $idUsuario): void
     {
         $permitidas = ['phone_number_id', 'waba_id', 'numero_visible', 'access_token', 'app_secret',
-            'webhook_verify_token', 'ia_proveedor', 'ia_api_key', 'ia_modelo', 'tope_usd_mes', 'pausado'];
+            'webhook_verify_token', 'ia_proveedor', 'ia_api_key', 'ia_modelo', 'tope_usd_mes', 'pausado',
+            // Fase 4
+            'openai_api_key', 'voz_activa', 'plantilla_reporte', 'plantilla_reporte_idioma', 'paquetes'];
         $sets = [];
         $p = [':u' => $idUsuario];
         foreach ($campos as $c => $v) {
@@ -135,7 +137,12 @@ class AsistenteWhatsappRepository extends BaseRepository
     public function guardarConfigEmpresa(int $idEmpresa, array $campos, int $idUsuario): void
     {
         $permitidas = ['modo', 'id_plan', 'limite_creditos_propio', 'hora_desde', 'hora_hasta',
-            'privacidad_aceptada_at', 'privacidad_aceptada_by'];
+            'privacidad_aceptada_at', 'privacidad_aceptada_by', 'monto_maximo_documento',
+            // Fase 3 (documentos por WhatsApp)
+            'permite_factura', 'permite_pedido', 'permite_proforma',
+            'id_punto_factura', 'id_punto_pedido', 'id_punto_proforma', 'forma_pago_factura',
+            // Fase 4 (notas de voz en modo propio)
+            'voz_api_key'];
         $campos = array_intersect_key($campos, array_flip($permitidas));
         $existe = $this->configEmpresa($idEmpresa) !== null;
         $p = [':e' => $idEmpresa, ':u' => $idUsuario];
@@ -392,14 +399,21 @@ class AsistenteWhatsappRepository extends BaseRepository
     }
 
     /** false si el mensaje ya estaba (Meta lo reenvió). */
-    public function guardarEntrante(int $idConv, string $wamid, string $tipo, string $texto): bool
+    public function guardarEntrante(int $idConv, string $wamid, string $tipo, string $texto, ?string $mediaId = null, ?string $mediaMime = null): bool
     {
+        // Fotos (fase 3): id y tipo del archivo en Meta, si la columna ya existe.
+        $conMedia = $mediaId !== null && $this->fase3Disponible();
         $st = $this->db->prepare(
-            "INSERT INTO asistente_mensajes (id_conversacion, direccion, wamid, tipo, texto)
-             VALUES (:c, 'IN', :w, :t, :x)
+            "INSERT INTO asistente_mensajes (id_conversacion, direccion, wamid, tipo, texto" . ($conMedia ? ', media_id, media_mime' : '') . ")
+             VALUES (:c, 'IN', :w, :t, :x" . ($conMedia ? ', :mi, :mm' : '') . ")
              ON CONFLICT (wamid) WHERE direccion = 'IN' AND wamid IS NOT NULL DO NOTHING"
         );
-        $st->execute([':c' => $idConv, ':w' => $wamid !== '' ? $wamid : null, ':t' => $tipo, ':x' => $texto]);
+        $par = [':c' => $idConv, ':w' => $wamid !== '' ? $wamid : null, ':t' => $tipo, ':x' => $texto];
+        if ($conMedia) {
+            $par[':mi'] = mb_substr($mediaId, 0, 200);
+            $par[':mm'] = mb_substr((string) $mediaMime, 0, 100);
+        }
+        $st->execute($par);
         if ($st->rowCount() === 0) {
             return false;
         }
@@ -480,7 +494,7 @@ class AsistenteWhatsappRepository extends BaseRepository
     public function entrantesSinProcesar(int $idConv): array
     {
         $st = $this->db->prepare(
-            "SELECT id, tipo, texto FROM asistente_mensajes
+            "SELECT id, tipo, texto" . ($this->fase3Disponible() ? ', media_id, media_mime' : '') . " FROM asistente_mensajes
               WHERE id_conversacion = :c AND direccion = 'IN' AND procesado = false
               ORDER BY id LIMIT 20"
         );
@@ -766,5 +780,301 @@ class AsistenteWhatsappRepository extends BaseRepository
         );
         $st->execute($p);
         return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+    // ── Fase 3: documentos con confirmación «SÍ» ────────────────────────────
+
+    private ?bool $fase3 = null;
+
+    /** ¿Está aplicado database/2026-12-16_asistente_whatsapp_fase3.sql? */
+    public function fase3Disponible(): bool
+    {
+        return $this->fase3 ??= $this->tablaExiste('asistente_propuestas');
+    }
+
+    /** Puntos de emisión activos de la empresa (para elegir la serie de cada documento). */
+    public function puntosEmision(int $idEmpresa): array
+    {
+        $st = $this->db->prepare(
+            "SELECT pe.id, pe.id_establecimiento, ep.codigo AS establecimiento, pe.codigo_punto AS punto,
+                    COALESCE(NULLIF(TRIM(pe.nombre), ''), ep.codigo || '-' || pe.codigo_punto) AS nombre
+               FROM empresa_punto_emision pe
+               JOIN empresa_establecimiento ep ON ep.id = pe.id_establecimiento AND ep.id_empresa = :e
+                AND ep.eliminado = false AND ep.estado = 'activo'
+              WHERE pe.eliminado = false AND pe.estado = 'activo'
+              ORDER BY ep.codigo, pe.codigo_punto"
+        );
+        $st->execute([':e' => $idEmpresa]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function puntoEmision(int $idPunto, int $idEmpresa): ?array
+    {
+        foreach ($this->puntosEmision($idEmpresa) as $p) {
+            if ((int) $p['id'] === $idPunto) {
+                return $p;
+            }
+        }
+        return null;
+    }
+
+    /** Catálogo global de formas de pago del SRI [codigo => nombre]. */
+    public function formasPagoSri(): array
+    {
+        return $this->db->query("SELECT codigo, nombre FROM formas_pago_sri ORDER BY codigo")->fetchAll(PDO::FETCH_KEY_PAIR);
+    }
+
+    /** Cliente activo de la empresa (con registros propios si $idUsuarioFiltro). */
+    public function clientePorId(int $idEmpresa, int $idCliente, ?int $idUsuarioFiltro): ?array
+    {
+        $p = [':id_empresa' => $idEmpresa, ':idc' => $idCliente];
+        if ($idUsuarioFiltro !== null) {
+            $p[':id_usuario_filtro'] = $idUsuarioFiltro;
+        }
+        $st = $this->db->prepare(
+            "SELECT c.id, c.nombre, c.identificacion, c.email, c.telefono
+               FROM clientes c
+              {$this->getBaseWhere($idEmpresa, 'c', $idUsuarioFiltro)} AND c.id = :idc AND COALESCE(c.status, 1) = 1"
+        );
+        $st->execute($p);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /** Productos activos por id, con lo que necesita una línea de documento. */
+    public function productosPorIds(int $idEmpresa, array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if (!$ids) {
+            return [];
+        }
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $st = $this->db->prepare(
+            "SELECT p.id, p.codigo, p.codigo_auxiliar, p.nombre, p.precio_base, p.id_medida,
+                    p.tarifa_iva AS id_tarifa_iva, COALESCE(ti.porcentaje_iva, 0) AS porcentaje_iva,
+                    ti.codigo AS codigo_porcentaje, COALESCE(p.inventariable, false) AS inventariable
+               FROM productos p
+               LEFT JOIN tarifa_iva ti ON ti.id = p.tarifa_iva
+              WHERE p.id IN ({$in}) AND p.id_empresa = ? AND p.eliminado = false AND COALESCE(p.status, 1) = 1"
+        );
+        $st->execute([...$ids, $idEmpresa]);
+        $out = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $out[(int) $r['id']] = $r;
+        }
+        return $out;
+    }
+
+    public function crearPropuesta(array $d): int
+    {
+        $st = $this->db->prepare(
+            "INSERT INTO asistente_propuestas (id_empresa, id_usuario, id_conversacion, tipo, datos, resumen, total, vence_at, created_by)
+             VALUES (:e, :u, :c, :t, CAST(:d AS jsonb), :r, :tot, CURRENT_TIMESTAMP + make_interval(mins => :min), :u)
+             RETURNING id"
+        );
+        $st->execute([':e' => $d['id_empresa'], ':u' => $d['id_usuario'], ':c' => $d['id_conversacion'] ?? null,
+            ':t' => $d['tipo'], ':d' => json_encode($d['datos'], JSON_UNESCAPED_UNICODE), ':r' => $d['resumen'],
+            ':tot' => $d['total'] ?? null, ':min' => (int) $d['minutos']]);
+        return (int) $st->fetchColumn();
+    }
+
+    /** Las pendientes anteriores del usuario dejan de ser confirmables (solo vale la última). */
+    public function reemplazarPropuestas(int $idEmpresa, int $idUsuario, int $exceptoId): void
+    {
+        $this->db->prepare(
+            "UPDATE asistente_propuestas SET estado = 'reemplazada', updated_at = CURRENT_TIMESTAMP, updated_by = :u
+              WHERE id_empresa = :e AND id_usuario = :u AND estado = 'pendiente' AND id <> :x AND eliminado = false"
+        )->execute([':e' => $idEmpresa, ':u' => $idUsuario, ':x' => $exceptoId]);
+    }
+
+    /** Última propuesta pendiente del usuario en la empresa (vencida o no). */
+    public function propuestaPendiente(int $idEmpresa, int $idUsuario): ?array
+    {
+        $st = $this->db->prepare(
+            "SELECT *, vence_at <= CURRENT_TIMESTAMP AS vencida FROM asistente_propuestas
+              WHERE id_empresa = :e AND id_usuario = :u AND estado = 'pendiente' AND eliminado = false
+              ORDER BY id DESC LIMIT 1"
+        );
+        $st->execute([':e' => $idEmpresa, ':u' => $idUsuario]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        return $r ?: null;
+    }
+
+    /**
+     * Toma la propuesta para ejecutarla: pendiente y vigente → procesando, en una sola
+     * sentencia (dos «sí» a la vez: solo uno la obtiene). null si ya no se puede.
+     */
+    public function tomarPropuesta(int $id, int $idEmpresa, int $idUsuario): ?array
+    {
+        $st = $this->db->prepare(
+            "UPDATE asistente_propuestas SET estado = 'procesando', updated_at = CURRENT_TIMESTAMP, updated_by = :u
+              WHERE id = :id AND id_empresa = :e AND id_usuario = :u AND estado = 'pendiente'
+                AND vence_at > CURRENT_TIMESTAMP AND eliminado = false
+              RETURNING *"
+        );
+        $st->execute([':id' => $id, ':e' => $idEmpresa, ':u' => $idUsuario]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        return $r ?: null;
+    }
+
+    public function actualizarPropuesta(int $id, array $campos, int $idUsuario): void
+    {
+        $permitidas = ['estado', 'id_documento', 'numero', 'mensaje', 'id_accion'];
+        $campos = array_intersect_key($campos, array_flip($permitidas));
+        if (!$campos) {
+            return;
+        }
+        $p = [':id' => $id, ':u' => $idUsuario];
+        foreach ($campos as $c => $v) {
+            $p[":{$c}"] = $c === 'mensaje' && $v !== null ? mb_substr((string) $v, 0, 1000) : $v;
+        }
+        $sets = array_map(fn($c) => "{$c} = :{$c}", array_keys($campos));
+        $this->db->prepare('UPDATE asistente_propuestas SET ' . implode(', ', $sets)
+            . ', updated_at = CURRENT_TIMESTAMP, updated_by = :u WHERE id = :id')->execute($p);
+    }
+
+    /** Documentos que el usuario emitió por el asistente (para enviarlos por correo). */
+    public function documentosEmitidos(int $idEmpresa, int $idUsuario, int $limite = 10): array
+    {
+        $st = $this->db->prepare(
+            "SELECT id, tipo, id_documento, numero, total, datos->>'id_cliente' AS id_cliente,
+                    datos->>'cliente' AS cliente, created_at
+               FROM asistente_propuestas
+              WHERE id_empresa = :e AND id_usuario = :u AND estado = 'emitida' AND tipo <> 'correo'
+                AND id_documento IS NOT NULL AND eliminado = false
+              ORDER BY id DESC LIMIT " . max(1, min(30, $limite))
+        );
+        $st->execute([':e' => $idEmpresa, ':u' => $idUsuario]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Documentos emitidos hoy por el usuario (tope diario). */
+    public function documentosHoy(int $idUsuario): int
+    {
+        $st = $this->db->prepare(
+            "SELECT COUNT(*) FROM asistente_propuestas
+              WHERE id_usuario = :u AND estado = 'emitida' AND tipo <> 'correo' AND created_at >= CURRENT_DATE"
+        );
+        $st->execute([':u' => $idUsuario]);
+        return (int) $st->fetchColumn();
+    }
+
+    // ── Fase 4: reportes programados y paquetes de créditos ────────────────
+
+    private ?bool $fase4 = null;
+
+    /** ¿Está aplicado database/2026-12-16_asistente_whatsapp_fase4.sql? */
+    public function fase4Disponible(): bool
+    {
+        return $this->fase4 ??= $this->tablaExiste('asistente_solicitudes_paquete');
+    }
+
+    /** Usuario activo con su celular verificado (destino de un reporte programado). */
+    public function usuarioVinculado(int $idUsuario): ?array
+    {
+        $st = $this->db->prepare(
+            'SELECT u.id, u.nombre, u.nivel, n.telefono
+               FROM usuarios u
+               JOIN asistente_numeros_usuario n ON n.id_usuario = u.id AND n.eliminado = false AND n.verificado_at IS NOT NULL
+              WHERE u.id = :u AND u.eliminado = false AND u.estado = 1 AND COALESCE(u.solo_red, false) = false
+              LIMIT 1'
+        );
+        $st->execute([':u' => $idUsuario]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /** Fecha del último mensaje que el usuario escribió en esa conversación (ventana de 24 h de Meta). */
+    public function ultimoEntranteAt(int $idConv): ?string
+    {
+        $st = $this->db->prepare("SELECT MAX(created_at) FROM asistente_mensajes WHERE id_conversacion = :c AND direccion = 'IN'");
+        $st->execute([':c' => $idConv]);
+        $v = $st->fetchColumn();
+        return $v ? (string) $v : null;
+    }
+
+    public function crearSolicitudPaquete(int $idEmpresa, int $creditos, ?float $precio, string $nota, int $idUsuario): int
+    {
+        $st = $this->db->prepare(
+            'INSERT INTO asistente_solicitudes_paquete (id_empresa, creditos, precio, nota, created_by, updated_by)
+             VALUES (:e, :c, :p, :n, :u, :u2) RETURNING id'
+        );
+        $st->execute([':e' => $idEmpresa, ':c' => $creditos, ':p' => $precio, ':n' => $nota !== '' ? mb_substr($nota, 0, 300) : null,
+            ':u' => $idUsuario, ':u2' => $idUsuario]);
+        return (int) $st->fetchColumn();
+    }
+
+    /** Bloquea la empresa mientras se revisa si ya tiene una solicitud pendiente (una a la vez). */
+    public function bloquearSolicitudes(int $idEmpresa): void
+    {
+        $this->db->prepare("SELECT pg_advisory_xact_lock(hashtext('asistente_solicitud:' || :e::text))")->execute([':e' => $idEmpresa]);
+    }
+
+    public function solicitudPendienteEmpresa(int $idEmpresa): ?array
+    {
+        $st = $this->db->prepare(
+            "SELECT * FROM asistente_solicitudes_paquete
+              WHERE id_empresa = :e AND estado = 'pendiente' AND eliminado = false ORDER BY id DESC LIMIT 1"
+        );
+        $st->execute([':e' => $idEmpresa]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    public function solicitudesEmpresa(int $idEmpresa, int $limite = 20): array
+    {
+        $st = $this->db->prepare(
+            'SELECT s.id, s.creditos, s.precio, s.nota, s.estado, s.respuesta, s.created_at, s.atendida_at, u.nombre AS solicitante
+               FROM asistente_solicitudes_paquete s
+               LEFT JOIN usuarios u ON u.id = s.created_by
+              WHERE s.id_empresa = :e AND s.eliminado = false
+              ORDER BY s.id DESC LIMIT ' . max(1, min(100, $limite))
+        );
+        $st->execute([':e' => $idEmpresa]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Solicitudes pendientes de todas las empresas (pantalla de CaMaGaRe, nivel 3). */
+    public function solicitudesPendientes(): array
+    {
+        return $this->db->query(
+            "SELECT s.id, s.id_empresa, s.creditos, s.precio, s.nota, s.created_at,
+                    COALESCE(NULLIF(TRIM(e.nombre_comercial), ''), e.nombre) AS empresa, e.ruc, u.nombre AS solicitante, u.mail
+               FROM asistente_solicitudes_paquete s
+               JOIN empresas e ON e.id = s.id_empresa
+               LEFT JOIN usuarios u ON u.id = s.created_by
+              WHERE s.estado = 'pendiente' AND s.eliminado = false
+              ORDER BY s.id"
+        )->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function contarSolicitudesPendientes(): int
+    {
+        return (int) $this->db->query(
+            "SELECT COUNT(*) FROM asistente_solicitudes_paquete WHERE estado = 'pendiente' AND eliminado = false"
+        )->fetchColumn();
+    }
+
+    /** Toma la solicitud pendiente para atenderla (FOR UPDATE: dos clics no la atienden dos veces). */
+    public function tomarSolicitud(int $id, ?int $idEmpresa = null): ?array
+    {
+        $st = $this->db->prepare(
+            "SELECT * FROM asistente_solicitudes_paquete
+              WHERE id = :id AND estado = 'pendiente' AND eliminado = false" . ($idEmpresa !== null ? ' AND id_empresa = :e' : '') . '
+              FOR UPDATE'
+        );
+        $p = [':id' => $id];
+        if ($idEmpresa !== null) {
+            $p[':e'] = $idEmpresa;
+        }
+        $st->execute($p);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    public function cerrarSolicitud(int $id, string $estado, ?string $respuesta, ?int $idMovimiento, int $idUsuario): void
+    {
+        $this->db->prepare(
+            'UPDATE asistente_solicitudes_paquete
+                SET estado = :s, respuesta = :r, id_movimiento = :m, atendida_at = CURRENT_TIMESTAMP, atendida_by = :u,
+                    updated_at = CURRENT_TIMESTAMP, updated_by = :u2
+              WHERE id = :id'
+        )->execute([':s' => $estado, ':r' => $respuesta !== null && $respuesta !== '' ? mb_substr($respuesta, 0, 300) : null,
+            ':m' => $idMovimiento, ':u' => $idUsuario, ':u2' => $idUsuario, ':id' => $id]);
     }
 }
