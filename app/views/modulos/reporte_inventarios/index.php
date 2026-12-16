@@ -518,16 +518,20 @@ $riSubtitulo = count($riNombres) > 1
         <div class="tab-pane fade<?= $riShow("consignaciones") ?>" id="ri-tab-consignaciones" role="tabpanel">
             <div class="card cmg-control-card border-0 shadow-sm rounded-3 mb-3">
                 <div class="card-header bg-white border-bottom py-2 px-3">
-                    <h5 class="mb-0 fw-bold"><i class="bi bi-truck me-2 text-primary"></i>Consignaciones</h5>
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                        <h5 class="mb-0 fw-bold"><i class="bi bi-truck me-2 text-primary"></i>Consignaciones</h5>
+                        <?php /* «Personalizar» de esta pestaña: abre en sus vistas (CONS_*, ver ColumnasReporte). */ ?>
+                        <?= \App\Helpers\ColumnasReporte::boton($rutaModulo) ?>
+                    </div>
                 </div>
                 <div class="card-body p-3">
                     <form id="ri-cv-form" onsubmit="event.preventDefault(); window.RI_Consignaciones.generar();">
                         <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
-                            <div>
+                            <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cv_secuencial') ?>>
                                 <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">N° Consignación</label>
                                 <input type="text" id="ri-cv-secuencial" class="form-control form-control-sm shadow-none border" style="width:150px;" placeholder="Ej. 000000010">
                             </div>
-                            <div class="position-relative" style="flex:1 1 180px;">
+                            <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cv_cliente') ?> class="position-relative" style="flex:1 1 180px;">
                                 <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Cliente</label>
                                 <div class="input-group input-group-sm">
                                     <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
@@ -538,7 +542,7 @@ $riSubtitulo = count($riNombres) > 1
                                 <div id="ri-cv-dropdown-cliente" class="list-group shadow dropdown-predictivo position-absolute d-none" style="z-index:1050;width:100%;max-height:250px;overflow-y:auto;margin-top:2px;"></div>
                                 <small class="text-muted fst-italic" id="ri-cv-cliente-seleccionado"></small>
                             </div>
-                            <div class="position-relative" style="flex:1 1 180px;">
+                            <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cv_producto') ?> class="position-relative" style="flex:1 1 180px;">
                                 <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Producto</label>
                                 <div class="input-group input-group-sm">
                                     <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
@@ -549,28 +553,28 @@ $riSubtitulo = count($riNombres) > 1
                                 <div id="ri-cv-dropdown-producto" class="list-group shadow dropdown-predictivo position-absolute d-none" style="z-index:1050;width:100%;max-height:250px;overflow-y:auto;margin-top:2px;"></div>
                                 <small class="text-muted fst-italic" id="ri-cv-producto-seleccionado"></small>
                             </div>
-                            <div>
+                            <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cv_bodega') ?>>
                                 <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Bodega</label>
                                 <select id="ri-cv-bodega" class="form-select form-select-sm shadow-none border" style="width:140px;">
                                     <option value="">Todas</option>
                                     <?php foreach (($bodegasConsignaciones ?? $bodegas ?? []) as $b): ?><option value="<?= (int) $b['id'] ?>"><?= htmlspecialchars($b['nombre']) ?></option><?php endforeach; ?>
                                 </select>
                             </div>
-                            <div>
+                            <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cv_marca') ?>>
                                 <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Marca</label>
                                 <select id="ri-cv-marca" class="form-select form-select-sm shadow-none border" style="width:140px;">
                                     <option value="">Todas</option>
                                     <?php foreach (($marcas ?? []) as $m): ?><option value="<?= (int) $m['id'] ?>"><?= htmlspecialchars($m['nombre']) ?></option><?php endforeach; ?>
                                 </select>
                             </div>
-                            <div>
+                            <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cv_vendedor') ?>>
                                 <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Asesor</label>
                                 <select id="ri-cv-vendedor" class="form-select form-select-sm shadow-none border" style="width:140px;">
                                     <option value="">Todos</option>
                                     <?php foreach (($vendedores ?? []) as $v): ?><option value="<?= (int) $v['id'] ?>"><?= htmlspecialchars($v['nombre']) ?></option><?php endforeach; ?>
                                 </select>
                             </div>
-                            <div>
+                            <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cv_responsable') ?>>
                                 <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Responsable traslado</label>
                                 <select id="ri-cv-responsable" class="form-select form-select-sm shadow-none border" style="width:150px;">
                                     <option value="">Todos</option>
@@ -588,29 +592,38 @@ $riSubtitulo = count($riNombres) > 1
                         </div>
 
                         <div class="d-flex flex-wrap align-items-start gap-2">
-                            <div>
+                            <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cv_caducidad') ?>>
                                 <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Caducidad desde</label>
                                 <input type="date" id="ri-cv-caducidad-desde" class="form-control form-control-sm shadow-none border" style="width:115px;">
                             </div>
-                            <div>
+                            <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cv_caducidad') ?>>
                                 <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Caducidad hasta</label>
                                 <input type="date" id="ri-cv-caducidad-hasta" class="form-control form-control-sm shadow-none border" style="width:115px;">
                             </div>
-                            <div>
+                            <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cv_lote') ?>>
                                 <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Lote</label>
                                 <input type="text" id="ri-cv-lote" class="form-control form-control-sm shadow-none border" style="width:110px;" placeholder="Nro. lote">
                             </div>
-                            <div>
+                            <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cv_nup') ?>>
                                 <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">NUP</label>
                                 <input type="text" id="ri-cv-nup" class="form-control form-control-sm shadow-none border" style="width:110px;" placeholder="NUP">
                             </div>
-                            <div>
+                            <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cv_estado') ?>>
                                 <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Estado</label>
                                 <select id="ri-cv-estado" class="form-select form-select-sm shadow-none border" style="width:130px;">
                                     <option value="TODOS" selected>Todos</option>
                                     <option value="Entregada">Entregada</option>
                                     <option value="Emitida">Emitida</option>
                                     <option value="Anulada">Anulada</option>
+                                </select>
+                            </div>
+                            <div<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'cv_saldo') ?>>
+                                <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Saldo</label>
+                                <select id="ri-cv-saldo" class="form-select form-select-sm shadow-none border" style="width:130px;"
+                                        title="Con saldo: solo las consignaciones que el cliente aún tiene en su poder (saldo del documento mayor a cero). Sin saldo: las ya liquidadas.">
+                                    <option value="" selected>Todas</option>
+                                    <option value="CON">Con saldo</option>
+                                    <option value="SIN">Sin saldo</option>
                                 </select>
                             </div>
                             <div>
@@ -1044,6 +1057,9 @@ $riSubtitulo = count($riNombres) > 1
         </div>
     </div>
 </div>
+
+<?php /* Ventana de «Personalizar»: hoy solo la usa la pestaña Consignaciones. */ ?>
+<?php if (!empty($pestanas["consignaciones"])) { echo \App\Helpers\ColumnasReporte::modal($rutaModulo); } ?>
 
 <?php if (!empty($puedeComprobarContabilidad)) {
     require MVC_APP . '/views/partials/comprobacion_contable_modal.php';

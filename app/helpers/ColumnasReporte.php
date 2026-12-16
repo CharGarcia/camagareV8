@@ -948,6 +948,80 @@ final class ColumnasReporte
                 ],
             ],
         ],
+        // Reporte de Inventarios: cada pestaña lleva su propio botón «Personalizar», que abre
+        // la ventana en las vistas de esa pestaña (CMG_vistaReporteActual en
+        // reporte_inventarios.js). Por ahora solo Consignaciones: una vista por «Agrupar por».
+        // Las claves de vista y de filtro llevan el prefijo de la pestaña (CONS_, cv_) para que
+        // las demás pestañas puedan sumarse sin chocar. Los defaults reproducen lo de siempre.
+        // En Detallado la pantalla muestra una fila por DOCUMENTO y el Excel/PDF una por LÍNEA:
+        // por eso el Excel se elige aparte y varias columnas solo existen en los archivos.
+        'modulos/reporte_inventarios' => [
+            'titulo' => 'Reporte de Inventarios',
+            'icono'  => 'bi-box-seam',
+            // Filtros ocultables (`param` = valor cuando está oculto; lo fuerza el servidor en
+            // ReporteInventariosController::getFiltrosConsignaciones()).
+            'filtros' => [
+                'cv_secuencial'  => ['titulo' => 'N° Consignación', 'nombre' => 'Consignaciones: N° de consignación', 'param' => ['secuencial' => '']],
+                'cv_cliente'     => ['titulo' => 'Cliente', 'nombre' => 'Consignaciones: Cliente', 'param' => ['id_cliente' => '']],
+                'cv_producto'    => ['titulo' => 'Producto', 'nombre' => 'Consignaciones: Producto', 'param' => ['id_producto' => '']],
+                'cv_bodega'      => ['titulo' => 'Bodega', 'nombre' => 'Consignaciones: Bodega', 'param' => ['id_bodega' => '']],
+                'cv_marca'       => ['titulo' => 'Marca', 'nombre' => 'Consignaciones: Marca', 'param' => ['id_marca' => '']],
+                'cv_vendedor'    => ['titulo' => 'Asesor', 'nombre' => 'Consignaciones: Asesor', 'param' => ['id_vendedor' => '']],
+                'cv_responsable' => ['titulo' => 'Responsable traslado', 'nombre' => 'Consignaciones: Responsable de traslado', 'param' => ['id_responsable_traslado' => '']],
+                'cv_caducidad'   => ['titulo' => 'Caducidad', 'nombre' => 'Consignaciones: Caducidad desde / hasta', 'param' => ['fecha_caducidad_desde' => '', 'fecha_caducidad_hasta' => '']],
+                'cv_lote'        => ['titulo' => 'Lote', 'nombre' => 'Consignaciones: Lote', 'param' => ['numero_lote' => '']],
+                'cv_nup'         => ['titulo' => 'NUP', 'nombre' => 'Consignaciones: NUP', 'param' => ['nup' => '']],
+                'cv_estado'      => ['titulo' => 'Estado', 'nombre' => 'Consignaciones: Estado', 'param' => ['estado' => 'TODOS']],
+                'cv_saldo'       => ['titulo' => 'Saldo', 'nombre' => 'Consignaciones: Saldo (con / sin saldo)', 'param' => ['saldo_documento' => '']],
+            ],
+            'vistas' => [
+                'CONS_DETALLE' => [
+                    'titulo' => 'Consignaciones · Detallado', 'auto' => 'L', 'excel_propio' => true,
+                    'pantalla_txt' => 'Pantalla (una fila por consignación)',
+                    'columnas' => [
+                        'codigo'         => ['titulo' => 'Código', 'nombre' => 'Código del producto', 'ancho' => 7],
+                        'fecha'          => ['titulo' => 'Fecha', 'nombre' => 'Fecha (en pantalla, con el N° de consignación debajo)', 'alinear' => 'centro', 'ancho' => 6],
+                        'secuencial'     => ['titulo' => 'Secuencial', 'nombre' => 'N° de consignación', 'ancho' => 7, 'no' => ['pantalla']],
+                        'cliente'        => ['titulo' => 'Cliente', 'nombre' => 'Cliente (en pantalla, con la identificación debajo)', 'ancho' => 14, 'fija' => true],
+                        'identificacion' => ['titulo' => 'Identificación', 'ancho' => 8, 'no' => ['pantalla']],
+                        'asesor'         => ['titulo' => 'Asesor', 'ancho' => 8],
+                        'responsable'    => ['titulo' => 'Responsable traslado', 'corto' => 'Responsable de traslado', 'excel' => 'Responsable de traslado', 'ancho' => 8],
+                        'producto'       => ['titulo' => 'Producto', 'ancho' => 14, 'no' => ['pantalla']],
+                        'bodega'         => ['titulo' => 'Bodega', 'ancho' => 7, 'no' => ['pantalla']],
+                        'lote'           => ['titulo' => 'Lote', 'ancho' => 6],
+                        'nup'            => ['titulo' => 'NUP', 'ancho' => 6],
+                        'consignado'     => ['titulo' => 'Total productos', 'corto' => 'Consignado', 'excel' => 'Consignado', 'nombre' => 'Consignado (en pantalla, «Total productos»)', 'alinear' => 'der', 'ancho' => 6],
+                        'retornado'      => ['titulo' => 'Retornado', 'alinear' => 'der', 'ancho' => 6, 'no' => ['pantalla']],
+                        'n_retornos'     => ['titulo' => 'N.º retornos', 'nombre' => 'Números de los retornos', 'ancho' => 7, 'no' => ['pantalla']],
+                        'facturado'      => ['titulo' => 'Facturado', 'alinear' => 'der', 'ancho' => 6, 'no' => ['pantalla']],
+                        'n_facturas'     => ['titulo' => 'N.º facturas', 'nombre' => 'Números de las facturas de venta', 'ancho' => 8, 'no' => ['pantalla']],
+                        'cambiado'       => ['titulo' => 'A cambio', 'nombre' => 'Entregado a cambio', 'alinear' => 'der', 'ancho' => 6, 'no' => ['pantalla']],
+                        'saldo'          => ['titulo' => 'Saldo', 'alinear' => 'der', 'ancho' => 6],
+                        'valor_saldo'    => ['titulo' => 'Valor saldo', 'nombre' => 'Valor del saldo (a costo)', 'alinear' => 'der', 'ancho' => 7, 'pantalla' => false, 'excel_def' => false, 'pdf' => false],
+                        'estado'         => ['titulo' => 'Estado', 'alinear' => 'centro', 'ancho' => 6, 'no' => ['excel', 'pdf']],
+                    ],
+                ],
+                'CONS_CLIENTE' => [
+                    'titulo' => 'Consignaciones · Por cliente', 'auto' => 'L',
+                    'columnas' => [
+                        'cliente'         => ['titulo' => 'Grupo', 'nombre' => 'Cliente', 'ancho' => 50, 'fija' => true],
+                        'consignaciones'  => ['titulo' => 'Consignaciones', 'alinear' => 'centro', 'ancho' => 15],
+                        'saldo'           => ['titulo' => 'Saldo', 'alinear' => 'der', 'ancho' => 15],
+                        'valor_saldo'     => ['titulo' => 'Valor saldo', 'nombre' => 'Valor del saldo (a costo)', 'alinear' => 'der', 'ancho' => 15, 'pantalla' => false, 'pdf' => false],
+                    ],
+                ],
+                'CONS_PRODUCTO' => [
+                    'titulo' => 'Consignaciones · Por producto', 'auto' => 'L',
+                    'columnas' => [
+                        'codigo'          => ['titulo' => 'Código', 'ancho' => 14],
+                        'producto'        => ['titulo' => 'Producto', 'ancho' => 44, 'fija' => true],
+                        'consignaciones'  => ['titulo' => 'Consignaciones', 'alinear' => 'centro', 'ancho' => 13],
+                        'saldo'           => ['titulo' => 'Saldo', 'alinear' => 'der', 'ancho' => 13],
+                        'valor_saldo'     => ['titulo' => 'Valor saldo', 'nombre' => 'Valor del saldo (a costo)', 'alinear' => 'der', 'ancho' => 13, 'pantalla' => false, 'pdf' => false],
+                    ],
+                ],
+            ],
+        ],
         // Declaración de IVA (F104): el Resumen 104 es el formulario oficial del SRI (columnas
         // fijas: concepto + bruto/neto/impuesto) y no se personaliza. Lo que sí se elige es qué
         // columnas lleva la hoja «Detalle Casilleros» del Excel (una fila por documento y

@@ -2271,6 +2271,32 @@ class ReporteInventarioRepository extends BaseRepository
     }
 
     /**
+     * Filtro «Saldo» de la pestaña Consignaciones ($filtros['saldo_documento']): 'CON' deja
+     * solo las consignaciones que el cliente aún tiene en su poder (saldo del DOCUMENTO > 0),
+     * 'SIN' solo las ya liquidadas; '' todas. Se decide por documento, no por línea: una
+     * consignación con saldo sale entera (con sus líneas ya liquidadas), así su Total
+     * productos no cambia por el filtro. Una ventana sobre la misma consulta, sin repetirla.
+     *
+     * @param string $sqlConSaldo consulta que ya trae id_consignacion y saldo por línea
+     *                            (resultado de wrapSaldoConsignacion()).
+     */
+    private static function filtrarSaldoDocumento(string $sqlConSaldo, array $filtros): string
+    {
+        $modo = strtoupper((string) ($filtros['saldo_documento'] ?? ''));
+        if ($modo !== 'CON' && $modo !== 'SIN') {
+            return $sqlConSaldo;
+        }
+        $cond = $modo === 'CON' ? 'w.saldo_documento > 0' : 'w.saldo_documento <= 0';
+        return "
+            SELECT w.* FROM (
+                SELECT d.*, SUM(d.saldo) OVER (PARTITION BY d.id_consignacion) AS saldo_documento
+                FROM ({$sqlConSaldo}) d
+            ) w
+            WHERE {$cond}
+        ";
+    }
+
+    /**
      * Una fila por LÍNEA de consignación (producto + lote + NUP), con los datos del documento.
      *
      * @param string   $saldo  '' todas las líneas, 'CON' solo las que siguen en poder del
@@ -2282,7 +2308,7 @@ class ReporteInventarioRepository extends BaseRepository
     public function getConsignacionesDetalle(int $idEmpresa, array $filtros, string $saldo = '', ?int $limite = null): array
     {
         list($where, $params) = $this->buildWhereConsignaciones($idEmpresa, $filtros);
-        $sql = "SELECT * FROM (" . $this->wrapSaldoConsignacion($this->baseConsignaciones($where)) . ") s";
+        $sql = "SELECT * FROM (" . self::filtrarSaldoDocumento($this->wrapSaldoConsignacion($this->baseConsignaciones($where)), $filtros) . ") s";
         if ($saldo === 'CON') {
             $sql .= " WHERE s.saldo > 0";
         } elseif ($saldo === 'SIN') {
@@ -2304,7 +2330,7 @@ class ReporteInventarioRepository extends BaseRepository
     public function getConsignacionesCabeceras(int $idEmpresa, array $filtros): array
     {
         list($where, $params) = $this->buildWhereConsignaciones($idEmpresa, $filtros);
-        $base = $this->wrapSaldoConsignacion($this->baseConsignaciones($where));
+        $base = self::filtrarSaldoDocumento($this->wrapSaldoConsignacion($this->baseConsignaciones($where)), $filtros);
 
         // Lote y NUP se agregan con string_agg: una consignación puede tener varias líneas con
         // distintos lotes/NUP y el listado es a nivel de documento. Se descarta el '-' que pone
@@ -2410,7 +2436,7 @@ class ReporteInventarioRepository extends BaseRepository
     private function getConsignacionesAgrupado(int $idEmpresa, array $filtros, string $campoId, string $campoLabel, ?string $campoCodigo = null): array
     {
         list($where, $params) = $this->buildWhereConsignaciones($idEmpresa, $filtros);
-        $base = $this->wrapSaldoConsignacion($this->baseConsignaciones($where));
+        $base = self::filtrarSaldoDocumento($this->wrapSaldoConsignacion($this->baseConsignaciones($where)), $filtros);
         $selCodigo = $campoCodigo !== null ? "MAX({$campoCodigo}) AS codigo_grupo," : '';
 
         $sql = "SELECT {$campoId} AS id_grupo, MAX({$campoLabel}) AS nombre_grupo, {$selCodigo}

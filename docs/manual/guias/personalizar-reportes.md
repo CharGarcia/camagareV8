@@ -4,7 +4,7 @@ resumen: Cada usuario elige, para sí mismo, qué columnas y filtros ve en un re
 categoria: Reportes
 tipo: guia
 visibilidad: todos
-etiquetas: personalizar reporte, solo para mí, para mí, mis columnas, personalizar para mi usuario, por usuario, toda la empresa, ocultar filtros, filtros visibles, quitar filtro, no quiero ver un filtro, filtros del reporte, candado de empresa, reportes de produccion, personalizar, columnas del reporte, ocultar columnas, mostrar columnas, quitar columna, no quiero ver una columna, columnas del pdf, columnas del excel, orientación del pdf, pdf horizontal, pdf vertical, hoja horizontal, hoja vertical, apaisado, retrato, configurar reporte, reporte por empresa, botón personalizar, no veo el botón personalizar, restablecer reporte, solo administradores, nivel 2, nivel 3, reporte de compras, reporte de ventas, cuentas por cobrar, cuentas por pagar, cartera, agregar columna, columna ruc, columna vendedor, raya, columna no disponible, reporte de cartera, estado de cuenta, reporte consolidado, flujo de caja, saldo acumulado, sin saldo, conciliacion bancaria, control bancario, movimientos del banco, estados financieros, balance, quitar codigo de cuenta, ent. control
+etiquetas: personalizar reporte, solo para mí, para mí, mis columnas, personalizar para mi usuario, por usuario, toda la empresa, ocultar filtros, filtros visibles, quitar filtro, no quiero ver un filtro, filtros del reporte, candado de empresa, reportes de produccion, personalizar, columnas del reporte, ocultar columnas, mostrar columnas, quitar columna, no quiero ver una columna, columnas del pdf, columnas del excel, orientación del pdf, pdf horizontal, pdf vertical, hoja horizontal, hoja vertical, apaisado, retrato, configurar reporte, reporte por empresa, botón personalizar, no veo el botón personalizar, restablecer reporte, solo administradores, nivel 2, nivel 3, reporte de compras, reporte de ventas, cuentas por cobrar, cuentas por pagar, cartera, agregar columna, columna ruc, columna vendedor, raya, columna no disponible, reporte de cartera, estado de cuenta, reporte consolidado, flujo de caja, saldo acumulado, sin saldo, conciliacion bancaria, control bancario, movimientos del banco, estados financieros, balance, quitar codigo de cuenta, ent. control, reporte de inventarios, consignaciones
 version: 2.3
 orden: 37
 estado: activo
@@ -54,6 +54,7 @@ orientación del PDF.
 | Reporte de Ingresos y Egresos | Sí | Todas las formas de ver (documento agrupado y detalle, tercero, forma, día, mes, tiempo de cobro/pago —sus columnas por tramo como un solo grupo—, anticipos y los movimientos de anticipo de un cliente o proveedor); cada formato conserva sus columnas y se eligen las que se ocultan. La hoja *Cobros y pagos* del Excel no se personaliza |
 | Mayores | Sí | Las ocho columnas de los movimientos (pantalla, Excel y PDF por separado) y la orientación del PDF; las filas de saldo, subtotal y total se acomodan solas |
 | Conciliación Bancaria | Sí | Las 13 columnas de los movimientos (pantalla, Excel y PDF por separado) y la orientación del PDF. Los PDF y Excel de **Conciliación** (período conciliado) no se personalizan |
+| Reporte de Inventarios | Sí, pestaña **Consignaciones** (botón en su tarjeta) | Detallado, Por cliente y Por producto: pantalla, Excel y PDF; en Detallado el Excel y el PDF van por línea y se eligen aparte. Se puede agregar *Valor saldo*. Las demás pestañas todavía no se personalizan |
 | Declaración de IVA | Sí | Solo las columnas de la hoja *Detalle Casilleros* del Excel. El Resumen 104 es el formulario oficial del SRI y no cambia |
 | Estados Financieros | Sí | Situación financiera y resultados, de un periodo y por periodos: quitar la columna **Código** (pantalla y PDF) y **Ent. control** (pantalla), y la orientación del PDF. Las columnas de valores (niveles o meses) siempre se muestran. El Excel conserva su diseño |
 
@@ -161,6 +162,7 @@ en Cartera) no se pueden ocultar: sin ellos el reporte no tendría sentido.
 | Reportes de producción | Fórmula, Bodega de destino, Usuario, Responsable, Producto fabricado, Insumo |
 | Recorrido de usuarios | Tipo de acción |
 | Estados Financieros | Nivel, C. Costo, Proyecto |
+| Reporte de Inventarios (Consignaciones) | N° Consignación, Cliente, Producto, Bodega, Marca, Asesor, Responsable traslado, Caducidad, Lote, NUP, Estado, Saldo |
 
 *Establecimientos* solo aparece en la empresa matriz que puede consolidar.
 

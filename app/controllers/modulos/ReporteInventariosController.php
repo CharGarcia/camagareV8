@@ -526,10 +526,35 @@ class ReporteInventariosController extends BaseModuloController
         ];
     }
 
+    /** Vista del catálogo «Personalizar» (ColumnasReporte) de cada «Agrupar por» de Consignaciones. */
+    private const VISTAS_CONSIGNACIONES = [
+        'NINGUNO'  => 'CONS_DETALLE',
+        'CLIENTE'  => 'CONS_CLIENTE',
+        'PRODUCTO' => 'CONS_PRODUCTO',
+    ];
+
+    /**
+     * Columnas de Consignaciones según «Personalizar» (empresa + usuario de la sesión) para un
+     * modo de agrupación: ['pantalla', 'excel', 'pdf' => clave => definición, 'horizontal'].
+     */
+    private function columnasConsignaciones(string $modo): array
+    {
+        return \App\Services\modulos\ReportePersonalizacionService::crear()->resolver(
+            (int) $_SESSION['id_empresa'],
+            self::RUTA_MODULO,
+            self::VISTAS_CONSIGNACIONES[$modo] ?? self::VISTAS_CONSIGNACIONES['NINGUNO']
+        );
+    }
+
     private function getFiltrosConsignaciones(): array
     {
-        return [
-            'agrupar_por'        => $_REQUEST['agrupar_por'] ?? 'NINGUNO',
+        $agrupar = (string) ($_REQUEST['agrupar_por'] ?? 'NINGUNO');
+        $saldo   = strtoupper((string) ($_REQUEST['saldo_documento'] ?? ''));
+        $filtros = [
+            'agrupar_por'        => isset(self::VISTAS_CONSIGNACIONES[$agrupar]) ? $agrupar : 'NINGUNO',
+            // Filtro «Saldo»: '' todas, 'CON' solo las que el cliente aún tiene en su poder,
+            // 'SIN' solo las liquidadas (ReporteInventarioRepository::filtrarSaldoDocumento()).
+            'saldo_documento'    => in_array($saldo, ['CON', 'SIN'], true) ? $saldo : '',
             'estado'             => $_REQUEST['estado'] ?? 'TODOS',
             'id_cliente'         => $_REQUEST['id_cliente']  ?? '',
             'id_producto'        => $_REQUEST['id_producto'] ?? '',
@@ -548,6 +573,11 @@ class ReporteInventariosController extends BaseModuloController
             // quien tiene esta pestaña la consulta entera (listado, detalle, PDF y Excel),
             // aunque la emitiera otro usuario desde una bodega a la que él no tiene acceso.
         ];
+
+        // Un filtro oculto con «Personalizar» (empresa o usuario) no filtra: vuelve a su valor
+        // por defecto aunque el navegador mande otro.
+        return \App\Services\modulos\ReportePersonalizacionService::crear()
+            ->aplicarFiltrosOcultos((int) $_SESSION['id_empresa'], self::RUTA_MODULO, $filtros);
     }
 
     private function getFiltrosAuditoria(): array
@@ -862,9 +892,18 @@ class ReporteInventariosController extends BaseModuloController
         // Sin KPIs ni rawData a propósito: la pestaña no muestra tarjetas de indicadores y el
         // front-end nunca lee `rawData`. Calcularlos obligaba a repetir entera la consulta de
         // saldos (la más cara del módulo) y a serializar dos veces el mismo resultado.
+        // Columnas visibles en pantalla según «Personalizar»: la cabecera (JS) y cada fila
+        // recorren la misma lista de claves.
+        $columnas = $this->columnasConsignaciones($modo)['pantalla'];
+        $claves   = array_keys($columnas);
         return [
-            'rows'       => $this->renderRows($rows, fn($r) => $this->filaConsignaciones($r, $modo), $modo === 'NINGUNO' ? 10 : ($modo === 'PRODUCTO' ? 4 : 3)),
+            'rows'       => $this->renderRows($rows, fn($r) => $this->filaConsignaciones($r, $modo, $claves), max(1, count($claves))),
             'agrupacion' => $modo,
+            'columnas'   => array_map(static fn(string $k, array $c): array => [
+                'clave'  => $k,
+                'titulo' => $c['titulo'],
+                'clase'  => \App\Helpers\ColumnasReporte::claseAlinear($c['alinear']),
+            ], $claves, array_values($columnas)),
         ];
     }
 
@@ -1195,7 +1234,8 @@ class ReporteInventariosController extends BaseModuloController
             . '</tr>';
     }
 
-    private function filaConsignaciones(array $r, string $modo): string
+    /** @param string[] $claves columnas visibles en pantalla, en orden (ColumnasReporte, vistas CONS_*). */
+    private function filaConsignaciones(array $r, string $modo, array $claves): string
     {
         if ($modo === 'NINGUNO') {
             $saldo = (float) ($r['saldo'] ?? 0);
@@ -1221,27 +1261,46 @@ class ReporteInventariosController extends BaseModuloController
                 . ' · Facturado ' . number_format((float) ($r['total_facturado'] ?? 0), 2)
                 . ' · A cambio ' . number_format((float) ($r['total_cambiado'] ?? 0), 2);
 
+            // Celda de cada columna del catálogo (CONS_DETALLE); se pintan las visibles, en su orden.
+            $celdas = [
+                'codigo'      => '<td class="small text-truncate fw-semibold" style="max-width:150px;" title="' . htmlspecialchars($codigos, ENT_QUOTES) . '">' . htmlspecialchars($codigos) . '</td>',
+                'fecha'       => '<td class="small">' . date('d-m-Y', strtotime($r['fecha_emision'] ?? '')) . '<br><small class="text-muted">' . htmlspecialchars($r['secuencial'] ?? '') . '</small></td>',
+                'cliente'     => '<td><span class="fw-bold">' . htmlspecialchars($r['cliente_nombre'] ?? '') . '</span><br><small class="text-muted">' . htmlspecialchars($r['cliente_identificacion'] ?? '') . '</small></td>',
+                'asesor'      => '<td class="small">' . htmlspecialchars($r['vendedor_nombre'] ?? '-') . '</td>',
+                'responsable' => '<td class="small">' . htmlspecialchars($r['responsable_traslado_nombre'] ?? '-') . '</td>',
+                'lote'        => '<td class="small text-truncate" style="max-width:150px;" title="' . htmlspecialchars($lotes, ENT_QUOTES) . '">' . htmlspecialchars($lotes) . '</td>',
+                'nup'         => '<td class="small text-truncate" style="max-width:150px;" title="' . htmlspecialchars($nups, ENT_QUOTES) . '">' . htmlspecialchars($nups) . '</td>',
+                'consignado'  => '<td class="text-end" title="' . htmlspecialchars($tituloTotal, ENT_QUOTES) . '">' . number_format($totalProductos, 2)
+                                . '<br><small class="text-muted">' . (int) ($r['cantidad_productos'] ?? 0) . ' ítem(s)</small></td>',
+                'saldo'       => '<td class="text-end fw-bold">' . number_format($saldo, 2) . '</td>',
+                'valor_saldo' => '<td class="text-end">' . number_format((float) ($r['valor_saldo'] ?? 0), 2) . '</td>',
+                'estado'      => '<td class="text-center"><span class="badge ' . $badgeClass . '">' . htmlspecialchars($estado) . '</span></td>',
+            ];
+
             return '<tr class="ri-cv-row" style="cursor:pointer;" onclick="window.RI_Consignaciones.verDetalle(' . (int) ($r['id_consignacion'] ?? 0) . ')" title="Ver detalle de productos">'
-                . '<td class="small text-truncate fw-semibold" style="max-width:150px;" title="' . htmlspecialchars($codigos, ENT_QUOTES) . '">' . htmlspecialchars($codigos) . '</td>'
-                . '<td class="small">' . date('d-m-Y', strtotime($r['fecha_emision'] ?? '')) . '<br><small class="text-muted">' . htmlspecialchars($r['secuencial'] ?? '') . '</small></td>'
-                . '<td><span class="fw-bold">' . htmlspecialchars($r['cliente_nombre'] ?? '') . '</span><br><small class="text-muted">' . htmlspecialchars($r['cliente_identificacion'] ?? '') . '</small></td>'
-                . '<td class="small">' . htmlspecialchars($r['vendedor_nombre'] ?? '-') . '</td>'
-                . '<td class="small">' . htmlspecialchars($r['responsable_traslado_nombre'] ?? '-') . '</td>'
-                . '<td class="small text-truncate" style="max-width:150px;" title="' . htmlspecialchars($lotes, ENT_QUOTES) . '">' . htmlspecialchars($lotes) . '</td>'
-                . '<td class="small text-truncate" style="max-width:150px;" title="' . htmlspecialchars($nups, ENT_QUOTES) . '">' . htmlspecialchars($nups) . '</td>'
-                . '<td class="text-end" title="' . htmlspecialchars($tituloTotal, ENT_QUOTES) . '">' . number_format($totalProductos, 2)
-                . '<br><small class="text-muted">' . (int) ($r['cantidad_productos'] ?? 0) . ' ítem(s)</small></td>'
-                . '<td class="text-end fw-bold">' . number_format($saldo, 2) . '</td>'
-                . '<td class="text-center"><span class="badge ' . $badgeClass . '">' . htmlspecialchars($estado) . '</span></td>'
+                . self::celdasEnOrden($celdas, $claves)
                 . '</tr>';
         }
 
-        return '<tr>'
-            . ($modo === 'PRODUCTO' ? self::tdCodigo($r['codigo_grupo'] ?? '') : '')
-            . '<td class="fw-bold">' . htmlspecialchars((string) ($r['nombre_grupo'] ?? '')) . '</td>'
-            . '<td class="text-center">' . (int) ($r['cantidad_consignaciones'] ?? 0) . '</td>'
-            . '<td class="text-end fw-bold">' . number_format((float) ($r['saldo'] ?? 0), 2) . '</td>'
-            . '</tr>';
+        $celdas = [
+            'codigo'         => self::tdCodigo($r['codigo_grupo'] ?? ''),
+            'cliente'        => '<td class="fw-bold">' . htmlspecialchars((string) ($r['nombre_grupo'] ?? '')) . '</td>',
+            'producto'       => '<td class="fw-bold">' . htmlspecialchars((string) ($r['nombre_grupo'] ?? '')) . '</td>',
+            'consignaciones' => '<td class="text-center">' . (int) ($r['cantidad_consignaciones'] ?? 0) . '</td>',
+            'saldo'          => '<td class="text-end fw-bold">' . number_format((float) ($r['saldo'] ?? 0), 2) . '</td>',
+            'valor_saldo'    => '<td class="text-end">' . number_format((float) ($r['valor_saldo'] ?? 0), 2) . '</td>',
+        ];
+        return '<tr>' . self::celdasEnOrden($celdas, $claves) . '</tr>';
+    }
+
+    /** Las celdas de las claves dadas, en ese orden (una clave sin celda deja una vacía). */
+    private static function celdasEnOrden(array $celdas, array $claves): string
+    {
+        $html = '';
+        foreach ($claves as $k) {
+            $html .= $celdas[$k] ?? '<td></td>';
+        }
+        return $html;
     }
 
     private function filaAuditoria(array $r): string
@@ -1729,6 +1788,85 @@ class ReporteInventariosController extends BaseModuloController
             $total[0] = 'TOTALES';
             foreach ([11, 12, 14, 16, 17] as $col) {
                 $total[$col] = round(array_sum(array_column($data, $col)), 2);
+            }
+            $data[] = $total;
+        }
+
+        return [$headers, $data];
+    }
+
+    /**
+     * Encabezados y filas del Excel/PDF de la pestaña Consignaciones con las columnas que
+     * dejó «Personalizar» (ColumnasReporte, vistas CONS_*). En Detallado una fila por LÍNEA
+     * de consignación, con fila de TOTALES en las cantidades; agrupado, una por grupo.
+     *
+     * @param array<string,array> $columnas clave => definición, en orden (resolver()['excel'|'pdf'])
+     * @return array{0: array, 1: array}
+     */
+    private function filasExportConsignaciones(int $idEmpresa, array $rows, string $modo, array $columnas, string $medio): array
+    {
+        $headers = [];
+        foreach ($columnas as $c) {
+            $headers[] = $medio === 'pdf' ? $c['corto'] : (string) ($c['excel'][0] ?? $c['titulo']);
+        }
+
+        if ($modo !== 'NINGUNO') {
+            $valor = static fn(array $r, string $k) => match ($k) {
+                'codigo'         => (string) ($r['codigo_grupo'] ?? ''),
+                'cliente', 'producto' => (string) ($r['nombre_grupo'] ?? ''),
+                'consignaciones' => (int) ($r['cantidad_consignaciones'] ?? 0),
+                'saldo'          => (float) ($r['saldo'] ?? 0),
+                'valor_saldo'    => round((float) ($r['valor_saldo'] ?? 0), 2),
+                default          => '',
+            };
+            $data = array_map(fn($r) => array_map(fn($k) => $valor($r, $k), array_keys($columnas)), $rows);
+            return [$headers, $data];
+        }
+
+        // Los números de retornos/facturas cuestan dos consultas: solo si alguna columna los pide.
+        $numeros = (isset($columnas['n_retornos']) || isset($columnas['n_facturas']))
+            ? $this->repository->getNumerosDocumentosPorLineas($idEmpresa, array_column($rows, 'id_detalle'))
+            : [];
+        $valor = static function (array $r, string $k) use ($numeros) {
+            $docs = $numeros[(int) ($r['id_detalle'] ?? 0)] ?? ['facturas' => '', 'retornos' => ''];
+            return match ($k) {
+                'codigo'         => (string) ($r['producto_codigo'] ?? ''),
+                'fecha'          => date('d-m-Y', strtotime((string) ($r['fecha_emision'] ?? ''))),
+                'secuencial'     => (string) ($r['secuencial'] ?? ''),
+                'cliente'        => (string) ($r['cliente_nombre'] ?? ''),
+                'identificacion' => (string) ($r['cliente_identificacion'] ?? ''),
+                'asesor'         => (string) ($r['vendedor_nombre'] ?? ''),
+                'responsable'    => (string) ($r['responsable_traslado_nombre'] ?? ''),
+                'producto'       => (string) ($r['producto_nombre'] ?? ''),
+                'bodega'         => (string) ($r['bodega_nombre'] ?? ''),
+                'lote'           => (string) ($r['numero_lote'] ?? '-'),
+                'nup'            => (string) ($r['nup'] ?? '-'),
+                'consignado'     => (float) ($r['cantidad_consignada'] ?? 0),
+                'retornado'      => (float) ($r['cantidad_retornada'] ?? 0),
+                'n_retornos'     => $docs['retornos'],
+                'facturado'      => (float) ($r['cantidad_facturada'] ?? 0),
+                'n_facturas'     => $docs['facturas'],
+                'cambiado'       => (float) ($r['cantidad_cambiada'] ?? 0),
+                'saldo'          => (float) ($r['saldo'] ?? 0),
+                'valor_saldo'    => round((float) ($r['valor_saldo'] ?? 0), 2),
+                'estado'         => (string) ($r['estado'] ?? ''),
+                default          => '',
+            };
+        };
+        $claves = array_keys($columnas);
+        $data = array_map(fn($r) => array_map(fn($k) => $valor($r, $k), $claves), $rows);
+
+        // Fila de totales de las columnas de cantidad visibles (la primera celda lleva la etiqueta).
+        if ($data) {
+            $sumables = ['consignado', 'retornado', 'facturado', 'cambiado', 'saldo', 'valor_saldo'];
+            $total = array_fill(0, count($claves), '');
+            foreach ($claves as $i => $k) {
+                if (in_array($k, $sumables, true)) {
+                    $total[$i] = round(array_sum(array_column($data, $i)), 2);
+                }
+            }
+            if ($total[0] === '') {
+                $total[0] = 'TOTALES';
             }
             $data[] = $total;
         }
@@ -2400,7 +2538,7 @@ class ReporteInventariosController extends BaseModuloController
         $this->requirePestana($tab);
         $this->liberarSesion();
 
-        [$headers, $exportData, $titulo] = $this->datosExportCancelable($idEmpresa, $tab);
+        [$headers, $exportData, $titulo] = $this->datosExportCancelable($idEmpresa, $tab, 'excel');
         $exportData = self::ordenarExport($headers, $exportData);
 
         $maxFilas = self::maxFilasExcel(count($headers));
@@ -2699,7 +2837,9 @@ class ReporteInventariosController extends BaseModuloController
         $this->requirePestana($tab);
         $this->liberarSesion();
 
-        [$headers, $exportData, $titulo] = $this->datosExportCancelable($idEmpresa, $tab);
+        [$headers, $exportData, $titulo, $pdfHorizontal, $pdfAnchos] = $this->datosExportCancelable($idEmpresa, $tab, 'pdf') + [3 => true, 4 => []];
+        // Ancho (%) de cada columna, solo si el reporte lo da (Consignaciones, según «Personalizar»).
+        $anchoCol = static fn(int $i): string => isset($pdfAnchos[$i]) ? ' style="width:' . $pdfAnchos[$i] . '%"' : '';
         $exportData = self::ordenarExport($headers, $exportData);
 
         if (count($exportData) > self::PDF_MAX_FILAS) {
@@ -2729,13 +2869,13 @@ class ReporteInventariosController extends BaseModuloController
             </div>
             <table>
                 <thead>
-                    <tr><?php foreach ($headers as $h): ?><th><?= htmlspecialchars($h) ?></th><?php endforeach; ?></tr>
+                    <tr><?php foreach ($headers as $i => $h): ?><th<?= $anchoCol($i) ?>><?= htmlspecialchars($h) ?></th><?php endforeach; ?></tr>
                 </thead>
                 <tbody>
                     <?php foreach ($exportData as $row): ?>
                         <tr>
                             <?php foreach ($row as $i => $val): ?>
-                                <td class="<?= is_numeric($val) ? 'text-end' : '' ?>"><?= htmlspecialchars((string) $val) ?></td>
+                                <td class="<?= is_numeric($val) ? 'text-end' : '' ?>"<?= $anchoCol((int) $i) ?>><?= htmlspecialchars((string) $val) ?></td>
                             <?php endforeach; ?>
                         </tr>
                     <?php endforeach; ?>
@@ -2743,7 +2883,7 @@ class ReporteInventariosController extends BaseModuloController
             </table>
             <?php
             $html = ob_get_clean();
-            $html2pdf = new \Spipu\Html2Pdf\Html2Pdf('L', 'A4', 'es');
+            $html2pdf = new \Spipu\Html2Pdf\Html2Pdf($pdfHorizontal ? 'L' : 'P', 'A4', 'es');
             $html2pdf->writeHTML($html);
             $html2pdf->output('ReporteInventarios_' . date('Ymd_His') . '.pdf', 'D');
             exit;
@@ -2871,7 +3011,7 @@ class ReporteInventariosController extends BaseModuloController
      * Si el usuario canceló, responde sin registrar un error (el navegador ya no espera nada).
      * @return array{0: array, 1: array, 2: string}
      */
-    private function datosExportCancelable(int $idEmpresa, string $tab): array
+    private function datosExportCancelable(int $idEmpresa, string $tab, string $medio = 'excel'): array
     {
         try {
             self::validarRangosFechas();
@@ -2880,7 +3020,7 @@ class ReporteInventariosController extends BaseModuloController
         }
         $this->marcarConsultaCancelable();
         try {
-            return $this->datosExport($idEmpresa, $tab);
+            return $this->datosExport($idEmpresa, $tab, $medio);
         } catch (\Throwable $e) {
             if (self::esConsultaCancelada($e)) {
                 $this->errorDescarga('Consulta cancelada.', 409);
@@ -2890,7 +3030,7 @@ class ReporteInventariosController extends BaseModuloController
     }
 
     /** @return array{0: array, 1: array, 2: string} [headers, filas, título] */
-    private function datosExport(int $idEmpresa, string $tab): array
+    private function datosExport(int $idEmpresa, string $tab, string $medio = 'excel'): array
     {
         switch ($tab) {
             case 'movimientos':
@@ -2988,22 +3128,17 @@ class ReporteInventariosController extends BaseModuloController
                     'PRODUCTO' => $this->repository->getConsignacionesAgrupadoProducto($idEmpresa, $filtros),
                     default    => $this->repository->getConsignacionesDetalle($idEmpresa, $filtros),
                 };
-                if ($modo === 'NINGUNO') {
-                    [$headers, $data] = $this->filasExportLineasConsignacion($idEmpresa, $rows);
-                } elseif ($modo === 'PRODUCTO') {
-                    $headers = ['Código', 'Producto', 'Consignaciones', 'Saldo'];
-                    $data = array_map(fn($r) => [
-                        (string) ($r['codigo_grupo'] ?? ''), (string) $r['nombre_grupo'], (int) $r['cantidad_consignaciones'],
-                        (float) $r['saldo'],
-                    ], $rows);
-                } else {
-                    $headers = ['Grupo', 'Consignaciones', 'Saldo'];
-                    $data = array_map(fn($r) => [
-                        (string) $r['nombre_grupo'], (int) $r['cantidad_consignaciones'],
-                        (float) $r['saldo'],
-                    ], $rows);
+                // Columnas del archivo según «Personalizar» (el Excel y el PDF se eligen aparte).
+                $cols = $this->columnasConsignaciones($modo);
+                $columnas = $medio === 'pdf' ? $cols['pdf'] : $cols['excel'];
+                if (!$columnas) {
+                    // Todo oculto (no debería pasar: cliente/producto son fijas): no dejar un archivo vacío.
+                    $columnas = $medio === 'pdf' ? $cols['excel'] : $cols['pdf'];
                 }
-                return [$headers, $data, 'Consignaciones en Poder de Clientes'];
+                [$headers, $data] = $this->filasExportConsignaciones($idEmpresa, $rows, $modo, $columnas, $medio);
+                // 5.º: anchos (%) del PDF repartidos entre las columnas visibles, en su orden.
+                $anchos = array_values(\App\Helpers\ColumnasReporte::anchosPdf(array_map(static fn(array $c): float => $c['ancho'], $columnas)));
+                return [$headers, $data, 'Consignaciones en Poder de Clientes', $cols['horizontal'], $anchos];
 
             default: // existencias
                 $filtros  = $this->getFiltrosExistencias();

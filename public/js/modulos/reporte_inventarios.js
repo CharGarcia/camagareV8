@@ -1285,10 +1285,17 @@ window.RI_Consignaciones = {
             agrupar_por: 'ri-cv-agrupar',
         });
 
+        // Filtro «Saldo» (todas / con saldo / sin saldo), por documento.
+        const saldo = document.getElementById('ri-cv-saldo');
+        if (saldo && saldo.value) params.set('saldo_documento', saldo.value);
+
         const tbody = document.getElementById('ri-cv-tbody');
-        const colSpan = modo === 'NINGUNO' ? 10 : (modo === 'PRODUCTO' ? 4 : 3);
+        const colSpan = this._nColumnas || (modo === 'NINGUNO' ? 10 : (modo === 'PRODUCTO' ? 4 : 3));
         RI_fetchGenerar('consignaciones', params, (res) => {
+            // Columnas según «Personalizar»: la cabecera sigue las mismas claves que las filas.
+            if (Array.isArray(res.columnas) && res.columnas.length) this.dibujarCabeceraColumnas(res.columnas);
             tbody.innerHTML = res.rows;
+            this._generado = true;
         }, (msg) => {
             tbody.innerHTML = `<tr><td colspan="${colSpan}" class="text-center py-4 text-danger">${msg}</td></tr>`;
         }, { prefijo: 'ri-cv', colSpan });
@@ -1310,12 +1317,38 @@ window.RI_Consignaciones = {
             fecha_caducidad_desde: 'ri-cv-caducidad-desde', fecha_caducidad_hasta: 'ri-cv-caducidad-hasta',
             numero_lote: 'ri-cv-lote', nup: 'ri-cv-nup', secuencial: 'ri-cv-secuencial',
             estado: 'ri-cv-estado',
+            saldo_documento: 'ri-cv-saldo',
             agrupar_por: 'ri-cv-agrupar',
         });
         params.set('tab', 'consignaciones');
         return params;
     },
+
+    /** Cabecera con las columnas visibles que devuelve el servidor ([{clave, titulo, clase}]). */
+    dibujarCabeceraColumnas(columnas) {
+        const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        const ult = columnas.length - 1;
+        const th = columnas.map((c, i) => {
+            const clases = [c.clase || '', i === 0 ? 'ps-3' : '', i === ult ? 'pe-3' : ''].join(' ').trim();
+            return `<th${clases ? ` class="${clases}"` : ''}>${esc(c.titulo)}</th>`;
+        }).join('');
+        document.getElementById('ri-cv-thead').innerHTML = `<tr class="text-secondary">${th}</tr>`;
+        this._nColumnas = columnas.length;
+    },
+
+    /** Vista de «Personalizar» (ColumnasReporte) que corresponde al «Agrupar por» elegido. */
+    vistaPersonalizar() {
+        const modo = (document.getElementById('ri-cv-agrupar') || {}).value || 'NINGUNO';
+        return { NINGUNO: 'CONS_DETALLE', CLIENTE: 'CONS_CLIENTE', PRODUCTO: 'CONS_PRODUCTO' }[modo] || 'CONS_DETALLE';
+    },
 };
+
+// «Personalizar» abre en la vista de lo que se está viendo; al guardar, si ya había datos en
+// pantalla se vuelven a pedir con las columnas nuevas (los filtros ocultos recargan la página).
+window.CMG_vistaReporteActual = () => window.RI_Consignaciones.vistaPersonalizar();
+document.addEventListener('reportePersonalizado', () => {
+    if (window.RI_Consignaciones._generado) window.RI_Consignaciones.generar();
+});
 
 // ════════════════════════════════════════════════════════════════════
 // PESTAÑA 5: AUDITORÍA
