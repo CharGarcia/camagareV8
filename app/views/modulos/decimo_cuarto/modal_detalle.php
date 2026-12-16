@@ -16,6 +16,13 @@
                 </div>
                 <input type="hidden" id="dc_det_id" value="">
 
+                <!-- Barra de Acciones Superior -->
+                <div class="px-3 py-2 bg-light border-bottom d-flex gap-1 align-items-center flex-wrap">
+                    <button type="button" class="btn btn-outline-danger btn-sm px-2" onclick="window.exportarBorradorPdf()" title="PDF borrador para revisar antes del Ministerio"><i class="bi bi-file-earmark-pdf"></i></button>
+                    <div class="vr mx-1"></div>
+                    <button type="button" class="btn btn-outline-success btn-sm" onclick="window.exportarCsv()" title="Archivo CSV para el Ministerio del Trabajo"><i class="bi bi-file-earmark-spreadsheet me-1"></i>CSV Ministerio</button>
+                </div>
+
                 <ul class="nav nav-tabs px-3 pt-2" id="dcDetTabs">
                     <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#dcTabResumen" type="button">Resumen</button></li>
                     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#dcTabEmpleados" type="button">Empleados</button></li>
@@ -75,8 +82,6 @@
                     <?php endif; ?>
                 </div>
                 <div>
-                    <button type="button" class="btn btn-outline-danger btn-sm" onclick="window.exportarBorradorPdf()" title="Para revisar los valores antes de subir el archivo al Ministerio"><i class="bi bi-file-earmark-pdf me-1"></i> PDF borrador</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.exportarCsv()"><i class="bi bi-file-earmark-spreadsheet me-1"></i> Exportar CSV</button>
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"><i class="fa-solid fa-xmark me-1"></i>Cerrar</button>
                 </div>
             </div>

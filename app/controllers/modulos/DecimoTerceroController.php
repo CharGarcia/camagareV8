@@ -360,7 +360,12 @@ class DecimoTerceroController extends BaseModuloController
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             http_response_code(400);
-            echo 'No se pudo generar el PDF: ' . $e->getMessage();
+            if (strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest') {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['error' => 'No se pudo generar el PDF: ' . $e->getMessage()]);
+            } else {
+                echo 'No se pudo generar el PDF: ' . $e->getMessage();
+            }
         }
         exit;
     }

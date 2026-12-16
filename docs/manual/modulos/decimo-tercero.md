@@ -130,8 +130,8 @@ Antes de subir el archivo al Sistema de Salarios en Línea del Ministerio del Tr
 conviene revisar los valores en papel o pasarlos a quien aprueba. Para eso está el
 **PDF borrador**:
 
-- Se descarga con el ícono rojo de PDF al final de cada fila del listado, o con el botón **PDF borrador** dentro de la declaración.
-- Trae la empresa, el período, la base de cálculo, la fecha límite de pago y una fila por empleado con lo mismo que va al archivo del Ministerio, más el **valor del décimo**, la **retención** y el **neto a pagar**, con totales al pie.
+- Se descarga con el ícono rojo de PDF al final de cada fila del listado, o, dentro de la declaración, con el botón rojo de PDF de la barra de arriba (junto a **CSV Ministerio**). Desde la declaración pregunta si quiere imprimirlo, descargarlo o verlo.
+- Tiene el mismo formato que los demás reportes del sistema: el logo y el nombre de la empresa con su RUC, una banda roja de BORRADOR y, en recuadros, el período, la base de cálculo, la fecha límite de pago y una fila por empleado con lo mismo que va al archivo del Ministerio, más el **valor del décimo**, la **retención** y el **neto a pagar**, con totales al pie.
 - Abajo tiene espacios para firmar *Elaborado por*, *Revisado por* y *Aprobado por*.
 - Cada página dice **BORRADOR**: no reemplaza el formulario del Ministerio, que se saca después desde su portal con el archivo CSV.
 - Se puede descargar aunque la declaración todavía no esté calculada (saldrá sin empleados) y cuantas veces haga falta: muestra siempre lo que está guardado en ese momento.

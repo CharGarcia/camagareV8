@@ -254,7 +254,7 @@
     window.exportarBorradorPdf = function (id) {
         const idFinal = id || $('dt_det_id').value;
         if (!idFinal) return;
-        CMG_descargar(`${urlModulo}/exportarBorradorPdf?id=${idFinal}`);
+        CMG_pdfDocumento(`${urlModulo}/exportarBorradorPdf?id=${idFinal}`);
     };
 
 })(window, document);
