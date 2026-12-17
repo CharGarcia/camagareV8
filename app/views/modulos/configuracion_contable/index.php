@@ -427,6 +427,7 @@ $base = BASE_URL;
                         </select>
                         <button type="button" class="btn btn-primary btn-sm" onclick="PCLAVE_abrir(0)"><i class="bi bi-plus-lg me-1"></i>Nueva regla</button>
                         <button type="button" class="btn btn-outline-primary btn-sm" onclick="PCLAVE_abrirSugerencias()" title="Palabras que se repiten en sus compras y, si las hay, la cuenta a la que ya van"><i class="bi bi-lightbulb me-1"></i>Sugerencias</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="PCLAVE_abrirSinRegla()" title="Descripciones de compras que hoy no toma ninguna regla (van a la cuenta General o quedan sin cuenta)"><i class="bi bi-list-check me-1"></i>&Iacute;tems sin regla</button>
                         <button type="button" class="btn btn-outline-secondary btn-sm" onclick="PCLAVE_abrirProbar()"><i class="bi bi-chat-square-text me-1"></i>Probar texto</button>
                         <span class="small text-muted ms-auto" id="dimTablaContador_palabra_clave"></span>
                     </div>
@@ -1057,15 +1058,49 @@ $base = BASE_URL;
                     </div>
                 </div>
                 <hr class="my-2">
-                <div class="d-flex align-items-center gap-2 mb-1">
-                    <span class="fw-bold small"><i class="bi bi-eye me-1"></i>Vista previa</span>
-                    <span class="small text-muted" id="pclavePreviaResumen"></span>
-                    <button type="button" class="btn btn-outline-info btn-sm py-0 ms-auto d-none" id="pclaveVerProv" style="font-size:.75rem;"
+                <div class="d-flex align-items-center gap-2 mb-2 border-bottom">
+                    <ul class="nav nav-tabs border-0 small" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button type="button" class="nav-link active py-1 px-2" id="pclaveTabPrevia" data-bs-toggle="tab" data-bs-target="#pclavePanePrevia" role="tab">
+                                <i class="bi bi-eye me-1"></i>Vista previa
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button type="button" class="nav-link py-1 px-2" id="pclaveTabSinRegla" data-bs-toggle="tab" data-bs-target="#pclavePaneSinRegla" role="tab"
+                                    title="Descripciones de compras que hoy no toma ninguna regla: van a la cuenta General o quedan sin cuenta">
+                                <i class="bi bi-list-check me-1"></i>&Iacute;tems sin regla <span class="badge bg-secondary bg-opacity-25 text-dark fw-normal" id="pclaveSinReglaCont"></span>
+                            </button>
+                        </li>
+                    </ul>
+                    <button type="button" class="btn btn-outline-info btn-sm py-0 ms-auto mb-1 d-none" id="pclaveVerProv" style="font-size:.75rem;"
                             title="Lista de proveedores de la regla tal como est&aacute; guardada (los cambios sin guardar no se reflejan)">
                         <i class="bi bi-truck me-1"></i>Ver proveedores
                     </button>
                 </div>
-                <div id="pclavePrevia" class="small"></div>
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="pclavePanePrevia" role="tabpanel">
+                        <div class="small text-muted mb-1" id="pclavePreviaResumen"></div>
+                        <div id="pclavePrevia" class="small"></div>
+                    </div>
+                    <div class="tab-pane fade" id="pclavePaneSinRegla" role="tabpanel">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <div class="input-group input-group-sm" style="max-width:280px;">
+                                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                                <input type="search" class="form-control" id="pclaveSrBuscar" autocomplete="off" placeholder="Buscar en la descripci&oacute;n...">
+                            </div>
+                            <div class="form-check form-check-inline small mb-0">
+                                <input class="form-check-input" type="checkbox" id="pclaveSrSoloPend" checked>
+                                <label class="form-check-label" for="pclaveSrSoloPend">Ocultar los que ya toma esta regla</label>
+                            </div>
+                        </div>
+                        <div class="small text-muted mb-1" id="pclaveSrResumen"></div>
+                        <div class="small text-muted mb-1" style="font-size:.72rem;">
+                            Clic en una palabra: la agrega a <b>Palabras</b>. <i class="bi bi-slash-circle"></i>: la agrega a <b>Excluir</b>.
+                            <i class="bi bi-plus-lg"></i> agrega la descripci&oacute;n completa como frase.
+                        </div>
+                        <div id="pclaveSrLista" class="small"></div>
+                    </div>
+                </div>
             </div>
             <div class="modal-footer py-2">
                 <button type="button" class="btn btn-outline-danger btn-sm me-auto d-none" id="pclaveEliminar"><i class="bi bi-trash me-1"></i>Eliminar</button>
@@ -1099,6 +1134,41 @@ $base = BASE_URL;
                     <button type="button" class="btn btn-link btn-sm ms-auto d-none" id="pclaveSugMostrarOcultas"></button>
                 </div>
                 <div id="pclaveSugRes" class="small"></div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: ítems sin regla por palabra clave (PCLAVE_abrirSinRegla). Lo que hoy va a la General o queda sin cuenta. -->
+<div class="modal fade" id="modalPalabraClaveSinRegla" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:900px;">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title mb-0"><i class="bi bi-list-check me-1 text-primary"></i> &Iacute;tems sin regla</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="small text-muted mb-2">
+                    Descripciones de sus compras y liquidaciones que hoy <b>no toma ninguna regla</b>: no tienen regla de &iacute;tem,
+                    no las toma una regla por palabra clave y su proveedor no tiene cuentas propias, as&iacute; que van a la cuenta General
+                    (o quedan sin cuenta). Elija palabras con un clic y pulse <b>Crear regla</b>.
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <div class="input-group input-group-sm" style="max-width:280px;">
+                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                        <input type="search" class="form-control" id="pclaveSrvBuscar" autocomplete="off" placeholder="Buscar en la descripci&oacute;n...">
+                    </div>
+                    <span class="small text-muted" id="pclaveSrvResumen"></span>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-1 mb-2 p-2 border rounded-2 bg-light" id="pclaveSrvElegidasBox">
+                    <span class="small fw-semibold me-1">Palabras elegidas:</span>
+                    <span id="pclaveSrvElegidas" class="small text-muted">ninguna</span>
+                    <button type="button" class="btn btn-primary btn-sm ms-auto" id="pclaveSrvCrear" disabled><i class="bi bi-plus-lg me-1"></i>Crear regla</button>
+                </div>
+                <div id="pclaveSrvLista" class="small"></div>
             </div>
             <div class="modal-footer py-2">
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>

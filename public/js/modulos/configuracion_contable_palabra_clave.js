@@ -188,6 +188,10 @@
         $('pclaveGuardar').addEventListener('click', guardar);
         $('pclaveEliminar').addEventListener('click', eliminar);
         $('pclaveVerProv').addEventListener('click', verProveedoresDesdeEditar);
+        // Pestaña «Ítems sin regla»
+        $('pclaveSrBuscar').addEventListener('input', () => { clearTimeout(sr.timer); sr.timer = setTimeout(() => cargarSinRegla(false), 400); });
+        $('pclaveSrSoloPend').addEventListener('change', () => cargarSinRegla(false));
+        $('pclaveSrLista').addEventListener('click', clicSinReglaModal);
         return ui;
     }
 
@@ -222,6 +226,13 @@
         $('pclaveCuentaCol').classList.toggle('d-none', !!id);
         $('pclavePrevia').innerHTML = '<span class="text-muted">Escriba al menos una palabra para ver con qué ítems coincide.</span>';
         $('pclavePreviaResumen').textContent = '';
+        bootstrap.Tab.getOrCreateInstance($('pclaveTabPrevia')).show();
+        $('pclaveSrBuscar').value = '';
+        $('pclaveSrSoloPend').checked = true;
+        $('pclaveSrLista').innerHTML = '';
+        $('pclaveSrResumen').textContent = '';
+        $('pclaveSinReglaCont').textContent = '';
+        sr.res = null;
         if (id) {
             try {
                 const res = await (await fetch(`${API}/obtenerReglaPalabraClaveAjax?id=${id}`)).json();
@@ -243,12 +254,13 @@
             programarPrevia();
         }
         ui.modal.show();
+        cargarSinRegla(false);   // también para el contador de la pestaña
         setTimeout(() => $(id || pre ? 'pclavePalabrasInput' : 'pclaveNombre').focus(), 300);
     };
 
     function programarPrevia() {
         clearTimeout(timerPrevia);
-        timerPrevia = setTimeout(cargarPrevia, 400);
+        timerPrevia = setTimeout(() => { cargarPrevia(); cargarSinRegla(false); }, 400);
     }
 
     async function cargarPrevia() {
@@ -346,6 +358,191 @@
             toast('success', 'Regla eliminada.');
             recargar();
         } catch (e) { console.error(e); errorMsg('Error de conexión.'); }
+    }
+
+    // ── Ítems sin regla ─────────────────────────────────────────────────────────────────────
+    // Descripciones de compras cuyas líneas hoy no toma ninguna regla (itemsSinReglaPalabraClaveAjax).
+    // Dos lugares: la pestaña de la ventana de la regla (marca lo que tomaría la regla escrita y un clic
+    // agrega la palabra) y la ventana del acordeón (se eligen palabras y se crea la regla con ellas).
+    const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+    /** Descripción completa como frase válida para la regla (letras, dígitos y « .-/&», máx. 60). */
+    const fraseDe = (t) => String(t || '').replace(/[^\p{L}\p{N} .\-\/&]+/gu, ' ').replace(/\s+/g, ' ').trim()
+        .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').slice(0, 60).trim();
+
+    /**
+     * Tabla de ítems. o = { conEstado, conExcluir, marcadas: Set, excluidas: Set } (palabras ya
+     * normalizadas que se resaltan). Las acciones van por data-sr-w / data-sr-x / data-sr-frase / data-sr-mas.
+     */
+    function htmlSinRegla(res, items, o) {
+        if (!items.length) {
+            return `<div class="text-muted">${res.total_items
+                ? 'Ningún ítem con ese filtro.'
+                : 'No hay ítems sin regla: todas las líneas de sus compras las toma alguna regla o su proveedor tiene cuentas propias.'}</div>`;
+        }
+        const chip = (w) => {
+            const n = norm(w);
+            const cls = o.marcadas.has(n) ? 'bg-primary text-white border-primary'
+                : (o.excluidas.has(n) ? 'bg-danger bg-opacity-10 text-danger border-danger text-decoration-line-through'
+                    : 'bg-light text-dark border-secondary border-opacity-25');
+            return `<span class="badge border fw-normal me-1 ${cls}" role="button" data-sr-w="${esc(w)}" title="Agregar «${esc(w)}» a las palabras">${esc(w)}${o.conExcluir
+                ? ` <i class="bi bi-slash-circle ms-1 opacity-75" data-sr-x="${esc(w)}" title="Agregar «${esc(w)}» a Excluir"></i>` : ''}</span>`;
+        };
+        const estado = (f) => {
+            if (!o.conEstado || !f.cubre) return '';
+            return f.cubre >= f.lineas
+                ? '<span class="text-success text-nowrap"><i class="bi bi-check2-circle me-1"></i>La toma</span>'
+                : `<span class="text-warning-emphasis text-nowrap" title="Las demás líneas tienen una palabra de Excluir">${f.cubre} de ${f.lineas}</span>`;
+        };
+        const mas = items.length < res.filtrados
+            ? `<div class="text-center mt-1"><button type="button" class="btn btn-link btn-sm" data-sr-mas="1">Ver ${numero(Math.min(res.por_pagina, res.filtrados - items.length))} más (${numero(items.length)} de ${numero(res.filtrados)})</button></div>`
+            : '';
+        return `
+            <div class="border rounded" style="max-height:${o.conEstado ? 260 : 420}px; overflow:auto;">
+                <table class="table table-sm mb-0 small align-middle" data-sin-marca-anulado data-sin-cabecera-fija>
+                    <thead class="table-light" style="position:sticky; top:0; z-index:1;"><tr><th>Ítem y sus palabras</th><th class="text-end">Líneas</th><th class="text-end">Prov.</th>${o.conEstado ? '<th></th>' : ''}<th style="width:34px;"></th></tr></thead>
+                    <tbody>${items.map((f, i) => `
+                        <tr><td><div class="text-truncate" style="max-width:520px;" title="${esc(f.item)}">${esc(f.item)}</div>
+                                <div>${(f.palabras || []).map(chip).join('') || '<span class="text-muted" style="font-size:.7rem;">sin palabras sugeribles</span>'}</div></td>
+                            <td class="text-end">${numero(f.lineas)}</td>
+                            <td class="text-end" title="${esc(f.proveedor)}${f.proveedores > 1 ? ' y otros' : ''}">${numero(f.proveedores)}</td>
+                            ${o.conEstado ? `<td>${estado(f)}</td>` : ''}
+                            <td class="p-1"><button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1" data-sr-frase="${i}" title="Agregar la descripción completa como frase"><i class="bi bi-plus-lg"></i></button></td></tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>${mas}`;
+    }
+
+    const sr = { res: null, items: [], pagina: 1, pedido: 0, timer: null };
+
+    /** Carga (o agrega la página siguiente, con mas = true) la pestaña de la ventana de la regla. */
+    async function cargarSinRegla(mas) {
+        const pagina = mas ? sr.pagina + 1 : 1;
+        const n = ++sr.pedido;
+        if (!mas) $('pclaveSrResumen').innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+        try {
+            const res = await postJson('itemsSinReglaPalabraClaveAjax', {
+                ...datosModal(), anio: ($('dim_anio_palabra_clave') || {}).value || '',
+                solo_pendientes: $('pclaveSrSoloPend').checked ? '1' : '0', buscar: $('pclaveSrBuscar').value.trim(), pagina,
+            });
+            if (n !== sr.pedido) return;
+            if (!res.ok) { $('pclaveSrResumen').innerHTML = `<span class="text-danger">${esc(res.error)}</span>`; return; }
+            const r = res.data;
+            sr.res = r;
+            sr.pagina = pagina;
+            sr.items = mas ? sr.items.concat(r.items) : r.items;
+            const pendientes = r.total_items - (r.con_regla ? r.cubiertos : 0);
+            $('pclaveSinReglaCont').textContent = numero(pendientes);
+            const anio = ($('dim_anio_palabra_clave') || {}).value;
+            $('pclaveSrResumen').textContent = `${numero(r.total_items)} ítem(s) sin regla (${numero(r.total_lineas)} líneas)${anio ? ` en ${anio}` : ''}`
+                + (datosModal().id_proveedor ? ' de este proveedor' : '')
+                + (r.con_regla ? ` · esta regla tomaría ${numero(r.cubiertos)} por completo · faltan ${numero(pendientes)}.` : '.');
+            pintarSinReglaModal();
+        } catch (e) { console.error(e); if (n === sr.pedido) $('pclaveSrResumen').innerHTML = '<span class="text-danger">Error de conexión.</span>'; }
+    }
+
+    function pintarSinReglaModal() {
+        if (!sr.res) return;
+        $('pclaveSrLista').innerHTML = htmlSinRegla(sr.res, sr.items, {
+            conEstado: sr.res.con_regla, conExcluir: true,
+            marcadas: new Set(ui.palabras.get().map(norm)), excluidas: new Set(ui.excluir.get().map(norm)),
+        });
+    }
+
+    /** Agrega una palabra a una lista de chips (sin repetir) y recalcula. */
+    function agregarAChips(lista, w) {
+        const actuales = lista.get();
+        if (w && !actuales.some(x => norm(x) === norm(w))) lista.set(actuales.concat([w]));
+        pintarSinReglaModal();
+        programarPrevia();
+    }
+
+    function clicSinReglaModal(e) {
+        const x = e.target.closest('[data-sr-x]');
+        const w = e.target.closest('[data-sr-w]');
+        const fr = e.target.closest('[data-sr-frase]');
+        if (e.target.closest('[data-sr-mas]')) return cargarSinRegla(true);
+        if (x) {
+            const p = x.getAttribute('data-sr-x');
+            ui.palabras.set(ui.palabras.get().filter(q => norm(q) !== norm(p)));
+            return agregarAChips(ui.excluir, p);
+        }
+        if (w) {
+            const p = w.getAttribute('data-sr-w');
+            ui.excluir.set(ui.excluir.get().filter(q => norm(q) !== norm(p)));
+            return agregarAChips(ui.palabras, p);
+        }
+        if (fr) {
+            const f = sr.items[parseInt(fr.getAttribute('data-sr-frase'), 10)];
+            if (f) agregarAChips(ui.palabras, fraseDe(f.item));
+        }
+    }
+
+    // Ventana del acordeón: se eligen palabras y «Crear regla» abre la ventana de la regla ya llena.
+    const srv = { ui: null, res: null, items: [], pagina: 1, pedido: 0, timer: null, elegidas: [] };
+
+    window.PCLAVE_abrirSinRegla = function () {
+        if (!srv.ui) {
+            srv.ui = { modal: bootstrap.Modal.getOrCreateInstance($('modalPalabraClaveSinRegla')) };
+            $('pclaveSrvBuscar').addEventListener('input', () => { clearTimeout(srv.timer); srv.timer = setTimeout(() => cargarSinReglaVentana(false), 400); });
+            $('pclaveSrvLista').addEventListener('click', clicSinReglaVentana);
+            $('pclaveSrvElegidas').addEventListener('click', (e) => {
+                const q = e.target.closest('[data-srv-quitar]');
+                if (!q) return;
+                srv.elegidas.splice(parseInt(q.getAttribute('data-srv-quitar'), 10), 1);
+                pintarSinReglaVentana();
+            });
+            $('pclaveSrvCrear').addEventListener('click', () => {
+                if (!srv.elegidas.length) return;
+                const palabras = srv.elegidas.slice();
+                srv.ui.modal.hide();
+                PCLAVE_abrir(0, { nombre: capital(palabras[0]).slice(0, 120), palabras });
+            });
+        }
+        $('pclaveSrvBuscar').value = '';
+        srv.elegidas = [];
+        srv.res = null;
+        $('pclaveSrvLista').innerHTML = '';
+        srv.ui.modal.show();
+        cargarSinReglaVentana(false);
+    };
+
+    async function cargarSinReglaVentana(mas) {
+        const pagina = mas ? srv.pagina + 1 : 1;
+        const n = ++srv.pedido;
+        const anio = ($('dim_anio_palabra_clave') || {}).value || '';
+        if (!mas) $('pclaveSrvResumen').innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Revisando sus compras…';
+        try {
+            const res = await postJson('itemsSinReglaPalabraClaveAjax', { anio, buscar: $('pclaveSrvBuscar').value.trim(), pagina });
+            if (n !== srv.pedido) return;
+            if (!res.ok) { $('pclaveSrvResumen').innerHTML = `<span class="text-danger">${esc(res.error)}</span>`; return; }
+            srv.res = res.data;
+            srv.pagina = pagina;
+            srv.items = mas ? srv.items.concat(res.data.items) : res.data.items;
+            $('pclaveSrvResumen').textContent = `${numero(srv.res.total_items)} ítem(s) sin regla · ${numero(srv.res.total_lineas)} líneas · ${anio ? `compras de ${anio}` : 'todos los años'}`;
+            pintarSinReglaVentana();
+        } catch (e) { console.error(e); if (n === srv.pedido) $('pclaveSrvResumen').innerHTML = '<span class="text-danger">Error de conexión.</span>'; }
+    }
+
+    function pintarSinReglaVentana() {
+        $('pclaveSrvElegidas').innerHTML = srv.elegidas.length
+            ? srv.elegidas.map((w, i) => `<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 fw-normal me-1">${esc(w)} <i class="bi bi-x" role="button" data-srv-quitar="${i}" title="Quitar"></i></span>`).join('')
+            : 'ninguna';
+        $('pclaveSrvCrear').disabled = !srv.elegidas.length;
+        if (!srv.res) return;
+        $('pclaveSrvLista').innerHTML = htmlSinRegla(srv.res, srv.items, {
+            conEstado: false, conExcluir: false, marcadas: new Set(srv.elegidas.map(norm)), excluidas: new Set(),
+        });
+    }
+
+    function clicSinReglaVentana(e) {
+        const w = e.target.closest('[data-sr-w]');
+        const fr = e.target.closest('[data-sr-frase]');
+        if (e.target.closest('[data-sr-mas]')) return cargarSinReglaVentana(true);
+        let p = w ? w.getAttribute('data-sr-w') : (fr ? fraseDe((srv.items[parseInt(fr.getAttribute('data-sr-frase'), 10)] || {}).item) : '');
+        if (!p) return;
+        const i = srv.elegidas.findIndex(q => norm(q) === norm(p));
+        if (i >= 0) srv.elegidas.splice(i, 1); else if (srv.elegidas.length < 30) srv.elegidas.push(p);
+        pintarSinReglaVentana();
     }
 
     // ── Sugerencias (fase 2) ────────────────────────────────────────────────────────────────

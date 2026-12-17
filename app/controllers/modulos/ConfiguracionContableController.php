@@ -1694,6 +1694,19 @@ class ConfiguracionContableController extends BaseModuloController
             ->vistaPrevia($d, (int) $_SESSION['id_empresa'], $this->anioDe((string) ($_POST['anio'] ?? '')))]);
     }
 
+    /**
+     * «Ítems sin regla» (ventana de la regla y botón del acordeón): descripciones de compras cuyas
+     * líneas hoy no toma ninguna regla, marcando las que tomaría la regla que se está escribiendo.
+     */
+    public function itemsSinReglaPalabraClaveAjax(): void
+    {
+        $this->requireLeer();
+        $d = $this->reglaPalabraClaveDePost();
+        $this->responderPalabraClave(fn() => ['data' => (new \App\Services\modulos\ReglaPalabraClaveService())
+            ->itemsSinRegla($d, (int) $_SESSION['id_empresa'], $this->anioDe((string) ($_POST['anio'] ?? '')),
+                ($_POST['solo_pendientes'] ?? '1') === '1', (string) ($_POST['buscar'] ?? ''), (int) ($_POST['pagina'] ?? 1))]);
+    }
+
     /** Proveedores a los que se aplica (o no) una regla por palabra clave guardada. */
     public function proveedoresReglaPalabraClaveAjax(): void
     {

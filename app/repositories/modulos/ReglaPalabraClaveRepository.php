@@ -458,6 +458,118 @@ class ReglaPalabraClaveRepository extends BaseRepository
     // ── Fase 2: sugerencias de palabras y alta desde el aviso ──────────────────────────────────
 
     /**
+     * Condición SQL (sobre una fila `par` de sqlLineas) de las líneas que HOY no toma ninguna regla
+     * específica y por eso van a la General o quedan sin cuenta:
+     *  - sin regla de ítem exacto ($itemFrena; no frena a una regla de un proveedor con cuentas propias);
+     *  - de un proveedor sin cuentas propias ($proveedorFrena; una regla con proveedor les gana);
+     *  - sin regla activa por palabra clave que las tome (sin contar la regla $excluirRegla, la que se edita).
+     */
+    private function sqlCondSinRegla(int $idEmpresa, array &$params, string $pfx, bool $itemFrena, bool $proveedorFrena, int $excluirRegla): string
+    {
+        $ta = self::TIPO_ASIENTO;
+        $params += [":{$pfx}e1" => $idEmpresa, ":{$pfx}t1" => $ta, ":{$pfx}e2" => $idEmpresa, ":{$pfx}t2" => $ta,
+                    ":{$pfx}e3" => $idEmpresa, ":{$pfx}t3" => $ta, ":{$pfx}x" => $excluirRegla];
+        $cond = [];
+        if ($itemFrena) {
+            $cond[] = "NOT EXISTS (SELECT 1 FROM asientos_programados ap
+                                     JOIN asientos_tipo at ON at.id = ap.id_asiento_tipo AND at.tipo_asiento = :{$pfx}t1
+                                    WHERE ap.id_empresa = :{$pfx}e1 AND ap.eliminado = false AND ap.tipo_referencia = 'item_compra'
+                                      AND TRIM(ap.referencia_texto) = par.item)";
+        } else {
+            unset($params[":{$pfx}e1"], $params[":{$pfx}t1"]);
+        }
+        if ($proveedorFrena) {
+            $cond[] = "NOT EXISTS (SELECT 1 FROM asientos_programados ap
+                                     JOIN asientos_tipo at ON at.id = ap.id_asiento_tipo AND at.tipo_asiento = :{$pfx}t2
+                                    WHERE ap.id_empresa = :{$pfx}e2 AND ap.eliminado = false AND ap.tipo_referencia = 'proveedor'
+                                      AND ap.id_referencia = par.id_proveedor)";
+        } else {
+            unset($params[":{$pfx}e2"], $params[":{$pfx}t2"]);
+        }
+        $cond[] = "NOT EXISTS (SELECT 1 FROM reglas_palabra_clave r
+                                WHERE r.id_empresa = :{$pfx}e3 AND r.tipo_asiento = :{$pfx}t3 AND r.eliminado = false AND r.estado = 'activo'
+                                  AND r.id <> :{$pfx}x AND par.norm ~ r.patron
+                                  AND (r.patron_excluir IS NULL OR NOT par.norm ~ r.patron_excluir)
+                                  AND (r.id_proveedor IS NULL OR r.id_proveedor = par.id_proveedor))";
+        return implode(' AND ', $cond);
+    }
+
+    /**
+     * «Ítems sin regla»: descripciones de compras/liquidaciones cuyas líneas hoy no toma ninguna regla
+     * (ver sqlCondSinRegla), para saber qué falta. Con $idProveedor, solo las de ese proveedor (una regla
+     * con proveedor les gana a sus cuentas propias, así que esas líneas también cuentan).
+     * Con $patron (la regla que se está escribiendo), cada ítem trae `cubre` (líneas que esa regla tomaría)
+     * y $soloPendientes deja fuera los que ya cubre por completo.
+     * @return array{total_items:int, total_lineas:int, cubiertos:int, filtrados:int,
+     *               items: array<int,array{item:string, lineas:int, proveedores:int, proveedor:string, cubre:int}>}
+     */
+    public function itemsSinRegla(int $idEmpresa, ?int $anio, ?int $idProveedor, bool $itemFrena, ?string $patron, ?string $patronExcluir,
+                                  int $excluirRegla, bool $soloPendientes, string $buscar, int $limite, int $offset): array
+    {
+        $params = [];
+        $lineas = $this->sqlLineas($idEmpresa, $anio, $params, 'l');
+        $libre = $this->sqlCondSinRegla($idEmpresa, $params, 'sr', $itemFrena, $idProveedor === null, $excluirRegla);
+        if ($idProveedor !== null) {
+            $libre .= ' AND par.id_proveedor = :prov';
+            $params[':prov'] = $idProveedor;
+        }
+        $cubre = 'false';
+        if ($patron !== null) {
+            $cubre = 'par.norm ~ :pat';
+            $params[':pat'] = $patron;
+            if ($patronExcluir !== null) {
+                $cubre .= ' AND NOT par.norm ~ :patx';
+                $params[':patx'] = $patronExcluir;
+            }
+        }
+        $filtro = '';
+        if (trim($buscar) !== '') {
+            $c = \App\Helpers\FiltrosBusqueda::condicionTexto(['i.item'], $buscar, $params, 'bq');
+            if ($c !== '') {
+                $filtro .= " AND ({$c})";
+            }
+        }
+        if ($soloPendientes && $patron !== null) {
+            $filtro .= ' AND i.cubre < i.lineas';
+        }
+        $params[':pe'] = $idEmpresa;
+        // `tot` siempre da una fila (los totales de todo lo que falta, sin el buscador); la página va
+        // en un LATERAL para que una página vacía no se lleve los totales.
+        $sql = "WITH par AS ({$lineas}),
+                i AS (SELECT par.item, SUM(par.n) AS lineas, COUNT(DISTINCT par.id_proveedor) AS proveedores,
+                             COALESCE(SUM(par.n) FILTER (WHERE {$cubre}), 0) AS cubre, MIN(par.id_proveedor) AS un_proveedor
+                        FROM par WHERE {$libre}
+                       GROUP BY par.item),
+                tot AS (SELECT COUNT(*) AS items, COALESCE(SUM(lineas), 0) AS lineas,
+                               COUNT(*) FILTER (WHERE cubre > 0 AND cubre >= lineas) AS cubiertos FROM i),
+                f AS (SELECT i.*, COUNT(*) OVER () AS filtrados FROM i WHERE true{$filtro})
+                SELECT tot.items AS total_items, tot.lineas AS total_lineas, tot.cubiertos,
+                       pg.item, pg.lineas, pg.proveedores, pg.cubre, pg.proveedor, pg.filtrados
+                  FROM tot
+                  LEFT JOIN LATERAL (
+                        SELECT f.item, f.lineas, f.proveedores, f.cubre, f.filtrados, COALESCE(p.razon_social, '') AS proveedor
+                          FROM f LEFT JOIN proveedores p ON p.id = f.un_proveedor AND p.id_empresa = :pe
+                         ORDER BY f.lineas DESC, f.item
+                         LIMIT " . max(1, min(500, $limite)) . " OFFSET " . max(0, $offset) . ") pg ON true";
+        $st = $this->db->prepare($sql);
+        $st->execute($params);
+        $filas = $st->fetchAll(PDO::FETCH_ASSOC);
+        $res = ['total_items' => (int) ($filas[0]['total_items'] ?? 0), 'total_lineas' => (int) ($filas[0]['total_lineas'] ?? 0),
+                'cubiertos' => (int) ($filas[0]['cubiertos'] ?? 0), 'filtrados' => 0, 'items' => []];
+        foreach ($filas as $r) {
+            if ($r['item'] === null) {
+                continue;
+            }
+            $res['filtrados'] = (int) $r['filtrados'];
+            $res['items'][] = [
+                'item' => (string) $r['item'], 'lineas' => (int) $r['lineas'], 'proveedores' => (int) $r['proveedores'],
+                'proveedor' => (string) $r['proveedor'], 'cubre' => (int) $r['cubre'],
+            ];
+        }
+        return $res;
+    }
+
+    /**
      * Palabras que se repiten en líneas que HOY van a la General o quedan sin cuenta: sin ítem
      * configurado, sin regla por palabra clave que las tome y de proveedores sin cuentas propias.
      * [palabra => {items, proveedores, lineas, ejemplos[]}] con al menos $min ítems distintos,
@@ -465,26 +577,12 @@ class ReglaPalabraClaveRepository extends BaseRepository
      */
     public function palabrasFrecuentes(int $idEmpresa, ?int $anio, int $min = 3, float $maxPct = 0.15, int $limite = 80): array
     {
-        $params = [":e" => $idEmpresa, ":ta" => self::TIPO_ASIENTO, ":e2" => $idEmpresa, ":ta2" => self::TIPO_ASIENTO,
-                   ":e3" => $idEmpresa, ":ta3" => self::TIPO_ASIENTO, ":min" => max(1, $min), ":pct" => $maxPct];
+        $params = [":min" => max(1, $min), ":pct" => $maxPct];
         $lineas = $this->sqlLineas($idEmpresa, $anio, $params, "l");
+        $libre = $this->sqlCondSinRegla($idEmpresa, $params, 'sr', true, true, 0);
         $sql = "WITH par AS ({$lineas}),
                 tot AS (SELECT COUNT(DISTINCT item) AS n FROM par),
-                libre AS (
-                    SELECT par.* FROM par
-                     WHERE NOT EXISTS (SELECT 1 FROM asientos_programados ap
-                                         JOIN asientos_tipo at ON at.id = ap.id_asiento_tipo AND at.tipo_asiento = :ta
-                                        WHERE ap.id_empresa = :e AND ap.eliminado = false AND ap.tipo_referencia = 'item_compra'
-                                          AND TRIM(ap.referencia_texto) = par.item)
-                       AND NOT EXISTS (SELECT 1 FROM asientos_programados ap
-                                         JOIN asientos_tipo at ON at.id = ap.id_asiento_tipo AND at.tipo_asiento = :ta2
-                                        WHERE ap.id_empresa = :e2 AND ap.eliminado = false AND ap.tipo_referencia = 'proveedor'
-                                          AND ap.id_referencia = par.id_proveedor)
-                       AND NOT EXISTS (SELECT 1 FROM reglas_palabra_clave r
-                                        WHERE r.id_empresa = :e3 AND r.tipo_asiento = :ta3 AND r.eliminado = false AND r.estado = 'activo'
-                                          AND par.norm ~ r.patron
-                                          AND (r.patron_excluir IS NULL OR NOT par.norm ~ r.patron_excluir)
-                                          AND (r.id_proveedor IS NULL OR r.id_proveedor = par.id_proveedor))),
+                libre AS (SELECT par.* FROM par WHERE {$libre}),
                 t AS (SELECT DISTINCT libre.item, libre.id_proveedor, libre.n, w
                         FROM libre, regexp_split_to_table(libre.norm, '[^a-z0-9]+') AS w
                        WHERE " . PalabraClave::sqlPalabraSugerible("w") . "),

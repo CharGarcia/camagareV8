@@ -469,3 +469,26 @@ Se agrega la vista **Por palabra clave** en el selector *Ver por*:
   `getAsientoPorOrigen()`** (otro ambiente que el actual de la empresa, o duplicados) — rehacerlo **crearía un
   asiento nuevo** en vez de corregir el existente.
 - Tope 300 documentos por vez (se acota con el año). Prueba: secciones 6 y 7 de `tools/test_palabra_clave_fase2.php`.
+
+## 19. Ítems sin regla (construido 17-12-2026)
+
+Pedido del usuario: al crear una regla, ver qué descripciones todavía no toma ninguna regla para ir
+armándola con sus palabras. Sin SQL nuevo.
+
+- **Qué lista**: las descripciones (por ítem, no por palabra: incluye las que salen una sola vez) cuyas
+  líneas hoy van a la General: sin `item_compra`, proveedor sin cuentas propias y sin regla activa que las
+  tome. Es la misma condición que `palabrasFrecuentes()`, ahora en `ReglaPalabraClaveRepository::sqlCondSinRegla()`
+  (la comparten). Con proveedor elegido: solo sus compras y **sin** descartar sus cuentas propias (una regla
+  con proveedor les gana); el ítem exacto deja de frenar si ese proveedor tiene cuentas propias (igual que la
+  vista previa). Al editar, la regla propia no cuenta como «otra regla».
+- **Borrador**: con las palabras/excluir de la ventana, cada ítem trae `cubre` (líneas que tomaría) y
+  «Ocultar los que ya toma esta regla» los saca de la página (filtro en el servidor, para que la paginación
+  cuadre). Totales siempre sin el buscador: `total_items`, `total_lineas`, `cubiertos`.
+- **Servidor**: `ReglaPalabraClaveRepository::itemsSinRegla()` (una consulta: totales + página en un
+  `LATERAL`, 100 por página), `ReglaPalabraClaveService::itemsSinRegla()` (ignora palabras inválidas,
+  valida el proveedor de la empresa, agrega `PalabraClave::tokens()` por ítem) y
+  `itemsSinReglaPalabraClaveAjax` (`requireLeer`).
+- **Pantalla**: pestaña *Ítems sin regla* junto a *Vista previa* (clic en palabra → Palabras, ⊘ → Excluir,
+  + → la descripción como frase; se recarga con la vista previa) y botón *Ítems sin regla* en el acordeón
+  (se eligen palabras y *Crear regla* abre la ventana ya llena).
+- Medido en la base local (empresa 1, 2.474 ítems): ~45-80 ms. Prueba: sección 8 de `tools/test_palabra_clave_fase2.php`.

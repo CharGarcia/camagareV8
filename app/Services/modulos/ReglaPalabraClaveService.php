@@ -263,6 +263,48 @@ class ReglaPalabraClaveService
         return $res;
     }
 
+    /** Ítems por página en «Ítems sin regla». */
+    public const ITEMS_SIN_REGLA_POR_PAGINA = 100;
+
+    /**
+     * «Ítems sin regla»: descripciones de compras cuyas líneas hoy no toma ninguna regla (van a la
+     * General o quedan sin cuenta), para ver qué falta y armar la regla con sus palabras.
+     * $d es la regla que se está escribiendo (palabras, excluir, id_proveedor, id), puede venir vacía
+     * (botón del acordeón): con palabras, cada ítem dice cuántas líneas tomaría y $soloPendientes
+     * esconde los que ya cubre. Con proveedor, solo sus compras. Las palabras inválidas se ignoran
+     * (la ventana todavía no se guardó; las Rules validan al guardar).
+     */
+    public function itemsSinRegla(array $d, int $idEmpresa, ?int $anio, bool $soloPendientes, string $buscar, int $pagina): array
+    {
+        $this->exigirTabla();
+        $limpiar = static fn(array $l): array => array_values(array_filter(array_map(
+            static fn($p): ?string => PalabraClave::limpiar((string) $p), $l)));
+        $palabras = $limpiar((array) ($d['palabras'] ?? []));
+        $excluir = $limpiar((array) ($d['excluir'] ?? []));
+        $idProveedor = (int) ($d['id_proveedor'] ?? 0) ?: null;
+        if ($idProveedor !== null && $this->repo->getNombreProveedor($idEmpresa, $idProveedor) === null) {
+            throw new Exception('El proveedor elegido no existe en esta empresa.');
+        }
+        // Igual que la vista previa: en un proveedor con cuentas propias no hay reparto por ítem,
+        // así que la regla de ítem exacto no frena a una regla de ese proveedor.
+        $itemFrena = $idProveedor === null || !$this->proveedorTieneCuentas($idEmpresa, $idProveedor);
+        $pagina = max(1, $pagina);
+        $res = $this->repo->itemsSinRegla(
+            $idEmpresa, $anio, $idProveedor, $itemFrena,
+            PalabraClave::patronSql($palabras), PalabraClave::patronSql($excluir),
+            (int) ($d['id'] ?? 0), $soloPendientes, $buscar,
+            self::ITEMS_SIN_REGLA_POR_PAGINA, ($pagina - 1) * self::ITEMS_SIN_REGLA_POR_PAGINA
+        );
+        foreach ($res['items'] as &$it) {
+            $it['palabras'] = PalabraClave::tokens($it['item']);
+        }
+        unset($it);
+        $res['pagina'] = $pagina;
+        $res['por_pagina'] = self::ITEMS_SIN_REGLA_POR_PAGINA;
+        $res['con_regla'] = $palabras !== [];
+        return $res;
+    }
+
     /**
      * «¿A qué proveedores se aplica?» de una regla guardada: por proveedor, líneas que coinciden y en
      * cuántas se aplica o por qué no (ver ReglaPalabraClaveRepository::proveedoresDeRegla). Mismas
