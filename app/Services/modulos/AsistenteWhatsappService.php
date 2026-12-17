@@ -208,6 +208,10 @@ class AsistenteWhatsappService
     /** Genera el código que el usuario enviará desde su WhatsApp. @return string código de 6 dígitos */
     public function generarCodigo(int $idUsuario): string
     {
+        // Solo vincula quien el administrador habilitó en Asistente WhatsApp de alguna empresa.
+        if (!$this->repo->usuarioConAsistente($idUsuario)) {
+            throw new \InvalidArgumentException('Tu usuario no tiene el asistente habilitado en ninguna empresa. Pídele al administrador que te habilite en Asistente WhatsApp de tu empresa.');
+        }
         // Un código vigente nunca se repite entre usuarios: si coincidiera, el celular que lo envía
         // podría quedar vinculado al usuario equivocado. El candado evita que dos usuarios que
         // piden código a la vez reciban el mismo (CLAUDE.md §8).
@@ -237,6 +241,10 @@ class AsistenteWhatsappService
                 return 'Ese código no es válido o ya venció. Genera uno nuevo en el sistema: Mi perfil → WhatsApp.';
             }
             $idUsuario = (int) $fila['id_usuario'];
+            if (!$this->repo->usuarioConAsistente($idUsuario)) {
+                // Lo deshabilitaron después de pedir el código.
+                return 'Tu usuario ya no tiene el asistente habilitado en ninguna empresa, así que no vinculé este celular. Pídeselo al administrador.';
+            }
             if ($this->repo->telefonoDeOtroUsuario($telefono, $idUsuario)) {
                 return 'Este celular ya está vinculado a otro usuario. Para cambiarlo, ese usuario debe desvincularlo primero en Mi perfil.';
             }
@@ -571,7 +579,7 @@ class AsistenteWhatsappService
         }
         // La propuesta (fase 3) la arma el sistema, no la IA: va tal cual, con la instrucción SÍ/NO.
         if (!empty($this->turno['propuesta'])) {
-            $respuesta .= "\n\n" . $this->turno['propuesta'];
+            $respuesta .= "\n\n" . self::conEmpresa($this->turno['propuesta'], $this->repo->nombreEmpresa($idEmpresa));
             $this->turno['propuesta'] = null;
         }
         if ($creditos > 0) {
@@ -589,7 +597,6 @@ class AsistenteWhatsappService
     private function resolverEmpresa(array $conv, int $idUsuario, string $texto): array
     {
         $idConv = (int) $conv['id'];
-        $comando = mb_strtolower(trim($texto));
 
         if (preg_match('/^empresa:(\d+)$/', (string) $conv['canal'], $m)) {
             $idEmpresa = (int) $m[1];
@@ -597,6 +604,10 @@ class AsistenteWhatsappService
             if (($cfg['modo'] ?? '') !== 'propio' || !$this->repo->empresaActiva($idEmpresa)
                 || !$this->repo->usuarioAsignado($idEmpresa, $idUsuario) || !$this->repo->usuarioHabilitado($idEmpresa, $idUsuario)) {
                 return [null, 'No tienes habilitado el asistente en esta empresa. Pídeselo al administrador.'];
+            }
+            if (AsistenteWhatsappRules::pedidoCambioEmpresa($texto) !== null) {
+                return [$idEmpresa, 'Este número de WhatsApp es de *' . $this->repo->nombreEmpresa($idEmpresa)
+                    . '*: aquí siempre trabajamos con esa empresa. Para otra empresa, escríbele a su número de WhatsApp o al de CaMaGaRe.'];
             }
             if ((int) ($conv['id_usuario'] ?? 0) !== $idUsuario || (int) ($conv['id_empresa'] ?? 0) !== $idEmpresa) {
                 $this->repo->fijarUsuarioEmpresa($idConv, $idUsuario, $idEmpresa);
@@ -616,29 +627,35 @@ class AsistenteWhatsappService
             $actual = 0;   // la conversación era de otro usuario (número cambió de dueño)
         }
 
-        if (in_array($comando, ['empresa', 'empresas', 'cambiar empresa', 'cambiar de empresa'], true) && count($empresas) > 1) {
-            $this->repo->fijarUsuarioEmpresa($idConv, $idUsuario, null);
-            return [null, $this->textoListaEmpresas($empresas)];
+        // «cambiar empresa», «cambiar a Ferretería Sur», «empresa 3»… (en cualquier momento).
+        $pedido = AsistenteWhatsappRules::pedidoCambioEmpresa($texto);
+        // «empresa …» / «trabajar con …» sin una empresa que coincida puede ser una pregunta normal
+        // («empresa que más me compra»): solo «cambiar …» fuerza la lista.
+        if ($pedido !== null && $pedido !== '' && count($empresas) > 1 && !AsistenteWhatsappRules::elegirEmpresa($empresas, $pedido)
+            && !preg_match('/^(cambi|pas)/', AsistenteWhatsappRules::normalizarTexto($texto))) {
+            $pedido = null;
         }
-
-        if ($actual && in_array($actual, $ids, true)) {
-            return [$actual, null];
-        }
-        if (count($empresas) === 1) {
-            $this->repo->fijarUsuarioEmpresa($idConv, $idUsuario, $ids[0]);
-            return [$ids[0], null];
-        }
-
-        // Varias: ¿eligió una de la lista?
-        $elegida = null;
-        if (preg_match('/^\s*(\d{1,2})\s*$/', $texto, $m) && isset($empresas[(int) $m[1] - 1])) {
-            $elegida = $empresas[(int) $m[1] - 1];
-        } else {
-            foreach ($empresas as $e) {
-                if ($comando !== '' && mb_strtolower(trim((string) $e['nombre'])) === $comando) {
-                    $elegida = $e;
-                }
+        if ($pedido !== null) {
+            if (count($empresas) === 1) {
+                $this->repo->fijarUsuarioEmpresa($idConv, $idUsuario, $ids[0]);
+                return [$ids[0], 'Solo tienes el asistente habilitado en *' . $empresas[0]['nombre'] . '*, así que trabajamos con esa.'
+                    . "\n\nPara usarlo con otra empresa, el administrador debe activarlo en esa empresa (Configuración → Asistente WhatsApp) y habilitar tu usuario."];
             }
+            $elegida = AsistenteWhatsappRules::elegirEmpresa($empresas, $pedido);
+            if (!$elegida) {
+                $this->repo->fijarUsuarioEmpresa($idConv, $idUsuario, null);
+                return [null, ($pedido !== '' ? "No encontré una sola empresa que coincida con «{$pedido}».\n\n" : '') . $this->textoListaEmpresas($empresas)];
+            }
+        } else {
+            if ($actual && in_array($actual, $ids, true)) {
+                return [$actual, null];
+            }
+            if (count($empresas) === 1) {
+                $this->repo->fijarUsuarioEmpresa($idConv, $idUsuario, $ids[0]);
+                return [$ids[0], null];
+            }
+            // Varias y ninguna elegida: ¿respondió a la lista (número o nombre)?
+            $elegida = AsistenteWhatsappRules::elegirEmpresa($empresas, $texto);
         }
         if ($elegida) {
             $this->repo->fijarUsuarioEmpresa($idConv, $idUsuario, (int) $elegida['id_empresa']);
@@ -1127,9 +1144,9 @@ TXT;
         if ($l && $this->voz->clave((string) ($config['modo'] ?? ''), $idEmpresa) !== '') {
             $l[] = '• También puedes mandarme *notas de voz* 🎤';
         }
-        return "Soy el asistente de CaMaGaRe 🤖 (empresa: *{$empresa}*).\n\n"
+        return "Soy el asistente de CaMaGaRe 🤖\n🏢 Empresa: *{$empresa}*\n\n"
             . ($l ? "Puedes preguntarme:\n" . implode("\n", $l) : 'Tu usuario no tiene permisos de consulta en esta empresa.')
-            . "\n\nOtros comandos: *créditos*, *cambiar empresa*, *desvincular*.";
+            . "\n\nOtros comandos: *créditos*, *cambiar empresa* (o *cambiar a* y el nombre o número), *desvincular*.";
     }
 
     private function textoCreditos(int $idEmpresa): string
@@ -1139,7 +1156,7 @@ TXT;
             return 'Esta empresa usa el asistente sin límite de créditos.';
         }
         $nombres = ['plan' => 'Plan del mes', 'paquete' => 'Paquete extra', 'ajuste' => 'Cortesía'];
-        $l = ['💳 *Créditos del asistente*', "Disponibles: *{$s['saldo']}* de {$s['total']} (usado {$s['usado_pct']} %)."];
+        $l = ['💳 *Créditos del asistente* — ' . $this->repo->nombreEmpresa($idEmpresa), "Disponibles: *{$s['saldo']}* de {$s['total']} (usado {$s['usado_pct']} %)."];
         foreach ($s['bolsas'] as $b) {
             if ((int) $b['saldo'] > 0) {
                 $l[] = '• ' . ($nombres[$b['tipo']] ?? ucfirst((string) $b['tipo'])) . ': ' . (int) $b['saldo'] . ' — vencen el ' . self::finDePeriodo((string) $b['vence_periodo']);
@@ -1148,6 +1165,16 @@ TXT;
         $l[] = '';
         $l[] = 'Costos: consulta de datos 1 · reporte, foto o nota de voz 2 · documento o cobro 3. Conversar no consume.';
         return implode("\n", $l);
+    }
+
+    /** Agrega «🏢 Empresa: X» debajo del título de una propuesta, para no confirmar en la empresa equivocada. */
+    public static function conEmpresa(string $propuesta, string $empresa): string
+    {
+        if ($empresa === '') {
+            return $propuesta;
+        }
+        $partes = explode("\n", $propuesta, 2);
+        return $partes[0] . "\n🏢 Empresa: *" . $empresa . '*' . (isset($partes[1]) ? "\n" . $partes[1] : '');
     }
 
     /** '2026-12' → '31-12-2026' (los créditos vencen al cerrar ese mes). */

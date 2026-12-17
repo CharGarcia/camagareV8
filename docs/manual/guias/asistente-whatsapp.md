@@ -4,8 +4,8 @@ resumen: Cómo vincular tu celular y qué le puedes pedir al asistente de CaMaGa
 categoria: Guías
 tipo: guia
 visibilidad: todos
-etiquetas: whatsapp, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp, enviar al sri por whatsapp, autorizar factura, factura en borrador, cobrar factura, cobro por whatsapp, registrar cobro, registrar pago de cliente, abono, ingreso por whatsapp, saldo de créditos, cuántos créditos me quedan, tokens, saldo de tokens, créditos por vencer, aviso de créditos
-version: 1.6
+etiquetas: whatsapp, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp, enviar al sri por whatsapp, autorizar factura, factura en borrador, cobrar factura, cobro por whatsapp, registrar cobro, registrar pago de cliente, abono, ingreso por whatsapp, saldo de créditos, cuántos créditos me quedan, tokens, saldo de tokens, créditos por vencer, aviso de créditos, varias empresas, cambiar de empresa, elegir empresa, otra empresa, no pregunta la empresa
+version: 1.7
 orden: 0
 estado: activo
 ---
@@ -160,13 +160,38 @@ o PDF y cuándo se envía.
 - Si algo falla (sin créditos, sin permiso, celular sin vincular) no se cobra y el motivo queda en
   el historial de la automatización.
 
+## Trabajar con varias empresas
+
+Tu celular se vincula a tu **usuario**, así que con un mismo número puedes trabajar con todas las
+empresas donde tengas el asistente habilitado:
+
+1. La primera vez, el asistente te muestra la lista de tus empresas; respondes con el número o el
+   nombre.
+2. Desde ahí todo lo que pidas es de esa empresa, también los días siguientes, hasta que la
+   cambies.
+3. Para cambiar escribe **cambiar empresa** (te muestra la lista) o directamente **cambiar a**
+   y el nombre (basta una parte, sin tildes) o **empresa** y el número de la lista.
+
+Para que no confirmes en la empresa equivocada, toda propuesta (factura, pedido, proforma,
+cobro, envío por correo) muestra **🏢 Empresa** debajo del título, y la *ayuda* y los *créditos*
+también dicen en qué empresa estás.
+
+En **Mi perfil**, la tarjeta *Asistente por WhatsApp* muestra si tu celular está vinculado, el
+número al que escribir y la lista de empresas con las que puedes trabajar.
+
+Si solo te pregunta por una empresa (o nunca te pregunta), es porque solo en esa tienes el
+asistente habilitado: en cada otra empresa, el administrador debe activarlo en **Configuración →
+Asistente WhatsApp** y habilitar tu usuario. Si una empresa usa **su propio número** de WhatsApp,
+lo que escribas a ese número es siempre de esa empresa.
+
 ## Comandos
 
 | Escribe | Qué hace |
 |---------|----------|
-| ayuda | Muestra lo que puedes consultar. |
-| créditos | Créditos que le quedan a tu empresa este mes. |
-| cambiar empresa | Si trabajas con varias empresas, te deja elegir otra. |
+| ayuda | Muestra lo que puedes consultar y la empresa con la que estás trabajando. |
+| créditos | Créditos que le quedan a tu empresa y cuándo vencen. |
+| cambiar empresa | Si trabajas con varias empresas, muestra la lista para elegir otra. |
+| cambiar a *nombre* / empresa *número* | Cambia de empresa en un solo paso (p. ej. *cambiar a Ferretería Sur*, *empresa 2*). |
 | desvincular | Quita la vinculación de este celular. |
 
 ## Créditos
@@ -203,7 +228,10 @@ saldo que queda.
 - **«Ese código no es válido o ya venció»**: genera uno nuevo. Tras 5 intentos fallidos hay que
   esperar una hora.
 - **No ves la tarjeta en Mi perfil**: tu usuario no está habilitado en ninguna empresa; pídeselo
-  al administrador.
+  al administrador (Configuración → Asistente WhatsApp → pestaña Usuarios de tu empresa).
+- **«Tu usuario no tiene el asistente habilitado en ninguna empresa»** al pedir el código, o
+  **«…ya no tiene el asistente habilitado…»** al enviarlo: solo pueden vincular su celular los
+  usuarios habilitados en el asistente de alguna empresa activa a la que estén asignados.
 - **«No pude enviarte el archivo»**: WhatsApp no aceptó el archivo (por ejemplo, demasiado
   grande). No se cobró: acota el período o descárgalo desde el sistema.
 - **«El usuario no tiene permiso»** al pedir un reporte: necesitas permiso para ver ese reporte en
@@ -238,3 +266,7 @@ saldo que queda.
   se escriba en minúsculas, con espacios o signos (17-12-2026).
 - **1.6** — Consulta del saldo de créditos con su vencimiento por bolsa (*créditos*, *¿cuántos
   tokens me quedan?*…) y aviso de créditos por agotarse o paquetes por vencer (17-12-2026).
+- **1.7** — Varias empresas: *cambiar a* nombre o *empresa* número en un paso, y el nombre de la
+  empresa en cada propuesta, en la ayuda y en los créditos; Mi perfil muestra las empresas con
+  las que puedes usar el asistente; solo vincula su celular quien está habilitado en el asistente
+  de alguna empresa (17-12-2026).

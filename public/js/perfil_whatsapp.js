@@ -53,6 +53,35 @@
         }
     };
 
+    /** Copia el número del asistente (para pasárselo a otra persona). */
+    window.PERFIL_waCopiar = async function (texto, boton) {
+        let copiado = false;
+        try {
+            await navigator.clipboard.writeText(texto);
+            copiado = true;
+        } catch (e) {
+            // Sin acceso al portapapeles (http o navegador antiguo): copia con un campo temporal.
+            const t = document.createElement('textarea');
+            t.value = texto;
+            t.style.position = 'fixed';
+            t.style.opacity = '0';
+            document.body.appendChild(t);
+            t.select();
+            try { copiado = document.execCommand('copy'); } catch (e2) { copiado = false; }
+            t.remove();
+        }
+        if (!copiado) {
+            await avisar('info', 'Copia el número', texto);
+            return;
+        }
+        if (boton) {
+            const html = boton.innerHTML;
+            boton.innerHTML = '<i class="bi bi-check2 me-1"></i>Copiado';
+            boton.classList.replace('btn-outline-secondary', 'btn-success');
+            setTimeout(() => { boton.innerHTML = html; boton.classList.replace('btn-success', 'btn-outline-secondary'); }, 1800);
+        }
+    };
+
     window.PERFIL_waDesvincular = async function () {
         const ok = typeof Swal !== 'undefined'
             ? (await Swal.fire({ icon: 'warning', title: '¿Desvincular este celular?', text: 'Ya no podrás usar el asistente hasta vincularlo de nuevo.', showCancelButton: true, confirmButtonText: 'Desvincular', cancelButtonText: 'Cancelar', confirmButtonColor: '#dc3545' })).isConfirmed

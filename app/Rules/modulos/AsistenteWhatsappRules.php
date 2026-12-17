@@ -262,6 +262,63 @@ class AsistenteWhatsappRules
         return (strlen($d) >= 8 && strlen($d) <= 15) ? $d : '';
     }
 
+    /** Minúsculas, sin tildes ni signos, espacios simples (para comparar nombres y comandos). */
+    public static function normalizarTexto(string $texto): string
+    {
+        $t = strtr(mb_strtolower(trim($texto)), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u']);
+        return trim((string) preg_replace('/\s+/', ' ', (string) preg_replace('/[^a-z0-9ñ ]+/u', ' ', $t)));
+    }
+
+    /**
+     * ¿Pide cambiar de empresa? null = no es un pedido de cambio; '' = sin decir a cuál
+     * («cambiar empresa», «empresas»); otro texto = la empresa pedida (número de la lista o nombre):
+     * «cambiar a Ferretería Sur», «cambiar empresa 3», «empresa 2», «trabajar con Sur».
+     */
+    public static function pedidoCambioEmpresa(string $texto): ?string
+    {
+        $t = self::normalizarTexto($texto);
+        if ($t === '' || mb_strlen($t) > 80) {
+            return null;
+        }
+        if (preg_match('/^(cambiar|cambia|cambio)?( de)? ?(empresa|empresas)$/', $t)) {
+            return '';
+        }
+        if (preg_match('/^(?:cambiar|cambia|cambiame|cambio|pasar|pasame|pasate)(?: de empresa| empresa)? (?:a|con)(?: la)?(?: empresa)? (.+)$/', $t, $m)
+            || preg_match('/^(?:cambiar|cambia|cambio)(?: de)? empresa (.+)$/', $t, $m)
+            || preg_match('/^(?:trabajar|trabajemos|usar|usemos)(?: con)?(?: la)? empresa (.+)$/', $t, $m)
+            || preg_match('/^(?:trabajar|trabajemos) con (.+)$/', $t, $m)
+            || preg_match('/^empresa (.+)$/', $t, $m)) {
+            return trim($m[1]);
+        }
+        return null;
+    }
+
+    /**
+     * Busca la empresa pedida en la lista del usuario: por número de la lista, por nombre exacto o
+     * por parte del nombre (sin tildes). Devuelve la empresa, o null si no hay una sola que coincida.
+     */
+    public static function elegirEmpresa(array $empresas, string $pedido): ?array
+    {
+        $p = self::normalizarTexto($pedido);
+        if ($p === '') {
+            return null;
+        }
+        if (preg_match('/^\d{1,2}$/', $p)) {
+            return $empresas[(int) $p - 1] ?? null;
+        }
+        $parciales = [];
+        foreach ($empresas as $e) {
+            $n = self::normalizarTexto((string) $e['nombre']);
+            if ($n === $p) {
+                return $e;
+            }
+            if (mb_strlen($p) >= 3 && str_contains($n, $p)) {
+                $parciales[] = $e;
+            }
+        }
+        return count($parciales) === 1 ? $parciales[0] : null;
+    }
+
     /**
      * ¿El usuario pregunta por el saldo de créditos del asistente? («créditos», «¿cuántos créditos
      * me quedan?», «saldo de tokens»…). Se atiende sin IA y sin cobrar. No confunde las notas de

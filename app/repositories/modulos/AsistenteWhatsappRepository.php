@@ -311,7 +311,9 @@ class AsistenteWhatsappRepository extends BaseRepository
                FROM asistente_usuarios_empresa ue
                JOIN asistente_config_empresa c ON c.id_empresa = ue.id_empresa AND c.eliminado = false AND c.modo = 'propio'
                JOIN empresas e ON e.id = ue.id_empresa AND e.estado = '1' AND e.eliminado = false
+               JOIN usuarios u ON u.id = ue.id_usuario AND u.eliminado = false AND u.estado = 1
               WHERE ue.id_usuario = :u AND ue.eliminado = false
+                AND (u.nivel = 3 OR EXISTS (SELECT 1 FROM empresa_asignada ea WHERE ea.id_empresa = e.id AND ea.id_usuario = ue.id_usuario))
               ORDER BY 2"
         );
         $st->execute([':u' => $idUsuario]);
@@ -347,6 +349,12 @@ class AsistenteWhatsappRepository extends BaseRepository
             'INSERT INTO asistente_numeros_usuario (id_usuario, codigo_hash, codigo_vence_at, created_by)
              VALUES (:u, :h, NOW() + make_interval(mins => :m), :u2)'
         )->execute([':u' => $idUsuario, ':h' => $hash, ':m' => $minutos, ':u2' => $idUsuario]);
+    }
+
+    /** ¿El usuario está habilitado en el asistente de alguna empresa (compartido o propio)? */
+    public function usuarioConAsistente(int $idUsuario): bool
+    {
+        return (bool) ($this->empresasDelUsuario($idUsuario, 'compartido') || $this->numerosPropiosDelUsuario($idUsuario));
     }
 
     /** Candado de la transacción en curso para generar códigos de vinculación de a uno. */

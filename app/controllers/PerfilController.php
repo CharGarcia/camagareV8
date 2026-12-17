@@ -87,6 +87,8 @@ class PerfilController extends Controller
         try {
             $r = \App\Services\modulos\AsistenteConfigService::crear()->generarCodigo((int) $_SESSION['id_usuario']);
             $this->json(['ok' => true] + $r);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'mensaje' => $e->getMessage()]);
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['accion' => 'perfil:whatsapp_codigo']);
             $this->json(['ok' => false, 'mensaje' => 'No se pudo generar el código.']);

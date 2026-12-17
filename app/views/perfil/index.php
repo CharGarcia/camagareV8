@@ -101,19 +101,44 @@ if ($whatsapp):
 <div class="card shadow-sm h-100" id="perfil-whatsapp">
     <div class="card-body">
         <div class="fw-bold mb-1"><i class="bi bi-whatsapp text-success me-1"></i>Asistente por WhatsApp</div>
+        <?php
+        $waCentral = array_column($wa['empresas_central'], 'nombre');
+        $waPropio = array_column($wa['empresas_propio'], 'nombre');
+        ?>
         <?php if ($wa['telefono'] !== ''): ?>
             <div class="small mb-2">
-                Celular vinculado: <strong>+<?= htmlspecialchars($wa['telefono']) ?></strong>
-                <span class="text-muted">(desde <?= htmlspecialchars(date('d-m-Y H:i:s', strtotime((string) $wa['verificado_at']))) ?>)</span>
+                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 me-1"><i class="bi bi-check-circle me-1"></i>Vinculado</span>
+                <strong>+<?= htmlspecialchars($wa['telefono']) ?></strong>
+                <div class="text-muted">Desde el <?= htmlspecialchars(date('d-m-Y H:i:s', strtotime((string) $wa['verificado_at']))) ?></div>
             </div>
-            <?php if ($wa['empresas_central'] && $central !== ''): ?>
-                <div class="small text-muted mb-2">Escríbele al asistente de CaMaGaRe:
-                    <a href="https://wa.me/<?= htmlspecialchars($central) ?>" target="_blank" rel="noopener">+<?= htmlspecialchars($central) ?></a>
+        <?php endif; ?>
+        <?php if ($waCentral && $central !== ''): ?>
+            <div class="small mb-2">
+                <div class="text-muted">Número al que se escribe al asistente:</div>
+                <div class="d-flex align-items-center gap-1 flex-wrap mb-1">
+                    <span class="fw-bold font-monospace user-select-all">+<?= htmlspecialchars($central) ?></span>
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0" title="Copiar el número"
+                            onclick="PERFIL_waCopiar('+<?= htmlspecialchars($central) ?>', this)"><i class="bi bi-clipboard me-1"></i>Copiar</button>
+                    <a class="btn btn-outline-success btn-sm py-0" href="https://wa.me/<?= htmlspecialchars($central) ?>" target="_blank" rel="noopener"
+                       title="Abrir el chat en WhatsApp"><i class="bi bi-whatsapp me-1"></i>Abrir</a>
                 </div>
-            <?php endif; ?>
+                <div class="text-muted"><?= count($waCentral) > 1 ? 'Empresas' : 'Empresa' ?> con las que puedes trabajar:</div>
+                <ul class="mb-0 ps-3"><?php foreach ($waCentral as $n): ?><li><?= htmlspecialchars((string) $n) ?></li><?php endforeach; ?></ul>
+                <?php if (count($waCentral) > 1): ?>
+                    <div class="text-muted">El asistente te pregunta con cuál trabajar; para cambiar escribe <em>cambiar empresa</em> o <em>cambiar a</em> y el nombre.</div>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+        <?php if ($waPropio): ?>
+            <div class="small mb-2 text-muted">Con su propio número de WhatsApp: <?= htmlspecialchars(implode(', ', $waPropio)) ?>.</div>
+        <?php endif; ?>
+        <?php if (!$waCentral && !$waPropio): ?>
+            <div class="small mb-2 text-warning"><i class="bi bi-exclamation-triangle me-1"></i>Tu usuario ya no tiene el asistente habilitado en ninguna empresa. Pídeselo al administrador.</div>
+        <?php endif; ?>
+        <?php if ($wa['telefono'] !== ''): ?>
             <button type="button" class="btn btn-outline-danger btn-sm" onclick="PERFIL_waDesvincular()"><i class="bi bi-x-circle me-1"></i>Desvincular</button>
         <?php else: ?>
-            <div class="text-muted small mb-2">Consulta stock, saldos de clientes y ventas desde tu WhatsApp. Vincula tu celular enviando un código.</div>
+            <div class="text-muted small mb-2">Consulta stock, saldos, ventas y reportes; crea facturas, pedidos y proformas; registra cobros. Para empezar, vincula tu celular enviando un código.</div>
             <button type="button" class="btn btn-success btn-sm" id="perfil-wa-generar" onclick="PERFIL_waCodigo()"><i class="bi bi-qr-code me-1"></i>Vincular mi celular</button>
             <div id="perfil-wa-codigo" class="mt-2 small d-none"></div>
         <?php endif; ?>
