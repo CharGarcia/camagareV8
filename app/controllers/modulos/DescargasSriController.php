@@ -228,11 +228,60 @@ class DescargasSriController extends BaseModuloController
                 'clave'       => $clave,
                 'vista'       => $vista,
                 'xml_base64'  => base64_encode($respuesta['xml']),
+                'pdf_disponible' => in_array(
+                    \App\Services\modulos\DescargaSriClavePdfService::codDoc($respuesta['xml']),
+                    \App\Services\modulos\DescargaSriClavePdfService::TIPOS_CON_PDF,
+                    true
+                ),
             ]);
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             echo json_encode(['ok' => false, 'error' => 'No se pudo leer el comprobante: ' . $e->getMessage()]);
         }
+        exit;
+    }
+
+    /**
+     * Pestaña «Por Clave de Acceso»: PDF (RIDE) del comprobante consultado. Usa el mismo XML
+     * que quedó en la sesión al consultar (no vuelve al SRI ni registra nada). Lo pide el
+     * botón PDF de la vista previa con CMG_pdfDocumento().
+     */
+    public function pdfClaveAccesoAjax(): void
+    {
+        $this->requireLeer();
+
+        $clave     = preg_replace('/\D/', '', (string) ($_GET['clave'] ?? '')) ?? '';
+        $idEmpresa = (int) ($_SESSION['id_empresa'] ?? 0);
+        $xml       = $_SESSION[self::SESION_VISTA_PREVIA][$idEmpresa . ':' . $clave] ?? '';
+        session_write_close();
+
+        $error = static function (int $codigo, string $mensaje): void {
+            http_response_code($codigo);
+            header('Content-Type: application/json');
+            echo json_encode(['ok' => false, 'error' => $mensaje]);
+            exit;
+        };
+
+        if (strlen($clave) !== 49 || $idEmpresa <= 0) {
+            $error(400, 'Clave de acceso no válida.');
+        }
+        if (!is_string($xml) || $xml === '') {
+            $error(404, 'El comprobante ya no está en la consulta. Vuelva a consultar la clave de acceso.');
+        }
+
+        try {
+            $pdf = (new \App\Services\modulos\DescargaSriClavePdfService())->generar($xml, $idEmpresa);
+        } catch (\RuntimeException $e) {
+            $error(422, $e->getMessage());
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $error(500, 'No se pudo generar el PDF: ' . $e->getMessage());
+        }
+
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: inline; filename="' . $pdf['nombre'] . '"');
+        header('Content-Length: ' . strlen($pdf['bytes']));
+        echo $pdf['bytes'];
         exit;
     }
 

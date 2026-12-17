@@ -667,6 +667,7 @@ $rucEmpresa = htmlspecialchars($rucEmpresa ?? '');
             <div class="modal-body p-0">
                 <!-- Barra de acciones superior -->
                 <div class="d-flex gap-1 align-items-center flex-wrap px-3 py-2 border-bottom">
+                    <button type="button" id="vc_btn_pdf" class="btn btn-sm btn-outline-danger d-none" title="PDF del comprobante" onclick="pdfVistaClave()"><i class="bi bi-file-earmark-pdf"></i></button>
                     <a id="vc_btn_xml" href="#" class="btn btn-sm btn-outline-success" title="Descargar XML" download><i class="bi bi-filetype-xml"></i></a>
                     <div class="vr mx-1"></div>
                     <span id="vc_relacion" class="small"></span>

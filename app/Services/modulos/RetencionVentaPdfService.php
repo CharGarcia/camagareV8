@@ -132,12 +132,14 @@ class RetencionVentaPdfService
                 $lineas[] = $this->lineaXml($imp, (string)$imp->numDocSustento);
             }
         }
-        // v2.0.0 → <docsSustento><docSustento><impuestosDocSustento><impuestoDocSustento>
+        // v2.0.0 → <docsSustento><docSustento><retenciones><retencion>. Ojo: el
+        // <impuestosDocSustento> de ese mismo nodo es el IVA de la FACTURA sustento, no lo
+        // retenido; leerlo dejaba el PDF con una línea sin impuesto, sin código y en 0.
         elseif (isset($comp->docsSustento->docSustento)) {
             foreach ($comp->docsSustento->docSustento as $doc) {
                 $num = (string)($doc->numDocSustento ?? '');
-                foreach ($doc->impuestosDocSustento->impuestoDocSustento as $imp) {
-                    $lineas[] = $this->lineaXml($imp, $num);
+                foreach ($doc->retenciones->retencion ?? [] as $ret) {
+                    $lineas[] = $this->lineaXml($ret, $num);
                 }
             }
         }

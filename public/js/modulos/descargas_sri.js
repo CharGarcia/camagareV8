@@ -122,6 +122,9 @@ function mostrarVistaClave(data) {
     btnXml.href = `data:application/xml;base64,${data.xml_base64}`;
     btnXml.setAttribute('download', `${data.clave}.xml`);
 
+    // PDF: factura, liquidación, NC, ND y retención (la guía de remisión no tiene formato).
+    document.getElementById('vc_btn_pdf').classList.toggle('d-none', !data.pdf_disponible);
+
     // Qué pasará al registrar
     const rel = v.relacion || {};
     const colorRel = rel.puede_registrar ? 'success' : (rel.tipo === 'ignorado' ? 'secondary' : 'warning');
@@ -233,6 +236,16 @@ function mostrarVistaClave(data) {
 
     document.getElementById('vc_contenido').innerHTML = html;
     bootstrap.Modal.getOrCreateInstance(document.getElementById('modalVistaClave')).show();
+}
+
+// PDF del comprobante consultado: el servidor lo arma con el XML que guardó al consultar.
+function pdfVistaClave() {
+    if (!vistaClaveActual) return;
+    const c = vistaClaveActual.vista?.cabecera || {};
+    CMG_pdfDocumento(
+        `${BASE_URL}/modulos/descargas_sri/pdfClaveAccesoAjax?clave=${encodeURIComponent(vistaClaveActual.clave)}`,
+        { nombre: 'PDF del comprobante', archivo: `${(c.numero || vistaClaveActual.clave).replace(/[^\w-]/g, '_')}.pdf` }
+    );
 }
 
 function registrarDesdeVistaClave() {

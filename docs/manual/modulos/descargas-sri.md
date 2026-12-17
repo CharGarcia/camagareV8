@@ -5,8 +5,8 @@ categoria: Compras
 ruta_modulo: modulos/descargas-sri
 tipo: modulo
 visibilidad: todos
-etiquetas: descargas sri, vista previa, ver comprobante, consultar clave de acceso, detalle del documento, ver factura antes de registrar, cancelar carga, claves a no registrar, documentos para no descargar, lista negra, ignorar documento, no volver a descargar, documento anulado, factura anulada en el sri, emitida por error, otro establecimiento, alcance, comprobantes recibidos, xml, facturas de proveedores, importar compras, portal sri, empresas del sistema, documentos entre empresas, compra automática, factura entre empresas, adicional del item, detalle adicional, pdf, ride, leer pdf, cargar pdf, registrar desde pdf, comprobante sin xml, inteligencia artificial, clave de acceso, archivo txt, documento de más de un mes, sri no responde, no carga el documento, ingreso manual, registrar a mano, digitar comprobante, comprobante emitido sin xml, factura emitida en otro sistema, sin ia
-version: 1.22
+etiquetas: descargas sri, vista previa, ver comprobante, consultar clave de acceso, pdf de la clave de acceso, imprimir comprobante del sri, ride del comprobante, detalle del documento, ver factura antes de registrar, cancelar carga, claves a no registrar, documentos para no descargar, lista negra, ignorar documento, no volver a descargar, documento anulado, factura anulada en el sri, emitida por error, otro establecimiento, alcance, comprobantes recibidos, xml, facturas de proveedores, importar compras, portal sri, empresas del sistema, documentos entre empresas, compra automática, factura entre empresas, adicional del item, detalle adicional, pdf, ride, leer pdf, cargar pdf, registrar desde pdf, comprobante sin xml, inteligencia artificial, clave de acceso, archivo txt, documento de más de un mes, sri no responde, no carga el documento, ingreso manual, registrar a mano, digitar comprobante, comprobante emitido sin xml, factura emitida en otro sistema, sin ia
+version: 1.23
 orden: 50
 estado: activo
 ---
@@ -75,7 +75,8 @@ En la pestaña **Por Clave de Acceso** se puede ver un comprobante completo
    crédito o débito, el documento que modifica.
 3. Arriba de la ventana se indica qué pasará al registrar: *se registrará en
    compras* (documento recibido), *en ventas* (emitido por la empresa) o *como
-   gasto personal*. Con el ícono verde se descarga el XML.
+   gasto personal*. Con el ícono verde se descarga el XML y con el ícono rojo
+   se obtiene el **PDF** del comprobante (ver *PDF del comprobante consultado*).
 4. Pulse **Registrar** para cargarlo al sistema o **Cancelar** para cerrar sin
    guardar nada. El resultado queda en la tabla de resultados de abajo.
 
@@ -86,6 +87,25 @@ en esos casos la ventana solo sirve para ver el documento.
 
 Lo que se registra es exactamente el XML que se mostró en la ventana. Si el
 documento ya estaba registrado, se avisa *Ya estaba registrado* y no se duplica.
+
+### PDF del comprobante consultado
+
+El botón rojo de PDF, en la barra superior de la ventana, genera el RIDE del
+comprobante con los datos de su XML autorizado, **sin registrarlo**. Al
+terminar pregunta si desea **Imprimir**, **Descargar** o **Ver** el PDF.
+
+- **Factura, liquidación de compra, nota de crédito y nota de débito**: mismo
+  formato que el PDF de **Compras** (emisor, comprador, detalle, subtotales por
+  tarifa de IVA, total, información adicional y formas de pago). Si la empresa
+  tiene activa una plantilla PDF de Compras, se usa esa plantilla.
+- **Comprobante de retención**: el mismo formato del PDF de **Retenciones en
+  Ventas**, con cada retención, su código y su documento sustento.
+- **Guía de remisión**: no tiene formato PDF; el botón no aparece.
+
+Como el emisor es un tercero, en el lugar del logo dice *NO TIENE LOGO*. Si la
+ventana estuvo abierta mucho tiempo o se consultaron más de cinco claves después,
+el PDF avisa *Vuelva a consultar la clave de acceso*: basta pulsar **Consultar**
+otra vez.
 
 ## Después de descargar
 
@@ -483,6 +503,7 @@ se escribe una nueva; no hay forma de recuperarla desde el sistema.
 
 ## Historial de cambios
 
+- **1.23** (17-12-2026) — **Por Clave de Acceso**: la ventana del comprobante tiene un botón **PDF** que genera el RIDE desde el XML, sin registrar nada (factura, liquidación, nota de crédito, nota de débito y retención). Ver *PDF del comprobante consultado*.
 - **1.22** (10-12-2026) — **Por Clave de Acceso** ya no registra de inmediato: el botón **Consultar** abre una ventana con todo el documento (emisor, comprador, detalle de ítems, impuestos, pagos, retenciones e información adicional) y el usuario decide **Registrar** o **Cancelar**.
 - **1.21** (02-12-2026) — La **retención automática** usa la serie elegida en la ficha del proveedor o, si no hay, la primera serie con el secuencial de *Retenciones de compras*. Antes tomaba la primera serie del primer establecimiento aunque no emitiera retenciones, y el consecutivo salía mal.
 - **1.20** — **Carga Masiva XML sin límite de archivos**: antes todos los XML

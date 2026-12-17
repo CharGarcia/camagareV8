@@ -6,7 +6,7 @@ ruta_modulo: modulos/retenciones_ventas
 tipo: modulo
 visibilidad: todos
 etiquetas: retencion de venta, eliminar retencion, retencion anulada en el sri, emitida por error, no volver a descargar, claves a no registrar, documentos para no descargar, otro establecimiento, retenciones recibidas, cliente retiene, credito tributario, periodo fiscal, cobro, buscar retencion, buscador, filtros, filtrar retenciones, documento sustento, codigo de retencion, filtro de fechas, chips, aparecen documentos que no busque, resultados que no corresponden, la busqueda trae otros documentos, imprimir, impresora, reasignar establecimiento, cambiar sucursal de la retencion, retencion en otro establecimiento, mismo ruc varios establecimientos, retencion migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento
-version: 1.21
+version: 1.22
 orden: 40
 estado: activo
 ---
@@ -237,6 +237,7 @@ auditoría. Guardar la retención **no regenera** ese asiento: queda como lo dej
 
 ## Historial de cambios
 
+- **1.22** — El **PDF** de una retención electrónica en formato 2.0 (la vigente del SRI) muestra cada retención con su impuesto, código, porcentaje y valor retenido. Antes leía por error los impuestos de la factura sustento y salía una sola línea sin código y con el total retenido en 0.
 - **1.21** — Pestaña **Asiento contable** de una **retención migrada**: su asiento histórico ya se puede corregir y guardar (antes se veía como vista previa, sin poder editarlo). Período contable cerrado lo sigue bloqueando. Ver *Corregir el asiento de una retención migrada*.
 - **1.20** — Ventana de la retención: si el RUC tiene varios establecimientos, un **aviso** lo indica (y remite a *Documentos › Reasignar establecimientos* para las reasignaciones masivas) y el botón **Reasignar establecimiento** mueve la retención abierta a otro establecimiento del mismo RUC. Ver *Reasignar la retención a otro establecimiento del mismo RUC*. Los botones de la barra superior (nuevo cliente, PDF, XML, Excel) pasan a ser solo ícono, del mismo tamaño y estilo que en Compras y Facturas de Venta; al dejar el puntero encima se ve su nombre. Las retenciones atadas a una factura de venta no se pueden reasignar.
 - **1.19** — Al guardar una retención sobre una factura que ya estaba cobrada o tiene nota de crédito, si la factura queda cobrada de más aparece el aviso **Saldo a favor del cliente** con el valor. Es informativo: la retención se guarda igual. Las retenciones que llegan por Descargas SRI no muestran el aviso; la factura queda marcada *Saldo a favor* en su listado. Ver *Saldo a favor del cliente* en [Facturas de Venta](factura-venta.md).
