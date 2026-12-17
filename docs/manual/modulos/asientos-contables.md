@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/asientos_contables
 tipo: modulo
 visibilidad: todos
-etiquetas: asientos, por palabra clave, crear regla desde el aviso, muchos items sin cuenta, items parecidos, cuenta eliminada, cuenta configurada no funciona, asiento contable, diario, debe, haber, partida doble, cuadrado, comprobante, contabilidad, imprimir, pdf, excel, documento origen, cuadre con el documento, total de la factura, cuenta por cobrar, cartera, editar asiento desde el documento, pestaña asiento contable, editado a mano, restaurar asiento automático, permisos de contabilidad, documentos migrados, migración, sistema anterior, buscar asiento, buscador, filtros, filtrar asientos, buscar por cuenta, buscar por referencia, libro diario, chips, asiento descuadrado, búsqueda lenta, se queda buscando, filtrar por origen, origen del asiento, módulo de origen, vista previa, costo de ventas, asiento sin costo, duplicar asiento, copiar asiento, clonar asiento, repetir asiento, centro de costo sugerido, proyecto sugerido, cambiar centro de costo desde el documento, cambiar proyecto desde la compra, período cerrado, no generar asientos de años anteriores, excluir año, ingreso sin valor, egreso sin valor, cheques anulados, siempre salen pendientes, vuelve a pedir generar, dice que se generaron y siguen pendientes, no puedo editar el asiento, no aparecen las cuentas, buscador de cuentas vacío, de qué documento es el asiento, nota de crédito en compras, factura de compra, asiento de apertura, cambiar cuenta de la apertura, editar apertura del ejercicio, asignar cuenta desde el aviso, configurar cuenta de gasto, cuenta de costo del proveedor, falta subtotal factura de compras, asignar cuenta al proveedor, asignar cuenta al cliente, cuenta por cobrar del cliente, cuenta de ingreso, forma de pago sin cuenta, concepto sin cuenta, cuenta por ítem, muchos pendientes, asignar a todos, pestañas del aviso, ver por categoría, cuenta por categoría, cuenta por marca, cuenta por producto, volver a generar, que compró el proveedor, items comprados, que cuenta asignar, propina en venta, factura en cero, factura con total cero, pide cuenta de propina, saldo inicial, saldo anterior, saldo de la cuenta antes del asiento, saldo final, saldo después del asiento, saldos en el pdf del asiento, saldos en el excel del asiento, lista de cuentas recortada, no se ve la lista de cuentas, lista de cuentas dentro de la tarjeta
-version: 1.64
+etiquetas: asientos, por palabra clave, crear regla desde el aviso, muchos items sin cuenta, items parecidos, cuenta eliminada, cuenta configurada no funciona, asiento contable, diario, debe, haber, partida doble, cuadrado, comprobante, contabilidad, imprimir, pdf, excel, documento origen, cuadre con el documento, total de la factura, cuenta por cobrar, cartera, editar asiento desde el documento, pestaña asiento contable, editado a mano, restaurar asiento automático, permisos de contabilidad, documentos migrados, migración, sistema anterior, buscar asiento, buscador, filtros, filtrar asientos, buscar por cuenta, buscar por referencia, libro diario, chips, asiento descuadrado, búsqueda lenta, se queda buscando, filtrar por origen, origen del asiento, módulo de origen, vista previa, costo de ventas, asiento sin costo, duplicar asiento, copiar asiento, clonar asiento, repetir asiento, centro de costo sugerido, proyecto sugerido, cambiar centro de costo desde el documento, cambiar proyecto desde la compra, período cerrado, no generar asientos de años anteriores, excluir año, ingreso sin valor, egreso sin valor, cheques anulados, siempre salen pendientes, vuelve a pedir generar, dice que se generaron y siguen pendientes, no puedo editar el asiento, no aparecen las cuentas, buscador de cuentas vacío, de qué documento es el asiento, nota de crédito en compras, factura de compra, asiento de apertura, cambiar cuenta de la apertura, editar apertura del ejercicio, asignar cuenta desde el aviso, configurar cuenta de gasto, cuenta de costo del proveedor, falta subtotal factura de compras, asignar cuenta al proveedor, asignar cuenta al cliente, cuenta por cobrar del cliente, cuenta de ingreso, forma de pago sin cuenta, concepto sin cuenta, cuenta por ítem, muchos pendientes, asignar a todos, pestañas del aviso, ver por categoría, cuenta por categoría, cuenta por marca, cuenta por producto, volver a generar, que compró el proveedor, items comprados, que cuenta asignar, propina en venta, factura en cero, factura con total cero, pide cuenta de propina, saldo inicial, saldo anterior, botón saldos, ver saldos de la cuenta, saldo de la cuenta antes del asiento, saldo final, saldo después del asiento, lista de cuentas recortada, no se ve la lista de cuentas, lista de cuentas dentro de la tarjeta
+version: 1.65
 orden: 20
 estado: activo
 ---
@@ -748,33 +748,35 @@ tienen un documento individual con tercero que mostrar.
 
 ## Saldo inicial y saldo final de cada cuenta en el asiento
 
-Al abrir un asiento **contabilizado** de producción, el detalle muestra la columna
-**Saldo inicial**: el saldo que tenía cada cuenta **justo antes** de este asiento.
+Al abrir un asiento **contabilizado** de producción, el detalle muestra al final,
+después del botón para quitar la línea, una columna angosta **Saldos** con un
+botón (ícono de calculadora) en cada línea. Al hacer clic se abre un recuadro
+con dos valores de la cuenta de esa línea; se cierra al volver a hacer clic, al
+hacer clic fuera o al cambiar un monto.
+
+**Saldo inicial**: el saldo que tenía la cuenta **justo antes** de este asiento.
 Es el mismo valor que el **Mayor** muestra en la fila anterior a este asiento:
 parte de la última apertura del ejercicio, suma lo registrado hasta ese día y,
 del mismo día, lo que se registró antes que este asiento. El saldo va según la
 naturaleza de la cuenta (activos, costos y gastos en positivo al debe; pasivos,
 patrimonio e ingresos en positivo al haber).
 
-Después de **Haber**, la columna **Saldo final** muestra el saldo de la cuenta
-**después** del asiento: el saldo inicial más lo que mueven todas las líneas de
-esa cuenta en el asiento. Si la cuenta aparece en varias líneas, todas muestran
-el mismo saldo final. Se recalcula al cambiar el Debe o el Haber, así que se ve
-cómo quedaría la cuenta antes de guardar. Es el mismo saldo que muestra el Mayor
+**Saldo final**: el saldo de la cuenta **después** del asiento: el saldo inicial
+más lo que mueven todas las líneas de esa cuenta en el asiento. Si la cuenta
+aparece en varias líneas, todas muestran el mismo saldo final. Se calcula con el
+Debe y el Haber que hay en pantalla al hacer clic, así que se ve cómo quedaría la
+cuenta antes de guardar. Es el mismo saldo que muestra el Mayor
 tras este asiento.
 
-El **PDF del asiento** lleva las mismas dos columnas, *Saldo inicial* antes de
-Debe y *Saldo final* después de Haber, con los valores guardados. Para que
-quepan, en ese PDF las columnas Centro Costo y Proyecto solo salen si alguna
-línea las usa. El **Excel del asiento** también las trae
-(*Saldo inicial* antes de Debe y *Saldo final* después de Haber), como números.
-Un asiento que no muestra saldos en pantalla tampoco los lleva en el PDF ni en
-el Excel, que salen como siempre.
+Los saldos solo se consultan en pantalla: el **PDF** y el **Excel** del asiento
+no los llevan; muestran Cuenta, Centro Costo, Proyecto, Documento/Ref, Detalle,
+Debe y Haber.
 
-Las dos columnas son solo informativas: no se editan ni se guardan. No aparecen
-en un asiento nuevo, en borrador, anulado, de pruebas ni en la copia de un
-asiento duplicado. Si en una línea se cambia la cuenta, sus saldos se borran
-porque ya no corresponden.
+Los saldos son solo informativos: no se editan ni se guardan, y el botón se
+puede usar aunque el asiento esté en solo lectura. La columna **Saldos** no
+aparece en un asiento nuevo, en borrador, anulado, de pruebas ni en la copia de
+un asiento duplicado. Si en una línea se cambia la cuenta, su botón queda
+desactivado porque los saldos ya no corresponden.
 
 ## Asientos de cierre y apertura del ejercicio
 
@@ -819,6 +821,7 @@ genera el módulo **Cierre del Ejercicio**.
 
 ## Historial de cambios
 
+- **1.65** — Las columnas **Saldo inicial** y **Saldo final** del detalle se reemplazan por una sola columna **Saldos** al final, con un botón que muestra ambos saldos al hacer clic. El PDF y el Excel del asiento ya no llevan las columnas de saldo.
 - **1.64** — Pestaña **Asiento contable** de los documentos: la lista de cuentas que aparece al escribir ahora flota sobre el modal, pegada al campo (debajo, o encima si abajo no cabe). Antes se abría dentro de la tarjeta del asiento y quedaba recortada.
 - **1.63** — El Excel del asiento muestra también el **Saldo inicial** y el **Saldo final** de cada cuenta (solo asientos contabilizados de producción).
 - **1.62** — El PDF del asiento muestra también el **Saldo inicial** y el **Saldo final** de cada cuenta (solo asientos contabilizados de producción).

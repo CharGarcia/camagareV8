@@ -437,9 +437,6 @@ class AsientosContablesController extends BaseModuloController
             $empresaModel = new Empresa();
             $empresa = $empresaModel->getPorId($idEmpresa) ?? [];
 
-            // Saldo inicial y final de cada cuenta (mismo cálculo que el modal).
-            $asiento['saldos_iniciales'] = $this->saldosInicialesAsiento($idEmpresa, $asiento);
-
             $pdfService = new \App\Services\modulos\AsientoContablePdfService();
             $pdfService->generar($asiento, $empresa);
         } catch (\Throwable $e) {
@@ -489,21 +486,12 @@ class AsientosContablesController extends BaseModuloController
             $sheet->setCellValue('A4', 'Concepto: ' . (string)($asiento['concepto'] ?? ''));
             $sheet->mergeCells('A4:G4');
 
-            // Saldo inicial (antes de Debe) y final (después de Haber) de cada cuenta, como en el
-            // modal y el PDF; solo si el asiento mayoriza (contabilizado de producción).
-            $saldosIni = $this->saldosInicialesAsiento($idEmpresa, $asiento);
-            $conSaldos = !empty($saldosIni);
-            $saldosFin = $conSaldos
-                ? \App\Services\modulos\MayoresService::saldosDespuesDeAsiento($asiento['detalles'] ?? [], $saldosIni)
-                : [];
-            // Columnas de montos: sin saldos F=Debe, G=Haber (como siempre); con saldos
-            // F=Saldo inicial, G=Debe, H=Haber, I=Saldo final.
-            [$cDebe, $cHaber, $ultima] = $conSaldos ? ['G', 'H', 'I'] : ['F', 'G', 'G'];
+            // Columnas de montos: F=Debe, G=Haber. Los saldos de cada cuenta solo se consultan en
+            // el modal (botón «Saldos»); el Excel no los lleva.
+            [$cDebe, $cHaber, $ultima] = ['F', 'G', 'G'];
 
             $headerRow = 6;
-            $headers = $conSaldos
-                ? ['Cuenta Contable', 'Centro Costo', 'Proyecto', 'Documento/Ref', 'Detalle', 'Saldo inicial', 'Debe', 'Haber', 'Saldo final']
-                : ['Cuenta Contable', 'Centro Costo', 'Proyecto', 'Documento/Ref', 'Detalle', 'Debe', 'Haber'];
+            $headers = ['Cuenta Contable', 'Centro Costo', 'Proyecto', 'Documento/Ref', 'Detalle', 'Debe', 'Haber'];
             $col = 'A';
             foreach ($headers as $h) {
                 $sheet->setCellValue($col . $headerRow, $h);
@@ -532,15 +520,10 @@ class AsientosContablesController extends BaseModuloController
                 $sheet->setCellValueExplicit('E' . $row, (string)($d['referencia_detalle'] ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                 $sheet->setCellValue($cDebe . $row, $debe > 0 ? $debe : null);
                 $sheet->setCellValue($cHaber . $row, $haber > 0 ? $haber : null);
-                if ($conSaldos) {
-                    $cta = (int) ($d['id_cuenta_contable'] ?? 0);
-                    $sheet->setCellValue('F' . $row, $saldosIni[$cta] ?? null);
-                    $sheet->setCellValue('I' . $row, $saldosFin[$cta] ?? null);
-                }
                 $row++;
             }
 
-            $lblTot = $conSaldos ? 'F' : 'E';
+            $lblTot = 'E';
             $sheet->setCellValue($lblTot . $row, 'TOTALES');
             $sheet->getStyle($lblTot . $row)->getFont()->setBold(true);
             $sheet->setCellValue($cDebe . $row, $totDebe);

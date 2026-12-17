@@ -228,34 +228,6 @@ class MayoresService
     }
 
     /**
-     * Saldo de cada cuenta DESPUÉS del asiento: saldo antes (saldosAntesDeAsiento()) + lo que
-     * mueven todas sus líneas en el asiento, según la naturaleza de la cuenta (1, 5 y 6
-     * deudoras). Mismo valor que el Mayor tras el asiento y que la columna «Saldo final» del
-     * modal (actualizarSaldosFinales()). Lo usan el PDF y el Excel del asiento.
-     *
-     * @param array $detalles líneas del asiento (id_cuenta_contable, codigo_cuenta, debe, haber)
-     * @param array $saldosAntes id_cuenta => saldo antes del asiento
-     * @return array id_cuenta => saldo después
-     */
-    public static function saldosDespuesDeAsiento(array $detalles, array $saldosAntes): array
-    {
-        $mov = [];
-        $signo = [];
-        foreach ($detalles as $d) {
-            $cta = (int) ($d['id_cuenta_contable'] ?? 0);
-            $mov[$cta] = ($mov[$cta] ?? 0.0) + (float) ($d['debe'] ?? 0) - (float) ($d['haber'] ?? 0);
-            $signo[$cta] = in_array(substr((string) ($d['codigo_cuenta'] ?? ''), 0, 1), ['1', '5', '6'], true) ? 1.0 : -1.0;
-        }
-        $res = [];
-        foreach ($saldosAntes as $cta => $ini) {
-            if (isset($mov[$cta])) {
-                $res[$cta] = round((float) $ini + $signo[$cta] * $mov[$cta], 2) + 0.0; // + 0.0: sin «-0»
-            }
-        }
-        return $res;
-    }
-
-    /**
      * Saldo inicial (al día anterior a fecha_inicio) de una cuenta o de todas las que cuelgan de
      * un código padre, sumado según la naturaleza de cada cuenta. Misma regla que el SALDO
      * INICIAL del Mayor (calcularSaldosIniciales()). Lo usa el mayor auxiliar de Estados

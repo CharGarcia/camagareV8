@@ -69,11 +69,10 @@
                                     <th style="min-width: 150px;" class="asiento-col-proyecto">Proyecto</th>
                                     <th style="min-width: 150px;">Documento/Ref</th>
                                     <th style="min-width: 200px;">Detalle</th>
-                                    <th style="width: 120px;" class="text-end asiento-col-saldo d-none" title="Saldo de cada cuenta justo antes de este asiento, igual que en el Mayor">Saldo inicial</th>
                                     <th style="width: 130px;" class="text-end">Debe</th>
                                     <th style="width: 130px;" class="text-end">Haber</th>
-                                    <th style="width: 120px;" class="text-end asiento-col-saldo d-none" title="Saldo de cada cuenta después de este asiento, igual que en el Mayor">Saldo final</th>
                                     <th style="width: 40px;" class="text-center"></th>
+                                    <th style="width: 40px;" class="text-center small asiento-col-saldo d-none" title="Saldo inicial y final de la cuenta en este asiento, igual que en el Mayor">Saldos</th>
                                 </tr>
                             </thead>
                             <tbody id="tbodyAsientoDetalles">

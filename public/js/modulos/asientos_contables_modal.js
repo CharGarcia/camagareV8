@@ -71,8 +71,9 @@
             .forEach(el => el.classList.toggle('d-none', !mostrarProyecto));
         document.querySelectorAll('#tablaAsientoDetalles .asiento-col-saldo')
             .forEach(el => el.classList.toggle('d-none', !mostrarSaldo));
-        // Cuenta + Documento/Ref + Detalle, más las opcionales (centro, proyecto, saldo inicial).
-        const colspan = 3 + (mostrarCentro ? 1 : 0) + (mostrarProyecto ? 1 : 0) + (mostrarSaldo ? 1 : 0);
+        // Cuenta + Documento/Ref + Detalle, más las opcionales (centro, proyecto). La columna
+        // «Saldos» va al final, después de la de quitar línea: no entra en el colspan.
+        const colspan = 3 + (mostrarCentro ? 1 : 0) + (mostrarProyecto ? 1 : 0);
         document.querySelectorAll('#tablaAsientoDetalles .asiento-colspan-etiqueta')
             .forEach(el => { el.colSpan = colspan; });
     }
@@ -418,7 +419,8 @@
 
         document.querySelectorAll('#tbodyAsientoDetalles input, #tbodyAsientoDetalles select')
             .forEach(el => { el.disabled = soloLectura; });
-        document.querySelectorAll('#tbodyAsientoDetalles button')
+        // El botón «Saldos» es solo de consulta: sigue visible en modo lectura.
+        document.querySelectorAll('#tbodyAsientoDetalles button:not(.btn-saldos-linea)')
             .forEach(el => { el.style.display = soloLectura ? 'none' : ''; });
 
         const btnAgregar = document.getElementById('btnAgregarLineaAsiento');
@@ -449,9 +451,9 @@
         const debe = datos ? parseFloat(datos.debe).toFixed(2) : '0.00';
         const haber = datos ? parseFloat(datos.haber).toFixed(2) : '0.00';
         // Saldo de la cuenta antes de este asiento (solo informativo; se borra si cambia la cuenta).
-        // El saldo final lo calcula actualizarSaldosFinales() con los valores de la pantalla.
+        // El botón de la columna «Saldos» lo muestra junto con el saldo final, que se calcula
+        // al hacer clic con los valores de la pantalla (saldosDeFila()).
         const tieneSaldo = !!(saldosIniciales && idCuenta && saldosIniciales[idCuenta] !== undefined);
-        const saldoIni = tieneSaldo ? formatoSaldo(saldosIniciales[idCuenta]) : '';
         if (tieneSaldo) {
             tr.dataset.saldoIni = String(saldosIniciales[idCuenta]);
             // Naturaleza, igual que en el Mayor: 1, 5 y 6 deudoras; el resto acreedoras.
@@ -478,12 +480,13 @@
             </td>
             <td><input type="text" class="form-control form-control-sm doc-ref" value="${docRef}"></td>
             <td><input type="text" class="form-control form-control-sm ref-detalle" value="${refDet}" maxlength="500" placeholder="Detalle de la línea"></td>
-            <td class="asiento-col-saldo asiento-saldo-ini text-end small text-muted text-nowrap${saldosIniciales ? '' : ' d-none'}" title="Saldo de la cuenta antes de este asiento">${saldoIni}</td>
             <td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end input-debe" value="${debe}" onfocus="this.select()"></td>
             <td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end input-haber" value="${haber}" onfocus="this.select()"></td>
-            <td class="asiento-col-saldo asiento-saldo-fin text-end small fw-semibold text-nowrap${saldosIniciales ? '' : ' d-none'}" title="Saldo de la cuenta después de este asiento"></td>
             <td class="text-center">
                 <button type="button" class="btn btn-outline-danger btn-sm py-0 px-1 border-0 btn-eliminar-linea" title="Quitar línea"><i class="bi bi-x"></i></button>
+            </td>
+            <td class="asiento-col-saldo text-center${saldosIniciales ? '' : ' d-none'}">
+                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-1 border-0 btn-saldos-linea" title="Ver saldo inicial y final de la cuenta"${tieneSaldo ? '' : ' disabled'}><i class="bi bi-calculator"></i></button>
             </td>
         `;
 
@@ -498,8 +501,14 @@
             if (tr.dataset.saldoIni === undefined) return;
             delete tr.dataset.saldoIni;
             delete tr.dataset.signo;
-            tr.querySelector('.asiento-saldo-ini').textContent = '';
-            actualizarSaldosFinales();
+            const btnSaldos = tr.querySelector('.btn-saldos-linea');
+            cerrarPopoverSaldos();
+            if (btnSaldos) btnSaldos.disabled = true;
+        });
+
+        tr.querySelector('.btn-saldos-linea').addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            mostrarPopoverSaldos(this, tr);
         });
 
         // Quitar la línea. El listener va acá y no como onclick en el HTML porque los
@@ -507,6 +516,7 @@
         // de este IIFE, así que desde el atributo daba ReferenceError y la fila se borraba
         // dejando los totales, la diferencia y el cuadre contra el documento sin actualizar.
         tr.querySelector('.btn-eliminar-linea').addEventListener('click', function () {
+            cerrarPopoverSaldos();
             tr.remove();
             calcularTotales();
         });
@@ -748,7 +758,7 @@
         }
 
         renderCuadreDocumento();
-        actualizarSaldosFinales();
+        cerrarPopoverSaldos(); // si cambian los montos, el saldo final mostrado ya no vale
     }
 
     function formatoSaldo(v) {
@@ -758,30 +768,71 @@
     }
 
     /**
-     * Columna «Saldo final»: saldo de la cuenta después del asiento = saldo inicial + lo que
-     * mueven TODAS las líneas de esa cuenta en el asiento (por su naturaleza). Se recalcula con
-     * los valores de la pantalla, así que acompaña la edición. Mismo valor que el Mayor tras la
-     * última línea del asiento en esa cuenta.
+     * Saldos de una línea: inicial = saldo de la cuenta antes del asiento; final = inicial + lo
+     * que mueven TODAS las líneas de esa cuenta en el asiento (por su naturaleza). Se calcula con
+     * los valores de la pantalla en el momento del clic, así que acompaña la edición. Mismo valor
+     * que el Mayor tras la última línea del asiento en esa cuenta. null = la línea no tiene saldo.
      */
-    function actualizarSaldosFinales() {
-        const filas = [...document.querySelectorAll('#tbodyAsientoDetalles tr')];
-        const mov = {};
-        filas.forEach(tr => {
-            if (tr.dataset.saldoIni === undefined) return;
-            const cta = tr.querySelector('.cuenta-id')?.value || '';
-            const de = parseFloat(tr.querySelector('.input-debe')?.value || 0) || 0;
-            const ha = parseFloat(tr.querySelector('.input-haber')?.value || 0) || 0;
-            mov[cta] = (mov[cta] || 0) + (de - ha);
+    function saldosDeFila(tr) {
+        if (tr.dataset.saldoIni === undefined) return null;
+        const cta = tr.querySelector('.cuenta-id')?.value || '';
+        let mov = 0;
+        document.querySelectorAll('#tbodyAsientoDetalles tr').forEach(f => {
+            if (f.dataset.saldoIni === undefined) return;
+            if ((f.querySelector('.cuenta-id')?.value || '') !== cta) return;
+            const de = parseFloat(f.querySelector('.input-debe')?.value || 0) || 0;
+            const ha = parseFloat(f.querySelector('.input-haber')?.value || 0) || 0;
+            mov += de - ha;
         });
-        filas.forEach(tr => {
-            const celda = tr.querySelector('.asiento-saldo-fin');
-            if (!celda) return;
-            if (tr.dataset.saldoIni === undefined) { celda.textContent = ''; return; }
-            const cta = tr.querySelector('.cuenta-id')?.value || '';
-            const fin = parseFloat(tr.dataset.saldoIni) + parseInt(tr.dataset.signo, 10) * (mov[cta] || 0);
-            celda.textContent = formatoSaldo(fin);
-        });
+        const ini = parseFloat(tr.dataset.saldoIni);
+        return { ini, fin: ini + parseInt(tr.dataset.signo, 10) * mov };
     }
+
+    // Popover de la columna «Saldos»: uno abierto a la vez; se cierra al hacer clic fuera,
+    // al cambiar montos o cuenta, al quitar la línea y al cerrar el modal.
+    let popoverSaldos = null;
+
+    function cerrarPopoverSaldos() {
+        if (!popoverSaldos) return;
+        popoverSaldos.dispose();
+        popoverSaldos = null;
+    }
+
+    function mostrarPopoverSaldos(btn, tr) {
+        const abiertoEnEste = popoverSaldos && popoverSaldos._element === btn;
+        cerrarPopoverSaldos();
+        if (abiertoEnEste) return; // segundo clic en el mismo botón: solo cierra
+        const s = saldosDeFila(tr);
+        if (!s || typeof bootstrap === 'undefined' || !bootstrap.Popover) return;
+        const cuenta = tr.querySelector('.cuenta-search')?.value || '';
+        const esc = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const contenido = `
+            <div class="small text-muted mb-1 text-truncate" style="max-width:240px;">${esc(cuenta)}</div>
+            <table class="table table-sm mb-0 small" style="min-width:200px;">
+                <tr><td class="text-muted border-0 ps-0">Saldo inicial</td><td class="text-end border-0 pe-0">${formatoSaldo(s.ini)}</td></tr>
+                <tr><td class="fw-semibold border-0 ps-0">Saldo final</td><td class="text-end fw-semibold border-0 pe-0">${formatoSaldo(s.fin)}</td></tr>
+            </table>`;
+        popoverSaldos = new bootstrap.Popover(btn, {
+            container: document.getElementById('modalAsientoContable') || 'body',
+            html: true,
+            sanitize: false,
+            trigger: 'manual',
+            placement: 'left',
+            title: 'Saldos de la cuenta',
+            content: contenido,
+        });
+        popoverSaldos.show();
+    }
+
+    document.addEventListener('click', (ev) => {
+        if (!popoverSaldos) return;
+        if (ev.target.closest('.popover') || ev.target.closest('.btn-saldos-linea')) return;
+        cerrarPopoverSaldos();
+    });
+    // Delegado: en algunas vistas este JS se carga antes que el HTML del modal.
+    document.addEventListener('hide.bs.modal', (ev) => {
+        if (ev.target && ev.target.id === 'modalAsientoContable') cerrarPopoverSaldos();
+    });
 
     window.ASIENTO_guardar = async function () {
         const id = document.getElementById('asiento_id').value;
