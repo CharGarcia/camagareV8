@@ -260,10 +260,20 @@ class AsistenteWhatsappRules
         return (strlen($d) >= 8 && strlen($d) <= 15) ? $d : '';
     }
 
-    /** «VINCULAR 123456» → '123456'; cualquier otro texto → null. */
+    /**
+     * «VINCULAR123456» → '123456'; cualquier otro texto → null.
+     * Tolera cómo lo escribe la gente: mayúsculas o minúsculas, tildes, espacios, guiones o signos
+     * en cualquier parte («Vincular 123 456», «vincular: 123-456.», «*VINCULAR123456*»).
+     * La palabra VINCULAR es obligatoria: seis dígitos solos podrían ser otra cosa.
+     */
     public static function codigoVinculacion(string $texto): ?string
     {
-        return preg_match('/^\s*vincular\s*(\d{6})\s*$/iu', $texto, $m) ? $m[1] : null;
+        if (mb_strlen($texto) > 60) {
+            return null;
+        }
+        $t = strtr(mb_strtolower($texto), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u']);
+        $t = preg_replace('/[^a-z0-9]+/', '', $t);
+        return preg_match('/^vincular(\d{6})$/', (string) $t, $m) ? $m[1] : null;
     }
 
     /** @return array<string, mixed> campos limpios para asistente_config_global (sin secretos) */

@@ -1,6 +1,6 @@
 /**
  * Mi perfil → Asistente por WhatsApp: vincular / desvincular el celular.
- * El usuario ENVÍA «VINCULAR 123456» desde su WhatsApp; así queda probado que el
+ * El usuario ENVÍA «VINCULAR123456» desde su WhatsApp; así queda probado que el
  * número es suyo. El token CSRF lo adjunta public/js/csrf.js.
  */
 (function () {
@@ -30,7 +30,7 @@
         const caja = document.getElementById('perfil-wa-codigo');
         try {
             const r = await post('whatsapp-codigo');
-            const texto = `VINCULAR ${r.codigo}`;
+            const texto = `VINCULAR${r.codigo}`;
             let html = `<div class="border rounded-3 p-2 bg-light">
                 Envía este mensaje desde tu WhatsApp (vence en ${r.minutos} minutos):
                 <div class="fs-5 fw-bold font-monospace my-1">${esc(texto)}</div>`;

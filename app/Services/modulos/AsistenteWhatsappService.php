@@ -23,7 +23,7 @@ use App\Services\LogSistemaService;
  *
  *  1. recibir(): el webhook entrega el mensaje; se guarda una sola vez y la
  *     conversación entra a la cola (espera corta para juntar mensajes seguidos).
- *     «VINCULAR 123456» se atiende al instante: vincula el celular al usuario.
+ *     «VINCULAR123456» se atiende al instante: vincula el celular al usuario.
  *  2. atender(): toma la conversación (candado propio), identifica al usuario por su
  *     celular verificado, resuelve la empresa, valida (empresa activa, horario,
  *     topes, créditos), llama a la IA FUERA de transacción con las herramientas que

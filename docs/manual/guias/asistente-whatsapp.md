@@ -5,7 +5,7 @@ categoria: Guías
 tipo: guia
 visibilidad: todos
 etiquetas: whatsapp, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp, enviar al sri por whatsapp, autorizar factura, factura en borrador, cobrar factura, cobro por whatsapp, registrar cobro, registrar pago de cliente, abono, ingreso por whatsapp
-version: 1.4
+version: 1.5
 orden: 0
 estado: activo
 ---
@@ -17,12 +17,13 @@ sistema escribiendo por WhatsApp, sin abrir el sistema.
 
 1. Entra al sistema y abre **Configuración → Mi perfil**.
 2. En la tarjeta **Asistente por WhatsApp**, pulsa **Vincular mi celular**.
-3. Aparece un mensaje como **VINCULAR 123456**. Envíalo **desde tu WhatsApp**:
+3. Aparece un mensaje como **VINCULAR123456** (todo junto). Envíalo **desde tu WhatsApp**:
    - Con el botón **Abrir WhatsApp y enviar** (número central de CaMaGaRe), o
    - al número de WhatsApp de tu empresa, si tu empresa usa su propio número.
 4. El asistente te confirma que el celular quedó vinculado.
 
-El código vence en 15 minutos y sirve una sola vez. Como lo envías tú, queda comprobado que el
+Si lo escribes a mano, da igual usar mayúsculas o minúsculas, o dejar espacios
+(*vincular 123456* también vale). El código vence en 15 minutos y sirve una sola vez. Como lo envías tú, queda comprobado que el
 celular es tuyo. Un celular solo puede estar vinculado a un usuario.
 
 ## Qué le puedes preguntar
@@ -213,3 +214,5 @@ renuevan el mes siguiente (o el administrador puede pedir más).
 - **1.3** — Notas de voz y reportes programados desde Automatizaciones (16-12-2026).
 - **1.4** — La factura se guarda en borrador y el asistente pregunta si la envía al SRI (segundo
   **SÍ**); cobros de facturas de venta por WhatsApp (crean un Ingreso) (16-12-2026).
+- **1.5** — El código de vinculación se muestra todo junto (VINCULAR123456) y se reconoce aunque
+  se escriba en minúsculas, con espacios o signos (17-12-2026).

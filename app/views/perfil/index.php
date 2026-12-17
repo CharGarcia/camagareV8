@@ -34,8 +34,15 @@ $nivelTexto = match ((int)($usuario['nivel'] ?? 1)) {
 </div>
 <?php endif; ?>
 
-<div class="card shadow-sm" style="max-width: 520px;">
+<?php
+// Tres columnas: Mi perfil | Red Contable | Asistente por WhatsApp (en pantallas angostas, una debajo de otra).
+$whatsapp = $whatsapp ?? null;
+?>
+<div class="row g-3 align-items-stretch">
+<div class="col-12 col-lg-4">
+<div class="card shadow-sm h-100">
     <div class="card-body">
+        <div class="fw-bold mb-3"><i class="bi bi-person-vcard text-primary me-1"></i>Mis datos</div>
         <form method="POST" action="<?= $base ?>/perfil/guardar">
             <div class="mb-3">
                 <label for="nombre" class="form-label">Nombre <span class="text-danger">*</span></label>
@@ -69,28 +76,29 @@ $nivelTexto = match ((int)($usuario['nivel'] ?? 1)) {
         </form>
     </div>
 </div>
+</div>
 
 <?php // Red Contable CaMaGaRe: el panel decide si muestra «Unirme a la Red» o las tareas del miembro. ?>
-<div class="card shadow-sm mt-3" style="max-width: 520px;">
-    <div class="card-body d-flex justify-content-between align-items-center gap-3 flex-wrap">
-        <div>
-            <div class="fw-bold"><i class="bi bi-people text-primary me-1"></i>Red Contable CaMaGaRe</div>
-            <div class="text-muted small">Registra trabajo contable de otras empresas y gana por cada transacción aprobada.</div>
-        </div>
+<div class="col-12 col-lg-4">
+<div class="card shadow-sm h-100">
+    <div class="card-body">
+        <div class="fw-bold mb-1"><i class="bi bi-people text-primary me-1"></i>Red Contable CaMaGaRe</div>
+        <div class="text-muted small mb-3">Registra trabajo contable de otras empresas y gana por cada transacción aprobada.</div>
         <a href="<?= $base ?>/red-contadores" class="btn btn-outline-primary btn-sm text-nowrap">
             <i class="bi bi-box-arrow-in-right"></i> Ir a la Red
         </a>
     </div>
 </div>
+</div>
 
 <?php
 // Asistente por WhatsApp: vincular el celular (solo si el usuario lo tiene habilitado en alguna empresa).
-$whatsapp = $whatsapp ?? null;
 if ($whatsapp):
     $wa = $whatsapp;
     $central = (string) $wa['numero_central'];
 ?>
-<div class="card shadow-sm mt-3" style="max-width: 520px;" id="perfil-whatsapp">
+<div class="col-12 col-lg-4">
+<div class="card shadow-sm h-100" id="perfil-whatsapp">
     <div class="card-body">
         <div class="fw-bold mb-1"><i class="bi bi-whatsapp text-success me-1"></i>Asistente por WhatsApp</div>
         <?php if ($wa['telefono'] !== ''): ?>
@@ -111,6 +119,7 @@ if ($whatsapp):
         <?php endif; ?>
     </div>
 </div>
+</div>
 <script>
     window.PERFIL_WA = <?= json_encode([
         'url'      => rtrim($base, '/') . '/perfil',
@@ -120,3 +129,4 @@ if ($whatsapp):
 </script>
 <script src="<?= $base ?>/js/perfil_whatsapp.js?v=<?= asset_ver('/js/perfil_whatsapp.js') ?>"></script>
 <?php endif; ?>
+</div>

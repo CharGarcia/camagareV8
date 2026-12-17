@@ -6,7 +6,7 @@ ruta_modulo: config/asistente-whatsapp
 tipo: modulo
 visibilidad: superadmin
 etiquetas: asistente whatsapp, número central, numero central, modo compartido, planes de créditos, paquetes de créditos, tope de gasto, costo ia, anthropic, haiku, webhook central, clave secreta, consumo por empresa, documentos por whatsapp, lectura de fotos, notas de voz, openai, transcripción, plantilla de reportes, solicitudes de paquetes, acreditar créditos, mismo número, número compartido, paginador de empresas, ayuda de campos
-version: 1.4
+version: 1.5
 orden: 0
 estado: activo
 ---
@@ -69,7 +69,7 @@ si es la misma app). No hay que tocar el webhook en Meta.
 
 Con el número compartido, el sistema reparte cada mensaje:
 
-- **Al asistente**: los códigos «VINCULAR ######» y los mensajes de usuarios con el celular
+- **Al asistente**: los códigos «VINCULAR######» y los mensajes de usuarios con el celular
   vinculado que tengan alguna empresa en modo compartido.
 - **Al Chat de WhatsApp de la empresa**: todos los demás (clientes, proveedores, usuarios sin
   asistente) y los estados de los mensajes enviados.
@@ -178,3 +178,5 @@ propia pantalla; aquí solo se ve.
   paquetes de las empresas (16-12-2026). Requiere `database/2026-12-16_asistente_whatsapp_fase4.sql`.
 - **1.4** — El número central puede ser el mismo de la empresa que administra el sistema; ayuda
   **(?)** en cada campo; paginador en la pestaña Empresas (16-12-2026).
+- **1.5** — El código de vinculación va todo junto (VINCULAR123456) y se reconoce sin importar
+  mayúsculas, espacios ni signos (17-12-2026).
