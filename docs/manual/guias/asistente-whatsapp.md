@@ -177,7 +177,10 @@ cobro, envío por correo) muestra **🏢 Empresa** debajo del título, y la *ayu
 también dicen en qué empresa estás.
 
 En **Mi perfil**, la tarjeta *Asistente por WhatsApp* muestra si tu celular está vinculado, el
-número al que escribir y la lista de empresas con las que puedes trabajar.
+número al que escribir y la lista de empresas con las que puedes trabajar. Si en alguna de tus
+empresas el asistente está activo pero tu usuario aún no está habilitado, aparece en el recuadro
+**Falta habilitar tu usuario**: el administrador de esa empresa debe activar el interruptor
+*Habilitado* de tu usuario en **Configuración → Asistente WhatsApp**, pestaña **Usuarios**.
 
 Si solo te pregunta por una empresa (o nunca te pregunta), es porque solo en esa tienes el
 asistente habilitado: en cada otra empresa, el administrador debe activarlo en **Configuración →
@@ -269,4 +272,4 @@ saldo que queda.
 - **1.7** — Varias empresas: *cambiar a* nombre o *empresa* número en un paso, y el nombre de la
   empresa en cada propuesta, en la ayuda y en los créditos; Mi perfil muestra las empresas con
   las que puedes usar el asistente; solo vincula su celular quien está habilitado en el asistente
-  de alguna empresa (17-12-2026).
+  de alguna empresa; Mi perfil avisa en qué empresas falta habilitar al usuario (17-12-2026).

@@ -237,6 +237,7 @@ class AsistenteConfigService
             'config'         => $cfg ?? ['modo' => 'apagado'],
             'saldo'          => $this->creditos->saldo($idEmpresa),
             'usuarios'       => $this->repo->usuariosDeEmpresa($idEmpresa),
+            'habilitados'    => $this->repo->usuariosHabilitadosCount($idEmpresa),
             'consumo'        => $this->repo->consumoPorUsuario($idEmpresa, AsistenteCreditosService::periodo()),
             'acciones'       => $this->repo->ultimasAcciones($idEmpresa, 50),
             'movimientos'    => $this->repo->movimientosEmpresa($idEmpresa, 50),
@@ -426,6 +427,8 @@ class AsistenteConfigService
             'numero_central'    => (string) ($g['numero_visible'] ?? ''),
             'empresas_central'  => $this->repo->empresasDelUsuario($idUsuario, 'compartido'),
             'empresas_propio'   => $propios,
+            // Asistente activo en la empresa, pero el usuario aún no está habilitado.
+            'empresas_pendientes' => $this->repo->empresasSinHabilitar($idUsuario),
         ];
     }
 

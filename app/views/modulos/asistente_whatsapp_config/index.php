@@ -44,6 +44,15 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
     celular en <strong>Mi perfil → WhatsApp</strong>.
 </div>
 
+<?php if ($modo !== 'apagado' && (int) ($datos['habilitados'] ?? 0) === 0): ?>
+<div class="alert alert-warning py-2 px-3 small">
+    <i class="bi bi-exclamation-triangle me-1"></i>
+    <strong>El asistente está activo, pero ningún usuario está habilitado</strong>, así que nadie puede usarlo todavía.
+    En la pestaña <strong>Usuarios</strong> active el interruptor <em>Habilitado</em> de cada usuario que lo usará; luego cada uno
+    vincula su celular en <strong>Mi perfil</strong>.
+</div>
+<?php endif; ?>
+
 <ul class="nav nav-tabs small" role="tablist">
     <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#awc-general" type="button"><i class="bi bi-sliders me-1"></i>General</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#awc-usuarios" type="button"><i class="bi bi-people me-1"></i>Usuarios</button></li>

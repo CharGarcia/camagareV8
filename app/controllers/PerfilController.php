@@ -70,7 +70,7 @@ class PerfilController extends Controller
                 return null;
             }
             $d = $svc->datosPerfil($idUsuario);
-            return ($d['telefono'] !== '' || $d['empresas_central'] || $d['empresas_propio']) ? $d : null;
+            return ($d['telefono'] !== '' || $d['empresas_central'] || $d['empresas_propio'] || $d['empresas_pendientes']) ? $d : null;
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['accion' => 'perfil:whatsapp']);
             return null;

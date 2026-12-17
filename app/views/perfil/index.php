@@ -122,7 +122,7 @@ if ($whatsapp):
                     <a class="btn btn-outline-success btn-sm py-0" href="https://wa.me/<?= htmlspecialchars($central) ?>" target="_blank" rel="noopener"
                        title="Abrir el chat en WhatsApp"><i class="bi bi-whatsapp me-1"></i>Abrir</a>
                 </div>
-                <div class="text-muted"><?= count($waCentral) > 1 ? 'Empresas' : 'Empresa' ?> con las que puedes trabajar:</div>
+                <div class="text-muted"><?= count($waCentral) > 1 ? 'Empresas con las que puedes' : 'Empresa con la que puedes' ?> trabajar:</div>
                 <ul class="mb-0 ps-3"><?php foreach ($waCentral as $n): ?><li><?= htmlspecialchars((string) $n) ?></li><?php endforeach; ?></ul>
                 <?php if (count($waCentral) > 1): ?>
                     <div class="text-muted">El asistente te pregunta con cuál trabajar; para cambiar escribe <em>cambiar empresa</em> o <em>cambiar a</em> y el nombre.</div>
@@ -132,12 +132,22 @@ if ($whatsapp):
         <?php if ($waPropio): ?>
             <div class="small mb-2 text-muted">Con su propio número de WhatsApp: <?= htmlspecialchars(implode(', ', $waPropio)) ?>.</div>
         <?php endif; ?>
+        <?php $waPend = $wa['empresas_pendientes'] ?? []; if ($waPend): ?>
+            <div class="small mb-2 p-2 rounded-3 border border-warning border-opacity-50 bg-warning bg-opacity-10">
+                <div class="fw-bold"><i class="bi bi-exclamation-triangle text-warning me-1"></i>Falta habilitar tu usuario</div>
+                <div class="text-muted">El asistente está activo en <?= count($waPend) > 1 ? 'estas empresas' : 'esta empresa' ?>, pero tu usuario no está habilitado, así que aún no puedes usarlo ahí:</div>
+                <ul class="mb-1 ps-3"><?php foreach ($waPend as $p): ?><li><?= htmlspecialchars((string) $p['nombre']) ?></li><?php endforeach; ?></ul>
+                <div class="text-muted">Para que funcione, el administrador de cada empresa debe entrar a <strong>Configuración → Asistente WhatsApp</strong>, pestaña <strong>Usuarios</strong>, y activar el interruptor <em>Habilitado</em> de tu usuario.</div>
+            </div>
+        <?php endif; ?>
         <?php if (!$waCentral && !$waPropio): ?>
-            <div class="small mb-2 text-warning"><i class="bi bi-exclamation-triangle me-1"></i>Tu usuario ya no tiene el asistente habilitado en ninguna empresa. Pídeselo al administrador.</div>
+            <div class="small mb-2 text-warning"><i class="bi bi-exclamation-triangle me-1"></i><?= $wa['telefono'] !== ''
+                ? 'Tu usuario ya no tiene el asistente habilitado en ninguna empresa. Pídeselo al administrador.'
+                : 'Podrás vincular tu celular cuando tu usuario esté habilitado en alguna empresa.' ?></div>
         <?php endif; ?>
         <?php if ($wa['telefono'] !== ''): ?>
             <button type="button" class="btn btn-outline-danger btn-sm" onclick="PERFIL_waDesvincular()"><i class="bi bi-x-circle me-1"></i>Desvincular</button>
-        <?php else: ?>
+        <?php elseif ($waCentral || $waPropio): ?>
             <div class="text-muted small mb-2">Consulta stock, saldos, ventas y reportes; crea facturas, pedidos y proformas; registra cobros. Para empezar, vincula tu celular enviando un código.</div>
             <button type="button" class="btn btn-success btn-sm" id="perfil-wa-generar" onclick="PERFIL_waCodigo()"><i class="bi bi-qr-code me-1"></i>Vincular mi celular</button>
             <div id="perfil-wa-codigo" class="mt-2 small d-none"></div>

@@ -6,7 +6,7 @@ ruta_modulo: modulos/asistente-whatsapp-config
 tipo: modulo
 visibilidad: todos
 etiquetas: asistente whatsapp, bot whatsapp, inteligencia artificial, ia, chatbot, consultar por whatsapp, stock por whatsapp, saldo de clientes por whatsapp, ventas por whatsapp, créditos, creditos del asistente, modo propio, modo compartido, aviso de privacidad, habilitar usuarios, reportes por whatsapp, probar asistente, aviso de créditos, facturar por whatsapp, pedidos por whatsapp, proformas por whatsapp, confirmar con sí, monto máximo, serie por whatsapp, foto de pedido, notas de voz, clave de openai, audio, paquete de créditos, comprar créditos, solicitar créditos, más créditos, reportes programados, cobro por whatsapp, cobrar facturas por whatsapp, ingreso por whatsapp, enviar al sri por whatsapp, factura en borrador
-version: 1.5
+version: 1.6
 orden: 12
 estado: activo
 ---
@@ -58,7 +58,9 @@ Hay dos formas de tenerlo (el **modo**):
 2. Lea el **aviso de privacidad** y marque que lo acepta. Sin eso el asistente no se activa.
 3. Opcional: fije un **horario** de atención y, en modo propio, un **límite de créditos** por mes.
 4. Pulse **Guardar**.
-5. En la pestaña **Usuarios**, active el interruptor de cada usuario que podrá usarlo. La columna
+5. En la pestaña **Usuarios**, active el interruptor de cada usuario que podrá usarlo (mientras
+   no haya ninguno, la pantalla muestra el aviso *El asistente está activo, pero ningún usuario
+   está habilitado*, y en **Mi perfil** el usuario ve que le falta ser habilitado). La columna
    *Celular vinculado* muestra quién ya vinculó su celular.
 6. Cada usuario habilitado vincula su celular en **Mi perfil → WhatsApp**.
 
@@ -263,3 +265,5 @@ enviarlo, *Foto* cuando leyó una foto, *Nota de voz* cuando escuchó un audio y
   asignada, y pueden vincular su celular; ayuda **(?)** en cada campo (16-12-2026).
 - **1.5** — La factura se guarda en borrador y el asistente pregunta si la envía al SRI (segundo
   **SÍ**); **cobros** de facturas de venta por WhatsApp con su serie de Ingresos (16-12-2026).
+- **1.6** — Aviso cuando el asistente está activo sin usuarios habilitados; Mi perfil muestra al
+  usuario las empresas donde le falta ser habilitado, y solo vincula quien está habilitado (17-12-2026).

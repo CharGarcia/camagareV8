@@ -351,6 +351,40 @@ class AsistenteWhatsappRepository extends BaseRepository
         )->execute([':u' => $idUsuario, ':h' => $hash, ':m' => $minutos, ':u2' => $idUsuario]);
     }
 
+    /**
+     * Empresas asignadas al usuario donde el asistente está activo (compartido o propio) pero el
+     * usuario todavía no está habilitado: para avisarle en Mi perfil que falta habilitarlo.
+     */
+    public function empresasSinHabilitar(int $idUsuario): array
+    {
+        $st = $this->db->prepare(
+            "SELECT e.id AS id_empresa, COALESCE(NULLIF(TRIM(e.nombre_comercial), ''), e.nombre) AS nombre, c.modo
+               FROM empresa_asignada ea
+               JOIN empresas e ON e.id = ea.id_empresa AND e.estado = '1' AND e.eliminado = false
+               JOIN asistente_config_empresa c ON c.id_empresa = e.id AND c.eliminado = false AND c.modo IN ('compartido', 'propio')
+              WHERE ea.id_usuario = :u
+                AND NOT EXISTS (SELECT 1 FROM asistente_usuarios_empresa ue
+                                 WHERE ue.id_empresa = e.id AND ue.id_usuario = ea.id_usuario AND ue.eliminado = false)
+              GROUP BY e.id, e.nombre_comercial, e.nombre, c.modo
+              ORDER BY 2, e.id
+              LIMIT 50"
+        );
+        $st->execute([':u' => $idUsuario]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Cuántos usuarios están habilitados en el asistente de la empresa. */
+    public function usuariosHabilitadosCount(int $idEmpresa): int
+    {
+        $st = $this->db->prepare(
+            'SELECT COUNT(*) FROM asistente_usuarios_empresa ue
+               JOIN usuarios u ON u.id = ue.id_usuario AND u.eliminado = false AND u.estado = 1
+              WHERE ue.id_empresa = :e AND ue.eliminado = false'
+        );
+        $st->execute([':e' => $idEmpresa]);
+        return (int) $st->fetchColumn();
+    }
+
     /** ¿El usuario está habilitado en el asistente de alguna empresa (compartido o propio)? */
     public function usuarioConAsistente(int $idUsuario): bool
     {
