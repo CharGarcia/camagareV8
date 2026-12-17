@@ -957,6 +957,35 @@ class AsistenteWhatsappRepository extends BaseRepository
     }
 
     /** Productos activos por id, con lo que necesita una línea de documento. */
+    /** Producto activo de la empresa con ese nombre exacto (sin distinguir mayúsculas ni espacios), para no duplicar servicios. */
+    public function productoIdPorNombre(int $idEmpresa, string $nombre): ?int
+    {
+        $st = $this->db->prepare(
+            "SELECT id FROM productos
+              WHERE id_empresa = :e AND eliminado = false AND COALESCE(status, 1) = 1
+                AND lower(regexp_replace(trim(nombre), '\\s+', ' ', 'g')) = lower(:n)
+              ORDER BY id LIMIT 1"
+        );
+        $st->execute([':e' => $idEmpresa, ':n' => $nombre]);
+        $id = $st->fetchColumn();
+        return $id === false ? null : (int) $id;
+    }
+
+    /** Tarifa de IVA activa (la indicada, o la primera, como FacturaVentaRepository::crearServicioLibre). */
+    public function tarifaIvaLibre(?int $idTarifa): ?array
+    {
+        if ($idTarifa) {
+            $st = $this->db->prepare('SELECT id, porcentaje_iva, codigo FROM tarifa_iva WHERE id = :i AND status = 1');
+            $st->execute([':i' => $idTarifa]);
+            $r = $st->fetch(PDO::FETCH_ASSOC);
+            if ($r) {
+                return $r;
+            }
+        }
+        $r = $this->db->query('SELECT id, porcentaje_iva, codigo FROM tarifa_iva WHERE status = 1 ORDER BY id LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+        return $r ?: null;
+    }
+
     public function productosPorIds(int $idEmpresa, array $ids): array
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));

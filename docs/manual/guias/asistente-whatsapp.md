@@ -4,8 +4,8 @@ resumen: Cómo vincular tu celular y qué le puedes pedir al asistente de CaMaGa
 categoria: Guías
 tipo: guia
 visibilidad: todos
-etiquetas: whatsapp, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp, enviar al sri por whatsapp, autorizar factura, factura en borrador, cobrar factura, cobro por whatsapp, registrar cobro, registrar pago de cliente, abono, ingreso por whatsapp, saldo de créditos, cuántos créditos me quedan, tokens, saldo de tokens, créditos por vencer, aviso de créditos, varias empresas, cambiar de empresa, elegir empresa, otra empresa, no pregunta la empresa
-version: 1.7
+etiquetas: whatsapp, servicio nuevo, crear servicio por whatsapp, registro libre, facturar servicio, cobro con transferencia, cobro con depósito, cobro con cheque, operación bancaria, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp, enviar al sri por whatsapp, autorizar factura, factura en borrador, cobrar factura, cobro por whatsapp, registrar cobro, registrar pago de cliente, abono, ingreso por whatsapp, saldo de créditos, cuántos créditos me quedan, tokens, saldo de tokens, créditos por vencer, aviso de créditos, varias empresas, cambiar de empresa, elegir empresa, otra empresa, no pregunta la empresa
+version: 1.8
 orden: 0
 estado: activo
 ---
@@ -86,6 +86,22 @@ las facturas, la forma de pago. **Nada se guarda todavía.**
 - Por WhatsApp no se anulan, eliminan ni modifican documentos ya emitidos, ni se hacen notas de
   crédito, egresos o pagos: eso se hace en el sistema.
 
+### Facturar un servicio que no está en el catálogo
+
+Si el asistente no encuentra lo que quieres facturar y el establecimiento de la serie tiene
+activo **«Permitir ingreso de registros libremente (solo servicios)»** (Empresa → Configuración
+de facturación), te **pregunta si deseas crear el servicio** y a qué precio sin IVA. Si aceptas:
+
+- La propuesta muestra la línea con 🆕 y el aviso *Servicio nuevo: al confirmar se crea en el
+  catálogo…*, con el IVA por defecto para ítems libres de esa configuración.
+- El servicio se crea en **Productos** (con código automático) **solo al responder SÍ**; si
+  cancelas, no se crea nada.
+- Si ya existe un producto con ese mismo nombre, se usa el del catálogo (no se duplica).
+- Vale para **facturas y proformas**. Los **pedidos** solo admiten productos del catálogo, y un
+  producto con inventario hay que registrarlo en el sistema.
+
+Si la opción está apagada, el asistente te dice que primero hay que crearlo en Productos.
+
 ### Enviar la factura al SRI
 
 Con tu primer **SÍ**, la factura se guarda en **borrador** (todavía no va al SRI) y el asistente
@@ -132,6 +148,11 @@ completo* o *abono*), la forma de cobro y el total. **Nada se guarda todavía.**
 - Sin monto, se cobra todo el saldo de la factura. No se puede cobrar más que el saldo.
 - La forma de cobro es una de las configuradas en tu empresa (Efectivo, bancos, tarjetas…); si
   no la dices o no coincide, el asistente te pregunta cuál.
+- Si la forma de cobro es una **cuenta bancaria**, igual que en Ingresos el asistente te pregunta
+  la **operación bancaria**: *transferencia*, *depósito* o *cheque* (y la referencia, si la
+  tienes). Con **cheque** te pide además el **número del cheque** y su **fecha de cobro** (*hoy*
+  si es al día; máximo un año adelante). La propuesta lo muestra y el Ingreso lo guarda igual
+  que si lo registraras en el sistema.
 - Solo se cobran facturas de venta. Los anticipos, saldos iniciales y la anulación de cobros se
   hacen en el sistema.
 
@@ -273,3 +294,6 @@ saldo que queda.
   empresa en cada propuesta, en la ayuda y en los créditos; Mi perfil muestra las empresas con
   las que puedes usar el asistente; solo vincula su celular quien está habilitado en el asistente
   de alguna empresa; Mi perfil avisa en qué empresas falta habilitar al usuario (17-12-2026).
+- **1.8** — Crear al facturar un servicio que no existe (con «Permitir ingreso de registros
+  libremente»); en cobros con cuenta bancaria, operación (transferencia, depósito o cheque, con
+  número y fecha de cobro del cheque) como en Ingresos (17-12-2026).

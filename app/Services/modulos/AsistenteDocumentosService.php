@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\modulos;
 
+use App\Helpers\Booleano;
 use App\Helpers\ConfigEstablecimiento;
 use App\Helpers\ContextoUsuario;
 use App\Helpers\IvaSubtotal;
@@ -80,7 +81,11 @@ class AsistenteDocumentosService
                      'monto'  => ['type' => 'number', 'description' => 'Valor que se cobra. Omítelo para cobrar todo el saldo.'],
                  ], 'required' => ['numero']]],
                  'forma_cobro' => ['type' => 'string', 'description' => 'Nombre de la forma de cobro (p. ej. Efectivo, Banco Pichincha).'],
-                 'referencia'  => ['type' => 'string', 'description' => 'Opcional: número de transferencia, depósito o cheque, si el usuario lo dio.'],
+                 'operacion_bancaria' => ['type' => 'string', 'enum' => ['TRANSFERENCIA', 'DEPOSITO', 'CHEQUE'],
+                     'description' => 'Solo si la forma de cobro es bancaria: cómo llegó el dinero. Si el usuario no lo dijo, pregúntaselo (el sistema te avisará).'],
+                 'numero_cheque'      => ['type' => 'string', 'description' => 'Solo con CHEQUE: número del cheque.'],
+                 'fecha_cobro_cheque' => ['type' => 'string', 'description' => 'Solo con CHEQUE: fecha en que se puede cobrar (AAAA-MM-DD, o «hoy» si es al día).'],
+                 'referencia'  => ['type' => 'string', 'description' => 'Opcional: número de comprobante de la transferencia o del depósito, si el usuario lo dio.'],
              ], 'required' => ['id_cliente']]];
         }
         $tipos = array_values(array_diff($tipos, ['cobro']));
@@ -99,9 +104,10 @@ class AsistenteDocumentosService
                  'id_cliente' => ['type' => 'integer'],
                  'items'      => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
                      'id_producto'     => ['type' => 'integer'],
+                     'servicio_nuevo'  => ['type' => 'string', 'description' => 'Solo si buscar_producto no lo encontró, la empresa permite crear servicios y el usuario ACEPTÓ crearlo: nombre del servicio (en vez de id_producto). Requiere precio_unitario. Se crea en el catálogo al confirmar.'],
                      'cantidad'        => ['type' => 'number'],
                      'precio_unitario' => ['type' => 'number', 'description' => 'Sin IVA. Omítelo para usar el precio del catálogo; ponlo solo si el usuario lo dijo.'],
-                 ], 'required' => ['id_producto', 'cantidad']]],
+                 ], 'required' => ['cantidad']]],
                  'observaciones' => ['type' => 'string', 'description' => 'Opcional, solo si el usuario la dio.'],
              ], 'required' => ['tipo', 'id_cliente', 'items']]],
             ['nombre' => 'enviar_documento_cliente',
@@ -144,9 +150,46 @@ class AsistenteDocumentosService
             return ['para_ia' => 'La serie configurada para este documento ya no está activa. El administrador debe revisarla en Asistente WhatsApp → General.', 'resumen' => null];
         }
 
+        // Servicios nuevos (registro libre): solo si la serie lo permite; si ya existe uno con
+        // ese nombre se usa el del catálogo (no se duplica).
+        $libre = null;
+        foreach ($items as $k => $it) {
+            if ($it['servicio_nuevo'] === null) {
+                continue;
+            }
+            $idEx = $this->repo->productoIdPorNombre($idEmpresa, $it['servicio_nuevo']);
+            if ($idEx !== null) {
+                $items[$k]['id_producto'] = $idEx;
+                $items[$k]['servicio_nuevo'] = null;
+                continue;
+            }
+            if ($tipo === 'pedido') {
+                return ['para_ia' => 'Los pedidos solo admiten productos del catálogo: «' . $it['servicio_nuevo'] . '» no existe. Dile al usuario que lo cree primero en el sistema (Productos) o que lo facture.', 'resumen' => null];
+            }
+            $libre ??= $this->servicioLibrePunto($ctx['config'], $tipo, $idEmpresa);
+            if ($libre === null) {
+                return ['para_ia' => 'Esta empresa no permite registrar servicios libremente en la serie de ' . $tipo
+                    . ' («Permitir ingreso de registros libremente» está apagado): «' . $it['servicio_nuevo']
+                    . '» debe crearse primero en el sistema (Productos).', 'resumen' => null];
+            }
+        }
+
         $productos = $this->repo->productosPorIds($idEmpresa, array_column($items, 'id_producto'));
         $lineas = [];
         foreach ($items as $i => $it) {
+            if ($it['servicio_nuevo'] !== null) {
+                $pct = (float) $libre['porcentaje_iva'];
+                $precio = (float) $it['precio_unitario'];
+                $lineas[] = [
+                    'id_producto' => null, 'servicio_nuevo' => true, 'codigo' => '', 'codigo_auxiliar' => null,
+                    'nombre' => $it['servicio_nuevo'], 'id_medida' => null,
+                    'cantidad' => $it['cantidad'], 'precio' => round($precio, 6), 'precio_manual' => false,
+                    'pct_iva' => $pct, 'id_tarifa_iva' => $libre['id'] !== null ? (int) $libre['id'] : null,
+                    'codigo_porcentaje' => $pct > 0 ? \App\Helpers\SriIvaHelper::codigoPorcentaje($pct) : (string) ($libre['codigo'] ?? '0'),
+                    'base' => round($it['cantidad'] * $precio, 2),
+                ];
+                continue;
+            }
             $p = $productos[$it['id_producto']] ?? null;
             if (!$p) {
                 return ['para_ia' => 'Línea ' . ($i + 1) . ': el producto ' . $it['id_producto'] . ' no existe o está inactivo.', 'resumen' => null];
@@ -309,6 +352,28 @@ class AsistenteDocumentosService
             return ['para_ia' => 'Pregunta al usuario con qué forma de cobro recibió el dinero. Disponibles: '
                 . implode(', ', array_column($formas, 'nombre')) . '. Luego vuelve a llamar a preparar_cobro con forma_cobro.', 'resumen' => null];
         }
+        // Forma bancaria: como en Ingresos, se indica la operación (y si es cheque, número y fecha de cobro).
+        $operacion = null;
+        $numCheque = null;
+        $fechaCheque = null;
+        if (strtoupper((string) ($forma['tipo'] ?? '')) === 'BANCO') {
+            $operacion = AsistenteWhatsappRules::operacionBancaria((string) ($in['operacion_bancaria'] ?? ''));
+            if ($operacion === null) {
+                return ['para_ia' => '«' . $forma['nombre'] . '» es una cuenta bancaria: PREGÚNTALE al usuario si el dinero llegó por '
+                    . 'transferencia, depósito o cheque, y vuelve a llamar a preparar_cobro con operacion_bancaria '
+                    . '(y, si es cheque, el número del cheque y su fecha de cobro).', 'resumen' => null];
+            }
+            if ($operacion === 'CHEQUE') {
+                $numCheque = mb_substr(trim((string) ($in['numero_cheque'] ?? '')), 0, 50);
+                $fechaCheque = AsistenteWhatsappRules::fechaCobroCheque((string) ($in['fecha_cobro_cheque'] ?? ''));
+                if ($numCheque === '' || $fechaCheque === null) {
+                    return ['para_ia' => 'Para registrar un cobro con cheque, PREGÚNTALE al usuario '
+                        . ($numCheque === '' ? 'el número del cheque' : '') . ($numCheque === '' && $fechaCheque === null ? ' y ' : '')
+                        . ($fechaCheque === null ? 'la fecha de cobro del cheque (AAAA-MM-DD, «hoy» si es al día; máximo un año adelante)' : '')
+                        . ', y vuelve a llamar a preparar_cobro.', 'resumen' => null];
+                }
+            }
+        }
         $punto = $this->repo->puntoEmision((int) ($ctx['config']['id_punto_cobro'] ?? 0), $idEmpresa);
         if (!$punto) {
             return ['para_ia' => 'La serie configurada para los cobros ya no está activa. El administrador debe revisarla en Asistente WhatsApp → General.', 'resumen' => null];
@@ -321,6 +386,7 @@ class AsistenteDocumentosService
             'id_establecimiento' => (int) $punto['id_establecimiento'], 'establecimiento' => (string) $punto['establecimiento'],
             'punto' => (string) $punto['punto'], 'facturas' => array_values($facturas), 'total' => $total,
             'id_forma_cobro' => (int) $forma['id'], 'forma_cobro' => (string) $forma['nombre'], 'referencia' => $ref,
+            'operacion_bancaria' => $operacion, 'numero_cheque' => $numCheque, 'fecha_cobro' => $fechaCheque,
         ];
         $l = ['*Propuesta de cobro*', 'Cliente: ' . $cliente['nombre'] . ' (' . $cliente['identificacion'] . ')', ''];
         foreach ($datos['facturas'] as $f) {
@@ -328,7 +394,12 @@ class AsistenteDocumentosService
                 . ($f['monto'] < $f['saldo'] ? ' (abono; saldo $' . self::dinero($f['saldo']) . ')' : ' (saldo completo)');
         }
         $l[] = '';
-        $l[] = 'Forma de cobro: ' . $forma['nombre'] . ($ref !== '' ? ' · Ref. ' . $ref : '');
+        $nombresOp = ['TRANSFERENCIA' => 'Transferencia', 'DEPOSITO' => 'Depósito', 'CHEQUE' => 'Cheque'];
+        $l[] = 'Forma de cobro: ' . $forma['nombre'] . ($operacion !== null ? ' — ' . $nombresOp[$operacion] : '')
+            . ($ref !== '' ? ' · Ref. ' . $ref : '');
+        if ($operacion === 'CHEQUE') {
+            $l[] = 'Cheque N.º ' . $numCheque . ' · se cobra el ' . date('d-m-Y', strtotime($fechaCheque));
+        }
         $l[] = '*Total cobrado: $' . self::dinero($total) . '*';
         $resumen = implode("\n", $l);
 
@@ -374,6 +445,36 @@ class AsistenteDocumentosService
     // ── Confirmación («SÍ» / «NO», sin IA) ──────────────────────────────────
 
     /** ¿Hay una propuesta pendiente (aunque vencida) del usuario? */
+    /**
+     * Documentos (factura, proforma) en los que el usuario puede crear un servicio nuevo al
+     * vuelo: el establecimiento de su serie tiene «Permitir ingreso de registros libremente».
+     */
+    public function tiposConServicioNuevo(array $config, int $idEmpresa, int $idUsuario, int $nivel): array
+    {
+        $out = [];
+        foreach (array_intersect(['factura', 'proforma'], $this->tiposPermitidos($config, $idEmpresa, $idUsuario, $nivel)) as $tipo) {
+            if ($this->servicioLibrePunto($config, $tipo, $idEmpresa) !== null) {
+                $out[] = $tipo;
+            }
+        }
+        return array_values($out);
+    }
+
+    /** null si la serie del documento no admite ítems libres; si los admite, su tarifa de IVA por defecto. */
+    private function servicioLibrePunto(array $config, string $tipo, int $idEmpresa): ?array
+    {
+        $punto = $this->repo->puntoEmision((int) ($config["id_punto_{$tipo}"] ?? 0), $idEmpresa);
+        if (!$punto) {
+            return null;
+        }
+        $cfg = ConfigEstablecimiento::empresa($idEmpresa, (int) $punto['id_establecimiento'], (int) $punto['id']);
+        if (!Booleano::es($cfg['facturacion_libre'] ?? false)) {
+            return null;
+        }
+        return $this->repo->tarifaIvaLibre(!empty($cfg['id_tarifa_iva_defecto_libre']) ? (int) $cfg['id_tarifa_iva_defecto_libre'] : null)
+            ?? ['id' => null, 'porcentaje_iva' => 0, 'codigo' => '0'];
+    }
+
     public function hayPendiente(int $idEmpresa, int $idUsuario): bool
     {
         return $this->disponible() && $this->repo->propuestaPendiente($idEmpresa, $idUsuario) !== null;
@@ -566,6 +667,9 @@ class AsistenteDocumentosService
         $obs = 'Creado por WhatsApp' . ($obs !== '' ? ' — ' . $obs : '');
 
         if ($tipo === 'pedido') {
+            if (array_filter($datos['lineas'], fn($l) => empty($l['id_producto']))) {
+                throw new \InvalidArgumentException('Los pedidos solo admiten productos del catálogo.');
+            }
             $cab = ['id_cliente' => $datos['id_cliente'], 'fecha_pedido' => $hoy, 'observaciones' => $obs,
                 'id_establecimiento' => $datos['id_establecimiento'], 'id_punto_emision' => $datos['id_punto'],
                 'establecimiento' => $datos['establecimiento'], 'punto_emision' => $datos['punto'], 'token_guardado' => $token];
@@ -578,7 +682,8 @@ class AsistenteDocumentosService
         }
 
         $detalles = array_map(fn($l) => [
-            'id_producto' => $l['id_producto'], 'es_libre' => '0', 'nombre' => $l['nombre'], 'descripcion' => $l['nombre'],
+            'id_producto' => $l['id_producto'], 'es_libre' => empty($l['id_producto']) ? '1' : '0', 'nombre' => $l['nombre'], 'descripcion' => $l['nombre'],
+            'codigo_porcentaje' => $l['codigo_porcentaje'],
             'codigo_principal' => $l['codigo'], 'codigo_auxiliar' => $l['codigo_auxiliar'], 'id_unidad_medida' => $l['id_medida'],
             'cantidad' => $l['cantidad'], 'precio_unitario' => $l['precio'], 'descuento' => 0,
             'precio_total_sin_impuesto' => $l['base'], 'porcentaje_iva' => $l['pct_iva'], 'id_tarifa_iva' => $l['id_tarifa_iva'],
@@ -673,7 +778,10 @@ class AsistenteDocumentosService
                 'recibo_de' => (string) $datos['cliente'], 'id_recibo_cliente' => (int) $datos['id_cliente'],
                 'detalles' => $detalles,
                 'pagos' => [['id_forma_cobro' => (int) $datos['id_forma_cobro'], 'monto' => $total,
-                    'referencia' => $ref !== '' ? $ref : null, 'tipo_operacion_bancaria' => null, 'numero_cheque' => null, 'fecha_cobro' => null]],
+                    'referencia' => $ref !== '' ? $ref : null,
+                    'tipo_operacion_bancaria' => ($datos['operacion_bancaria'] ?? null) ?: null,
+                    'numero_cheque' => ($datos['numero_cheque'] ?? null) ?: null,
+                    'fecha_cobro' => ($datos['fecha_cobro'] ?? null) ?: null]],
             ];
             $id = $ing->crear($payload);
             if ($propia) {
@@ -769,7 +877,13 @@ class AsistenteDocumentosService
         foreach ($d['lineas'] as $x) {
             $l[] = '• ' . self::cantidad((float) $x['cantidad']) . ' × ' . $x['nombre'] . ' — $' . self::dinero((float) $x['precio'])
                 . ($x['precio_manual'] ? ' (precio indicado)' : '') . ' = $' . self::dinero((float) $x['base'])
-                . ($x['pct_iva'] > 0 ? '' : ' (IVA 0%)');
+                . ($x['pct_iva'] > 0 ? '' : ' (IVA 0%)') . (!empty($x['servicio_nuevo']) ? ' 🆕' : '');
+        }
+        $nuevos = array_column(array_filter($d['lineas'], fn($x) => !empty($x['servicio_nuevo'])), 'nombre');
+        if ($nuevos) {
+            $l[] = '';
+            $l[] = '🆕 Servicio nuevo: al confirmar se crea en el catálogo *' . implode('*, *', $nuevos) . '* (IVA '
+                . self::cantidad((float) array_values(array_filter($d['lineas'], fn($x) => !empty($x['servicio_nuevo'])))[0]['pct_iva']) . '%).';
         }
         $l[] = '';
         $l[] = 'Subtotal: $' . self::dinero($d['subtotal']);

@@ -233,8 +233,19 @@ class AsistenteWhatsappRules
         foreach (array_values($items) as $i => $it) {
             $id = (int) ($it['id_producto'] ?? 0);
             $cant = $it['cantidad'] ?? null;
-            if ($id <= 0) {
+            // Servicio nuevo (registro libre): nombre sin espacios dobles, como la factura.
+            $nuevo = trim((string) preg_replace('/\s+/u', ' ', (string) ($it['servicio_nuevo'] ?? '')));
+            if ($id <= 0 && $nuevo === '') {
                 throw new \InvalidArgumentException('Línea ' . ($i + 1) . ': falta id_producto (búscalo con buscar_producto).');
+            }
+            if ($id <= 0) {
+                if (mb_strlen($nuevo) < 3 || mb_strlen($nuevo) > 300) {
+                    throw new \InvalidArgumentException('Línea ' . ($i + 1) . ': el nombre del servicio nuevo debe tener entre 3 y 300 caracteres.');
+                }
+                $pr = $it['precio_unitario'] ?? null;
+                if (!is_numeric($pr) || (float) $pr <= 0) {
+                    throw new \InvalidArgumentException('Línea ' . ($i + 1) . ': para crear el servicio «' . $nuevo . '» pregúntale al usuario el precio sin IVA.');
+                }
             }
             if (!is_numeric($cant) || (float) $cant <= 0 || (float) $cant > 1000000) {
                 throw new \InvalidArgumentException('Línea ' . ($i + 1) . ': la cantidad debe ser mayor que cero.');
@@ -243,7 +254,7 @@ class AsistenteWhatsappRules
             if ($precio !== null && $precio !== '' && (!is_numeric($precio) || (float) $precio < 0)) {
                 throw new \InvalidArgumentException('Línea ' . ($i + 1) . ': precio no válido.');
             }
-            $out[] = ['id_producto' => $id, 'cantidad' => round((float) $cant, 4),
+            $out[] = ['id_producto' => $id, 'servicio_nuevo' => $id > 0 ? null : $nuevo, 'cantidad' => round((float) $cant, 4),
                 'precio_unitario' => $precio === null || $precio === '' ? null : round((float) $precio, 6)];
         }
         return $out;
@@ -260,6 +271,46 @@ class AsistenteWhatsappRules
             $d = '593' . substr($d, 1);
         }
         return (strlen($d) >= 8 && strlen($d) <= 15) ? $d : '';
+    }
+
+    /**
+     * Operación de un cobro por una forma de tipo BANCO, como en Ingresos:
+     * TRANSFERENCIA, DEPOSITO o CHEQUE. null si el texto no es ninguna.
+     */
+    public static function operacionBancaria(string $texto): ?string
+    {
+        $t = self::normalizarTexto($texto);
+        return match (true) {
+            $t === '' => null,
+            (bool) preg_match('/^transf|transferencia|^spi\b/', $t) => 'TRANSFERENCIA',
+            (bool) preg_match('/^deposit|deposito/', $t) => 'DEPOSITO',
+            (bool) preg_match('/^cheque/', $t) => 'CHEQUE',
+            default => null,
+        };
+    }
+
+    /**
+     * Fecha de cobro de un cheque: AAAA-MM-DD, DD-MM-AAAA, DD/MM/AAAA u «hoy»; como en Ingresos,
+     * no más de un año adelante. Devuelve AAAA-MM-DD o null si no es válida.
+     */
+    public static function fechaCobroCheque(string $texto): ?string
+    {
+        $t = trim(mb_strtolower($texto));
+        if ($t === 'hoy' || $t === 'al dia' || $t === 'al día') {
+            return date('Y-m-d');
+        }
+        if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $t, $m)) {
+            [$a, $mes, $d] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+        } elseif (preg_match('#^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$#', $t, $m)) {
+            [$d, $mes, $a] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+        } else {
+            return null;
+        }
+        if (!checkdate($mes, $d, $a)) {
+            return null;
+        }
+        $f = sprintf('%04d-%02d-%02d', $a, $mes, $d);
+        return $f > date('Y-m-d', strtotime('+1 year')) ? null : $f;
     }
 
     /** Minúsculas, sin tildes ni signos, espacios simples (para comparar nombres y comandos). */
