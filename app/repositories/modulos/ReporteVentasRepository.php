@@ -10,6 +10,94 @@ use PDO;
 
 class ReporteVentasRepository extends BaseRepository
 {
+    // ─────────────────────────────────────────────────────────────────────
+    // COMPROBACIÓN CON CONTABILIDAD (Estado de Resultados)
+    //
+    // Definiciones para App\Services\ComprobacionContableService (formato en
+    // App\repositories\ComprobacionContableRepository), con 'solo_periodo': en una cuenta de
+    // resultados lo que se compara es lo que se movió DENTRO del rango, no un saldo acumulado.
+    // Documentos: los mismos que la contabilidad automática contabiliza (Facturas y Notas de
+    // Crédito autorizadas/contabilizadas, Recibos emitidos; SincronizadorAsientosService), en
+    // el ambiente de la empresa, como el resto del cuadre con módulos.
+    // ─────────────────────────────────────────────────────────────────────
+
+    /** Asientos enlazados desde el documento (migrados) de facturas, recibos y NC. */
+    private const COMPROBACION_MIGRADOS = "SELECT id_asiento_contable AS id_asiento, 'factura_venta' AS tipo, id AS id_doc FROM ventas_cabecera WHERE id_empresa = :e AND id_asiento_contable IS NOT NULL
+                     UNION ALL SELECT id_asiento_contable, 'recibo_venta', id FROM recibos_venta_cabecera WHERE id_empresa = :e AND id_asiento_contable IS NOT NULL
+                     UNION ALL SELECT id_asiento_contable, 'nota_credito', id FROM notas_credito_cabecera WHERE id_empresa = :e AND id_asiento_contable IS NOT NULL";
+
+    private function comprobacionBase(): array
+    {
+        $serie = \App\repositories\ComprobacionContableRepository::NUM_SERIE;
+        return [
+            'solo_periodo' => true,
+            'nativos' => ['factura_venta' => 'factura_venta', 'recibo_venta' => 'recibo_venta', 'nota_credito' => 'nota_credito'],
+            'migrados' => self::COMPROBACION_MIGRADOS,
+            'apertura' => false,
+            'numeros' => [
+                'factura_venta' => ['ventas_cabecera', $serie],
+                'recibo_venta' => ['recibos_venta_cabecera', $serie],
+                'nota_credito' => ['notas_credito_cabecera', $serie],
+            ],
+        ];
+    }
+
+    /**
+     * Ventas netas (subtotal sin impuestos, ya con descuentos) contra las cuentas de Subtotal y
+     * de Descuento de Facturas y Recibos de Venta: el asiento acredita la venta bruta y debita el
+     * descuento cuando éste tiene cuenta propia, así que juntas dan la venta neta. − NC.
+     */
+    public function definicionComprobacionVentas(): array
+    {
+        $docs = "SELECT 'factura_venta' AS tipo, v.id AS id_doc, v.fecha_emision AS fecha, COALESCE(v.total_sin_impuestos, 0) AS monto
+                 FROM ventas_cabecera v
+                 WHERE v.id_empresa = :e AND v.eliminado = FALSE
+                   AND v.estado IN ('autorizado', 'contabilizado')
+                   AND v.tipo_ambiente = (SELECT t FROM amb)
+                 UNION ALL
+                 SELECT 'recibo_venta', r.id, r.fecha_emision, COALESCE(r.total_sin_impuestos, 0)
+                 FROM recibos_venta_cabecera r
+                 WHERE r.id_empresa = :e AND r.eliminado = FALSE AND r.estado = 'emitido'
+                   AND r.tipo_ambiente = (SELECT t FROM amb)
+                 UNION ALL
+                 SELECT 'nota_credito', n.id, n.fecha_emision, -COALESCE(n.total_sin_impuestos, 0)
+                 FROM notas_credito_cabecera n
+                 WHERE n.id_empresa = :e AND n.eliminado = FALSE
+                   AND n.estado IN ('autorizado', 'contabilizado')
+                   AND (n.tipo_ambiente IS NULL OR n.tipo_ambiente = (SELECT t FROM amb))";
+
+        return [
+            'conceptos' => ['SUBTOTALFACTURAVENTA', 'SUBTOTALRECIBOVENTA', 'DESCUENTOFACTURAVENTA', 'DESCUENTORECIBOVENTA'],
+            'conceptos_texto' => 'Subtotal y Descuento de Facturas de Venta y de Recibos de Venta',
+            'signo' => -1, // ingreso: saldo = haber − debe
+            'docs' => $docs,
+        ] + $this->comprobacionBase();
+    }
+
+    /**
+     * Costo de ventas según el kardex (lo que salió con cada factura o recibo, menos lo que
+     * volvió con cada nota de crédito) contra las cuentas de Costo de Ventas de Facturas y
+     * Recibos. Mismo valor por movimiento que la comprobación de Inventarios.
+     */
+    public function definicionComprobacionCostoVentas(): array
+    {
+        $docs = "SELECT k.referencia_tipo AS tipo, COALESCE(k.referencia_id, 0) AS id_doc,
+                        k.fecha_movimiento::DATE AS fecha,
+                        CASE WHEN k.tipo_movimiento = 'salida' OR k.cantidad < 0 THEN 1 ELSE -1 END
+                          * ABS(COALESCE(k.costo_total, ABS(k.cantidad) * k.costo_unitario, 0)) AS monto
+                 FROM inventario_kardex k
+                 WHERE k.id_empresa = :e AND k.eliminado = FALSE
+                   AND k.referencia_tipo IN ('factura_venta', 'recibo_venta', 'nota_credito')
+                   AND (k.tipo_ambiente IS NULL OR k.tipo_ambiente = (SELECT t FROM amb))";
+
+        return [
+            'conceptos' => ['COSTOFACTURAVENTA', 'COSTORECIBOVENTA'],
+            'conceptos_texto' => 'Costo de Ventas de Facturas de Venta y de Recibos de Venta',
+            'signo' => 1, // costo: saldo = debe − haber
+            'docs' => $docs,
+        ] + $this->comprobacionBase();
+    }
+
     public function __construct()
     {
         parent::__construct('ventas_cabecera');

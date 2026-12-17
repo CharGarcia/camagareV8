@@ -39,6 +39,10 @@ use PDO;
  *   'numeros'   array   tipo => [tabla, expresión sobre el alias x] con el número a mostrar
  *                       (p. ej. ['factura_venta' => ['ventas_cabecera', self::NUM_SERIE]]).
  *   'params'    array   parámetros extra de 'ctes'/'docs'/'migrados'.
+ *   'solo_periodo' bool (Service) compara solo lo movido dentro del rango (cuentas de resultados).
+ *   'solo_enlazados' bool del lado contable, solo los asientos enlazados a documentos del
+ *                       módulo ('nativos' o 'migrados'); los demás asientos de esas cuentas no
+ *                       se comparan.
  *
  * Placeholders reservados: :e (empresa) y los de fechas (:fi*, :ff*). Los CTE disponibles
  * para las definiciones son `amb` (columna t = tipo_ambiente de la empresa).
@@ -147,6 +151,12 @@ class ComprobacionContableRepository extends BaseRepository
             : 'FALSE';
         $tipoNativo = $casosTipo ? 'CASE ac.modulo_origen ' . implode(' ', $casosTipo) . ' END' : 'NULL';
         $condApertura = !empty($def['apertura']) ? "LOWER(ac.tipo_comprobante) = 'apertura'" : 'FALSE';
+        // 'solo_enlazados': del lado contable solo cuentan los asientos de los documentos del
+        // módulo (nativos o migrados). Para cuentas que también mueven otros procesos (un gasto
+        // recibe egresos, nómina, depreciación, diarios): si no, todo eso saldría como descuadre.
+        $condEnlazados = !empty($def['solo_enlazados'])
+            ? "AND ({$condNativo} OR m.id_asiento IS NOT NULL)"
+            : '';
 
         $cteMigrados = $migrados !== ''
             ? "m AS (SELECT DISTINCT ON (id_asiento) id_asiento, tipo::VARCHAR AS tipo, id_doc FROM ({$migrados}) mm
@@ -183,6 +193,7 @@ class ComprobacionContableRepository extends BaseRepository
                       AND ac.tipo_ambiente = (SELECT t FROM amb)
                       AND " . CierreEjercicioSql::acumulado('ac') . "
                       AND ad.id_cuenta_contable IN ({$cuentas})
+                      {$condEnlazados}
                 ),
                 k AS (
                     SELECT tipo, id_doc,
@@ -323,6 +334,21 @@ class ComprobacionContableRepository extends BaseRepository
     {
         $cuentas = $this->inEnteros($def['cuentas'] ?? []);
         $signo = ((int) ($def['signo'] ?? 1)) < 0 ? -1 : 1;
+        // Con 'solo_enlazados', la misma restricción que sqlCruce(): solo asientos de documentos del módulo.
+        $condEnlazados = '';
+        $params = [];
+        if (!empty($def['solo_enlazados'])) {
+            $modulos = array_map(fn ($m) => $this->literal((string) $m), array_keys($def['nativos'] ?? []));
+            $partes = [$modulos
+                ? 'ac.modulo_origen IN (' . implode(', ', $modulos) . ') AND ac.id_referencia_origen IS NOT NULL'
+                : 'FALSE'];
+            $migrados = trim((string) ($def['migrados'] ?? ''));
+            if ($migrados !== '') {
+                $partes[] = "ac.id IN (SELECT mm.id_asiento FROM ({$migrados}) mm WHERE mm.id_asiento IS NOT NULL)";
+                $params = ($def['params'] ?? []) + [':e' => $idEmpresa];
+            }
+            $condEnlazados = 'AND ((' . implode(') OR (', $partes) . '))';
+        }
         $sql = "SELECT pc.id, pc.codigo, pc.nombre,
                        COALESCE(SUM({$signo} * (ad.debe - ad.haber)) FILTER (WHERE ac.fecha_asiento <  :fi), 0) AS saldo_ini,
                        COALESCE(SUM({$signo} * (ad.debe - ad.haber)) FILTER (WHERE ac.fecha_asiento <= :ff), 0) AS saldo_fin
@@ -334,11 +360,12 @@ class ComprobacionContableRepository extends BaseRepository
                       AND ac.eliminado = FALSE
                       AND ac.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :e2)
                       AND " . CierreEjercicioSql::acumulado('ac') . "
+                      {$condEnlazados}
                 WHERE pc.id_empresa = :e3 AND pc.id IN ({$cuentas})
                 GROUP BY pc.id, pc.codigo, pc.nombre
                 ORDER BY pc.codigo";
         $st = $this->db->prepare($sql);
-        $st->execute([':e1' => $idEmpresa, ':e2' => $idEmpresa, ':e3' => $idEmpresa, ':fi' => $fechaInicio, ':ff' => $fechaFin]);
+        $st->execute($params + [':e1' => $idEmpresa, ':e2' => $idEmpresa, ':e3' => $idEmpresa, ':fi' => $fechaInicio, ':ff' => $fechaFin]);
         return array_map(static fn ($r) => [
             'id' => (int) $r['id'], 'codigo' => $r['codigo'], 'nombre' => $r['nombre'],
             'saldo_ini' => round((float) $r['saldo_ini'], 2), 'saldo_fin' => round((float) $r['saldo_fin'], 2),

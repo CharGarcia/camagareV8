@@ -80,6 +80,26 @@
                 taller_orden: 'Orden de taller',
             },
         },
+        // Estado de Resultados: se compara solo lo movido dentro del período (el inicio es cero).
+        ventas: {
+            etiquetaCuenta: 'cuenta de ventas',
+            etiqueta: 'Según Ventas',
+            nota: '"Según Ventas" es la venta neta del período: el subtotal sin impuestos (ya con descuentos) de las facturas autorizadas y los recibos emitidos, menos el de las notas de crédito autorizadas. Se compara con las cuentas de Subtotal y Descuento de Facturas y Recibos de Venta. Solo cuenta lo movido dentro de las fechas del reporte.',
+            sinCuenta: 'se asigna en Configuración Contable (Subtotal de Facturas y Recibos de Venta)',
+        },
+        costo_ventas: {
+            etiquetaCuenta: 'cuenta de costo de ventas',
+            etiqueta: 'Según Kardex',
+            nota: '"Según Kardex" es el costo con que salió la mercadería de cada factura y recibo de venta, menos el que volvió con cada nota de crédito. Se compara con las cuentas de Costo de Ventas. Solo cuenta lo movido dentro de las fechas del reporte.',
+            sinCuenta: 'se asigna en Configuración Contable (Costo de Ventas)',
+        },
+        gastos_compras: {
+            etiquetaCuenta: 'cuenta de gasto',
+            etiqueta: 'Según Compras',
+            nota: '"Según Compras" es lo que cada compra y liquidación de compra manda al gasto: su subtotal menos las líneas de productos inventariables (esas van a Inventario), más los otros rubros de terceros; las notas de crédito de compra restan. Se compara con las cuentas de Subtotal de Facturas de Compra, contando solo los asientos de compras y liquidaciones (los egresos, roles, depreciaciones y diarios que también usan esas cuentas no entran). Solo cuenta lo movido dentro de las fechas del reporte.',
+            tipos: { compra: 'Comprobante de compra', liquidacion_compra: 'Liquidación de compra' },
+            sinCuenta: 'se asigna en Configuración Contable (Subtotal de Facturas de Compra)',
+        },
     };
 
     let filas = [];
@@ -106,11 +126,11 @@
      * contables y agrega al final la columna «Cuadre», con un botón «Revisar» en la fila de cada
      * cuenta que no cuadra (al final o al inicio del período). El botón abre el detalle documento por documento. No bloquea el reporte.
      */
-    window.EF_cuadreMarcar = async function (desde, hasta) {
+    window.EF_cuadreMarcar = async function (desde, hasta, estado = 'situacion') {
         const miTurno = ++turno;
         filas = [];
         try {
-            const resp = await fetch(`${urlBase}/cuadreModulosAjax?${new URLSearchParams({ fecha_inicio: desde, fecha_fin: hasta })}`,
+            const resp = await fetch(`${urlBase}/cuadreModulosAjax?${new URLSearchParams({ fecha_inicio: desde, fecha_fin: hasta, estado })}`,
                 { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
             if (!(resp.headers.get('content-type') || '').includes('application/json')) throw new Error(`HTTP ${resp.status}`);
             const json = await resp.json();
@@ -129,7 +149,8 @@
                     const clave = `${i}:${filasBalance.indexOf(tr)}`;
                     if (!tr || puestos.has(clave)) return;
                     puestos.add(clave);
-                    const ayuda = `No cuadra con ${f.nombre}. Según el módulo: ${dinero(f.fin.libros)} · según contabilidad: ${dinero(f.fin.contable)}`
+                    const enPeriodo = estado === 'resultados' ? ' en el período' : '';
+                    const ayuda = `No cuadra con ${f.nombre}. Según el módulo${enPeriodo}: ${dinero(f.fin.libros)} · según contabilidad: ${dinero(f.fin.contable)}`
                         + ` · diferencia: ${dinero(f.fin.diferencia)}${descuadra(f.inicio.diferencia) ? ` (al inicio del período: ${dinero(f.inicio.diferencia)})` : ''}. Clic para ver el detalle y corregir.`;
                     const boton = `<button type="button" class="btn btn-warning btn-sm py-0 px-2 ef-btn-cuadre" style="font-size:.72rem;"
                         title="${esc(ayuda)}" onclick="EF_cuadreDetalle(${i})"><i class="bi bi-exclamation-triangle-fill me-1"></i>Revisar</button>`;

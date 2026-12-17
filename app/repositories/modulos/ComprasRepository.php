@@ -44,6 +44,71 @@ class ComprasRepository extends BaseRepository
         } catch (\Throwable $e) {}
     }
 
+    /**
+     * Comprobación con Contabilidad del Estado de Resultados: lo que las compras y
+     * liquidaciones mandan al GASTO contra las cuentas de Subtotal de Compras
+     * (SUBTOTALFACTURACOMPRA, en cualquier nivel de la cascada). Formato en
+     * App\repositories\ComprobacionContableRepository.
+     *
+     * Mismo reparto que AsientoBuilderService::armarDistribucionCompras() /
+     * generarAsientoLiquidacionCompra(): el subtotal menos las líneas de productos
+     * inventariables (que van a Inventario y se comparan como costo de ventas), más los otros
+     * rubros de terceros del XML; las notas de crédito de compra restan. Documentos: los que la
+     * contabilidad automática contabiliza (SincronizadorAsientosService).
+     *
+     * 'solo_enlazados': esas cuentas de gasto también reciben egresos, nómina, depreciación y
+     * diarios; solo se comparan los asientos de las compras y liquidaciones.
+     */
+    public function definicionComprobacionGastosCompras(): array
+    {
+        $esInv = "(d.id_producto IS NOT NULL AND COALESCE(p.inventariable, FALSE) = TRUE
+                   AND COALESCE(p.tipo_produccion, '') <> '02')";
+        $reversa = "'" . implode("', '", \App\Services\modulos\AsientoBuilderService::TIPOS_COMPRA_REVERSA) . "'";
+
+        $docs = "SELECT 'compra' AS tipo, c.id AS id_doc, c.fecha_emision AS fecha,
+                        CASE WHEN COALESCE(NULLIF(TRIM(c.tipo_comprobante), ''), '01') IN ({$reversa}) THEN -1 ELSE 1 END
+                        * (COALESCE(c.total_sin_impuestos, 0) + COALESCE(c.otros_rubros_terceros, 0)
+                           - COALESCE((SELECT SUM(ROUND(d.precio_total_sin_impuesto, 2))
+                                       FROM compras_detalle d LEFT JOIN productos p ON p.id = d.id_producto
+                                       WHERE d.id_compra = c.id AND {$esInv}), 0)) AS monto
+                 FROM compras_cabecera c
+                 WHERE c.id_empresa = :e AND c.eliminado = FALSE
+                   AND UPPER(TRIM(COALESCE(c.estado, ''))) NOT IN ('ANULADO', 'PENDIENTE_APROBACION', 'RECHAZADA')
+                   AND COALESCE(NULLIF(TRIM(c.tipo_comprobante), ''), '01') <> '07'
+                   AND ABS(COALESCE(c.importe_total, 0)) >= 0.01
+                   AND c.tipo_ambiente = (SELECT t FROM amb)
+                 UNION ALL
+                 SELECT 'liquidacion_compra', l.id, l.fecha_emision,
+                        COALESCE(l.total_sin_impuestos, 0)
+                        - COALESCE((SELECT SUM(ROUND(d.precio_total_sin_impuesto, 2))
+                                    FROM liquidaciones_detalle d LEFT JOIN productos p ON p.id = d.id_producto
+                                    WHERE d.id_cabecera = l.id AND {$esInv}), 0)
+                 FROM liquidaciones_cabecera l
+                 WHERE l.id_empresa = :e AND l.eliminado = FALSE
+                   AND l.estado IN ('autorizado', 'contabilizado')
+                   AND ABS(COALESCE(l.importe_total, 0)) >= 0.01
+                   AND (l.tipo_ambiente IS NULL OR l.tipo_ambiente = (SELECT t FROM amb))";
+
+        $migrados = "SELECT id_asiento_contable AS id_asiento, 'compra' AS tipo, id AS id_doc FROM compras_cabecera WHERE id_empresa = :e AND id_asiento_contable IS NOT NULL
+                     UNION ALL SELECT id_asiento_contable, 'liquidacion_compra', id FROM liquidaciones_cabecera WHERE id_empresa = :e AND id_asiento_contable IS NOT NULL";
+
+        return [
+            'conceptos' => ['SUBTOTALFACTURACOMPRA'],
+            'conceptos_texto' => 'Subtotal de Facturas de Compra (gastos y costos que no son inventario)',
+            'signo' => 1, // gasto: saldo = debe − haber
+            'docs' => $docs,
+            'nativos' => ['compra' => 'compra', 'liquidacion_compra' => 'liquidacion_compra'],
+            'migrados' => $migrados,
+            'apertura' => false,
+            'solo_periodo' => true,
+            'solo_enlazados' => true,
+            'numeros' => [
+                'compra' => ['compras_cabecera', "CONCAT(x.establecimiento_prov, '-', x.punto_emision_prov, '-', x.secuencial_prov)"],
+                'liquidacion_compra' => ['liquidaciones_cabecera', \App\repositories\ComprobacionContableRepository::NUM_SERIE],
+            ],
+        ];
+    }
+
     public function query(string $sql, array $params = []): \PDOStatement
     {
         $st = $this->db->prepare($sql);

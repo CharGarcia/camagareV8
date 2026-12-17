@@ -43,7 +43,7 @@ class ComprobacionContableService
         if ($def === null) {
             return ['sin_cuentas' => true];
         }
-        $t = $this->repository->getTotales($def, $idEmpresa, $fechaInicio, $fechaFin);
+        $t = $this->totales($def, $idEmpresa, $fechaInicio, $fechaFin);
         return ['sin_cuentas' => false, 'cuentas' => $def['cuentas_detalle']] + $this->saldos($t);
     }
 
@@ -81,6 +81,38 @@ class ComprobacionContableService
         return $def;
     }
 
+    /**
+     * Totales de cada lado. Con 'solo_periodo' (cuentas de resultados: ventas, costo de
+     * ventas) cuenta solo lo movido dentro del rango: el inicio queda en cero en los dos lados
+     * y el fin es el movimiento del período, así una diferencia de años anteriores no se arrastra.
+     */
+    private function totales(array $def, int $idEmpresa, string $fechaInicio, string $fechaFin): array
+    {
+        $t = $this->repository->getTotales($def, $idEmpresa, $fechaInicio, $fechaFin);
+        if (!empty($def['solo_periodo'])) {
+            $t = [
+                'doc_ini' => 0.0, 'cont_ini' => 0.0,
+                'doc_fin' => $t['doc_fin'] - $t['doc_ini'],
+                'cont_fin' => $t['cont_fin'] - $t['cont_ini'],
+            ];
+        }
+        return $t;
+    }
+
+    /** Saldo de cada cuenta del módulo (con 'solo_periodo', su movimiento del rango). */
+    private function saldosCuentas(array $def, int $idEmpresa, string $fechaInicio, string $fechaFin): array
+    {
+        $cuentas = $this->repository->getSaldosPorCuenta($def, $idEmpresa, $fechaInicio, $fechaFin);
+        if (!empty($def['solo_periodo'])) {
+            foreach ($cuentas as &$c) {
+                $c['saldo_fin'] = round($c['saldo_fin'] - $c['saldo_ini'], 2);
+                $c['saldo_ini'] = 0.0;
+            }
+            unset($c);
+        }
+        return $cuentas;
+    }
+
     /** Saldos redondeados de cada lado y sus diferencias, a partir de los totales. */
     private function saldos(array $t): array
     {
@@ -106,7 +138,7 @@ class ComprobacionContableService
             return ['sin_cuentas' => true, 'conceptos' => $conceptosTexto];
         }
 
-        $t = $this->repository->getTotales($def, $idEmpresa, $fechaInicio, $fechaFin);
+        $t = $this->totales($def, $idEmpresa, $fechaInicio, $fechaFin);
         $saldos = $this->saldos($t);
         $limite = self::LIMITE_PARTIDAS;
         $partidas = $this->repository->getPartidas($def, $idEmpresa, $fechaInicio, $fechaFin, $limite + 1);
@@ -138,7 +170,7 @@ class ComprobacionContableService
 
         return [
             'sin_cuentas' => false,
-            'cuentas' => $this->repository->getSaldosPorCuenta($def, $idEmpresa, $fechaInicio, $fechaFin),
+            'cuentas' => $this->saldosCuentas($def, $idEmpresa, $fechaInicio, $fechaFin),
             'fecha_inicio' => $fechaInicio,
             'fecha_fin' => $fechaFin,
             // Naturaleza de las cuentas (1 deudora, −1 acreedora): la usa el asiento de ajuste

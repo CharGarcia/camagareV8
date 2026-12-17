@@ -4,11 +4,13 @@ declare(strict_types=1);
 namespace App\Services\modulos;
 
 use App\repositories\modulos\ActivoFijoRepository;
+use App\repositories\modulos\ComprasRepository;
 use App\repositories\modulos\ControlBancarioRepository;
 use App\repositories\modulos\CuentasPorCobrarRepository;
 use App\repositories\modulos\CuentasPorPagarRepository;
 use App\repositories\modulos\FormaPagoRepository;
 use App\repositories\modulos\ReporteInventarioRepository;
+use App\repositories\modulos\ReporteVentasRepository;
 use App\Rules\modulos\ControlBancarioRules;
 use App\Services\ComprobacionContableService;
 use App\Services\LogSistemaService;
@@ -141,6 +143,35 @@ class CuadreModulosService
         return ['fecha_inicio' => $fechaInicio, 'fecha_fin' => $fechaFin, 'filas' => $filas];
     }
 
+    /**
+     * Estado de Resultados: ventas y costo de ventas según los documentos contra sus cuentas,
+     * medidos solo dentro del período (ver ReporteVentasRepository, 'solo_periodo').
+     * clave => [repositorio, método de la definición, nombre].
+     */
+    private const RESULTADOS = [
+        'ventas'         => [ReporteVentasRepository::class, 'definicionComprobacionVentas', 'Ventas (Facturas, Recibos y Notas de Crédito)'],
+        'costo_ventas'   => [ReporteVentasRepository::class, 'definicionComprobacionCostoVentas', 'Costo de Ventas (Kardex)'],
+        'gastos_compras' => [ComprasRepository::class, 'definicionComprobacionGastosCompras', 'Gastos de Compras (Compras y Liquidaciones)'],
+    ];
+
+    private function definicionResultados(string $modulo): array
+    {
+        [$clase, $metodo] = self::RESULTADOS[$modulo];
+        return (new $clase())->{$metodo}();
+    }
+
+    /** Una fila por comparación del Estado de Resultados, con lo movido en el período de cada lado. */
+    public function resumenResultados(int $idEmpresa, string $fechaInicio, string $fechaFin): array
+    {
+        $this->validarPeriodo($fechaInicio, $fechaFin);
+        $filas = [];
+        foreach (self::RESULTADOS as $clave => [, , $nombre]) {
+            $r = $this->comprobacion->resumir($this->definicionResultados($clave), $idEmpresa, $fechaInicio, $fechaFin);
+            $filas[] = ['modulo' => $clave, 'id_forma' => null, 'nombre' => $nombre] + $r;
+        }
+        return ['fecha_inicio' => $fechaInicio, 'fecha_fin' => $fechaFin, 'filas' => $filas];
+    }
+
     /** Filas por forma de pago no bancaria: módulo => prefijo del nombre. */
     private const POR_FORMA = [
         'caja'     => 'Caja: ',
@@ -232,6 +263,9 @@ class CuadreModulosService
         if (isset(self::POR_FORMA[$modulo])) {
             $grupo = $this->grupoCaja($this->formasDe($modulo, $idEmpresa), $idForma);
             return $this->comprobacion->comprobar($this->definicionGrupo($modulo, $grupo), $idEmpresa, $fechaInicio, $fechaFin);
+        }
+        if (isset(self::RESULTADOS[$modulo])) {
+            return $this->comprobacion->comprobar($this->definicionResultados($modulo), $idEmpresa, $fechaInicio, $fechaFin);
         }
         if (isset(self::ACTIVOS[$modulo])) {
             return $this->comprobacion->comprobar($this->definicionActivos($idEmpresa, self::ACTIVOS[$modulo][0]), $idEmpresa, $fechaInicio, $fechaFin);

@@ -1043,12 +1043,15 @@ class EstadosFinancierosController extends BaseModuloController
     /**
      * "Cuadre con módulos": saldo de cada cuenta bancaria, Cuentas por Cobrar, Cuentas por
      * Pagar e Inventarios según el módulo y según la contabilidad (solo lectura).
+     * Con ?estado=resultados: ventas y costo de ventas del período (Estado de Resultados).
      */
     public function cuadreModulosAjax(): void
     {
         $this->requireLeer();
-        $this->responderJsonComprobacion(fn (int $idEmpresa, string $desde, string $hasta) =>
-            (new \App\Services\modulos\CuadreModulosService())->resumen($idEmpresa, $desde, $hasta));
+        $resultados = ($_GET['estado'] ?? '') === 'resultados';
+        $this->responderJsonComprobacion(fn (int $idEmpresa, string $desde, string $hasta) => $resultados
+            ? (new \App\Services\modulos\CuadreModulosService())->resumenResultados($idEmpresa, $desde, $hasta)
+            : (new \App\Services\modulos\CuadreModulosService())->resumen($idEmpresa, $desde, $hasta));
     }
 
     /** Detalle documento por documento de una fila del cuadre (?modulo=&forma=). */

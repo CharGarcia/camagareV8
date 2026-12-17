@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/estados_financieros
 tipo: modulo
 visibilidad: todos
-etiquetas: estados financieros, cuadre con modulos, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior, datos societarios, socios, accionistas, nomina de socios, administradores, gerente general, presidente, comisario, capital suscrito, capital pagado, expediente supercias, objeto social, niif para pymes, marco contable, representante legal, correo del contador, personalizar, quitar columna codigo, ocultar filtros, pdf horizontal, presentacion anual, paquete anual, estados financieros comparativos, año anterior, notas explicativas, notas a los estados financieros, supercias, superintendencia de compañias, balance anual, estado de cambios en el patrimonio pdf, estado de flujos de efectivo pdf, cerrar presentacion, actualizar cifras, informe de gerencia, informe del gerente, informe del comisario, acta de junta general, acta de junta universal, junta ordinaria, quorum, convocatoria, destino de utilidades, reserva legal, dividendos, utilidades acumuladas, nomina de administradores, documentos para la superintendencia, aprobacion de balances, firma electronica, firmar balances, firmar estados financieros, firma del contador, firma de socios, p12, pfx, firmaec, enlace de firma, firmar por correo, documentos firmados, varias firmas en un pdf, zip, paquete de entrega, cargar a la superintendencia, portal supercias, informe de auditoria externa, auditoria externa, anexos, subir pdf, primer ejercicio, primer año, compañia nueva, sin año anterior, sin comparativo, un solo año, borrador del informe, redactar informe de gerencia, redactar acta, sello de firma, firma visible, firmado electronicamente por, ver la firma en el pdf
-version: 1.34
+etiquetas: estados financieros, cuadre con modulos, compras vs gastos, gastos no cuadran con compras, cuadre de gastos, compras sin asiento, ventas vs contabilidad, ventas no cuadran con ingresos, cuadre de ventas, costo de ventas vs kardex, cuadre del estado de resultados, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior, datos societarios, socios, accionistas, nomina de socios, administradores, gerente general, presidente, comisario, capital suscrito, capital pagado, expediente supercias, objeto social, niif para pymes, marco contable, representante legal, correo del contador, personalizar, quitar columna codigo, ocultar filtros, pdf horizontal, presentacion anual, paquete anual, estados financieros comparativos, año anterior, notas explicativas, notas a los estados financieros, supercias, superintendencia de compañias, balance anual, estado de cambios en el patrimonio pdf, estado de flujos de efectivo pdf, cerrar presentacion, actualizar cifras, informe de gerencia, informe del gerente, informe del comisario, acta de junta general, acta de junta universal, junta ordinaria, quorum, convocatoria, destino de utilidades, reserva legal, dividendos, utilidades acumuladas, nomina de administradores, documentos para la superintendencia, aprobacion de balances, firma electronica, firmar balances, firmar estados financieros, firma del contador, firma de socios, p12, pfx, firmaec, enlace de firma, firmar por correo, documentos firmados, varias firmas en un pdf, zip, paquete de entrega, cargar a la superintendencia, portal supercias, informe de auditoria externa, auditoria externa, anexos, subir pdf, primer ejercicio, primer año, compañia nueva, sin año anterior, sin comparativo, un solo año, borrador del informe, redactar informe de gerencia, redactar acta, sello de firma, firma visible, firmado electronicamente por, ver la firma en el pdf
+version: 1.36
 orden: 50
 estado: activo
 ---
@@ -779,6 +779,43 @@ el PDF ni en el Excel.
 Lo ve quien tiene acceso a Estados Financieros; no hace falta tener permiso en
 los otros módulos.
 
+## Cuadre en el Estado de Resultados: ventas contra ingresos, costo de ventas contra kardex y compras contra gastos
+
+Al mostrar el **Estado de Resultados** aparece la misma columna **Cuadre**, con
+el botón **Revisar** en las cuentas de ventas, de costo de ventas o de gastos que no
+coinciden con lo que registran los documentos. Funciona igual que en el Estado
+de Situación (aparece después de pintar el reporte, no sale en PDF ni Excel y
+no hay botones con centro de costo, proyecto, por periodos ni en otro
+establecimiento), con una diferencia: aquí se compara **solo lo movido entre
+las fechas del reporte**, no un saldo acumulado, así que una diferencia de un
+año anterior no aparece en el reporte de este año.
+
+| Comparación | Según el módulo | Contra qué cuentas |
+|-------------|-----------------|--------------------|
+| Ventas | Subtotal sin impuestos (ya con descuentos) de las Facturas de Venta autorizadas y los Recibos de Venta emitidos, menos el de las Notas de Crédito autorizadas | Las cuentas de **Subtotal** y **Descuento** de Facturas y Recibos de Venta en Configuración Contable |
+| Costo de Ventas | El costo con que salió la mercadería en el kardex con cada factura y recibo, menos el que volvió con cada nota de crédito | Las cuentas de **Costo de Ventas** de Facturas y Recibos de Venta |
+| Gastos de Compras | Lo que cada compra y liquidación de compra manda al gasto: su subtotal menos las líneas de productos inventariables (esas van a Inventario), más los otros rubros de terceros; las notas de crédito de compra restan | Las cuentas de **Subtotal** de Facturas de Compra (por proveedor, ítem, categoría o general) |
+
+- Las facturas en **borrador** y los recibos en **borrador** no cuentan como
+  venta aquí, porque todavía no llevan asiento. Si una factura en borrador sí
+  tiene asiento, sale en el detalle como *asiento de un documento que el módulo
+  no cuenta*: su venta está en la contabilidad pero no en el Reporte de Ventas.
+- Una venta sin asiento, un asiento de venta manual o un asiento cuyo valor no
+  es el del documento salen en el detalle, documento por documento, con el
+  botón para abrir cada asiento y corregirlo.
+- En **Gastos de Compras** solo se comparan los asientos de compras y
+  liquidaciones. Las mismas cuentas de gasto reciben también egresos, roles de
+  pago, depreciaciones y asientos de diario: esos no entran en la comparación,
+  porque no vienen de una compra. Entran las compras registradas, aprobadas o
+  autorizadas (no las anuladas, rechazadas ni pendientes de aprobación) y las
+  liquidaciones autorizadas.
+- Una compra sin asiento sale en el detalle como *documento sin asiento*: el
+  gasto está en Compras pero todavía no en la contabilidad.
+- Diferencias de un centavo en una compra vienen del ajuste de redondeo del IVA
+  que el asiento lleva al gasto.
+- La descripción del botón dice el total del período según el módulo, según la
+  contabilidad y la diferencia.
+
 ## Errores frecuentes
 
 - **Faltan movimientos del mes**: hay asientos pendientes; acéptelos al abrir.
@@ -812,6 +849,8 @@ los otros módulos.
 
 ## Historial de cambios
 
+- **1.36** — El cuadre del **Estado de Resultados** compara también las **compras y liquidaciones** con las cuentas de gasto (Subtotal de Facturas de Compra).
+- **1.35** — El **Estado de Resultados** también muestra la columna **Cuadre**: compara las ventas del período (facturas, recibos y notas de crédito) con las cuentas de ingresos por ventas, y el costo de ventas del kardex con las cuentas de costo de ventas.
 - **1.34** — Las firmas electrónicas de la Presentación anual se ven en la página: sello sobre la línea de firma con el nombre, la fecha y el emisor del certificado.
 - **1.33** — Opción **Primer ejercicio** en la Presentación anual: estados, notas e informes con un solo año, sin la columna del año anterior. El informe de gerencia y el acta salen como borrador completo, redactado con las cifras del año, en lugar de espacios en blanco.
 - **1.32** — Pestaña **Entrega** en la Presentación anual: estado de cada documento, adjuntos en PDF (informe de auditoría externa y otros anexos) y **ZIP** de entrega con los documentos firmados, los adjuntos y un índice. Las firmas reconocen la cédula en cualquier campo de texto del certificado, también en las extensiones de la entidad certificadora.

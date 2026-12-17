@@ -771,11 +771,12 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                 EF_empRender = EF_EMPRESA_ACTUAL;
                 document.getElementById('content-reporte').innerHTML = EF_avisoPeriodosCerrados(json.avisoPeriodosCerrados) + html;
                 EF_actualizarStats(tipoReporteActivo, json.data.totales || {});
-                // Cuadre con módulos: botón en cada cuenta del balance que no cuadra con su módulo.
+                // Cuadre con módulos: botón en cada cuenta que no cuadra con su módulo (balance:
+                // bancos, cartera, inventario…; resultados: ventas y costo de ventas del período).
                 // Sin filtro de centro de costo ni proyecto (los módulos no los distinguen).
-                if (tipoReporteActivo === 'situacion' && (est === '' || est === 'todos')
+                if ((tipoReporteActivo === 'situacion' || tipoReporteActivo === 'resultados') && (est === '' || est === 'todos')
                     && !(parseInt(centro) > 0) && !(parseInt(proyecto) > 0) && typeof EF_cuadreMarcar === 'function') {
-                    EF_cuadreMarcar(fInicio, fFin);
+                    EF_cuadreMarcar(fInicio, fFin, tipoReporteActivo);
                 }
             } else {
                 Swal.fire({ icon: 'error', title: 'Error', text: json.error || 'Error al generar el reporte' });
