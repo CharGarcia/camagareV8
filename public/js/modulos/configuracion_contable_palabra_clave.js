@@ -541,7 +541,7 @@
         let p = w ? w.getAttribute('data-sr-w') : (fr ? fraseDe((srv.items[parseInt(fr.getAttribute('data-sr-frase'), 10)] || {}).item) : '');
         if (!p) return;
         const i = srv.elegidas.findIndex(q => norm(q) === norm(p));
-        if (i >= 0) srv.elegidas.splice(i, 1); else if (srv.elegidas.length < 30) srv.elegidas.push(p);
+        if (i >= 0) srv.elegidas.splice(i, 1); else if (srv.elegidas.length < 100) srv.elegidas.push(p);
         pintarSinReglaVentana();
     }
 

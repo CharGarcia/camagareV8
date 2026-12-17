@@ -257,7 +257,7 @@ Compras*. Se aplican también a las **Liquidaciones de Compra**.
   aplica (por ejemplo `aceite`, para que *ACEITE EXTRA VIRGEN* no vaya a
   combustibles).
 - Cada palabra lleva de 2 a 60 caracteres: letras, números, espacios y `. - / &`,
-  y empieza y termina en letra o número. Hasta 30 palabras por lista.
+  y empieza y termina en letra o número. Hasta 100 palabras por lista.
 
 ### Crear una regla
 
@@ -1011,7 +1011,7 @@ aprobación queda en el historial (log del sistema) con quién la aprobó.
 
 ## Historial de cambios
 
-- **1.55** — **Ítems sin regla** en *Reglas por palabra clave*: pestaña en la ventana de la regla y botón en el acordeón con las descripciones de compras que hoy no toma ninguna regla (van a la General). Un clic en una palabra la agrega a la regla (o a *Excluir*); la lista marca y esconde lo que la regla ya tomaría, así se ve qué falta.
+- **1.55** — **Ítems sin regla** en *Reglas por palabra clave*: pestaña en la ventana de la regla y botón en el acordeón con las descripciones de compras que hoy no toma ninguna regla (van a la General). Un clic en una palabra la agrega a la regla (o a *Excluir*); la lista marca y esconde lo que la regla ya tomaría, así se ve qué falta. Cada regla admite ahora hasta **100** palabras y 100 exclusiones (antes 30).
 - **1.54** — Sección **Cuentas que propone la Red Contable**: al aprobarse una propuesta, la cuenta se pone solo donde faltaba y se generan los asientos del periodo.
 - **1.53** — **Aplicar a compras ya contabilizadas** en la lista de proveedores de una regla por palabra clave: muestra qué asientos ya generados cambian (cuenta de antes y de después) y los rehace con la configuración de hoy. Deja fuera los corregidos a mano, los de períodos cerrados, los migrados y los de otro ambiente.
 - **1.52** — El acceso a la lista de proveedores de una regla por palabra clave es un botón **Proveedores** en la tabla y también **Ver proveedores** en la ventana de editar la regla.

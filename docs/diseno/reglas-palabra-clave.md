@@ -181,7 +181,7 @@ explicar asientos que salieron con una cuenta inesperada.
   para la tabla, cobertura por regla, vista previa, choques. Toda consulta con `id_empresa` y
   `eliminado = false`.
 - **Rules** `ReglaPalabraClaveRules`: nombre obligatorio y único; al menos una palabra; cada
-  palabra de 2 a 60 caracteres, como máximo 30 palabras y 30 exclusiones; una palabra no puede
+  palabra de 2 a 60 caracteres, como máximo 100 palabras y 100 exclusiones (subido de 30 el 17-12-2026); una palabra no puede
   estar a la vez en Palabras y en Excluir; proveedor de la empresa; prioridad 1–999.
 - **Service** `ReglaPalabraClaveService`: normaliza, arma y escapa los patrones; crear /
   editar / apagar / eliminar en transacción con `LogSistemaService`. Eliminar la regla elimina

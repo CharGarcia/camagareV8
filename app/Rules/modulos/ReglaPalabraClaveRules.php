@@ -13,7 +13,7 @@ use Exception;
  */
 class ReglaPalabraClaveRules
 {
-    public const MAX_PALABRAS = 30;
+    public const MAX_PALABRAS = 100;
 
     /**
      * Valida y limpia los datos de una regla. Devuelve
