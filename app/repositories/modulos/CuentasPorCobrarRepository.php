@@ -2133,6 +2133,11 @@ class CuentasPorCobrarRepository extends BaseRepository
                 'retencion_venta' => 'retencion_venta', 'ingreso' => 'ingreso',
             ],
             'migrados' => $migrados,
+            // Facturas, NC y ND en borrador: suman en la cartera (se pueden cobrar), pero aún no
+            // tienen asiento. El detalle las muestra aparte («Borrador sin asiento»).
+            'borradores' => "SELECT 'factura_venta' AS tipo, id AS id_doc FROM ventas_cabecera WHERE id_empresa = :e AND eliminado = FALSE AND LOWER(estado) = 'borrador'
+                             UNION ALL SELECT 'nota_credito', id FROM notas_credito_cabecera WHERE id_empresa = :e AND eliminado = FALSE AND LOWER(estado) = 'borrador'
+                             UNION ALL SELECT 'nota_debito', id FROM nota_debito_cabecera WHERE id_empresa = :e AND eliminado = FALSE AND LOWER(estado) = 'borrador'",
             // Facturas, recibos y NC migrados del sistema anterior: su asiento lleva la cartera a la
             // cuenta de clientes que se usaba allá. Es la línea del grupo 1 por el total del documento.
             'cartera_migrados' => [

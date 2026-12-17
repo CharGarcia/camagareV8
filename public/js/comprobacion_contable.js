@@ -61,7 +61,8 @@
         const m = opciones.modulo || 'el módulo';
         return {
             cuadra:            { txt: 'Cuadra', cls: 'success', ayuda: 'El documento y su asiento mueven lo mismo en el período.' },
-            solo_documento:    { txt: 'Documento sin asiento', cls: 'warning', ayuda: `El documento suma en ${m}, pero no tiene ningún asiento contabilizado (borrador, pendiente de contabilizar, o un movimiento que no genera asiento, como un ajuste).` },
+            borrador:          { txt: 'Borrador sin asiento', cls: 'secondary', ayuda: `Documento en borrador: suma en ${m}, pero todavía no tiene asiento. Lo normal es que lo tenga al autorizarlo; no es un error de la contabilidad.` },
+            solo_documento:    { txt: 'Documento sin asiento', cls: 'warning', ayuda: `El documento suma en ${m}, pero no tiene ningún asiento contabilizado (pendiente de contabilizar, una cuenta sin configurar, o un movimiento que no genera asiento, como un ajuste).` },
             sin_cuenta_modulo: { txt: `Asiento sin ${opciones.etiquetaCuenta || 'las cuentas comparadas'}`, cls: 'warning', ayuda: `El documento tiene asiento, pero ninguna de sus líneas afecta ${opciones.etiquetaCuenta ? 'la ' + opciones.etiquetaCuenta : 'las cuentas comparadas'} (p. ej. una factura migrada del sistema anterior, que solo registró la venta sin el costo, o una cuenta mal configurada). El número del asiento lo abre.` },
             solo_contabilidad: { txt: 'Solo en contabilidad', cls: 'info', ayuda: `Asiento sin un documento de ${m} detrás (manual, migrado o de otro módulo).` },
             fuera_modulo:      { txt: 'Documento que no suma aquí', cls: 'danger', ayuda: `El asiento es de un documento que ${m} no cuenta: anulado, eliminado, en un estado que no suma, o que no se aplica a ningún documento del módulo.` },

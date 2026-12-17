@@ -48,6 +48,9 @@ use PDO;
  *   'solo_enlazados' bool del lado contable, solo los asientos enlazados a documentos del
  *                       módulo ('nativos' o 'migrados'); los demás asientos de esas cuentas no
  *                       se comparan.
+ *   'borradores' string SQL con columnas tipo, id_doc: documentos del módulo en borrador.
+ *                       Si no tienen asiento, el detalle los marca 'borrador' y no
+ *                       'solo_documento' (aún no se contabilizan: es lo esperado).
  *
  * Placeholders reservados: :e (empresa) y los de fechas (:fi*, :ff*). Los CTE disponibles
  * para las definiciones son `amb` (columna t = tipo_ambiente de la empresa).
@@ -362,6 +365,7 @@ class ComprobacionContableRepository extends BaseRepository
      * fecha. Por cada uno: efecto_doc / efecto_contable (lo que suma dentro del rango en cada
      * lado), diferencia y clase:
      *  - cuadra:            sin diferencia.
+     *  - borrador:          documento en borrador ('borradores') sin asiento todavía.
      *  - solo_documento:    el documento no tiene ningún asiento contabilizado.
      *  - sin_cuenta_modulo: el documento tiene asiento (id_asiento_doc), pero ninguna de sus
      *                       líneas afecta las cuentas comparadas.
@@ -396,7 +400,15 @@ class ComprobacionContableRepository extends BaseRepository
             ? '(ac.id_referencia_origen = p.id_doc AND (ac.modulo_origen::text, p.tipo::text) IN (' . implode(', ', $pares) . '))'
             : 'FALSE';
 
+        // Documentos en borrador (opcional, 'borradores' de la definición): sin asiento todavía,
+        // es lo normal; se separan de los «documento sin asiento» que sí deberían tenerlo.
+        $borradores = trim((string) ($def['borradores'] ?? ''));
+        $cteBorradores = $borradores !== ''
+            ? "bo AS (SELECT DISTINCT tipo::VARCHAR AS tipo, id_doc::INT AS id_doc FROM ({$borradores}) bb),"
+            : "bo AS (SELECT NULL::VARCHAR AS tipo, NULL::INT AS id_doc WHERE FALSE),";
+
         $sql = $this->sqlCruce($def) . ",
+                {$cteBorradores}
                 p AS (
                     SELECT j.*,
                            CASE WHEN fecha_doc BETWEEN :fi1 AND :ff1 THEN monto_doc ELSE 0 END AS efecto_doc,
@@ -416,6 +428,8 @@ class ComprobacionContableRepository extends BaseRepository
                        oa.id AS id_asiento_doc, oa.numero_comprobante AS numero_asiento_doc,
                        CASE WHEN ABS(p.efecto_doc - p.efecto_contable) <= 0.005 THEN 'cuadra'
                             WHEN p.monto_asiento IS NULL AND oa.id IS NOT NULL THEN 'sin_cuenta_modulo'
+                            WHEN p.monto_asiento IS NULL
+                                 AND EXISTS (SELECT 1 FROM bo WHERE bo.tipo = p.tipo AND bo.id_doc = p.id_doc) THEN 'borrador'
                             WHEN p.monto_asiento IS NULL THEN 'solo_documento'
                             WHEN p.monto_doc IS NULL AND p.tipo = 'asiento' THEN 'solo_contabilidad'
                             WHEN p.monto_doc IS NULL THEN 'fuera_modulo'

@@ -5555,7 +5555,8 @@ class AsientoBuilderService
         $sinConceptoCabecera = ($egreso['concepto_nombre'] ?? null) === null;
         $respaldoLineas = $sinConceptoCabecera ? $this->conceptoMigracionRespaldo($db, $idEmpresa, 'egreso') : null;
         [$lineasCartera, $totalCartera, $refCarteraNoResuelta, $montoNoResuelto, $docsNoResueltos] = $this->contrapartidaCarteraCompras($db, $idEmpresa, $idEgreso);
-        if ($totalCartera > 0) {
+        // $totalCartera es neto (las notas de crédito cruzadas restan; sus líneas van al Haber).
+        if ($lineasCartera) {
             foreach ($lineasCartera as $l) {
                 $detalles[] = $l;
             }
@@ -5898,6 +5899,8 @@ class AsientoBuilderService
         $docsPorCuenta   = []; // id_cuenta => tipo_documento => [secuencial corto => true]
         $docsNoResueltos = []; // tipo_documento => [secuencial corto => true] (sin asiento propio)
         $montoNoResuelto = []; // tipo_documento => monto pagado de documentos sin asiento propio
+        $lineasNc        = []; // id_cuenta => línea al HABER de las notas de crédito cruzadas
+        $ncPorCuenta     = []; // id_cuenta => [secuencial corto => true]
         $totalResuelto = 0.0;
 
         foreach ($documentos as $doc) {
@@ -5905,7 +5908,17 @@ class AsientoBuilderService
             $idDoc       = (int) $doc['id_referencia_documento'];
             $totalPagado = round((float) $doc['total_pagado'], 2);
             $moduloOrigen = self::MODULO_ORIGEN_CARTERA_COMPRAS[$tipoDoc] ?? null;
-            if ($totalPagado <= 0 || $moduloOrigen === null) {
+            if (abs($totalPagado) < 0.005 || $moduloOrigen === null) {
+                continue;
+            }
+            // Nota de crédito de compra cruzada en el egreso contra facturas del mismo proveedor
+            // (va en negativo: resta de lo que se paga). Su asiento DEBITÓ la Cuenta por Pagar;
+            // el egreso la devuelve al HABER de esa misma cuenta. Sin esto el Debe (facturas)
+            // superaba al Haber (forma de pago) justo por el valor de la nota de crédito.
+            if ($totalPagado < 0) {
+                $this->cruzarNotaCreditoCompras($db, $idEmpresa, $moduloOrigen, $tipoDoc, $idDoc,
+                    -$totalPagado, (string) ($doc['numero_documento'] ?? ''), $lineasNc, $ncPorCuenta);
+                $totalResuelto = round($totalResuelto + $totalPagado, 2);
                 continue;
             }
 
@@ -5976,13 +5989,83 @@ class AsientoBuilderService
             }
         }
         unset($linea);
+        foreach ($lineasNc as $idCuenta => &$linea) {
+            $nums = array_keys($ncPorCuenta[$idCuenta] ?? []);
+            $linea['referencia_detalle'] = mb_substr($nums
+                ? 'Cruce nota de crédito de compra ' . implode(', ', $nums)
+                : 'Cruce nota de crédito de compra', 0, 500);
+        }
+        unset($linea);
 
         // Tercer elemento: referencia para el tramo que cae al concepto ("Pago factura de compra
         // 42869") o '' si todos los documentos resolvieron por su propio asiento.
         $this->sumarCarteraSinReferencia($db, 'egreso', $idEgreso, $montoNoResuelto, $docsNoResueltos);
         $refNoResueltos = self::referenciaCartera('Pago', self::ETIQUETA_DOC_CARTERA_COMPRAS, $docsNoResueltos);
 
-        return [array_values($lineasPorCuenta), $totalResuelto, $refNoResueltos, $montoNoResuelto, $docsNoResueltos];
+        return [array_merge(array_values($lineasPorCuenta), array_values($lineasNc)), $totalResuelto, $refNoResueltos, $montoNoResuelto, $docsNoResueltos];
+    }
+
+    /**
+     * Nota de crédito de compra cruzada en un egreso ($monto > 0, lo que se descuenta): línea al
+     * HABER de la misma Cuenta por Pagar que su propio asiento debitó (repartida como ella). Si
+     * la nota no tiene asiento propio, va a la Cuenta por Pagar oficial de su tipo (con las
+     * cuentas propias del proveedor, si las tiene). Sin ninguna cuenta, se anota el faltante.
+     */
+    private function cruzarNotaCreditoCompras(
+        \PDO $db, int $idEmpresa, string $moduloOrigen, string $tipoDoc, int $idDoc, float $monto,
+        string $numeroDocumento, array &$lineasNc, array &$ncPorCuenta
+    ): void {
+        $st = $db->prepare(
+            "SELECT d.id_cuenta_contable, SUM(d.debe) AS monto
+               FROM asientos_contables_cabecera c
+               JOIN asientos_contables_detalle d ON d.id_asiento = c.id
+              WHERE c.modulo_origen = :mod AND c.id_referencia_origen = :id_doc
+                AND c.id_empresa = :emp AND c.eliminado = false AND c.estado != 'anulado'
+                AND d.eliminado = false AND d.debe > 0
+              GROUP BY d.id_cuenta_contable"
+        );
+        $st->execute([':mod' => $moduloOrigen, ':id_doc' => $idDoc, ':emp' => $idEmpresa]);
+        $lineas = $this->soloLineasDeCartera(
+            $db, $idEmpresa, $st->fetchAll(\PDO::FETCH_ASSOC), self::SLOT_CARTERA_COMPRAS[$tipoDoc] ?? ''
+        );
+        $total = round((float) array_sum(array_column($lineas, 'monto')), 2);
+
+        if (empty($lineas) || $total <= 0) {
+            $stProv = $db->prepare('SELECT id_proveedor FROM compras_cabecera WHERE id = :id AND id_empresa = :emp');
+            $stProv->execute([':id' => $idDoc, ':emp' => $idEmpresa]);
+            $idProveedor = (int) ($stProv->fetchColumn() ?: 0);
+            $comp = self::COMPORTAMIENTO_POR_DOC_CARTERA[$tipoDoc] ?? null;
+            $oficial = $comp !== null
+                ? $this->programadoRepo->getCuentaOficialPorComportamiento($idEmpresa, $comp, $idProveedor ?: null, 'proveedor')
+                : null;
+            $idCuenta = (int) ($oficial['id_cuenta'] ?? 0);
+            if ($idCuenta <= 0) {
+                $this->registrarFaltante('Falta configurar la Cuenta por Pagar de Facturas de Compra (para cruzar la nota de crédito '
+                    . ($numeroDocumento !== '' ? $numeroDocumento . ' ' : '') . 'en el egreso).');
+                return;
+            }
+            $lineas = [['id_cuenta_contable' => $idCuenta, 'monto' => $monto]];
+            $total = $monto;
+        }
+
+        $numCorto = self::secuencialCorto($numeroDocumento);
+        $acumulado = 0.0;
+        $ultima = null;
+        foreach ($lineas as $l) {
+            $idCuenta = (int) $l['id_cuenta_contable'];
+            $parte = round($monto * round((float) $l['monto'], 2) / $total, 2);
+            $lineasNc[$idCuenta] ??= ['id_cuenta_contable' => $idCuenta, 'debe' => 0.0, 'haber' => 0.0, 'referencia_detalle' => ''];
+            $lineasNc[$idCuenta]['haber'] = round($lineasNc[$idCuenta]['haber'] + $parte, 2);
+            if ($numCorto !== '') {
+                $ncPorCuenta[$idCuenta][$numCorto] = true;
+            }
+            $acumulado = round($acumulado + $parte, 2);
+            $ultima = $idCuenta;
+        }
+        $dif = round($monto - $acumulado, 2);
+        if (abs($dif) >= 0.01 && $ultima !== null) {
+            $lineasNc[$ultima]['haber'] = round($lineasNc[$ultima]['haber'] + $dif, 2);
+        }
     }
 
     /** Comportamiento (cuenta oficial de Configuración Contable) de cada tipo de documento de cartera. */

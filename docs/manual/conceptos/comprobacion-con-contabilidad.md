@@ -4,8 +4,8 @@ resumen: Cómo leer la pantalla "Comprobación con Contabilidad" de Inventarios,
 categoria: Contabilidad
 tipo: concepto
 visibilidad: todos
-etiquetas: comprobar con contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, comprobacion con contabilidad, cuadre contable, cuadrar con contabilidad, conciliar con contabilidad, no cuadra con contabilidad, diferencia con contabilidad, saldo contable, mayor, mayor comparado, cartera vs contabilidad, inventario vs contabilidad, kardex vs contabilidad, cuentas por cobrar vs mayor, cuentas por pagar vs mayor, sin asiento contable, solo en contabilidad, asiento sin documento, documento anulado con asiento, monto distinto, fecha en otro periodo, empieza descuadrado, diferencia acumulada, cuenta contable del modulo, configuracion contable, auditoria contable, saldos iniciales, apertura
-version: 1.3
+etiquetas: borrador sin asiento, factura en borrador, documento sin asiento, comprobar con contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, comprobacion con contabilidad, cuadre contable, cuadrar con contabilidad, conciliar con contabilidad, no cuadra con contabilidad, diferencia con contabilidad, saldo contable, mayor, mayor comparado, cartera vs contabilidad, inventario vs contabilidad, kardex vs contabilidad, cuentas por cobrar vs mayor, cuentas por pagar vs mayor, sin asiento contable, solo en contabilidad, asiento sin documento, documento anulado con asiento, monto distinto, fecha en otro periodo, empieza descuadrado, diferencia acumulada, cuenta contable del modulo, configuracion contable, auditoria contable, saldos iniciales, apertura
+version: 1.5
 orden: 30
 estado: activo
 ---
@@ -94,7 +94,8 @@ movimientos; si hay más, acorte el período.
 | Situación | Qué pasa | Qué revisar |
 |-----------|----------|-------------|
 | Cuadra | El documento y su asiento mueven lo mismo | Nada |
-| Documento sin asiento | El documento suma en el módulo, pero no tiene **ningún** asiento contabilizado (borrador, pendiente de contabilizar, o un movimiento que no genera asiento, como un ajuste) | Generarlo desde Auditoría Contable; en un borrador, se genera al autorizarlo |
+| Borrador sin asiento | Documento **en borrador** que suma en el módulo (en Cuentas por Cobrar, una factura, nota de crédito o de débito sin autorizar, que ya se puede cobrar) y todavía no tiene asiento. Es lo esperado, no un error de la contabilidad | Autorizarlo, o anularlo si no va |
+| Documento sin asiento | El documento suma en el módulo, pero no tiene **ningún** asiento contabilizado (pendiente de contabilizar, una cuenta sin configurar, o un movimiento que no genera asiento, como un ajuste) | Generarlo desde el aviso de asientos pendientes o desde la pestaña **Asiento contable** del documento (**Guardar asiento**) |
 | Asiento sin cuenta de *(inventario, por cobrar…)* | El documento **sí tiene asiento**, pero ninguna de sus líneas toca las cuentas comparadas. Típico de las **facturas migradas** del sistema anterior, que solo registraron la venta sin el costo contra inventario. El número del asiento (atenuado) lo abre | La cuenta en Configuración Contable y regenerar el asiento; en lo migrado, un asiento de ajuste a la fecha de la migración |
 | Solo en contabilidad | Asiento sin un documento del módulo detrás (manual, migrado o de otro módulo) | Si el asiento manual corresponde, o si debió hacerse con un documento |
 | Documento que no suma aquí | El asiento es de un documento que el módulo no cuenta: anulado, eliminado, en un estado que no suma, o que no se aplica a ningún documento del módulo (p. ej. una retención sin factura) | Anular el asiento del documento anulado, o enlazar el documento |
@@ -161,6 +162,7 @@ submódulo *Estados financieros*.
 
 ## Historial de cambios
 
+- **1.5** (17-12-2026) — Nueva situación **Borrador sin asiento**: los documentos en borrador (por ahora, las facturas, notas de crédito y de débito de Cuentas por Cobrar) ya no salen como *Documento sin asiento*, que queda para los que sí deberían tener asiento.
 - **1.4** — Botón **Generar asiento de ajuste** (desde Estados financieros): propone un asiento por la diferencia para que el usuario elija la contrapartida y lo guarde.
 - **1.3** — Comparación de **tarjetas por liquidar** (en Estados financieros) y de **activos fijos** (costo y depreciación acumulada).
 - **1.2** — La situación *Sin asiento contable* se separa en **Documento sin asiento** (no tiene ninguno) y **Asiento sin cuenta de…** (tiene asiento, pero no toca las cuentas comparadas, como las facturas migradas sin costo de ventas), con enlace a ese asiento.
