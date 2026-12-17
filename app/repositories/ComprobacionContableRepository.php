@@ -324,6 +324,40 @@ class ComprobacionContableRepository extends BaseRepository
     }
 
     /**
+     * Lo movido DENTRO del período por mes: los documentos por tipo (y si restan) y la
+     * contabilidad. Mismo cruce que getTotales(), así que la suma de los meses da su
+     * movimiento del período (doc_fin − doc_ini, cont_fin − cont_ini).
+     * @return list<array{mes:string,tipo:?string,resta:bool,doc:float,cont:float}>
+     */
+    public function getTotalesPorMes(array $def, int $idEmpresa, string $fechaInicio, string $fechaFin): array
+    {
+        $sql = $this->sqlCruce($def) . "
+                SELECT mes, tipo, resta, SUM(doc) AS doc, SUM(cont) AS cont
+                FROM (
+                    SELECT TO_CHAR(fecha_doc, 'YYYY-MM') AS mes, tipo::TEXT AS tipo, (monto_doc < 0) AS resta,
+                           monto_doc AS doc, 0::NUMERIC AS cont
+                    FROM j WHERE fecha_doc BETWEEN :fi1 AND :ff1
+                    UNION ALL
+                    SELECT TO_CHAR(fecha_asiento, 'YYYY-MM'), NULL, FALSE, 0, monto_asiento
+                    FROM j WHERE fecha_asiento BETWEEN :fi2 AND :ff2
+                ) x
+                GROUP BY mes, tipo, resta
+                ORDER BY mes";
+        $st = $this->db->prepare($sql);
+        $st->execute(($def['params'] ?? []) + [
+            ':e' => $idEmpresa,
+            ':fi1' => $fechaInicio, ':ff1' => $fechaFin, ':fi2' => $fechaInicio, ':ff2' => $fechaFin,
+        ]);
+        return array_map(static fn (array $r): array => [
+            'mes'   => (string) $r['mes'],
+            'tipo'  => $r['tipo'] !== null ? (string) $r['tipo'] : null,
+            'resta' => (bool) $r['resta'],
+            'doc'   => (float) $r['doc'],
+            'cont'  => (float) $r['cont'],
+        ], $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
+    }
+
+    /**
      * Movimientos DEL PERÍODO de los dos lados, cruzados documento por documento, en orden de
      * fecha. Por cada uno: efecto_doc / efecto_contable (lo que suma dentro del rango en cada
      * lado), diferencia y clase:

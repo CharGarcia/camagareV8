@@ -48,6 +48,24 @@ class ComprobacionContableService
     }
 
     /**
+     * Lo movido dentro del período, mes a mes, de los dos lados (documentos por tipo y
+     * contabilidad). Para las comparaciones del Estado de Resultados; ver
+     * ComprobacionContableRepository::getTotalesPorMes().
+     */
+    public function resumirPorMes(array $def, int $idEmpresa, string $fechaInicio, string $fechaFin): array
+    {
+        $def = $this->prepararDefinicion($def, $idEmpresa, $fechaInicio, $fechaFin);
+        if ($def === null) {
+            return ['sin_cuentas' => true];
+        }
+        return [
+            'sin_cuentas' => false,
+            'cuentas' => $def['cuentas_detalle'],
+            'filas' => $this->repository->getTotalesPorMes($def, $idEmpresa, $fechaInicio, $fechaFin),
+        ];
+    }
+
+    /**
      * Saldo de cada cuenta al inicio y al fin del período (signo: 1 deudora, −1 acreedora).
      * Para módulos con su propio cruce (Control Bancario) que muestran la pantalla común.
      */

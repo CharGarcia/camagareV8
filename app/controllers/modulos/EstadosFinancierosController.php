@@ -1054,6 +1054,18 @@ class EstadosFinancierosController extends BaseModuloController
             : (new \App\Services\modulos\CuadreModulosService())->resumen($idEmpresa, $desde, $hasta));
     }
 
+    /**
+     * Botones «Comparar con ventas / compras» del Estado de Resultados: documentos del
+     * período contra la contabilidad, mes a mes (?modulo=ventas|gastos_compras). Solo lectura.
+     */
+    public function comparacionMensualAjax(): void
+    {
+        $this->requireLeer();
+        $modulo = (string) ($_GET['modulo'] ?? '');
+        $this->responderJsonComprobacion(fn (int $idEmpresa, string $desde, string $hasta) =>
+            (new \App\Services\modulos\CuadreModulosService())->comparacionMensual($idEmpresa, $modulo, $desde, $hasta));
+    }
+
     /** Detalle documento por documento de una fila del cuadre (?modulo=&forma=). */
     public function cuadreModuloDetalleAjax(): void
     {

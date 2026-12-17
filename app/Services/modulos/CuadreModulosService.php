@@ -172,6 +172,107 @@ class CuadreModulosService
         return ['fecha_inicio' => $fechaInicio, 'fecha_fin' => $fechaFin, 'filas' => $filas];
     }
 
+    /**
+     * Botones «Comparar con ventas / compras» del Estado de Resultados: qué columnas de
+     * documentos muestra cada comparación. Clave de columna => tipo del cruce; con ':resta'
+     * cuenta solo los documentos de ese tipo que restan (notas de crédito de compra, que en
+     * la definición de compras son 'compra' con monto negativo).
+     */
+    private const COMPARAR = [
+        'ventas' => [
+            'titulo'      => 'Ventas vs. Ingresos',
+            'contabilidad' => 'Ingresos por ventas (contabilidad)',
+            'columnas'    => ['facturas' => 'factura_venta', 'recibos' => 'recibo_venta', 'notas_credito' => 'nota_credito'],
+            'nombres'     => ['facturas' => 'Facturas', 'recibos' => 'Recibos', 'notas_credito' => '(−) Notas de crédito'],
+        ],
+        'gastos_compras' => [
+            'titulo'      => 'Compras vs. Gastos',
+            'contabilidad' => 'Gastos de compras (contabilidad)',
+            'columnas'    => ['compras' => 'compra', 'liquidaciones' => 'liquidacion_compra', 'notas_credito' => 'compra:resta'],
+            'nombres'     => ['compras' => 'Compras', 'liquidaciones' => 'Liquidaciones', 'notas_credito' => '(−) Notas de crédito'],
+        ],
+    ];
+
+    private const MESES = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
+        'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
+    /**
+     * Estado de Resultados: documentos del período (por tipo) contra la contabilidad, mes a
+     * mes. Es el mismo cruce del aviso de descuadre (resumenResultados), desglosado.
+     */
+    public function comparacionMensual(int $idEmpresa, string $modulo, string $fechaInicio, string $fechaFin): array
+    {
+        $this->validarPeriodo($fechaInicio, $fechaFin);
+        if (!isset(self::COMPARAR[$modulo])) {
+            throw new \InvalidArgumentException('Comparación no reconocida.');
+        }
+        $conf = self::COMPARAR[$modulo];
+        $base = [
+            'modulo' => $modulo,
+            'nombre' => self::RESULTADOS[$modulo][2],
+            'titulo' => $conf['titulo'],
+            'etiqueta_contabilidad' => $conf['contabilidad'],
+            'columnas' => $conf['nombres'],
+            'fecha_inicio' => $fechaInicio,
+            'fecha_fin' => $fechaFin,
+        ];
+        $r = $this->comprobacion->resumirPorMes($this->definicionResultados($modulo), $idEmpresa, $fechaInicio, $fechaFin);
+        if (!empty($r['sin_cuentas'])) {
+            return $base + ['sin_cuentas' => true];
+        }
+
+        // Todos los meses del período, aunque no tengan movimiento.
+        $vacio = array_fill_keys(array_keys($conf['columnas']), 0.0) + ['otros' => 0.0, 'documentos' => 0.0, 'contabilidad' => 0.0];
+        $meses = [];
+        $d = new \DateTimeImmutable(substr($fechaInicio, 0, 7) . '-01');
+        $fin = substr($fechaFin, 0, 7);
+        while ($d->format('Y-m') <= $fin) {
+            $meses[$d->format('Y-m')] = $vacio;
+            $d = $d->modify('+1 month');
+        }
+
+        $porTipo = array_flip($conf['columnas']);
+        foreach ($r['filas'] as $f) {
+            if (!isset($meses[$f['mes']])) {
+                continue;
+            }
+            if ($f['tipo'] === null) {
+                $meses[$f['mes']]['contabilidad'] += $f['cont'];
+                continue;
+            }
+            $col = ($f['resta'] && isset($porTipo[$f['tipo'] . ':resta'])) ? $porTipo[$f['tipo'] . ':resta']
+                : ($porTipo[$f['tipo']] ?? 'otros');
+            $meses[$f['mes']][$col] += $f['doc'];
+            $meses[$f['mes']]['documentos'] += $f['doc'];
+        }
+
+        $filas = [];
+        $total = ['mes' => '', 'etiqueta' => 'TOTAL'] + $vacio;
+        foreach ($meses as $mes => $v) {
+            $fila = ['mes' => $mes, 'etiqueta' => self::MESES[(int) substr($mes, 5, 2)] . ' ' . substr($mes, 0, 4),
+                     // Fechas del mes dentro del período, para abrir su detalle documento por documento.
+                     'desde' => max($fechaInicio, $mes . '-01'),
+                     'hasta' => min($fechaFin, (new \DateTimeImmutable($mes . '-01'))->format('Y-m-t'))];
+            foreach ($v as $k => $monto) {
+                $fila[$k] = round($monto, 2);
+                $total[$k] += $monto;
+            }
+            $fila['diferencia'] = round($fila['documentos'] - $fila['contabilidad'], 2);
+            $filas[] = $fila;
+        }
+        foreach ($vacio as $k => $_) {
+            $total[$k] = round($total[$k], 2);
+        }
+        $total['diferencia'] = round($total['documentos'] - $total['contabilidad'], 2);
+
+        return $base + [
+            'sin_cuentas' => false,
+            'cuentas' => array_map(static fn (array $c): array => ['codigo' => $c['codigo'] ?? '', 'nombre' => $c['nombre'] ?? ''], $r['cuentas']),
+            'filas' => $filas,
+            'total' => $total,
+        ];
+    }
+
     /** Filas por forma de pago no bancaria: módulo => prefijo del nombre. */
     private const POR_FORMA = [
         'caja'     => 'Caja: ',

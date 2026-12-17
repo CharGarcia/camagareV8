@@ -129,6 +129,7 @@
     window.EF_cuadreMarcar = async function (desde, hasta, estado = 'situacion') {
         const miTurno = ++turno;
         filas = [];
+        if (estado === 'resultados') compararBotones(desde, hasta);
         try {
             const resp = await fetch(`${urlBase}/cuadreModulosAjax?${new URLSearchParams({ fecha_inicio: desde, fecha_fin: hasta, estado })}`,
                 { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
@@ -191,12 +192,17 @@
     window.EF_cuadreDetalle = function (i) {
         const f = filas[i];
         if (!f) return;
-        const m = MODULOS[f.modulo] || {};
-        const params = new URLSearchParams({ modulo: f.modulo });
-        if (f.id_forma) params.set('forma', f.id_forma);
+        abrirDetalle(f.modulo, f.nombre, periodo.desde, periodo.hasta, f.id_forma);
+    };
+
+    /** Pantalla común documento por documento de un módulo, en las fechas dadas. */
+    function abrirDetalle(modulo, nombre, desde, hasta, idForma = null) {
+        const m = MODULOS[modulo] || {};
+        const params = new URLSearchParams({ modulo });
+        if (idForma) params.set('forma', idForma);
         CMG_comprobacionContable.abrir({
             url: `${urlBase}/cuadreModuloDetalleAjax?${params}`,
-            modulo: f.nombre,
+            modulo: nombre,
             etiquetaLibros: m.etiqueta,
             etiquetaCuenta: m.etiquetaCuenta,
             nota: m.nota,
@@ -204,8 +210,152 @@
             // Asiento de ajuste: solo con permiso de crear en Asientos Contables (el servidor
             // lo vuelve a validar al guardar).
             ajuste: !!window.EF_PUEDE_CREAR_ASIENTO,
-            desde: periodo.desde,
-            hasta: periodo.hasta,
+            desde,
+            hasta,
         });
+    }
+
+    // ── «Comparar con ventas / compras» (Estado de Resultados) ─────────────────────────────
+    // Botón en el título de INGRESOS (ventas) y de COSTOS y GASTOS (compras), siempre, cuadre
+    // o no. Abre una ventana con los documentos del período mes a mes contra la contabilidad.
+    // Servidor: CuadreModulosService::comparacionMensual(). Solo la empresa actual (la vista
+    // marca sus filas de grupo con data-ef-grupo).
+    const COMPARAR_GRUPO = { INGRESOS: ['ventas', 'Comparar con ventas'], COSTOS: ['gastos_compras', 'Comparar con compras'], GASTOS: ['gastos_compras', 'Comparar con compras'] };
+    const fechaDMY = f => f ? `${f.substring(8, 10)}-${f.substring(5, 7)}-${f.substring(0, 4)}` : '';
+    let comparacion = null; // última respuesta, para abrir el detalle de un mes
+
+    function compararBotones(desde, hasta) {
+        document.querySelectorAll('#content-reporte tr[data-ef-grupo]').forEach(tr => {
+            const conf = COMPARAR_GRUPO[tr.dataset.efGrupo];
+            const td = tr.cells[0];
+            if (!conf || !td || td.querySelector('.ef-btn-comparar')) return;
+            td.insertAdjacentHTML('beforeend',
+                ` <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 ms-2 ef-btn-comparar" style="font-size:.72rem;"
+                    title="Documentos del período mes a mes contra la contabilidad"
+                    onclick="EF_compararAbrir('${conf[0]}', '${esc(desde)}', '${esc(hasta)}')"><i class="bi bi-arrow-left-right me-1"></i>${esc(conf[1])}</button>`);
+        });
+    }
+
+    function modalComparar() {
+        let el = document.getElementById('modalEfComparar');
+        if (el) return el;
+        document.body.insertAdjacentHTML('beforeend', `
+            <div class="modal fade" id="modalEfComparar" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-xl modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header py-2">
+                            <h5 class="modal-title fw-bold" id="efCompararTitulo"></h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                        </div>
+                        <div class="modal-body" id="efCompararCuerpo"></div>
+                        <div class="modal-footer py-2">
+                            <button type="button" class="btn btn-outline-warning btn-sm" id="efCompararDetalle"><i class="bi bi-search me-1"></i>Ver documento por documento</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>`);
+        return document.getElementById('modalEfComparar');
+    }
+
+    window.EF_compararAbrir = async function (modulo, desde, hasta) {
+        const el = modalComparar();
+        const cuerpo = document.getElementById('efCompararCuerpo');
+        document.getElementById('efCompararTitulo').innerHTML = '<i class="bi bi-arrow-left-right text-primary me-2"></i>Comparando…';
+        document.getElementById('efCompararDetalle').classList.add('d-none');
+        cuerpo.innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary"></div></div>';
+        bootstrap.Modal.getOrCreateInstance(el).show();
+        try {
+            const resp = await fetch(`${urlBase}/comparacionMensualAjax?${new URLSearchParams({ modulo, fecha_inicio: desde, fecha_fin: hasta })}`,
+                { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!(resp.headers.get('content-type') || '').includes('application/json')) throw new Error(`HTTP ${resp.status}`);
+            const json = await resp.json();
+            if (!json.ok) throw new Error(json.error || 'No se pudo hacer la comparación.');
+            comparacion = json.data;
+            pintarComparacion(comparacion);
+        } catch (e) {
+            cuerpo.innerHTML = `<div class="alert alert-danger small mb-0">${esc(e.message)}</div>`;
+        }
+    };
+
+    function pintarComparacion(d) {
+        const m = MODULOS[d.modulo] || {};
+        document.getElementById('efCompararTitulo').innerHTML =
+            `<i class="bi bi-arrow-left-right text-primary me-2"></i>${esc(d.titulo)} <small class="text-muted fw-normal">del ${fechaDMY(d.fecha_inicio)} al ${fechaDMY(d.fecha_fin)}</small>`;
+        const cuerpo = document.getElementById('efCompararCuerpo');
+        if (d.sin_cuentas) {
+            cuerpo.innerHTML = `<div class="alert alert-warning small mb-0">No hay cuentas contables con qué comparar: ${esc(m.sinCuenta || 'revise Configuración Contable')}.</div>`;
+            return;
+        }
+
+        // Columnas de documentos: la primera (facturas / compras) siempre; las demás solo si
+        // tienen algo en el período. «Otros» solo si apareció un tipo no previsto.
+        const claves = Object.keys(d.columnas).filter((k, i) => i === 0 || descuadra(d.total[k]));
+        if (descuadra(d.total.otros)) claves.push('otros');
+        const nombre = k => k === 'otros' ? 'Otros' : d.columnas[k];
+        const num = v => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const celdaDif = f => descuadra(f.diferencia)
+            ? `<td class="text-end fw-bold text-danger">${num(f.diferencia)}</td>`
+            : '<td class="text-end text-success"><i class="bi bi-check-circle-fill"></i></td>';
+
+        const filasHtml = d.filas.map((f, i) => {
+            const vacio = !descuadra(f.documentos) && !descuadra(f.contabilidad);
+            return `<tr class="${vacio ? 'text-muted' : ''}">
+                <td class="text-nowrap">${esc(f.etiqueta)}</td>
+                ${claves.map(k => `<td class="text-end">${num(f[k])}</td>`).join('')}
+                <td class="text-end fw-bold">${num(f.documentos)}</td>
+                <td class="text-end fw-bold">${num(f.contabilidad)}</td>
+                ${celdaDif(f)}
+                <td class="text-center">${descuadra(f.diferencia)
+                    ? `<button type="button" class="btn btn-warning btn-sm py-0 px-2" style="font-size:.72rem;" title="Ver documento por documento de ${esc(f.etiqueta)}" onclick="EF_compararMes(${i})"><i class="bi bi-search"></i></button>`
+                    : ''}</td>
+            </tr>`;
+        }).join('');
+        const t = d.total;
+        const cuadraTodo = !descuadra(t.diferencia) && !d.filas.some(f => descuadra(f.diferencia));
+
+        cuerpo.innerHTML = `
+            <div class="alert ${cuadraTodo ? 'alert-success' : 'alert-warning'} small py-2">
+                ${cuadraTodo
+                    ? '<i class="bi bi-check-circle-fill me-1"></i>Los documentos y la contabilidad cuadran en todos los meses del período.'
+                    : `<i class="bi bi-exclamation-triangle-fill me-1"></i>Diferencia en el período: <strong>${dinero(t.diferencia)}</strong>. Use <i class="bi bi-search"></i> en el mes para ver documento por documento.`}
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle small mb-2" data-sin-cabecera-fija>
+                    <thead class="table-light">
+                        <tr>
+                            <th>Mes</th>
+                            ${claves.map(k => `<th class="text-end">${esc(nombre(k))}</th>`).join('')}
+                            <th class="text-end">Total documentos</th>
+                            <th class="text-end">${esc(d.etiqueta_contabilidad)}</th>
+                            <th class="text-end">Diferencia</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>${filasHtml}</tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td>TOTAL</td>
+                            ${claves.map(k => `<td class="text-end">${num(t[k])}</td>`).join('')}
+                            <td class="text-end">${num(t.documentos)}</td>
+                            <td class="text-end">${num(t.contabilidad)}</td>
+                            ${celdaDif(t)}
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <p class="text-muted small mb-1">${esc(m.nota || '')} Valores sin IVA.</p>
+            <p class="text-muted small mb-0"><strong>Cuentas comparadas:</strong> ${(d.cuentas || []).map(c => `${esc(c.codigo)} ${esc(c.nombre)}`).join(' · ')}</p>`;
+
+        const btn = document.getElementById('efCompararDetalle');
+        btn.classList.remove('d-none');
+        btn.onclick = () => abrirDetalle(d.modulo, d.nombre, d.fecha_inicio, d.fecha_fin);
+    }
+
+    window.EF_compararMes = function (i) {
+        const f = comparacion?.filas?.[i];
+        if (!f) return;
+        abrirDetalle(comparacion.modulo, `${comparacion.nombre} — ${f.etiqueta}`, f.desde, f.hasta);
     };
 })();

@@ -944,9 +944,15 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         return `<tr class="${claseFila}"><td colspan="${EF_nEtiquetas()}" class="text-end ${colorClass}">${titulo}</td>${tdsNiveles}</tr>`;
     }
 
+    // data-ef-grupo: los botones «Comparar con ventas / compras» (estados_financieros_cuadre.js)
+    // van en el título de cada grupo, solo en el establecimiento activo (la comparación es suya).
+    function EF_attrGrupo(titulo) {
+        return EF_empRender === EF_EMPRESA_ACTUAL ? ` data-ef-grupo="${EF_esc(titulo)}"` : '';
+    }
+
     function generarFilaGrupo(titulo, icono, nivelFiltro) {
         const cols = EF_nEtiquetas() + parseInt(nivelFiltro);
-        return `<tr class="tr-grupo"><td colspan="${cols}"><i class="${icono} me-2"></i> ${titulo}</td></tr>`;
+        return `<tr class="tr-grupo"${EF_attrGrupo(titulo)}><td colspan="${cols}"><i class="${icono} me-2"></i> ${titulo}</td></tr>`;
     }
 
     function generarFilaEspacio(nivelFiltro, h = 15) {
@@ -1162,7 +1168,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
 
     function generarFilaGrupoPeriodos(titulo, icono, periodosClaves, conTotal) {
         const cols = EF_nEtiquetas() + periodosClaves.length + (conTotal ? 1 : 0);
-        return `<tr class="tr-grupo"><td colspan="${cols}"><i class="${icono} me-2"></i> ${titulo}</td></tr>`;
+        return `<tr class="tr-grupo"${EF_attrGrupo(titulo)}><td colspan="${cols}"><i class="${icono} me-2"></i> ${titulo}</td></tr>`;
     }
 
     function generarFilaEspacioPeriodos(periodosClaves, conTotal, h = 15) {
