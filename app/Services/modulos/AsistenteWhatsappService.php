@@ -208,9 +208,20 @@ class AsistenteWhatsappService
     /** Genera el código que el usuario enviará desde su WhatsApp. @return string código de 6 dígitos */
     public function generarCodigo(int $idUsuario): string
     {
-        $codigo = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $this->repo->guardarCodigo($idUsuario, self::hashCodigo($codigo), AsistenteWhatsappRules::MINUTOS_CODIGO);
-        return $codigo;
+        // Un código vigente nunca se repite entre usuarios: si coincidiera, el celular que lo envía
+        // podría quedar vinculado al usuario equivocado. El candado evita que dos usuarios que
+        // piden código a la vez reciban el mismo (CLAUDE.md §8).
+        return $this->enTransaccion(function () use ($idUsuario) {
+            $this->repo->bloquearGeneracionCodigos();
+            for ($i = 0; $i < 20; $i++) {
+                $codigo = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+                if (!$this->repo->codigoVigenteDeOtro(self::hashCodigo($codigo), $idUsuario)) {
+                    $this->repo->guardarCodigo($idUsuario, self::hashCodigo($codigo), AsistenteWhatsappRules::MINUTOS_CODIGO);
+                    return $codigo;
+                }
+            }
+            throw new \RuntimeException('No se pudo generar un código. Inténtalo de nuevo en un momento.');
+        });
     }
 
     /** Vincula el teléfono que envió el código. Devuelve el texto de respuesta. */

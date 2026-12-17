@@ -349,6 +349,24 @@ class AsistenteWhatsappRepository extends BaseRepository
         )->execute([':u' => $idUsuario, ':h' => $hash, ':m' => $minutos, ':u2' => $idUsuario]);
     }
 
+    /** Candado de la transacción en curso para generar códigos de vinculación de a uno. */
+    public function bloquearGeneracionCodigos(): void
+    {
+        $this->db->query("SELECT pg_advisory_xact_lock(hashtext('asistente_wa_codigo'))");
+    }
+
+    /** ¿Otro usuario tiene ese mismo código todavía vigente? (para no repetir códigos) */
+    public function codigoVigenteDeOtro(string $hash, int $idUsuario): bool
+    {
+        $st = $this->db->prepare(
+            'SELECT 1 FROM asistente_numeros_usuario
+              WHERE codigo_hash = :h AND id_usuario <> :u AND eliminado = false AND codigo_vence_at > NOW()
+              LIMIT 1'
+        );
+        $st->execute([':h' => $hash, ':u' => $idUsuario]);
+        return (bool) $st->fetchColumn();
+    }
+
     /** Fila con un código vigente (bloqueada para la vinculación). */
     public function numeroPorCodigo(string $hash): ?array
     {
