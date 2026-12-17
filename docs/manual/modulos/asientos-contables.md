@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/asientos_contables
 tipo: modulo
 visibilidad: todos
-etiquetas: asientos, por palabra clave, crear regla desde el aviso, muchos items sin cuenta, items parecidos, cuenta eliminada, cuenta configurada no funciona, asiento contable, diario, debe, haber, partida doble, cuadrado, comprobante, contabilidad, imprimir, pdf, excel, documento origen, cuadre con el documento, total de la factura, cuenta por cobrar, cartera, editar asiento desde el documento, pestaña asiento contable, editado a mano, restaurar asiento automático, permisos de contabilidad, documentos migrados, migración, sistema anterior, buscar asiento, buscador, filtros, filtrar asientos, buscar por cuenta, buscar por referencia, libro diario, chips, asiento descuadrado, búsqueda lenta, se queda buscando, filtrar por origen, origen del asiento, módulo de origen, vista previa, costo de ventas, asiento sin costo, duplicar asiento, copiar asiento, clonar asiento, repetir asiento, centro de costo sugerido, proyecto sugerido, cambiar centro de costo desde el documento, cambiar proyecto desde la compra, período cerrado, no generar asientos de años anteriores, excluir año, ingreso sin valor, egreso sin valor, cheques anulados, siempre salen pendientes, vuelve a pedir generar, dice que se generaron y siguen pendientes, no puedo editar el asiento, no aparecen las cuentas, buscador de cuentas vacío, de qué documento es el asiento, nota de crédito en compras, factura de compra, asiento de apertura, cambiar cuenta de la apertura, editar apertura del ejercicio, asignar cuenta desde el aviso, configurar cuenta de gasto, cuenta de costo del proveedor, falta subtotal factura de compras, asignar cuenta al proveedor, asignar cuenta al cliente, cuenta por cobrar del cliente, cuenta de ingreso, forma de pago sin cuenta, concepto sin cuenta, cuenta por ítem, muchos pendientes, asignar a todos, pestañas del aviso, ver por categoría, cuenta por categoría, cuenta por marca, cuenta por producto, volver a generar, que compró el proveedor, items comprados, que cuenta asignar, propina en venta, factura en cero, factura con total cero, pide cuenta de propina, saldo inicial, saldo anterior, botón saldos, ver saldos de la cuenta, saldo de la cuenta antes del asiento, saldo final, saldo después del asiento, lista de cuentas recortada, no se ve la lista de cuentas, lista de cuentas dentro de la tarjeta
-version: 1.65
+etiquetas: asientos, por palabra clave, crear regla desde el aviso, muchos items sin cuenta, items parecidos, cuenta eliminada, cuenta configurada no funciona, asiento contable, diario, debe, haber, partida doble, cuadrado, comprobante, contabilidad, imprimir, pdf, excel, documento origen, cuadre con el documento, total de la factura, cuenta por cobrar, cartera, editar asiento desde el documento, pestaña asiento contable, editado a mano, restaurar asiento automático, permisos de contabilidad, documentos migrados, migración, sistema anterior, buscar asiento, buscador, filtros, filtrar asientos, buscar por cuenta, buscar por referencia, libro diario, chips, asiento descuadrado, búsqueda lenta, se queda buscando, filtrar por origen, origen del asiento, módulo de origen, vista previa, costo de ventas, asiento sin costo, duplicar asiento, copiar asiento, clonar asiento, repetir asiento, centro de costo sugerido, proyecto sugerido, cambiar centro de costo desde el documento, cambiar proyecto desde la compra, período cerrado, no generar asientos de años anteriores, excluir año, ingreso sin valor, egreso sin valor, cheques anulados, siempre salen pendientes, vuelve a pedir generar, dice que se generaron y siguen pendientes, no puedo editar el asiento, no aparecen las cuentas, buscador de cuentas vacío, de qué documento es el asiento, nota de crédito en compras, factura de compra, asiento de apertura, cambiar cuenta de la apertura, editar apertura del ejercicio, asignar cuenta desde el aviso, configurar cuenta de gasto, cuenta de costo del proveedor, falta subtotal factura de compras, asignar cuenta al proveedor, asignar cuenta al cliente, cuenta por cobrar del cliente, cuenta de ingreso, forma de pago sin cuenta, concepto sin cuenta, cuenta por ítem, muchos pendientes, asignar a todos, pestañas del aviso, ver por categoría, cuenta por categoría, cuenta por marca, cuenta por producto, volver a generar, que compró el proveedor, items comprados, que cuenta asignar, propina en venta, factura en cero, factura con total cero, pide cuenta de propina, saldo inicial, saldo anterior, botón saldos, ver saldos de la cuenta, saldo de la cuenta antes del asiento, saldo final, saldo después del asiento, lista de cuentas recortada, no se ve la lista de cuentas, lista de cuentas dentro de la tarjeta, borrador sin asiento, factura en borrador, documento migrado sin enlazar, asiento histórico sin enlazar, documento sin asiento
+version: 1.66
 orden: 20
 estado: activo
 ---
@@ -239,6 +239,15 @@ esta pantalla y conviene revisarlo **antes de generar los estados financieros**.
 
 Siguen mostrándose como aviso los problemas que no son de configuración: un
 documento cuyos totales no cuadran consigo mismos o uno sin líneas con valor.
+
+## Documentos en borrador no tienen asiento
+
+Una factura, nota de crédito o nota de débito de venta en **borrador** no tiene
+asiento hasta autorizarla, y no se genera aunque se pulse **Generar ahora**. Como
+ya suma en Cuentas por Cobrar, Estados Financieros y Balance de Comprobación
+muestran un aviso con los borradores dentro de las fechas del reporte (hasta cinco
+números por tipo) para autorizarlos o anularlos. Solo cuenta los del ambiente
+actual de la empresa.
 
 ## Documentos de períodos cerrados no se generan
 
@@ -612,6 +621,18 @@ ya vino del sistema anterior, no se vuelve a generar. Al intentar guardar a mano
 un asiento nuevo sobre uno de estos documentos, el sistema avisa cuál es el
 asiento migrado para corregirlo ahí.
 
+**Documentos migrados con su asiento sin enlazar.** A veces la migración trae la
+factura (u otro documento) y su asiento histórico, pero no los enlaza: el asiento
+está en la contabilidad y el documento no lo tiene. El cuadre del módulo lo muestra
+como «Documento sin asiento». Ahora cuenta como pendiente y **Generar ahora** lo
+**enlaza** con su asiento histórico, sin crear otro, cuando el asiento está vigente,
+es de la misma empresa, tiene el mismo valor y no está enlazado a otro documento.
+El aviso dice cuántos enlazó y cada enlace queda en la auditoría. Si el asiento no
+coincide en valor, está anulado o ya pertenece a otro documento, no se enlaza: el
+aviso lo lista para revisarlo desde la pestaña *Asiento contable* del documento.
+Aplica a facturas, recibos, notas de crédito, compras, ingresos, egresos y
+retenciones en compra.
+
 **Cómo saber si un documento es migrado.** Se creó en bloque el día de la
 migración (todos los de esa carga comparten fecha y hora de creación) y su fecha
 de emisión es anterior. Si aparece en el aviso de "asiento por generar", es
@@ -821,6 +842,7 @@ genera el módulo **Cierre del Ejercicio**.
 
 ## Historial de cambios
 
+- **1.66** (17-12-2026) — **Generar ahora** enlaza los documentos migrados cuyo asiento del sistema anterior estaba en la contabilidad sin enlazar (antes quedaban fuera del aviso y el cuadre los veía sin asiento); los que no coinciden se listan para revisar. Estados Financieros y Balance de Comprobación avisan de las facturas, notas de crédito y notas de débito de venta en borrador dentro de las fechas.
 - **1.65** — Las columnas **Saldo inicial** y **Saldo final** del detalle se reemplazan por una sola columna **Saldos** al final, con un botón que muestra ambos saldos al hacer clic. El PDF y el Excel del asiento ya no llevan las columnas de saldo.
 - **1.64** — Pestaña **Asiento contable** de los documentos: la lista de cuentas que aparece al escribir ahora flota sobre el modal, pegada al campo (debajo, o encima si abajo no cabe). Antes se abría dentro de la tarjeta del asiento y quedaba recortada.
 - **1.63** — El Excel del asiento muestra también el **Saldo inicial** y el **Saldo final** de cada cuenta (solo asientos contabilizados de producción).

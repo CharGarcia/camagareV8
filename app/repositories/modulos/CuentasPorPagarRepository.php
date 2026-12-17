@@ -1546,6 +1546,10 @@ class CuentasPorPagarRepository extends BaseRepository
                 'retencion_compra' => 'retencion_compra', 'importacion' => 'importacion', 'egreso' => 'egreso',
             ],
             'migrados' => $migrados,
+            // Liquidaciones en borrador: aún sin asiento (es lo normal); se ven como «Borrador sin
+            // asiento» y no como «Documento sin asiento».
+            'borradores' => "SELECT 'liquidacion_compra' AS tipo, id AS id_doc FROM liquidaciones_cabecera
+                              WHERE id_empresa = :e AND eliminado = FALSE AND LOWER(estado) = 'borrador'",
             // Compras y liquidaciones migradas del sistema anterior: su asiento acredita la cuenta de
             // proveedores que se usaba allá. Es la línea del grupo 2 por el total (NC de compra: debe).
             'cartera_migrados' => [

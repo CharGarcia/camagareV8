@@ -275,6 +275,7 @@ class SincronizadorAsientosService
             $excMig = $this->construirExclusionMigracion($db);
             $total = 0;
             $partes = [];
+            $borradores = $this->avisoBorradores($empresas, $desde, $hasta);
             foreach ($empresas as $idEmpresa => $etiqueta) {
                 // Lo barato primero: sin un período cerrado que toque el rango no hay nada que contar.
                 if (!$periodos->hayCerradoEnRango((int) $idEmpresa, $desde, $hasta)) {
@@ -287,14 +288,111 @@ class SincronizadorAsientosService
                 $total += array_sum($porModulo);
                 $partes[] = ($etiqueta !== null ? $etiqueta . ': ' : '') . self::listaPorModulo($porModulo);
             }
-            if ($total === 0) {
-                return null;
-            }
-            return "Este reporte no incluye {$total} documento(s) sin asiento contable de períodos cerrados dentro de las fechas elegidas ("
-                . implode('; ', $partes) . "). Si deben reflejarse, reabra el período en Períodos Contables y genere sus asientos.";
+            $cerrados = $total === 0 ? null
+                : "Este reporte no incluye {$total} documento(s) sin asiento contable de períodos cerrados dentro de las fechas elegidas ("
+                  . implode('; ', $partes) . "). Si deben reflejarse, reabra el período en Períodos Contables y genere sus asientos.";
+            $avisos = array_filter([$cerrados, $borradores]);
+            return $avisos ? implode(' ', $avisos) : null;
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             return null;
+        }
+    }
+
+    /**
+     * Parte del aviso de los reportes contables: facturas, notas de crédito y notas de débito de
+     * venta en BORRADOR con fecha en el rango. No llevan asiento hasta autorizarlas (y no se
+     * generan), pero ya suman en Cuentas por Cobrar: sin esto, el reporte no las reflejaba y
+     * nada lo decía. Hasta 5 números por módulo.
+     *
+     * @param array<int,?string> $empresas id_empresa => etiqueta del establecimiento (null = una sola empresa)
+     */
+    private function avisoBorradores(array $empresas, string $desde, string $hasta): ?string
+    {
+        $repo = new \App\repositories\modulos\DocumentosSinAsientoRepository();
+        $total = 0;
+        $partes = [];
+        foreach ($empresas as $idEmpresa => $etiqueta) {
+            $porModulo = $repo->borradoresEnRango((int) $idEmpresa, $desde, $hasta);
+            $lista = [];
+            foreach ($porModulo as $nombre => $nums) {
+                $total += count($nums);
+                $resto = count($nums) - min(count($nums), 5);
+                $lista[] = $nombre . ' ' . implode(', ', array_slice($nums, 0, 5)) . ($resto > 0 ? " y {$resto} más" : '');
+            }
+            if ($lista) {
+                $partes[] = ($etiqueta !== null ? $etiqueta . ': ' : '') . implode('; ', $lista);
+            }
+        }
+        if ($total === 0) {
+            return null;
+        }
+        return "Hay {$total} documento(s) de venta en borrador dentro de las fechas elegidas (" . implode('; ', $partes)
+            . "). No tienen asiento contable hasta autorizarlos, así que este reporte no los refleja aunque ya sumen en Cuentas por Cobrar: autorícelos o anúlelos.";
+    }
+
+    /**
+     * Enlaza los documentos MIGRADOS cuyo asiento del sistema anterior ya está en la base pero quedó
+     * sin enlazar (ver DocumentosSinAsientoRepository). La detección de pendientes los deja fuera
+     * a propósito (generarlos duplicaría el asiento), así que sin esto se quedaban sin asiento en
+     * silencio. Solo enlaza cuando el asiento está vivo, es de la misma empresa, tiene el mismo
+     * valor y no está enlazado a otro documento; los demás se avisan para revisarlos a mano.
+     * No crea ni cambia asientos. Cada documento queda en la auditoría.
+     */
+    private function enlazarAsientosMigrados(\PDO $db, int $idEmpresa, int $idUsuario): void
+    {
+        $repo = new \App\repositories\modulos\DocumentosSinAsientoRepository($db);
+        if (!$repo->hayMapaMigracion()) {
+            return;
+        }
+        $log = new \App\Services\LogSistemaService();
+        $enlazados = [];
+        $revisar = [];
+        foreach (\App\repositories\modulos\DocumentosSinAsientoRepository::MIGRADOS as $entidad => $m) {
+            $filas = $repo->migradosSinEnlazar($idEmpresa, $entidad);
+            if (!$filas) {
+                continue;
+            }
+            $propia = !$db->inTransaction();
+            try {
+                // Dentro de la transacción de quien llama: SAVEPOINT, para que un fallo aquí no la aborte.
+                $propia ? $db->beginTransaction() : $db->exec("SAVEPOINT enlace_migrados");
+                foreach ($filas as $f) {
+                    if ($f['resultado'] !== 'ok') {
+                        $revisar[$m['nombre']][] = $f['numero'];
+                        continue;
+                    }
+                    if ($repo->enlazar($entidad, $idEmpresa, $f['id'], $f['id_asiento'], $idUsuario)) {
+                        $enlazados[$m['nombre']] = ($enlazados[$m['nombre']] ?? 0) + 1;
+                        $log->registrar($idUsuario, $idEmpresa, 'ENLAZAR_ASIENTO_MIGRADO', $m['tabla'], $f['id'],
+                            ['id_asiento_contable' => null],
+                            ['id_asiento_contable' => $f['id_asiento'], 'motivo' => 'Asiento del sistema anterior que la migración dejó sin enlazar']);
+                    }
+                }
+                $propia ? $db->commit() : $db->exec("RELEASE SAVEPOINT enlace_migrados");
+            } catch (\Throwable $e) {
+                if ($propia && $db->inTransaction()) {
+                    $db->rollBack();
+                } elseif (!$propia) {
+                    try { $db->exec("ROLLBACK TO SAVEPOINT enlace_migrados"); } catch (\Throwable $e2) { /* sin savepoint */ }
+                }
+                \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__, 'entidad' => $entidad]);
+                unset($enlazados[$m['nombre']]);
+            }
+        }
+        if ($enlazados) {
+            $this->info[] = 'Se enlazaron ' . array_sum($enlazados) . ' documento(s) migrados con su asiento del sistema anterior, '
+                . 'que ya estaba en la contabilidad pero sin enlazar (' . self::listaPorModulo($enlazados) . '). No se creó ningún asiento.';
+        }
+        if ($revisar) {
+            $lista = [];
+            foreach ($revisar as $nombre => $nums) {
+                $resto = count($nums) - min(count($nums), 5);
+                $lista[] = $nombre . ' ' . implode(', ', array_slice($nums, 0, 5)) . ($resto > 0 ? " y {$resto} más" : '');
+            }
+            $this->warnings[] = 'Hay ' . (count($revisar, COUNT_RECURSIVE) - count($revisar)) . ' documento(s) migrados sin asiento enlazado cuyo asiento del sistema anterior '
+                . 'no coincide en valor, está anulado o ya está enlazado a otro documento (' . implode('; ', $lista) . '). '
+                . 'No se enlazan solos: abra cada documento y registre o corrija su asiento en la pestaña Asiento contable.';
         }
     }
 
@@ -324,6 +422,9 @@ class SincronizadorAsientosService
                 (string) ($t['clave'] ?? '')
             );
         }
+
+        // Migrados con su asiento del sistema anterior en la base pero sin enlazar: se enlazan.
+        $this->enlazarAsientosMigrados($db, $idEmpresa, $idUsuario);
 
         // Verificación proactiva: conceptos y formas SIN cuenta contable configurada
         // (avisa aunque todavía no existan documentos pendientes).
@@ -383,6 +484,7 @@ class SincronizadorAsientosService
             );
         } elseif ($paso === count($trabajos)) {
             $nombrePaso = 'Configuración de cuentas (Ingresos/Egresos, Cobros/Pagos, Productos en ventas)';
+            $this->enlazarAsientosMigrados($db, $idEmpresa, $idUsuario);
             $this->verificarConfiguracionCuentas($db, $idEmpresa);
             $this->informarPeriodosCerrados($db, $trabajos);
         } elseif ($paso === count($trabajos) + 1) {
@@ -482,6 +584,11 @@ class SincronizadorAsientosService
             }
             $tiempos[$t['clave'] ?? '?'] = (int) round((microtime(true) - $t0) * 1000);
         }
+
+        // Migrados con su asiento del sistema anterior sin enlazar: «Generar ahora» los enlaza.
+        $t0 = microtime(true);
+        $total += (new \App\repositories\modulos\DocumentosSinAsientoRepository($db))->contarEnlazables($idEmpresa);
+        $tiempos["enlace_migrados"] = (int) round((microtime(true) - $t0) * 1000);
 
         // Si el conteo tarda, deja en el log del servidor cuánto tomó cada módulo (el aviso al
         // abrir Estados Financieros espera esta respuesta) para ubicar la consulta lenta.
