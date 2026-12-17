@@ -395,7 +395,7 @@ class AsistenteWhatsappService
             }
             $c = $this->documentos->confirmar(['usuario' => $usuario, 'id_empresa' => $idEmpresa, 'config' => $config ?? [],
                 'modo' => $modo, 'id_conversacion' => $idConv]);
-            $res = $fin($c['texto'] . ($c['creditos'] > 0 ? $this->avisoSaldo($idEmpresa) : ''), $idEmpresa);
+            $res = $fin($c['texto'] . ($c['creditos'] > 0 ? $this->avisoSaldo($idEmpresa, $idConv) : ''), $idEmpresa);
             $this->turno = ['adjuntos' => $c['adjuntos']];
             $this->enviarAdjuntos($canal, $tel, $idConv, $idEmpresa, (int) $c['id_accion'], $c['creditos']);
             return $res;
@@ -405,7 +405,7 @@ class AsistenteWhatsappService
         if (in_array($comando, ['ayuda', 'menu', 'menú', 'hola', '?'], true)) {
             return $fin($this->textoAyuda($idEmpresa, $idUsuario, $nivel), $idEmpresa);
         }
-        if (in_array($comando, ['creditos', 'créditos', 'saldo de creditos', 'saldo de créditos'], true)) {
+        if (AsistenteWhatsappRules::esConsultaCreditos($texto)) {
             return $fin($this->textoCreditos($idEmpresa), $idEmpresa);
         }
         // Notas de voz (fase 4): solo con clave de OpenAI (la de CaMaGaRe en compartido, la de la empresa en propio).
@@ -478,7 +478,7 @@ class AsistenteWhatsappService
         if (in_array($comando, ['ayuda', 'menu', 'menú', 'hola', '?'], true)) {
             return ['respuesta' => $this->textoAyuda($idEmpresa, $idUsuario, $nivel), 'creditos' => 0, 'herramientas' => []];
         }
-        if (in_array($comando, ['creditos', 'créditos'], true)) {
+        if (AsistenteWhatsappRules::esConsultaCreditos($texto)) {
             return ['respuesta' => $this->textoCreditos($idEmpresa), 'creditos' => 0, 'herramientas' => []];
         }
         $ia = $this->proveedorIa($modo, $idEmpresa);
@@ -575,7 +575,7 @@ class AsistenteWhatsappService
             $this->turno['propuesta'] = null;
         }
         if ($creditos > 0) {
-            $respuesta .= $this->avisoSaldo($idEmpresa);
+            $respuesta .= $this->avisoSaldo($idEmpresa, isset($this->turno['id_conversacion']) ? (int) $this->turno['id_conversacion'] : null);
         }
         return ['estado' => 'ok', 'respuesta' => $respuesta, 'creditos' => $creditos, 'id_accion' => $idAccion, 'herramientas' => array_values(array_unique($this->usadas))];
     }
@@ -1138,7 +1138,23 @@ TXT;
         if (!$s['controlado']) {
             return 'Esta empresa usa el asistente sin límite de créditos.';
         }
-        return "Créditos disponibles: *{$s['saldo']}* (usado {$s['usado_pct']}% de este mes).\nConsulta de datos: 1 crédito · reporte, foto o nota de voz: 2 · documento emitido: 3. Conversar no consume.";
+        $nombres = ['plan' => 'Plan del mes', 'paquete' => 'Paquete extra', 'ajuste' => 'Cortesía'];
+        $l = ['💳 *Créditos del asistente*', "Disponibles: *{$s['saldo']}* de {$s['total']} (usado {$s['usado_pct']} %)."];
+        foreach ($s['bolsas'] as $b) {
+            if ((int) $b['saldo'] > 0) {
+                $l[] = '• ' . ($nombres[$b['tipo']] ?? ucfirst((string) $b['tipo'])) . ': ' . (int) $b['saldo'] . ' — vencen el ' . self::finDePeriodo((string) $b['vence_periodo']);
+            }
+        }
+        $l[] = '';
+        $l[] = 'Costos: consulta de datos 1 · reporte, foto o nota de voz 2 · documento o cobro 3. Conversar no consume.';
+        return implode("\n", $l);
+    }
+
+    /** '2026-12' → '31-12-2026' (los créditos vencen al cerrar ese mes). */
+    private static function finDePeriodo(string $periodo): string
+    {
+        $t = strtotime($periodo . '-01');
+        return $t ? date('t-m-Y', $t) : $periodo;
     }
 
     private function textoSinCreditos(string $modo): string
@@ -1148,13 +1164,44 @@ TXT;
             : 'Tu empresa llegó al límite de créditos que fijó para este mes. Avísale al administrador.';
     }
 
-    private function avisoSaldo(int $idEmpresa): string
+    /**
+     * Aviso de créditos al final de una respuesta que consumió créditos, una vez al día por
+     * conversación: cuando se usó el 80 % o más, o cuando un paquete extra con saldo vence en los
+     * próximos DIAS_AVISO_VENCE días (los del plan se renuevan cada mes, por eso no se avisan).
+     */
+    private function avisoSaldo(int $idEmpresa, ?int $idConv = null): string
     {
         $s = $this->creditos->saldo($idEmpresa);
-        if (!$s['controlado'] || $s['usado_pct'] < 80) {
+        if (!$s['controlado']) {
             return '';
         }
-        return "\n\n_Quedan {$s['saldo']} créditos este mes._";
+        $porVencer = [];
+        $limite = date('Y-m', strtotime('+' . AsistenteWhatsappRules::DIAS_AVISO_VENCE . ' days'));
+        foreach ($s['bolsas'] as $b) {
+            if ($b['tipo'] !== 'plan' && (int) $b['saldo'] > 0 && (string) $b['vence_periodo'] < $limite) {
+                $porVencer[] = (int) $b['saldo'] . ' vencen el ' . self::finDePeriodo((string) $b['vence_periodo']);
+            }
+        }
+        $bajo = $s['usado_pct'] >= 80;
+        if (!$bajo && !$porVencer) {
+            return '';
+        }
+        $marca = 'Aviso de créditos';
+        if ($idConv !== null && $this->repo->salienteHoyCon($idConv, $marca)) {
+            return $bajo ? "\n\n_Quedan {$s['saldo']} créditos._" : '';
+        }
+        $l = ["⚠ *{$marca}*"];
+        if ($bajo) {
+            $l[] = "Tu empresa ya usó el {$s['usado_pct']} % de sus créditos: quedan *{$s['saldo']}*.";
+        }
+        if ($porVencer) {
+            $l[] = 'Créditos de paquete que se pierden si no se usan: ' . implode('; ', $porVencer) . '.';
+        }
+        $modo = (string) ($this->repo->configEmpresa($idEmpresa)['modo'] ?? '');
+        $l[] = $modo === 'compartido'
+            ? 'Si necesitas más, el administrador puede pedir un paquete en Configuración → Asistente WhatsApp → Consumo. Escribe *créditos* para ver el detalle.'
+            : 'Escribe *créditos* para ver el detalle.';
+        return "\n\n" . implode("\n", $l);
     }
 
     private function textoListaEmpresas(array $empresas): string

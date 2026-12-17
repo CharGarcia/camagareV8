@@ -4,8 +4,8 @@ resumen: Cómo vincular tu celular y qué le puedes pedir al asistente de CaMaGa
 categoria: Guías
 tipo: guia
 visibilidad: todos
-etiquetas: whatsapp, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp, enviar al sri por whatsapp, autorizar factura, factura en borrador, cobrar factura, cobro por whatsapp, registrar cobro, registrar pago de cliente, abono, ingreso por whatsapp
-version: 1.5
+etiquetas: whatsapp, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp, enviar al sri por whatsapp, autorizar factura, factura en borrador, cobrar factura, cobro por whatsapp, registrar cobro, registrar pago de cliente, abono, ingreso por whatsapp, saldo de créditos, cuántos créditos me quedan, tokens, saldo de tokens, créditos por vencer, aviso de créditos
+version: 1.6
 orden: 0
 estado: activo
 ---
@@ -177,6 +177,26 @@ emitido o cobro registrado, 3 (enviar la factura al SRI no consume más); enviar
 no se pueden hacer, no se cobra. Si se acaban, el asistente te avisa y se
 renuevan el mes siguiente (o el administrador puede pedir más).
 
+### Consultar tu saldo de créditos
+
+Escribe **créditos** (también vale *saldo de créditos*, *¿cuántos créditos me quedan?* o
+*mis tokens*). El asistente responde con los créditos disponibles, el porcentaje usado y, por
+cada bolsa (plan del mes, paquete extra o cortesía), cuántos quedan y **hasta qué fecha** se
+pueden usar. Consultarlo no consume créditos. No lo confunde con las *notas de crédito* ni con
+las *ventas a crédito*.
+
+### Aviso de créditos por agotarse o por vencer
+
+Al final de una respuesta que consumió créditos, el asistente agrega un **⚠ Aviso de créditos**
+cuando:
+
+- la empresa ya usó el **80 %** o más de sus créditos, o
+- un **paquete extra** con saldo vence en los próximos **7 días** (los créditos del plan no se
+  avisan: se renuevan solos cada mes).
+
+El aviso completo sale **una vez al día** por conversación; después, solo una línea corta con el
+saldo que queda.
+
 ## Errores frecuentes
 
 - **«Este número no está vinculado»**: vincula tu celular desde Mi perfil.
@@ -216,3 +236,5 @@ renuevan el mes siguiente (o el administrador puede pedir más).
   **SÍ**); cobros de facturas de venta por WhatsApp (crean un Ingreso) (16-12-2026).
 - **1.5** — El código de vinculación se muestra todo junto (VINCULAR123456) y se reconoce aunque
   se escriba en minúsculas, con espacios o signos (17-12-2026).
+- **1.6** — Consulta del saldo de créditos con su vencimiento por bolsa (*créditos*, *¿cuántos
+  tokens me quedan?*…) y aviso de créditos por agotarse o paquetes por vencer (17-12-2026).

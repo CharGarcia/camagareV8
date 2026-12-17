@@ -485,6 +485,18 @@ class AsistenteWhatsappRepository extends BaseRepository
         )->execute([':c' => $idConv, ':e' => $idEmpresa, ':w' => $wamid !== '' ? $wamid : null, ':x' => $texto]);
     }
 
+    /** ¿Ya se le envió hoy a esta conversación un mensaje que contiene $marca? (avisos una vez al día) */
+    public function salienteHoyCon(int $idConv, string $marca): bool
+    {
+        $st = $this->db->prepare(
+            "SELECT 1 FROM asistente_mensajes
+              WHERE id_conversacion = :c AND direccion = 'OUT' AND created_at >= CURRENT_DATE AND texto LIKE :m
+              LIMIT 1"
+        );
+        $st->execute([':c' => $idConv, ':m' => '%' . $marca . '%']);
+        return (bool) $st->fetchColumn();
+    }
+
     /** Pone la conversación en la cola; varios mensajes seguidos corren la espera. */
     public function encolar(int $idConv, int $segundos): void
     {

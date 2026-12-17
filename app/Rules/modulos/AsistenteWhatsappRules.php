@@ -44,6 +44,8 @@ class AsistenteWhatsappRules
     public const MAX_FACTURAS_COBRO = 20;
     /** Minutos que una propuesta se puede confirmar con «SÍ». */
     public const MINUTOS_PROPUESTA = 10;
+    /** Días antes del vencimiento de un paquete de créditos con saldo en que se avisa al usuario. */
+    public const DIAS_AVISO_VENCE = 7;
     public const MAX_ITEMS_DOCUMENTO = 30;
     /** Documentos emitidos por usuario y día. */
     public const MAX_DOCUMENTOS_DIA = 30;
@@ -258,6 +260,27 @@ class AsistenteWhatsappRules
             $d = '593' . substr($d, 1);
         }
         return (strlen($d) >= 8 && strlen($d) <= 15) ? $d : '';
+    }
+
+    /**
+     * ¿El usuario pregunta por el saldo de créditos del asistente? («créditos», «¿cuántos créditos
+     * me quedan?», «saldo de tokens»…). Se atiende sin IA y sin cobrar. No confunde las notas de
+     * crédito ni las ventas a crédito.
+     */
+    public static function esConsultaCreditos(string $texto): bool
+    {
+        $t = strtr(mb_strtolower(trim($texto)), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u']);
+        $t = trim((string) preg_replace('/\s+/', ' ', (string) preg_replace('/[^a-z0-9ñ ]+/u', ' ', $t)));
+        if ($t === '' || mb_strlen($t) > 60 || !preg_match('/\b(creditos?|tokens?)\b/', $t)) {
+            return false;
+        }
+        if (preg_match('/\bnotas?\b|\ba credito\b|\bcliente|\bfactura/', $t)) {
+            return false;
+        }
+        if (preg_match('/^(mis |mi |ver |consultar |saldo de |saldo |mi saldo de )*(creditos?|tokens?)( disponibles| del asistente| de whatsapp)?$/', $t)) {
+            return true;
+        }
+        return (bool) preg_match('/cuantos (creditos|tokens)|(creditos|tokens) (me )?(quedan|tengo|hay|disponibles)|saldo de (creditos|tokens)|(creditos|tokens) del asistente/', $t);
     }
 
     /**
