@@ -625,6 +625,8 @@ class ReporteComprasRepository extends BaseRepository
             SELECT
                 SUM(COALESCE(b.base_0, 0)    * {$sgn}) as total_base_0,
                 SUM(COALESCE(b.base_iva, 0)  * {$sgn}) as total_base_iva,
+                -- Subtotal general (sin impuestos, todas las tarifas juntas).
+                SUM(COALESCE(c.total_sin_impuestos, 0) * {$sgn}) as total_subtotal,
                 SUM(COALESCE(b.valor_iva, 0) * {$sgn}) as total_iva,
                 SUM(COALESCE(b.valor_ice, 0) * {$sgn}) as total_ice,
                 SUM(" . self::SQL_OTROS_RUBROS . " * {$sgn}) as total_otros_rubros,
@@ -643,6 +645,7 @@ class ReporteComprasRepository extends BaseRepository
         return [
             'total_base_0'     => (float)($row['total_base_0']  ?? 0),
             'total_base_iva'   => (float)($row['total_base_iva'] ?? 0),
+            'total_subtotal'   => (float)($row['total_subtotal'] ?? 0),
             'total_iva'        => (float)($row['total_iva']      ?? 0),
             'total_ice'        => (float)($row['total_ice']      ?? 0),
             'total_otros_rubros' => (float)($row['total_otros_rubros'] ?? 0),

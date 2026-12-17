@@ -5,8 +5,8 @@ categoria: Reportes
 ruta_modulo: modulos/reporte_ventas
 tipo: modulo
 visibilidad: todos
-etiquetas: personalizar, personalizar columnas, ocultar columnas, columnas del pdf, columnas del excel, pdf horizontal, pdf vertical, orientacion del pdf, reporte de ventas, ventas, cuanto vendi, por cliente, por vendedor, por producto, estadisticas, exportar, pdf, excel, establecimientos, sucursales, matriz, mismo ruc, consolidado por ruc, borradores, borrador, facturas en borrador, incluir borradores, documentos sin autorizar, pendientes de enviar al sri, ordenar, ordenamiento, ordenar por columna, de mayor a menor, quien compro mas, saldo por cobrar, saldo x cobrar, cuanto me debe el cliente, nro facturas, numero de documentos, cartera en el reporte de ventas, acceso total, permiso de ver todos, registros propios, solo mis ventas, no veo las ventas de otro, cada usuario ve lo suyo, documentos migrados no aparecen, cartera del vendedor, mis clientes, clientes asignados, vendedor vinculado, usuario del sistema, el vendedor no ve nada, asesor solo ve sus clientes, nivel de usuario, administrador ve todo, el asesor ve las ventas de todos, imprimir el reporte, logo en el pdf, el pdf sale angosto, el pdf no ocupa la hoja, nombre del producto cortado, filtros aplicados en el pdf, encabezado del pdf, totales repetidos en el pdf, pdf horizontal, numero de pagina, boton buscar, boton mostrar, no se actualiza, no cambia al elegir, hay que pulsar buscar, hay que pulsar mostrar, donde esta el boton mostrar, boton amarillo, filtros sin aplicar, unidades vendidas, unidades por mes, cantidades por mes, cuantas unidades vendi, ventas por producto y mes, producto por mes, rotacion mensual, tabla por meses, una columna por mes, marca, categoria, filtrar por marca, filtrar por categoria, total de una categoria, solo lo de la categoria, la factura completa, el total no cuadra con el filtro, filtrar por producto, filtrar por variante, fila de totales, total al final de la tabla, no sale el total en pantalla, suma de la tabla, ventas de una marca, ventas de una categoria, linea de productos, participacion por producto, porcentaje de ventas, porcentaje de unidades, % venta, % unidades, unidad de medida, total venta sin iva, producto mas vendido, cajero, por cajero, por usuario, ventas por usuario, ventas de un cajero, quien facturo, recibos de venta, recibos no aparecen, no salen los recibos, recibos en borrador, todos los documentos, facturas y recibos juntos, facturas recibos y notas de credito, ventas totales, grafico, ocultar grafico, acordeon, vendedores que puede ver, solo algunos vendedores, ocultar vendedores, coordinador de zona, ver las ventas de ciertos vendedores, donde esta el resumen diario, cliente por categoria, categorias por cliente, que compro cada cliente, cuanto compro cada cliente de cada categoria, productos por cliente, unidades por cliente, una columna por categoria, total general por cliente, motivo de la nota de credito, columna motivo, por que se hizo la nota de credito, razon de la devolucion, rentabilidad, utilidad, utilidad por producto, utilidad bruta, ganancia, cuanto gane, margen, margen de ganancia, markup, costo de ventas, costo de lo vendido, rentabilidad por categoria, rentabilidad por marca, rentabilidad por mes, producto mas rentable, productos que dejan perdida, vendido bajo el costo, ocultar costos al vendedor, rentabilidad por cliente, rentabilidad por vendedor, cliente mas rentable, utilidad por vendedor, cuanto deja cada cliente, solo servicios, solo productos, bienes y servicios, tipo de produccion, separar productos de servicios, utilidad negativa, perdida, por que sale negativo, donde se perdio, detalle de la rentabilidad, documentos de la fila, precio bajo el costo, descuento alto, costo fuera de lo normal, costo equivocado, nc sin reingreso, anuladas, facturas anuladas, documentos anulados, anuladas por cliente, facturas anuladas de un cliente, ver anuladas, solo anuladas, incluir anuladas, que facturas se anularon, notas de credito anuladas, recibos anulados
-version: 1.31
+etiquetas: tipo de documento, columna tipo, factura o nota de credito, personalizar, personalizar columnas, ocultar columnas, columnas del pdf, columnas del excel, pdf horizontal, pdf vertical, orientacion del pdf, reporte de ventas, ventas, cuanto vendi, por cliente, por vendedor, por producto, estadisticas, exportar, pdf, excel, establecimientos, sucursales, matriz, mismo ruc, consolidado por ruc, borradores, borrador, facturas en borrador, incluir borradores, documentos sin autorizar, pendientes de enviar al sri, ordenar, ordenamiento, ordenar por columna, de mayor a menor, quien compro mas, saldo por cobrar, saldo x cobrar, cuanto me debe el cliente, nro facturas, numero de documentos, cartera en el reporte de ventas, acceso total, permiso de ver todos, registros propios, solo mis ventas, no veo las ventas de otro, cada usuario ve lo suyo, documentos migrados no aparecen, cartera del vendedor, mis clientes, clientes asignados, vendedor vinculado, usuario del sistema, el vendedor no ve nada, asesor solo ve sus clientes, nivel de usuario, administrador ve todo, el asesor ve las ventas de todos, imprimir el reporte, logo en el pdf, el pdf sale angosto, el pdf no ocupa la hoja, nombre del producto cortado, filtros aplicados en el pdf, encabezado del pdf, totales repetidos en el pdf, pdf horizontal, numero de pagina, boton buscar, boton mostrar, no se actualiza, no cambia al elegir, hay que pulsar buscar, hay que pulsar mostrar, donde esta el boton mostrar, boton amarillo, filtros sin aplicar, unidades vendidas, unidades por mes, cantidades por mes, cuantas unidades vendi, ventas por producto y mes, producto por mes, rotacion mensual, tabla por meses, una columna por mes, marca, categoria, filtrar por marca, filtrar por categoria, total de una categoria, solo lo de la categoria, la factura completa, el total no cuadra con el filtro, filtrar por producto, filtrar por variante, fila de totales, total al final de la tabla, no sale el total en pantalla, suma de la tabla, ventas de una marca, ventas de una categoria, linea de productos, participacion por producto, porcentaje de ventas, porcentaje de unidades, % venta, % unidades, unidad de medida, total venta sin iva, producto mas vendido, cajero, por cajero, por usuario, ventas por usuario, ventas de un cajero, quien facturo, recibos de venta, recibos no aparecen, no salen los recibos, recibos en borrador, todos los documentos, facturas y recibos juntos, facturas recibos y notas de credito, ventas totales, grafico, ocultar grafico, acordeon, vendedores que puede ver, solo algunos vendedores, ocultar vendedores, coordinador de zona, ver las ventas de ciertos vendedores, donde esta el resumen diario, cliente por categoria, categorias por cliente, que compro cada cliente, cuanto compro cada cliente de cada categoria, productos por cliente, unidades por cliente, una columna por categoria, total general por cliente, motivo de la nota de credito, columna motivo, por que se hizo la nota de credito, razon de la devolucion, rentabilidad, utilidad, utilidad por producto, utilidad bruta, ganancia, cuanto gane, margen, margen de ganancia, markup, costo de ventas, costo de lo vendido, rentabilidad por categoria, rentabilidad por marca, rentabilidad por mes, producto mas rentable, productos que dejan perdida, vendido bajo el costo, ocultar costos al vendedor, rentabilidad por cliente, rentabilidad por vendedor, cliente mas rentable, utilidad por vendedor, cuanto deja cada cliente, solo servicios, solo productos, bienes y servicios, tipo de produccion, separar productos de servicios, utilidad negativa, perdida, por que sale negativo, donde se perdio, detalle de la rentabilidad, documentos de la fila, precio bajo el costo, descuento alto, costo fuera de lo normal, costo equivocado, nc sin reingreso, anuladas, facturas anuladas, documentos anulados, anuladas por cliente, facturas anuladas de un cliente, ver anuladas, solo anuladas, incluir anuladas, que facturas se anularon, notas de credito anuladas, recibos anulados
+version: 1.33
 orden: 10
 estado: activo
 ---
@@ -119,7 +119,7 @@ Cuando se incluyen borradores:
 
 - En el detallado cada documento muestra su estado (*BORRADOR* en gris).
 - La tarjeta de documentos cambia a *Doc. Aut. + Borr.* o *Doc. Borradores*, y
-  el **Gran Total** indica *(con borradores)* o *(solo borradores)*.
+  el **Total** indica *(con borradores)* o *(solo borradores)*.
 - El PDF y el Excel llevan en el encabezado la línea *Estados*, y el Excel del
   detallado agrega la columna **Estado**.
 - Con *Facturas − NC* la opción se aplica a ambos documentos: también se restan
@@ -149,7 +149,7 @@ Cuando se incluyen anuladas:
 - En el detallado cada documento muestra su estado (*ANULADO* en rojo) y la fila
   sale tachada.
 - La tarjeta de documentos cambia a *Doc. Aut. + Anul.* o *Doc. Anulados*, y el
-  **Gran Total** indica *(con anuladas)* o *(solo anuladas)*. Ojo: con *Con
+  **Total** indica *(con anuladas)* o *(solo anuladas)*. Ojo: con *Con
   anuladas* el total suma documentos que ya no son venta.
 - El PDF lleva en el encabezado la línea *Anuladas* y el Excel la línea
   *Estados*; el Excel del detallado agrega la columna **Estado**.
@@ -188,6 +188,35 @@ Reglas:
   por establecimiento si su código no coincide entre ellos.
 - Cada establecimiento se filtra por **su propio ambiente** (producción o
   pruebas), no por el de la matriz.
+
+## Tarjetas de totales: Subtotal, IVA y Total
+
+En el pie de la tarjeta de filtros, junto al número de documentos, el reporte
+muestra tres totales:
+
+| Tarjeta | Qué suma |
+|---------|----------|
+| **Subtotal** | El subtotal general sin impuestos, ya con descuentos, de todas las tarifas juntas (0 %, exento y con IVA). |
+| **IVA** | El IVA de los documentos. |
+| **Total** | El valor total de los documentos, con impuestos. |
+
+- Con **Facturas − NC** o **Todos**, las notas de crédito restan en las tres.
+- El **Subtotal** es el mismo valor que la venta del período en el Estado de
+  Resultados (Estados Financieros), que también se registra sin IVA.
+- Con filtros por producto, variante, marca o categoría, las tres tarjetas suman
+  solo las líneas que cumplen.
+- El desglose por tarifa (base 0 % / exento y base con IVA) sigue en las columnas
+  de la tabla, en el Excel y en el PDF. La banda de indicadores del PDF muestra
+  los mismos Subtotal, IVA y Total que la pantalla.
+
+## Columna Tipo del detallado
+
+En la vista **Detallado**, la columna **Tipo**, justo después de **Nro Documento**,
+dice qué es cada fila: **Factura**, **Recibo** o **Nota de crédito**. Sirve sobre todo
+con **Facturas − NC** y **Todos**, donde se mezclan documentos de distinto tipo.
+
+- Sale en la pantalla, el Excel y el PDF.
+- Se puede ordenar por ella (clic en el título) y ocultar con **Personalizar**.
 
 ## Agrupación
 
@@ -568,8 +597,8 @@ El PDF es la misma pantalla en hoja, pensado para imprimir o enviar por correo:
   de documento, período, agrupación, borradores, vendedor, cliente y producto, y
   —solo si se usaron— variante, info adicional y estado. Así la hoja impresa se
   entiende sin tener el módulo abierto.
-- **Banda de indicadores** con los mismos valores de las tarjetas de la pantalla:
-  documentos, subtotal 0 %/exento, base con IVA, IVA y gran total.
+- **Banda de indicadores** con los totales del reporte:
+  documentos, subtotal, IVA y total (los mismos de las tarjetas de la pantalla).
 - **El listado ocupa todo el ancho de la hoja.** En las vistas agrupadas la hoja
   va vertical y la columna descriptiva (producto, cliente) se lleva el espacio
   que sobra, para que los nombres largos se lean; en la vista **Detallado**, que
@@ -666,6 +695,8 @@ El paso a paso está en la guía *Personalizar un reporte (para ti o para toda l
 
 ## Historial de cambios
 
+- **1.33** (17-12-2026) — Nueva columna **Tipo** en el detallado, después de Nro Documento (Factura, Recibo o Nota de crédito), en pantalla, Excel y PDF.
+- **1.32** (17-12-2026) — Las tarjetas de totales del pie y la banda de indicadores del PDF muestran **Subtotal** (general, todas las tarifas juntas), **IVA** y **Total**, en lugar de Subtotal 0 %, Base IVA y Gran Total. El desglose por tarifa sigue en las columnas de la tabla, el Excel y el PDF.
 - **1.31** (12-12-2026) — El botón **Personalizar** lo tiene ahora todo usuario: con *Solo para mí* oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó); los administradores eligen además *Toda la empresa*. También se pueden **ocultar filtros** de la tarjeta (un filtro oculto deja de filtrar); ver la guía *Personalizar un reporte*.
 - **1.30** — Si la tabla es más ancha que la pantalla, la **barra para moverse a los lados** queda pegada al borde inferior de la ventana mientras bajas: ya no hay que bajar hasta el final de la lista para encontrarla. Los totales flotantes se apoyan encima de ella. En celular y tablet no aparece (la tabla se desliza con el dedo).
 - **1.29** — El botón **Mostrar** pasa al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros. El botón «Buscar» pasa a llamarse «Mostrar».

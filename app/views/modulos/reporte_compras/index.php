@@ -173,17 +173,17 @@
                     </div>
                 </div>
                 <div class="cmg-control-card__stat">
-                    <i class="bi bi-percent bg-info bg-opacity-10 text-info"></i>
+                    <i class="bi bi-calculator bg-info bg-opacity-10 text-info"></i>
                     <div>
-                        <div class="cmg-control-card__stat-value">$<span id="stat-base-0">0.00</span></div>
-                        <div class="cmg-control-card__stat-label">Subtotal (0% / Exento)</div>
+                        <div class="cmg-control-card__stat-value">$<span id="stat-subtotal">0.00</span></div>
+                        <div class="cmg-control-card__stat-label">Subtotal</div>
                     </div>
                 </div>
                 <div class="cmg-control-card__stat">
-                    <i class="bi bi-graph-up-arrow bg-warning bg-opacity-10 text-warning"></i>
+                    <i class="bi bi-percent bg-warning bg-opacity-10 text-warning"></i>
                     <div>
-                        <div class="cmg-control-card__stat-value">$<span id="stat-base-iva">0.00</span></div>
-                        <div class="cmg-control-card__stat-label">Base IVA + Imp. (IVA: $<span id="stat-iva">0.00</span>)</div>
+                        <div class="cmg-control-card__stat-value">$<span id="stat-iva">0.00</span></div>
+                        <div class="cmg-control-card__stat-label">IVA</div>
                     </div>
                 </div>
                 <div class="cmg-control-card__stat">
@@ -197,7 +197,7 @@
                     <i class="bi bi-cash-stack bg-danger bg-opacity-10 text-danger"></i>
                     <div>
                         <div class="cmg-control-card__stat-value text-danger">$<span id="stat-total">0.00</span></div>
-                        <div class="cmg-control-card__stat-label">Gran Total</div>
+                        <div class="cmg-control-card__stat-label">Total</div>
                     </div>
                 </div>
             </div>

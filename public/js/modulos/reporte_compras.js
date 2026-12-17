@@ -262,9 +262,8 @@ window.RC_generarReporte = function () {
             }
 
             if (res.stats) {
-                document.getElementById('stat-base-0').textContent   = parseFloat(res.stats.total_base_0).toFixed(2);
-                document.getElementById('stat-base-iva').textContent = parseFloat(res.stats.total_base_iva).toFixed(2);
-                document.getElementById('stat-iva').textContent      = parseFloat(res.stats.total_iva).toFixed(2);
+                document.getElementById('stat-subtotal').textContent = (parseFloat(res.stats.total_subtotal) || 0).toFixed(2);
+                document.getElementById('stat-iva').textContent      = (parseFloat(res.stats.total_iva) || 0).toFixed(2);
                 document.getElementById('stat-ice').textContent      = parseFloat(res.stats.total_ice || 0).toFixed(2);
                 document.getElementById('stat-total').textContent    = parseFloat(res.stats.gran_total).toFixed(2);
                 document.getElementById('stat-documentos').textContent = res.stats.total_documentos;

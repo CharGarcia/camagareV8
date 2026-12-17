@@ -825,7 +825,7 @@ class ReporteVentasController extends BaseModuloController
             'FECHA'    => ['fecha' => null, 'cantidad_facturas' => $docs] + $montos,
             'CAJERO'   => ['cajero_nombre' => null, 'cantidad_facturas' => $docs] + $montos,
             'MES'      => ['mes' => null, 'cantidad_facturas' => $docs] + $montos,
-            default    => ['fecha_emision' => null, 'numero_factura' => null, 'cliente_nombre' => null]
+            default    => ['fecha_emision' => null, 'numero_factura' => null, 'tipo_doc' => null, 'cliente_nombre' => null]
                         + ($conMotivo ? ['__motivo' => null] : [])
                         + ['estado' => null, 'vendedor_nombre' => null, 'usuario_nombre' => null]
                         + $montos
@@ -1084,6 +1084,7 @@ class ReporteVentasController extends BaseModuloController
             $celdas = [
                 'fecha_emision'  => "<td class='text-center'>".date('d/m/Y', strtotime($r['fecha_emision'] ?? ''))."</td>",
                 'numero_factura' => "<td>{$badgeEst}<span class='fw-bold'>".$e($r['numero_factura'] ?? '')."</span></td>",
+                'tipo_doc'       => "<td class='text-nowrap'>".$e($r['tipo_doc'] ?? '')."</td>",
                 'cliente_nombre' => "<td><span class='fw-bold'>".$e($r['cliente_nombre'] ?? '')."</span><br><small class='text-muted'>".$e($r['cliente_ruc'] ?? '')."</small></td>",
             ];
             if ($conMotivo) {
@@ -1365,12 +1366,13 @@ class ReporteVentasController extends BaseModuloController
                 $conEstado = self::conOtrosEstados($filtros);
                 // Notas de crédito: columna "Motivo" tras el cliente, como en la pantalla.
                 $conMotivo = self::conMotivo($filtros);
-                $headers = array_merge($consolidado ? ['Estab.'] : [], ['Fecha', 'Factura', 'Cliente', 'RUC/Cédula'], $conMotivo ? ['Motivo'] : [], $conEstado ? ['Estado'] : [], ['Vendedor', 'Usuario', 'Clave Acceso', 'Base 0%', 'Base IVA', 'IVA', 'Total', 'Retenciones']);
+                $headers = array_merge($consolidado ? ['Estab.'] : [], ['Fecha', 'Factura', 'Tipo', 'Cliente', 'RUC/Cédula'], $conMotivo ? ['Motivo'] : [], $conEstado ? ['Estado'] : [], ['Vendedor', 'Usuario', 'Clave Acceso', 'Base 0%', 'Base IVA', 'IVA', 'Total', 'Retenciones']);
                 $exportData = [];
                 foreach ($rows as $r) {
                     $exportData[] = array_merge($consolidado ? [(string) ($r['establecimiento'] ?? '')] : [], [
                         date('d/m/Y', strtotime($r['fecha_emision'])),
                         $r['numero_factura'],
+                        (string) ($r['tipo_doc'] ?? ''),
                         $r['cliente_nombre'],
                         $r['cliente_ruc'],
                     ], $conMotivo ? [(string) ($r['motivo'] ?? '')] : [], $conEstado ? [strtoupper((string) ($r['estado'] ?? ''))] : [], [
@@ -1404,7 +1406,7 @@ class ReporteVentasController extends BaseModuloController
                 'RENT_PRODUCTO', 'RENT_CATEGORIA', 'RENT_MARCA', 'RENT_MES', 'RENT_CLIENTE', 'RENT_VENDEDOR' => self::clavesRentabilidad($agr, 'excel'),
                 default    => array_merge(
                     $consolidado ? [null] : [],
-                    ['fecha_emision', 'numero_factura', 'cliente_nombre', 'cliente_ruc'],
+                    ['fecha_emision', 'numero_factura', 'tipo_doc', 'cliente_nombre', 'cliente_ruc'],
                     self::conMotivo($filtros) ? [null] : [],
                     self::conOtrosEstados($filtros) ? ['estado'] : [],
                     ['vendedor_nombre', 'usuario_nombre', 'clave_acceso'],
@@ -1674,7 +1676,7 @@ class ReporteVentasController extends BaseModuloController
 
     /** Clave del catálogo (ColumnasReporte) de cada columna del PDF, por su etiqueta. */
     private const CLAVE_PDF = [
-        'NINGUNO'  => ['Fecha' => 'fecha_emision', 'Documento' => 'numero_factura', 'Cliente' => 'cliente_nombre', 'Estado' => 'estado',
+        'NINGUNO'  => ['Fecha' => 'fecha_emision', 'Documento' => 'numero_factura', 'Tipo' => 'tipo_doc', 'Cliente' => 'cliente_nombre', 'Estado' => 'estado',
                        'Vendedor' => 'vendedor_nombre', 'Usuario' => 'usuario_nombre', 'Base 0%' => 'base_0', 'Base IVA' => 'base_iva',
                        'IVA' => 'valor_iva', 'Total' => 'total', 'Retenc.' => 'retenciones'],
         'CLIENTE'  => ['Cliente' => 'cliente_nombre', 'Documentos' => 'cantidad_facturas', 'Saldo x Cobrar' => 'saldo',
@@ -2014,9 +2016,11 @@ class ReporteVentasController extends BaseModuloController
         }
         // Notas de crédito: entra la columna "Motivo" tras el cliente. Su ancho (15 %; 13 % en
         // consolidado) sale de recortar un poco las demás columnas de texto; la suma sigue en 100.
+        // La columna "Tipo" (6 %) sale del cliente, el motivo, el vendedor y el usuario.
+        $wTip = 6;
         [$wFec, $wDoc, $wCli, $wMot, $wEst, $wVen, $wUsu, $wRet] = $conMotivo
-            ? ($consolidado ? [6, 9, 11, 13, 7, 8, 8, 5] : [6, 9, 14, 15, 7, 8, 8, 5])
-            : ($consolidado ? [7, 10, 16, 0, 8, 11, 9, 6] : [7, 10, 20, 0, 8, 11, 10, 6]);
+            ? ($consolidado ? [6, 9, 10, 10, 7, 7, 7, 5] : [6, 9, 13, 12, 7, 7, 7, 5])
+            : ($consolidado ? [7, 10, 13, 0, 8, 9, 8, 6] : [7, 10, 17, 0, 8, 9, 9, 6]);
         $colMotivo = $conMotivo ? [
             ['lbl' => 'Motivo', 'w' => $wMot, 'cls' => '',
              'val' => static fn (array $r): string => $wrap((string) ($r['motivo'] ?? ''), $pt($wMot), $ptFila)],
@@ -2026,6 +2030,8 @@ class ReporteVentasController extends BaseModuloController
              'val' => static fn (array $r): string => $e(date('d-m-Y', strtotime((string) ($r['fecha_emision'] ?? ''))))],
             ['lbl' => 'Documento', 'w' => $wDoc, 'cls' => '',
              'val' => static fn (array $r): string => $wrap((string) ($r['numero_factura'] ?? ''), $pt($wDoc), $ptFila)],
+            ['lbl' => 'Tipo', 'w' => $wTip, 'cls' => '',
+             'val' => static fn (array $r): string => $wrap((string) ($r['tipo_doc'] ?? ''), $pt($wTip), $ptFila)],
             ['lbl' => 'Cliente', 'w' => $wCli, 'cls' => '',
              'val' => static fn (array $r): string => $desc((string) ($r['cliente_nombre'] ?? ''), (string) ($r['cliente_ruc'] ?? ''), $pt($wCli))],
         ], $colMotivo, [
@@ -2098,23 +2104,22 @@ class ReporteVentasController extends BaseModuloController
     }
 
     /**
-     * Banda de indicadores bajo el encabezado: los mismos cuatro valores que la tarjeta de
-     * control de la pantalla (documentos, base 0 %, base con IVA, IVA y total), para que el
-     * PDF se entienda sin tener el módulo abierto.
+     * Banda de indicadores bajo el encabezado: los mismos valores que la tarjeta de control
+     * de la pantalla (documentos, subtotal general, IVA y total), para que el PDF se entienda
+     * sin tener el módulo abierto. El desglose por tarifa va en las columnas de la tabla.
      */
     private function bloqueTotalesPdf(array $totales): string
     {
         $kpi = static function (string $lbl, string $val, bool $destacar = false): string {
             $cls = $destacar ? 'k-val k-tot' : 'k-val';
-            return "<td style='width:20%;'><span class='k-lbl'>" . htmlspecialchars($lbl) . '</span><br>'
+            return "<td style='width:25%;'><span class='k-lbl'>" . htmlspecialchars($lbl) . '</span><br>'
                  . "<span class='{$cls}'>" . $val . '</span></td>';
         };
         return '<table class="kpis"><tr>'
             . $kpi('DOCUMENTOS', number_format((float) ($totales['total_documentos'] ?? 0), 0))
-            . $kpi('SUBTOTAL 0% / EXENTO', '$' . number_format((float) ($totales['total_base_0'] ?? 0), 2))
-            . $kpi('BASE CON IVA', '$' . number_format((float) ($totales['total_base_iva'] ?? 0), 2))
+            . $kpi('SUBTOTAL', '$' . number_format((float) ($totales['total_subtotal'] ?? 0), 2))
             . $kpi('IVA', '$' . number_format((float) ($totales['total_iva'] ?? 0), 2))
-            . $kpi('GRAN TOTAL', '$' . number_format((float) ($totales['gran_total'] ?? 0), 2), true)
+            . $kpi('TOTAL', '$' . number_format((float) ($totales['gran_total'] ?? 0), 2), true)
             . '</tr></table>';
     }
 

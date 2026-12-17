@@ -245,8 +245,8 @@ final class ColumnasReporte
                         'fecha_emision'    => ['titulo' => 'F. Emisión', 'alinear' => 'centro', 'ancho' => 8],
                         'fecha_registro'   => ['titulo' => 'F. Registro', 'alinear' => 'centro', 'ancho' => 8, 'pdf' => false],
                         'numero_documento' => ['titulo' => 'Nro Documento', 'ancho' => 13, 'fija' => true],
-                        'proveedor'        => ['titulo' => 'Proveedor', 'excel' => ['Proveedor', 'RUC/Cédula'], 'ancho' => 20],
                         'tipo'             => ['titulo' => 'Tipo', 'alinear' => 'centro', 'ancho' => 10],
+                        'proveedor'        => ['titulo' => 'Proveedor', 'excel' => ['Proveedor', 'RUC/Cédula'], 'ancho' => 20],
                         'usuario'          => ['titulo' => 'Usuario', 'ancho' => 9],
                         'autorizacion'     => ['titulo' => 'Nro Autorización', 'ancho' => 14, 'pdf' => false],
                     ] + self::COMPRAS_MONTOS_DOC + [
@@ -363,6 +363,7 @@ final class ColumnasReporte
                     'columnas' => [
                         'fecha_emision'   => ['titulo' => 'Fecha'],
                         'numero_factura'  => ['titulo' => 'Nro Documento', 'fija' => true],
+                        'tipo_doc'        => ['titulo' => 'Tipo', 'nombre' => 'Tipo de documento'],
                         'cliente_nombre'  => ['titulo' => 'Cliente'],
                         'cliente_ruc'     => ['titulo' => 'RUC/Cédula', 'nombre' => 'RUC/Cédula (columna aparte)', 'no' => ['pantalla', 'pdf']],
                         'estado'          => ['titulo' => 'Estado'],

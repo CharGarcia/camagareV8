@@ -356,11 +356,21 @@ class ReporteVentasRepository extends BaseRepository
      * (p. ej. una preferencia guardada desde otro modo). NUNCA se interpola lo que manda el
      * cliente: solo salen de aquí las expresiones que se concatenan al SQL.
      */
+    /** Texto de la columna «Tipo» del detallado según la fuente de la fila. */
+    public const TIPO_DOC_ETIQUETA = [
+        'FACTURA'      => 'Factura',
+        'RECIBO'       => 'Recibo',
+        'NOTA_CREDITO' => 'Nota de crédito',
+    ];
+
     private const ORDEN_COLUMNAS = [
         'NINGUNO' => [
             '_def'            => ['fecha_emision', 'DESC'],
             'fecha_emision'   => 'v.fecha_emision {dir}, v.secuencial {dir}',
             'numero_factura'  => 'numero_factura {dir}',
+            // En una sola fuente todas las filas son del mismo tipo: desempata por fecha. En el
+            // neto se ordena en PHP por el campo tipo_doc (ordenarFilas).
+            'tipo_doc'        => 'v.fecha_emision {dir}, v.secuencial {dir}',
             'cliente_nombre'  => 'cliente_nombre {dir}',
             'motivo'          => 'motivo {dir}',   // solo se muestra en notas de crédito
             'estado'          => 'estado {dir}',
@@ -1100,7 +1110,11 @@ class ReporteVentasRepository extends BaseRepository
 
         $st = $this->db->prepare($sql);
         $st->execute($params);
-        return $st->fetchAll(PDO::FETCH_ASSOC);
+        // Tipo de cada fila (columna «Tipo» del detallado). En «Facturas − NC» y «Todos» cada
+        // fuente se consulta por separado (combinarNeto), así que cada fila trae el suyo.
+        $tipoDoc = (string) ($filtros['tipo_documento'] ?? 'FACTURA');
+        $etiqueta = self::TIPO_DOC_ETIQUETA[$tipoDoc] ?? 'Factura';
+        return array_map(static fn (array $r): array => $r + ['_doc_tipo' => $tipoDoc, 'tipo_doc' => $etiqueta], $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
     }
 
     /**
@@ -2195,7 +2209,7 @@ class ReporteVentasRepository extends BaseRepository
     {
         if ($this->esNeto($filtros)) {
             // Suma de las fuentes que suman (facturas y, en TODOS, recibos) menos las NC.
-            $sf = ['total_base_0' => 0.0, 'total_base_iva' => 0.0, 'total_iva' => 0.0, 'gran_total' => 0.0, 'total_documentos' => 0];
+            $sf = ['total_base_0' => 0.0, 'total_base_iva' => 0.0, 'total_subtotal' => 0.0, 'total_iva' => 0.0, 'gran_total' => 0.0, 'total_documentos' => 0];
             foreach ($this->fuentesSuma($filtros) as $tipo) {
                 foreach ($this->getEstadisticas($idEmpresa, array_merge($filtros, ['tipo_documento' => $tipo])) as $k => $v) {
                     $sf[$k] += $v;
@@ -2205,6 +2219,7 @@ class ReporteVentasRepository extends BaseRepository
             return [
                 'total_base_0'     => $sf['total_base_0']   - $sn['total_base_0'],
                 'total_base_iva'   => $sf['total_base_iva'] - $sn['total_base_iva'],
+                'total_subtotal'   => $sf['total_subtotal'] - $sn['total_subtotal'],
                 'total_iva'        => $sf['total_iva']      - $sn['total_iva'],
                 'gran_total'       => $sf['gran_total']     - $sn['gran_total'],
                 'total_documentos' => $sf['total_documentos'] + $sn['total_documentos'],
@@ -2220,6 +2235,9 @@ class ReporteVentasRepository extends BaseRepository
                 SUM(COALESCE(b.base_0, 0)) as total_base_0,
                 SUM(COALESCE(b.base_iva, 0)) as total_base_iva,
                 SUM(COALESCE(b.valor_iva, 0)) as total_iva,
+                -- Subtotal general (sin impuestos, ya con descuentos, todas las tarifas juntas):
+                -- el de la cabecera o, con filtros por línea, el de las líneas que cumplen.
+                SUM(" . ($condLinea === '' ? 'COALESCE(v.total_sin_impuestos, 0)' : 'COALESCE(b.subtotal, 0)') . ") as total_subtotal,
                 SUM(" . $this->exprTotalDoc($condLinea) . ") as gran_total,
                 COUNT(v.id) as total_documentos
             FROM {$f['cab']} v
@@ -2234,6 +2252,7 @@ class ReporteVentasRepository extends BaseRepository
         return [
             'total_base_0'     => (float)($row['total_base_0'] ?? 0),
             'total_base_iva'   => (float)($row['total_base_iva'] ?? 0),
+            'total_subtotal'   => (float)($row['total_subtotal'] ?? 0),
             'total_iva'        => (float)($row['total_iva'] ?? 0),
             'gran_total'       => (float)($row['gran_total'] ?? 0),
             'total_documentos' => (int)($row['total_documentos'] ?? 0),

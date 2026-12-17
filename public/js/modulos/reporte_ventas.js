@@ -311,9 +311,8 @@ window.RV_generarReporte = function () {
 
             // Actualizar tarjetas estadísticas
             if (res.stats) {
-                document.getElementById('stat-base-0').textContent = parseFloat(res.stats.total_base_0).toFixed(2);
-                document.getElementById('stat-base-iva').textContent = parseFloat(res.stats.total_base_iva).toFixed(2);
-                document.getElementById('stat-iva').textContent = parseFloat(res.stats.total_iva).toFixed(2);
+                document.getElementById('stat-subtotal').textContent = (parseFloat(res.stats.total_subtotal) || 0).toFixed(2);
+                document.getElementById('stat-iva').textContent = (parseFloat(res.stats.total_iva) || 0).toFixed(2);
                 document.getElementById('stat-total').textContent = parseFloat(res.stats.gran_total).toFixed(2);
             }
             // Tarjeta «Utilidad bruta»: solo en las vistas de rentabilidad.
@@ -736,6 +735,7 @@ const RV_COLUMNAS = {
         cols: [
             ['fecha_emision',     'Fecha',            'ps-4'],
             ['numero_factura',    'Nro Documento',    ''],
+            ['tipo_doc',          'Tipo',             ''],
             ['cliente_nombre',    'Cliente',          ''],
             ['estado',            'Estado',           'text-center'],
             ['vendedor_nombre',   'Vendedor',         ''],
@@ -814,8 +814,8 @@ function RV_columnasDe(modo, meses) {
         // la misma regla: ReporteVentasController::conMotivo()).
         const esNc = document.getElementById('rv_tipo_documento')?.value === 'NOTA_CREDITO';
         if (!esNc) return base;
-        // "Motivo" va tras Fecha, Nro Documento y Cliente (las que estén visibles).
-        const antes = base.filter(c => ['fecha_emision', 'numero_factura', 'cliente_nombre'].includes(c[0]));
+        // "Motivo" va tras Fecha, Nro Documento, Tipo y Cliente (las que estén visibles).
+        const antes = base.filter(c => ['fecha_emision', 'numero_factura', 'tipo_doc', 'cliente_nombre'].includes(c[0]));
         return [...antes, ['motivo', 'Motivo', ''], ...base.filter(c => !antes.includes(c))];
     }
     if (modo !== 'PRODUCTO_MES') return base;

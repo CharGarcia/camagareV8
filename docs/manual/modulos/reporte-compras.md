@@ -5,8 +5,8 @@ categoria: Reportes
 ruta_modulo: modulos/reporte_compras
 tipo: modulo
 visibilidad: todos
-etiquetas: reporte de compras, compras, cuanto compre, fila de totales, total al final de la tabla, no sale el total en pantalla, suma de la tabla, total en el excel, por proveedor, por producto, gasto, exportar, pdf, excel, establecimientos, sucursales, matriz, mismo ruc, consolidado por ruc, boton buscar, boton mostrar, no se actualiza, no cambia al elegir, hay que pulsar buscar, hay que pulsar mostrar, donde esta el boton mostrar, boton amarillo, filtros sin aplicar, grafico, ocultar grafico, acordeon, mostrar grafico, personalizar, columnas, ocultar columnas, pdf vertical, pdf horizontal, orientacion del pdf, detalle del documento, panel lateral, clic en la fila, otros rubros, propina, servicio 10%, tasa de pernoctacion, hotel, restaurante, valores de terceros, bomberos, tasa de basura, planilla de luz, el total no cuadra con las bases, base mas iva no da el total, liquidacion de compra, liquidaciones, no salen las liquidaciones, no aparecen las liquidaciones
-version: 1.12
+etiquetas: subtotal, iva, total, tarjetas de totales, tipo de documento, columna tipo, reporte de compras, compras, cuanto compre, fila de totales, total al final de la tabla, no sale el total en pantalla, suma de la tabla, total en el excel, por proveedor, por producto, gasto, exportar, pdf, excel, establecimientos, sucursales, matriz, mismo ruc, consolidado por ruc, boton buscar, boton mostrar, no se actualiza, no cambia al elegir, hay que pulsar buscar, hay que pulsar mostrar, donde esta el boton mostrar, boton amarillo, filtros sin aplicar, grafico, ocultar grafico, acordeon, mostrar grafico, personalizar, columnas, ocultar columnas, pdf vertical, pdf horizontal, orientacion del pdf, detalle del documento, panel lateral, clic en la fila, otros rubros, propina, servicio 10%, tasa de pernoctacion, hotel, restaurante, valores de terceros, bomberos, tasa de basura, planilla de luz, el total no cuadra con las bases, base mas iva no da el total, liquidacion de compra, liquidaciones, no salen las liquidaciones, no aparecen las liquidaciones
+version: 1.13
 orden: 20
 estado: activo
 ---
@@ -75,6 +75,31 @@ Reglas:
 - Cada establecimiento se filtra por **su propio ambiente** (producción o
   pruebas), no por el de la matriz.
 
+## Tarjetas de totales: Subtotal, IVA, ICE y Total
+
+En el pie de la tarjeta de filtros, junto al número de comprobantes, el reporte
+muestra:
+
+| Tarjeta | Qué suma |
+|---------|----------|
+| **Subtotal** | El subtotal general sin impuestos de los comprobantes, de todas las tarifas juntas (0 %, exento y con IVA). |
+| **IVA** | El IVA de los comprobantes. |
+| **ICE** | El ICE de los comprobantes. |
+| **Total** | Lo que se paga al proveedor: subtotal, impuestos, otros rubros y valores de terceros. |
+
+- Con **Todas las compras**, las notas de crédito restan.
+- El desglose por tarifa (base 0 % y base con IVA) sigue en las columnas de la
+  tabla, en el Excel y en el PDF.
+- El PDF lleva bajo el encabezado una banda con los mismos indicadores
+  (comprobantes, subtotal, IVA, total y el ICE cuando hay).
+
+## Columna Tipo del detallado
+
+En la vista detallada, la columna **Tipo** va justo después de **Nro Documento** y
+dice qué comprobante es cada fila (factura, nota de venta, liquidación de compra,
+nota de crédito, nota de débito, etc.). Va en ese orden en pantalla, Excel y PDF, y
+se puede ocultar con **Personalizar**.
+
 ## Agrupación
 
 Los resultados se agrupan por proveedor, producto o periodo, según lo que se
@@ -88,7 +113,7 @@ todos los filtros y coincide con las tarjetas de arriba. El **Excel** trae la mi
 fila al final y el PDF la suya (*TOTALES*).
 
 En **Por producto** el total sale de las líneas (bases + IVA + ICE de cada producto),
-así que puede quedar algo por debajo del *Gran Total* de las tarjetas, que es el
+así que puede quedar algo por debajo del *Total* de las tarjetas, que es el
 total de cada comprobante e incluye valores que no son de ningún producto.
 
 ## Otros rubros y valores de terceros
@@ -108,7 +133,7 @@ El **Gran Total** es la suma de todo lo que se paga al proveedor:
 
 Por eso, en una planilla con valores de terceros el Gran Total del reporte es mayor que
 el total del comprobante (el declarado al SRI) y coincide con lo que se debe en
-Cuentas por Pagar. La tarjeta *Gran Total* de arriba usa el mismo criterio.
+Cuentas por Pagar. La tarjeta *Total* de arriba usa el mismo criterio.
 
 Ambas columnas tienen su suma en la fila TOTAL, salen en el Excel y en el PDF, y un
 administrador puede ocultarlas con **Personalizar**.
@@ -165,6 +190,7 @@ El paso a paso está en la guía *Personalizar un reporte (para ti o para toda l
 
 ## Historial de cambios
 
+- **1.13** (17-12-2026) — Las tarjetas de totales muestran **Subtotal** (general, todas las tarifas juntas), **IVA**, **ICE** y **Total** (antes Subtotal 0 %, Base IVA y Gran Total); el PDF lleva una banda con esos indicadores bajo el encabezado. La columna **Tipo** del detallado pasa a ir justo después de **Nro Documento**.
 - **1.12** (12-12-2026) — El botón **Personalizar** lo tiene ahora todo usuario: con *Solo para mí* oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó); los administradores eligen además *Toda la empresa*. También se pueden **ocultar filtros** de la tarjeta (un filtro oculto deja de filtrar); ver la guía *Personalizar un reporte*.
 - **1.11** — El botón **Mostrar** pasa al pie de la tarjeta de filtros, a la derecha; arriba quedan solo los filtros. El botón «Buscar» pasa a llamarse «Mostrar».
 - **1.10** (16-11-2026) — El reporte ahora incluye las **liquidaciones de compra** (antes no aparecían en ninguna vista): detallado, por proveedor, por producto, por fecha y por mes, tarjetas, Excel y PDF. Se puede filtrar por el tipo *Liquidación de compra* y, al hacer clic, se abre el detalle de la liquidación. Solo cuentan las autorizadas, aprobadas o contabilizadas.

@@ -639,6 +639,11 @@ class ReporteComprasController extends BaseModuloController
                 .text-end { text-align: right; }
                 .text-center { text-align: center; }
                 .header { text-align: center; margin-bottom: 20px; }
+                table.kpis { margin-bottom: 8px; }
+                table.kpis td { border: 1px solid #c3ccd6; background: #f4f7fa; padding: 4px 3px; text-align: center; }
+                .k-lbl { font-size: 6.5pt; color: #55606b; }
+                .k-val { font-size: 10pt; font-weight: bold; color: #1b2a3a; }
+                .k-tot { color: #dc3545; }
             </style>
             <?php // footer="page" dibuja "Página x/y" al pie; backbottom reserva ese espacio
                   // para que la última fila de cada hoja no quede debajo del número. ?>
@@ -649,6 +654,7 @@ class ReporteComprasController extends BaseModuloController
                 <p>Fecha de reporte: <?= date('d-m-Y H:i:s') ?></p>
                 <?php if ($alcanceTxt !== ''): ?><p><strong>Alcance:</strong> <?= htmlspecialchars($alcanceTxt) ?></p><?php endif; ?>
             </div>
+            <?= $this->bloqueTotalesPdf($totales) ?>
             <table>
                 <thead>
                     <tr>
@@ -696,5 +702,29 @@ class ReporteComprasController extends BaseModuloController
         } catch (\Throwable $e) {
             echo 'Error al generar PDF: ' . $e->getMessage();
         }
+    }
+
+    /**
+     * Banda de indicadores bajo el encabezado del PDF: los mismos valores que la tarjeta de
+     * control de la pantalla (comprobantes, subtotal general, IVA, ICE si lo hay, y total).
+     * El desglose por tarifa va en las columnas de la tabla.
+     */
+    private function bloqueTotalesPdf(array $totales): string
+    {
+        $ice   = (float) ($totales['total_ice'] ?? 0);
+        $conIce = abs($ice) >= 0.005;
+        $ancho = $conIce ? 20 : 25;
+        $kpi = static function (string $lbl, string $val, bool $destacar = false) use ($ancho): string {
+            $cls = $destacar ? 'k-val k-tot' : 'k-val';
+            return "<td style='width:{$ancho}%;'><span class='k-lbl'>" . htmlspecialchars($lbl) . '</span><br>'
+                 . "<span class='{$cls}'>" . $val . '</span></td>';
+        };
+        return '<table class="kpis"><tr>'
+            . $kpi('COMPROBANTES', number_format((float) ($totales['total_documentos'] ?? 0), 0))
+            . $kpi('SUBTOTAL', '$' . number_format((float) ($totales['total_subtotal'] ?? 0), 2))
+            . $kpi('IVA', '$' . number_format((float) ($totales['total_iva'] ?? 0), 2))
+            . ($conIce ? $kpi('ICE', '$' . number_format($ice, 2)) : '')
+            . $kpi('TOTAL', '$' . number_format((float) ($totales['gran_total'] ?? 0), 2), true)
+            . '</tr></table>';
     }
 }
