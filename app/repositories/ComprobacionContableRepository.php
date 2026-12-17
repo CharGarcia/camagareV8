@@ -40,6 +40,11 @@ use PDO;
  *                       (p. ej. ['factura_venta' => ['ventas_cabecera', self::NUM_SERIE]]).
  *   'params'    array   parámetros extra de 'ctes'/'docs'/'migrados'.
  *   'solo_periodo' bool (Service) compara solo lo movido dentro del rango (cuentas de resultados).
+ *   'grupos_migrados' string[] (Service) además de las cuentas configuradas, las de esos grupos
+ *                       (primer dígito: '4', '5', '6') que usan los asientos migrados de los
+ *                       documentos del módulo (ver getCuentasDeMigrados()).
+ *   'cartera_migrados' array (Service) además, la cuenta de cartera de los asientos migrados:
+ *                       la línea por el total del documento (ver getCuentasCarteraMigrados()).
  *   'solo_enlazados' bool del lado contable, solo los asientos enlazados a documentos del
  *                       módulo ('nativos' o 'migrados'); los demás asientos de esas cuentas no
  *                       se comparan.
@@ -110,6 +115,86 @@ class ComprobacionContableRepository extends BaseRepository
         $st = $this->db->prepare("SELECT id, codigo, nombre FROM plan_cuentas
                                   WHERE id_empresa = :e AND id IN ({$this->inEnteros($ids)}) ORDER BY codigo");
         $st->execute([':e' => $idEmpresa]);
+        return array_map(static fn ($r) => [
+            'id' => (int) $r['id'], 'codigo' => (string) $r['codigo'], 'nombre' => (string) $r['nombre'],
+        ], $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
+    }
+
+    /**
+     * Cuentas de resultados que usan los asientos MIGRADOS de los documentos del módulo
+     * ('migrados' de la definición, sin los asientos que genera el propio sistema: esos ya usan
+     * las cuentas de Configuración Contable). Un asiento traído del sistema anterior lleva la
+     * venta o el gasto a la cuenta que se usaba allá (p. ej. «VENTAS TARIFA 12%»), que no está
+     * configurada: sin esto, todos esos documentos saldrían como descuadre estando bien.
+     *
+     * @param string[] $grupos primer dígito del código de cuenta a tomar ('4' ingresos,
+     *                         '5' costos, '6' gastos): así no entran cartera, IVA ni inventario.
+     * @return array<int,array{id:int,codigo:string,nombre:string}>
+     */
+    public function getCuentasDeMigrados(array $def, int $idEmpresa, array $grupos): array
+    {
+        $migrados = trim((string) ($def['migrados'] ?? ''));
+        $grupos = array_values(array_filter($grupos, static fn ($g) => preg_match('/^[0-9]$/', (string) $g)));
+        if ($migrados === '' || !$grupos) {
+            return [];
+        }
+        $literalesGrupos = implode(', ', array_map(fn ($g) => $this->literal((string) $g), $grupos));
+        $nativos = array_map(fn ($m) => $this->literal((string) $m), array_keys($def['nativos'] ?? []));
+        $sinNativos = $nativos ? "AND COALESCE(ac.modulo_origen, '') NOT IN (" . implode(', ', $nativos) . ')' : '';
+
+        $sql = "SELECT DISTINCT pc.id, pc.codigo, pc.nombre
+                FROM asientos_contables_detalle ad
+                JOIN asientos_contables_cabecera ac ON ac.id = ad.id_asiento
+                JOIN plan_cuentas pc ON pc.id = ad.id_cuenta_contable AND pc.id_empresa = ac.id_empresa
+                WHERE ac.id_empresa = :e AND ac.eliminado = FALSE AND ad.eliminado = FALSE
+                  AND ac.estado = 'contabilizado'
+                  {$sinNativos}
+                  AND LEFT(pc.codigo, 1) IN ({$literalesGrupos})
+                  AND ac.id IN (SELECT mm.id_asiento FROM ({$migrados}) mm WHERE mm.id_asiento IS NOT NULL)
+                ORDER BY pc.codigo";
+        $st = $this->db->prepare($sql);
+        $st->execute(($def['params'] ?? []) + [':e' => $idEmpresa]);
+        return array_map(static fn ($r) => [
+            'id' => (int) $r['id'], 'codigo' => (string) $r['codigo'], 'nombre' => (string) $r['nombre'],
+        ], $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
+    }
+
+    /**
+     * Cuenta de cartera (por cobrar / por pagar) de los asientos MIGRADOS: en cada asiento migrado
+     * de un documento, la línea cuyo valor es el total del documento, en el lado que le toca
+     * (factura: debe; NC de venta o compra: haber; compra: haber...). Solo cuentas del grupo
+     * indicado (primer dígito), para que no entren gastos ni ingresos por el mismo valor.
+     *
+     * 'cartera_migrados' => ['grupo' => '1', 'docs' => SQL con columnas id_asiento, total, lado
+     * ('debe'|'haber'), que puede usar :e y los 'params' de la definición].
+     *
+     * @return array<int,array{id:int,codigo:string,nombre:string}>
+     */
+    public function getCuentasCarteraMigrados(array $def, int $idEmpresa): array
+    {
+        $cfg = $def['cartera_migrados'] ?? [];
+        $docs = trim((string) ($cfg['docs'] ?? ''));
+        $grupo = (string) ($cfg['grupo'] ?? '');
+        if ($docs === '' || !preg_match('/^[0-9]$/', $grupo)) {
+            return [];
+        }
+        $nativos = array_map(fn ($m) => $this->literal((string) $m), array_keys($def['nativos'] ?? []));
+        $sinNativos = $nativos ? "AND COALESCE(ac.modulo_origen, '') NOT IN (" . implode(', ', $nativos) . ')' : '';
+
+        $sql = "SELECT DISTINCT pc.id, pc.codigo, pc.nombre
+                FROM ({$docs}) d
+                JOIN asientos_contables_cabecera ac ON ac.id = d.id_asiento AND ac.id_empresa = :e
+                JOIN asientos_contables_detalle ad ON ad.id_asiento = ac.id AND ad.eliminado = FALSE
+                JOIN plan_cuentas pc ON pc.id = ad.id_cuenta_contable AND pc.id_empresa = ac.id_empresa
+                WHERE ac.eliminado = FALSE AND ac.estado = 'contabilizado'
+                  {$sinNativos}
+                  AND LEFT(pc.codigo, 1) = " . $this->literal($grupo) . "
+                  AND COALESCE(d.total, 0) > 0
+                  AND ABS(CASE WHEN d.lado = 'debe' THEN COALESCE(ad.debe, 0) ELSE COALESCE(ad.haber, 0) END
+                          - d.total) < 0.01
+                ORDER BY pc.codigo";
+        $st = $this->db->prepare($sql);
+        $st->execute(($def['params'] ?? []) + [':e' => $idEmpresa]);
         return array_map(static fn ($r) => [
             'id' => (int) $r['id'], 'codigo' => (string) $r['codigo'], 'nombre' => (string) $r['nombre'],
         ], $st->fetchAll(PDO::FETCH_ASSOC) ?: []);

@@ -2133,6 +2133,14 @@ class CuentasPorCobrarRepository extends BaseRepository
                 'retencion_venta' => 'retencion_venta', 'ingreso' => 'ingreso',
             ],
             'migrados' => $migrados,
+            // Facturas, recibos y NC migrados del sistema anterior: su asiento lleva la cartera a la
+            // cuenta de clientes que se usaba allá. Es la línea del grupo 1 por el total del documento.
+            'cartera_migrados' => [
+                'grupo' => '1',
+                'docs' => "SELECT id_asiento_contable AS id_asiento, importe_total AS total, 'debe' AS lado FROM ventas_cabecera WHERE id_empresa = :e AND eliminado = FALSE AND id_asiento_contable IS NOT NULL
+                           UNION ALL SELECT id_asiento_contable, importe_total, 'debe' FROM recibos_venta_cabecera WHERE id_empresa = :e AND eliminado = FALSE AND id_asiento_contable IS NOT NULL
+                           UNION ALL SELECT id_asiento_contable, importe_total, 'haber' FROM notas_credito_cabecera WHERE id_empresa = :e AND eliminado = FALSE AND id_asiento_contable IS NOT NULL",
+            ],
             'apertura' => true,
             'numeros' => [
                 'factura_venta' => ['ventas_cabecera', $serie],

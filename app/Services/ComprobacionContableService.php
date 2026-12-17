@@ -73,6 +73,27 @@ class ComprobacionContableService
                 $def['conceptos'] ?? [],
                 $def['patron_concepto'] ?? null
             );
+        // Estado de Resultados: también las cuentas de resultados de los asientos migrados del
+        // sistema anterior (la venta o el gasto quedó en la cuenta que se usaba allá).
+        // Estado de Situación (CxC, CxP): la cuenta de cartera de los asientos migrados es la
+        // línea por el total del documento, en su lado ('cartera_migrados').
+        if (!empty($def['grupos_migrados']) || !empty($def['cartera_migrados'])) {
+            $porId = [];
+            foreach ($cuentas as $c) {
+                $porId[$c['id']] = $c;
+            }
+            $extra = !empty($def['grupos_migrados'])
+                ? $this->repository->getCuentasDeMigrados($def, $idEmpresa, (array) $def['grupos_migrados'])
+                : [];
+            if (!empty($def['cartera_migrados'])) {
+                $extra = array_merge($extra, $this->repository->getCuentasCarteraMigrados($def, $idEmpresa));
+            }
+            foreach ($extra as $c) {
+                $porId[$c['id']] ??= $c;
+            }
+            $cuentas = array_values($porId);
+            usort($cuentas, static fn ($a, $b) => strcmp($a['codigo'], $b['codigo']));
+        }
         if (!$cuentas) {
             return null;
         }

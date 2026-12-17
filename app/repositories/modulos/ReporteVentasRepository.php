@@ -71,6 +71,9 @@ class ReporteVentasRepository extends BaseRepository
             'conceptos_texto' => 'Subtotal y Descuento de Facturas de Venta y de Recibos de Venta',
             'signo' => -1, // ingreso: saldo = haber − debe
             'docs' => $docs,
+            // Ventas migradas del sistema anterior: su asiento acredita la cuenta de ingresos
+            // que se usaba allá (p. ej. «VENTAS TARIFA 12%»), no la configurada.
+            'grupos_migrados' => ['4'],
         ] + $this->comprobacionBase();
     }
 
@@ -95,6 +98,8 @@ class ReporteVentasRepository extends BaseRepository
             'conceptos_texto' => 'Costo de Ventas de Facturas de Venta y de Recibos de Venta',
             'signo' => 1, // costo: saldo = debe − haber
             'docs' => $docs,
+            // Costo de ventas de los asientos migrados (cuentas de costo/gasto del sistema anterior).
+            'grupos_migrados' => ['5', '6'],
         ] + $this->comprobacionBase();
     }
 

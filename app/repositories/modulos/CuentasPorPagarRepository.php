@@ -1546,6 +1546,15 @@ class CuentasPorPagarRepository extends BaseRepository
                 'retencion_compra' => 'retencion_compra', 'importacion' => 'importacion', 'egreso' => 'egreso',
             ],
             'migrados' => $migrados,
+            // Compras y liquidaciones migradas del sistema anterior: su asiento acredita la cuenta de
+            // proveedores que se usaba allá. Es la línea del grupo 2 por el total (NC de compra: debe).
+            'cartera_migrados' => [
+                'grupo' => '2',
+                'docs' => "SELECT id_asiento_contable AS id_asiento, importe_total AS total,
+                                  CASE WHEN tipo_comprobante = '04' THEN 'debe' ELSE 'haber' END AS lado
+                           FROM compras_cabecera WHERE id_empresa = :e AND eliminado = FALSE AND id_asiento_contable IS NOT NULL
+                           UNION ALL SELECT id_asiento_contable, importe_total, 'haber' FROM liquidaciones_cabecera WHERE id_empresa = :e AND eliminado = FALSE AND id_asiento_contable IS NOT NULL",
+            ],
             'apertura' => true,
             'numeros' => [
                 'compra' => ['compras_cabecera', "CONCAT(x.establecimiento_prov, '-', x.punto_emision_prov, '-', x.secuencial_prov)"],

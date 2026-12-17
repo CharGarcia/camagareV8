@@ -102,6 +102,8 @@ class ComprasRepository extends BaseRepository
             'apertura' => false,
             'solo_periodo' => true,
             'solo_enlazados' => true,
+            // Compras migradas del sistema anterior: el gasto quedó en las cuentas que se usaban allá.
+            'grupos_migrados' => ['5', '6'],
             'numeros' => [
                 'compra' => ['compras_cabecera', "CONCAT(x.establecimiento_prov, '-', x.punto_emision_prov, '-', x.secuencial_prov)"],
                 'liquidacion_compra' => ['liquidaciones_cabecera', \App\repositories\ComprobacionContableRepository::NUM_SERIE],
