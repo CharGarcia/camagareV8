@@ -4,8 +4,8 @@ resumen: Cómo vincular tu celular y qué le puedes pedir al asistente de CaMaGa
 categoria: Guías
 tipo: guia
 visibilidad: todos
-etiquetas: whatsapp, char, asistente char, quién es char, compras por mes, compras por año, compras por proveedor, saldo por whatsapp, cuentas por pagar por whatsapp, ventas por mes, ventas por año, ventas por cliente, en qué empresa estoy, empresa actual, servicio nuevo, crear servicio por whatsapp, registro libre, facturar servicio, cobro con transferencia, cobro con depósito, cobro con cheque, operación bancaria, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp, enviar al sri por whatsapp, autorizar factura, factura en borrador, cobrar factura, cobro por whatsapp, registrar cobro, registrar pago de cliente, abono, ingreso por whatsapp, saldo de créditos, cuántos créditos me quedan, tokens, saldo de tokens, créditos por vencer, aviso de créditos, varias empresas, cambiar de empresa, elegir empresa, otra empresa, no pregunta la empresa
-version: 1.11
+etiquetas: whatsapp, char, asistente char, crear cliente por whatsapp, cliente nuevo, registrar cliente, nuevo cliente, alta de cliente, quién es char, compras por mes, compras por año, compras por proveedor, saldo por whatsapp, cuentas por pagar por whatsapp, ventas por mes, ventas por año, ventas por cliente, en qué empresa estoy, empresa actual, servicio nuevo, crear servicio por whatsapp, registro libre, facturar servicio, cobro con transferencia, cobro con depósito, cobro con cheque, operación bancaria, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp, enviar al sri por whatsapp, autorizar factura, factura en borrador, cobrar factura, cobro por whatsapp, registrar cobro, registrar pago de cliente, abono, ingreso por whatsapp, saldo de créditos, cuántos créditos me quedan, tokens, saldo de tokens, créditos por vencer, aviso de créditos, varias empresas, cambiar de empresa, elegir empresa, otra empresa, no pregunta la empresa
+version: 1.12
 orden: 0
 estado: activo
 ---
@@ -141,6 +141,23 @@ de facturación), te **pregunta si deseas crear el servicio** y a qué precio si
 
 Si la opción está apagada, el asistente te dice que primero hay que crearlo en Productos.
 
+## Crear clientes
+
+Si el cliente no existe (por ejemplo, al ir a facturarle a alguien nuevo), Char te pregunta si
+deseas crearlo. También puedes pedirlo directamente: *crea el cliente Ana Torres, cédula
+1712345678, correo ana@correo.com*.
+
+- **Datos obligatorios**: nombre o razón social, **cédula, RUC o pasaporte** y **correo**.
+  Teléfono y dirección son opcionales. Si falta alguno, Char te lo pide.
+- El tipo de identificación se deduce: **10 dígitos** es cédula y **13** es RUC (debe terminar en
+  001 o 002). Si no es ninguno de los dos, Char te pregunta si es un **pasaporte**.
+- Se validan igual que en el módulo **Clientes**; si un dato no es válido, Char te dice cuál.
+- Si ya existe un cliente con esa identificación, Char te avisa y usa ese: **no se duplica**.
+- Te muestra la **propuesta de cliente nuevo** y el cliente se crea **solo al responder SÍ**,
+  con tu usuario y con plazo 0 días. El resto de su ficha (vendedor, provincia, plazo, etc.) se
+  completa después en el módulo Clientes.
+- Necesitas permiso de **Crear** en el módulo Clientes de esa empresa.
+
 ### Enviar la factura al SRI
 
 Con tu primer **SÍ**, la factura se guarda en **borrador** (todavía no va al SRI) y el asistente
@@ -262,7 +279,7 @@ lo que escribas a ese número es siempre de esa empresa.
 
 Cada consulta de datos usa 1 crédito de tu empresa; cada reporte, foto o nota de voz, 2 (un
 reporte programado fuera de las 24 horas, 4); cada documento
-emitido o cobro registrado, 3 (enviar la factura al SRI no consume más); enviarlo por correo, 1. Conversar no consume. Si el reporte, la foto o el documento
+emitido o cobro registrado, 3 (enviar la factura al SRI no consume más); enviarlo por correo o crear un cliente, 1. Conversar no consume. Si el reporte, la foto o el documento
 no se pueden hacer, no se cobra. Si se acaban, el asistente te avisa y se
 renuevan el mes siguiente (o el administrador puede pedir más).
 
@@ -344,3 +361,5 @@ saldo que queda.
   proveedores, en pantalla, Excel o PDF (18-12-2026).
 - **1.11** — El asistente se llama **Char**: se presenta así y cada respuesta empieza con
   «🤖 Char» (18-12-2026).
+- **1.12** — Crear clientes por WhatsApp: Char pide los datos, valida la identificación como el
+  módulo Clientes, no duplica y crea el cliente al responder SÍ (18-12-2026).
