@@ -5,8 +5,8 @@ categoria: Configuración
 ruta_modulo: config/asistente-whatsapp
 tipo: modulo
 visibilidad: superadmin
-etiquetas: asistente whatsapp, número central, numero central, modo compartido, planes de créditos, paquetes de créditos, tope de gasto, costo ia, anthropic, haiku, webhook central, clave secreta, consumo por empresa, documentos por whatsapp, lectura de fotos, notas de voz, openai, transcripción, plantilla de reportes, solicitudes de paquetes, acreditar créditos, mismo número, número compartido, paginador de empresas, ayuda de campos
-version: 1.5
+etiquetas: char, asistente char, asistente whatsapp, número central, numero central, modo compartido, planes de créditos, paquetes de créditos, tope de gasto, costo ia, anthropic, haiku, webhook central, clave secreta, consumo por empresa, documentos por whatsapp, lectura de fotos, notas de voz, openai, transcripción, plantilla de reportes, solicitudes de paquetes, acreditar créditos, mismo número, número compartido, paginador de empresas, ayuda de campos
+version: 1.6
 orden: 0
 estado: activo
 ---
@@ -180,3 +180,5 @@ propia pantalla; aquí solo se ve.
   **(?)** en cada campo; paginador en la pestaña Empresas (16-12-2026).
 - **1.5** — El código de vinculación va todo junto (VINCULAR123456) y se reconoce sin importar
   mayúsculas, espacios ni signos (17-12-2026).
+- **1.6** — El asistente se llama **Char**: se presenta así y cada respuesta por WhatsApp empieza con
+  «🤖 Char» (18-12-2026).

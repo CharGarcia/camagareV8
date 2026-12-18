@@ -146,7 +146,7 @@ class AsistenteReportesService
      * Valida lo que pidió la IA y lo convierte en los parámetros de la petición.
      * @return array{clave:string, accion:string, params:array, nombre:string, mime:string, ext:string}
      */
-    public function preparar(array $in, array $disponibles): array
+    public function preparar(array $in, array $disponibles, array $extra = []): array
     {
         $clave = (string) ($in['reporte'] ?? '');
         if (!isset($disponibles[$clave])) {
@@ -168,14 +168,28 @@ class AsistenteReportesService
             if (!$d || !$h || $d > $h) {
                 throw new \InvalidArgumentException('Indica las fechas desde y hasta (AAAA-MM-DD), la inicial no mayor que la final.');
             }
-            if ($d->diff($h)->days > 366) {
-                throw new \InvalidArgumentException('El rango máximo por WhatsApp es de un año. Para más, usa el sistema.');
+            // El detallado (una fila por documento) hasta un año; los agrupados, hasta cinco.
+            $maxDias = $vista === 'NINGUNO' ? 366 : 1827;
+            if ($d->diff($h)->days > $maxDias) {
+                throw new \InvalidArgumentException($vista === 'NINGUNO'
+                    ? 'El detallado por WhatsApp abarca como máximo un año; para más, pídelo agrupado (por mes o por cliente) o usa el sistema.'
+                    : 'El rango máximo por WhatsApp es de cinco años. Para más, usa el sistema.');
             }
             $params['fecha_desde'] = $d->format('Y-m-d');
             $params['fecha_hasta'] = $h->format('Y-m-d');
             $sufijo = '_' . $d->format('Ymd') . '_' . $h->format('Ymd');
         } else {
             $sufijo = '_' . date('Ymd');
+        }
+        // Filtros que arma el propio asistente (nunca la IA): clientes/proveedores ya
+        // resueltos y, en ventas, el neto de notas de crédito.
+        foreach (['id_cliente', 'id_proveedor'] as $k) {
+            if (isset($extra[$k]) && preg_match('/^\d+(,\d+)*$/', (string) $extra[$k])) {
+                $params[$k] = (string) $extra[$k];
+            }
+        }
+        if ($clave === 'ventas' && in_array($extra['tipo_documento'] ?? '', ['FACTURA', 'FACTURA_MENOS_NC'], true)) {
+            $params['tipo_documento'] = $extra['tipo_documento'];
         }
         return [
             'clave'  => $clave,

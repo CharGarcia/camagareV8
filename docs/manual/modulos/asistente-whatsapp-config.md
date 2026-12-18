@@ -5,8 +5,8 @@ categoria: Configuración
 ruta_modulo: modulos/asistente-whatsapp-config
 tipo: modulo
 visibilidad: todos
-etiquetas: asistente whatsapp, bot whatsapp, inteligencia artificial, ia, chatbot, consultar por whatsapp, stock por whatsapp, saldo de clientes por whatsapp, ventas por whatsapp, créditos, creditos del asistente, modo propio, modo compartido, aviso de privacidad, habilitar usuarios, reportes por whatsapp, probar asistente, aviso de créditos, facturar por whatsapp, pedidos por whatsapp, proformas por whatsapp, confirmar con sí, monto máximo, serie por whatsapp, foto de pedido, notas de voz, clave de openai, audio, paquete de créditos, comprar créditos, solicitar créditos, más créditos, reportes programados, cobro por whatsapp, cobrar facturas por whatsapp, ingreso por whatsapp, enviar al sri por whatsapp, factura en borrador
-version: 1.6
+etiquetas: char, asistente char, asistente whatsapp, bot whatsapp, inteligencia artificial, ia, chatbot, consultar por whatsapp, stock por whatsapp, saldo de clientes por whatsapp, ventas por whatsapp, créditos, creditos del asistente, modo propio, modo compartido, aviso de privacidad, habilitar usuarios, reportes por whatsapp, probar asistente, aviso de créditos, facturar por whatsapp, pedidos por whatsapp, proformas por whatsapp, confirmar con sí, monto máximo, serie por whatsapp, foto de pedido, notas de voz, clave de openai, audio, paquete de créditos, comprar créditos, solicitar créditos, más créditos, reportes programados, cobro por whatsapp, cobrar facturas por whatsapp, ingreso por whatsapp, enviar al sri por whatsapp, factura en borrador
+version: 1.7
 orden: 12
 estado: activo
 ---
@@ -267,3 +267,5 @@ enviarlo, *Foto* cuando leyó una foto, *Nota de voz* cuando escuchó un audio y
   **SÍ**); **cobros** de facturas de venta por WhatsApp con su serie de Ingresos (16-12-2026).
 - **1.6** — Aviso cuando el asistente está activo sin usuarios habilitados; Mi perfil muestra al
   usuario las empresas donde le falta ser habilitado, y solo vincula quien está habilitado (17-12-2026).
+- **1.7** — El asistente se llama **Char**: se presenta así y cada respuesta por WhatsApp empieza con
+  «🤖 Char» (18-12-2026).

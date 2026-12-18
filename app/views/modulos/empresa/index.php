@@ -1667,7 +1667,7 @@ $warnIcon = '<i class="bi bi-exclamation-circle-fill text-warning ms-1" title="C
                                         <div class="form-check form-switch mb-3">
                                             <input class="form-check-input" type="checkbox" role="switch" name="facturacion_libre" id="sw_libre" <?= (($empresa['facturacion_libre'] ?? false) === 'true' || ($empresa['facturacion_libre'] ?? false) === true) ? 'checked' : '' ?>>
                                             <label class="form-check-label small fw-bold" for="sw_libre">Permitir ingreso de registros libremente (solo servicios)</label>
-                                            <div class="form-text mt-0 sub-text" style="font-size:0.65rem;">Permite escribir libremente un servicio en la factura, sin que se haya registrado previamente.</div>
+                                            <div class="form-text mt-0 sub-text" style="font-size:0.65rem;">Permite escribir libremente un servicio en la factura, sin que se haya registrado previamente. Se puede combinar con «La facturación afecta al inventario»: los servicios libres no mueven stock y los productos del catálogo sí.</div>
                                         </div>
                                         <div class="mb-3" id="div-iva-libre" style="<?= (($empresa['facturacion_libre'] ?? false) === 'true' || ($empresa['facturacion_libre'] ?? false) === true) ? '' : 'display:none;' ?>">
                                             <label class="form-label small fw-bold mb-1" for="id_tarifa_iva_defecto_libre">Tipo de IVA por defecto para ítems libres</label>
@@ -3059,54 +3059,38 @@ $warnIcon = '<i class="bi bi-exclamation-circle-fill text-warning ms-1" title="C
             });
         });
 
-        // Control lógico para "Facturación Libre" vs "Lotes/Caducidad/NUP/Inventario"
+        // «Facturación libre» e «Inventario» son independientes: una empresa puede
+        // escribir servicios libres (que se crean como servicios, sin stock) y a la vez
+        // facturar productos del catálogo que sí descuentan inventario. El ítem libre
+        // nunca mueve stock ni pide lote/caducidad/NUP (FacturaVentaRules /
+        // FacturaVentaService lo excluyen), así que no hay nada que bloquear.
         const swLibre = document.getElementById('sw_libre');
         const swInv = document.getElementById('sw_inv');
 
         const toggleDependencies = () => {
-            if (!swLibre || !swInv) return;
-
-            const libreChecked = swLibre.checked;
-            const invChecked = swInv.checked;
+            if (!swInv) return;
 
             const divIvaLibre = document.getElementById('div-iva-libre');
-            if (divIvaLibre) divIvaLibre.style.display = libreChecked ? '' : 'none';
-
-            // Dependencias totales de Facturación Libre
-            const allDeps = ['sw_inv', 'sw_lotes', 'sw_cad', 'sw_nup', 'sw_solo_pos', 'sw_medida', 'sw_sug_similares', 'sw_sug_equiv'];
+            if (divIvaLibre && swLibre) divIvaLibre.style.display = swLibre.checked ? '' : 'none';
 
             // Reglas que dependen de que el Inventario esté activo (las sugerencias
             // se basan en el saldo de la bodega: sin inventario no hay a qué sugerir).
             const invDeps = ['sw_lotes', 'sw_cad', 'sw_nup', 'sw_solo_pos', 'sw_sug_similares', 'sw_sug_equiv'];
 
-            if (libreChecked) {
-                // Si es libre, desactivamos y bloqueamos TODO
-                allDeps.forEach(id => {
-                    const el = document.getElementById(id);
-                    if (el) {
-                        el.checked = false;
-                        el.disabled = true;
-                    }
-                });
-            } else {
-                // Si NO es libre, sw_inv y sw_medida están activos
-                swInv.disabled = false;
-                const swMedida = document.getElementById('sw_medida');
-                if (swMedida) swMedida.disabled = false;
+            swInv.disabled = false;
+            const swMedida = document.getElementById('sw_medida');
+            if (swMedida) swMedida.disabled = false;
 
-                // Pero las reglas de lotes/stock positivo dependen de sw_inv
-                invDeps.forEach(id => {
-                    const el = document.getElementById(id);
-                    if (el) {
-                        if (!invChecked) {
-                            el.checked = false;
-                            el.disabled = true;
-                        } else {
-                            el.disabled = false;
-                        }
-                    }
-                });
-            }
+            invDeps.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (!swInv.checked) {
+                    el.checked = false;
+                    el.disabled = true;
+                } else {
+                    el.disabled = false;
+                }
+            });
         };
 
         if (swLibre) swLibre.addEventListener('change', toggleDependencies);

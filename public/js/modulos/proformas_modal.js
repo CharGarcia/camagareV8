@@ -803,15 +803,56 @@
 
     // Al final del desplegable de productos: «registrar lo escrito como servicio libre».
     // Lo usan el detalle de la proforma y el de la plantilla.
+    // Largo máximo del concepto libre: se crea como producto, y el nombre del catálogo
+    // admite hasta 300 caracteres (ProductoRules::MAX_NOMBRE, Ficha Técnica del SRI).
+    // Se cuenta por caracteres (no unidades UTF-16), igual que mb_strlen del servidor.
+    function _pfMaxLibre() {
+        return parseInt(window.PF_CONFIG && window.PF_CONFIG.max_nombre_libre, 10) || 300;
+    }
+    function _pfLargo(s) {
+        return [...String(s || '').replace(/\s+/g, ' ').trim()].length;
+    }
+
+    // Concepto libre demasiado largo: avisa y deja el campo marcado. Devuelve true si
+    // excede (el llamador no convierte la fila en ítem libre).
+    function _pfExcedeLibre(inpDesc) {
+        const largo = _pfLargo(inpDesc.value);
+        const max   = _pfMaxLibre();
+        if (largo <= max) return false;
+        inpDesc.classList.add('is-invalid');
+        // El aviso quita el foco al campo y su blur volvería a llamar aquí.
+        if (typeof Swal !== 'undefined' && Swal.isVisible()) return true;
+        const aviso = `El concepto tiene ${largo} caracteres y el máximo permitido por el SRI es ${max}. `
+                    + `Sobran ${largo - max}. Acórtelo para poder registrarlo como servicio libre.`;
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Concepto demasiado largo',
+                text: aviso,
+                confirmButtonText: 'Entendido',
+                returnFocus: false,
+                didClose: () => { if (inpDesc.isConnected) inpDesc.focus(); }
+            });
+        } else {
+            alert(aviso);
+        }
+        return true;
+    }
+
     function _pfAgregarOpcionLibre(ddProd, q, alElegir) {
+        const largo  = _pfLargo(q);
+        const max    = _pfMaxLibre();
+        const excede = largo > max;
         ddProd.insertAdjacentHTML('beforeend', `
             <div class="list-group-item py-1 px-3 text-muted bg-light border-top" style="font-size:0.72rem;">ó cotizar como servicio libre:</div>
-            <div class="list-group-item list-group-item-action py-2 px-3 bg-warning bg-opacity-10 pf-dd-libre" style="cursor:pointer;">
+            <div class="list-group-item list-group-item-action py-2 px-3 ${excede ? 'bg-danger' : 'bg-warning'} bg-opacity-10 pf-dd-libre" style="cursor:pointer;">
                 <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-lightning-charge-fill text-warning"></i>
-                    <div>
+                    <i class="bi ${excede ? 'bi-exclamation-triangle-fill text-danger' : 'bi-lightning-charge-fill text-warning'}"></i>
+                    <div class="text-break">
                         <div class="fw-bold small text-dark">"${_esc(q)}"</div>
-                        <div class="text-muted" style="font-size:0.72rem;">Registrar como servicio libre (se creará en el catálogo al guardar)</div>
+                        ${excede
+                            ? `<div class="text-danger fw-semibold" style="font-size:0.72rem;">Tiene ${largo} caracteres: el máximo es ${max}. Acórtelo para registrarlo.</div>`
+                            : `<div class="text-muted" style="font-size:0.72rem;">Registrar como servicio libre (se creará en el catálogo al guardar)</div>`}
                     </div>
                 </div>
             </div>`);
@@ -841,6 +882,7 @@
         const texto   = (inpDesc.value || '').replace(/\s+/g, ' ').trim();
         if (!_pfLibre() || !texto) return;
         inpDesc.value = texto;
+        if (_pfExcedeLibre(inpDesc)) return;
         tr.querySelector('.input-id-producto').value = '';
         const yaLibre = tr.dataset.libre === '1';
         tr.dataset.libre = '1';
@@ -1584,6 +1626,7 @@
         const texto   = (inpDesc.value || '').replace(/\s+/g, ' ').trim();
         if (!_pfLibre() || !texto) return;
         inpDesc.value = texto;
+        if (_pfExcedeLibre(inpDesc)) return;
         tr.querySelector('.plt-input-id-producto').value = '';
         const yaLibre = tr.dataset.libre === '1';
         tr.dataset.libre = '1';

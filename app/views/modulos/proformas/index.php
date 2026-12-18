@@ -279,6 +279,8 @@ window.PF_CONFIG  = {
     // se crea como servicio. Apagado: solo productos del catálogo (el servidor lo valida).
     facturacion_libre: <?= \App\Helpers\Booleano::es($empresa['facturacion_libre'] ?? false) ? 'true' : 'false' ?>,
     id_tarifa_iva_defecto_libre: <?= !empty($empresa['id_tarifa_iva_defecto_libre']) ? (int) $empresa['id_tarifa_iva_defecto_libre'] : 'null' ?>,
+    // Largo máximo del concepto de un ítem libre (se crea como producto: mismo tope del catálogo).
+    max_nombre_libre: <?= (int) \App\Rules\modulos\ProductoRules::MAX_NOMBRE ?>,
     storageKey: 'pf_borrador_<?= (int)($_SESSION['id_empresa'] ?? 0) ?>_<?= (int)($_SESSION['id_usuario'] ?? 0) ?>',
     // Regresar una proforma aprobada a borrador: solo administrador (nivel 2) y
     // superadministrador (nivel 3). El servidor lo vuelve a validar.

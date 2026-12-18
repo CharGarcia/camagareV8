@@ -73,7 +73,20 @@ class ProformaRules
     public function validarItemsLibres(array $detalles, bool $facturacionLibre, array $libresPrevios = []): array
     {
         if ($facturacionLibre) {
-            return [];
+            // Cada línea libre se crea como producto: su nombre tiene el mismo tope que
+            // el del catálogo (300, Ficha Técnica del SRI). La pantalla ya avisa al
+            // escribirlo; esto cubre cualquier otro camino.
+            $largos = [];
+            foreach ($detalles as $i => $d) {
+                if (!is_array($d) || !empty($d['id_producto'])) continue;
+                $largo = mb_strlen((string) ($d['descripcion'] ?? ''));
+                if ($largo > ProductoRules::MAX_NOMBRE) {
+                    $largos[] = 'fila ' . ($i + 1) . " ({$largo} caracteres)";
+                }
+            }
+            return $largos
+                ? ['El concepto libre admite hasta ' . ProductoRules::MAX_NOMBRE . ' caracteres; acórtelo en ' . implode(', ', $largos) . '.']
+                : [];
         }
         $previos = array_flip(array_map('mb_strtolower', $libresPrevios));
         $culpables = [];

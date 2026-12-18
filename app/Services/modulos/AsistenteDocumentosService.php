@@ -47,6 +47,11 @@ class AsistenteDocumentosService
         return $this->repo->fase3Disponible();
     }
 
+    private const RUTA_CLIENTES = 'modulos/clientes';
+    /** Tipos de identificación del módulo Clientes (ClienteRules). */
+    private const TIPOS_ID = ['RUC' => '04', 'CEDULA' => '05', 'PASAPORTE' => '06'];
+    private const NOMBRES_TIPO_ID = ['04' => 'RUC', '05' => 'Cédula', '06' => 'Pasaporte'];
+
     /** Documentos que el usuario puede emitir por WhatsApp en esa empresa. */
     public function tiposPermitidos(array $config, int $idEmpresa, int $idUsuario, int $nivel): array
     {
@@ -59,6 +64,10 @@ class AsistenteDocumentosService
                 && !empty(Permisos::porRutaEnEmpresa($ruta, $idEmpresa, $idUsuario, $nivel)['crear'])) {
                 $out[] = $tipo;
             }
+        }
+        // Clientes nuevos: no son un documento con serie, solo piden el permiso Crear de Clientes.
+        if ($this->repo->clientesDisponible() && !empty(Permisos::porRutaEnEmpresa(self::RUTA_CLIENTES, $idEmpresa, $idUsuario, $nivel)['crear'])) {
+            $out[] = 'cliente';
         }
         return $out;
     }
@@ -88,7 +97,22 @@ class AsistenteDocumentosService
                  'referencia'  => ['type' => 'string', 'description' => 'Opcional: número de comprobante de la transferencia o del depósito, si el usuario lo dio.'],
              ], 'required' => ['id_cliente']]];
         }
-        $tipos = array_values(array_diff($tipos, ['cobro']));
+        if (in_array('cliente', $tipos, true)) {
+            $out[] = ['nombre' => 'preparar_cliente',
+             'descripcion' => 'Arma una propuesta de CLIENTE NUEVO, SIN guardarlo; el usuario la confirma respondiendo SÍ. '
+                 . 'Úsala solo si buscar_cliente no lo encontró y el usuario quiere crearlo. Pide los datos que falten: nombre o razón social, '
+                 . 'cédula, RUC o pasaporte y correo electrónico (obligatorios); teléfono y dirección son opcionales. '
+                 . 'Se validan como en el módulo Clientes; si algo no es válido, el sistema te dice qué preguntar.',
+             'esquema' => ['type' => 'object', 'properties' => [
+                 'nombre'         => ['type' => 'string', 'description' => 'Nombre completo o razón social'],
+                 'identificacion' => ['type' => 'string', 'description' => 'Cédula (10 dígitos), RUC (13) o pasaporte'],
+                 'tipo_identificacion' => ['type' => 'string', 'enum' => ['CEDULA', 'RUC', 'PASAPORTE'], 'description' => 'Opcional: se deduce por los dígitos; obligatorio solo para pasaporte'],
+                 'email'     => ['type' => 'string', 'description' => 'Correo electrónico (varios, separados por coma)'],
+                 'telefono'  => ['type' => 'string'],
+                 'direccion' => ['type' => 'string'],
+             ], 'required' => ['nombre', 'identificacion']]];
+        }
+        $tipos = array_values(array_diff($tipos, ['cobro', 'cliente']));
         if (!$tipos) {
             return $out;
         }
@@ -417,6 +441,82 @@ class AsistenteDocumentosService
             'resumen' => $resumen . "\n\nResponde *SÍ* para registrar el cobro o *NO* para cancelar (vence en " . AsistenteWhatsappRules::MINUTOS_PROPUESTA . ' min).'];
     }
 
+    /**
+     * preparar_cliente: propuesta de cliente nuevo con las mismas reglas del módulo Clientes
+     * (ClienteRules). Se crea con ClienteService al confirmar con SÍ.
+     * @return array{para_ia:string, resumen:?string}
+     */
+    public function prepararCliente(array $in, array $ctx): array
+    {
+        $idEmpresa = (int) $ctx['id_empresa'];
+        $u = $ctx['usuario'];
+        if (!in_array('cliente', $this->tiposPermitidos($ctx['config'], $idEmpresa, (int) $u['id'], (int) $u['nivel']), true)) {
+            return ['para_ia' => 'El usuario no tiene permiso para crear clientes. Dile que lo haga alguien con ese permiso o en el sistema.', 'resumen' => null];
+        }
+        $limpio = fn(string $k, int $max) => mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($in[$k] ?? ''))), 0, $max);
+        $nombre = $limpio('nombre', 300);
+        $ident = preg_replace('/[\s.\-]/', '', (string) ($in['identificacion'] ?? ''));
+        $email = preg_replace('/\s*,\s*/', ',', $limpio('email', 300));
+        $telefono = $limpio('telefono', 50);
+        $direccion = $limpio('direccion', 300);
+        $faltan = array_keys(array_filter(['el nombre o razón social' => $nombre, 'la cédula, RUC o pasaporte' => $ident, 'el correo electrónico' => $email], fn($v) => $v === ''));
+        if ($faltan) {
+            return ['para_ia' => 'Para crear el cliente falta ' . implode(', ', $faltan) . '. PREGÚNTASELO al usuario (teléfono y dirección son opcionales) y vuelve a llamar a preparar_cliente.', 'resumen' => null];
+        }
+        $tipoId = self::TIPOS_ID[strtoupper(trim((string) ($in['tipo_identificacion'] ?? '')))]
+            ?? (preg_match('/^\d{10}$/', $ident) ? '05' : (preg_match('/^\d{13}$/', $ident) ? '04' : ''));
+        if ($tipoId === '') {
+            return ['para_ia' => '«' . $ident . '» no es una cédula (10 dígitos) ni un RUC (13). Pregúntale al usuario si es un PASAPORTE '
+                . '(y vuelve a llamar con tipo_identificacion PASAPORTE) o cuál es la identificación correcta.', 'resumen' => null];
+        }
+        $clientes = new \App\repositories\modulos\ClienteRepository();
+        if ($existente = $clientes->findByIdentificacion($idEmpresa, $ident)) {
+            return ['para_ia' => self::json(['ya_existe' => true, 'id_cliente' => (int) $existente['id'], 'nombre' => $existente['nombre'],
+                'identificacion' => $existente['identificacion'],
+                'nota' => 'Ese cliente ya está registrado: no se crea otro. Díselo al usuario y usa este id si va a facturarle o cobrarle.']), 'resumen' => null];
+        }
+        $datos = ['tipo' => 'cliente', 'nombre' => $nombre, 'tipo_id' => $tipoId, 'identificacion' => $ident,
+            'email' => $email, 'telefono' => $telefono, 'direccion' => $direccion];
+        try {
+            (new \App\Rules\modulos\ClienteRules())->validar(self::altaCliente($datos, $idEmpresa, (int) $u['id']));
+        } catch (\InvalidArgumentException $e) {
+            return ['para_ia' => 'No se puede crear el cliente: ' . $e->getMessage() . ' Pídele al usuario el dato correcto y vuelve a llamar a preparar_cliente.', 'resumen' => null];
+        }
+        $l = ['*Propuesta de cliente nuevo*', 'Nombre: ' . $nombre, self::NOMBRES_TIPO_ID[$tipoId] . ': ' . $ident, 'Correo: ' . $email];
+        if ($telefono !== '') {
+            $l[] = 'Teléfono: ' . $telefono;
+        }
+        if ($direccion !== '') {
+            $l[] = 'Dirección: ' . $direccion;
+        }
+        $resumen = implode("\n", $l);
+        if (!empty($ctx['prueba'])) {
+            return ['para_ia' => self::json(['propuesta' => 'mostrada', 'prueba' => true,
+                'nota' => 'Es una prueba desde el sistema: la propuesta se muestra pero no se puede confirmar. No repitas el detalle.']),
+                'resumen' => $resumen . "\n\n_(Prueba: aquí no se crea. Por WhatsApp se crearía al responder SÍ.)_"];
+        }
+        $id = $this->repo->crearPropuesta(['id_empresa' => $idEmpresa, 'id_usuario' => (int) $u['id'],
+            'id_conversacion' => $ctx['id_conversacion'] ?? null, 'tipo' => 'cliente', 'datos' => $datos,
+            'resumen' => $resumen, 'total' => 0, 'minutos' => AsistenteWhatsappRules::MINUTOS_PROPUESTA]);
+        $this->repo->reemplazarPropuestas($idEmpresa, (int) $u['id'], $id);
+        return ['para_ia' => self::json(['propuesta' => 'creada',
+            'nota' => 'El sistema le muestra al usuario los datos del cliente con la instrucción de responder SÍ o NO, justo después de tu respuesta. No repitas el detalle: di en una frase que los revise. No digas que el cliente ya está creado.']),
+            'resumen' => $resumen . "\n\nResponde *SÍ* para crear el cliente o *NO* para cancelar (vence en " . AsistenteWhatsappRules::MINUTOS_PROPUESTA . ' min).'];
+    }
+
+    /** Datos del alta de cliente, como los arma el módulo Clientes (y el QR de registro). */
+    private static function altaCliente(array $d, int $idEmpresa, int $idUsuario): array
+    {
+        return [
+            'id_empresa' => $idEmpresa, 'id_usuario' => $idUsuario,
+            'nombre' => (string) $d['nombre'], 'tipo_id' => (string) $d['tipo_id'], 'identificacion' => (string) $d['identificacion'],
+            'telefono' => ($d['telefono'] ?? '') !== '' ? (string) $d['telefono'] : null,
+            'email' => (string) $d['email'],
+            'direccion' => ($d['direccion'] ?? '') !== '' ? (string) $d['direccion'] : null,
+            'plazo' => 0, 'provincia' => null, 'ciudad' => null, 'status' => 1, 'id_vendedor' => null,
+        ];
+    }
+
     /** Facturas de venta pendientes del cliente (mismo cálculo de saldo que el módulo Ingresos). */
     private function facturasPendientes(int $idCliente, int $idEmpresa): array
     {
@@ -526,7 +626,7 @@ class AsistenteDocumentosService
             $this->repo->actualizarPropuesta((int) $p['id'], ['estado' => 'fallida', 'mensaje' => 'Sin permiso o documento deshabilitado'], $idUsuario);
             return $nada('Ya no puedes emitir este documento por WhatsApp (cambió la configuración o tus permisos).');
         }
-        if (!in_array($p['tipo'], ['correo', 'enviar_sri'], true) && $this->repo->documentosHoy($idUsuario) >= AsistenteWhatsappRules::MAX_DOCUMENTOS_DIA) {
+        if (!in_array($p['tipo'], ['correo', 'enviar_sri', 'cliente'], true) && $this->repo->documentosHoy($idUsuario) >= AsistenteWhatsappRules::MAX_DOCUMENTOS_DIA) {
             return $nada('Llegaste al máximo de ' . AsistenteWhatsappRules::MAX_DOCUMENTOS_DIA . ' documentos por día desde WhatsApp. Puedes seguir en el sistema.');
         }
         $p = $this->repo->tomarPropuesta((int) $p['id'], $idEmpresa, $idUsuario);
@@ -536,7 +636,7 @@ class AsistenteDocumentosService
         $idProp = (int) $p['id'];
         // Enviar al SRI no cobra: ya se cobró al crear la factura.
         $costo = match ($p['tipo']) {
-            'correo' => AsistenteCreditosService::CONSULTA,
+            'correo', 'cliente' => AsistenteCreditosService::CONSULTA,
             'enviar_sri' => 0,
             default => AsistenteCreditosService::DOCUMENTO,
         };
@@ -572,7 +672,7 @@ class AsistenteDocumentosService
                 return ['texto' => "No se pudo enviar la factura *{$p['numero']}* al SRI: {$msg}\n\nSigue en borrador; revísala en Facturas de Venta.",
                     'adjuntos' => [], 'creditos' => 0, 'id_accion' => $idAccion];
             }
-            return ['texto' => "No se pudo " . ($p['tipo'] === 'correo' ? 'enviar' : 'emitir') . ": {$msg}\n\nNo se cobró. Puedes corregirlo y pedírmelo de nuevo, o hacerlo en el sistema.",
+            return ['texto' => "No se pudo " . match ($p['tipo']) { 'correo' => 'enviar', 'cliente' => 'crear el cliente', default => 'emitir' } . ": {$msg}\n\nNo se cobró. Puedes corregirlo y pedírmelo de nuevo, o hacerlo en el sistema.",
                 'adjuntos' => [], 'creditos' => 0, 'id_accion' => $idAccion];
         }
 
@@ -583,6 +683,10 @@ class AsistenteDocumentosService
             'asistente_propuestas', $idProp, null,
             ['tipo' => $p['tipo'], 'id_documento' => $res['id'], 'numero' => $res['numero'], 'total' => $p['total'], 'origen' => 'asistente_whatsapp']);
 
+        if ($p['tipo'] === 'cliente') {
+            return ['texto' => '✅ Cliente *' . $datos['nombre'] . '* (' . $datos['identificacion'] . ') creado. Ya puedes facturarle o cobrarle.',
+                'adjuntos' => [], 'creditos' => $costo, 'id_accion' => $idAccion];
+        }
         if ($p['tipo'] === 'correo') {
             return ['texto' => '✅ Envié ' . $datos['tipo_doc'] . ' ' . $datos['numero'] . ' a ' . $datos['correo'] . '.',
                 'adjuntos' => [], 'creditos' => $costo, 'id_accion' => $idAccion];
@@ -660,6 +764,13 @@ class AsistenteDocumentosService
         }
         if ($tipo === 'cobro') {
             return $this->emitirCobro($datos, $idEmpresa, $idUsuario);
+        }
+        if ($tipo === 'cliente') {
+            // Mismo Service del módulo Clientes: reglas, identificación repetida, transacción y auditoría.
+            $svc = new \App\Services\modulos\ClienteService(new \App\repositories\modulos\ClienteRepository(),
+                new \App\Rules\modulos\ClienteRules(), new LogSistemaService());
+            $id = $svc->crear(self::altaCliente($datos, $idEmpresa, $idUsuario));
+            return ['id' => $id, 'numero' => (string) $datos['identificacion'], 'estado' => 'activo', 'aviso' => ''];
         }
         $config = ConfigEstablecimiento::empresa($idEmpresa, (int) $datos['id_establecimiento'], (int) $datos['id_punto']);
         $hoy = date('Y-m-d');

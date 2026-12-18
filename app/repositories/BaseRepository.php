@@ -20,6 +20,12 @@ abstract class BaseRepository
     /**
      * Inicia una transacción.
      */
+    /** Hay una transacción abierta en la conexión (propia o de quien llamó al Service). */
+    public function enTransaccion(): bool
+    {
+        return $this->db->inTransaction();
+    }
+
     public function beginTransaction(): bool
     {
         if (!$this->db->inTransaction()) {

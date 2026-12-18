@@ -40,7 +40,12 @@ class ClienteService
             throw new Exception('Ya existe un cliente con esta identificación y tipo para esta empresa.');
         }
 
-        $this->repository->beginTransaction();
+        // Si quien llama ya abrió una transacción (p. ej. otro Service o una prueba), el alta va
+        // dentro de ella y la confirma o revierte quien la abrió, como en IngresoService.
+        $propia = !$this->repository->enTransaccion();
+        if ($propia) {
+            $this->repository->beginTransaction();
+        }
         try {
             $id = $this->repository->create($data);
             
@@ -54,10 +59,14 @@ class ClienteService
                 $data
             );
 
-            $this->repository->commit();
+            if ($propia) {
+                $this->repository->commit();
+            }
             return $id;
         } catch (Exception $e) {
-            $this->repository->rollBack();
+            if ($propia) {
+                $this->repository->rollBack();
+            }
             throw $e;
         }
     }

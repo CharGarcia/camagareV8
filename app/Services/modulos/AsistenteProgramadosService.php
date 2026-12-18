@@ -152,7 +152,7 @@ class AsistenteProgramadosService
             ? $this->envio->enviarPlantillaDocumento($canal, $tel, $plantilla['nombre'], $plantilla['idioma'], $r['ruta'], $prep['nombre'], $prep['mime'],
                 [$prep['titulo'], $textoPeriodo, $empresa])
             : $this->envio->enviarDocumento($canal, $tel, $r['ruta'], $prep['nombre'], $prep['mime'],
-                "📊 {$prep['titulo']}\nPeríodo: {$textoPeriodo}\n{$empresa} · reporte programado");
+                '🤖 *' . \App\Rules\modulos\AsistenteWhatsappRules::NOMBRE . "*\n📊 {$prep['titulo']}\nPeríodo: {$textoPeriodo}\n{$empresa} · reporte programado");
         @unlink($r['ruta']);
         if (!$env['ok']) {
             $this->creditos->devolver($idAccion);

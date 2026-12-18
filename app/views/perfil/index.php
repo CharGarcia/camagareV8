@@ -100,7 +100,7 @@ if ($whatsapp):
 <div class="col-12 col-lg-4">
 <div class="card shadow-sm h-100" id="perfil-whatsapp">
     <div class="card-body">
-        <div class="fw-bold mb-1"><i class="bi bi-whatsapp text-success me-1"></i>Asistente por WhatsApp</div>
+        <div class="fw-bold mb-1"><i class="bi bi-whatsapp text-success me-1"></i>Char · Asistente por WhatsApp</div>
         <?php
         $waCentral = array_column($wa['empresas_central'], 'nombre');
         $waPropio = array_column($wa['empresas_propio'], 'nombre');
@@ -114,7 +114,7 @@ if ($whatsapp):
         <?php endif; ?>
         <?php if ($waCentral && $central !== ''): ?>
             <div class="small mb-2">
-                <div class="text-muted">Número al que se escribe al asistente:</div>
+                <div class="text-muted">Número al que se le escribe a Char, el asistente:</div>
                 <div class="d-flex align-items-center gap-1 flex-wrap mb-1">
                     <span class="fw-bold font-monospace user-select-all">+<?= htmlspecialchars($central) ?></span>
                     <button type="button" class="btn btn-outline-secondary btn-sm py-0" title="Copiar el número"

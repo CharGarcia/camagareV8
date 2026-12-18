@@ -866,6 +866,27 @@ class AsistenteWhatsappRepository extends BaseRepository
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /** Proveedores activos por razón social, nombre comercial o identificación. */
+    public function buscarProveedores(int $idEmpresa, string $texto, int $limite = 8): array
+    {
+        $p = [];
+        $cond = FiltrosBusqueda::condicionTexto(['p.razon_social', 'p.nombre_comercial', 'p.identificacion'], $texto, $p, 'bq');
+        if ($cond === '') {
+            return [];
+        }
+        $where = $this->getBaseWhere($idEmpresa, 'p', null);
+        $p[':id_empresa'] = $idEmpresa;
+        $st = $this->db->prepare(
+            "SELECT p.id, p.razon_social AS nombre, p.identificacion
+               FROM proveedores p
+              {$where} AND COALESCE(p.status, true) = true AND {$cond}
+              ORDER BY p.razon_social, p.id
+              LIMIT " . max(1, min(20, $limite))
+        );
+        $st->execute($p);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     /** Productos activos con precio, IVA y stock por bodega. */
     public function buscarProductos(int $idEmpresa, string $texto, int $limite = 8): array
     {
@@ -903,6 +924,20 @@ class AsistenteWhatsappRepository extends BaseRepository
     private ?bool $cobros = null;
 
     /** ¿Ya se aplicó el SQL de cobros por WhatsApp (permite_cobro / id_punto_cobro)? */
+    private ?bool $clientes = null;
+
+    /** SQL 2026-12-18_asistente_whatsapp_clientes.sql aplicado: las propuestas admiten el tipo 'cliente'. */
+    public function clientesDisponible(): bool
+    {
+        if ($this->clientes === null) {
+            $def = $this->fase3Disponible() ? (string) $this->db->query(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint
+                  WHERE conrelid = 'asistente_propuestas'::regclass AND conname = 'asistente_propuestas_tipo_check'")->fetchColumn() : '';
+            $this->clientes = str_contains($def, "'cliente'");
+        }
+        return $this->clientes;
+    }
+
     public function cobrosDisponible(): bool
     {
         return $this->cobros ??= $this->fase3Disponible() && $this->columnaExiste('asistente_config_empresa', 'permite_cobro');

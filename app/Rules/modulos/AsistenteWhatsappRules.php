@@ -30,6 +30,9 @@ class AsistenteWhatsappRules
     public const MAX_REPORTES_MENSAJE = 2;
     public const MAX_REPORTES_DIA = 20;
 
+    /** Nombre del asistente: así se presenta y así firma cada respuesta por WhatsApp. */
+    public const NOMBRE = 'Char';
+
     // ── Fase 3: documentos con confirmación ─────────────────────────────────
     /** Documentos que se pueden emitir por WhatsApp => ruta del módulo cuyo permiso «crear» exige. */
     public const DOCUMENTOS = [
@@ -271,6 +274,22 @@ class AsistenteWhatsappRules
             $d = '593' . substr($d, 1);
         }
         return (strlen($d) >= 8 && strlen($d) <= 15) ? $d : '';
+    }
+
+    /**
+     * Cómo quiere el usuario una consulta de saldos o ventas: 'pantalla' (en el chat),
+     * 'excel' o 'pdf'. null si no lo dijo (hay que preguntarle).
+     */
+    public static function formatoSalida(string $texto): ?string
+    {
+        $t = self::normalizarTexto($texto);
+        return match (true) {
+            $t === '' => null,
+            (bool) preg_match('/excel|xls|hoja/', $t) => 'excel',
+            (bool) preg_match('/pdf/', $t) => 'pdf',
+            (bool) preg_match('/pantalla|chat|aqui|texto|mensaje|whatsapp/', $t) => 'pantalla',
+            default => null,
+        };
     }
 
     /**

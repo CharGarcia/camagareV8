@@ -193,6 +193,19 @@ class FacturaVentaRules
                 throw new \Exception("Línea #{$num}: El nombre o descripción del producto/servicio es obligatorio.");
             }
 
+            // Un ítem libre se crea en el catálogo de Productos al guardar: su nombre
+            // tiene el mismo tope que el del catálogo (300, Ficha Técnica del SRI).
+            // La pantalla ya avisa al crearlo; esto cubre cualquier otro camino.
+            if ($esLibre && empty($d['id_producto'])) {
+                $largo = mb_strlen(trim((string) ($d['nombre'] ?? ($d['descripcion'] ?? ''))));
+                if ($largo > ProductoRules::MAX_NOMBRE) {
+                    throw new \Exception(
+                        "Línea #{$num}: el concepto libre tiene {$largo} caracteres y el máximo es "
+                        . ProductoRules::MAX_NOMBRE . '. Acórtelo antes de guardar.'
+                    );
+                }
+            }
+
             $this->validarDescuentoLinea($d, $num);
 
             // 3. Reglas de Inventario (Lotes, Caducidad, NUP)

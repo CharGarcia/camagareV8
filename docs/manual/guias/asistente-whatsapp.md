@@ -4,14 +4,18 @@ resumen: Cómo vincular tu celular y qué le puedes pedir al asistente de CaMaGa
 categoria: Guías
 tipo: guia
 visibilidad: todos
-etiquetas: whatsapp, servicio nuevo, crear servicio por whatsapp, registro libre, facturar servicio, cobro con transferencia, cobro con depósito, cobro con cheque, operación bancaria, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp, enviar al sri por whatsapp, autorizar factura, factura en borrador, cobrar factura, cobro por whatsapp, registrar cobro, registrar pago de cliente, abono, ingreso por whatsapp, saldo de créditos, cuántos créditos me quedan, tokens, saldo de tokens, créditos por vencer, aviso de créditos, varias empresas, cambiar de empresa, elegir empresa, otra empresa, no pregunta la empresa
-version: 1.8
+etiquetas: whatsapp, char, asistente char, quién es char, compras por mes, compras por año, compras por proveedor, saldo por whatsapp, cuentas por pagar por whatsapp, ventas por mes, ventas por año, ventas por cliente, en qué empresa estoy, empresa actual, servicio nuevo, crear servicio por whatsapp, registro libre, facturar servicio, cobro con transferencia, cobro con depósito, cobro con cheque, operación bancaria, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp, enviar al sri por whatsapp, autorizar factura, factura en borrador, cobrar factura, cobro por whatsapp, registrar cobro, registrar pago de cliente, abono, ingreso por whatsapp, saldo de créditos, cuántos créditos me quedan, tokens, saldo de tokens, créditos por vencer, aviso de créditos, varias empresas, cambiar de empresa, elegir empresa, otra empresa, no pregunta la empresa
+version: 1.11
 orden: 0
 estado: activo
 ---
 
-Si tu empresa activó el asistente y el administrador te habilitó, puedes consultar datos del
-sistema escribiendo por WhatsApp, sin abrir el sistema.
+El asistente de CaMaGaRe por WhatsApp se llama **Char**. Si tu empresa lo activó y el
+administrador te habilitó, puedes consultar datos del sistema escribiéndole por WhatsApp, sin
+abrir el sistema.
+
+Cada respuesta empieza con **🤖 Char**, así sabes que te responde el asistente; si trabajas con
+varias empresas, en la misma línea va la empresa (*🤖 Char · 🏢 Mi Empresa*).
 
 ## Vincular tu celular
 
@@ -33,10 +37,45 @@ Escribe como le escribirías a un compañero:
 - *stock martillo* — precio y existencias por bodega.
 - *datos de Juan Pérez* — identificación, teléfono y correo del cliente.
 - *¿cuánto debe Juan Pérez?* — saldo, lo vencido y los documentos más antiguos.
-- *¿quién me debe más?* — los clientes con mayor saldo.
-- *ventas de este mes* — totales de un período.
+- *¿quién me debe más?* — el total por cobrar y los clientes con mayor saldo.
+- *¿cuánto le debo a Ferretería López?* · *¿a quién le debo más?* — cuentas por pagar.
+- *ventas de este mes* · *compras de este año por mes* — totales de un período (ver *Saldos, ventas y compras*, abajo).
 
 Solo verás lo que ya puedes ver en el sistema con tus permisos.
+
+## Saldos, ventas y compras: en pantalla, Excel o PDF
+
+Cuando preguntas por **cuentas por cobrar**, **cuentas por pagar**, **ventas** o **compras** sin decir cómo
+lo quieres, el asistente te pregunta primero: **¿en pantalla, en Excel o en PDF?**
+
+- **En pantalla**: te responde en el mismo chat con los números (1 crédito, como cualquier
+  consulta).
+- **En Excel o PDF**: te envía el reporte del sistema como archivo, con los mismos filtros
+  (2 créditos).
+- Si ya lo dices en el mensaje (*ventas del año por mes en Excel*), no te pregunta.
+
+Las **ventas** son netas (facturas menos notas de crédito, solo documentos de producción) y
+puedes pedirlas:
+
+| Pides | Ejemplo | En Excel/PDF sale |
+|-------|---------|-------------------|
+| Total del período | *ventas de este mes* | Reporte de Ventas detallado |
+| Por mes | *ventas de este año por mes* | Reporte de Ventas por mes |
+| Por año | *ventas de los últimos 3 años por año* | Reporte de Ventas por mes |
+| Por cliente | *ventas del año por cliente* (los 20 que más compraron, con lo pendiente de cobro) | Reporte de Ventas por cliente |
+| De uno o varios clientes | *¿cuánto le vendí a Juan Pérez y a Ana Torres este año, por mes?* | El mismo, filtrado por esos clientes |
+
+- En pantalla, hasta **cinco años**; en Excel o PDF, hasta un año el detallado y cinco los
+  agrupados (por mes o por cliente).
+- Si un cliente no aparece o hay varios parecidos, el asistente te pregunta cuál.
+
+Las **compras** funcionan igual (netas: las notas de crédito de compra restan, como en el Reporte
+de Compras): *compras de este año por mes*, *compras de los últimos 3 años por año*, *compras del
+año por proveedor* (las 20 mayores) o *¿cuánto le compré a Ferretería López este año, por mes?*.
+En Excel o PDF sale el Reporte de Compras por mes, por proveedor o detallado, filtrado por esos
+proveedores.
+- Las cuentas por cobrar y por pagar son los saldos pendientes **a hoy**, de un cliente o
+  proveedor o de todos (con el total); en Excel o PDF salen agrupadas por cliente o proveedor.
 
 ## Pedir un reporte en Excel o PDF
 
@@ -49,8 +88,8 @@ Pide el reporte con sus palabras y el asistente te lo envía como archivo en el 
 
 | Reporte | Vistas | Período |
 |---------|--------|---------|
-| Ventas | detallado, por cliente, por producto, por día, por mes, por cajero | Entre dos fechas (máximo un año) |
-| Compras | detallado, por proveedor, por producto, por día, por mes | Entre dos fechas (máximo un año) |
+| Ventas | detallado, por cliente, por producto, por día, por mes, por cajero | Entre dos fechas (detallado hasta un año; agrupado hasta cinco) |
+| Compras | detallado, por proveedor, por producto, por día, por mes | Entre dos fechas (detallado hasta un año; agrupado hasta cinco) |
 | Cuentas por cobrar | por documento, por cliente, por antigüedad | Saldos pendientes a hoy |
 | Cuentas por pagar | por documento, por proveedor, por antigüedad | Saldos pendientes a hoy |
 
@@ -59,7 +98,7 @@ Pide el reporte con sus palabras y el asistente te lo envía como archivo en el 
 - El archivo es **el mismo** que descargarías desde el reporte en el sistema: con tus permisos,
   solo lo tuyo si no tienes acceso total, y las columnas que tu empresa o tú personalizaron.
 - Solo salen documentos de producción, como en todos los reportes.
-- Hasta 2 reportes por mensaje y 20 por día. Para períodos de más de un año, usa el sistema.
+- Hasta 2 reportes por mensaje y 20 por día. Para períodos más largos, usa el sistema.
 
 ## Emitir facturas, pedidos y proformas
 
@@ -193,9 +232,10 @@ empresas donde tengas el asistente habilitado:
 3. Para cambiar escribe **cambiar empresa** (te muestra la lista) o directamente **cambiar a**
    y el nombre (basta una parte, sin tildes) o **empresa** y el número de la lista.
 
-Para que no confirmes en la empresa equivocada, toda propuesta (factura, pedido, proforma,
-cobro, envío por correo) muestra **🏢 Empresa** debajo del título, y la *ayuda* y los *créditos*
-también dicen en qué empresa estás.
+Si trabajas con **más de una empresa**, cada respuesta empieza con **🏢 y el nombre de la
+empresa** de la que es la información, para que siempre sepas en cuál estás. Además, toda
+propuesta (factura, pedido, proforma, cobro, envío por correo) muestra **🏢 Empresa** debajo del
+título, y la *ayuda* y los *créditos* también dicen en qué empresa estás.
 
 En **Mi perfil**, la tarjeta *Asistente por WhatsApp* muestra si tu celular está vinculado, el
 número al que escribir y la lista de empresas con las que puedes trabajar. Si en alguna de tus
@@ -297,3 +337,10 @@ saldo que queda.
 - **1.8** — Crear al facturar un servicio que no existe (con «Permitir ingreso de registros
   libremente»); en cobros con cuenta bancaria, operación (transferencia, depósito o cheque, con
   número y fecha de cobro del cheque) como en Ingresos (17-12-2026).
+- **1.9** — Saldos y ventas: el asistente pregunta si los quieres en pantalla, Excel o PDF;
+  ventas por mes, por año o por cliente, de uno o varios clientes; cuentas por pagar; con varias
+  empresas, cada respuesta dice de qué empresa es (18-12-2026).
+- **1.10** — Compras por WhatsApp: del período, por mes, por año o por proveedor, de uno o varios
+  proveedores, en pantalla, Excel o PDF (18-12-2026).
+- **1.11** — El asistente se llama **Char**: se presenta así y cada respuesta empieza con
+  «🤖 Char» (18-12-2026).

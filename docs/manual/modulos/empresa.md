@@ -6,7 +6,7 @@ ruta_modulo: modulos/empresa
 tipo: modulo
 visibilidad: admin
 etiquetas: empresa, consignaciones, no veo la pestaña inventario, no veo la pestaña consignaciones, pestañas ocultas, columnas de la consignacion, columnas por cliente, personalizar pdf, personalizar comprobante, caducidad por cliente, ocultar columnas del pdf, sugerencias, productos similares, equivalencias, productos equivalentes, sin saldo, sin stock, ventana de sugerencias, datos de la empresa, ruc, suscripcion, suscripcion vencida, vigencia, vencimiento, pago pendiente, aviso de pago, ya pague, enviar comprobante, comprobante de pago, reportar pago, adjuntar pago, transferencia, pago en revision, renovacion, mensualidad, cuota del sistema, establecimiento, punto de emision, logo, logo por punto de emision, logo de la caja, logo por sucursal, otra marca, quitar logo, ambiente, pruebas, produccion, configuracion, correo, email, smtp, envio de correos, cuerpo del correo, asunto, personalizar asunto, asunto con ruc, asunto con numero de factura, asunto con tipo de documento, etiquetas del asunto, plantilla de correo, remitente, documentos legales, acuerdo de uso de datos, contrato de uso del sistema, aceptacion de documentos, documentos firmados, documentos cargados, archivos de la empresa, secuenciales, numeracion, tipos de documento, codDoc, eliminar secuencial, crear secuenciales, agregar todos los faltantes, facturas de reembolso, punto unico por empresa, punto inactivo, eliminar punto de emision con documentos, puntos duplicados, secuencial inicial, numero inicial, hueco, huecos, rellenar hueco, salto de numeracion, siguiente numero, retomar numeracion, presentacion de los items, agrupar items, agrupar por nombre, agrupar por lote, agrupar por nup, agrupar por serie, juntar lineas repetidas, sumar items iguales, mostrar lote en la factura, mostrar caducidad, mostrar unidad de medida, mostrar nup, descripcion del item, tirilla, ticket, impresion termica, modo de numeracion, numeracion por fecha, secuencial por fecha, reiniciar numeracion, reinicio anual, reinicio mensual, numeracion anual, numeracion mensual, correlativo por año, correlativo por mes, empezar de cero cada año, prefijo del año, numero con el año, volver a empezar la numeracion, secuenciales faltantes, numeros faltantes, falta un numero, se salto un numero, quien elimino la factura, quien borro, reporte de huecos, pdf de secuenciales, numeros pendientes de usar, editar descripcion en la factura, cambiar descripcion del producto al facturar, modificar descripcion del item, mis comprobantes, portal de comprobantes, publicar comprobantes, boton ver y descargar todos mis comprobantes
-version: 1.49
+version: 1.50
 orden: 5
 estado: activo
 ---
@@ -276,6 +276,22 @@ Reglas:
 - El asunto personalizado aplica a los correos del comprobante autorizado
   (automáticos o enviados a mano desde el documento). El aviso de comprobante
   **anulado** y el correo de **Probar Envío** tienen su propio asunto fijo.
+
+## Servicios libres e inventario a la vez
+
+En la pestaña **Facturación**, **Permitir ingreso de registros libremente (solo servicios)**
+y **La facturación afecta al inventario** son independientes y se pueden tener **las dos
+encendidas**. Sirve para la empresa que escribe servicios a mano en la factura (por ejemplo,
+mano de obra o un trabajo puntual) y además vende productos del catálogo cuyo stock controla.
+
+- Lo escrito a mano se crea en Productos como **servicio**: no descuenta inventario ni pide
+  lote, caducidad o NUP.
+- Los productos del catálogo siguen descontando stock y respetan *Trabajar con stock
+  positivo*, *Obligatorio usar Lotes*, *Fecha de Caducidad* y *NUP*.
+- Al encender la facturación libre ya no se apagan ni se bloquean las opciones de
+  inventario. Esas opciones solo dependen de *La facturación afecta al inventario*.
+- El concepto de un servicio libre admite hasta 300 caracteres; Facturas de Venta avisa al
+  crearlo si se pasa.
 
 ## Columna Adicional en el modal de factura
 
@@ -627,6 +643,7 @@ de taxis.
 
 ## Historial de cambios
 
+- **1.50** — Pestaña **Facturación**: *Permitir ingreso de registros libremente* ya no apaga ni bloquea *La facturación afecta al inventario* (ni lotes, caducidad, NUP, stock positivo, unidad de medida y sugerencias). Se pueden usar las dos a la vez: servicios escritos a mano sin stock y productos del catálogo con inventario. Ver *Servicios libres e inventario a la vez*.
 - **1.49** — Nuevo interruptor en la pestaña Configuración Correo: **Publicar mis comprobantes en el portal «Mis comprobantes»** (encendido por defecto). El correo de cada comprobante autorizado lleva el botón *Ver y descargar todos mis comprobantes*.
 - **1.48** — El **Asunto predeterminado del correo** (pestaña Configuración Correo) acepta etiquetas que se reemplazan con los datos de cada comprobante: `{tipo_documento}`, `{numero}`, `{numero_sin_guiones}`, `{ruc}`, `{empresa}`, `{cliente}`, `{ruc_cliente}`, `{fecha}`, `{total}` y `{clave_acceso}`. Botones para insertarlas y vista previa del resultado. Un asunto sin etiquetas sigue saliendo igual.
 - **1.47** — Botón **Secuenciales faltantes** en la pestaña Puntos de Emisión y Secuenciales: PDF con los números que faltan en cada serie (del punto o de todos), el motivo (eliminado, retenido por el SRI o sin documento), quién lo eliminó y cuándo, y el próximo número que asignará el sistema. Además, un número que el SRI ya tiene de un documento eliminado ya no se da por disponible al escribirlo a mano.

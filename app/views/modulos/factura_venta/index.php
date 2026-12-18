@@ -5725,21 +5725,33 @@ $totalPages = $totalPagesOriginal;
     /**
      * Agrega al dropdown un botón para "usar como servicio libre"
      */
+    // Largo máximo del nombre de un servicio libre: el mismo del catálogo de Productos
+    // (ProductoRules::MAX_NOMBRE = 300, «descripcion» de la Ficha Técnica del SRI).
+    // Se cuenta por caracteres (no unidades UTF-16), igual que mb_strlen del servidor.
+    const FV_MAX_NOMBRE_LIBRE = <?= (int) \App\Rules\modulos\ProductoRules::MAX_NOMBRE ?>;
+    const fvLargoTexto = (s) => [...String(s || '').trim()].length;
+
     function agregarOpcionServicioLibre(texto, tr, dropdown) {
         const sep = document.createElement('div');
         sep.className = 'list-group-item py-1 text-muted x-small border-top bg-light';
         sep.textContent = 'ó facturar como servicio libre:';
         dropdown.appendChild(sep);
 
+        const largo = fvLargoTexto(texto);
+        const excede = largo > FV_MAX_NOMBRE_LIBRE;
+        const textoSeguro = String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const bLibre = document.createElement('button');
         bLibre.type = 'button';
-        bLibre.className = 'list-group-item list-group-item-action py-2 border-0 bg-warning bg-opacity-10';
+        bLibre.className = 'list-group-item list-group-item-action py-2 border-0 '
+            + (excede ? 'bg-danger bg-opacity-10' : 'bg-warning bg-opacity-10');
         bLibre.innerHTML = `
             <div class="d-flex align-items-center gap-2 text-start">
-                <i class="bi bi-lightning-charge-fill text-warning fs-6"></i>
-                <div>
-                    <div class="fw-bold small text-dark">"${texto}"</div>
-                    <div class="x-small text-muted">Registrar como servicio libre (se creará automáticamente al guardar)</div>
+                <i class="bi ${excede ? 'bi-exclamation-triangle-fill text-danger' : 'bi-lightning-charge-fill text-warning'} fs-6"></i>
+                <div class="text-break">
+                    <div class="fw-bold small text-dark">"${textoSeguro}"</div>
+                    ${excede
+                        ? `<div class="x-small text-danger fw-semibold">Tiene ${largo} caracteres: el máximo es ${FV_MAX_NOMBRE_LIBRE}. Acórtelo para registrarlo.</div>`
+                        : `<div class="x-small text-muted">Registrar como servicio libre (se creará automáticamente al guardar)</div>`}
                 </div>
             </div>
         `;
@@ -5755,6 +5767,32 @@ $totalPages = $totalPagesOriginal;
      * Configura una fila como ítem libre (servicio ad-hoc)
      */
     function seleccionarItemLibre(descripcion, row) {
+        // El servicio libre se crea en el catálogo de Productos al guardar, y su nombre
+        // admite hasta FV_MAX_NOMBRE_LIBRE caracteres: se avisa ahora, al crearlo, en
+        // vez de dejar que la factura falle al guardar. La fila no se convierte hasta
+        // que el texto quepa.
+        const largo = fvLargoTexto(descripcion);
+        if (largo > FV_MAX_NOMBRE_LIBRE) {
+            // El aviso quita el foco al campo y su blur volvería a llamar aquí.
+            if (typeof Swal !== 'undefined' && Swal.isVisible()) return false;
+            const inputDesc = row.querySelector('.input-descripcion');
+            const aviso = `El concepto tiene ${largo} caracteres y el máximo permitido por el SRI es ${FV_MAX_NOMBRE_LIBRE}. `
+                        + `Sobran ${largo - FV_MAX_NOMBRE_LIBRE}. Acórtelo para poder registrarlo como servicio libre.`;
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Concepto demasiado largo',
+                    text: aviso,
+                    confirmButtonText: 'Entendido',
+                    returnFocus: false,
+                    didClose: () => { if (inputDesc && inputDesc.isConnected) inputDesc.focus(); }
+                });
+            } else {
+                alert(aviso);
+            }
+            return false;
+        }
+
         // La fila tenía un producto del catálogo: el código que muestra es de ESE
         // producto, no uno tecleado para el ítem libre. Se limpia para que el servicio
         // nuevo reciba un código automático; si se conservara, el guardado se rechaza
