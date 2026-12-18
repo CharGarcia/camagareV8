@@ -5,6 +5,7 @@
  * Inventarios, Anticipos, Activos Fijos) con el de sus cuentas contables, y en la fila de cada
  * cuenta del balance que no cuadra aparece un botón que abre la pantalla común documento por
  * documento (public/js/comprobacion_contable.js). Servidor: App\Services\modulos\CuadreModulosService.
+ * Además, el menú «Comparar» de la barra de botones abre cada comparación mes a mes (ver abajo).
  *
  * Usa `urlBase` (ruta de Estados Financieros) definida en la vista.
  */
@@ -129,7 +130,6 @@
     window.EF_cuadreMarcar = async function (desde, hasta, estado = 'situacion') {
         const miTurno = ++turno;
         filas = [];
-        compararBotones(desde, hasta); // ventas/compras en Resultados; CxC, bancos y CxP en Situación
         try {
             const resp = await fetch(`${urlBase}/cuadreModulosAjax?${new URLSearchParams({ fecha_inicio: desde, fecha_fin: hasta, estado })}`,
                 { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
@@ -215,37 +215,49 @@
         });
     }
 
-    // ── Botones «Comparar con …» en los títulos de grupo ──────────────────────────────────────
-    // Estado de Resultados: INGRESOS (ventas), COSTOS y GASTOS (compras) → documentos del período
-    // mes a mes contra la contabilidad (CuadreModulosService::comparacionMensual()).
-    // Estado de Situación: ACTIVOS (cuentas por cobrar, bancos) y PASIVOS (cuentas por pagar) →
-    // saldo del módulo contra la contabilidad al cierre de cada mes (comparacionSaldos()).
-    // Siempre, cuadre o no. Solo la empresa actual (la vista marca sus filas de grupo con
-    // data-ef-grupo).
-    // Por título de grupo: [módulo, texto del botón, tipo]. 'mensual' = lo movido en el período
-    // (Estado de Resultados); 'saldos' = saldo al cierre de cada mes (Estado de Situación).
-    const COMPARAR_GRUPO = {
-        INGRESOS: [['ventas', 'Comparar con ventas', 'mensual']],
-        COSTOS: [['gastos_compras', 'Comparar con compras', 'mensual']],
-        GASTOS: [['gastos_compras', 'Comparar con compras', 'mensual']],
-        ACTIVOS: [['cxc', 'Comparar con cuentas por cobrar', 'saldos'], ['bancos', 'Comparar con bancos', 'saldos']],
-        PASIVOS: [['cxp', 'Comparar con cuentas por pagar', 'saldos']],
-    };
+    // ── Menú «Comparar» (barra de botones, junto a Supercías) ────────────────────────────────
+    // Un solo botón para todas las comparaciones de los módulos contra la contabilidad, en las
+    // fechas de los filtros (no hace falta haber generado el reporte):
+    //  - Estado de Resultados ('mensual'): documentos del período mes a mes contra las cuentas de
+    //    ventas, costo de ventas o gasto (CuadreModulosService::comparacionMensual()).
+    //  - Estado de Situación ('saldos'): saldo del módulo contra el de sus cuentas al inicio y al
+    //    cierre de cada mes (comparacionSaldos()).
+    // Son de la empresa activa y sin centro de costo ni proyecto (los módulos no los distinguen):
+    // si los filtros dicen otra cosa, las opciones se desactivan y el menú explica por qué.
     const fechaDMY = f => f ? `${f.substring(8, 10)}-${f.substring(5, 7)}-${f.substring(0, 4)}` : '';
     let comparacion = null; // última respuesta, para abrir el detalle de un mes
 
-    function compararBotones(desde, hasta) {
-        document.querySelectorAll('#content-reporte tr[data-ef-grupo]').forEach(tr => {
-            const botones = COMPARAR_GRUPO[tr.dataset.efGrupo];
-            const td = tr.cells[0];
-            if (!botones || !td || td.querySelector('.ef-btn-comparar')) return;
-            botones.forEach(([modulo, texto, tipo]) => {
-                const saldos = tipo === 'saldos';
-                td.insertAdjacentHTML('beforeend',
-                    ` <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 ms-2 ef-btn-comparar" style="font-size:.72rem;"
-                        title="${saldos ? 'Saldo del módulo contra la contabilidad al cierre de cada mes' : 'Documentos del período mes a mes contra la contabilidad'}"
-                        onclick="${saldos ? 'EF_compararSaldosAbrir' : 'EF_compararAbrir'}('${modulo}', '${esc(desde)}', '${esc(hasta)}')"><i class="bi bi-arrow-left-right me-1"></i>${esc(texto)}</button>`);
-            });
+    /** Por qué no se puede comparar con los filtros actuales; null si se puede. */
+    function motivoNoComparar() {
+        const val = id => document.getElementById(id)?.value || '';
+        if (!val('fecha_inicio') || !val('fecha_fin')) return 'Elija las fechas Desde y Hasta.';
+        const est = typeof EF_establecimiento === 'function' ? EF_establecimiento() : '';
+        if (est !== '' && est !== 'todos') {
+            return 'Las comparaciones son del establecimiento activo: elíjalo (o «Todos») en el filtro, o cámbiese al otro establecimiento.';
+        }
+        if (parseInt(val('filtro_centro_costo'), 10) > 0 || parseInt(val('filtro_proyecto'), 10) > 0) {
+            return 'Los módulos no distinguen centro de costo ni proyecto: quite esos filtros para comparar.';
+        }
+        return null;
+    }
+
+    const menu = document.getElementById('ef-menu-comparar');
+    if (menu) {
+        // Al abrir: activar o desactivar según los filtros, con el motivo arriba.
+        document.getElementById('ef-btn-comparar')?.addEventListener('show.bs.dropdown', () => {
+            const motivo = motivoNoComparar();
+            const aviso = document.getElementById('ef-comparar-aviso');
+            aviso.classList.toggle('d-none', !motivo);
+            aviso.querySelector('div').textContent = motivo || '';
+            menu.querySelectorAll('[data-ef-comparar]').forEach(b => { b.disabled = !!motivo; });
+        });
+        menu.addEventListener('click', e => {
+            const b = e.target.closest('[data-ef-comparar]');
+            if (!b || b.disabled || motivoNoComparar()) return;
+            const desde = document.getElementById('fecha_inicio').value;
+            const hasta = document.getElementById('fecha_fin').value;
+            if (b.dataset.efTipo === 'saldos') window.EF_compararSaldosAbrir(b.dataset.efComparar, desde, hasta);
+            else window.EF_compararAbrir(b.dataset.efComparar, desde, hasta);
         });
     }
 
@@ -372,7 +384,7 @@
         abrirDetalle(comparacion.modulo, `${comparacion.nombre} — ${f.etiqueta}`, f.desde, f.hasta);
     };
 
-    // ── «Comparar con cuentas por cobrar / bancos / cuentas por pagar» (Estado de Situación) ──
+    // ── Comparaciones de saldo del menú «Comparar» (Estado de Situación) ──────────────────────
     // Saldo del módulo contra el de sus cuentas contables al inicio y al cierre de cada mes, con
     // lo que se movió cada mes de cada lado. «Dif. del mes» dice en qué mes nació (o se corrigió)
     // la diferencia: ahí está la lupa para ver documento por documento de ese mes.
@@ -399,14 +411,15 @@
     };
 
     function pintarSaldos(d) {
-        const banco = d.grupo === 'bancos';
-        const m = MODULOS[banco ? 'banco' : d.grupo] || {};
+        // Bancos, caja y tarjetas: varias partes (una por forma de pago o cuenta compartida).
+        const banco = ['bancos', 'caja', 'tarjetas'].includes(d.grupo);
+        const m = MODULOS[d.grupo === 'bancos' ? 'banco' : d.grupo] || {};
         document.getElementById('efCompararTitulo').innerHTML =
             `<i class="bi bi-arrow-left-right text-primary me-2"></i>${esc(d.titulo)} <small class="text-muted fw-normal">del ${fechaDMY(d.fecha_inicio)} al ${fechaDMY(d.fecha_fin)}</small>`;
         const cuerpo = document.getElementById('efCompararCuerpo');
         if (d.sin_cuentas) {
             cuerpo.innerHTML = `<div class="alert alert-warning small mb-0">No hay cuentas contables con qué comparar: ${
-                banco ? 'asigne la cuenta contable de cada banco en Formas de cobro y pago' : 'revise Configuración Contable (Cuentas por Cobrar / por Pagar)'}.</div>`;
+                m.sinCuenta || 'revise Configuración Contable'}.</div>`;
             return;
         }
         const num = v => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -423,7 +436,7 @@
             const difMes = Math.round(((f.mov_libros || 0) - (f.mov_contable || 0)) * 100) / 100;
             const lupas = cambiaron.map(j => `<button type="button" class="btn btn-warning btn-sm py-0 px-2 me-1" style="font-size:.72rem;"
                     title="Ver documento por documento de ${esc(f.etiqueta)}${banco ? ' — ' + esc(d.partes[j].nombre) : ''}"
-                    onclick="EF_compararSaldosMes(${i}, ${j})"><i class="bi bi-search"></i>${banco ? ' ' + esc(d.partes[j].nombre.replace(/^Banco: /, '')) : ''}</button>`).join('');
+                    onclick="EF_compararSaldosMes(${i}, ${j})"><i class="bi bi-search"></i>${banco ? ' ' + esc(d.partes[j].nombre.replace(/^(Banco|Caja|Tarjetas por liquidar): /, '')) : ''}</button>`).join('');
             const vacio = !descuadra(f.mov_libros) && !descuadra(f.mov_contable);
             return `<tr class="${vacio ? 'text-muted' : ''}">
                 <td class="text-nowrap">${esc(f.etiqueta)}</td>
@@ -440,7 +453,7 @@
         const cuadra = !descuadra(d.inicio.diferencia) && !d.filas.some(f => descuadra(f.diferencia));
 
         const tablaPartes = banco ? `
-            <h6 class="fw-bold small mt-3 mb-1">Por cuenta bancaria</h6>
+            <h6 class="fw-bold small mt-3 mb-1">${d.grupo === 'bancos' ? 'Por cuenta bancaria' : 'Por forma de pago'}</h6>
             <div class="table-responsive">
                 <table class="table table-sm align-middle small mb-2" data-sin-cabecera-fija>
                     <thead class="table-light"><tr>

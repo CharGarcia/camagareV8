@@ -185,6 +185,12 @@ class CuadreModulosService
             'columnas'    => ['facturas' => 'factura_venta', 'recibos' => 'recibo_venta', 'notas_credito' => 'nota_credito'],
             'nombres'     => ['facturas' => 'Facturas', 'recibos' => 'Recibos', 'notas_credito' => '(−) Notas de crédito'],
         ],
+        'costo_ventas' => [
+            'titulo'      => 'Costo de Ventas vs. Kardex',
+            'contabilidad' => 'Costo de ventas (contabilidad)',
+            'columnas'    => ['facturas' => 'factura_venta', 'recibos' => 'recibo_venta', 'notas_credito' => 'nota_credito'],
+            'nombres'     => ['facturas' => 'Facturas', 'recibos' => 'Recibos', 'notas_credito' => '(−) Notas de crédito'],
+        ],
         'gastos_compras' => [
             'titulo'      => 'Compras vs. Gastos',
             'contabilidad' => 'Gastos de compras (contabilidad)',
@@ -278,18 +284,24 @@ class CuadreModulosService
      * su cuenta contable, al cierre de cada mes. clave => [título, etiqueta del lado del módulo].
      */
     private const COMPARAR_SALDOS = [
-        'cxc'    => ['Cuentas por Cobrar vs. Contabilidad', 'Según Cartera'],
-        'cxp'    => ['Cuentas por Pagar vs. Contabilidad', 'Según Cartera'],
-        'bancos' => ['Bancos vs. Contabilidad', 'Según Ingresos/Egresos'],
+        'bancos'                => ['Bancos vs. Contabilidad', 'Según Ingresos/Egresos'],
+        'caja'                  => ['Caja vs. Contabilidad', 'Según Ingresos/Egresos'],
+        'tarjetas'              => ['Tarjetas por liquidar vs. Contabilidad', 'Según Ingresos/Conciliación'],
+        'cxc'                   => ['Cuentas por Cobrar vs. Contabilidad', 'Según Cartera'],
+        'inventario'            => ['Inventarios vs. Contabilidad', 'Según Kardex'],
+        'anticipos_proveedores' => ['Anticipos a Proveedores vs. Contabilidad', 'Según Anticipos'],
+        'activos_costo'         => ['Activos Fijos (costo) vs. Contabilidad', 'Según Activos Fijos'],
+        'activos_depreciacion'  => ['Depreciación acumulada vs. Contabilidad', 'Según Activos Fijos'],
+        'cxp'                   => ['Cuentas por Pagar vs. Contabilidad', 'Según Cartera'],
+        'anticipos_clientes'    => ['Anticipos de Clientes vs. Contabilidad', 'Según Anticipos'],
     ];
 
     /**
-     * Botones «Comparar con cuentas por cobrar / bancos» (ACTIVOS) y «Comparar con cuentas por
-     * pagar» (PASIVOS) del Estado de Situación Financiera: saldo del módulo contra el de sus
-     * cuentas contables al inicio del período y al cierre de cada mes, con lo que se movió cada
-     * mes de cada lado. Es el mismo cruce de la columna «Cuadre» (resumen()), mes a mes. Bancos
-     * trae además una fila por cuenta bancaria (las que comparten cuenta contable, juntas).
-     * Solo lectura.
+     * Menú «Comparar» de Estados Financieros, sección Estado de Situación: saldo del módulo
+     * contra el de sus cuentas contables al inicio del período y al cierre de cada mes, con lo
+     * que se movió cada mes de cada lado. Es el mismo cruce de la columna «Cuadre» (resumen()),
+     * mes a mes. Bancos, caja y tarjetas traen además una fila por forma de pago (las que
+     * comparten cuenta contable, juntas). Solo lectura.
      */
     public function comparacionSaldos(int $idEmpresa, string $grupo, string $fechaInicio, string $fechaFin): array
     {
@@ -324,14 +336,33 @@ class CuadreModulosService
                     'calc' => fn (string $hasta): array => $this->bancos->getComprobacionContable($idEmpresa, $idForma, $fechaInicio, $hasta, false),
                 ];
             }
-        } else {
-            $def = $this->definicion($grupo);
-            $r = $this->comprobacion->resumir($def, $idEmpresa, $fechaInicio, $fechaFin);
-            $parte = ['modulo' => $grupo, 'id_forma' => null, 'nombre' => self::MODULOS[$grupo][1]] + $r;
-            if (empty($r['sin_cuentas'])) {
-                $parte['calc'] = fn (string $hasta): array => $this->comprobacion->resumir($def, $idEmpresa, $fechaInicio, $hasta);
+        } elseif (isset(self::POR_FORMA[$grupo])) {
+            // Caja y tarjetas: una parte por forma (las que comparten cuenta, juntas), como en resumen().
+            $formas = $this->formasDe($grupo, $idEmpresa);
+            $vistas = [];
+            foreach ($formas as $forma) {
+                $idForma = (int) $forma['id'];
+                if (isset($vistas[$idForma])) {
+                    continue;
+                }
+                $grp = $this->grupoCaja($formas, $idForma);
+                if (!$grp['cuentas']) {
+                    $partes[] = ['modulo' => $grupo, 'id_forma' => $idForma, 'nombre' => self::POR_FORMA[$grupo] . $forma['nombre'], 'sin_cuentas' => true];
+                    continue;
+                }
+                foreach ($grp['formas'] as $idF) {
+                    $vistas[$idF] = true;
+                }
+                $partes[] = $this->parteMotor($this->definicionGrupo($grupo, $grp), $grupo, $idForma,
+                    self::POR_FORMA[$grupo] . implode(', ', $grp['nombres']), $idEmpresa, $fechaInicio, $fechaFin);
             }
-            $partes[] = $parte;
+        } else {
+            [$def, $nombre] = match (true) {
+                isset(self::MODULOS[$grupo])   => [$this->definicion($grupo), self::MODULOS[$grupo][1]],
+                isset(self::ANTICIPOS[$grupo]) => [$this->definicionAnticipos($idEmpresa, self::ANTICIPOS[$grupo][0]), self::ANTICIPOS[$grupo][1]],
+                default                        => [$this->definicionActivos($idEmpresa, self::ACTIVOS[$grupo][0]), self::ACTIVOS[$grupo][1]],
+            };
+            $partes[] = $this->parteMotor($def, $grupo, null, $nombre, $idEmpresa, $fechaInicio, $fechaFin);
         }
 
         $base = [
@@ -391,6 +422,17 @@ class CuadreModulosService
             'partes' => array_map(fn ($p) => array_diff_key($p, ['calc' => 1]), $conCuentas),
             'sin_cuenta' => array_values(array_map(fn ($p) => $p['nombre'], array_filter($partes, fn ($p) => !empty($p['sin_cuentas'])))),
         ];
+    }
+
+    /** Parte de comparacionSaldos() calculada con el motor común (todo menos bancos). */
+    private function parteMotor(array $def, string $modulo, ?int $idForma, string $nombre, int $idEmpresa, string $fechaInicio, string $fechaFin): array
+    {
+        $r = $this->comprobacion->resumir($def, $idEmpresa, $fechaInicio, $fechaFin);
+        $parte = ['modulo' => $modulo, 'id_forma' => $idForma, 'nombre' => $nombre] + $r;
+        if (empty($r['sin_cuentas'])) {
+            $parte['calc'] = fn (string $hasta): array => $this->comprobacion->resumir($def, $idEmpresa, $fechaInicio, $hasta);
+        }
+        return $parte;
     }
 
     /** Filas por forma de pago no bancaria: módulo => prefijo del nombre. */

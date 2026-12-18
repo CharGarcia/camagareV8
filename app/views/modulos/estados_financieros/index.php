@@ -194,6 +194,41 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                         <i class="bi bi-clipboard2-check"></i><span class="d-none d-md-inline"> Revisar Supercias</span>
                     </button>
                     <?php endif; ?>
+                    <!-- «Comparar»: los módulos contra la contabilidad en las fechas de los filtros
+                         (estados_financieros_cuadre.js → EF_compararMenu). -->
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="true" aria-expanded="false"
+                                id="ef-btn-comparar" title="Comparar los módulos (ventas, compras, cartera, bancos, inventario…) con la contabilidad, mes a mes">
+                            <i class="bi bi-arrow-left-right"></i><span class="d-none d-md-inline"> Comparar</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm small" id="ef-menu-comparar" style="min-width:280px;">
+                            <li id="ef-comparar-aviso" class="d-none"><div class="px-3 py-2 small text-warning" style="max-width:320px; white-space:normal;"></div></li>
+                            <li><h6 class="dropdown-header">Estado de Resultados <span class="fw-normal">(movimiento del período)</span></h6></li>
+                            <?php foreach ([
+                                ['ventas', 'mensual', 'bi-receipt', 'Ventas vs. Ingresos'],
+                                ['costo_ventas', 'mensual', 'bi-box-seam', 'Costo de ventas vs. Kardex'],
+                                ['gastos_compras', 'mensual', 'bi-cart', 'Compras vs. Gastos'],
+                                null,
+                                ['bancos', 'saldos', 'bi-bank', 'Bancos'],
+                                ['caja', 'saldos', 'bi-cash-coin', 'Caja'],
+                                ['tarjetas', 'saldos', 'bi-credit-card', 'Tarjetas por liquidar'],
+                                ['cxc', 'saldos', 'bi-person-lines-fill', 'Cuentas por Cobrar'],
+                                ['inventario', 'saldos', 'bi-boxes', 'Inventarios'],
+                                ['anticipos_proveedores', 'saldos', 'bi-box-arrow-up-right', 'Anticipos a Proveedores'],
+                                ['activos_costo', 'saldos', 'bi-building', 'Activos Fijos (costo)'],
+                                ['activos_depreciacion', 'saldos', 'bi-graph-down', 'Depreciación acumulada'],
+                                ['cxp', 'saldos', 'bi-truck', 'Cuentas por Pagar'],
+                                ['anticipos_clientes', 'saldos', 'bi-box-arrow-in-down-left', 'Anticipos de Clientes'],
+                            ] as $op): ?>
+                                <?php if ($op === null): ?>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><h6 class="dropdown-header">Estado de Situación <span class="fw-normal">(saldo al cierre de cada mes)</span></h6></li>
+                                <?php else: ?>
+                            <li><button type="button" class="dropdown-item" data-ef-comparar="<?= $op[0] ?>" data-ef-tipo="<?= $op[1] ?>"><i class="bi <?= $op[2] ?> me-2 text-muted"></i><?= htmlspecialchars($op[3]) ?></button></li>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
                     <?php if (!empty($hayGrupoRuc)): ?>
@@ -945,15 +980,10 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         return `<tr class="${claseFila}"><td colspan="${EF_nEtiquetas()}" class="text-end ${colorClass}">${titulo}</td>${tdsNiveles}</tr>`;
     }
 
-    // data-ef-grupo: los botones «Comparar con …» (ventas/compras; cuentas por cobrar, bancos, cuentas por pagar) de estados_financieros_cuadre.js
-    // van en el título de cada grupo, solo en el establecimiento activo (la comparación es suya).
-    function EF_attrGrupo(titulo) {
-        return EF_empRender === EF_EMPRESA_ACTUAL ? ` data-ef-grupo="${EF_esc(titulo)}"` : '';
-    }
 
     function generarFilaGrupo(titulo, icono, nivelFiltro) {
         const cols = EF_nEtiquetas() + parseInt(nivelFiltro);
-        return `<tr class="tr-grupo"${EF_attrGrupo(titulo)}><td colspan="${cols}"><i class="${icono} me-2"></i> ${titulo}</td></tr>`;
+        return `<tr class="tr-grupo"><td colspan="${cols}"><i class="${icono} me-2"></i> ${titulo}</td></tr>`;
     }
 
     function generarFilaEspacio(nivelFiltro, h = 15) {
@@ -1169,7 +1199,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
 
     function generarFilaGrupoPeriodos(titulo, icono, periodosClaves, conTotal) {
         const cols = EF_nEtiquetas() + periodosClaves.length + (conTotal ? 1 : 0);
-        return `<tr class="tr-grupo"${EF_attrGrupo(titulo)}><td colspan="${cols}"><i class="${icono} me-2"></i> ${titulo}</td></tr>`;
+        return `<tr class="tr-grupo"><td colspan="${cols}"><i class="${icono} me-2"></i> ${titulo}</td></tr>`;
     }
 
     function generarFilaEspacioPeriodos(periodosClaves, conTotal, h = 15) {

@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/estados_financieros
 tipo: modulo
 visibilidad: todos
-etiquetas: comparar con ventas, comparar con compras, ventas menos notas de credito, ventas vs ingresos, compras vs gastos, diferencia por mes, estados financieros, cuadre con modulos, cartera migrada no cuadra, cuentas por cobrar migradas, proveedores migrados, asientos migrados, ventas migradas no cuadran, cuenta del sistema anterior, compras vs gastos, gastos no cuadran con compras, cuadre de gastos, compras sin asiento, ventas vs contabilidad, ventas no cuadran con ingresos, cuadre de ventas, costo de ventas vs kardex, cuadre del estado de resultados, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior, datos societarios, socios, accionistas, nomina de socios, administradores, gerente general, presidente, comisario, capital suscrito, capital pagado, expediente supercias, objeto social, niif para pymes, marco contable, representante legal, correo del contador, personalizar, quitar columna codigo, ocultar filtros, pdf horizontal, presentacion anual, paquete anual, estados financieros comparativos, año anterior, notas explicativas, notas a los estados financieros, supercias, superintendencia de compañias, balance anual, estado de cambios en el patrimonio pdf, estado de flujos de efectivo pdf, cerrar presentacion, actualizar cifras, informe de gerencia, informe del gerente, informe del comisario, acta de junta general, acta de junta universal, junta ordinaria, quorum, convocatoria, destino de utilidades, reserva legal, dividendos, utilidades acumuladas, nomina de administradores, documentos para la superintendencia, aprobacion de balances, firma electronica, firmar balances, firmar estados financieros, firma del contador, firma de socios, p12, pfx, firmaec, enlace de firma, firmar por correo, documentos firmados, varias firmas en un pdf, zip, paquete de entrega, cargar a la superintendencia, portal supercias, informe de auditoria externa, auditoria externa, anexos, subir pdf, primer ejercicio, primer año, compañia nueva, sin año anterior, sin comparativo, un solo año, borrador del informe, redactar informe de gerencia, redactar acta, sello de firma, firma visible, firmado electronicamente por, ver la firma en el pdf, integridad del balance, controles del balance, asientos anulados no suman, partida doble, asientos repetidos, saldos iniciales, asiento de apertura, documentos sin asiento, comparar con cuentas por cobrar, comparar con cuentas por pagar, comparar con bancos, cartera vs contabilidad, bancos vs contabilidad, saldo por mes
-version: 1.41
+etiquetas: comparar con ventas, comparar con compras, ventas menos notas de credito, ventas vs ingresos, compras vs gastos, diferencia por mes, estados financieros, cuadre con modulos, cartera migrada no cuadra, cuentas por cobrar migradas, proveedores migrados, asientos migrados, ventas migradas no cuadran, cuenta del sistema anterior, compras vs gastos, gastos no cuadran con compras, cuadre de gastos, compras sin asiento, ventas vs contabilidad, ventas no cuadran con ingresos, cuadre de ventas, costo de ventas vs kardex, cuadre del estado de resultados, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior, datos societarios, socios, accionistas, nomina de socios, administradores, gerente general, presidente, comisario, capital suscrito, capital pagado, expediente supercias, objeto social, niif para pymes, marco contable, representante legal, correo del contador, personalizar, quitar columna codigo, ocultar filtros, pdf horizontal, presentacion anual, paquete anual, estados financieros comparativos, año anterior, notas explicativas, notas a los estados financieros, supercias, superintendencia de compañias, balance anual, estado de cambios en el patrimonio pdf, estado de flujos de efectivo pdf, cerrar presentacion, actualizar cifras, informe de gerencia, informe del gerente, informe del comisario, acta de junta general, acta de junta universal, junta ordinaria, quorum, convocatoria, destino de utilidades, reserva legal, dividendos, utilidades acumuladas, nomina de administradores, documentos para la superintendencia, aprobacion de balances, firma electronica, firmar balances, firmar estados financieros, firma del contador, firma de socios, p12, pfx, firmaec, enlace de firma, firmar por correo, documentos firmados, varias firmas en un pdf, zip, paquete de entrega, cargar a la superintendencia, portal supercias, informe de auditoria externa, auditoria externa, anexos, subir pdf, primer ejercicio, primer año, compañia nueva, sin año anterior, sin comparativo, un solo año, borrador del informe, redactar informe de gerencia, redactar acta, sello de firma, firma visible, firmado electronicamente por, ver la firma en el pdf, integridad del balance, controles del balance, asientos anulados no suman, partida doble, asientos repetidos, saldos iniciales, asiento de apertura, documentos sin asiento, comparar con cuentas por cobrar, comparar con cuentas por pagar, comparar con bancos, cartera vs contabilidad, bancos vs contabilidad, saldo por mes, boton comparar, comparar costo de ventas, comparar caja, comparar inventarios, comparar anticipos, comparar activos fijos
+version: 1.42
 orden: 50
 estado: activo
 ---
@@ -829,61 +829,61 @@ el PDF ni en el Excel.
 Lo ve quien tiene acceso a Estados Financieros; no hace falta tener permiso en
 los otros módulos.
 
-## Comparar con ventas y con compras (botones del Estado de Resultados)
+## Comparar los módulos con la contabilidad (botón Comparar)
 
-En el Estado de Resultados, el título de **INGRESOS** tiene el botón **Comparar con
-ventas**, y los de **COSTOS** y **GASTOS**, **Comparar con compras**. Salen siempre,
-cuadre o no, y abren una ventana con el período del reporte mes a mes:
+En la barra de botones del reporte, junto a los de Supercías, el botón **Comparar**
+abre un menú con todas las comparaciones de los módulos contra la contabilidad. Usa
+las **fechas de los filtros**: no hace falta haber generado el reporte.
 
-| Comparación | Columnas de documentos | Contra |
-|-------------|------------------------|--------|
-| **Comparar con ventas** | Facturas, Recibos (si hay) y (−) Notas de crédito | Las cuentas de Subtotal y Descuento de Facturas y Recibos de Venta |
-| **Comparar con compras** | Compras, Liquidaciones (si hay) y (−) Notas de crédito | Las cuentas de Subtotal de Facturas de Compra |
+**Estado de Resultados** (lo movido en el período, mes a mes):
+
+| Opción | Columnas de documentos | Contra |
+|--------|------------------------|--------|
+| **Ventas vs. Ingresos** | Facturas, Recibos (si hay) y (−) Notas de crédito | Las cuentas de Subtotal y Descuento de Facturas y Recibos de Venta |
+| **Costo de ventas vs. Kardex** | El costo con que salió la mercadería de cada factura y recibo, menos el que volvió con cada nota de crédito | Las cuentas de Costo de Ventas |
+| **Compras vs. Gastos** | Compras, Liquidaciones (si hay) y (−) Notas de crédito | Las cuentas de Subtotal de Facturas de Compra |
 
 - Cada mes muestra el total de documentos, lo de la contabilidad y la **diferencia**.
   Un visto verde indica que el mes cuadra.
-- Los valores son **sin IVA**: el subtotal ya con descuentos, como se registra la venta
-  o el gasto.
-- En un mes con diferencia, la lupa abre el detalle **documento por documento** de
-  ese mes; **Ver documento por documento**, al pie, lo abre para todo el período.
-- Al pie se listan las cuentas comparadas.
-- Son los mismos cálculos del cuadre de la sección siguiente, desglosados por mes, así
-  que el TOTAL coincide con el aviso **Revisar**.
-- En compras, los productos que van a inventario no se cuentan (van a la cuenta de
-  Inventario, no al gasto).
-- Se ven con la empresa activa, sin filtro de centro de costo ni de proyecto. No salen
-  en el PDF ni en el Excel.
+- Ventas y compras van **sin IVA**: el subtotal ya con descuentos. En compras, los
+  productos que van a inventario no se cuentan (van a Inventario, no al gasto).
+- En un mes con diferencia, la lupa abre el detalle **documento por documento** de ese
+  mes; **Ver documento por documento**, al pie, lo abre para todo el período.
 
-## Comparar con cuentas por cobrar, bancos y cuentas por pagar (botones del Estado de Situación)
+**Estado de Situación** (saldo al cierre de cada mes): **Bancos**, **Caja**, **Tarjetas
+por liquidar**, **Cuentas por Cobrar**, **Inventarios**, **Anticipos a Proveedores**,
+**Activos Fijos (costo)**, **Depreciación acumulada**, **Cuentas por Pagar** y
+**Anticipos de Clientes**. Como son cuentas de balance, comparan **saldos**: el del
+módulo contra el de sus cuentas contables.
 
-En el Estado de Situación Financiera, el título de **ACTIVOS** tiene los botones
-**Comparar con cuentas por cobrar** y **Comparar con bancos**, y el de **PASIVOS**,
-**Comparar con cuentas por pagar**. Salen siempre, cuadre o no. Como son cuentas de
-balance, comparan **saldos**: lo que dice el módulo contra lo que dice la contabilidad
-al inicio del período y al cierre de cada mes.
-
-| Comparación | Saldo del módulo | Contra |
-|-------------|------------------|--------|
-| **Comparar con cuentas por cobrar** | *Según Cartera*: facturas, recibos y saldos iniciales menos cobros, retenciones y notas de crédito | Las cuentas por cobrar de clientes |
-| **Comparar con cuentas por pagar** | *Según Cartera*: compras, liquidaciones y saldos iniciales menos pagos, retenciones y notas de crédito | Las cuentas por pagar a proveedores |
-| **Comparar con bancos** | *Según Ingresos/Egresos*: saldo en libros de cada cuenta bancaria (saldo inicial, cobros, pagos y traspasos, con los cheques desde que se emiten) | La cuenta contable de cada banco |
+| Opción | Saldo del módulo |
+|--------|------------------|
+| Bancos | *Según Ingresos/Egresos*: saldo en libros de cada cuenta bancaria (saldo inicial, cobros, pagos y traspasos, con los cheques desde que se emiten) |
+| Caja | *Según Ingresos/Egresos*: saldo inicial, cobros, pagos y traspasos de la caja |
+| Tarjetas por liquidar | *Según Ingresos/Conciliación*: lo cobrado con la tarjeta que la procesadora todavía no liquida |
+| Cuentas por Cobrar / por Pagar | *Según Cartera*: documentos y saldos iniciales menos cobros o pagos, retenciones y notas de crédito |
+| Inventarios | *Según Kardex*: valor del inventario por movimientos |
+| Anticipos | *Según Anticipos*: anticipos recibidos o entregados menos los aplicados |
+| Activos Fijos / Depreciación | *Según Activos Fijos*: costo de los activos registrados y depreciación de los lotes generados |
 
 - La primera fila es el **saldo al inicio** del período. Luego, por mes: lo que se
   movió en el módulo y en la contabilidad, la **Dif. del mes** y el **saldo al cierre**
-  de cada lado con su diferencia. Un visto verde indica que coinciden.
-- Una diferencia de saldo se arrastra a los meses siguientes. **Dif. del mes** dice
-  en qué mes **nació** (o se corrigió): ahí está la lupa, que abre el detalle
-  **documento por documento** de ese mes.
-- En **bancos**, el total suma todas las cuentas bancarias, y debajo hay una fila por
-  cuenta (las que comparten cuenta contable van juntas) con su saldo y el botón
-  **Revisar** para todo el período. La lupa de cada mes dice de qué banco es. Los bancos
-  sin cuenta contable se listan aparte y no se comparan.
-- En cuentas por cobrar y por pagar, **Ver documento por documento**, al pie, abre el
-  detalle de todo el período.
+  de cada lado con su diferencia.
+- Una diferencia de saldo se arrastra a los meses siguientes. **Dif. del mes** dice en
+  qué mes **nació** (o se corrigió): ahí está la lupa, que abre el detalle documento
+  por documento de ese mes.
+- En **Bancos**, **Caja** y **Tarjetas** el total suma todas las formas de pago, y
+  debajo hay una fila por cuenta (las que comparten cuenta contable van juntas) con su
+  botón **Revisar** para todo el período. La lupa de cada mes dice de cuál es. Las que
+  no tienen cuenta contable se listan aparte y no se comparan.
 - Es el mismo cálculo de la columna **Cuadre**, mes a mes: el saldo final coincide con
   ella.
-- Se ven con la empresa activa, sin filtro de centro de costo ni de proyecto. No salen
-  en el PDF ni en el Excel. Con muchos meses o muchos bancos puede tardar unos segundos.
+
+**Cuándo no se puede usar:** las comparaciones son del **establecimiento activo** y no
+distinguen **centro de costo** ni **proyecto**. Si el filtro de establecimiento tiene
+otro, o hay centro de costo o proyecto elegidos, las opciones salen desactivadas y el
+menú dice qué cambiar. Con «Todos los establecimientos» se compara el activo. No salen
+en el PDF ni en el Excel. Con muchos meses o muchas cuentas puede tardar unos segundos.
 
 ## Cuadre en el Estado de Resultados: ventas contra ingresos, costo de ventas contra kardex y compras contra gastos
 
@@ -963,6 +963,7 @@ año anterior no aparece en el reporte de este año.
 
 ## Historial de cambios
 
+- **1.42** (17-12-2026) — Un solo botón **Comparar**, junto a los de Supercías, con todas las comparaciones: Ventas, Costo de ventas y Compras (Estado de Resultados) y Bancos, Caja, Tarjetas, Cuentas por Cobrar, Inventarios, Anticipos, Activos Fijos, Depreciación y Cuentas por Pagar (Estado de Situación, saldo al cierre de cada mes). Usa las fechas de los filtros. Los botones de los títulos de grupo se retiraron.
 - **1.41** (17-12-2026) — Botones **Comparar con cuentas por cobrar** y **Comparar con bancos** (ACTIVOS) y **Comparar con cuentas por pagar** (PASIVOS) en el Estado de Situación Financiera: saldo del módulo contra la contabilidad al inicio y al cierre de cada mes, con el mes en que nace cada diferencia y su detalle documento por documento.
 - **1.40** (17-12-2026) — **Controles de integridad** en cada balance: documentos del rango sin asiento, asientos descuadrados, asientos de documentos anulados/eliminados/de pruebas, documentos con asientos repetidos, asientos en borrador o sin ambiente y falta de asiento de apertura. Una línea por problema. Los borradores de venta del aviso son ahora solo los de producción.
 - **1.39** (17-12-2026) — Botones **Comparar con ventas** (INGRESOS) y **Comparar con compras** (COSTOS y GASTOS) en el Estado de Resultados: documentos del período contra la contabilidad, mes a mes, con el detalle de cada mes.
