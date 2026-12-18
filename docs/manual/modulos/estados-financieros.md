@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/estados_financieros
 tipo: modulo
 visibilidad: todos
-etiquetas: comparar con ventas, comparar con compras, ventas menos notas de credito, ventas vs ingresos, compras vs gastos, diferencia por mes, estados financieros, cuadre con modulos, cartera migrada no cuadra, cuentas por cobrar migradas, proveedores migrados, asientos migrados, ventas migradas no cuadran, cuenta del sistema anterior, compras vs gastos, gastos no cuadran con compras, cuadre de gastos, compras sin asiento, ventas vs contabilidad, ventas no cuadran con ingresos, cuadre de ventas, costo de ventas vs kardex, cuadre del estado de resultados, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior, datos societarios, socios, accionistas, nomina de socios, administradores, gerente general, presidente, comisario, capital suscrito, capital pagado, expediente supercias, objeto social, niif para pymes, marco contable, representante legal, correo del contador, personalizar, quitar columna codigo, ocultar filtros, pdf horizontal, presentacion anual, paquete anual, estados financieros comparativos, año anterior, notas explicativas, notas a los estados financieros, supercias, superintendencia de compañias, balance anual, estado de cambios en el patrimonio pdf, estado de flujos de efectivo pdf, cerrar presentacion, actualizar cifras, informe de gerencia, informe del gerente, informe del comisario, acta de junta general, acta de junta universal, junta ordinaria, quorum, convocatoria, destino de utilidades, reserva legal, dividendos, utilidades acumuladas, nomina de administradores, documentos para la superintendencia, aprobacion de balances, firma electronica, firmar balances, firmar estados financieros, firma del contador, firma de socios, p12, pfx, firmaec, enlace de firma, firmar por correo, documentos firmados, varias firmas en un pdf, zip, paquete de entrega, cargar a la superintendencia, portal supercias, informe de auditoria externa, auditoria externa, anexos, subir pdf, primer ejercicio, primer año, compañia nueva, sin año anterior, sin comparativo, un solo año, borrador del informe, redactar informe de gerencia, redactar acta, sello de firma, firma visible, firmado electronicamente por, ver la firma en el pdf, integridad del balance, controles del balance, asientos anulados no suman, partida doble, asientos repetidos, saldos iniciales, asiento de apertura, documentos sin asiento, comparar con cuentas por cobrar, comparar con cuentas por pagar, comparar con bancos, cartera vs contabilidad, bancos vs contabilidad, saldo por mes, boton comparar, comparar costo de ventas, comparar caja, comparar inventarios, comparar anticipos, comparar activos fijos
-version: 1.42
+etiquetas: comparar con ventas, comparar con compras, ventas menos notas de credito, ventas vs ingresos, compras vs gastos, diferencia por mes, estados financieros, cuadre con modulos, cartera migrada no cuadra, cuentas por cobrar migradas, proveedores migrados, asientos migrados, ventas migradas no cuadran, cuenta del sistema anterior, compras vs gastos, gastos no cuadran con compras, cuadre de gastos, compras sin asiento, ventas vs contabilidad, ventas no cuadran con ingresos, cuadre de ventas, costo de ventas vs kardex, cuadre del estado de resultados, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior, datos societarios, socios, accionistas, nomina de socios, administradores, gerente general, presidente, comisario, capital suscrito, capital pagado, expediente supercias, objeto social, niif para pymes, marco contable, representante legal, correo del contador, personalizar, quitar columna codigo, ocultar filtros, pdf horizontal, presentacion anual, paquete anual, estados financieros comparativos, año anterior, notas explicativas, notas a los estados financieros, supercias, superintendencia de compañias, balance anual, estado de cambios en el patrimonio pdf, estado de flujos de efectivo pdf, cerrar presentacion, actualizar cifras, informe de gerencia, informe del gerente, informe del comisario, acta de junta general, acta de junta universal, junta ordinaria, quorum, convocatoria, destino de utilidades, reserva legal, dividendos, utilidades acumuladas, nomina de administradores, documentos para la superintendencia, aprobacion de balances, firma electronica, firmar balances, firmar estados financieros, firma del contador, firma de socios, p12, pfx, firmaec, enlace de firma, firmar por correo, documentos firmados, varias firmas en un pdf, zip, paquete de entrega, cargar a la superintendencia, portal supercias, informe de auditoria externa, auditoria externa, anexos, subir pdf, primer ejercicio, primer año, compañia nueva, sin año anterior, sin comparativo, un solo año, borrador del informe, redactar informe de gerencia, redactar acta, sello de firma, firma visible, firmado electronicamente por, ver la firma en el pdf, integridad del balance, controles del balance, asientos anulados no suman, partida doble, asientos repetidos, saldos iniciales, asiento de apertura, documentos sin asiento, comparar con cuentas por cobrar, comparar con cuentas por pagar, comparar con bancos, cartera vs contabilidad, bancos vs contabilidad, saldo por mes, boton comparar, comparar costo de ventas, comparar caja, comparar inventarios, comparar anticipos, comparar activos fijos, patente municipal, patente, impuesto de patente, 1.5 por mil, 1,5 por mil, uno punto cinco por mil, activos totales, impuesto municipal, municipio, ordenanza, tabla de la patente, cuanto pago de patente, pasivo corriente, pasivos contingentes, cootad
+version: 1.43
 orden: 50
 estado: activo
 ---
@@ -829,6 +829,80 @@ el PDF ni en el Excel.
 Lo ve quien tiene acceso a Estados Financieros; no hace falta tener permiso en
 los otros módulos.
 
+## Patente municipal y 1,5 por mil (valor aproximado)
+
+En **Tipo de Reporte**, la opción **Patente municipal y 1,5 por mil** calcula un
+**valor aproximado** de los dos impuestos municipales anuales, con los saldos del
+Estado de Situación Financiera. Sirve para saber cuánto se va a pagar antes de
+declarar en el municipio. **No reemplaza la declaración**: el valor oficial lo da el
+municipio.
+
+**Cómo se usa:**
+
+1. Elija **Patente municipal y 1,5 por mil**. El sistema propone el **año anterior**
+   (del 01-01 al 31-12): esos impuestos se declaran con el balance del año anterior.
+   Puede cambiar las fechas.
+2. La primera vez, pulse **Tabla de la patente** y cargue los tramos de la
+   ordenanza de su cantón (ver abajo).
+3. Si la empresa tiene **pasivos contingentes** (garantías, avales, juicios
+   probables), escriba el valor en ese campo. El sistema no los lleva.
+4. Pulse **Mostrar**. PDF y Excel salen con el logo, la cabecera y las firmas de los
+   estados financieros.
+
+**Impuesto del 1,5 por mil sobre los activos totales** (COOTAD art. 553):
+
+| Línea | De dónde sale |
+|-------|---------------|
+| Activos totales | Total de Activos del Estado de Situación |
+| (−) Pasivo corriente | Obligaciones de hasta un año plazo: cuentas de pasivo con casilla Supercías 201 (o de su cuenta padre); si no tienen casilla, las de código 2.1 |
+| (−) Pasivos contingentes | Lo que escribe el usuario |
+| Base imponible × 0,0015 | Impuesto |
+
+- Solo lo pagan los **obligados a llevar contabilidad**. Se toma como obligada a toda
+  sociedad (RUC con tercer dígito 9 o 6) y a la persona natural marcada así en la
+  Configuración de Empresa. Si no lo es, sale «No aplica».
+- Las deudas a más de un año (pasivo no corriente) **no** se restan.
+- Si hay pasivos sin clasificar (sin casilla Supercías ni código 2.1/2.2), **no se
+  restan** y el aviso los lista para que los clasifique en el Plan de Cuentas. El
+  estimado queda más alto, nunca más bajo.
+- Un pasivo corriente con saldo deudor es un error de registro: no se resta y se avisa.
+
+**Impuesto de patente municipal** (COOTAD art. 548):
+
+- Se calcula sobre el **patrimonio**: el total de Patrimonio del Estado de Situación,
+  con la utilidad o pérdida del ejercicio.
+- Cada municipio fija su tabla por ordenanza. La ley solo pone el **mínimo de USD 10**
+  y el **máximo de USD 25.000** al año, y el sistema siempre ajusta el resultado a esos
+  límites.
+- El reporte muestra el tramo usado, la fracción básica, el excedente por el
+  porcentaje y, si aplica, el ajuste al mínimo o al máximo.
+
+**Tabla de la patente** (una por empresa o establecimiento):
+
+| Campo | Qué es |
+|-------|--------|
+| Desde | Patrimonio desde el que rige el tramo (fracción básica) |
+| Hasta | Patrimonio hasta el que rige; vacío en el último tramo («en adelante») |
+| Fracción básica | Impuesto fijo del tramo (USD) |
+| % sobre el excedente | Porcentaje sobre lo que el patrimonio pasa de «Desde» |
+
+- Impuesto = fracción básica + (patrimonio − desde) × % ÷ 100.
+- Los tramos no pueden superponerse, y solo el último puede quedar sin «Hasta».
+- Una **tarifa fija** es un solo tramo desde 0, con esa fracción básica y 0 %. Por
+  ejemplo, en Quito quien no lleva contabilidad paga USD 15.
+- Guardarla necesita permiso de **modificar** Estados Financieros. Verla, solo de ver.
+  Cada cambio queda en la auditoría del sistema.
+
+**Lo que el estimado no cubre:**
+
+- Empresas con actividad en **varios cantones**: el 1,5 por mil se reparte entre ellos
+  según los ingresos de cada uno, y la patente de cada cantón se calcula solo con el
+  patrimonio que opera allí. El reporte calcula todo como si fuera un solo cantón.
+- Rebajas por pérdidas, exoneraciones (artesanos calificados, entidades sin fines de
+  lucro, etc.), intereses y multas.
+- Si el balance tiene avisos (no cuadra, falta el asiento de apertura, hay documentos
+  sin asiento), el estimado arrastra ese error: corríjalos primero.
+
 ## Comparar los módulos con la contabilidad (botón Comparar)
 
 En la barra de botones del reporte, junto a los de Supercías, el botón **Comparar**
@@ -963,6 +1037,7 @@ año anterior no aparece en el reporte de este año.
 
 ## Historial de cambios
 
+- **1.43** (17-12-2026) — Nuevo tipo de reporte **Patente municipal y 1,5 por mil**: valor aproximado de los dos impuestos con el Estado de Situación del año anterior, con la **Tabla de la patente** de la ordenanza de cada cantón, el campo de pasivos contingentes, PDF y Excel.
 - **1.42** (17-12-2026) — Un solo botón **Comparar**, junto a los de Supercías, con todas las comparaciones: Ventas, Costo de ventas y Compras (Estado de Resultados) y Bancos, Caja, Tarjetas, Cuentas por Cobrar, Inventarios, Anticipos, Activos Fijos, Depreciación y Cuentas por Pagar (Estado de Situación, saldo al cierre de cada mes). Usa las fechas de los filtros. Los botones de los títulos de grupo se retiraron.
 - **1.41** (17-12-2026) — Botones **Comparar con cuentas por cobrar** y **Comparar con bancos** (ACTIVOS) y **Comparar con cuentas por pagar** (PASIVOS) en el Estado de Situación Financiera: saldo del módulo contra la contabilidad al inicio y al cierre de cada mes, con el mes en que nace cada diferencia y su detalle documento por documento.
 - **1.40** (17-12-2026) — **Controles de integridad** en cada balance: documentos del rango sin asiento, asientos descuadrados, asientos de documentos anulados/eliminados/de pruebas, documentos con asientos repetidos, asientos en borrador o sin ambiente y falta de asiento de apertura. Una línea por problema. Los borradores de venta del aviso son ahora solo los de producción.

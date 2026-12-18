@@ -59,6 +59,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                         <option value="resultados">Estado de Resultados</option>
                         <option value="situacion_periodos">Estado de Situación Financiera por Periodos</option>
                         <option value="resultados_periodos">Estado de Resultados por Periodos</option>
+                        <option value="patente">Patente municipal y 1,5 por mil</option>
                     </select>
                 </div>
                 <?php if (count($establecimientosRuc) > 1): ?>
@@ -135,6 +136,17 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                     <div style="width:120px;">
                         <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Fecha Fin</label>
                         <input type="date" class="form-control form-control-sm shadow-none border" id="fecha_fin" name="fecha_fin" value="<?= htmlspecialchars($fechaFin) ?>" required>
+                    </div>
+                </div>
+                <!-- Solo en «Patente municipal y 1,5 por mil» (estados_financieros_patente.js). -->
+                <div class="d-none flex-wrap align-items-start gap-2" id="ef-patente-campos">
+                    <div style="width:140px;">
+                        <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;" for="ef-patente-contingentes" title="El sistema no lleva pasivos contingentes: si la empresa los tiene, escriba el valor para restarlo de la base del 1,5 por mil">Pasivos contingentes</label>
+                        <input type="number" min="0" step="0.01" class="form-control form-control-sm shadow-none border text-end" id="ef-patente-contingentes" value="0">
+                    </div>
+                    <div>
+                        <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">&nbsp;</label>
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="EF_patenteTablaAbrir()" title="Tramos de patrimonio de la ordenanza de su cantón"><i class="bi bi-table me-1"></i>Tabla de la patente</button>
                     </div>
                 </div>
             </form>
@@ -607,11 +619,14 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
             v.className = 'cmg-control-card__stat-value';
         });
 
-        // Renta SRI y Supercias son formatos de un solo corte; no aplican a los reportes por periodos.
-        const esPeriodos = tipo === 'resultados_periodos' || tipo === 'situacion_periodos';
+        // Renta SRI y Supercias son formatos de un solo corte; no aplican a los reportes por
+        // periodos ni a la patente.
+        const esPeriodos = tipo === 'resultados_periodos' || tipo === 'situacion_periodos' || tipo === 'patente';
         document.querySelectorAll('.btn-export-periodo-unico').forEach(btn => {
             btn.classList.toggle('d-none', esPeriodos);
         });
+        // Patente municipal y 1,5 por mil: sus campos y el balance del año anterior.
+        if (typeof EF_patenteTipo === 'function') EF_patenteTipo(tipo === 'patente');
     }
 
     function actualizarFechas() {
@@ -756,6 +771,10 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         const form = document.getElementById('formFiltros');
         if (!form.checkValidity()) {
             form.reportValidity();
+            return;
+        }
+        if (tipoReporteActivo === 'patente') {
+            EF_patenteMostrar(); // estados_financieros_patente.js
             return;
         }
 
@@ -1607,6 +1626,9 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         }
 
         let url = `${urlBase}/exportar?tipo=${tipoReporteActivo}&formato=${formato}&fecha_inicio=${fInicio}&fecha_fin=${fFin}&nivel=${nivel}&centro_costo=${centro}&proyecto=${proyecto}&id_establecimiento=${encodeURIComponent(EF_establecimiento())}`;
+        if (tipoReporteActivo === 'patente') {
+            url += `&contingentes=${encodeURIComponent(document.getElementById('ef-patente-contingentes').value || '0')}`;
+        }
         CMG_descargar(url);
     }
 
@@ -1719,6 +1741,8 @@ $GLOBALS['__cmg_modal_asiento_incluido'] = true;
 require MVC_APP . '/views/partials/comprobacion_contable_modal.php';
 ?>
 <script src="<?= $base ?>/js/modulos/estados_financieros_cuadre.js?v=<?= asset_ver('/js/modulos/estados_financieros_cuadre.js') ?>"></script>
+<script>window.EF_PATENTE_PUEDE_EDITAR = <?= !empty($perm['actualizar']) ? 'true' : 'false' ?>;</script>
+<script src="<?= $base ?>/js/modulos/estados_financieros_patente.js?v=<?= asset_ver('/js/modulos/estados_financieros_patente.js') ?>"></script>
 <script src="<?= $base ?>/js/modulos/asientos_pendientes.js?v=<?= asset_ver('/js/modulos/asientos_pendientes.js') ?>"></script>
 
 <!-- Modal reutilizable de Plan de Cuentas: lo abre el código de cada cuenta de nivel 5 del reporte.

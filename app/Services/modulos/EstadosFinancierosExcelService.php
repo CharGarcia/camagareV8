@@ -219,6 +219,98 @@ class EstadosFinancierosExcelService
         $this->fila++;
     }
 
+    /**
+     * Excel del tipo de reporte «Patente municipal y 1,5 por mil», con la cabecera y las
+     * firmas de los estados financieros. $c = PatenteMunicipalService::calcular().
+     */
+    public function exportarPatente(array $c, array $empresa): void
+    {
+        $this->empresa = $empresa;
+        $this->numCols = 3;
+        $this->ultimaCol = 'C';
+
+        $spreadsheet = new Spreadsheet();
+        $this->sheet = $spreadsheet->getActiveSheet();
+        $this->sheet->setTitle('Patente y 1,5 por mil');
+        $spreadsheet->getDefaultStyle()->getFont()->setName('Calibri')->setSize(10);
+        $this->sheet->setShowGridlines(false);
+
+        $partes = ['Balance del ' . $this->fecha((string) $c['fecha_inicio']) . ' al ' . $this->fecha((string) $c['fecha_fin'])];
+        if (!empty($c['canton'])) {
+            $partes[] = 'Cantón: ' . $c['canton'];
+        }
+        $partes[] = $c['obligado'] ? 'Obligado a llevar contabilidad' : 'No obligado a llevar contabilidad';
+        $this->cabecera('PATENTE MUNICIPAL Y 1,5 POR MIL', 'Valor aproximado · declaración ' . (int) $c['anio_declaracion'], implode('   ·   ', $partes));
+        $filaCab = $this->fila;
+        $this->cabeceraTabla(['Concepto', '', 'Valor (USD)']);
+        $this->sheet->mergeCells("A{$filaCab}:B{$filaCab}");
+
+        $s = $this->sheet;
+        foreach ($c['secciones'] as $sec) {
+            $r = $this->fila++;
+            $this->texto("A{$r}", $sec['titulo']);
+            $s->mergeCells("A{$r}:C{$r}");
+            $st = $s->getStyle("A{$r}:C{$r}");
+            $st->getFont()->setBold(true)->getColor()->setRGB(self::AZUL);
+            $st->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::AZUL_SUAVE);
+            foreach ($sec['filas'] as [$concepto, $valor, $tipo]) {
+                if ($tipo === 'total') {
+                    $this->filaTotal($concepto, [(float) $valor]);
+                    continue;
+                }
+                $r = $this->fila++;
+                $this->texto("A{$r}", ($tipo === 'resta' ? '    ' : '') . $concepto);
+                $s->mergeCells("A{$r}:B{$r}");
+                if ($tipo === 'nota') {
+                    $s->mergeCells("A{$r}:C{$r}");
+                    $s->getStyle("A{$r}")->getFont()->setItalic(true)->setSize(9)->getColor()->setRGB(self::GRIS_TEXTO);
+                    $s->getStyle("A{$r}")->getAlignment()->setWrapText(true);
+                    continue;
+                }
+                if ($valor !== null) {
+                    $s->setCellValue("C{$r}", (float) $valor);
+                    $s->getStyle("C{$r}")->getNumberFormat()->setFormatCode(self::FORMATO_DINERO);
+                }
+                if ($tipo === 'subtotal') {
+                    $s->getStyle("A{$r}:C{$r}")->getFont()->setBold(true)->getColor()->setRGB(self::AZUL);
+                }
+                $s->getStyle("A{$r}:C{$r}")->getBorders()->getBottom()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB(self::GRIS_LINEA);
+            }
+            $this->fila++;
+        }
+        $this->filaTotal('TOTAL APROXIMADO A PAGAR', [(float) $c['total']], true);
+
+        $notas = array_merge($c['avisos'] ?? [], [
+            'Valor aproximado calculado con el Estado de Situación Financiera del sistema. El valor oficial lo determina el municipio con su declaración; '
+            . 'la tabla de la patente es la que la empresa cargó de la ordenanza de su cantón. Si la empresa opera en varios cantones, el 1,5 por mil '
+            . 'se reparte entre ellos según los ingresos de cada uno (COOTAD art. 553).',
+        ]);
+        foreach ($notas as $n) {
+            $r = $this->fila++;
+            $this->texto("A{$r}", '• ' . $n);
+            $s->mergeCells("A{$r}:C{$r}");
+            $s->getStyle("A{$r}")->getFont()->setItalic(true)->setSize(9)->getColor()->setRGB(self::GRIS_TEXTO);
+            $s->getStyle("A{$r}")->getAlignment()->setWrapText(true);
+            $s->getRowDimension($r)->setRowHeight(max(15, 13 * (int) ceil(mb_strlen($n) / 110)));
+        }
+
+        $this->firmas();
+        $this->configurarHoja($filaCab, false);
+        $s->getColumnDimension('A')->setWidth(30);
+        $s->getColumnDimension('B')->setWidth(55);
+        $s->getColumnDimension('C')->setWidth(18);
+
+        $nombreArchivo = 'Patente_Municipal_1.5_por_mil_' . (int) $c['anio_declaracion'] . '.xlsx';
+        if (ob_get_length()) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment;filename="' . $nombreArchivo . '"');
+        header('Cache-Control: max-age=0');
+        (new Xlsx($spreadsheet))->save('php://output');
+        exit;
+    }
+
     // ───────────────────────────── Cuerpos ─────────────────────────────
 
     private function cuerpoSimple(bool $esResultados, array $datos): void

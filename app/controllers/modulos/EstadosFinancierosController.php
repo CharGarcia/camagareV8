@@ -323,6 +323,17 @@ class EstadosFinancierosController extends BaseModuloController
             ->resolver((int) $_SESSION['id_empresa'], $this->getRutaModulo(), self::vistaPersonalizacion($tipo));
         $presentacionPdf = ['con_codigo' => isset($pers['pdf']['codigo']), 'horizontal' => $pers['horizontal']];
 
+        if ($tipo === 'patente') {
+            $calc = (new \App\Services\modulos\PatenteMunicipalService())
+                ->calcular($idEmpresa, (string) $fechaInicio, (string) $fechaFin, $this->contingentes());
+            if ($formato === 'pdf') {
+                (new \App\Services\modulos\EstadosFinancierosPdfService())->exportarPatente($calc, $empresa);
+            } else {
+                (new \App\Services\modulos\EstadosFinancierosExcelService())->exportarPatente($calc, $empresa);
+            }
+            return;
+        }
+
         if ($tipo === 'resultados_periodos' || $tipo === 'situacion_periodos') {
             $datos = $tipo === 'resultados_periodos'
                 ? $this->service->getEstadoResultadosPorPeriodos($idEmpresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel)
@@ -1052,6 +1063,61 @@ class EstadosFinancierosController extends BaseModuloController
         $this->responderJsonComprobacion(fn (int $idEmpresa, string $desde, string $hasta) => $resultados
             ? (new \App\Services\modulos\CuadreModulosService())->resumenResultados($idEmpresa, $desde, $hasta)
             : (new \App\Services\modulos\CuadreModulosService())->resumen($idEmpresa, $desde, $hasta));
+    }
+
+    // ── Tipo de reporte «Patente municipal y 1,5 por mil» (PatenteMunicipalService) ──
+
+    /** Cálculo aproximado con el Estado de Situación del rango elegido (?contingentes=). */
+    public function patenteAjax(): void
+    {
+        $this->requireLeer();
+        try {
+            $f = $this->filtrosReporte();
+            $idEmpresa = $this->empresaReporte(); // un solo establecimiento (no «Todos»)
+            $datos = (new \App\Services\modulos\PatenteMunicipalService())
+                ->calcular($idEmpresa, (string) $f['fecha_inicio'], (string) $f['fecha_fin'], $this->contingentes());
+            $this->json(['success' => true, 'data' => $datos, 'avisoPeriodosCerrados' => $this->avisoPeriodosCerrados()]);
+        } catch (\PDOException $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['success' => false, 'error' => 'No se pudo calcular. Intente de nuevo.']);
+        } catch (\InvalidArgumentException | \RuntimeException $e) {
+            $this->json(['success' => false, 'error' => $e->getMessage()]);
+        } catch (Exception $e) {
+            // empresaReporte(): «elija un establecimiento» / «no tiene acceso».
+            $this->json(['success' => false, 'error' => $e->getMessage()]);
+        } catch (\Throwable $th) {
+            \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['success' => false, 'error' => 'No se pudo calcular. Intente de nuevo.']);
+        }
+    }
+
+    /** Tabla de la patente de la empresa activa. */
+    public function getPatenteTramosAjax(): void
+    {
+        $this->requireLeer();
+        $this->responderAccion(false, fn (int $idEmpresa) => [
+            'success' => true,
+            'tramos'  => (new \App\Services\modulos\PatenteMunicipalService())->getTramos($idEmpresa),
+        ]);
+    }
+
+    /** Guarda la tabla de la patente de la empresa activa (POST tramos = JSON). */
+    public function guardarPatenteTramosAjax(): void
+    {
+        $this->requireActualizar();
+        $this->responderAccion(true, function (int $idEmpresa, int $idUsuario): array {
+            $tramos = json_decode((string) ($_POST['tramos'] ?? '[]'), true);
+            return [
+                'success' => true,
+                'tramos'  => (new \App\Services\modulos\PatenteMunicipalService())->guardarTramos($idEmpresa, $idUsuario, $tramos),
+            ];
+        });
+    }
+
+    private function contingentes(): float
+    {
+        $v = str_replace(',', '.', trim((string) ($_GET['contingentes'] ?? '0')));
+        return is_numeric($v) ? max(0.0, (float) $v) : 0.0;
     }
 
     /**

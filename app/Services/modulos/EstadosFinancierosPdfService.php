@@ -112,6 +112,80 @@ class EstadosFinancierosPdfService
         exit;
     }
 
+    /**
+     * PDF del tipo de reporte «Patente municipal y 1,5 por mil» con la misma cabecera, pie y
+     * firmas que los estados financieros. $c = PatenteMunicipalService::calcular().
+     */
+    public function exportarPatente(array $c, array $empresa): void
+    {
+        $this->empresa = $empresa;
+        $this->titulo = 'PATENTE MUNICIPAL Y 1,5 POR MIL';
+        $this->subtitulo = 'Valor aproximado · declaración ' . (int) $c['anio_declaracion'];
+        $partes = ['Balance del ' . $this->fecha((string) $c['fecha_inicio']) . ' al ' . $this->fecha((string) $c['fecha_fin'])];
+        if (!empty($c['canton'])) {
+            $partes[] = 'Cantón: ' . $c['canton'];
+        }
+        $partes[] = $c['obligado'] ? 'Obligado a llevar contabilidad' : 'No obligado a llevar contabilidad';
+        $this->lineaFiltros = implode('   ·   ', $partes);
+        $this->logo = $this->resolverLogo($empresa);
+        $this->conCodigo = false;
+        $this->crearDocumento('P');
+        $this->anchos = [0.0, $this->contentW - 40.0, 40.0];
+        $this->cabeceraCols = ['', 'Concepto', 'Valor (USD)'];
+        $this->numCols = 3;
+        $this->pasoNivel = 0.0;
+        $this->dibujarCabeceraTabla();
+
+        $pdf = $this->pdf;
+        foreach ($c['secciones'] as $sec) {
+            $this->seccion($sec['titulo']);
+            foreach ($sec['filas'] as [$concepto, $valor, $tipo]) {
+                if ($tipo === 'total') {
+                    $this->filaTotal($concepto, [(float) $valor]);
+                    continue;
+                }
+                $this->asegurarEspacio(5.2);
+                $pdf->SetX($this->mL);
+                $pdf->SetDrawColor(...self::GRIS_LINEA);
+                if ($tipo === 'nota') {
+                    $pdf->SetFont('helvetica', 'I', 7.5);
+                    $pdf->SetTextColor(...self::GRIS_TEXTO);
+                    $pdf->MultiCell($this->contentW, 4.6, $concepto, 'B', 'L', false, 1, $this->mL);
+                } else {
+                    $pdf->SetFont('helvetica', $tipo === 'subtotal' ? 'B' : '', 8.5);
+                    $pdf->SetTextColor(...($tipo === 'subtotal' ? self::AZUL : [0, 0, 0]));
+                    $pdf->Cell($this->anchos[1], 5.2, ($tipo === 'resta' ? '    ' : '') . $concepto, 'B', 0, 'L');
+                    $pdf->Cell($this->anchos[2], 5.2, $valor === null ? '' : $this->dinero((float) $valor), 'B', 1, 'R');
+                }
+                $pdf->SetTextColor(0, 0, 0);
+            }
+            $pdf->Ln(2);
+        }
+        $this->filaTotal('TOTAL APROXIMADO A PAGAR', [(float) $c['total']], true);
+
+        $notas = array_merge($c['avisos'] ?? [], [
+            'Valor aproximado calculado con el Estado de Situación Financiera del sistema. El valor oficial lo determina '
+            . 'el municipio con su declaración; la tabla de la patente es la que la empresa cargó de la ordenanza de su cantón. '
+            . 'Si la empresa opera en varios cantones, el 1,5 por mil se reparte entre ellos según los ingresos de cada uno (COOTAD art. 553).',
+        ]);
+        $pdf->Ln(2);
+        $pdf->SetFont('helvetica', 'I', 7.5);
+        $pdf->SetTextColor(...self::GRIS_TEXTO);
+        foreach ($notas as $n) {
+            $pdf->MultiCell($this->contentW, 4.2, '• ' . $n, 0, 'L', false, 1, $this->mL);
+        }
+        $pdf->SetTextColor(0, 0, 0);
+
+        $this->dibujarFirmas();
+
+        $nombreArchivo = 'Patente_Municipal_1.5_por_mil_' . (int) $c['anio_declaracion'] . '.pdf';
+        if (ob_get_length()) {
+            ob_end_clean();
+        }
+        $this->pdf->Output($nombreArchivo, 'D');
+        exit;
+    }
+
     // ───────────────────────────── Documento, cabecera y pie ─────────────────────────────
 
     private function crearDocumento(string $orientacion): void
