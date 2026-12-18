@@ -1067,6 +1067,16 @@ class AsistenteWhatsappRepository extends BaseRepository
     }
 
     /** Última propuesta pendiente del usuario en la empresa (vencida o no). */
+    /** La propuesta pendiente deja de aceptar «1»/«2» (el usuario ya escribió otra cosa). */
+    public function marcarPropuestaSinNumeros(int $idEmpresa, int $idUsuario): void
+    {
+        $this->db->prepare(
+            "UPDATE asistente_propuestas SET datos = datos || '{\"sin_numeros\": true}'::jsonb
+              WHERE id_empresa = :e AND id_usuario = :u AND estado = 'pendiente' AND eliminado = false
+                AND COALESCE(datos->>'sin_numeros', '') = ''"
+        )->execute([':e' => $idEmpresa, ':u' => $idUsuario]);
+    }
+
     public function propuestaPendiente(int $idEmpresa, int $idUsuario): ?array
     {
         $st = $this->db->prepare(

@@ -138,6 +138,26 @@ class AsistenteWhatsappRules
         return in_array($t, ['si', 'sí', 'si emitir', 'sí emitir', 'confirmo', 'confirmar', 'si confirmo', 'sí confirmo', 'emitir', 'si enviar', 'sí enviar'], true);
     }
 
+    /**
+     * Respuesta con solo el número de una opción de la propuesta: «1» = SÍ, «2» = NO
+     * (también «1.», «opción 2», «#1»). null si no es eso.
+     */
+    public static function respuestaNumerada(string $texto): ?string
+    {
+        $t = preg_replace('/^(opcion|opción|op|numero|número|nro|no|n)\s*/u', '', self::normalizarRespuesta(str_replace('#', '', $texto)));
+        return match ($t) { '1' => 'si', '2' => 'no', default => null };
+    }
+
+    /**
+     * Pie de una propuesta: las dos opciones numeradas (1 = SÍ, 2 = NO), para que el usuario
+     * responda con el número o con la palabra.
+     */
+    public static function opcionesSiNo(string $si, string $no, bool $vence = true): string
+    {
+        return "Responde con el número:\n*1* — SÍ, {$si}\n*2* — NO, {$no}"
+            . ($vence ? "\n_(Vence en " . self::MINUTOS_PROPUESTA . ' min.)_' : '');
+    }
+
     /** Respuestas que cancelan la propuesta pendiente. */
     public static function esCancelacion(string $texto): bool
     {

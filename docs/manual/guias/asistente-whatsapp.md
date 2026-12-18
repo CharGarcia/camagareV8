@@ -4,8 +4,8 @@ resumen: Cómo vincular tu celular y qué le puedes pedir al asistente de CaMaGa
 categoria: Guías
 tipo: guia
 visibilidad: todos
-etiquetas: whatsapp, char, asistente char, crear cliente por whatsapp, cliente nuevo, registrar cliente, nuevo cliente, alta de cliente, quién es char, compras por mes, compras por año, compras por proveedor, saldo por whatsapp, cuentas por pagar por whatsapp, ventas por mes, ventas por año, ventas por cliente, en qué empresa estoy, empresa actual, servicio nuevo, crear servicio por whatsapp, registro libre, facturar servicio, cobro con transferencia, cobro con depósito, cobro con cheque, operación bancaria, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp, enviar al sri por whatsapp, autorizar factura, factura en borrador, cobrar factura, cobro por whatsapp, registrar cobro, registrar pago de cliente, abono, ingreso por whatsapp, saldo de créditos, cuántos créditos me quedan, tokens, saldo de tokens, créditos por vencer, aviso de créditos, varias empresas, cambiar de empresa, elegir empresa, otra empresa, no pregunta la empresa
-version: 1.12
+etiquetas: whatsapp, char, asistente char, responder con número, opciones numeradas, elegir opción, contestar 1 o 2, crear cliente por whatsapp, cliente nuevo, registrar cliente, nuevo cliente, alta de cliente, quién es char, compras por mes, compras por año, compras por proveedor, saldo por whatsapp, cuentas por pagar por whatsapp, ventas por mes, ventas por año, ventas por cliente, en qué empresa estoy, empresa actual, servicio nuevo, crear servicio por whatsapp, registro libre, facturar servicio, cobro con transferencia, cobro con depósito, cobro con cheque, operación bancaria, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp, enviar al sri por whatsapp, autorizar factura, factura en borrador, cobrar factura, cobro por whatsapp, registrar cobro, registrar pago de cliente, abono, ingreso por whatsapp, saldo de créditos, cuántos créditos me quedan, tokens, saldo de tokens, créditos por vencer, aviso de créditos, varias empresas, cambiar de empresa, elegir empresa, otra empresa, no pregunta la empresa
+version: 1.13
 orden: 0
 estado: activo
 ---
@@ -42,6 +42,20 @@ Escribe como le escribirías a un compañero:
 - *ventas de este mes* · *compras de este año por mes* — totales de un período (ver *Saldos, ventas y compras*, abajo).
 
 Solo verás lo que ya puedes ver en el sistema con tus permisos.
+
+## Responder con el número de la opción
+
+Cada vez que Char te da a elegir (cómo quieres la información, cuál de varios clientes con el
+mismo nombre, la forma de cobro, el tipo de operación bancaria, la empresa…), las opciones
+llegan **numeradas** y basta con responder el número, por ejemplo **2**. También vale
+*opción 2* o escribir la opción.
+
+En las propuestas (facturas, pedidos, proformas, cobros, clientes, envío al SRI o por correo):
+
+- **1** = **SÍ** (confirmar) y **2** = **NO** (cancelar). Escribir *SÍ* o *NO* sigue sirviendo.
+- El **1** y el **2** valen solo como respuesta **inmediata** a la propuesta. Si después escribiste
+  otra cosa, un número responde a las opciones nuevas de Char y la propuesta solo se confirma
+  escribiendo **SÍ** (así un «1» nunca emite un documento por error).
 
 ## Saldos, ventas y compras: en pantalla, Excel o PDF
 
@@ -113,7 +127,7 @@ El asistente busca el cliente y los productos (si hay varios parecidos, te pregu
 muestra una **propuesta**: cliente, serie, cada producto con su precio, subtotal, IVA, total y, en
 las facturas, la forma de pago. **Nada se guarda todavía.**
 
-- Responde **SÍ** para crearla, o **NO** para cancelarla.
+- Responde **1** (SÍ) para crearla, o **2** (NO) para cancelarla.
 - ¿Algo no está bien? Dilo (*cámbiale la cantidad a 3*) y te muestra una propuesta nueva: solo
   la **última** se puede confirmar.
 - La propuesta vence a los **10 minutos**; después hay que pedirla de nuevo (con los precios de
@@ -163,7 +177,7 @@ deseas crearlo. También puedes pedirlo directamente: *crea el cliente Ana Torre
 Con tu primer **SÍ**, la factura se guarda en **borrador** (todavía no va al SRI) y el asistente
 te pregunta: *¿La envío al SRI para autorizarla?*
 
-- Responde **SÍ** para enviarla. Si el SRI la autoriza, te llega su **PDF** y el cliente la
+- Responde **1** (SÍ) para enviarla. Si el SRI la autoriza, te llega su **PDF** y el cliente la
   recibe por correo como siempre. Si el SRI no la autoriza, el mensaje dice el motivo y la
   factura sigue en borrador para revisarla en Facturas de Venta.
 - Responde **NO** (o deja pasar 10 minutos) y la factura queda en **borrador**: la envías cuando
@@ -198,7 +212,7 @@ El asistente busca el cliente y sus facturas pendientes (puedes decir solo el se
 factura) y te muestra una **propuesta de cobro**: cada factura con lo que se cobra (*saldo
 completo* o *abono*), la forma de cobro y el total. **Nada se guarda todavía.**
 
-- Responde **SÍ** para registrarlo, o **NO** para cancelarlo. Vence a los **10 minutos**.
+- Responde **1** (SÍ) para registrarlo, o **2** (NO) para cancelarlo. Vence a los **10 minutos**.
 - Al confirmar se crea un **Ingreso** con tu usuario, igual que en el módulo Ingresos (mismas
   validaciones de saldo, período y numeración), y te llega su **PDF**.
 - Sin monto, se cobra todo el saldo de la factura. No se puede cobrar más que el saldo.
@@ -363,3 +377,5 @@ saldo que queda.
   «🤖 Char» (18-12-2026).
 - **1.12** — Crear clientes por WhatsApp: Char pide los datos, valida la identificación como el
   módulo Clientes, no duplica y crea el cliente al responder SÍ (18-12-2026).
+- **1.13** — Opciones numeradas: Char numera siempre las opciones y se responde con el número; en
+  las propuestas, 1 = SÍ y 2 = NO (solo como respuesta inmediata) (18-12-2026).

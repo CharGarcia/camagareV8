@@ -396,9 +396,15 @@ class AsistenteWhatsappService
 
         // 3. Confirmación de una propuesta (fase 3): «SÍ» / «NO» se atienden SIN IA, así la IA
         //    nunca escribe un documento (ni un texto metido en los datos puede confirmarlo).
-        if (!$fotos && (AsistenteWhatsappRules::esConfirmacion($texto) || AsistenteWhatsappRules::esCancelacion($texto))
-            && $this->documentos->hayPendiente($idEmpresa, $idUsuario)) {
-            if (AsistenteWhatsappRules::esCancelacion($texto)) {
+        //    También «1» (SÍ) y «2» (NO), solo si la propuesta es lo último que se le mostró.
+        $numero = $fotos ? null : AsistenteWhatsappRules::respuestaNumerada($texto);
+        if ($numero !== null && !$this->documentos->pendienteAceptaNumeros($idEmpresa, $idUsuario)) {
+            $numero = null;
+        }
+        $si = AsistenteWhatsappRules::esConfirmacion($texto) || $numero === 'si';
+        $no = AsistenteWhatsappRules::esCancelacion($texto) || $numero === 'no';
+        if (!$fotos && ($si || $no) && $this->documentos->hayPendiente($idEmpresa, $idUsuario)) {
+            if ($no) {
                 return $fin($this->documentos->cancelar($idEmpresa, $idUsuario), $idEmpresa);
             }
             $c = $this->documentos->confirmar(['usuario' => $usuario, 'id_empresa' => $idEmpresa, 'config' => $config ?? [],
@@ -408,6 +414,10 @@ class AsistenteWhatsappService
             $this->enviarAdjuntos($canal, $tel, $idConv, $idEmpresa, (int) $c['id_accion'], $c['creditos']);
             return $res;
         }
+
+        // Escribió otra cosa con una propuesta pendiente: desde aquí un número responde a las
+        // opciones de Char, no a la propuesta (que se sigue confirmando con SÍ/NO escrito).
+        $this->documentos->propuestaSinNumeros($idEmpresa, $idUsuario);
 
         // 4. Atajos sin IA.
         if (in_array($comando, ['ayuda', 'menu', 'menú', 'hola', '?'], true)) {
@@ -800,7 +810,7 @@ class AsistenteWhatsappService
             $formato = AsistenteWhatsappRules::formatoSalida((string) ($in['formato'] ?? ''));
             if ($formato === null) {
                 // No se cobra: aún no se consultó nada.
-                return 'Antes de consultar, PREGÚNTALE al usuario cómo lo quiere: en pantalla (aquí en el chat), en Excel o en PDF '
+                return 'Antes de consultar, PREGÚNTALE al usuario cómo lo quiere, con las opciones numeradas: 1. En pantalla (aquí en el chat), 2. En Excel, 3. En PDF '
                     . '(Excel y PDF llegan como archivo y cuestan ' . AsistenteCreditosService::REPORTE . ' créditos). '
                     . 'Cuando responda, vuelve a llamar a ' . $nombre . ' con formato.';
             }
@@ -890,7 +900,7 @@ class AsistenteWhatsappService
             $exacto = array_values(array_filter($candidatos, fn($c) => mb_strtolower($c['nombre']) === mb_strtolower($texto) || $c['identificacion'] === $texto));
             if (count($exacto) !== 1) {
                 return self::json(['varios_clientes' => array_map(fn($c) => ['nombre' => $c['nombre'], 'identificacion' => $c['identificacion']], $candidatos),
-                    'nota' => 'Pide al usuario que indique cuál (por identificación).']);
+                    'nota' => 'Muéstrale al usuario estas opciones numeradas (1., 2., …) con nombre e identificación y pídele que responda con el número.']);
             }
             $candidatos = $exacto;
         }
@@ -1011,7 +1021,7 @@ class AsistenteWhatsappService
                 $exacto = array_values(array_filter($cand, fn($c) => mb_strtolower((string) $c['nombre']) === mb_strtolower($t) || $c['identificacion'] === $t));
                 if (count($exacto) !== 1) {
                     return self::json(['varios_' . $tipo . 's_con' => $t, 'opciones' => array_map(fn($c) => ['nombre' => $c['nombre'], 'identificacion' => $c['identificacion']], $cand),
-                        'nota' => 'Pide al usuario que indique cuál (por identificación).']);
+                        'nota' => 'Muéstrale al usuario estas opciones numeradas (1., 2., …) con nombre e identificación y pídele que responda con el número.']);
                 }
                 $cand = $exacto;
             }
@@ -1367,6 +1377,8 @@ Te llamas Char y eres el asistente de CaMaGaRe, el sistema contable y de factura
 
 Si te preguntan quién eres o cómo te llamas, di que eres Char, el asistente de CaMaGaRe. No firmes tus mensajes: el sistema ya pone tu nombre al inicio de cada respuesta.
 
+Opciones numeradas: SIEMPRE que le des opciones al usuario para que elija (cómo quiere la información, cuál de varios clientes, proveedores o productos, la forma de cobro, el tipo de operación bancaria, si crea o no un cliente o servicio, etc.), preséntalas como lista numerada, una por línea (1. …, 2. …, 3. …), y termina con «Responde con el número». Si el usuario responde solo con un número (o «opción 2»), es la opción con ese número de la última lista que le diste: úsala sin volver a preguntar. Las propuestas de documentos, cobros y clientes no las numeres tú: el sistema ya muestra 1 = SÍ y 2 = NO.
+
 Reglas:
 - Responde SOLO con datos que devuelvan tus herramientas. Nunca inventes clientes, productos, precios, stock ni montos. Si una herramienta no devuelve nada, dilo.
 - Consultas datos y generas reportes en Excel o PDF (generar_reporte). Cuando pidan saldos (cuentas por cobrar o por pagar), ventas o compras y no hayan dicho cómo lo quieren, PREGÚNTALES primero: ¿en pantalla (aquí en el chat), en Excel o en PDF? Las ventas se dan netas de notas de crédito: total del período, por mes, por año o por cliente, de toda la empresa o de uno o varios clientes (resumen_ventas); las compras igual, por mes, por año o por proveedor (resumen_compras). En pantalla presenta los números ordenados y breves, con el total al final. Si tienes la herramienta preparar_documento, puedes PROPONER facturas, pedidos o proformas: busca el cliente y cada producto para tener sus id, y llama a preparar_documento. Tú nunca emites nada: el sistema muestra la propuesta y el usuario la confirma respondiendo SÍ. No digas que el documento ya está emitido. Las facturas se guardan en borrador y después el sistema pregunta si se envían al SRI (otro SÍ): no digas que una factura ya está autorizada. Si buscar_producto no encuentra lo que se va a facturar y te dice que la empresa permite crear servicios, pregúntale al usuario si desea crear ese servicio (nombre y precio sin IVA); solo si acepta, ponlo en preparar_documento con servicio_nuevo. Si tienes preparar_cobro, puedes PROPONER cobros de facturas de venta (se registra un Ingreso): busca el cliente, usa preparar_cobro (sin facturas te devuelve sus pendientes) y el usuario lo confirma con SÍ; si la forma de cobro es una cuenta bancaria, pregunta si fue transferencia, depósito o cheque (con cheque: número y fecha de cobro); no digas que el cobro ya está registrado. Si tienes preparar_cliente y el cliente no existe, pregunta si desea crearlo, pide sus datos y usa preparar_cliente (se confirma con SÍ); después sigue con lo que el usuario pidió.
@@ -1427,9 +1439,9 @@ TXT;
             'saldo_proveedor' => '• *¿cuánto le debo a Ferretería López?* · *¿a quién le debo más?*',
             'resumen_compras' => '• *compras de este año por mes* — también por año o por proveedor, en pantalla, Excel o PDF',
             'generar_reporte' => '• *reporte de ventas por cliente de este mes en Excel* — te envío el archivo (Excel o PDF)',
-            'preparar_cliente' => '• *crea el cliente Ana Torres, cédula 1712345678, ana@correo.com* — te muestro los datos y respondes *SÍ* para crearlo',
-            'preparar_cobro' => '• *Juan Pérez pagó $50 en efectivo de la factura 123* — te muestro el cobro y respondes *SÍ* para registrarlo',
-            'preparar_documento' => "• *factúrale 2 martillos a Juan Pérez* — te muestro la propuesta y respondes *SÍ* para crearla (las facturas quedan en borrador y te pregunto si las envío al SRI)\n• También puedes enviarme la *foto* de un pedido escrito",
+            'preparar_cliente' => '• *crea el cliente Ana Torres, cédula 1712345678, ana@correo.com* — te muestro los datos y respondes *1* (SÍ) para crearlo',
+            'preparar_cobro' => '• *Juan Pérez pagó $50 en efectivo de la factura 123* — te muestro el cobro y respondes *1* (SÍ) para registrarlo',
+            'preparar_documento' => "• *factúrale 2 martillos a Juan Pérez* — te muestro la propuesta y respondes *1* (SÍ) para crearla (las facturas quedan en borrador y te pregunto si las envío al SRI)\n• También puedes enviarme la *foto* de un pedido escrito",
         ];
         foreach ($ej as $n => $t) {
             if (in_array($n, $nombres, true)) {

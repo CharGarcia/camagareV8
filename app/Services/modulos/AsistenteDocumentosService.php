@@ -267,7 +267,7 @@ class AsistenteDocumentosService
         $this->repo->reemplazarPropuestas($idEmpresa, (int) $u['id'], $id);
         return ['para_ia' => self::json(['propuesta' => 'creada', 'total' => $total,
             'nota' => 'El sistema le muestra al usuario la propuesta completa con la instrucción de responder SÍ o NO, justo después de tu respuesta. No repitas el detalle ni los totales: di en una frase que la revise.']),
-            'resumen' => $resumen . "\n\nResponde *SÍ* para emitir o *NO* para cancelar (vence en " . AsistenteWhatsappRules::MINUTOS_PROPUESTA . ' min).'];
+            'resumen' => $resumen . "\n\n" . AsistenteWhatsappRules::opcionesSiNo('emitir', 'cancelar')];
     }
 
     /** enviar_documento_cliente: propuesta de correo al cliente (a su correo registrado). */
@@ -307,7 +307,7 @@ class AsistenteDocumentosService
             'resumen' => $resumen, 'total' => null, 'minutos' => AsistenteWhatsappRules::MINUTOS_PROPUESTA]);
         $this->repo->reemplazarPropuestas($idEmpresa, (int) $u['id'], $id);
         return ['para_ia' => self::json(['propuesta' => 'creada', 'nota' => 'El sistema muestra la propuesta y pide SÍ o NO. No la repitas.']),
-            'resumen' => $resumen . "\n\nResponde *SÍ* para enviarlo o *NO* para cancelar."];
+            'resumen' => $resumen . "\n\n" . AsistenteWhatsappRules::opcionesSiNo('enviarlo', 'cancelar', false)];
     }
 
     /**
@@ -438,7 +438,7 @@ class AsistenteDocumentosService
         $this->repo->reemplazarPropuestas($idEmpresa, (int) $u['id'], $id);
         return ['para_ia' => self::json(['propuesta' => 'creada', 'total' => $total,
             'nota' => 'El sistema le muestra al usuario la propuesta de cobro con la instrucción de responder SÍ o NO, justo después de tu respuesta. No repitas el detalle: di en una frase que la revise. No digas que el cobro ya está registrado.']),
-            'resumen' => $resumen . "\n\nResponde *SÍ* para registrar el cobro o *NO* para cancelar (vence en " . AsistenteWhatsappRules::MINUTOS_PROPUESTA . ' min).'];
+            'resumen' => $resumen . "\n\n" . AsistenteWhatsappRules::opcionesSiNo('registrar el cobro', 'cancelar')];
     }
 
     /**
@@ -501,7 +501,7 @@ class AsistenteDocumentosService
         $this->repo->reemplazarPropuestas($idEmpresa, (int) $u['id'], $id);
         return ['para_ia' => self::json(['propuesta' => 'creada',
             'nota' => 'El sistema le muestra al usuario los datos del cliente con la instrucción de responder SÍ o NO, justo después de tu respuesta. No repitas el detalle: di en una frase que los revise. No digas que el cliente ya está creado.']),
-            'resumen' => $resumen . "\n\nResponde *SÍ* para crear el cliente o *NO* para cancelar (vence en " . AsistenteWhatsappRules::MINUTOS_PROPUESTA . ' min).'];
+            'resumen' => $resumen . "\n\n" . AsistenteWhatsappRules::opcionesSiNo('crear el cliente', 'cancelar')];
     }
 
     /** Datos del alta de cliente, como los arma el módulo Clientes (y el QR de registro). */
@@ -578,6 +578,28 @@ class AsistenteDocumentosService
     public function hayPendiente(int $idEmpresa, int $idUsuario): bool
     {
         return $this->disponible() && $this->repo->propuestaPendiente($idEmpresa, $idUsuario) !== null;
+    }
+
+    /**
+     * ¿La propuesta pendiente acepta «1»/«2»? Solo mientras sea lo último que se le mostró al
+     * usuario: si después escribió otra cosa, un número responde a las opciones de Char, no a ella.
+     */
+    public function pendienteAceptaNumeros(int $idEmpresa, int $idUsuario): bool
+    {
+        if (!$this->disponible()) {
+            return false;
+        }
+        $p = $this->repo->propuestaPendiente($idEmpresa, $idUsuario);
+        $datos = $p ? json_decode((string) $p['datos'], true) : null;
+        return is_array($datos) && empty($datos['sin_numeros']);
+    }
+
+    /** Llegó otro mensaje con la propuesta pendiente: desde ahora solo se confirma con SÍ/NO escrito. */
+    public function propuestaSinNumeros(int $idEmpresa, int $idUsuario): void
+    {
+        if ($this->disponible()) {
+            $this->repo->marcarPropuestaSinNumeros($idEmpresa, $idUsuario);
+        }
     }
 
     public function cancelar(int $idEmpresa, int $idUsuario): string
@@ -704,8 +726,8 @@ class AsistenteDocumentosService
                 'resumen' => 'Enviar al SRI la factura ' . $res['numero'], 'total' => $p['total'], 'minutos' => AsistenteWhatsappRules::MINUTOS_PROPUESTA]);
             $this->repo->actualizarPropuesta($idSri, ['id_documento' => (int) $res['id'], 'numero' => $res['numero']], $idUsuario);
             $this->repo->reemplazarPropuestas($idEmpresa, $idUsuario, $idSri);
-            return ['texto' => $texto . "\n\n¿La envío al *SRI* para autorizarla? Responde *SÍ* para enviarla o *NO* para dejarla en borrador (vence en "
-                . AsistenteWhatsappRules::MINUTOS_PROPUESTA . ' min).', 'adjuntos' => [], 'creditos' => $costo, 'id_accion' => $idAccion];
+            return ['texto' => $texto . "\n\n¿La envío al *SRI* para autorizarla?\n" . AsistenteWhatsappRules::opcionesSiNo('enviarla al SRI', 'dejarla en borrador'),
+                'adjuntos' => [], 'creditos' => $costo, 'id_accion' => $idAccion];
         }
 
         // Enviada al SRI: se avisa el resultado y, si quedó autorizada, va el PDF.
