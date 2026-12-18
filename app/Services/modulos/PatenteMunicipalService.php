@@ -36,10 +36,52 @@ class PatenteMunicipalService
         return $this->repo->getTramos($idEmpresa);
     }
 
-    /** Reemplaza la tabla de la empresa (eliminación lógica de la anterior), con auditoría. */
-    public function guardarTramos(int $idEmpresa, int $idUsuario, $tramos): array
+    /**
+     * Lo que muestra la ventana «Tabla de la patente»: la tabla propia de la empresa y la de
+     * referencia de su cantón (si existe). No dice qué empresa compartió la referencia.
+     */
+    public function getTabla(int $idEmpresa): array
+    {
+        $emp = $this->repo->getDatosEmpresa($idEmpresa);
+        $ref = $this->repo->getReferenciaCanton((string) ($emp['cod_ciudad'] ?? ''));
+        return [
+            'tramos'     => $this->repo->getTramos($idEmpresa),
+            'canton'     => $emp['canton'] ?? null,
+            'referencia' => $ref === null ? null : [
+                'tramos'              => $ref['tramos'],
+                'tarifa_no_obligados' => $ref['tarifa_no_obligados'],
+                'fuente'              => $ref['fuente'],
+                'origen'              => $ref['origen'],
+                'actualizada'         => $ref['updated_at'] ? date('d-m-Y', strtotime((string) $ref['updated_at'])) : null,
+            ],
+        ];
+    }
+
+    /**
+     * Reemplaza la tabla de la empresa (eliminación lógica de la anterior), con auditoría.
+     * Con $compartir la publica además como referencia de su cantón: si el cantón ya tiene una,
+     * solo el superadministrador ($puedeReemplazar) la puede cambiar.
+     */
+    public function guardarTramos(int $idEmpresa, int $idUsuario, $tramos, bool $compartir = false,
+                                  ?string $fuente = null, $tarifaNoObligados = null, bool $puedeReemplazar = false): array
     {
         $nuevos = R::normalizarTramos($tramos);
+        $tno = R::normalizarTarifaNoObligados($tarifaNoObligados);
+        $fuente = trim((string) $fuente) !== '' ? mb_substr(trim((string) $fuente), 0, 300) : null;
+        $codCiudad = '';
+        if ($compartir) {
+            if (!$nuevos) {
+                throw new \InvalidArgumentException('No se puede compartir una tabla vacía.');
+            }
+            $codCiudad = (string) ($this->repo->getDatosEmpresa($idEmpresa)['cod_ciudad'] ?? '');
+            if ($codCiudad === '') {
+                throw new \InvalidArgumentException('La empresa no tiene ciudad (cantón) en su configuración: no se puede compartir la tabla.');
+            }
+            if ($fuente === null) {
+                throw new \InvalidArgumentException('Para compartir la tabla indique la fuente (número y fecha de la ordenanza).');
+            }
+        }
+
         $this->repo->beginTransaction();
         try {
             $antes = $this->repo->getTramos($idEmpresa);
@@ -47,9 +89,35 @@ class PatenteMunicipalService
             foreach ($nuevos as $i => $t) {
                 $this->repo->insertarTramo($idEmpresa, $i + 1, $t, $idUsuario);
             }
-            (new LogSistemaService())->registrar($idUsuario, $idEmpresa, 'patente_tramos_guardar',
+            $log = new LogSistemaService();
+            $log->registrar($idUsuario, $idEmpresa, 'patente_tramos_guardar',
                 'patente_municipal_tramos', null, ['tramos' => $antes], ['tramos' => $nuevos]);
+
+            if ($compartir) {
+                $this->repo->lockReferenciaCanton($codCiudad);
+                $ref = $this->repo->getReferenciaCanton($codCiudad);
+                if ($ref !== null && !$puedeReemplazar) {
+                    throw new \InvalidArgumentException('Su cantón ya tiene una tabla de referencia'
+                        . ($ref['origen'] === 'sistema' ? ' cargada por el sistema' : '')
+                        . '. Su tabla se guardó solo para su empresa; para reemplazar la de referencia, pídaselo al superadministrador.');
+                }
+                if ($ref !== null) {
+                    $this->repo->eliminarReferenciaCanton((int) $ref['id'], $idUsuario);
+                }
+                $idRef = $this->repo->insertarReferenciaCanton($codCiudad, $nuevos, $tno, $fuente, $idEmpresa, $idUsuario);
+                $log->registrar($idUsuario, $idEmpresa, 'patente_referencia_canton_compartir', 'patente_tablas_canton', $idRef,
+                    $ref === null ? null : ['tramos' => $ref['tramos'], 'fuente' => $ref['fuente'], 'origen' => $ref['origen']],
+                    ['cod_ciudad' => $codCiudad, 'tramos' => $nuevos, 'tarifa_no_obligados' => $tno, 'fuente' => $fuente]);
+            }
             $this->repo->commit();
+        } catch (\InvalidArgumentException $e) {
+            // Rechazo de la referencia: la tabla propia sí se guarda (el mensaje lo dice).
+            if ($compartir && str_starts_with($e->getMessage(), 'Su cantón ya tiene')) {
+                $this->repo->commit();
+                throw new \RuntimeException($e->getMessage());
+            }
+            $this->repo->rollBack();
+            throw $e;
         } catch (\Throwable $e) {
             $this->repo->rollBack();
             throw $e;
@@ -106,13 +174,37 @@ class PatenteMunicipalService
         $secciones[] = ['titulo' => 'IMPUESTO DEL 1,5 POR MIL SOBRE LOS ACTIVOS TOTALES', 'filas' => $filas];
 
         // ── Patente ──
+        // Tabla propia de la empresa; si no tiene, la de referencia de su cantón.
         $tramos = $this->repo->getTramos($idEmpresa);
+        $tablaUsada = $tramos ? 'propia' : null;
+        $notaTabla = null;
+        if (!$tramos) {
+            $ref = $this->repo->getReferenciaCanton((string) ($emp['cod_ciudad'] ?? ''));
+            if ($ref !== null) {
+                $tablaUsada = 'referencia';
+                $canton = $ref['canton'] ?: ($emp['canton'] ?? '');
+                if (!$obligado && $ref['tarifa_no_obligados'] !== null) {
+                    $tramos = [['desde' => 0.0, 'hasta' => null, 'fraccion_basica' => $ref['tarifa_no_obligados'], 'porcentaje_excedente' => 0.0]];
+                    $notaTabla = "Tarifa única de {$canton} para quien no lleva contabilidad";
+                } else {
+                    $tramos = R::normalizarTramos($ref['tramos']);
+                    $notaTabla = "Tabla de referencia de {$canton}";
+                }
+                $notaTabla .= ($ref['fuente'] ? ' (' . $ref['fuente'] . ')' : '') . '.';
+                if ($ref['origen'] === 'empresa') {
+                    $avisos[] = "La tabla de la patente de {$canton} la compartió otra empresa del sistema: verifíquela con la ordenanza vigente.";
+                }
+            }
+        }
         $tramo = R::tramoPara($tramos, $patrimonio);
         $patente = null;
         $filas = [['Patrimonio', $patrimonio, 'normal']];
+        if ($notaTabla !== null) {
+            $filas[] = [$notaTabla, null, 'nota'];
+        }
         if ($tramo === null) {
             $filas[] = ['Falta la tabla de la patente de su cantón: cárguela con el botón «Tabla de la patente» (está en la ordenanza municipal).', null, 'nota'];
-            $avisos[] = 'La patente no se calculó porque la empresa no tiene cargada la tabla de su cantón.';
+            $avisos[] = 'La patente no se calculó porque ni la empresa ni su cantón tienen cargada la tabla.';
         } else {
             $patente = R::calcularPatente($tramo, $patrimonio);
             $rango = 'Tramo: desde ' . $this->num($tramo['desde'])
@@ -171,6 +263,7 @@ class PatenteMunicipalService
             'mil'               => ['aplica' => $obligado, 'base' => $base, 'valor' => $valorMil],
             'patente'           => $patente,
             'tramos'            => $tramos,
+            'tabla_usada'       => $tablaUsada,
             'secciones'         => $secciones,
             'total'             => $total,
             'avisos'            => $avisos,

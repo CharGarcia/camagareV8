@@ -1091,17 +1091,21 @@ class EstadosFinancierosController extends BaseModuloController
         }
     }
 
-    /** Tabla de la patente de la empresa activa. */
+    /** Tabla de la patente de la empresa activa y la de referencia de su cantón. */
     public function getPatenteTramosAjax(): void
     {
         $this->requireLeer();
         $this->responderAccion(false, fn (int $idEmpresa) => [
             'success' => true,
-            'tramos'  => (new \App\Services\modulos\PatenteMunicipalService())->getTramos($idEmpresa),
-        ]);
+            // Solo el superadministrador reemplaza la tabla de referencia que ya tiene un cantón.
+            'puede_reemplazar_referencia' => (int) ($_SESSION['nivel'] ?? 1) >= 3,
+        ] + (new \App\Services\modulos\PatenteMunicipalService())->getTabla($idEmpresa));
     }
 
-    /** Guarda la tabla de la patente de la empresa activa (POST tramos = JSON). */
+    /**
+     * Guarda la tabla de la patente de la empresa activa (POST tramos = JSON) y, con
+     * compartir=1, la publica como referencia de su cantón (fuente obligatoria).
+     */
     public function guardarPatenteTramosAjax(): void
     {
         $this->requireActualizar();
@@ -1109,7 +1113,13 @@ class EstadosFinancierosController extends BaseModuloController
             $tramos = json_decode((string) ($_POST['tramos'] ?? '[]'), true);
             return [
                 'success' => true,
-                'tramos'  => (new \App\Services\modulos\PatenteMunicipalService())->guardarTramos($idEmpresa, $idUsuario, $tramos),
+                'tramos'  => (new \App\Services\modulos\PatenteMunicipalService())->guardarTramos(
+                    $idEmpresa, $idUsuario, $tramos,
+                    ($_POST['compartir'] ?? '0') === '1',
+                    (string) ($_POST['fuente'] ?? ''),
+                    $_POST['tarifa_no_obligados'] ?? null,
+                    (int) ($_SESSION['nivel'] ?? 1) >= 3
+                ),
             ];
         });
     }

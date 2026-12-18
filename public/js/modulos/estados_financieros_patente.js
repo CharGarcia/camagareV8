@@ -146,6 +146,7 @@
                   Deje «Hasta» vacío en el último tramo («en adelante»). El resultado se ajusta siempre al mínimo de USD 10 y al
                   máximo de USD 25.000 de la ley. Una tarifa fija (p. ej. USD 15 en Quito para quien no lleva contabilidad) es un
                   solo tramo desde 0, con esa fracción básica y 0 %.</p>
+                <div id="efPatenteReferencia" class="mb-2"></div>
                 <table class="table table-sm align-middle mb-2">
                   <thead class="table-light"><tr>
                     <th>Desde (USD)</th><th>Hasta (USD)</th><th>Fracción básica (USD)</th><th>% sobre el excedente</th><th style="width:34px;"></th>
@@ -154,6 +155,19 @@
                 </table>
                 ${edita ? '<button type="button" class="btn btn-outline-primary btn-sm" id="efPatenteTramoAgregar"><i class="bi bi-plus-lg me-1"></i>Agregar tramo</button>'
                         : '<p class="small text-muted mb-0">Solo lectura: para cambiarla necesita permiso de modificar Estados Financieros.</p>'}
+                ${edita ? `<div class="border rounded-3 p-2 mt-3 bg-light">
+                  <div class="form-check mb-1">
+                    <input class="form-check-input" type="checkbox" id="efPatenteCompartir">
+                    <label class="form-check-label small fw-semibold" for="efPatenteCompartir" id="efPatenteCompartirLbl">Compartir como referencia para las empresas de mi cantón</label>
+                  </div>
+                  <div class="small text-muted mb-2" id="efPatenteCompartirNota">Las demás empresas de su cantón sin tabla propia la usarán para el cálculo. No se muestra qué empresa la compartió.</div>
+                  <div class="d-flex flex-wrap gap-2 d-none" id="efPatenteCompartirCampos">
+                    <div style="flex:1 1 320px;"><label class="form-label small mb-0" for="efPatenteFuente">Fuente (ordenanza, número y fecha) *</label>
+                      <input type="text" maxlength="300" class="form-control form-control-sm" id="efPatenteFuente" placeholder="Ej.: Ordenanza … publicada en el R.O. … del dd-mm-aaaa"></div>
+                    <div style="width:200px;"><label class="form-label small mb-0" for="efPatenteTno">Tarifa única no obligados (USD)</label>
+                      <input type="number" min="0" step="0.01" class="form-control form-control-sm text-end" id="efPatenteTno" placeholder="Opcional"></div>
+                  </div>
+                </div>` : ''}
               </div>
               <div class="modal-footer py-2">
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
@@ -169,6 +183,7 @@
             agregarFila({ desde: ult && ult.hasta !== '' ? ult.hasta : '', hasta: '', fraccion_basica: '', porcentaje_excedente: '' });
         });
         $('efPatenteTramosGuardar')?.addEventListener('click', guardar);
+        $('efPatenteCompartir')?.addEventListener('change', e => $('efPatenteCompartirCampos').classList.toggle('d-none', !e.target.checked));
         return el;
     }
 
@@ -194,6 +209,47 @@
         }).filter(o => Object.values(o).some(v => v !== ''));
     }
 
+    /** Tabla de referencia del cantón: qué es, de dónde sale y botón para copiarla a la propia. */
+    function pintarReferencia(json) {
+        const caja = $('efPatenteReferencia');
+        const ref = json.referencia;
+        const canton = json.canton || 'su cantón';
+        const edita = !!window.EF_PATENTE_PUEDE_EDITAR;
+        if (!ref) {
+            caja.innerHTML = `<div class="small text-muted"><i class="bi bi-info-circle me-1"></i>${esc(canton)} todavía no tiene tabla de
+                referencia en el sistema${json.canton ? '' : ' (la empresa no tiene ciudad en su configuración)'}.</div>`;
+        } else {
+            const origen = ref.origen === 'sistema' ? 'cargada por el sistema' : 'compartida por otra empresa (verifíquela con la ordenanza)';
+            caja.innerHTML = `<div class="alert alert-info small py-2 mb-0 d-flex flex-wrap align-items-center gap-2">
+                <div class="flex-grow-1"><i class="bi bi-bookmark-check me-1"></i><strong>Referencia de ${esc(canton)}</strong>, ${origen}:
+                    ${esc(ref.fuente || 'sin fuente')}${ref.actualizada ? ` · ${esc(ref.actualizada)}` : ''}. ${ref.tramos.length} tramos${
+                    ref.tarifa_no_obligados !== null ? ` · no obligados: USD ${money(ref.tarifa_no_obligados)}` : ''}.
+                    ${json.tramos.length ? '' : '<br><em>Mientras la empresa no guarde una tabla propia, el cálculo usa esta.</em>'}</div>
+                ${edita ? '<button type="button" class="btn btn-sm btn-outline-primary" id="efPatenteUsarRef"><i class="bi bi-download me-1"></i>Copiar a mi tabla</button>' : ''}
+            </div>`;
+            $('efPatenteUsarRef')?.addEventListener('click', () => {
+                $('efPatenteTramosCuerpo').innerHTML = '';
+                ref.tramos.forEach(t => agregarFila({ ...t, hasta: t.hasta ?? '' }));
+            });
+        }
+        // Compartir: si el cantón ya tiene referencia, solo el superadministrador la reemplaza.
+        const chk = $('efPatenteCompartir');
+        if (chk) {
+            const bloqueado = !json.canton || (ref && !json.puede_reemplazar_referencia);
+            chk.checked = false;
+            chk.disabled = bloqueado;
+            $('efPatenteCompartirCampos').classList.add('d-none');
+            $('efPatenteCompartirLbl').textContent = ref
+                ? `Reemplazar la tabla de referencia de ${canton}`
+                : `Compartir como referencia para las empresas de ${canton}`;
+            $('efPatenteCompartirNota').textContent = !json.canton
+                ? 'Para compartirla, registre la ciudad de la empresa en su configuración.'
+                : (ref && !json.puede_reemplazar_referencia)
+                    ? 'Su cantón ya tiene tabla de referencia: solo el superadministrador puede reemplazarla.'
+                    : 'Las demás empresas de su cantón sin tabla propia la usarán para el cálculo. No se muestra qué empresa la compartió.';
+        }
+    }
+
     window.EF_patenteTablaAbrir = async function () {
         const el = modal();
         $('efPatenteTramosCuerpo').innerHTML = '<tr><td colspan="5" class="text-center text-muted small py-3">Cargando…</td></tr>';
@@ -204,6 +260,7 @@
             if (!json.success) throw new Error(json.error || 'No se pudo leer la tabla.');
             $('efPatenteTramosCuerpo').innerHTML = '';
             (json.tramos.length ? json.tramos : [{ desde: 0, hasta: '', fraccion_basica: '', porcentaje_excedente: '' }]).forEach(agregarFila);
+            pintarReferencia(json);
         } catch (e) {
             $('efPatenteTramosCuerpo').innerHTML = `<tr><td colspan="5" class="text-danger small">${esc(e.message)}</td></tr>`;
         }
@@ -216,7 +273,13 @@
         const btn = $('efPatenteTramosGuardar');
         btn.disabled = true;
         try {
-            const body = new URLSearchParams({ tramos: JSON.stringify(leerFilas()) });
+            const compartir = !!$('efPatenteCompartir')?.checked;
+            const body = new URLSearchParams({
+                tramos: JSON.stringify(leerFilas()),
+                compartir: compartir ? '1' : '0',
+                fuente: compartir ? $('efPatenteFuente').value : '',
+                tarifa_no_obligados: compartir ? $('efPatenteTno').value : '',
+            });
             const resp = await fetch(`${urlBase}/guardarPatenteTramosAjax`, {
                 method: 'POST', body, headers: { 'X-Requested-With': 'XMLHttpRequest' },
             });

@@ -85,6 +85,19 @@ class PatenteMunicipalRules
         return $out;
     }
 
+    /** Tarifa única para no obligados (opcional al compartir la tabla del cantón): null si vacía. */
+    public static function normalizarTarifaNoObligados($v): ?float
+    {
+        $v = trim(str_replace(',', '.', (string) ($v ?? '')));
+        if ($v === '') {
+            return null;
+        }
+        if (!is_numeric($v) || (float) $v < 0 || (float) $v > self::PATENTE_MAXIMA) {
+            throw new \InvalidArgumentException('La tarifa para no obligados debe ser un valor entre 0 y ' . number_format(self::PATENTE_MAXIMA, 2) . '.');
+        }
+        return round((float) $v, 2);
+    }
+
     /**
      * Tramo que corresponde al patrimonio: el que lo contiene; por debajo del primero, el primero;
      * entre dos tramos (hueco), el anterior. Null si no hay tabla.
