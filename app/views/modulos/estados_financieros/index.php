@@ -603,10 +603,11 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
 
     const EF_esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-    // Documentos sin asiento de períodos cerrados dentro de las fechas: el reporte no los refleja
-    // (ya no cuentan como pendientes, así que sin esto saldría incompleto en silencio).
+    // Aviso de integridad del rango (SincronizadorAsientosService::avisoPeriodosCerrados): documentos
+    // sin asiento, asientos descuadrados, repetidos o de documentos anulados, saldos iniciales sin
+    // apertura, etc. Una línea por problema; se escapa, nunca es HTML.
     const EF_avisoPeriodosCerrados = (texto) => texto
-        ? `<div class="alert alert-warning small py-2 mb-3"><i class="bi bi-exclamation-triangle me-1"></i>${EF_esc(texto)}</div>`
+        ? `<div class="alert alert-warning small py-2 mb-3" style="white-space:pre-line"><i class="bi bi-exclamation-triangle me-1"></i>${EF_esc(texto)}</div>`
         : '';
 
     const formatMoney = (amount) => {
@@ -944,7 +945,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         return `<tr class="${claseFila}"><td colspan="${EF_nEtiquetas()}" class="text-end ${colorClass}">${titulo}</td>${tdsNiveles}</tr>`;
     }
 
-    // data-ef-grupo: los botones «Comparar con ventas / compras» (estados_financieros_cuadre.js)
+    // data-ef-grupo: los botones «Comparar con …» (ventas/compras; cuentas por cobrar, bancos, cuentas por pagar) de estados_financieros_cuadre.js
     // van en el título de cada grupo, solo en el establecimiento activo (la comparación es suya).
     function EF_attrGrupo(titulo) {
         return EF_empRender === EF_EMPRESA_ACTUAL ? ` data-ef-grupo="${EF_esc(titulo)}"` : '';

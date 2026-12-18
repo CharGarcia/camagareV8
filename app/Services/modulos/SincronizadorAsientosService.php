@@ -291,8 +291,13 @@ class SincronizadorAsientosService
             $cerrados = $total === 0 ? null
                 : "Este reporte no incluye {$total} documento(s) sin asiento contable de períodos cerrados dentro de las fechas elegidas ("
                   . implode('; ', $partes) . "). Si deben reflejarse, reabra el período en Períodos Contables y genere sus asientos.";
-            $avisos = array_filter([$cerrados, $borradores, $this->avisoAsientosDescuadrados($empresas, $desde, $hasta)]);
-            return $avisos ? implode(' ', $avisos) : null;
+            // Una línea por problema (la vista respeta los saltos de línea): primero lo que falta
+            // contabilizar, luego lo que suma mal, al final lo que el reporte no puede ver.
+            $avisos = array_values(array_filter(array_merge(
+                $this->avisoIntegridad($db, $empresas, $desde, $hasta, $excMig),
+                [$cerrados, $borradores]
+            )));
+            return $avisos ? implode("\n", $avisos) : null;
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             return null;
@@ -300,35 +305,139 @@ class SincronizadorAsientosService
     }
 
     /**
-     * Parte del aviso de los reportes contables: asientos del rango cuyo Debe no suma lo mismo que
-     * su Haber. Descuadran el balance y nada lo decía. Hasta 5 números por establecimiento, con
-     * cuánto le falta a cada uno; se corrigen a mano en Asientos Contables (o desde la pestaña
-     * Asiento contable del documento) y Auditoría Contable los lista como «descuadrado».
+     * Controles de integridad del rango del reporte (ver IntegridadBalanceRepository), con los
+     * mismos filtros con que Estados Financieros y Balance de Comprobación suman. Cada problema es
+     * una línea del aviso: qué es, cuántos, hasta cinco ejemplos y cómo se corrige. Más los
+     * documentos del rango que siguen sin asiento en períodos abiertos (el reporte no los refleja).
      *
      * @param array<int,?string> $empresas id_empresa => etiqueta del establecimiento (null = una sola empresa)
+     * @return list<string>
      */
-    private function avisoAsientosDescuadrados(array $empresas, string $desde, string $hasta): ?string
+    private function avisoIntegridad(\PDO $db, array $empresas, string $desde, string $hasta, ?callable $excMig = null): array
     {
-        $repo = new \App\repositories\modulos\DocumentosSinAsientoRepository();
-        $total = 0;
-        $partes = [];
+        $repo = new \App\repositories\modulos\IntegridadBalanceRepository();
+        $monto = fn (float $v): string => number_format($v, 2, '.', ',');
+        $fecha = fn (string $f): string => date('d-m-Y', strtotime($f));
+        $acum = ['pend' => [], 'desc' => [], 'doc' => [], 'dup' => [], 'nosum' => [], 'apertura' => []];
+        $tot  = ['pend' => 0, 'desc' => 0, 'doc' => 0, 'dup' => 0, 'nosum' => 0];
         foreach ($empresas as $idEmpresa => $etiqueta) {
-            $r = $repo->asientosDescuadradosEnRango((int) $idEmpresa, $desde, $hasta);
-            if ($r['total'] === 0) {
+            $idEmpresa = (int) $idEmpresa;
+            $pre = $etiqueta !== null ? $etiqueta . ': ' : '';
+
+            if ($excMig !== null) {
+                $porModulo = $this->conteoPendientesEnRango($db, $this->construirTrabajos($idEmpresa, $excMig), $desde, $hasta);
+                if ($porModulo) {
+                    $tot['pend'] += array_sum($porModulo);
+                    $acum['pend'][] = $pre . self::listaPorModulo($porModulo);
+                }
+            }
+
+            $r = $repo->descuadrados($idEmpresa, $desde, $hasta);
+            if ($r['total'] > 0) {
+                $tot['desc'] += $r['total'];
+                $acum['desc'][] = $pre . implode(', ', array_map(fn ($a) => "{$a['numero']} (Debe {$monto($a['debe'])} / Haber {$monto($a['haber'])})", $r['muestra']))
+                    . self::yMas($r['total'], count($r['muestra']));
+            }
+
+            $r = $repo->deDocumentosQueNoValen($idEmpresa, $desde, $hasta);
+            if ($r['total'] > 0) {
+                $tot['doc'] += $r['total'];
+                $acum['doc'][] = $pre . implode(', ', array_map(fn ($a) => "{$a['numero']} ({$a['documento']} {$a['motivo']})", $r['muestra']))
+                    . self::yMas($r['total'], count($r['muestra']));
+            }
+
+            $r = $repo->documentosConVariosAsientos($idEmpresa, $desde, $hasta);
+            if ($r['total'] > 0) {
+                $tot['dup'] += $r['total'];
+                $acum['dup'][] = $pre . implode(', ', array_map(fn ($a) => "{$a['documento']}: asientos {$a['asientos']}", $r['muestra']))
+                    . self::yMas($r['total'], count($r['muestra']));
+            }
+
+            $r = $repo->noSumados($idEmpresa, $desde, $hasta);
+            if ($r['total'] > 0) {
+                $tot['nosum'] += $r['total'];
+                $acum['nosum'][] = $pre . implode(', ', array_map(fn ($a) => "{$a['numero']} ({$a['estado']})", $r['muestra']))
+                    . self::yMas($r['total'], count($r['muestra']));
+            }
+
+            $primero = $repo->faltaApertura($idEmpresa, $desde);
+            if ($primero !== null) {
+                $acum['apertura'][] = $pre . 'desde el ' . $fecha($primero);
+            }
+        }
+
+        $out = [];
+        if ($tot['pend'] > 0) {
+            $out[] = "Faltan asientos: {$tot['pend']} documento(s) con fecha dentro del rango siguen sin asiento contable ("
+                . implode('; ', $acum['pend']) . "), así que este reporte no los refleja. Pulse «Generar ahora» en el aviso de asientos pendientes; "
+                . 'si alguno no se genera, el aviso dice qué cuenta falta.';
+        }
+        if ($tot['desc'] > 0) {
+            $out[] = "Partida doble: {$tot['desc']} asiento(s) del rango tienen un Debe distinto de su Haber (" . implode('; ', $acum['desc'])
+                . '). Descuadran este reporte: corríjalos a mano en Asientos Contables o desde la pestaña Asiento contable del documento.';
+        }
+        if ($tot['doc'] > 0) {
+            $out[] = "Asientos de documentos que no valen: {$tot['doc']} asiento(s) suman en este reporte aunque su documento está anulado, eliminado o es de pruebas ("
+                . implode('; ', $acum['doc']) . '). Anúlelos en Asientos Contables o desde Auditoría Contable.';
+        }
+        if ($tot['dup'] > 0) {
+            $out[] = "Asientos repetidos: {$tot['dup']} documento(s) tienen más de un asiento contabilizado y su valor se cuenta más de una vez ("
+                . implode('; ', $acum['dup']) . '). Deje uno solo: anule los demás en Asientos Contables o use «Regenerar» en Auditoría Contable.';
+        }
+        if ($tot['nosum'] > 0) {
+            $out[] = "Asientos que no se suman: {$tot['nosum']} asiento(s) del rango no están contabilizados o no tienen ambiente, y este reporte no los incluye ("
+                . implode('; ', $acum['nosum']) . '). Contabilícelos o anúlelos en Asientos Contables.';
+        }
+        if ($acum['apertura']) {
+            $out[] = 'Saldos iniciales: hay movimientos de activo, pasivo o patrimonio anteriores al ' . $fecha($desde)
+                . ' (' . implode('; ', $acum['apertura']) . ') y no hay asiento de apertura en esa fecha. Este reporte suma solo el movimiento del rango, '
+                . 'así que el Estado de Situación Financiera y los saldos del Balance de Comprobación no incluyen lo acumulado antes. '
+                . 'Genere el Cierre del Ejercicio del año anterior (crea la apertura) o registre el asiento de apertura en esa fecha.';
+        }
+        return $out;
+    }
+
+    /** « y 12 más» cuando la muestra no los lista todos. */
+    private static function yMas(int $total, int $mostrados): string
+    {
+        $resto = $total - $mostrados;
+        return $resto > 0 ? " y {$resto} más" : '';
+    }
+
+    /**
+     * Documentos SIN asiento con fecha en el rango que el aviso de pendientes sí ofrece generar
+     * (el mismo SQL de detección, que ya deja fuera los de períodos cerrados), por módulo.
+     *
+     * @return array<string,int>
+     */
+    private function conteoPendientesEnRango(\PDO $db, array $trabajos, string $desde, string $hasta): array
+    {
+        $porModulo = [];
+        foreach ($trabajos as $t) {
+            $expr  = self::FECHA_DOCUMENTO[$t['clave'] ?? ''] ?? null;
+            $tabla = $t['tablaVerif'] ?? null;
+            if ($expr === null || $tabla === null || !isset($t['sql'])) {
                 continue;
             }
-            $total += $r['total'];
-            $lista = array_map(fn ($a) => ($a['numero'] !== '' ? $a['numero'] : '#' . $a['id'])
-                . ' (Debe ' . number_format($a['debe'], 2, '.', ',') . ' / Haber ' . number_format($a['haber'], 2, '.', ',') . ')', $r['muestra']);
-            $resto = $r['total'] - count($r['muestra']);
-            $partes[] = ($etiqueta !== null ? $etiqueta . ': ' : '') . implode(', ', $lista) . ($resto > 0 ? " y {$resto} más" : '');
+            $enTx = $db->inTransaction();
+            try {
+                if ($enTx) { $db->exec('SAVEPOINT conteo_pendientes_rango'); }
+                $st = $db->prepare("SELECT COUNT(*) FROM ({$t['sql']}) AS _pr
+                                     WHERE EXISTS (SELECT 1 FROM {$tabla} _d
+                                                    WHERE _d.id = _pr.id
+                                                      AND CAST({$expr} AS DATE) BETWEEN CAST(? AS DATE) AND CAST(? AS DATE))");
+                $st->execute(array_merge(array_values($t['params']), [$desde, $hasta]));
+                $n = (int) $st->fetchColumn();
+                if ($enTx) { $db->exec('RELEASE SAVEPOINT conteo_pendientes_rango'); }
+            } catch (\Throwable $e) {
+                if ($enTx) { $db->exec('ROLLBACK TO SAVEPOINT conteo_pendientes_rango'); }
+                continue;
+            }
+            if ($n > 0) {
+                $porModulo[$t['nombre']] = ($porModulo[$t['nombre']] ?? 0) + $n;
+            }
         }
-        if ($total === 0) {
-            return null;
-        }
-        return "Hay {$total} asiento(s) dentro de las fechas elegidas cuyo Debe no coincide con su Haber (" . implode('; ', $partes)
-            . "): descuadran este reporte. Corríjalos a mano en Asientos Contables o desde la pestaña Asiento contable del documento; "
-            . "Auditoría Contable los lista como «descuadrado».";
+        return $porModulo;
     }
 
     /**

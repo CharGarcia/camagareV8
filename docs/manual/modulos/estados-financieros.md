@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/estados_financieros
 tipo: modulo
 visibilidad: todos
-etiquetas: comparar con ventas, comparar con compras, ventas menos notas de credito, ventas vs ingresos, compras vs gastos, diferencia por mes, estados financieros, cuadre con modulos, cartera migrada no cuadra, cuentas por cobrar migradas, proveedores migrados, asientos migrados, ventas migradas no cuadran, cuenta del sistema anterior, compras vs gastos, gastos no cuadran con compras, cuadre de gastos, compras sin asiento, ventas vs contabilidad, ventas no cuadran con ingresos, cuadre de ventas, costo de ventas vs kardex, cuadre del estado de resultados, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior, datos societarios, socios, accionistas, nomina de socios, administradores, gerente general, presidente, comisario, capital suscrito, capital pagado, expediente supercias, objeto social, niif para pymes, marco contable, representante legal, correo del contador, personalizar, quitar columna codigo, ocultar filtros, pdf horizontal, presentacion anual, paquete anual, estados financieros comparativos, año anterior, notas explicativas, notas a los estados financieros, supercias, superintendencia de compañias, balance anual, estado de cambios en el patrimonio pdf, estado de flujos de efectivo pdf, cerrar presentacion, actualizar cifras, informe de gerencia, informe del gerente, informe del comisario, acta de junta general, acta de junta universal, junta ordinaria, quorum, convocatoria, destino de utilidades, reserva legal, dividendos, utilidades acumuladas, nomina de administradores, documentos para la superintendencia, aprobacion de balances, firma electronica, firmar balances, firmar estados financieros, firma del contador, firma de socios, p12, pfx, firmaec, enlace de firma, firmar por correo, documentos firmados, varias firmas en un pdf, zip, paquete de entrega, cargar a la superintendencia, portal supercias, informe de auditoria externa, auditoria externa, anexos, subir pdf, primer ejercicio, primer año, compañia nueva, sin año anterior, sin comparativo, un solo año, borrador del informe, redactar informe de gerencia, redactar acta, sello de firma, firma visible, firmado electronicamente por, ver la firma en el pdf
-version: 1.39
+etiquetas: comparar con ventas, comparar con compras, ventas menos notas de credito, ventas vs ingresos, compras vs gastos, diferencia por mes, estados financieros, cuadre con modulos, cartera migrada no cuadra, cuentas por cobrar migradas, proveedores migrados, asientos migrados, ventas migradas no cuadran, cuenta del sistema anterior, compras vs gastos, gastos no cuadran con compras, cuadre de gastos, compras sin asiento, ventas vs contabilidad, ventas no cuadran con ingresos, cuadre de ventas, costo de ventas vs kardex, cuadre del estado de resultados, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior, datos societarios, socios, accionistas, nomina de socios, administradores, gerente general, presidente, comisario, capital suscrito, capital pagado, expediente supercias, objeto social, niif para pymes, marco contable, representante legal, correo del contador, personalizar, quitar columna codigo, ocultar filtros, pdf horizontal, presentacion anual, paquete anual, estados financieros comparativos, año anterior, notas explicativas, notas a los estados financieros, supercias, superintendencia de compañias, balance anual, estado de cambios en el patrimonio pdf, estado de flujos de efectivo pdf, cerrar presentacion, actualizar cifras, informe de gerencia, informe del gerente, informe del comisario, acta de junta general, acta de junta universal, junta ordinaria, quorum, convocatoria, destino de utilidades, reserva legal, dividendos, utilidades acumuladas, nomina de administradores, documentos para la superintendencia, aprobacion de balances, firma electronica, firmar balances, firmar estados financieros, firma del contador, firma de socios, p12, pfx, firmaec, enlace de firma, firmar por correo, documentos firmados, varias firmas en un pdf, zip, paquete de entrega, cargar a la superintendencia, portal supercias, informe de auditoria externa, auditoria externa, anexos, subir pdf, primer ejercicio, primer año, compañia nueva, sin año anterior, sin comparativo, un solo año, borrador del informe, redactar informe de gerencia, redactar acta, sello de firma, firma visible, firmado electronicamente por, ver la firma en el pdf, integridad del balance, controles del balance, asientos anulados no suman, partida doble, asientos repetidos, saldos iniciales, asiento de apertura, documentos sin asiento, comparar con cuentas por cobrar, comparar con cuentas por pagar, comparar con bancos, cartera vs contabilidad, bancos vs contabilidad, saldo por mes
+version: 1.41
 orden: 50
 estado: activo
 ---
@@ -60,6 +60,46 @@ avisan: **Generar ahora** genera los del establecimiento activo; los de cada
 uno de los demás se generan cambiando a ese establecimiento y abriendo este
 módulo. Si solo los otros tienen pendientes, el aviso lo dice y permite
 continuar.
+
+## Controles de integridad: qué revisa el sistema en cada balance
+
+Cada vez que genera el Estado de Resultados, el Estado de Situación Financiera o el
+Balance de Comprobación, el sistema revisa las fechas elegidas con **las mismas
+reglas con que suma el reporte**. Si encuentra algo, sobre el reporte aparece un
+aviso amarillo con **una línea por problema**: cuántos son, hasta cinco ejemplos y
+cómo se corrige. El reporte se muestra igual: el aviso dice qué le falta o qué
+está sumando mal.
+
+**Qué suma el reporte** (las reglas, siempre las mismas):
+
+- Solo asientos **contabilizados**. Los **anulados** y los **eliminados** nunca
+  suman, ni ninguna de sus líneas.
+- Solo asientos de **producción** (ambiente 2), aunque la empresa esté trabajando
+  en pruebas.
+- Solo el movimiento **dentro de las fechas**, más el asiento de apertura del
+  primer día. El asiento de cierre del ejercicio no se cuenta.
+- Solo cuentas vigentes del plan de cuentas.
+
+**Qué avisa:**
+
+| Línea del aviso | Qué significa | Cómo se corrige |
+|---|---|---|
+| Faltan asientos | Documentos del rango (de períodos abiertos) que siguen sin asiento: el reporte no los refleja | **Generar ahora** en el aviso de asientos pendientes; si alguno no se genera, ese aviso dice qué cuenta falta |
+| Partida doble | Asientos cuyo Debe no suma lo mismo que su Haber | Corregirlos a mano en Asientos Contables o en la pestaña *Asiento contable* del documento |
+| Asientos de documentos que no valen | Asientos que suman aunque su documento está **anulado**, **eliminado** o es **de pruebas** | Anularlos en Asientos Contables o desde Auditoría Contable |
+| Asientos repetidos | Un documento con más de un asiento contabilizado: su valor se cuenta dos veces | Dejar uno solo (anular los demás) o **Regenerar** en Auditoría Contable |
+| Asientos que no se suman | Asientos del rango en **borrador** (u otro estado) o sin ambiente | Contabilizarlos o anularlos en Asientos Contables |
+| Saldos iniciales | Hay movimientos de activo, pasivo o patrimonio **antes** de la fecha inicial y no hay asiento de apertura ese día: el Estado de Situación y los saldos del Balance de Comprobación no traen lo acumulado | Hacer el **Cierre del Ejercicio** del año anterior (crea la apertura) o registrar el asiento de apertura en esa fecha |
+| Documentos en borrador | Facturas, notas de crédito y de débito de venta en borrador: ya suman en Cuentas por Cobrar pero no tienen asiento | Autorizarlas o anularlas |
+| Períodos cerrados | Documentos sin asiento con fecha en un período cerrado | Reabrir el período y generar sus asientos |
+
+Cuenta como apertura la que genera el Cierre del Ejercicio, la registrada con tipo
+*apertura* y un asiento de ese día que solo usa cuentas de activo, pasivo y
+patrimonio con cuatro líneas o más.
+
+Con **Todos los establecimientos** y en el **Consolidado por RUC**, cada línea
+dice de qué establecimiento es. Un balance sin aviso cumple todas estas reglas en
+las fechas elegidas.
 
 ## Reportes de períodos cerrados con documentos sin asiento
 
@@ -814,6 +854,37 @@ cuadre o no, y abren una ventana con el período del reporte mes a mes:
 - Se ven con la empresa activa, sin filtro de centro de costo ni de proyecto. No salen
   en el PDF ni en el Excel.
 
+## Comparar con cuentas por cobrar, bancos y cuentas por pagar (botones del Estado de Situación)
+
+En el Estado de Situación Financiera, el título de **ACTIVOS** tiene los botones
+**Comparar con cuentas por cobrar** y **Comparar con bancos**, y el de **PASIVOS**,
+**Comparar con cuentas por pagar**. Salen siempre, cuadre o no. Como son cuentas de
+balance, comparan **saldos**: lo que dice el módulo contra lo que dice la contabilidad
+al inicio del período y al cierre de cada mes.
+
+| Comparación | Saldo del módulo | Contra |
+|-------------|------------------|--------|
+| **Comparar con cuentas por cobrar** | *Según Cartera*: facturas, recibos y saldos iniciales menos cobros, retenciones y notas de crédito | Las cuentas por cobrar de clientes |
+| **Comparar con cuentas por pagar** | *Según Cartera*: compras, liquidaciones y saldos iniciales menos pagos, retenciones y notas de crédito | Las cuentas por pagar a proveedores |
+| **Comparar con bancos** | *Según Ingresos/Egresos*: saldo en libros de cada cuenta bancaria (saldo inicial, cobros, pagos y traspasos, con los cheques desde que se emiten) | La cuenta contable de cada banco |
+
+- La primera fila es el **saldo al inicio** del período. Luego, por mes: lo que se
+  movió en el módulo y en la contabilidad, la **Dif. del mes** y el **saldo al cierre**
+  de cada lado con su diferencia. Un visto verde indica que coinciden.
+- Una diferencia de saldo se arrastra a los meses siguientes. **Dif. del mes** dice
+  en qué mes **nació** (o se corrigió): ahí está la lupa, que abre el detalle
+  **documento por documento** de ese mes.
+- En **bancos**, el total suma todas las cuentas bancarias, y debajo hay una fila por
+  cuenta (las que comparten cuenta contable van juntas) con su saldo y el botón
+  **Revisar** para todo el período. La lupa de cada mes dice de qué banco es. Los bancos
+  sin cuenta contable se listan aparte y no se comparan.
+- En cuentas por cobrar y por pagar, **Ver documento por documento**, al pie, abre el
+  detalle de todo el período.
+- Es el mismo cálculo de la columna **Cuadre**, mes a mes: el saldo final coincide con
+  ella.
+- Se ven con la empresa activa, sin filtro de centro de costo ni de proyecto. No salen
+  en el PDF ni en el Excel. Con muchos meses o muchos bancos puede tardar unos segundos.
+
 ## Cuadre en el Estado de Resultados: ventas contra ingresos, costo de ventas contra kardex y compras contra gastos
 
 Al mostrar el **Estado de Resultados** aparece la misma columna **Cuadre**, con
@@ -892,6 +963,8 @@ año anterior no aparece en el reporte de este año.
 
 ## Historial de cambios
 
+- **1.41** (17-12-2026) — Botones **Comparar con cuentas por cobrar** y **Comparar con bancos** (ACTIVOS) y **Comparar con cuentas por pagar** (PASIVOS) en el Estado de Situación Financiera: saldo del módulo contra la contabilidad al inicio y al cierre de cada mes, con el mes en que nace cada diferencia y su detalle documento por documento.
+- **1.40** (17-12-2026) — **Controles de integridad** en cada balance: documentos del rango sin asiento, asientos descuadrados, asientos de documentos anulados/eliminados/de pruebas, documentos con asientos repetidos, asientos en borrador o sin ambiente y falta de asiento de apertura. Una línea por problema. Los borradores de venta del aviso son ahora solo los de producción.
 - **1.39** (17-12-2026) — Botones **Comparar con ventas** (INGRESOS) y **Comparar con compras** (COSTOS y GASTOS) en el Estado de Resultados: documentos del período contra la contabilidad, mes a mes, con el detalle de cada mes.
 - **1.38** — Cuentas por Cobrar y Cuentas por Pagar del cuadre con módulos también comparan contra la cuenta de cartera de los asientos **migrados** (la línea por el total del documento): la cartera migrada ya no sale como descuadre por estar en una cuenta del sistema anterior.
 - **1.37** — El cuadre del Estado de Resultados reconoce las cuentas de ingresos, costos y gastos que usan los asientos **migrados** del sistema anterior: las ventas y compras migradas ya no salen como descuadre por estar en una cuenta que no es la configurada hoy.

@@ -1066,6 +1066,19 @@ class EstadosFinancierosController extends BaseModuloController
             (new \App\Services\modulos\CuadreModulosService())->comparacionMensual($idEmpresa, $modulo, $desde, $hasta));
     }
 
+    /**
+     * Botones «Comparar con cuentas por cobrar / bancos / cuentas por pagar» del Estado de
+     * Situación Financiera: saldo del módulo contra la contabilidad al cierre de cada mes
+     * (?grupo=cxc|cxp|bancos). Solo lectura.
+     */
+    public function comparacionSaldosAjax(): void
+    {
+        $this->requireLeer();
+        $grupo = (string) ($_GET['grupo'] ?? '');
+        $this->responderJsonComprobacion(fn (int $idEmpresa, string $desde, string $hasta) =>
+            (new \App\Services\modulos\CuadreModulosService())->comparacionSaldos($idEmpresa, $grupo, $desde, $hasta));
+    }
+
     /** Detalle documento por documento de una fila del cuadre (?modulo=&forma=). */
     public function cuadreModuloDetalleAjax(): void
     {

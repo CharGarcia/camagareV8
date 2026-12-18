@@ -273,6 +273,126 @@ class CuadreModulosService
         ];
     }
 
+    /**
+     * Estado de Situación Financiera: comparaciones de SALDO (no de movimiento) entre un módulo y
+     * su cuenta contable, al cierre de cada mes. clave => [título, etiqueta del lado del módulo].
+     */
+    private const COMPARAR_SALDOS = [
+        'cxc'    => ['Cuentas por Cobrar vs. Contabilidad', 'Según Cartera'],
+        'cxp'    => ['Cuentas por Pagar vs. Contabilidad', 'Según Cartera'],
+        'bancos' => ['Bancos vs. Contabilidad', 'Según Ingresos/Egresos'],
+    ];
+
+    /**
+     * Botones «Comparar con cuentas por cobrar / bancos» (ACTIVOS) y «Comparar con cuentas por
+     * pagar» (PASIVOS) del Estado de Situación Financiera: saldo del módulo contra el de sus
+     * cuentas contables al inicio del período y al cierre de cada mes, con lo que se movió cada
+     * mes de cada lado. Es el mismo cruce de la columna «Cuadre» (resumen()), mes a mes. Bancos
+     * trae además una fila por cuenta bancaria (las que comparten cuenta contable, juntas).
+     * Solo lectura.
+     */
+    public function comparacionSaldos(int $idEmpresa, string $grupo, string $fechaInicio, string $fechaFin): array
+    {
+        $this->validarPeriodo($fechaInicio, $fechaFin);
+        if (!isset(self::COMPARAR_SALDOS[$grupo])) {
+            throw new \InvalidArgumentException('Comparación no reconocida.');
+        }
+        [$titulo, $etiqueta] = self::COMPARAR_SALDOS[$grupo];
+
+        // Partes que se suman: una por módulo, o una por cuenta bancaria. Cada una sabe calcular
+        // sus saldos (inicio = $fechaInicio, fin = la fecha que se le pida).
+        $partes = [];
+        if ($grupo === 'bancos') {
+            $vistas = [];
+            foreach ($this->bancos->getFormasBancarias($idEmpresa) as $forma) {
+                $idForma = (int) $forma['id'];
+                if (isset($vistas[$idForma])) {
+                    continue;
+                }
+                $r = $this->bancos->getComprobacionContable($idEmpresa, $idForma, $fechaInicio, $fechaFin, false);
+                if (!empty($r['sin_cuenta_contable'])) {
+                    $partes[] = ['modulo' => 'banco', 'id_forma' => $idForma, 'nombre' => 'Banco: ' . $forma['nombre'], 'sin_cuentas' => true];
+                    continue;
+                }
+                foreach ($r['formas'] as $f) {
+                    $vistas[(int) $f['id']] = true;
+                }
+                $partes[] = [
+                    'modulo' => 'banco', 'id_forma' => $idForma, 'sin_cuentas' => false,
+                    'nombre' => 'Banco: ' . implode(', ', array_column($r['formas'], 'nombre')),
+                    'cuentas' => $r['cuentas'], 'inicio' => $r['inicio'], 'fin' => $r['fin'],
+                    'calc' => fn (string $hasta): array => $this->bancos->getComprobacionContable($idEmpresa, $idForma, $fechaInicio, $hasta, false),
+                ];
+            }
+        } else {
+            $def = $this->definicion($grupo);
+            $r = $this->comprobacion->resumir($def, $idEmpresa, $fechaInicio, $fechaFin);
+            $parte = ['modulo' => $grupo, 'id_forma' => null, 'nombre' => self::MODULOS[$grupo][1]] + $r;
+            if (empty($r['sin_cuentas'])) {
+                $parte['calc'] = fn (string $hasta): array => $this->comprobacion->resumir($def, $idEmpresa, $fechaInicio, $hasta);
+            }
+            $partes[] = $parte;
+        }
+
+        $base = [
+            'grupo' => $grupo, 'titulo' => $titulo, 'etiqueta_libros' => $etiqueta,
+            'fecha_inicio' => $fechaInicio, 'fecha_fin' => $fechaFin,
+        ];
+        $conCuentas = array_values(array_filter($partes, fn ($p) => empty($p['sin_cuentas'])));
+        if (!$conCuentas) {
+            return $base + ['sin_cuentas' => true, 'partes' => array_map(fn ($p) => array_diff_key($p, ['calc' => 1]), $partes)];
+        }
+
+        // Saldo al inicio (el mismo para todos los meses) y al cierre de cada mes. El último mes
+        // ya lo trae el cálculo de todo el período: no se repite.
+        $inicio = ['libros' => 0.0, 'contable' => 0.0];
+        foreach ($conCuentas as $p) {
+            $inicio['libros'] += $p['inicio']['libros'];
+            $inicio['contable'] += $p['inicio']['contable'];
+        }
+        $filas = [];
+        $prev = $inicio;
+        $d = new \DateTimeImmutable(substr($fechaInicio, 0, 7) . '-01');
+        $ultimoMes = substr($fechaFin, 0, 7);
+        while ($d->format('Y-m') <= $ultimoMes) {
+            $mes = $d->format('Y-m');
+            $hastaMes = min($fechaFin, $d->format('Y-m-t'));
+            $fila = [
+                'mes' => $mes, 'etiqueta' => self::MESES[(int) $d->format('n')] . ' ' . $d->format('Y'),
+                'desde' => max($fechaInicio, $mes . '-01'), 'hasta' => $hastaMes,
+                'libros' => 0.0, 'contable' => 0.0, 'partes' => [],
+            ];
+            foreach ($conCuentas as $i => $p) {
+                $fin = $hastaMes === $fechaFin ? $p['fin'] : ($p['calc']($hastaMes)['fin'] ?? ['libros' => 0, 'contable' => 0]);
+                $fila['libros'] += (float) $fin['libros'];
+                $fila['contable'] += (float) $fin['contable'];
+                $dif = round((float) $fin['libros'] - (float) $fin['contable'], 2);
+                if (abs($dif) >= 0.005) {
+                    $fila['partes'][] = ['i' => $i, 'diferencia' => $dif];
+                }
+            }
+            $fila['libros'] = round($fila['libros'], 2);
+            $fila['contable'] = round($fila['contable'], 2);
+            $fila['mov_libros'] = round($fila['libros'] - $prev['libros'], 2);
+            $fila['mov_contable'] = round($fila['contable'] - $prev['contable'], 2);
+            $fila['diferencia'] = round($fila['libros'] - $fila['contable'], 2);
+            $filas[] = $fila;
+            $prev = $fila;
+            $d = $d->modify('+1 month');
+        }
+
+        $inicio = ['libros' => round($inicio['libros'], 2), 'contable' => round($inicio['contable'], 2)];
+        $inicio['diferencia'] = round($inicio['libros'] - $inicio['contable'], 2);
+        return $base + [
+            'sin_cuentas' => false,
+            'inicio' => $inicio,
+            'filas' => $filas,
+            // Por cuenta bancaria (o el módulo): saldos al inicio y al fin del período.
+            'partes' => array_map(fn ($p) => array_diff_key($p, ['calc' => 1]), $conCuentas),
+            'sin_cuenta' => array_values(array_map(fn ($p) => $p['nombre'], array_filter($partes, fn ($p) => !empty($p['sin_cuentas'])))),
+        ];
+    }
+
     /** Filas por forma de pago no bancaria: módulo => prefijo del nombre. */
     private const POR_FORMA = [
         'caja'     => 'Caja: ',

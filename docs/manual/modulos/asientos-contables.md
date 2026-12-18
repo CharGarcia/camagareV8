@@ -267,7 +267,7 @@ asiento hasta autorizarla, y no se genera aunque se pulse **Generar ahora**. Com
 ya suma en Cuentas por Cobrar, Estados Financieros y Balance de Comprobación
 muestran un aviso con los borradores dentro de las fechas del reporte (hasta cinco
 números por tipo) para autorizarlos o anularlos. Solo cuenta los del ambiente
-actual de la empresa.
+de producción, igual que los reportes.
 
 ## Documentos de períodos cerrados no se generan
 

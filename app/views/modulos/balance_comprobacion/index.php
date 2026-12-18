@@ -208,6 +208,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
                 // Documentos sin asiento de períodos cerrados dentro de las fechas: el balance no los refleja.
                 if (json.avisoPeriodosCerrados) {
                     alertaPeriodos.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>';
+                    alertaPeriodos.style.whiteSpace = 'pre-line'; // una línea por problema
                     alertaPeriodos.append(json.avisoPeriodosCerrados);
                     alertaPeriodos.classList.remove('d-none');
                 }

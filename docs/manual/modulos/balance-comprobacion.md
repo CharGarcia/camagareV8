@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/balance-comprobacion
 tipo: modulo
 visibilidad: todos
-etiquetas: balance de comprobacion, balance de sumas y saldos, cuadre contable, debe haber, saldo deudor acreedor, comprobacion de saldos, sumas y saldos, periodo cerrado, documentos sin asiento, balance incompleto
-version: 1.5
+etiquetas: balance de comprobacion, balance de sumas y saldos, cuadre contable, debe haber, saldo deudor acreedor, comprobacion de saldos, sumas y saldos, periodo cerrado, documentos sin asiento, balance incompleto, integridad del balance, asientos anulados, partida doble, asientos repetidos, saldos iniciales
+version: 1.6
 orden: 45
 estado: activo
 ---
@@ -61,6 +61,16 @@ asiento, al generar aparece un aviso amarillo que dice cuántos son y de qué
 módulos: el balance no los refleja. Si deben reflejarse, reabra el período en
 Períodos Contables y genere sus asientos.
 
+## Controles de integridad
+
+Al generar, el balance revisa las fechas elegidas con las mismas reglas con que suma
+(solo asientos contabilizados y de producción; los anulados y eliminados nunca suman) y
+avisa, una línea por problema: documentos sin asiento, asientos cuyo Debe no cuadra con
+su Haber, asientos de documentos anulados, eliminados o de pruebas, documentos con
+asientos repetidos, asientos en borrador y falta de asiento de apertura. El detalle de
+cada línea y cómo corregirla está en [Estados Financieros](modulos/estados-financieros),
+sección *Controles de integridad*.
+
 ## Errores frecuentes
 
 - **El balance no cuadra**: casi siempre son asientos pendientes de generar;
@@ -78,6 +88,9 @@ El asiento de apertura del año siguiente cuenta solo si cae en el primer día d
 
 ## Historial de cambios
 
+- **1.6** (17-12-2026) — Controles de integridad al generar: documentos sin asiento,
+  asientos descuadrados, de documentos anulados o de pruebas, repetidos, en borrador y
+  falta de asiento de apertura.
 - **1.5** — Botón **Descargar PDF** en el aviso que queda al terminar de generar asientos.
 - **1.4** — Aviso al generar cuando las fechas incluyen documentos sin asiento de períodos
   contables cerrados.
