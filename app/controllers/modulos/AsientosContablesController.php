@@ -696,6 +696,39 @@ class AsientosContablesController extends BaseModuloController
      * contables configuradas. Es la salida cuando alguien corrigió el asiento a mano y quiere
      * volver al automático.
      */
+    /**
+     * Botones «Regenerar asiento» y «Regenerar todos» de las filas «Monto distinto» del cuadre
+     * con los módulos (botón Revisar): regenera, con la configuración actual, el documento dueño
+     * de cada asiento recibido. Hasta 25 asientos por llamada (la pantalla manda los lotes en
+     * cadena). Cada uno se informa por separado: uno que no se puede regenerar no detiene al resto.
+     */
+    public function regenerarDesdeCuadreAjax(): void
+    {
+        $this->requireActualizar();
+        $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['ids'] ?? [])), fn ($i) => $i > 0)));
+        if (!$ids || count($ids) > 25) {
+            $this->json(['ok' => false, 'error' => 'Indique entre 1 y 25 asientos.']);
+            return;
+        }
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        $svc = new \App\Services\modulos\AuditoriaContableService(
+            new \App\repositories\modulos\AuditoriaContableRepository(),
+            new \App\Rules\modulos\AuditoriaContableRules(),
+            new LogSistemaService()
+        );
+        $resultados = [];
+        foreach ($ids as $idAsiento) {
+            try {
+                $r = $svc->regenerarDesdeAsiento($idAsiento, $idEmpresa, $idUsuario);
+                $resultados[] = ['id_asiento' => $idAsiento, 'ok' => true, 'documento' => $r['documento'] ?? ''];
+            } catch (\Throwable $e) {
+                $resultados[] = ['id_asiento' => $idAsiento, 'ok' => false, 'mensaje' => $e->getMessage()];
+            }
+        }
+        $this->json(['ok' => true, 'resultados' => $resultados]);
+    }
+
     public function restaurarAutomaticoAjax(): void
     {
         $this->requireActualizar();

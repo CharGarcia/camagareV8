@@ -149,6 +149,43 @@ class DocumentosSinAsientoRepository
     }
 
     /**
+     * Asientos vivos del rango cuyas líneas NO cuadran (suma del Debe ≠ suma del Haber), del
+     * ambiente actual de la empresa. Hoy el sistema no deja grabar uno así, pero pueden venir de
+     * la migración o de antes de esa validación, y descuadran el balance sin que nada lo diga.
+     *
+     * @return array{total:int, muestra:array<int,array{id:int,numero:string,fecha:string,debe:float,haber:float}>}
+     */
+    public function asientosDescuadradosEnRango(int $idEmpresa, string $desde, string $hasta, int $muestra = 5): array
+    {
+        $sql = "WITH s AS (
+                    SELECT c.id, c.numero_comprobante, c.fecha_asiento,
+                           COALESCE(SUM(d.debe), 0) AS debe, COALESCE(SUM(d.haber), 0) AS haber
+                      FROM asientos_contables_cabecera c
+                      JOIN asientos_contables_detalle d ON d.id_asiento = c.id AND d.eliminado = FALSE
+                     WHERE c.id_empresa = :e AND c.eliminado = FALSE AND c.estado <> 'anulado'
+                       AND c.fecha_asiento BETWEEN CAST(:d AS DATE) AND CAST(:h AS DATE)
+                       AND c.tipo_ambiente::TEXT = (SELECT tipo_ambiente::TEXT FROM empresas WHERE id = :e2)
+                     GROUP BY c.id, c.numero_comprobante, c.fecha_asiento
+                    HAVING ABS(COALESCE(SUM(d.debe), 0) - COALESCE(SUM(d.haber), 0)) >= 0.01
+                )
+                SELECT s.*, COUNT(*) OVER () AS total FROM s ORDER BY s.fecha_asiento, s.id LIMIT " . max(1, $muestra);
+        try {
+            $st = $this->db->prepare($sql);
+            $st->execute([':e' => $idEmpresa, ':e2' => $idEmpresa, ':d' => $desde, ':h' => $hasta]);
+            $filas = $st->fetchAll(\PDO::FETCH_ASSOC);
+        } catch (\Throwable $e) {
+            return ['total' => 0, 'muestra' => []];
+        }
+        return [
+            'total'   => (int) ($filas[0]['total'] ?? 0),
+            'muestra' => array_map(fn ($r) => [
+                'id' => (int) $r['id'], 'numero' => (string) ($r['numero_comprobante'] ?? ''),
+                'fecha' => (string) $r['fecha_asiento'], 'debe' => (float) $r['debe'], 'haber' => (float) $r['haber'],
+            ], $filas),
+        ];
+    }
+
+    /**
      * Facturas, notas de crédito y notas de débito de venta en borrador con fecha en el rango, del
      * ambiente actual de la empresa (las de pruebas no van a la contabilidad de producción).
      *

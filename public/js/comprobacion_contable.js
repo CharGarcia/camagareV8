@@ -1,5 +1,6 @@
 /**
- * Comprobación con Contabilidad — pantalla común (solo lectura).
+ * Comprobación con Contabilidad — pantalla común. Solo lee, salvo los botones «Regenerar asiento»
+ * y «Regenerar todos» de las filas «Monto distinto» (regenerarDesdeCuadreAjax de Asientos Contables).
  *
  * Compara el saldo que lleva un módulo con el de sus cuentas contables al inicio y al fin de
  * un período, y lista documento por documento lo que cada lado movió (mayor comparado), con
@@ -154,6 +155,104 @@
         });
     }
 
+    // ── Regenerar asientos con «Monto distinto» ─────────────────────────────────────────────
+    // Cada asiento se regenera desde su documento con la configuración actual (Asientos
+    // Contables → regenerarDesdeCuadreAjax, permiso de modificar). Los migrados, de diario,
+    // editados a mano o de un período cerrado no se tocan: la fila muestra el motivo.
+    const LOTE_REGENERAR = 25;
+    let regenerando = false;
+
+    /** Asientos de las filas «Monto distinto» de la última comprobación (sin repetir). */
+    function asientosMontoDistinto(d) {
+        return [...new Set((d?.partidas || [])
+            .filter(p => p.clase === 'monto_distinto' && p.id_asiento)
+            .map(p => parseInt(p.id_asiento, 10)))];
+    }
+
+    function bloqueRegenerar(d) {
+        const ids = asientosMontoDistinto(d);
+        if (!ids.length) return '';
+        return `<div class="alert alert-light border py-2 px-3 small mb-2 d-flex flex-wrap align-items-center gap-2">
+                <div class="flex-grow-1" style="min-width:260px;"><i class="bi bi-arrow-repeat me-1"></i>
+                    ${ids.length} asiento(s) con <strong>monto distinto</strong> al documento. Regenerarlos los vuelve a armar desde
+                    cada documento con la configuración contable actual (el asiento anterior queda anulado).
+                    No se tocan los migrados, los de diario, los editados a mano ni los de un período cerrado.${d.truncado
+                        ? ' <span class="text-warning">Solo las filas que se muestran: acote el período para ver el resto.</span>' : ''}
+                    <div id="cc-regen-estado" class="fw-bold mt-1 d-none"></div></div>
+                <button type="button" class="btn btn-outline-primary btn-sm text-nowrap" id="cc-regen-todos"
+                        onclick="CMG_comprobacionContable.regenerarTodos()">
+                    <i class="bi bi-arrow-repeat me-1"></i>Regenerar todos (${ids.length})</button>
+            </div>`;
+    }
+
+    async function confirmar(texto) {
+        if (window.Swal) {
+            const r = await Swal.fire({ icon: 'question', title: 'Regenerar asientos', html: texto,
+                showCancelButton: true, confirmButtonText: 'Regenerar', cancelButtonText: 'Cancelar' });
+            return r.isConfirmed;
+        }
+        return window.confirm(texto.replace(/<[^>]+>/g, ''));
+    }
+
+    async function enviarLote(ids) {
+        const fd = new FormData();
+        ids.forEach(id => fd.append('ids[]', id));
+        const resp = await fetch(`${window.BASE_URL || ''}/modulos/asientos_contables/regenerarDesdeCuadreAjax`,
+            { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        const tipo = resp.headers.get('content-type') || '';
+        if (!tipo.includes('application/json')) throw new Error(`HTTP ${resp.status}`);
+        const json = await resp.json();
+        if (!json.ok) throw new Error(json.error || json.mensaje || 'No tiene permiso para regenerar asientos.');
+        return json.resultados || [];
+    }
+
+    async function regenerar(ids, sinConfirmar = false) {
+        if (regenerando || !ids?.length) return;
+        if (!sinConfirmar && !(await confirmar(ids.length === 1
+            ? 'Se anulará el asiento actual y se volverá a generar desde el documento con la configuración contable actual.'
+            : `Se regenerarán <strong>${ids.length}</strong> asiento(s) desde sus documentos con la configuración contable actual. El asiento anterior de cada uno queda anulado.`))) return;
+        regenerando = true;
+        const estado = el('cc-regen-estado');
+        const boton = el('cc-regen-todos');
+        if (boton) boton.disabled = true;
+        let bien = 0;
+        const fallos = {};
+        try {
+            for (let i = 0; i < ids.length; i += LOTE_REGENERAR) {
+                if (estado) {
+                    estado.classList.remove('d-none');
+                    estado.textContent = `Regenerando ${Math.min(i + LOTE_REGENERAR, ids.length)} de ${ids.length}…`;
+                }
+                const res = await enviarLote(ids.slice(i, i + LOTE_REGENERAR));
+                res.forEach(r => {
+                    if (r.ok) { bien++; return; }
+                    (fallos[r.mensaje || 'Error'] ||= []).push(r.id_asiento);
+                    const m = document.querySelector(`.cc-regen-msg[data-cc-asiento="${parseInt(r.id_asiento, 10)}"]`);
+                    if (m) m.textContent = r.mensaje || 'No se pudo regenerar.';
+                });
+            }
+        } catch (e) {
+            console.error(e);
+            fallos[e.message || 'Error de red o del servidor.'] ||= [];
+        } finally {
+            regenerando = false;
+            if (boton) boton.disabled = false;
+        }
+        const motivos = Object.entries(fallos);
+        const nFallos = motivos.reduce((s, [, v]) => s + v.length, 0);
+        const html = `<div class="text-start small">${bien ? `<div class="text-success mb-2"><i class="bi bi-check-circle me-1"></i>${bien} asiento(s) regenerado(s).</div>` : ''}
+            ${motivos.map(([m, v]) => `<div class="mb-1"><i class="bi bi-exclamation-triangle text-warning me-1"></i>${v.length ? v.length + ': ' : ''}${esc(m)}</div>`).join('')}
+            ${bien ? '<div class="text-muted mt-2">Se vuelve a comprobar. Si alguno sigue con monto distinto, su configuración contable manda parte del valor a otra cuenta: revise las cuentas del cliente o proveedor.</div>' : ''}</div>`;
+        if (window.Swal) {
+            await Swal.fire({ icon: nFallos || motivos.length ? (bien ? 'warning' : 'error') : 'success', title: 'Regeneración terminada', html });
+        }
+        if (bien) await cargar();
+    }
+
+    function regenerarTodos() {
+        return regenerar(asientosMontoDistinto(ultimo));
+    }
+
     // Tras guardar cualquier asiento con la comprobación abierta, se vuelve a comparar.
     document.addEventListener('asiento:guardado', () => {
         if (el('modalComprobacionContable')?.classList.contains('show')) cargar();
@@ -213,8 +312,15 @@
                     : vacio);
             const dif = Number(p.diferencia || 0);
             const salto = ok ? '' : `<div class="text-danger" style="font-size:.7rem;" title="Lo que esta fila descuadra">${dif > 0 ? '+' : ''}${dinero(dif)}</div>`;
+            // «Monto distinto» con asiento: botón para regenerarlo desde el documento; debajo,
+            // el motivo si no se pudo (lo llena regenerar()).
+            const regen = p.clase === 'monto_distinto' && p.id_asiento
+                ? `<button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" title="Regenerar el asiento desde el documento"
+                       onclick="CMG_comprobacionContable.regenerar([${parseInt(p.id_asiento, 10)}])"><i class="bi bi-arrow-repeat"></i></button>
+                   <div class="text-danger cc-regen-msg" data-cc-asiento="${parseInt(p.id_asiento, 10)}" style="font-size:.7rem;max-width:240px;white-space:normal;"></div>`
+                : '';
             return `<tr class="${ok ? 'cc-fila-ok' : 'cc-fila-dif'}">
-                <td class="ps-3">${badge(c.cls, c.txt, c.ayuda)}</td>
+                <td class="ps-3">${badge(c.cls, c.txt, c.ayuda)}${regen}</td>
                 <td class="fw-medium text-truncate" style="max-width:260px;" title="${doc}">${doc}</td>
                 <td class="text-nowrap">${p.fecha_doc ? fecha(p.fecha_doc) : vacio}</td>
                 <td class="text-end text-nowrap">${celdaMonto(p.monto_doc, p.efecto_doc)}</td>
@@ -269,6 +375,7 @@
                     <label class="form-check-label" for="cc-solo-dif">Ver solo las filas con diferencia</label>
                 </div>` : ''}
             </div>
+            ${bloqueRegenerar(d)}
             <div class="mb-2">${chips || '<span class="text-success small"><i class="bi bi-check-circle me-1"></i>No hay partidas con diferencia en el período.</span>'}</div>
             ${Math.abs(d.inicio.diferencia) >= 0.005 ? `<div class="alert alert-warning py-2 px-3 small mb-2"><i class="bi bi-info-circle me-1"></i>
                 El período ya <strong>empieza descuadrado</strong> en ${dinero(d.inicio.diferencia)}: esa diferencia viene de antes de la fecha Desde.
@@ -327,5 +434,7 @@
         },
         mostrar: cargar,
         ajustar,
+        regenerar,
+        regenerarTodos,
     };
 })();

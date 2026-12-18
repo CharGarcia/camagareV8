@@ -4,8 +4,8 @@ resumen: Cómo leer la pantalla "Comprobación con Contabilidad" de Inventarios,
 categoria: Contabilidad
 tipo: concepto
 visibilidad: todos
-etiquetas: borrador sin asiento, factura en borrador, documento sin asiento, comprobar con contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, comprobacion con contabilidad, cuadre contable, cuadrar con contabilidad, conciliar con contabilidad, no cuadra con contabilidad, diferencia con contabilidad, saldo contable, mayor, mayor comparado, cartera vs contabilidad, inventario vs contabilidad, kardex vs contabilidad, cuentas por cobrar vs mayor, cuentas por pagar vs mayor, sin asiento contable, solo en contabilidad, asiento sin documento, documento anulado con asiento, monto distinto, fecha en otro periodo, empieza descuadrado, diferencia acumulada, cuenta contable del modulo, configuracion contable, auditoria contable, saldos iniciales, apertura
-version: 1.5
+etiquetas: borrador sin asiento, factura en borrador, documento sin asiento, comprobar con contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, comprobacion con contabilidad, cuadre contable, cuadrar con contabilidad, conciliar con contabilidad, no cuadra con contabilidad, diferencia con contabilidad, saldo contable, mayor, mayor comparado, cartera vs contabilidad, inventario vs contabilidad, kardex vs contabilidad, cuentas por cobrar vs mayor, cuentas por pagar vs mayor, sin asiento contable, solo en contabilidad, asiento sin documento, documento anulado con asiento, monto distinto, fecha en otro periodo, empieza descuadrado, diferencia acumulada, cuenta contable del modulo, configuracion contable, auditoria contable, saldos iniciales, apertura, monto distinto, regenerar asiento, regenerar todos, asiento no coincide con el documento
+version: 1.6
 orden: 30
 estado: activo
 ---
@@ -99,13 +99,33 @@ movimientos; si hay más, acorte el período.
 | Asiento sin cuenta de *(inventario, por cobrar…)* | El documento **sí tiene asiento**, pero ninguna de sus líneas toca las cuentas comparadas. Típico de las **facturas migradas** del sistema anterior, que solo registraron la venta sin el costo contra inventario. El número del asiento (atenuado) lo abre | La cuenta en Configuración Contable y regenerar el asiento; en lo migrado, un asiento de ajuste a la fecha de la migración |
 | Solo en contabilidad | Asiento sin un documento del módulo detrás (manual, migrado o de otro módulo) | Si el asiento manual corresponde, o si debió hacerse con un documento |
 | Documento que no suma aquí | El asiento es de un documento que el módulo no cuenta: anulado, eliminado, en un estado que no suma, o que no se aplica a ningún documento del módulo (p. ej. una retención sin factura) | Anular el asiento del documento anulado, o enlazar el documento |
-| Monto distinto | Los dos lados mueven montos distintos | El asiento (cuenta o valor) o el documento |
+| Monto distinto | Los dos lados mueven montos distintos | Regenerar el asiento desde el documento (botón de la fila o **Regenerar todos**, ver abajo); si sigue distinto, la cuenta configurada del cliente o proveedor |
 | Fecha en otro período | Mismo monto, pero las fechas caen en períodos distintos | La fecha del documento o del asiento |
 | Asiento de documento anulado (bancos) | El ingreso/egreso está anulado o eliminado, pero su asiento sigue contabilizado | Anular o eliminar ese asiento |
 | Cobrado/pagado con otra forma (bancos) | El asiento mueve la cuenta del banco, pero el documento se registró con otra forma de pago (p. ej. Efectivo) | La forma de pago del documento o la cuenta de su asiento |
 
 Los **saldos iniciales** del módulo se comparan juntos, en una sola fila,
 contra los asientos de **apertura**.
+
+## Regenerar los asientos con monto distinto
+
+En las filas **Monto distinto**, junto a la situación, el botón de flechas regenera el
+asiento de ese documento; arriba de la lista, **Regenerar todos (N)** hace lo mismo con todas
+las filas «Monto distinto» que se muestran. Regenerar vuelve a armar el asiento desde el
+documento con la configuración contable **actual**: el asiento anterior queda anulado (no se
+borra) y el nuevo queda enlazado al documento. Pide confirmación con la cantidad, avanza por
+lotes y al terminar dice cuántos se regeneraron y por qué no se pudo con los demás; luego
+vuelve a comprobar.
+
+- **No se regeneran solos**, y la fila dice por qué: los asientos **migrados** del sistema
+  anterior, los de **diario** (sin documento), los **editados a mano** y los de un **período
+  contable cerrado**. Se corrigen desde la pestaña *Asiento contable* del documento.
+- Si con la configuración actual el documento **no logra generar** su asiento (le falta una
+  cuenta), se deja el asiento anterior tal como estaba y la fila lo avisa.
+- Si después de regenerar la fila sigue con monto distinto, la configuración contable manda
+  parte del valor a otra cuenta: revise la cuenta del cliente o proveedor.
+- Hace falta permiso de **modificar** en Asientos Contables. Cada regeneración queda en la
+  auditoría.
 
 ## Si el período ya empieza descuadrado
 
@@ -162,6 +182,7 @@ submódulo *Estados financieros*.
 
 ## Historial de cambios
 
+- **1.6** (17-12-2026) — Botones **Regenerar asiento** (por fila) y **Regenerar todos** en las filas *Monto distinto*: vuelven a armar el asiento desde el documento con la configuración actual; no tocan migrados, de diario, editados a mano ni períodos cerrados, y si el documento no logra generar su asiento se deja el anterior. *Borrador sin asiento* también en Cuentas por Pagar (liquidaciones de compra).
 - **1.5** (17-12-2026) — Nueva situación **Borrador sin asiento**: los documentos en borrador (las facturas, notas de crédito y de débito de Cuentas por Cobrar y las liquidaciones de compra de Cuentas por Pagar) ya no salen como *Documento sin asiento*, que queda para los que sí deberían tener asiento.
 - **1.4** — Botón **Generar asiento de ajuste** (desde Estados financieros): propone un asiento por la diferencia para que el usuario elija la contrapartida y lo guarde.
 - **1.3** — Comparación de **tarjetas por liquidar** (en Estados financieros) y de **activos fijos** (costo y depreciación acumulada).

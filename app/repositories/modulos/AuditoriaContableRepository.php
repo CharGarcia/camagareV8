@@ -1585,6 +1585,22 @@ class AuditoriaContableRepository extends BaseRepository
     }
 
     /**
+     * Origen de UN asiento de la empresa (para regenerarlo desde el cuadre con los módulos):
+     * módulo, documento, estado, si se editó a mano y número. null si no existe.
+     */
+    public function getOrigenAsiento(int $idAsiento, int $idEmpresa): ?array
+    {
+        $r = $this->ejecutar(
+            "SELECT id, modulo_origen, id_referencia_origen, estado, eliminado, numero_comprobante,
+                    COALESCE(editado_manual, FALSE) AS editado_manual
+               FROM asientos_contables_cabecera
+              WHERE id = :id AND id_empresa = :e",
+            [':id' => $idAsiento, ':e' => $idEmpresa]
+        );
+        return $r[0] ?? null;
+    }
+
+    /**
      * Asientos vivos asociados a un documento concreto (para resolver duplicados:
      * el usuario ve la lista y elige cuál anular).
      */
@@ -1595,7 +1611,8 @@ class AuditoriaContableRepository extends BaseRepository
         }
         $amb = self::AMB;
         $sql = "SELECT id, numero_comprobante, tipo_comprobante, fecha_asiento,
-                       total_debe, total_haber, estado, concepto, created_at, created_by
+                       total_debe, total_haber, estado, concepto, created_at, created_by,
+                       COALESCE(editado_manual, FALSE) AS editado_manual
                 FROM asientos_contables_cabecera
                 WHERE id_empresa = :id_empresa
                   AND eliminado = false
@@ -1661,6 +1678,50 @@ class AuditoriaContableRepository extends BaseRepository
         $st = $this->db->prepare($sql);
         $st->execute([':uid' => $idUsuario, ':id' => $idAsiento, ':emp' => $idEmpresa]);
         return $st->rowCount();
+    }
+
+    /** Ids de las líneas vivas de un asiento (para poder devolverlas si se deshace la anulación). */
+    public function getIdsDetalleVivos(int $idAsiento): array
+    {
+        $st = $this->db->prepare('SELECT id FROM asientos_contables_detalle WHERE id_asiento = :id AND eliminado = false');
+        $st->execute([':id' => $idAsiento]);
+        return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * Deshace anularAsiento(): devuelve el asiento a su estado anterior con las MISMAS líneas que
+     * tenía vivas. Lo usa la regeneración cuando el documento no logra generar su asiento nuevo,
+     * para no dejarlo sin contabilidad.
+     */
+    public function restaurarAsiento(int $idAsiento, string $estado, array $idsDetalle, int $idEmpresa): void
+    {
+        $st = $this->db->prepare(
+            "UPDATE asientos_contables_cabecera
+                SET eliminado = false, estado = :estado, deleted_at = NULL, deleted_by = NULL, updated_at = CURRENT_TIMESTAMP
+              WHERE id = :id AND id_empresa = :emp"
+        );
+        $st->execute([':estado' => $estado, ':id' => $idAsiento, ':emp' => $idEmpresa]);
+        $ids = array_values(array_filter(array_map('intval', $idsDetalle)));
+        if ($ids) {
+            $this->db->prepare(
+                'UPDATE asientos_contables_detalle
+                    SET eliminado = false, deleted_at = NULL, deleted_by = NULL, updated_at = CURRENT_TIMESTAMP
+                  WHERE id_asiento = ? AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')'
+            )->execute(array_merge([$idAsiento], $ids));
+        }
+    }
+
+    /** Vuelve a enlazar el documento con un asiento (inverso de desvincularDocumento()). */
+    public function vincularDocumento(string $origen, int $idDocumento, int $idEmpresa, int $idAsiento): void
+    {
+        $tabla = $this->getTablaOrigen($origen);
+        $columna = $tabla !== null ? $this->columnaEnlaceAsiento($origen) : null;
+        if ($columna === null) {
+            return;
+        }
+        $st = $this->db->prepare("UPDATE {$tabla} SET {$columna} = :a, updated_at = CURRENT_TIMESTAMP
+                                   WHERE id = :id AND id_empresa = :emp AND {$columna} IS NULL");
+        $st->execute([':a' => $idAsiento, ':id' => $idDocumento, ':emp' => $idEmpresa]);
     }
 
     /** Desvincula el asiento del documento (deja su columna de enlace en NULL). */

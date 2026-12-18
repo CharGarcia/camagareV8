@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/asientos_contables
 tipo: modulo
 visibilidad: todos
-etiquetas: asientos, por palabra clave, crear regla desde el aviso, muchos items sin cuenta, items parecidos, cuenta eliminada, cuenta configurada no funciona, asiento contable, diario, debe, haber, partida doble, cuadrado, comprobante, contabilidad, imprimir, pdf, excel, documento origen, cuadre con el documento, total de la factura, cuenta por cobrar, cartera, editar asiento desde el documento, pestaña asiento contable, editado a mano, restaurar asiento automático, permisos de contabilidad, documentos migrados, migración, sistema anterior, buscar asiento, buscador, filtros, filtrar asientos, buscar por cuenta, buscar por referencia, libro diario, chips, asiento descuadrado, búsqueda lenta, se queda buscando, filtrar por origen, origen del asiento, módulo de origen, vista previa, costo de ventas, asiento sin costo, duplicar asiento, copiar asiento, clonar asiento, repetir asiento, centro de costo sugerido, proyecto sugerido, cambiar centro de costo desde el documento, cambiar proyecto desde la compra, período cerrado, no generar asientos de años anteriores, excluir año, ingreso sin valor, egreso sin valor, cheques anulados, siempre salen pendientes, vuelve a pedir generar, dice que se generaron y siguen pendientes, no puedo editar el asiento, no aparecen las cuentas, buscador de cuentas vacío, de qué documento es el asiento, nota de crédito en compras, factura de compra, asiento de apertura, cambiar cuenta de la apertura, editar apertura del ejercicio, asignar cuenta desde el aviso, configurar cuenta de gasto, cuenta de costo del proveedor, falta subtotal factura de compras, asignar cuenta al proveedor, asignar cuenta al cliente, cuenta por cobrar del cliente, cuenta de ingreso, forma de pago sin cuenta, concepto sin cuenta, cuenta por ítem, muchos pendientes, asignar a todos, pestañas del aviso, ver por categoría, cuenta por categoría, cuenta por marca, cuenta por producto, volver a generar, que compró el proveedor, items comprados, que cuenta asignar, propina en venta, factura en cero, factura con total cero, pide cuenta de propina, saldo inicial, saldo anterior, botón saldos, ver saldos de la cuenta, saldo de la cuenta antes del asiento, saldo final, saldo después del asiento, lista de cuentas recortada, no se ve la lista de cuentas, lista de cuentas dentro de la tarjeta, borrador sin asiento, factura en borrador, documento migrado sin enlazar, asiento histórico sin enlazar, documento sin asiento
-version: 1.66
+etiquetas: asientos, por palabra clave, crear regla desde el aviso, muchos items sin cuenta, items parecidos, cuenta eliminada, cuenta configurada no funciona, asiento contable, diario, debe, haber, partida doble, cuadrado, comprobante, contabilidad, imprimir, pdf, excel, documento origen, cuadre con el documento, total de la factura, cuenta por cobrar, cartera, editar asiento desde el documento, pestaña asiento contable, editado a mano, restaurar asiento automático, permisos de contabilidad, documentos migrados, migración, sistema anterior, buscar asiento, buscador, filtros, filtrar asientos, buscar por cuenta, buscar por referencia, libro diario, chips, asiento descuadrado, búsqueda lenta, se queda buscando, filtrar por origen, origen del asiento, módulo de origen, vista previa, costo de ventas, asiento sin costo, duplicar asiento, copiar asiento, clonar asiento, repetir asiento, centro de costo sugerido, proyecto sugerido, cambiar centro de costo desde el documento, cambiar proyecto desde la compra, período cerrado, no generar asientos de años anteriores, excluir año, ingreso sin valor, egreso sin valor, cheques anulados, siempre salen pendientes, vuelve a pedir generar, dice que se generaron y siguen pendientes, no puedo editar el asiento, no aparecen las cuentas, buscador de cuentas vacío, de qué documento es el asiento, nota de crédito en compras, factura de compra, asiento de apertura, cambiar cuenta de la apertura, editar apertura del ejercicio, asignar cuenta desde el aviso, configurar cuenta de gasto, cuenta de costo del proveedor, falta subtotal factura de compras, asignar cuenta al proveedor, asignar cuenta al cliente, cuenta por cobrar del cliente, cuenta de ingreso, forma de pago sin cuenta, concepto sin cuenta, cuenta por ítem, muchos pendientes, asignar a todos, pestañas del aviso, ver por categoría, cuenta por categoría, cuenta por marca, cuenta por producto, volver a generar, que compró el proveedor, items comprados, que cuenta asignar, propina en venta, factura en cero, factura con total cero, pide cuenta de propina, saldo inicial, saldo anterior, botón saldos, ver saldos de la cuenta, saldo de la cuenta antes del asiento, saldo final, saldo después del asiento, lista de cuentas recortada, no se ve la lista de cuentas, lista de cuentas dentro de la tarjeta, borrador sin asiento, factura en borrador, documento migrado sin enlazar, asiento histórico sin enlazar, documento sin asiento, asiento descuadrado, debe no cuadra con haber, egreso con nota de crédito no cuadra
+version: 1.67
 orden: 20
 estado: activo
 ---
@@ -239,6 +239,26 @@ esta pantalla y conviene revisarlo **antes de generar los estados financieros**.
 
 Siguen mostrándose como aviso los problemas que no son de configuración: un
 documento cuyos totales no cuadran consigo mismos o uno sin líneas con valor.
+
+## Asientos descuadrados en los reportes
+
+Hoy el sistema no deja grabar un asiento descuadrado, pero puede haber alguno de antes de esta
+validación o traído de la migración. Estados Financieros y Balance de Comprobación avisan cuando
+hay asientos dentro de las fechas del reporte cuyo **Debe no suma lo mismo que su Haber**: muestran
+hasta cinco números con su Debe y su Haber, porque descuadran el reporte. Se corrigen a mano desde
+Asientos Contables o desde la pestaña *Asiento contable* del documento; Auditoría Contable los
+lista como «descuadrado».
+
+## Documentos cuyas reglas arman un asiento descuadrado
+
+A veces todas las cuentas están configuradas y aun así las reglas arman un asiento que no cuadra
+(por ejemplo, un egreso que paga compras y cruza una nota de crédito de forma que el armado no
+contempla). Ese documento queda sin asiento y el aviso de **Generar ahora** lo dice tal cual:
+«no cuadran aunque las cuentas estén configuradas», con los números de los documentos. No hace
+falta buscar una cuenta: abra el documento → pestaña *Asiento contable*, revise las líneas que
+propone, corrija la que falta o sobra y pulse **Guardar asiento**. Queda enlazado al documento y
+marcado como editado a mano. Disponible en Facturas de Venta, Compras, Ingresos, Egresos y
+Facturas de Reembolso.
 
 ## Documentos en borrador no tienen asiento
 
@@ -842,6 +862,7 @@ genera el módulo **Cierre del Ejercicio**.
 
 ## Historial de cambios
 
+- **1.67** (17-12-2026) — Estados Financieros y Balance de Comprobación avisan los asientos del rango cuyo Debe no coincide con su Haber. El aviso de **Generar ahora** ya no manda a configurar cuentas cuando las reglas arman un asiento descuadrado con todas las cuentas puestas: indica corregirlo a mano en la pestaña *Asiento contable* del documento.
 - **1.66** (17-12-2026) — **Generar ahora** enlaza los documentos migrados cuyo asiento del sistema anterior estaba en la contabilidad sin enlazar (antes quedaban fuera del aviso y el cuadre los veía sin asiento); los que no coinciden se listan para revisar. Estados Financieros y Balance de Comprobación avisan de las facturas, notas de crédito y notas de débito de venta en borrador dentro de las fechas.
 - **1.65** — Las columnas **Saldo inicial** y **Saldo final** del detalle se reemplazan por una sola columna **Saldos** al final, con un botón que muestra ambos saldos al hacer clic. El PDF y el Excel del asiento ya no llevan las columnas de saldo.
 - **1.64** — Pestaña **Asiento contable** de los documentos: la lista de cuentas que aparece al escribir ahora flota sobre el modal, pegada al campo (debajo, o encima si abajo no cabe). Antes se abría dentro de la tarjeta del asiento y quedaba recortada.

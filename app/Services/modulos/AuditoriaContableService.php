@@ -746,6 +746,54 @@ class AuditoriaContableService
             throw new \Exception('La incidencia no tiene documento asociado para regenerar.');
         }
 
+        $res = $this->regenerarOrigenDocumento($origen, $idDoc, $idEmpresa, $idUsuario);
+        $this->ejecutarAuditoria($idEmpresa, $idUsuario, $origen);
+        return $res;
+    }
+
+    /**
+     * Botones «Regenerar asiento» / «Regenerar todos» de las filas «Monto distinto» del cuadre
+     * con los módulos (Revisar): regenera el documento dueño del asiento de la fila con la
+     * configuración actual. No toca asientos migrados, de diario ni editados a mano (se corrigen
+     * desde el documento) ni los de un período cerrado. Lanza una excepción con el motivo.
+     *
+     * @return array{anulados:int, regenerado:bool, documento:string}
+     */
+    public function regenerarDesdeAsiento(int $idAsiento, int $idEmpresa, int $idUsuario): array
+    {
+        $a = $this->repo->getOrigenAsiento($idAsiento, $idEmpresa);
+        if ($a === null || !empty($a['eliminado']) || ($a['estado'] ?? '') === 'anulado') {
+            throw new \Exception('El asiento ya no existe o está anulado: vuelva a comprobar.');
+        }
+        $origen = (string) ($a['modulo_origen'] ?? '');
+        $idDoc  = (int) ($a['id_referencia_origen'] ?? 0);
+        if ($origen === 'migracion') {
+            throw new \Exception('Asiento migrado del sistema anterior: no se regenera. Corríjalo desde la pestaña Asiento contable del documento.');
+        }
+        if ($origen === '' || $origen === 'manual' || $idDoc <= 0) {
+            throw new \Exception('Asiento de diario, sin documento detrás: corríjalo a mano en Asientos Contables.');
+        }
+        if (!$this->repo->esOrigenValido($origen) || !$this->repo->esOrigenRegenerable($origen)) {
+            throw new \Exception('Este tipo de documento no permite regenerar su asiento desde aquí: corríjalo desde su propio módulo.');
+        }
+        foreach ($this->repo->getAsientosDeDocumento($idEmpresa, $origen, $idDoc) as $x) {
+            if (!empty($x['editado_manual']) && $x['editado_manual'] !== 'f') {
+                throw new \Exception('El asiento se editó a mano: no se regenera solo. Corríjalo desde la pestaña Asiento contable del documento.');
+            }
+        }
+
+        $res = $this->regenerarOrigenDocumento($origen, $idDoc, $idEmpresa, $idUsuario);
+        $num = $this->repo->getDatosDocumentos($origen, [$idDoc]);
+        $res['documento'] = trim((string) ($num[$idDoc]['numero'] ?? '')) ?: ('#' . $idDoc);
+        return $res;
+    }
+
+    /**
+     * Núcleo de la regeneración de UN documento: valida que no sea migrado ni de un período
+     * cerrado, anula y desvincula sus asientos vivos y lo vuelve a generar con su Service.
+     */
+    private function regenerarOrigenDocumento(string $origen, int $idDoc, int $idEmpresa, int $idUsuario): array
+    {
         // Los documentos traídos por la migración desde la BD vieja NO se regeneran:
         // su contabilidad viene del histórico migrado, no del generador de asientos.
         if ($this->repo->esDocumentoMigrado($origen, $idDoc)) {
@@ -763,6 +811,12 @@ class AuditoriaContableService
             }
         }
 
+        // Respaldo para deshacer: estado y líneas vivas de cada asiento antes de anularlo.
+        $respaldo = [];
+        foreach ($asientos as $a) {
+            $respaldo[(int) $a['id']] = [(string) $a['estado'], $this->repo->getIdsDetalleVivos((int) $a['id'])];
+        }
+
         // Fase 1: anular + desvincular (atómica)
         $anulados = 0;
         $this->repo->beginTransaction();
@@ -778,20 +832,40 @@ class AuditoriaContableService
             throw $e;
         }
 
-        // Fase 2: regenerar el documento
+        // Fase 2: regenerar el documento. Algunos Services no lanzan error cuando no logran
+        // armar el asiento (falta una cuenta): se comprueba que el asiento nuevo exista. Si no,
+        // se devuelve el anterior tal como estaba, para no dejar el documento sin contabilidad.
+        $error = null;
         try {
             $this->serviceParaOrigen($origen)->procesarAsientoContablePorSincronizacion($idDoc);
+            if (!$this->repo->getAsientosDeDocumento($idEmpresa, $origen, $idDoc)) {
+                $error = 'con la configuración contable actual el documento no genera asiento (falta alguna cuenta: '
+                    . 'vea el aviso de asientos pendientes).';
+            }
         } catch (\Throwable $e) {
+            $error = trim($e->getMessage()) ?: get_class($e);
+        }
+        if ($error !== null) {
+            if ($respaldo && !$this->repo->getAsientosDeDocumento($idEmpresa, $origen, $idDoc)) {
+                $this->repo->beginTransaction();
+                try {
+                    foreach ($respaldo as $idA => [$estado, $lineas]) {
+                        $this->repo->restaurarAsiento($idA, $estado, $lineas, $idEmpresa);
+                    }
+                    $this->repo->vincularDocumento($origen, $idDoc, $idEmpresa, (int) array_key_first($respaldo));
+                    $this->repo->commit();
+                } catch (\Throwable $e2) {
+                    $this->repo->rollBack();
+                    \App\Services\ErrorLogService::registrar($e2, ['ruta' => static::class, 'accion' => 'restaurarAsiento', 'origen' => $origen, 'id' => $idDoc]);
+                }
+            }
             $this->log->registrar($idUsuario, $idEmpresa, 'auditoria_regenerar_documento_error',
-                $origen, $idDoc, null, ['anulados' => $anulados, 'error' => $e->getMessage()]);
-            throw new \Exception('Se anuló el asiento anterior pero falló la regeneración: ' . $e->getMessage()
-                . ' Revise la configuración de cuentas del origen.');
+                $origen, $idDoc, null, ['anulados' => $anulados, 'restaurado' => (bool) $respaldo, 'error' => $error]);
+            throw new \Exception('No se pudo regenerar: ' . $error . ($respaldo ? ' Se dejó el asiento anterior.' : ''));
         }
 
         $this->log->registrar($idUsuario, $idEmpresa, 'auditoria_regenerar_documento',
             $origen, $idDoc, null, ['anulados' => $anulados]);
-
-        $this->ejecutarAuditoria($idEmpresa, $idUsuario, $origen);
 
         return ['anulados' => $anulados, 'regenerado' => true];
     }

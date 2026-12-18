@@ -291,12 +291,44 @@ class SincronizadorAsientosService
             $cerrados = $total === 0 ? null
                 : "Este reporte no incluye {$total} documento(s) sin asiento contable de períodos cerrados dentro de las fechas elegidas ("
                   . implode('; ', $partes) . "). Si deben reflejarse, reabra el período en Períodos Contables y genere sus asientos.";
-            $avisos = array_filter([$cerrados, $borradores]);
+            $avisos = array_filter([$cerrados, $borradores, $this->avisoAsientosDescuadrados($empresas, $desde, $hasta)]);
             return $avisos ? implode(' ', $avisos) : null;
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             return null;
         }
+    }
+
+    /**
+     * Parte del aviso de los reportes contables: asientos del rango cuyo Debe no suma lo mismo que
+     * su Haber. Descuadran el balance y nada lo decía. Hasta 5 números por establecimiento, con
+     * cuánto le falta a cada uno; se corrigen a mano en Asientos Contables (o desde la pestaña
+     * Asiento contable del documento) y Auditoría Contable los lista como «descuadrado».
+     *
+     * @param array<int,?string> $empresas id_empresa => etiqueta del establecimiento (null = una sola empresa)
+     */
+    private function avisoAsientosDescuadrados(array $empresas, string $desde, string $hasta): ?string
+    {
+        $repo = new \App\repositories\modulos\DocumentosSinAsientoRepository();
+        $total = 0;
+        $partes = [];
+        foreach ($empresas as $idEmpresa => $etiqueta) {
+            $r = $repo->asientosDescuadradosEnRango((int) $idEmpresa, $desde, $hasta);
+            if ($r['total'] === 0) {
+                continue;
+            }
+            $total += $r['total'];
+            $lista = array_map(fn ($a) => ($a['numero'] !== '' ? $a['numero'] : '#' . $a['id'])
+                . ' (Debe ' . number_format($a['debe'], 2, '.', ',') . ' / Haber ' . number_format($a['haber'], 2, '.', ',') . ')', $r['muestra']);
+            $resto = $r['total'] - count($r['muestra']);
+            $partes[] = ($etiqueta !== null ? $etiqueta . ': ' : '') . implode(', ', $lista) . ($resto > 0 ? " y {$resto} más" : '');
+        }
+        if ($total === 0) {
+            return null;
+        }
+        return "Hay {$total} asiento(s) dentro de las fechas elegidas cuyo Debe no coincide con su Haber (" . implode('; ', $partes)
+            . "): descuadran este reporte. Corríjalos a mano en Asientos Contables o desde la pestaña Asiento contable del documento; "
+            . "Auditoría Contable los lista como «descuadrado».";
     }
 
     /**
@@ -3155,6 +3187,18 @@ class SincronizadorAsientosService
         // contempla, totales inconsistentes del comprobante). No es configuración: mandar al
         // usuario a "configurar cuentas en proveedores con cuentas propias" (que ya están) lo
         // hacía perseguir un problema inexistente. Se dice lo que es, sin enlace.
+        // «El asiento no está cuadrado. Total Debe (X) no coincide con Total Haber (Y)» SIN ninguna
+        // cuenta faltante (si faltara una, el Service lo dice con su nombre antes de llegar aquí):
+        // las reglas arman un asiento cojo con todas las cuentas puestas — un caso que el armado no
+        // contempla (p. ej. el egreso 001-001-000000293, que cruzaba una nota de crédito). Mandar a
+        // «Configure las cuentas» hacía buscar una cuenta que ya estaba. Se dice lo que es y cómo
+        // corregirlo: la pestaña Asiento contable propone las líneas y deja guardarlas a mano.
+        if (str_contains($m, 'no está cuadrado')) {
+            $this->agregarAccion('', '', "Algunos asientos de {$nombreModulo} no cuadran aunque las cuentas estén configuradas "
+                . '(el Debe y el Haber que arman las reglas no coinciden). Abra cada documento → pestaña Asiento contable: '
+                . 'revise las líneas que propone, corrija la que falta o sobra y pulse «Guardar asiento»');
+            return;
+        }
         if (str_contains($m, 'supera el máximo de ajuste')) {
             // En compras el comprobante electrónico no se puede corregir: la pestaña deja
             // registrar el asiento a mano (ComprasService::registrarAsientoManual).
