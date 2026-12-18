@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/recibo-venta
 tipo: modulo
 visibilidad: todos
-etiquetas: lector de codigo de barras, escaner, pistola lectora, no sale la descripcion, recibo de venta, recibos, buscar recibos, buscador, filtros, filtrar recibos, buscar por cliente, buscar por producto, estado de pago, saldo pendiente, nota de venta, venta sin factura, documento interno, sin impuestos, numeracion por fecha, numero con el año, reiniciar numeracion, reinicio anual, reinicio mensual, correlativo por año, correlativo por mes, modo de numeracion, lote, vencimiento, caducidad, fecha de vencimiento, lote y vencimiento, ancho de columna, agrandar columna, ensanchar, codigo cortado, descripcion cortada, no se ve la descripcion completa, redimensionar, precio con impuestos, precio con iva, sale en cero, tipo de identificacion, tipo de documento del cliente, ruc o cedula, es ruc o cedula, cedula o pasaporte, consumidor final, no se cual identificacion tiene el cliente, buscador de clientes, buscar cliente, elegir cliente, datos del cliente, imprimir, impresora, estado del recibo, borrador, emitido, recibo pagado sigue en borrador, no cambia a emitido, recibo sin asiento, asiento del recibo, cuando se emite, no puedo modificar el recibo, no aparece actualizar, editar recibo emitido, corregir recibo, iva del listado, iva diferente, iva no coincide, iva con descuento, columna iva, pdf en dos hojas, segunda hoja casi vacia, totales en otra pagina, el pdf corta la pagina, hoja de mas, stock descontado dos veces, generar factura desde recibo, generar recibo desde factura, no se pudo eliminar la factura borrador, abono, abonos, cobro parcial, registrar cobro, cobro duplicado, se cobro todo el saldo, factura pagada sola, cobro al autorizar, categoria del producto, marca del producto, ver marca, ver categoria, informacion del producto, ficha del producto, codigo de barras, ubicacion del producto, donde esta el producto, icono i, pasar el mouse, de donde sale el valor del asiento, desglose del asiento, a que corresponde cada valor, que lineas forman la cuenta, cambiar la descripcion del producto en el recibo, editar descripcion, modificar descripcion del item, recibo migrado, asiento migrado, corregir asiento migrado, no deja modificar el asiento, vista previa del asiento
-version: 1.40
+etiquetas: saldo, stock, existencias, saldo en la linea, no se ve el saldo, saldo con lector, lector de codigo de barras, escaner, pistola lectora, no sale la descripcion, recibo de venta, recibos, buscar recibos, buscador, filtros, filtrar recibos, buscar por cliente, buscar por producto, estado de pago, saldo pendiente, nota de venta, venta sin factura, documento interno, sin impuestos, numeracion por fecha, numero con el año, reiniciar numeracion, reinicio anual, reinicio mensual, correlativo por año, correlativo por mes, modo de numeracion, lote, vencimiento, caducidad, fecha de vencimiento, lote y vencimiento, ancho de columna, agrandar columna, ensanchar, codigo cortado, descripcion cortada, no se ve la descripcion completa, redimensionar, precio con impuestos, precio con iva, sale en cero, tipo de identificacion, tipo de documento del cliente, ruc o cedula, es ruc o cedula, cedula o pasaporte, consumidor final, no se cual identificacion tiene el cliente, buscador de clientes, buscar cliente, elegir cliente, datos del cliente, imprimir, impresora, estado del recibo, borrador, emitido, recibo pagado sigue en borrador, no cambia a emitido, recibo sin asiento, asiento del recibo, cuando se emite, no puedo modificar el recibo, no aparece actualizar, editar recibo emitido, corregir recibo, iva del listado, iva diferente, iva no coincide, iva con descuento, columna iva, pdf en dos hojas, segunda hoja casi vacia, totales en otra pagina, el pdf corta la pagina, hoja de mas, stock descontado dos veces, generar factura desde recibo, generar recibo desde factura, no se pudo eliminar la factura borrador, abono, abonos, cobro parcial, registrar cobro, cobro duplicado, se cobro todo el saldo, factura pagada sola, cobro al autorizar, categoria del producto, marca del producto, ver marca, ver categoria, informacion del producto, ficha del producto, codigo de barras, ubicacion del producto, donde esta el producto, icono i, pasar el mouse, de donde sale el valor del asiento, desglose del asiento, a que corresponde cada valor, que lineas forman la cuenta, cambiar la descripcion del producto en el recibo, editar descripcion, modificar descripcion del item, recibo migrado, asiento migrado, corregir asiento migrado, no deja modificar el asiento, vista previa del asiento
+version: 1.41
 orden: 35
 estado: activo
 ---
@@ -66,6 +66,20 @@ venta.
 
 Al **abrir un recibo ya guardado**, la línea muestra el lote y el vencimiento **con
 los que se emitió**, aunque el inventario haya cambiado desde entonces.
+
+### Saldo en la línea del recibo
+
+Al elegir un producto, su **Saldo** en la bodega de la cabecera queda visible debajo de
+la descripción (verde si hay existencias, rojo si es cero o negativo), también cuando se
+usa el **lector de código de barras**, que elige el producto al instante sin que
+alcance a verse la lista del buscador.
+
+- Solo en productos inventariables y si la empresa tiene **"La facturación afecta al
+  inventario"** (Empresa → Facturación). Los servicios y los ítems libres no lo muestran.
+- Al **reabrir un borrador** cada línea vuelve a mostrar su saldo, sin contar lo que ya
+  tomó ese mismo recibo; al cambiar la **bodega**, pasa a ser el de la nueva bodega.
+- Si la línea tiene lote, el saldo es el del lote elegido; la unidad es la de la línea.
+- En un recibo emitido no se muestra. Es el mismo comportamiento de la factura de venta.
 
 ### Ver el código y la descripción completos
 
@@ -333,6 +347,7 @@ propio texto, se respeta.
 
 ## Historial de cambios
 
+- **1.41** — **Saldo en la línea** igual que en la factura de venta: en verde o rojo según haya existencias, y ya no aparece en servicios ni ítems libres, ni queda el saldo del producto anterior al limpiar la línea, ni en un recibo emitido. Ver *Saldo en la línea del recibo*.
 - **1.40** — **Servicios libres**: el largo del concepto (máximo 300 caracteres) se revisa **al crearlo**, con un aviso que dice cuántos caracteres sobran; antes recién fallaba al guardar el recibo. Ver *Servicios libres: largo máximo del concepto*.
 - **1.39** — Pestaña **Asiento contable** de un recibo **migrado** o ya **emitido**: muestra el asiento registrado y se puede corregir y guardar (antes la vista previa con los importes de pantalla lo reemplazaba al abrir el recibo y no dejaba editarlo). Período contable cerrado lo sigue bloqueando al guardar. Ver *Corregir el asiento de un recibo migrado o emitido*.
 - **1.38** — Detalle: con **¿Se puede editar la descripción de un producto o servicio en la factura?** encendido, la descripción que se cambia en el recibo queda **también en el catálogo de Productos** (mismo código, nombre nuevo). Si primero se escribe la descripción y luego se pone un **código que ya existe**, la línea toma ese producto con la descripción escrita. Se rechaza si otro producto ya tiene ese nombre.

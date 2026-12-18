@@ -588,6 +588,7 @@
         if (b.condiciones_html) cwSetCondiciones(b.condiciones_html);
         if (b.reporte_salida_html) cwSetSalida(b.reporte_salida_html);
         cwCalcTotales();
+        cwRefrescarSaldosFilas();
     }
     // Si hay un borrador para la orden que se abre, pregunta si recuperarlo.
     async function cwBorrOfrecer() {
@@ -781,6 +782,7 @@
             (o.novedades || []).forEach(n => cwAgregarInfo({ nombre: 'Novedad', valor: n.descripcion }));
             if (!(o.detalles || []).length) cwAgregarLinea();
             cwCalcTotales();
+            cwRefrescarSaldosFilas(); // saldo de cada línea en la bodega de la orden
 
             let aviso = '';
             if (!editable) {
@@ -1046,6 +1048,7 @@
                 <div class="mt-1 container-variante d-none">
                     <select class="form-select form-select-sm input-detalle input-variante" style="font-size:0.7rem; height:24px; padding:0 5px;"><option value="">Variantes...</option></select>
                 </div>
+                <div class="cw-stock-fila mt-1 d-none"></div>
             </td>
             <td><input type="text" class="form-control form-control-sm input-detalle input-adicional text-muted fst-italic" placeholder="Info adicional"></td>
             <td class="col-medida d-none">
@@ -1244,6 +1247,7 @@
                 e.preventDefault();
                 inputCodigo.value = ''; inputDesc.value = '';
                 tr.querySelector('.input-id-producto').value = '';
+                cwMostrarStockFila(tr, null);
                 busqSeq++; busqMostrada = '';
                 dropdownGlobal.classList.add('d-none');
             }
@@ -1280,6 +1284,46 @@
         return tr;
     };
 
+    // Muestra (o limpia con p = null) el saldo del producto en la bodega de la orden,
+    // debajo de la descripción de la fila. Solo productos que controlan inventario.
+    window.cwMostrarStockFila = function (row, p) {
+        const el = row.querySelector('.cw-stock-fila');
+        if (!el) return;
+        const hayBodega = parseInt(document.getElementById('cw_id_bodega')?.value || 0, 10) > 0;
+        if (!p || !p.controla_stock || !hayBodega || p.stock_actual === undefined || p.stock_actual === null) {
+            el.classList.add('d-none'); el.innerHTML = '';
+            return;
+        }
+        const st = parseFloat(p.stock_actual || 0);
+        const cls = st > 0 ? 'success' : 'danger';
+        el.innerHTML = `<span class="badge bg-${cls} bg-opacity-10 text-${cls} border border-${cls} border-opacity-25" style="font-size:0.7rem;" title="Saldo en la bodega de la orden">Saldo: ${st.toFixed(2)}</span>`;
+        el.classList.remove('d-none');
+    };
+
+    // Vuelve a pedir el saldo de todas las líneas con producto inventariable (una sola
+    // consulta): al reabrir una orden guardada y al cambiar la bodega de la orden.
+    let cwSaldosSeq = 0;
+    window.cwRefrescarSaldosFilas = async function () {
+        const miSeq = ++cwSaldosSeq;
+        const filas = [...document.querySelectorAll('#cw_tbodyDetalle .row-detalle')];
+        const conProd = filas.filter(tr => tr.dataset.inventariable === '1' && tr.querySelector('.input-id-producto').value);
+        filas.forEach(tr => { if (!conProd.includes(tr)) cwMostrarStockFila(tr, null); });
+        const idBod = parseInt(document.getElementById('cw_id_bodega')?.value || 0, 10);
+        if (!conProd.length || !(idBod > 0)) { conProd.forEach(tr => cwMostrarStockFila(tr, null)); return; }
+        const ids = [...new Set(conProd.map(tr => tr.querySelector('.input-id-producto').value))].join(',');
+        const idOrd = document.getElementById('cw_id').value || 0;
+        try {
+            const json = await (await fetch(`${RUTA}/getSaldosProductosAjax?ids=${encodeURIComponent(ids)}&id_bodega=${idBod}&id_orden=${idOrd}`)).json();
+            if (miSeq !== cwSaldosSeq || !json.ok) return; // llegó tarde u otra orden ya se abrió
+            conProd.forEach(tr => {
+                if (!tr.isConnected) return;
+                const id = tr.querySelector('.input-id-producto').value;
+                const st = json.data ? json.data[id] : undefined;
+                cwMostrarStockFila(tr, st === undefined ? null : { controla_stock: true, stock_actual: st });
+            });
+        } catch (e) { console.error('Saldos de la orden', e); }
+    };
+
     window.cwSeleccionarProductoEnFila = function (p, row) {
         row.querySelector('.input-codigo').value = p.codigo || '';
         row.querySelector('.input-descripcion').value = p.nombre || '';
@@ -1290,6 +1334,9 @@
         row.dataset.inventariable = p.inventariable;
         row.dataset.controlaStock = p.controla_stock ? '1' : '0';
         row.querySelector('.input-es-libre').value = '0';
+        // Saldo en la fila: con lector de códigos el Enter elige el producto al
+        // instante y la lista (donde también sale el stock) se cierra sin verse.
+        cwMostrarStockFila(row, p);
         row.querySelector('.input-precio-base-original').value = p.precio_base || 0;
         row.querySelector('.input-ice-pct').value = p.valor_ice || 0;
         row.querySelector('.input-ice-val').value = 0;
@@ -1523,6 +1570,7 @@
 
     // Al cambiar la bodega de la orden, los lotes de cada línea se vuelven a cargar.
     document.getElementById('cw_id_bodega')?.addEventListener('change', () => {
+        cwRefrescarSaldosFilas(); // el saldo de cada línea es el de la nueva bodega
         if (!EMPRESA_CONFIG.facturacion_inventario) return;
         document.querySelectorAll('#cw_tbodyDetalle .row-detalle').forEach(tr => {
             if (tr.dataset.inventariable === '1' && tr.querySelector('.input-id-producto').value) cwCargarLotesFila(tr);
@@ -1613,6 +1661,7 @@
     };
 
     window.cwSeleccionarItemLibre = function (descripcion, row) {
+        cwMostrarStockFila(row, null);
         row.querySelector('.input-descripcion').value = descripcion;
         row.querySelector('.input-id-producto').value = '';
         row.querySelector('.input-codigo').value = '';

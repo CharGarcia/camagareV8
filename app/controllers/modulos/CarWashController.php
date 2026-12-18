@@ -761,6 +761,28 @@ class CarWashController extends BaseModuloController
     }
 
     /**
+     * Saldo de los productos de una orden en su bodega, para mostrarlo en cada línea al
+     * reabrir la orden o cambiar la bodega. GET ids (separados por coma), id_bodega, id_orden.
+     */
+    public function getSaldosProductosAjax(): void
+    {
+        $this->requireLeer();
+        header('Content-Type: application/json');
+        try {
+            $idEmpresa = (int) $_SESSION['id_empresa'];
+            $ids       = array_map('intval', explode(',', (string) ($_GET['ids'] ?? '')));
+            $idBodega  = (int) ($_GET['id_bodega'] ?? 0);
+            $idOrden   = (int) ($_GET['id_orden'] ?? 0);
+            $saldos    = $this->service->saldosProductos($ids, $idEmpresa, $idBodega, $idOrden ?: null);
+            echo json_encode(['ok' => true, 'data' => (object) $saldos]);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            echo json_encode(['ok' => false, 'data' => (object) [], 'error' => $e->getMessage()]);
+        }
+        exit;
+    }
+
+    /**
      * Productos similares con saldo en la bodega de la orden (cuando el elegido no tiene stock).
      * GET id_producto, id_bodega, id_orden (opcional: excluye lo ya consumido por la orden).
      */

@@ -2249,6 +2249,8 @@ $totalPages = $totalPagesOriginal;
         // ”€”€ Lógica de Solo Lectura para la pestaña Recibo de Venta ”€”€
         const esBorrador = st === 'borrador';
         RV_ES_BORRADOR = esBorrador;
+        // Recibo emitido: el saldo de las líneas ya no aplica (ver rvMostrarSaldoFila).
+        if (!esBorrador) document.querySelectorAll('#m-tbodyDetalle .span-saldo-info').forEach(el => el.classList.add('d-none'));
         const tabDetalle = document.getElementById('m-tab-detalle');
         if (tabDetalle) {
             // Deshabilitar inputs, selects y textareas
@@ -3457,6 +3459,38 @@ $totalPages = $totalPagesOriginal;
         if (typeof window.CMG_pintarInfoProducto === 'function') window.CMG_pintarInfoProducto(row, info);
     }
 
+    // --- SALDO DE LA LÍNEA (debajo de la descripción), igual que Factura de Venta ---
+    // Con lector de códigos de barras el Enter elige el producto al instante y la lista
+    // del buscador se cierra sin verse: por eso el saldo queda en la propia línea. Solo
+    // productos inventariables, con "La facturación afecta al inventario" y en borrador;
+    // valor null = esconderlo (servicio, ítem libre, línea sin producto).
+    function rvLineaMuestraSaldo(row) {
+        const inv = row.dataset.inventariable;
+        return !!EMPRESA_CONFIG.facturacion_inventario && RV_ES_BORRADOR
+            && !!row.querySelector('.input-id-producto')?.value
+            && (inv === true || inv === 'true' || inv === '1' || inv === 't')
+            && (row.dataset.tipoProduccion || '01') !== '02';
+    }
+    function rvMostrarSaldoFila(row, valor) {
+        const cont = row.querySelector('.span-saldo-info');
+        const lbl  = row.querySelector('.lbl-saldo-valor');
+        if (!cont || !lbl) return;
+        if (valor === null || valor === undefined || !rvLineaMuestraSaldo(row)) {
+            cont.classList.add('d-none');
+            return;
+        }
+        if (valor === '...') {
+            lbl.textContent = '...';
+            lbl.classList.remove('text-success', 'text-danger');
+        } else {
+            const v = parseFloat(valor) || 0;
+            lbl.textContent = v.toFixed(2);
+            lbl.classList.toggle('text-success', v > 0);
+            lbl.classList.toggle('text-danger', v <= 0);
+        }
+        cont.classList.remove('d-none');
+    }
+
     // --- ÍTEMS ---
     function agregarFila() {
         const tbody = document.getElementById('m-tbodyDetalle');
@@ -3611,6 +3645,9 @@ $totalPages = $totalPagesOriginal;
             row.dataset.idProducto = p.id;
             row.dataset.tipoProduccion = p.tipo_produccion || '01';
             row.dataset.inventariable = p.inventariable;
+            // El saldo de este producto lo pinta cargarLotesFila(); mientras, no queda
+            // a la vista el del producto que tenía antes la línea.
+            rvMostrarSaldoFila(row, null);
             row.querySelector('.input-precio-base-original').value = p.precio_base;
             row.querySelector('.input-casillero').value = p.id_casillero_venta || '';
             row.querySelector('.input-codigo-auxiliar').value = p.codigo_auxiliar || '';
@@ -4056,6 +4093,7 @@ $totalPages = $totalPagesOriginal;
                 dropdownGlobal.classList.add('d-none');
                 tr.querySelector('.input-id-producto').value = '';
                 rvPintarInfoProducto(tr, null);
+                rvMostrarSaldoFila(tr, null);
             }
             if (e.key === 'Enter') {
                 e.preventDefault(); // la descripción va en una sola línea
@@ -4089,6 +4127,7 @@ $totalPages = $totalPagesOriginal;
                 dropdownGlobal.classList.add('d-none');
                 tr.querySelector('.input-id-producto').value = '';
                 rvPintarInfoProducto(tr, null);
+                rvMostrarSaldoFila(tr, null);
             }
             if (e.key === 'Enter') {
                 e.preventDefault();
@@ -4159,15 +4198,13 @@ $totalPages = $totalPagesOriginal;
         const idBod = row.querySelector('.select-bodega')?.value || document.getElementById('m-select-bodega')?.value;
         const selLote = row.querySelector('.input-lote');
         const selCad = row.querySelector('.input-caducidad');
-        const lblSaldo = row.querySelector('.lbl-saldo-valor');
-        const contSaldo = row.querySelector('.span-saldo-info');
         const idVenta = RV_ID_ACTIVO || 0;
 
-        if (!idProd || !idBod) return;
+        if (!idProd || !idBod) { rvMostrarSaldoFila(row, null); return; }
 
         try {
-            if (contSaldo) contSaldo.classList.remove('d-none');
-            if (lblSaldo) lblSaldo.textContent = '...';
+            // Saldo de la línea a la vista (ver rvMostrarSaldoFila): mientras se consulta, "...".
+            rvMostrarSaldoFila(row, '...');
 
             if (selLote) {
                 selLote.innerHTML = '<option value="">Cargando...</option>';
@@ -4215,7 +4252,7 @@ $totalPages = $totalPagesOriginal;
                 row.dataset.stockTotal = totalConvertido.toFixed(2);
 
                 // Mostrar saldo general inicialmente
-                if (lblSaldo) lblSaldo.textContent = row.dataset.stockTotal;
+                rvMostrarSaldoFila(row, row.dataset.stockTotal);
 
                 if (json.data && json.data.length > 0) {
                     const lotes = json.data;
@@ -4245,9 +4282,9 @@ $totalPages = $totalPagesOriginal;
                     const actualizarSaldoLote = (sel) => {
                         const opt = sel.options[sel.selectedIndex];
                         if (opt && opt.value !== '') {
-                            if (lblSaldo) lblSaldo.textContent = parseFloat(opt.dataset.stock || 0).toFixed(2);
+                            rvMostrarSaldoFila(row, opt.dataset.stock || 0);
                         } else {
-                            if (lblSaldo) lblSaldo.textContent = parseFloat(row.dataset.stockTotal || 0).toFixed(2);
+                            rvMostrarSaldoFila(row, row.dataset.stockTotal || 0);
                         }
                     };
 
@@ -4327,7 +4364,7 @@ $totalPages = $totalPagesOriginal;
                     }
                 }
             } else {
-                if (lblSaldo) lblSaldo.textContent = '0.00';
+                rvMostrarSaldoFila(row, 0);
                 if (selLote) selLote.innerHTML = '<option value="">Sin Stock</option>';
                 if (selCad) selCad.innerHTML = '<option value="">Sin Stock</option>';
                 // Sin stock actual pero con lote guardado (recibo migrado/histórico):
@@ -4347,6 +4384,7 @@ $totalPages = $totalPagesOriginal;
             }
         } catch (e) {
             console.error('Error cargando lotes', e);
+            rvMostrarSaldoFila(row, null); // no dejar "..." a la vista
         } finally {
             if (selLote) selLote.disabled = !RV_ES_BORRADOR;
         }
@@ -4442,6 +4480,7 @@ $totalPages = $totalPagesOriginal;
         row.querySelector('.input-descripcion').value = descripcion;
         row.querySelector('.input-id-producto').value = ''; // Sin ID de producto
         rvPintarInfoProducto(row, null);
+        rvMostrarSaldoFila(row, null);
         // Si el usuario ya escribió un código propio en la columna "Código" (que no
         // coincidió con ningún producto existente, o si coincidiera ya se habría
         // autoseleccionado), se respeta y se usa como código del nuevo producto al

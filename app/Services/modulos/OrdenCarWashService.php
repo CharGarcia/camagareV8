@@ -281,6 +281,26 @@ class OrdenCarWashService
     }
 
     /**
+     * Saldo de varios productos en la bodega de la orden (id_producto => saldo), con la
+     * misma regla que el buscador del detalle: lo que ya consumió esta orden no resta.
+     * Se usa al reabrir una orden guardada y al cambiar su bodega. Productos sin
+     * movimientos en la bodega salen con 0.
+     */
+    public function saldosProductos(array $idProductos, int $idEmpresa, int $idBodega, ?int $idOrden): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $idProductos), fn ($i) => $i > 0)));
+        if ($idBodega <= 0 || !$ids) return [];
+        $ids = array_slice($ids, 0, 500);
+        $stock = (new \App\repositories\modulos\InventarioRepository())->getStockActualPorProductos(
+            $ids, $idBodega, $idEmpresa,
+            $idOrden ?: null, $idOrden ? self::REF_TIPO : null
+        );
+        $res = [];
+        foreach ($ids as $id) $res[$id] = round((float) ($stock[$id] ?? 0), 2);
+        return $res;
+    }
+
+    /**
      * Forma de pago SRI del documento que se emite desde la orden. Misma cascada que
      * Factura de Venta, el POS y la carga de facturas (ver PosVentaService::resolverCodigoSriPago):
      *   1. la forma de pago SRI de la ficha del CLIENTE (clientes.id_forma_pago_sri);
