@@ -6,7 +6,10 @@
  */
 ?>
 <style>
-    #offcanvasAsistenteIa { width: 440px; max-width: 100vw; }
+    /* Sobre el encabezado y el menú (z-index 5000 en app.css) y debajo de los modales (5060) y de
+       SweetAlert, para que un asiento o una confirmación abiertos desde la página se vean encima.
+       Sin fondo (data-bs-backdrop="false"), así que no hay .offcanvas-backdrop que acotar. */
+    #offcanvasAsistenteIa { width: 440px; max-width: 100vw; z-index: 5058 !important; }
     #offcanvasAsistenteIa .eia-mensajes { flex: 1 1 auto; overflow-y: auto; background: #f8f9fa; }
     #offcanvasAsistenteIa .eia-burbuja { max-width: 92%; font-size: .82rem; line-height: 1.4; white-space: normal; word-wrap: break-word; }
     #offcanvasAsistenteIa .eia-user { background: #0d6efd; color: #fff; margin-left: auto; }
