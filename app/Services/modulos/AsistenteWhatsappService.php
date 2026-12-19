@@ -679,8 +679,14 @@ class AsistenteWhatsappService
         return [null, $this->textoListaEmpresas($empresas)];
     }
 
-    /** @return array{proveedor:IaProviderHerramientasInterface, modelo:string, api_key:string}|array{error:string} */
-    private function proveedorIa(string $modo, int $idEmpresa): array
+    /**
+     * IA del turno según el modo de la empresa: compartido = la central de CaMaGaRe con sus
+     * frenos; propio (o apagado) = la de IA Soporte de la empresa. También la usa el asistente de
+     * ajustes de Estados Financieros (AjustesEeffService).
+     *
+     * @return array{proveedor:IaProviderHerramientasInterface, modelo:string, api_key:string}|array{error:string}
+     */
+    public function proveedorIa(string $modo, int $idEmpresa): array
     {
         if ($modo === 'compartido') {
             $g = $this->repo->configGlobal() ?? [];

@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Rules\modulos;
+
+/**
+ * Validaciones del asistente de ajustes con IA en Estados Financieros
+ * (docs/diseno/asistente-ajustes-eeff.md). Fase 1: acceso, mensaje, contexto del reporte y
+ * entradas de las herramientas de solo lectura.
+ */
+class AjustesEeffRules
+{
+    public const MAX_MENSAJE = 2000;
+    public const MAX_MOVIMIENTOS = 60;
+    /** Años máximos de un rango (consultas más largas son lentas y no aportan al diagnóstico). */
+    public const MAX_ANIOS_RANGO = 3;
+    /** Mensajes del historial que se le mandan a la IA en cada turno. */
+    public const MAX_HISTORIAL = 20;
+    /** Turnos con IA por usuario y día (freno anti-abuso, además de los créditos). */
+    public const MAX_TURNOS_DIA = 60;
+
+    public const TIPOS_ESTADO = ['situacion', 'resultados', 'cambios_patrimonio', 'flujo_efectivo'];
+    /** Tipos de reporte de la pantalla desde los que se abre el panel. */
+    public const TIPOS_REPORTE = ['situacion', 'resultados', 'situacion_periodos', 'resultados_periodos', 'patente', 'ecp', 'efe'];
+
+    /**
+     * §9 del diseño (decisión 1): niveles 2 y 3, y nivel 1 con permiso Crear en Asientos
+     * Contables. El acceso al módulo (Ver) lo exige antes el controlador.
+     */
+    public static function puedeUsar(int $nivel, array $permAsientos): bool
+    {
+        return $nivel >= 2 || !empty($permAsientos['crear']);
+    }
+
+    public static function mensaje(string $texto): string
+    {
+        $texto = trim($texto);
+        if ($texto === '') {
+            throw new \InvalidArgumentException('Escriba su consulta.');
+        }
+        if (mb_strlen($texto) > self::MAX_MENSAJE) {
+            throw new \InvalidArgumentException('El mensaje es muy largo (máximo ' . self::MAX_MENSAJE . ' caracteres).');
+        }
+        return $texto;
+    }
+
+    public static function tipoReporte(string $tipo): string
+    {
+        return in_array($tipo, self::TIPOS_REPORTE, true) ? $tipo : 'situacion';
+    }
+
+    /** @return array{0:string,1:string} fechas válidas, inicio <= fin, rango acotado */
+    public static function rango(string $desde, string $hasta): array
+    {
+        $d = self::fecha($desde);
+        $h = self::fecha($hasta);
+        if ($d === null || $h === null) {
+            throw new \InvalidArgumentException('Las fechas del reporte no son válidas.');
+        }
+        if ($d > $h) {
+            throw new \InvalidArgumentException('La fecha inicial es posterior a la final.');
+        }
+        if ((new \DateTimeImmutable($d))->modify('+' . self::MAX_ANIOS_RANGO . ' years') < new \DateTimeImmutable($h)) {
+            throw new \InvalidArgumentException('El rango no puede pasar de ' . self::MAX_ANIOS_RANGO . ' años.');
+        }
+        return [$d, $h];
+    }
+
+    /** Rango de una herramienta: el que pidió la IA (validado) o el del reporte abierto. */
+    public static function rangoHerramienta(array $in, string $desdeReporte, string $hastaReporte): array
+    {
+        $d = isset($in['desde']) && $in['desde'] !== '' ? (string) $in['desde'] : $desdeReporte;
+        $h = isset($in['hasta']) && $in['hasta'] !== '' ? (string) $in['hasta'] : $hastaReporte;
+        return self::rango($d, $h);
+    }
+
+    public static function fecha(string $f): ?string
+    {
+        $dt = \DateTimeImmutable::createFromFormat('!Y-m-d', trim($f));
+        return $dt && $dt->format('Y-m-d') === trim($f) ? $dt->format('Y-m-d') : null;
+    }
+
+    /** Código de cuenta: dígitos y puntos (va a un LIKE preparado, pero se acota igual). */
+    public static function codigoCuenta(string $codigo): string
+    {
+        $codigo = trim($codigo);
+        if (!preg_match('/^\d+(\.\d+)*$/', $codigo) || strlen($codigo) > 40) {
+            throw new \InvalidArgumentException('Código de cuenta no válido: use el código del plan de cuentas (p. ej. 1.1.01.01).');
+        }
+        return $codigo;
+    }
+
+    public static function claveModulo(string $modulo): string
+    {
+        $modulo = trim($modulo);
+        if (!preg_match('/^[a-z_]{2,40}$/', $modulo)) {
+            throw new \InvalidArgumentException('Módulo no reconocido para el cuadre.');
+        }
+        return $modulo;
+    }
+
+    public static function textoBusqueda(string $texto): string
+    {
+        $texto = trim(mb_substr($texto, 0, 80));
+        if (mb_strlen($texto) < 2) {
+            throw new \InvalidArgumentException('Escriba al menos 2 caracteres para buscar una cuenta.');
+        }
+        return $texto;
+    }
+}

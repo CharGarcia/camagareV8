@@ -46,6 +46,11 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                     <i class="bi bi-journal-check"></i><span class="d-none d-md-inline ms-1">Presentación anual</span>
                 </button>
                 <?php endif; ?>
+                <?php if (!empty($puedeAsistenteIa)): // Asistente de ajustes con IA (fase 1: diagnóstico, solo lectura) ?>
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="EIA_abrir()" title="Pregúntele a la IA por qué un saldo, un descuadre o un control no está bien">
+                    <i class="bi bi-stars"></i><span class="d-none d-md-inline ms-1">Asistente IA</span>
+                </button>
+                <?php endif; ?>
                 <?php // «Personalizar»: columnas, orientación del PDF y filtros visibles (usuario y, niveles 2-3, empresa). ?>
                 <?= \App\Helpers\ColumnasReporte::boton($rutaModulo) ?>
             </div>
@@ -1787,6 +1792,12 @@ require MVC_APP . '/views/partials/comprobacion_contable_modal.php';
 <?php // Presentación anual (Presentación Supercias): 4 estados comparativos y notas explicativas. ?>
 <?php include __DIR__ . '/modal_presentacion_anual.php'; ?>
 <script src="<?= $base ?>/js/modulos/estados_financieros_presentacion.js?v=<?= asset_ver('/js/modulos/estados_financieros_presentacion.js') ?>"></script>
+<?php endif; ?>
+
+<?php // Panel «Asistente IA» (docs/diseno/asistente-ajustes-eeff.md). ?>
+<?php if (!empty($puedeAsistenteIa)): ?>
+<?php include __DIR__ . '/panel_asistente_ia.php'; ?>
+<script src="<?= $base ?>/js/modulos/estados_financieros_asistente_ia.js?v=<?= asset_ver('/js/modulos/estados_financieros_asistente_ia.js') ?>"></script>
 <?php endif; ?>
 
 <?php // Ventana «Personalizar» (columnas, orientación del PDF y filtros). ?>

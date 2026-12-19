@@ -81,6 +81,8 @@ class EstadosFinancierosController extends BaseModuloController
             'columnasEf' => $this->columnasPantalla($idEmpresa),
             // "Generar asiento de ajuste" del cuadre con módulos: solo con permiso de crear asientos.
             'permAsientos' => \App\Helpers\Permisos::porRuta('modulos/asientos_contables'),
+            // Botón «Asistente IA» (diagnóstico de ajustes): niveles 2-3 y quien puede crear asientos.
+            'puedeAsistenteIa' => \App\Rules\modulos\AjustesEeffRules::puedeUsar((int) ($_SESSION['nivel'] ?? 1), \App\Helpers\Permisos::porRuta('modulos/asientos_contables')),
             'fullWidth' => true
         ]);
     }
@@ -913,6 +915,97 @@ class EstadosFinancierosController extends BaseModuloController
         } catch (\Throwable $th) {
             \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['success' => false, 'error' => $th->getMessage()]);
+        }
+    }
+
+    // ─── Asistente de ajustes con IA (docs/diseno/asistente-ajustes-eeff.md) ───
+    // Fase 1: diagnóstico de solo lectura. Lo usan niveles 2 y 3 y los de nivel 1 con permiso
+    // Crear en Asientos Contables (AjustesEeffRules::puedeUsar). Cada usuario ve sus conversaciones.
+
+    /** Exige Ver en el módulo y acceso al asistente; devuelve [idEmpresa activa, idUsuario]. */
+    private function requireAsistenteIa(): array
+    {
+        $this->requireLeer();
+        if (!\App\Rules\modulos\AjustesEeffRules::puedeUsar((int) ($_SESSION['nivel'] ?? 1), \App\Helpers\Permisos::porRuta('modulos/asientos_contables'))) {
+            $this->json(['success' => false, 'error' => 'No tiene acceso al asistente de ajustes: lo usan los administradores y quienes pueden crear asientos contables.'], 403);
+        }
+        return [(int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario']];
+    }
+
+    public function asistenteIaEstadoAjax(): void
+    {
+        try {
+            [$idEmpresa, $idUsuario] = $this->requireAsistenteIa();
+            $this->json(['success' => true, 'data' => \App\Services\modulos\AjustesEeffService::crear()->estado($idEmpresa, $idUsuario)]);
+        } catch (\Throwable $th) {
+            \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['success' => false, 'error' => 'No se pudo abrir el asistente.']);
+        }
+    }
+
+    public function asistenteIaConversacionAjax(): void
+    {
+        try {
+            [$idEmpresa, $idUsuario] = $this->requireAsistenteIa();
+            $d = \App\Services\modulos\AjustesEeffService::crear()->conversacion((int) ($_GET['id'] ?? 0), $idEmpresa, $idUsuario);
+            $d ? $this->json(['success' => true, 'data' => $d]) : $this->json(['success' => false, 'error' => 'La conversación no existe.']);
+        } catch (\Throwable $th) {
+            \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['success' => false, 'error' => 'No se pudo cargar la conversación.']);
+        }
+    }
+
+    /**
+     * POST mensaje, id_conversacion. Los filtros del reporte van en la URL (?fecha_inicio=…), igual
+     * que en los demás endpoints: filtrosReporte() valida el establecimiento y los filtros ocultos.
+     */
+    public function asistenteIaEnviarAjax(): void
+    {
+        try {
+            [$idEmpresa, $idUsuario] = $this->requireAsistenteIa();
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                $this->json(['success' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $f = $this->filtrosReporte();
+            if ($f['todos']) {
+                $this->empresaReporte(); // lanza "elija un establecimiento"
+            }
+            $etiquetas = $this->establecimientosAccesibles();
+            $ctx = [
+                'id_empresa'   => $f['id_empresa'],
+                'etiqueta'     => $etiquetas[$f['id_empresa']] ?? (string) ($_SESSION['empresa_nombre'] ?? 'Empresa activa'),
+                'tipo_reporte' => (string) ($_GET['tipo_reporte'] ?? 'situacion'),
+                'fecha_inicio' => (string) $f['fecha_inicio'],
+                'fecha_fin'    => (string) $f['fecha_fin'],
+                'centro_costo' => $f['centro_costo'],
+                'proyecto'     => $f['proyecto'],
+            ];
+            $usuario = ['id' => $idUsuario, 'nivel' => (int) ($_SESSION['nivel'] ?? 1), 'nombre' => (string) ($_SESSION['nombre'] ?? '')];
+            $idConv = (int) ($_POST['id_conversacion'] ?? 0) ?: null;
+            $r = \App\Services\modulos\AjustesEeffService::crear()->enviar($usuario, $idEmpresa, $ctx, $idConv, (string) ($_POST['mensaje'] ?? ''));
+            $this->json(['success' => true, 'data' => $r]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['success' => false, 'error' => $e->getMessage()]);
+        } catch (\Throwable $th) {
+            \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['success' => false, 'error' => get_class($th) === Exception::class ? $th->getMessage() : 'No se pudo procesar la consulta.']);
+        }
+    }
+
+    public function asistenteIaEliminarAjax(): void
+    {
+        try {
+            [$idEmpresa, $idUsuario] = $this->requireAsistenteIa();
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                $this->json(['success' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            \App\Services\modulos\AjustesEeffService::crear()->eliminarConversacion((int) ($_POST['id'] ?? 0), $idEmpresa, $idUsuario);
+            $this->json(['success' => true]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['success' => false, 'error' => $e->getMessage()]);
+        } catch (\Throwable $th) {
+            \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['success' => false, 'error' => 'No se pudo eliminar la conversación.']);
         }
     }
 
