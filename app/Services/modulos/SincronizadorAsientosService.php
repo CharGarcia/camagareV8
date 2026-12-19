@@ -397,6 +397,60 @@ class SincronizadorAsientosService
         return $out;
     }
 
+    /**
+     * Facturas de venta sin asiento del rango que el motor NO puede contabilizar porque no tienen
+     * valor (p. ej. descuento del 100 % sin cuenta de Descuento configurada): el SQL de detección
+     * solo descarta las que están en cero sin descuento, propina ni costo, así que estas seguían
+     * contándose como «Faltan asientos» en el reporte mientras el aviso de pendientes decía que
+     * no requieren configuración. Se le pregunta al mismo builder en vista previa (no guarda nada)
+     * solo por las candidatas en cero —pocas—, para que los dos avisos digan lo mismo.
+     */
+    private function facturasEnCeroSinValor(\PDO $db, array $t, string $desde, string $hasta): int
+    {
+        $idEmpresa = (int) (array_values($t['params'])[0] ?? 0);
+        if ($idEmpresa <= 0) {
+            return 0;
+        }
+        $enTx = $db->inTransaction();
+        try {
+            if ($enTx) { $db->exec('SAVEPOINT facturas_en_cero'); }
+            $st = $db->prepare("SELECT v.id, v.id_cliente
+                                  FROM ({$t['sql']}) AS _pr
+                                  JOIN ventas_cabecera v ON v.id = _pr.id
+                                 WHERE v.id_asiento_contable IS NULL
+                                   AND COALESCE(v.importe_total, 0) <= 0
+                                   AND COALESCE(v.total_sin_impuestos, 0) <= 0
+                                   AND CAST(v.fecha_emision AS DATE) BETWEEN CAST(? AS DATE) AND CAST(? AS DATE)
+                                 LIMIT 200");
+            $st->execute(array_merge(array_values($t['params']), [$desde, $hasta]));
+            $candidatas = $st->fetchAll(\PDO::FETCH_ASSOC);
+            if ($enTx) { $db->exec('RELEASE SAVEPOINT facturas_en_cero'); }
+        } catch (\Throwable $e) {
+            if ($enTx) { $db->exec('ROLLBACK TO SAVEPOINT facturas_en_cero'); }
+            return 0;
+        }
+
+        $sinValor = 0;
+        $builder  = new \App\Services\modulos\AsientoBuilderService();
+        foreach ($candidatas as $c) {
+            if ($enTx) { $db->exec('SAVEPOINT factura_en_cero_previa'); }
+            try {
+                $builder->generarAsientoSugerido($idEmpresa, 'ventas_factura', [
+                    'id_venta'         => (int) $c['id'],
+                    'id_empresa'       => $idEmpresa,
+                    'id_cliente'       => (int) ($c['id_cliente'] ?? 0),
+                    '__vista_previa__' => true,
+                ]);
+            } catch (\Throwable $e) {
+                if (str_contains(mb_strtolower($e->getMessage(), 'UTF-8'), 'que contabilizar')) {
+                    $sinValor++;
+                }
+            }
+            if ($enTx) { $db->exec('ROLLBACK TO SAVEPOINT factura_en_cero_previa'); }
+        }
+        return $sinValor;
+    }
+
     /** « y 12 más» cuando la muestra no los lista todos. */
     private static function yMas(int $total, int $mostrados): string
     {
@@ -432,6 +486,9 @@ class SincronizadorAsientosService
             } catch (\Throwable $e) {
                 if ($enTx) { $db->exec('ROLLBACK TO SAVEPOINT conteo_pendientes_rango'); }
                 continue;
+            }
+            if ($n > 0 && ($t['clave'] ?? '') === 'facturas_venta') {
+                $n -= $this->facturasEnCeroSinValor($db, $t, $desde, $hasta);
             }
             if ($n > 0) {
                 $porModulo[$t['nombre']] = ($porModulo[$t['nombre']] ?? 0) + $n;
