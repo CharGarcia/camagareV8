@@ -404,14 +404,19 @@ class SincronizadorAsientosService
      * contándose como «Faltan asientos» en el reporte mientras el aviso de pendientes decía que
      * no requieren configuración. Se le pregunta al mismo builder en vista previa (no guarda nada)
      * solo por las candidatas en cero —pocas—, para que los dos avisos digan lo mismo.
+     * Sin rango ($desde/$hasta null) mira todas: lo usa el conteo del aviso de pendientes.
+     * Corre dentro de una transacción propia que siempre se revierte si quien llama no tiene una.
      */
-    private function facturasEnCeroSinValor(\PDO $db, array $t, string $desde, string $hasta): int
+    private function facturasEnCeroSinValor(\PDO $db, array $t, ?string $desde = null, ?string $hasta = null): int
     {
         $idEmpresa = (int) (array_values($t['params'])[0] ?? 0);
         if ($idEmpresa <= 0) {
             return 0;
         }
-        $enTx = $db->inTransaction();
+        $propia = !$db->inTransaction();
+        if ($propia) { $db->beginTransaction(); }
+        $enTx = true;
+        $conRango = $desde !== null && $hasta !== null;
         try {
             if ($enTx) { $db->exec('SAVEPOINT facturas_en_cero'); }
             $st = $db->prepare("SELECT v.id, v.id_cliente
@@ -420,13 +425,14 @@ class SincronizadorAsientosService
                                  WHERE v.id_asiento_contable IS NULL
                                    AND COALESCE(v.importe_total, 0) <= 0
                                    AND COALESCE(v.total_sin_impuestos, 0) <= 0
-                                   AND CAST(v.fecha_emision AS DATE) BETWEEN CAST(? AS DATE) AND CAST(? AS DATE)
+                                   " . ($conRango ? "AND CAST(v.fecha_emision AS DATE) BETWEEN CAST(? AS DATE) AND CAST(? AS DATE)" : '') . "
                                  LIMIT 200");
-            $st->execute(array_merge(array_values($t['params']), [$desde, $hasta]));
+            $st->execute(array_merge(array_values($t['params']), $conRango ? [$desde, $hasta] : []));
             $candidatas = $st->fetchAll(\PDO::FETCH_ASSOC);
             if ($enTx) { $db->exec('RELEASE SAVEPOINT facturas_en_cero'); }
         } catch (\Throwable $e) {
             if ($enTx) { $db->exec('ROLLBACK TO SAVEPOINT facturas_en_cero'); }
+            if ($propia && $db->inTransaction()) { $db->rollBack(); }
             return 0;
         }
 
@@ -448,6 +454,7 @@ class SincronizadorAsientosService
             }
             if ($enTx) { $db->exec('ROLLBACK TO SAVEPOINT factura_en_cero_previa'); }
         }
+        if ($propia && $db->inTransaction()) { $db->rollBack(); }
         return $sinValor;
     }
 
@@ -776,7 +783,13 @@ class SincronizadorAsientosService
             try {
                 $st = $db->prepare("SELECT COUNT(*) FROM (" . $t['sql'] . ") AS _pend");
                 $st->execute($t['params']);
-                $total += (int) $st->fetchColumn();
+                $n = (int) $st->fetchColumn();
+                // Facturas en cero que el motor no contabiliza ("no requieren configuración"):
+                // no son pendientes, o el aviso pediría generar algo que nunca se generará.
+                if ($n > 0 && ($t['clave'] ?? '') === 'facturas_venta') {
+                    $n = max(0, $n - $this->facturasEnCeroSinValor($db, $t));
+                }
+                $total += $n;
             } catch (\Throwable $e) {
                 // Tabla o columna inexistente (migración pendiente): se omite sin romper.
             }

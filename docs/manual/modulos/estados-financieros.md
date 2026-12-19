@@ -25,7 +25,9 @@ informes.
 
 Los estados financieros solo son fiables si la contabilidad está completa. Por
 eso, al abrir el módulo, el sistema **pregunta si desea generar los asientos
-pendientes** cuando detecta documentos sin contabilizar.
+pendientes** cuando detecta documentos sin contabilizar. No cuenta las facturas de
+venta en cero que no tienen valor que contabilizar (p. ej. descuento del 100 % sin
+cuenta de Descuento): esas no requieren configuración y nunca tendrán asiento.
 
 Mientras busca, abajo a la derecha aparece el aviso **Buscando asientos
 contables pendientes…** con el tiempo que lleva; el botón **Mostrar** queda
@@ -1102,7 +1104,7 @@ Consulta la contabilidad con las mismas cifras de este módulo (solo documentos 
 - **No veo el botón Asistente IA**: lo ven los niveles 2 y 3 y quien tiene permiso Crear en Asientos Contables.
 ## Historial de cambios
 
-- **1.46** (19-12-2026) — Nuevo **Asistente IA**: panel para preguntar por qué un saldo, un descuadre o un control no está bien y qué corregir. Solo consulta (no crea asientos); usa los créditos del Asistente WhatsApp o la IA propia de la empresa.
+- **1.46** (19-12-2026) — Nuevo **Asistente IA**: panel para preguntar por qué un saldo, un descuadre o un control no está bien y qué corregir. Solo consulta (no crea asientos); usa los créditos del Asistente WhatsApp o la IA propia de la empresa. El aviso de asientos pendientes al abrir el módulo ya no cuenta las facturas en cero sin valor que contabilizar (seguía diciendo «1 pendiente» aunque «Generar ahora» no tenía nada que generar).
 - **1.45** (19-12-2026) — El control **Faltan asientos** ya no cuenta las facturas de venta en cero que no tienen valor que contabilizar (p. ej. descuento del 100 % sin cuenta de Descuento): son las mismas que el aviso de asientos pendientes muestra como «no requieren configuración».
 - **1.44** (17-12-2026) — **Tablas de referencia por cantón**: Quito y Guayaquil ya vienen cargadas; una empresa sin tabla propia usa la de su cantón; al guardar su tabla, la empresa puede compartirla como referencia (reemplazar una existente solo lo hace el superadministrador). Botón **Copiar a mi tabla**.
 - **1.43** (17-12-2026) — Nuevo tipo de reporte **Patente municipal y 1,5 por mil**: valor aproximado de los dos impuestos con el Estado de Situación del año anterior, con la **Tabla de la patente** de la ordenanza de cada cantón, el campo de pasivos contingentes, PDF y Excel.
