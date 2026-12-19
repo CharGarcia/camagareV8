@@ -5,7 +5,7 @@ categoria: Contabilidad
 ruta_modulo: modulos/estados_financieros
 tipo: modulo
 visibilidad: todos
-etiquetas: comparar con ventas, comparar con compras, ventas menos notas de credito, ventas vs ingresos, compras vs gastos, diferencia por mes, estados financieros, cuadre con modulos, cartera migrada no cuadra, cuentas por cobrar migradas, proveedores migrados, asientos migrados, ventas migradas no cuadran, cuenta del sistema anterior, compras vs gastos, gastos no cuadran con compras, cuadre de gastos, compras sin asiento, ventas vs contabilidad, ventas no cuadran con ingresos, cuadre de ventas, costo de ventas vs kardex, cuadre del estado de resultados, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior, datos societarios, socios, accionistas, nomina de socios, administradores, gerente general, presidente, comisario, capital suscrito, capital pagado, expediente supercias, objeto social, niif para pymes, marco contable, representante legal, correo del contador, personalizar, quitar columna codigo, ocultar filtros, pdf horizontal, presentacion anual, paquete anual, estados financieros comparativos, año anterior, notas explicativas, notas a los estados financieros, supercias, superintendencia de compañias, balance anual, estado de cambios en el patrimonio pdf, estado de flujos de efectivo pdf, cerrar presentacion, actualizar cifras, informe de gerencia, informe del gerente, informe del comisario, acta de junta general, acta de junta universal, junta ordinaria, quorum, convocatoria, destino de utilidades, reserva legal, dividendos, utilidades acumuladas, nomina de administradores, documentos para la superintendencia, aprobacion de balances, firma electronica, firmar balances, firmar estados financieros, firma del contador, firma de socios, p12, pfx, firmaec, enlace de firma, firmar por correo, documentos firmados, varias firmas en un pdf, zip, paquete de entrega, cargar a la superintendencia, portal supercias, informe de auditoria externa, auditoria externa, anexos, subir pdf, primer ejercicio, primer año, compañia nueva, sin año anterior, sin comparativo, un solo año, borrador del informe, redactar informe de gerencia, redactar acta, sello de firma, firma visible, firmado electronicamente por, ver la firma en el pdf, integridad del balance, controles del balance, asientos anulados no suman, partida doble, asientos repetidos, saldos iniciales, asiento de apertura, documentos sin asiento, comparar con cuentas por cobrar, comparar con cuentas por pagar, comparar con bancos, cartera vs contabilidad, bancos vs contabilidad, saldo por mes, boton comparar, comparar costo de ventas, comparar caja, comparar inventarios, comparar anticipos, comparar activos fijos, patente municipal, patente, impuesto de patente, 1.5 por mil, 1,5 por mil, uno punto cinco por mil, activos totales, impuesto municipal, municipio, ordenanza, tabla de la patente, cuanto pago de patente, pasivo corriente, pasivos contingentes, cootad, patente quito, patente guayaquil, tabla de referencia, compartir tabla, tarifa unica 15 dolares, no obligados a llevar contabilidad, asistente ia, inteligencia artificial, chat, preguntar a la ia, caja en negativo, saldo negativo, saldo contrario, cuadrar el balance, ajustes, asiento de ajuste, reclasificacion, por que no cuadra, diagnostico, creditos del asistente
+etiquetas: comparar con ventas, comparar con compras, ventas menos notas de credito, ventas vs ingresos, compras vs gastos, diferencia por mes, estados financieros, cuadre con modulos, cartera migrada no cuadra, cuentas por cobrar migradas, proveedores migrados, asientos migrados, ventas migradas no cuadran, cuenta del sistema anterior, compras vs gastos, gastos no cuadran con compras, cuadre de gastos, compras sin asiento, ventas vs contabilidad, ventas no cuadran con ingresos, cuadre de ventas, costo de ventas vs kardex, cuadre del estado de resultados, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior, datos societarios, socios, accionistas, nomina de socios, administradores, gerente general, presidente, comisario, capital suscrito, capital pagado, expediente supercias, objeto social, niif para pymes, marco contable, representante legal, correo del contador, personalizar, quitar columna codigo, ocultar filtros, pdf horizontal, presentacion anual, paquete anual, estados financieros comparativos, año anterior, notas explicativas, notas a los estados financieros, supercias, superintendencia de compañias, balance anual, estado de cambios en el patrimonio pdf, estado de flujos de efectivo pdf, cerrar presentacion, actualizar cifras, informe de gerencia, informe del gerente, informe del comisario, acta de junta general, acta de junta universal, junta ordinaria, quorum, convocatoria, destino de utilidades, reserva legal, dividendos, utilidades acumuladas, nomina de administradores, documentos para la superintendencia, aprobacion de balances, firma electronica, firmar balances, firmar estados financieros, firma del contador, firma de socios, p12, pfx, firmaec, enlace de firma, firmar por correo, documentos firmados, varias firmas en un pdf, zip, paquete de entrega, cargar a la superintendencia, portal supercias, informe de auditoria externa, auditoria externa, anexos, subir pdf, primer ejercicio, primer año, compañia nueva, sin año anterior, sin comparativo, un solo año, borrador del informe, redactar informe de gerencia, redactar acta, sello de firma, firma visible, firmado electronicamente por, ver la firma en el pdf, integridad del balance, controles del balance, asientos anulados no suman, partida doble, asientos repetidos, saldos iniciales, asiento de apertura, documentos sin asiento, comparar con cuentas por cobrar, comparar con cuentas por pagar, comparar con bancos, cartera vs contabilidad, bancos vs contabilidad, saldo por mes, boton comparar, comparar costo de ventas, comparar caja, comparar inventarios, comparar anticipos, comparar activos fijos, patente municipal, patente, impuesto de patente, 1.5 por mil, 1,5 por mil, uno punto cinco por mil, activos totales, impuesto municipal, municipio, ordenanza, tabla de la patente, cuanto pago de patente, pasivo corriente, pasivos contingentes, cootad, patente quito, patente guayaquil, tabla de referencia, compartir tabla, tarifa unica 15 dolares, no obligados a llevar contabilidad, asistente ia, inteligencia artificial, chat, preguntar a la ia, caja en negativo, saldo negativo, saldo contrario, cuadrar el balance, ajustes, asiento de ajuste, reclasificacion, por que no cuadra, diagnostico, creditos del asistente, propuesta de asiento, asiento borrador, ajuste asistido
 version: 1.46
 orden: 50
 estado: activo
@@ -1034,14 +1034,19 @@ año anterior no aparece en el reporte de este año.
 
 ## Asistente de ajustes con IA: preguntar por qué un saldo o un balance no está bien
 
-El botón **Asistente IA** (junto a **Personalizar**) abre un panel a la derecha donde puede preguntarle a la inteligencia artificial, con sus propias palabras, por qué algo de los estados financieros no está bien y qué conviene corregir. Por ejemplo:
+El botón **Asistente IA** (junto a **Personalizar**) abre un panel a la derecha donde puede preguntarle a la inteligencia artificial, con sus propias palabras, por qué algo de los estados financieros no está bien y qué conviene corregir. Cuando hace falta un ajuste, el asistente **propone el asiento**; usted decide si lo crea como borrador. Por ejemplo:
 
 - «¿Por qué Caja está en negativo? ¿Cómo la cruzo con Bancos?»
 - «Explícame los controles de integridad de este balance.»
 - «¿Las ventas y el costo de ventas cuadran con los módulos?»
 - «¿El efectivo final del flujo de efectivo cuadra con el Estado de Situación?»
+- «Hazme el asiento para cruzar Caja, que está en negativo, contra Bancos.»
 
-El asistente trabaja con el **reporte, las fechas, el establecimiento, el centro de costo y el proyecto que tiene elegidos** en la pantalla; si en la pregunta pide otro período, usa ese.
+El asistente trabaja con el **reporte, las fechas, el establecimiento, el centro de costo y el proyecto que tiene elegidos** en la pantalla en el momento de enviar cada pregunta; si en la pregunta pide otro período, usa ese.
+
+- Toma lo que está escrito en los filtros, aunque todavía no haya pulsado **Mostrar**.
+- La línea gris de arriba del chat muestra siempre ese contexto y se actualiza sola al cambiar un filtro o el reporte.
+- Si cambia el reporte, las fechas o el establecimiento a mitad de una conversación, el chat lo avisa («Cambió el contexto desde el mensaje anterior…») y el asistente vuelve a consultar con el período nuevo: las cifras de sus respuestas anteriores pueden no valer para el nuevo.
 
 ### Qué revisa
 
@@ -1049,25 +1054,55 @@ Consulta la contabilidad con las mismas cifras de este módulo (solo documentos 
 
 ### Lo que hace y lo que no
 
-- **Solo consulta.** En esta versión no crea ni modifica asientos: si la corrección requiere un asiento, le explica cuál correspondería y usted lo registra en **Asientos Contables**, revisándolo antes.
+- **Nunca contabiliza solo.** El asistente diagnostica primero y, si corresponde, propone el asiento. La propuesta no toca la contabilidad: usted la crea como **borrador** y después se contabiliza en Asientos Contables, revisándola.
 - **Una cifra objetivo es algo que se comprueba**, no una orden. Si pide que Bancos cierre en un valor, lo compara con la conciliación bancaria (el saldo del estado de cuenta); si no hay respaldo, se lo dice.
 - **No sugiere ajustes que afecten impuestos ya declarados** ni que reduzcan impuestos sin soporte. Le avisa cuando una corrección cambia la utilidad (y con ella el impuesto a la renta y el 15 % de trabajadores) o cuando correspondería una declaración sustitutiva.
 - Distingue las **reclasificaciones** (p. ej. Caja contra Bancos, sin efecto en resultados ni impuestos) de los ajustes que **afectan resultados**.
 - Las respuestas se basan en los datos del sistema; aun así, revise siempre la conclusión antes de actuar.
 
+### Propuestas de asiento: revisar, crear en borrador y contabilizar
+
+Cuando el asistente propone un asiento, debajo de su respuesta aparece una **tarjeta** con:
+
+- La fecha, la glosa y las líneas (cuenta, Debe, Haber y el detalle de cada línea), con un punto de color por línea.
+- El **riesgo** de la propuesta:
+  - **Verde — reclasificación**: solo mueve saldos entre cuentas de activo y pasivo (p. ej. Caja contra Bancos). No cambia la utilidad ni los impuestos.
+  - **Amarillo — revisar soporte**: afecta resultados (cambia la utilidad y con ella el impuesto a la renta y el 15 % de trabajadores), toca patrimonio, o busca llegar a una cifra objetivo. Para crearlo hay que escribir el **documento de soporte** (estado de cuenta, arqueo, acta, factura…) y marcar **«Entiendo el efecto contable y tributario»**.
+  - **Rojo — bloqueada**: no se puede crear (por ejemplo, la fecha está en un período contable cerrado). La tarjeta dice qué procede.
+- **Justificación y validaciones**: por qué corresponde el ajuste y lo que revisó el sistema (partida doble exacta, cuentas de movimiento vigentes, período abierto, efecto en resultados).
+- **Efecto en los estados (antes → después)**: cómo quedarían el Estado de Situación, el de Resultados, el de Cambios en el Patrimonio y el efectivo final del Flujo de Efectivo. Es una simulación: no se graba nada.
+
+Botones de la tarjeta:
+
+- **Crear en borrador**: registra el asiento en **Asientos Contables** como borrador de Diario, con la glosa «Ajuste asistido (IA): …» y, en Observaciones, el número de la propuesta, la justificación y el soporte. Un borrador **no** suma en los estados financieros. Pulsarlo dos veces no crea dos asientos.
+- **Abrir asiento**: abre el borrador aquí mismo. Revíselo y pulse **Guardar**: al estar cuadrado queda **contabilizado** (necesita permiso Actualizar en Asientos Contables). Después pulse **Mostrar** para ver el reporte con el ajuste.
+- **Descartar**: la propuesta queda descartada y el asistente lo sabrá en sus siguientes respuestas.
+
+Reglas que el sistema aplica siempre, aunque la IA se equivoque:
+
+- La partida doble debe ser exacta y cada línea va al Debe o al Haber.
+- Solo cuentas de movimiento (nivel 5) vigentes del plan de cuentas de la empresa, de las clases 1 a 6.
+- La fecha debe estar dentro del rango del reporte y en un período abierto.
+- Máximo 20 líneas por propuesta (las correcciones distintas van en propuestas separadas).
+- Solo en la empresa activa: si el reporte es de otro establecimiento, hay que entrar a ese establecimiento.
+- Si la empresa está en ambiente de pruebas, la tarjeta avisa que el asiento no se verá en los estados financieros (que muestran solo producción).
+- Todavía no cruza automáticamente con las declaraciones presentadas: revise que el ajuste no toque IVA, retenciones ni impuesto a la renta de meses ya declarados.
+
 ### Conversaciones
 
 - El botón del reloj muestra sus conversaciones anteriores; puede retomarlas o eliminarlas. Cada usuario ve solo las suyas.
 - El botón **+** empieza una conversación nueva.
+- Mientras la IA responde puede **ocultar el panel** (botón **–** o la **X**) para seguir mirando el reporte: la consulta continúa. Abajo a la derecha aparece el aviso **«La IA está trabajando… · Mostrar»** y, cuando termina, **«Respuesta lista · Ver»**; al pulsarlo vuelve el panel con la respuesta. Durante una respuesta no se puede cambiar de conversación.
 - Enter envía; Mayús + Enter hace un salto de línea.
 
 ### Quién lo puede usar y cuánto cuesta
 
 - Lo ven los **administradores (niveles 2 y 3)** y los usuarios que tienen permiso **Crear** en Asientos Contables.
+- **Crear en borrador** exige permiso **Crear** en Asientos Contables; contabilizar el borrador, permiso **Actualizar**. Cada usuario solo crea las propuestas que el asistente le hizo a él.
 - Usa la inteligencia artificial de la empresa: la del **Asistente WhatsApp** en modo compartido (créditos de CaMaGaRe) o la de **IA Soporte → Configuración** de la empresa.
-- Cada pregunta que consulta la contabilidad descuenta **1 crédito** de la misma bolsa del Asistente WhatsApp; una respuesta que no necesitó consultar datos no cobra. Si la IA falla, el crédito se devuelve. El panel muestra los créditos disponibles.
+- Cada pregunta que consulta la contabilidad descuenta **1 crédito** de la misma bolsa del Asistente WhatsApp; una respuesta que no necesitó consultar datos no cobra. Cada **propuesta de asiento** cuesta **3 créditos** en total; si el sistema la rechaza (no cuadra, cuenta no válida…), solo se cobra la consulta. Si la IA falla, el crédito se devuelve. El panel muestra los créditos disponibles.
 - Hay un máximo de 60 preguntas por usuario y día.
-- Cada pregunta queda registrada en el historial del sistema (Log del sistema).
+- Cada pregunta, propuesta, creación de borrador y descarte queda registrada en el historial del sistema (Log del sistema).
 ## Errores frecuentes
 
 - **Faltan movimientos del mes**: hay asientos pendientes; acéptelos al abrir.
@@ -1102,9 +1137,11 @@ Consulta la contabilidad con las mismas cifras de este módulo (solo documentos 
 - **El asistente IA dice que la IA de la empresa no está configurada**: la empresa no usa el Asistente WhatsApp en modo compartido y no tiene clave de Anthropic en IA Soporte → Configuración. Configure una de las dos.
 - **El asistente IA dice que no hay créditos**: se agotó la bolsa del mes del Asistente WhatsApp; el administrador puede solicitar un paquete en Configuración → Asistente WhatsApp.
 - **No veo el botón Asistente IA**: lo ven los niveles 2 y 3 y quien tiene permiso Crear en Asientos Contables.
+- **Creé el borrador y el reporte no cambia**: un borrador no suma en los estados financieros. Ábralo con **Abrir asiento**, guárdelo para contabilizarlo y pulse **Mostrar**.
+- **La propuesta salió en rojo**: lea las validaciones de la tarjeta; lo más común es una fecha de un período cerrado (se reabre en Períodos Contables o se pide otra fecha al asistente).
 ## Historial de cambios
 
-- **1.46** (19-12-2026) — Nuevo **Asistente IA**: panel para preguntar por qué un saldo, un descuadre o un control no está bien y qué corregir. Solo consulta (no crea asientos); usa los créditos del Asistente WhatsApp o la IA propia de la empresa. El aviso de asientos pendientes al abrir el módulo ya no cuenta las facturas en cero sin valor que contabilizar (seguía diciendo «1 pendiente» aunque «Generar ahora» no tenía nada que generar).
+- **1.46** (19-12-2026) — Nuevo **Asistente IA**: panel para preguntar por qué un saldo, un descuadre o un control no está bien y qué corregir, y **propuestas de asiento** con riesgo, validaciones y simulación antes/después que se crean como borrador (nunca se contabilizan solas); usa los créditos del Asistente WhatsApp o la IA propia de la empresa. El aviso de asientos pendientes al abrir el módulo ya no cuenta las facturas en cero sin valor que contabilizar (seguía diciendo «1 pendiente» aunque «Generar ahora» no tenía nada que generar). En el asistente, la línea del contexto sigue a los filtros y el chat avisa si cambia el período dentro de una conversación; el panel se puede ocultar mientras la IA trabaja y un aviso flotante lo vuelve a mostrar.
 - **1.45** (19-12-2026) — El control **Faltan asientos** ya no cuenta las facturas de venta en cero que no tienen valor que contabilizar (p. ej. descuento del 100 % sin cuenta de Descuento): son las mismas que el aviso de asientos pendientes muestra como «no requieren configuración».
 - **1.44** (17-12-2026) — **Tablas de referencia por cantón**: Quito y Guayaquil ya vienen cargadas; una empresa sin tabla propia usa la de su cantón; al guardar su tabla, la empresa puede compartirla como referencia (reemplazar una existente solo lo hace el superadministrador). Botón **Copiar a mi tabla**.
 - **1.43** (17-12-2026) — Nuevo tipo de reporte **Patente municipal y 1,5 por mil**: valor aproximado de los dos impuestos con el Estado de Situación del año anterior, con la **Tabla de la patente** de la ordenanza de cada cantón, el campo de pasivos contingentes, PDF y Excel.

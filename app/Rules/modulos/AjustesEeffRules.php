@@ -7,7 +7,8 @@ namespace App\Rules\modulos;
 /**
  * Validaciones del asistente de ajustes con IA en Estados Financieros
  * (docs/diseno/asistente-ajustes-eeff.md). Fase 1: acceso, mensaje, contexto del reporte y
- * entradas de las herramientas de solo lectura.
+ * entradas de las herramientas de solo lectura. Fase 2: forma de una propuesta de asiento
+ * (lo que depende de la base —cuentas, período, riesgo— lo revisa AjustesEeffPropuestaService).
  */
 class AjustesEeffRules
 {
@@ -19,6 +20,13 @@ class AjustesEeffRules
     public const MAX_HISTORIAL = 20;
     /** Turnos con IA por usuario y día (freno anti-abuso, además de los créditos). */
     public const MAX_TURNOS_DIA = 60;
+
+    /** Decisión 8: líneas por propuesta (evita «asientos escoba»). Sin tope de monto por defecto. */
+    public const MAX_LINEAS_PROPUESTA = 20;
+    /** Tope técnico de un importe (no es el tope de negocio, que no existe por defecto). */
+    public const MAX_IMPORTE = 999999999.99;
+    /** Créditos de una propuesta (decisión 5: 3 en total; el turno ya cobró 1 de consulta). */
+    public const CREDITOS_PROPUESTA_EXTRA = 2;
 
     public const TIPOS_ESTADO = ['situacion', 'resultados', 'cambios_patrimonio', 'flujo_efectivo'];
     /** Tipos de reporte de la pantalla desde los que se abre el panel. */
@@ -107,5 +115,98 @@ class AjustesEeffRules
             throw new \InvalidArgumentException('Escriba al menos 2 caracteres para buscar una cuenta.');
         }
         return $texto;
+    }
+    /**
+     * Forma de una propuesta que manda la IA (herramienta proponer_asiento). Lanza
+     * InvalidArgumentException con un texto que la IA entiende y corrige; no consulta la base.
+     *
+     * @return array{fecha:string, glosa:string, justificacion:string, soporte:?string, cifra_objetivo:?string,
+     *               lineas:list<array{codigo:string, debe:float, haber:float, glosa:string}>, total:float}
+     */
+    public static function propuesta(array $in): array
+    {
+        $fecha = self::fecha((string) ($in['fecha'] ?? ''));
+        if ($fecha === null) {
+            throw new \InvalidArgumentException('fecha: use AAAA-MM-DD dentro del rango del reporte.');
+        }
+        $glosa = self::textoLibre($in['glosa'] ?? '', 5, 300, 'glosa');
+        $justificacion = self::textoLibre($in['justificacion'] ?? '', 20, 3000, 'justificacion');
+        $soporte = trim((string) ($in['soporte'] ?? '')) !== '' ? self::textoLibre($in['soporte'], 3, 500, 'soporte') : null;
+        $cifra = trim((string) ($in['cifra_objetivo'] ?? '')) !== '' ? self::textoLibre($in['cifra_objetivo'], 1, 200, 'cifra_objetivo') : null;
+
+        $lineasIn = $in['lineas'] ?? null;
+        if (!is_array($lineasIn) || count($lineasIn) < 2) {
+            throw new \InvalidArgumentException('lineas: un asiento necesita al menos dos líneas.');
+        }
+        if (count($lineasIn) > self::MAX_LINEAS_PROPUESTA) {
+            throw new \InvalidArgumentException('lineas: máximo ' . self::MAX_LINEAS_PROPUESTA . ' líneas por propuesta; divídala en varias propuestas independientes.');
+        }
+        $lineas = [];
+        $debe = 0.0;
+        $haber = 0.0;
+        foreach (array_values($lineasIn) as $i => $l) {
+            $n = $i + 1;
+            if (!is_array($l)) {
+                throw new \InvalidArgumentException("Línea {$n}: formato no válido.");
+            }
+            try {
+                $codigo = self::codigoCuenta((string) ($l['codigo'] ?? ''));
+            } catch (\InvalidArgumentException $e) {
+                throw new \InvalidArgumentException("Línea {$n}: " . $e->getMessage());
+            }
+            $d = self::importe($l['debe'] ?? 0, "Línea {$n}, debe");
+            $h = self::importe($l['haber'] ?? 0, "Línea {$n}, haber");
+            if (($d > 0) === ($h > 0)) {
+                throw new \InvalidArgumentException("Línea {$n}: va en el Debe o en el Haber (uno mayor a cero y el otro en cero).");
+            }
+            $lineas[] = ['codigo' => $codigo, 'debe' => $d, 'haber' => $h,
+                'glosa' => self::textoLibre($l['glosa'] ?? '', 3, 300, "glosa de la línea {$n}")];
+            $debe += $d;
+            $haber += $h;
+        }
+        $debe = round($debe, 2);
+        $haber = round($haber, 2);
+        if ($debe !== $haber) {
+            throw new \InvalidArgumentException(sprintf('No cuadra: Debe %.2f y Haber %.2f (diferencia %.2f). La partida doble debe ser exacta.', $debe, $haber, abs($debe - $haber)));
+        }
+        return ['fecha' => $fecha, 'glosa' => $glosa, 'justificacion' => $justificacion, 'soporte' => $soporte,
+            'cifra_objetivo' => $cifra, 'lineas' => $lineas, 'total' => $debe];
+    }
+
+    /** Lo que escribe la persona al crear una propuesta amarilla: el documento de soporte. */
+    public static function soporteConfirmado(?string $soporte, bool $obligatorio): ?string
+    {
+        $soporte = trim((string) $soporte);
+        if ($soporte === '') {
+            if ($obligatorio) {
+                throw new \InvalidArgumentException('Indique el documento de soporte del ajuste (estado de cuenta, arqueo, acta, factura…).');
+            }
+            return null;
+        }
+        if (mb_strlen($soporte) < 5) {
+            throw new \InvalidArgumentException('Describa el documento de soporte con un poco más de detalle.');
+        }
+        return mb_substr($soporte, 0, 500);
+    }
+
+    private static function textoLibre(mixed $v, int $min, int $max, string $campo): string
+    {
+        $t = trim(preg_replace('/\s+/u', ' ', (string) $v) ?? '');
+        if (mb_strlen($t) < $min) {
+            throw new \InvalidArgumentException("{$campo}: es obligatorio" . ($min > 3 ? " (mínimo {$min} caracteres)" : '') . '.');
+        }
+        return mb_substr($t, 0, $max);
+    }
+
+    private static function importe(mixed $v, string $campo): float
+    {
+        if (!is_int($v) && !is_float($v) && !(is_string($v) && is_numeric($v))) {
+            throw new \InvalidArgumentException("{$campo}: debe ser un número (use punto decimal).");
+        }
+        $f = round((float) $v, 2);
+        if ($f < 0 || $f > self::MAX_IMPORTE) {
+            throw new \InvalidArgumentException("{$campo}: el importe no es válido.");
+        }
+        return $f;
     }
 }

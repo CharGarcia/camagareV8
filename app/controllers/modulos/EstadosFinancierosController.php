@@ -936,7 +936,12 @@ class EstadosFinancierosController extends BaseModuloController
     {
         try {
             [$idEmpresa, $idUsuario] = $this->requireAsistenteIa();
-            $this->json(['success' => true, 'data' => \App\Services\modulos\AjustesEeffService::crear()->estado($idEmpresa, $idUsuario)]);
+            $perm = \App\Helpers\Permisos::porRuta('modulos/asientos_contables');
+            $this->json(['success' => true, 'data' => \App\Services\modulos\AjustesEeffService::crear()->estado($idEmpresa, $idUsuario) + [
+                // La tarjeta de la propuesta: crear el borrador (Crear) y abrirlo para contabilizarlo (Actualizar).
+                'puede_crear_asiento' => !empty($perm['crear']),
+                'puede_contabilizar' => !empty($perm['actualizar']),
+            ]]);
         } catch (\Throwable $th) {
             \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['success' => false, 'error' => 'No se pudo abrir el asistente.']);
@@ -1006,6 +1011,53 @@ class EstadosFinancierosController extends BaseModuloController
         } catch (\Throwable $th) {
             \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['success' => false, 'error' => 'No se pudo eliminar la conversación.']);
+        }
+    }
+
+    /**
+     * Fase 2: «Crear en borrador» de una propuesta de la IA (POST id, soporte, acepta_efecto).
+     * Registra un asiento BORRADOR: exige permiso Crear en Asientos Contables; contabilizarlo es
+     * otro paso, en Asientos Contables (permiso Actualizar, decisión 3).
+     */
+    public function asistenteIaCrearAsientoAjax(): void
+    {
+        try {
+            [$idEmpresa, $idUsuario] = $this->requireAsistenteIa();
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                $this->json(['success' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            if (empty(\App\Helpers\Permisos::porRuta('modulos/asientos_contables')['crear'])) {
+                $this->json(['success' => false, 'error' => 'No tiene permiso para crear asientos contables.'], 403);
+            }
+            $r = \App\Services\modulos\AjustesEeffPropuestaService::crear()->crearBorrador(
+                (int) ($_POST['id'] ?? 0), $idEmpresa, $idUsuario,
+                isset($_POST['soporte']) ? (string) $_POST['soporte'] : null,
+                ($_POST['acepta_efecto'] ?? '') === '1'
+            );
+            $this->json(['success' => true, 'data' => $r]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['success' => false, 'error' => $e->getMessage()]);
+        } catch (\Throwable $th) {
+            \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            // AsientoContableService avisa con \Exception (período cerrado, cuenta eliminada…): se muestra.
+            $this->json(['success' => false, 'error' => get_class($th) === Exception::class ? $th->getMessage() : 'No se pudo crear el asiento.']);
+        }
+    }
+
+    public function asistenteIaDescartarAjax(): void
+    {
+        try {
+            [$idEmpresa, $idUsuario] = $this->requireAsistenteIa();
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                $this->json(['success' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            \App\Services\modulos\AjustesEeffPropuestaService::crear()->descartar((int) ($_POST['id'] ?? 0), $idEmpresa, $idUsuario);
+            $this->json(['success' => true]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['success' => false, 'error' => $e->getMessage()]);
+        } catch (\Throwable $th) {
+            \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['success' => false, 'error' => 'No se pudo descartar la propuesta.']);
         }
     }
 

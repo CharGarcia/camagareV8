@@ -28,6 +28,7 @@
                 <ul class="dropdown-menu dropdown-menu-end" id="eia-historial" style="max-height:300px; overflow-y:auto; min-width:260px; font-size:.78rem;"></ul>
             </div>
             <button type="button" class="btn btn-sm btn-outline-primary" onclick="EIA_nueva()" title="Nueva conversación"><i class="bi bi-plus-lg"></i></button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="EIA_ocultar()" title="Ocultar el panel (la IA sigue trabajando; un aviso abajo a la derecha lo vuelve a mostrar)"><i class="bi bi-dash-lg"></i></button>
             <button type="button" class="btn-close ms-1" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
         </div>
     </div>
@@ -42,7 +43,7 @@
                 <button type="submit" class="btn btn-sm btn-primary" id="eia-enviar" title="Enviar (Enter)"><i class="bi bi-send"></i></button>
             </form>
             <div class="d-flex justify-content-between mt-1 text-muted" style="font-size:.68rem;">
-                <span>Solo consulta: no crea ni modifica asientos.</span>
+                <span>Propone asientos; nunca contabiliza solo.</span>
                 <span id="eia-creditos"></span>
             </div>
         </div>
