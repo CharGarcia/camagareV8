@@ -945,6 +945,13 @@ class ConfigController extends Controller
     }
 
     /** Despachador de la tarjeta "Normativa para la IA" (/config/normativa-ia), solo nivel 3. */
+    /** /config/asistente-ajustes-eeff (solo nivel 3): configuración global del Asistente IA de Estados Financieros. */
+    public function asistenteAjustesEeff(): void
+    {
+        $sub = $_GET['action'] ?? $_POST['action'] ?? 'index';
+        $c = new \App\controllers\AsistenteAjustesEeffGlobalController();
+        $sub === 'guardar' ? $c->guardarAjax() : $c->index();
+    }
     public function normativaIa(): void
     {
         $sub = $_GET['action'] ?? $_POST['action'] ?? 'index';

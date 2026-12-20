@@ -107,6 +107,18 @@ class AjustesEeffHerramientasService
                 'esquema' => ['type' => 'object', 'properties' => $rango],
             ],
             [
+                'nombre' => 'controles_estado',
+                'descripcion' => 'Controles de cuadre de cada estado (pide primero este si la pregunta es si un estado «está bien»): '
+                    . 'cambios_patrimonio (resultado vs. ER, saldo final = inicial + cambios, cuentas sin columna, apertura vs. cierre anterior, reserva legal), '
+                    . 'flujo_efectivo (efectivo final vs. ESF, variación vs. movimiento, indirecto vs. directo, efectivo inicial vs. cierre anterior, «otros» sin regla), '
+                    . 'resultados (cuentas sin casillero ERI, otro resultado integral, participación e impuesto al cierre del año), '
+                    . 'consolidado (cuadre por establecimiento y del RUC, saldos entre establecimientos) o todos. '
+                    . 'Cada control trae resultado ok | aviso | error | info y el detalle; los de mapeo se corrigen en el plan de cuentas, no con asientos.',
+                'esquema' => ['type' => 'object', 'properties' => [
+                    'estado' => ['type' => 'string', 'enum' => AjustesEeffControlesService::ESTADOS],
+                ] + $rango, 'required' => ['estado']],
+            ],
+            [
                 'nombre' => 'buscar_cuenta',
                 'descripcion' => 'Busca cuentas del plan de cuentas por código o nombre. Devuelve código, nombre, nivel y código SRI.',
                 'esquema' => ['type' => 'object', 'properties' => [
@@ -140,6 +152,8 @@ class AjustesEeffHerramientasService
                 'conciliacion_bancaria'     => ['conciliaciones' => $this->repo->conciliacionesBancarias($e, $desde, $hasta)],
                 'declaraciones_presentadas' => ['declaraciones' => $this->repo->declaracionesPresentadas($e, $desde, $hasta)],
                 'buscar_cuenta'             => $this->buscarCuenta($in, $e),
+                'controles_estado'          => $this->controles4()->revisar((string) ($in['estado'] ?? 'todos'), $e, $desde, $hasta, $cc, $pr,
+                                                   (int) ($ctx['id_usuario'] ?? $_SESSION['id_usuario'] ?? 0)),
                 default                     => throw new \InvalidArgumentException('Herramienta no disponible.'),
             };
             return self::json(['desde' => $desde, 'hasta' => $hasta] + (is_array($r) ? $r : ['resultado' => $r]));
@@ -152,6 +166,13 @@ class AjustesEeffHerramientasService
     }
 
     // ── Implementación ──────────────────────────────────────────────────────
+
+    private ?AjustesEeffControlesService $controles4 = null;
+
+    private function controles4(): AjustesEeffControlesService
+    {
+        return $this->controles4 ??= new AjustesEeffControlesService($this->repo, $this->eeff);
+    }
 
     private function estadoFinanciero(string $tipo, int $nivel, int $e, string $desde, string $hasta, ?int $cc, ?int $pr): array
     {

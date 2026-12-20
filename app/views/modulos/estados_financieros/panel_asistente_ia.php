@@ -62,7 +62,7 @@
     </div>
 </div>
 
-<!-- Configuración del asistente en la empresa (fase 3): cuentas protegidas y topes. Niveles 2 y 3. -->
+<!-- Configuración del asistente en la empresa (fases 3 y 5): topes, cuentas protegidas, renta declarada y no deducibles. Niveles 2 y 3. -->
 <div class="modal fade" id="modalEiaConfig" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
         <div class="modal-header py-2"><h6 class="modal-title"><i class="bi bi-gear me-1"></i>Configuración del Asistente IA</h6>
@@ -94,6 +94,43 @@
             </form>
             <table class="table table-sm mb-0"><thead class="table-light"><tr><th>Cuenta</th><th>Nivel</th><th>Motivo</th><th>Registrado</th><th></th></tr></thead>
                 <tbody id="eia-cfg-lista"></tbody></table>
+
+            <div id="eia-cfg-fase5" class="d-none">
+                <hr>
+                <div class="fw-semibold mb-1">Ejercicios con impuesto a la renta declarado</div>
+                <div class="text-muted mb-2">Con un ejercicio registrado aquí, el asistente <strong>bloquea</strong> los ajustes que cambian el resultado, el patrimonio o las cuentas de impuestos de ese año (corresponde una declaración sustitutiva) y avisa en las reclasificaciones de balance.</div>
+                <form id="eia-cfg-renta" class="d-flex flex-wrap align-items-start gap-2 mb-2">
+                    <div style="width:90px"><label class="form-label d-block mb-1">Ejercicio</label>
+                        <input type="number" class="form-control form-control-sm" name="anio" min="2000" required></div>
+                    <div style="width:90px"><label class="form-label d-block mb-1">Formulario</label>
+                        <select class="form-select form-select-sm" name="formulario"><option value="F101">F101</option><option value="F102">F102</option></select></div>
+                    <div style="width:140px"><label class="form-label d-block mb-1">Presentada el</label>
+                        <input type="date" class="form-control form-control-sm" name="fecha_presentacion" required></div>
+                    <div style="width:150px"><label class="form-label d-block mb-1">Nº de formulario</label>
+                        <input type="text" class="form-control form-control-sm" name="numero_formulario" maxlength="40" placeholder="Opcional"></div>
+                    <div style="width:110px"><label class="form-label d-block mb-1">&nbsp;</label>
+                        <div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="sustitutiva" value="1" id="eia-cfg-sust">
+                            <label class="form-check-label" for="eia-cfg-sust">Sustitutiva</label></div></div>
+                    <div><label class="form-label d-block mb-1">&nbsp;</label>
+                        <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-calendar-check me-1"></i>Registrar</button></div>
+                </form>
+                <table class="table table-sm mb-3"><thead class="table-light"><tr><th>Ejercicio</th><th>Formulario</th><th>Presentada</th><th>Nº</th><th>Registrado por</th><th></th></tr></thead>
+                    <tbody id="eia-cfg-renta-lista"></tbody></table>
+
+                <div class="fw-semibold mb-1">Cuentas de gastos no deducibles</div>
+                <div class="text-muted mb-2">El asistente bloquea pasar un gasto no deducible a una cuenta deducible sin la factura o el comprobante que lo respalde, y avisa cuando lo reduce o elimina.
+                    Las cuentas de costos y gastos cuyo nombre dice «no deducible» se detectan solas<span id="eia-cfg-nd-nombre"></span>.</div>
+                <form id="eia-cfg-nodeducible" class="d-flex flex-wrap align-items-start gap-2 mb-2">
+                    <div style="width:300px"><label class="form-label d-block mb-1">Cuenta (clase 5 o 6)</label>
+                        <input type="text" class="form-control form-control-sm" name="codigo" list="eia-cfg-cuentas" required placeholder="Escriba el código o el nombre"></div>
+                    <div style="width:250px"><label class="form-label d-block mb-1">Motivo</label>
+                        <input type="text" class="form-control form-control-sm" name="motivo" maxlength="300" placeholder="Opcional, p. ej. Multas e intereses"></div>
+                    <div><label class="form-label d-block mb-1">&nbsp;</label>
+                        <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-slash-circle me-1"></i>Marcar</button></div>
+                </form>
+                <table class="table table-sm mb-0"><thead class="table-light"><tr><th>Cuenta</th><th>Motivo</th><th>Registrado por</th><th></th></tr></thead>
+                    <tbody id="eia-cfg-nd-lista"></tbody></table>
+            </div>
         </div>
     </div></div>
 </div>

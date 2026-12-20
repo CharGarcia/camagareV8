@@ -51,6 +51,7 @@ final class OrigenAsiento
         'declaracion_retenciones'    => 'Declaración de retenciones',
         'cierre_ejercicio'           => 'Cierre del ejercicio',
         'apertura_ejercicio'         => 'Apertura del ejercicio',
+        'ajuste_ia'                  => 'Ajuste asistido (IA)',
         'manual'                   => 'Asiento manual',
         'migracion'                  => 'Migración (sistema anterior)',
     ];

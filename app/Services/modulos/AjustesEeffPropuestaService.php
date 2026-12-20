@@ -25,13 +25,17 @@ use App\Services\ReportService;
  *   borrador en Asientos Contables por AsientoContableService (mismas validaciones de siempre:
  *   cuentas utilizables, período abierto). Contabilizarlo es otro paso, en Asientos Contables.
  *
- * El asiento queda como asiento de Diario manual (modulo_origen 'manual'): así lo tratan igual
- * Libro Diario, Control Bancario y Auditoría contable. El vínculo con la propuesta queda en
+ * El asiento queda como asiento de Diario (editable, duplicable, sin documento de origen) con
+ * modulo_origen 'ajuste_ia' («Ajuste asistido (IA)» en App\Helpers\OrigenAsiento), sin
+ * id_referencia_origen: Control Bancario lo trata como manual. El vínculo con la propuesta queda en
  * eeff_ajustes_propuestas.id_asiento_contable, en las observaciones del asiento y en log_sistema.
  */
 class AjustesEeffPropuestaService
 {
     public const RIESGO_ORDEN = ['verde' => 0, 'amarillo' => 1, 'rojo' => 2];
+
+    /** modulo_origen de los asientos creados desde una propuesta («Ajuste asistido»). */
+    public const ORIGEN_ASIENTO = 'ajuste_ia';
 
     private EstadosFinancierosService $eeff;
 
@@ -168,10 +172,12 @@ class AjustesEeffPropuestaService
      * 🔴 rojo (no se crea): cuenta protegida en rojo; cuenta de impuestos (IVA, retenciones, renta)
      *    en un mes con declaración presentada; ingresos rebajados en un mes con IVA declarado;
      *    capital o reserva legal sin acta; fecha en período cerrado; cifra objetivo que contradice
-     *    la conciliación bancaria.
+     *    la conciliación bancaria; resultados o patrimonio de un ejercicio con renta presentada
+     *    (fase 5); gasto no deducible pasado a un gasto deducible sin documento en el soporte.
      * 🟡 amarillo (soporte + casilla): afecta resultados (clases 4-6); patrimonio; cuenta de
      *    impuestos sin declaración del mes; cuenta protegida en amarillo; cifra objetivo sin
-     *    respaldo; sin cita normativa vigente.
+     *    respaldo; sin cita normativa vigente; reclasificación de balance de un ejercicio con renta
+     *    presentada; gasto no deducible reducido (o pasado a deducible con documento).
      * 🟢 verde: reclasificación de balance (clases 1 y 2) con cita normativa.
      *
      * @return array{0:list<array>, 1:list<array{nivel:string,texto:string}>, 2:string}
@@ -188,6 +194,13 @@ class AjustesEeffPropuestaService
         $impuestos = $this->repo->cuentasImpuestos($idEmpresa);
         $protegidas = $this->repo->protegidas($idEmpresa);
         $conActa = $p['soporte'] !== null && preg_match('/\bacta\b/iu', $p['soporte']);
+        $renta = array_values(array_filter($declaraciones, fn ($d) => !empty($d['renta'])))[0] ?? null;
+        $noDeducibles = $this->repo->noDeducibles($idEmpresa);
+        $conDocumento = $p['soporte'] !== null && preg_match('/\b(factura|comprobante|liquidaci[oó]n|nota de venta|contrato)\b/iu', $p['soporte']);
+        // ¿Alguna línea DEBITA un costo o gasto deducible? (para detectar «no deducible → deducible»)
+        $debitaDeducible = (bool) array_filter($lineas, fn ($x) => $x['debe'] > 0 && self::clase($x['codigo']) >= 5
+            && !isset($noDeducibles[$cuentas[$x['codigo']]['id']]));
+        $reduceNoDeducible = false;
 
         $riesgo = 'verde';
         $afectaResultados = false;
@@ -206,6 +219,18 @@ class AjustesEeffPropuestaService
                 $tocaPatrimonio = true;
             } else {
                 $casos[] = ['verde', 'Reclasificación de balance'];
+            }
+            if ($renta && ($clase >= 4 || $clase === 3)) {
+                $casos[] = ['rojo', 'El ejercicio ' . substr($p['fecha'], 0, 4) . ' ya tiene declaración de ' . $renta['tipo'] . ' (' . $renta['periodo'] . '): '
+                    . 'cambiar su resultado o su patrimonio exige declaración sustitutiva; corrija en el ejercicio en curso contra resultados acumulados (NIC 8 / sección 10)'];
+            }
+            if (isset($noDeducibles[$c['id']]) && $l['haber'] > 0) {
+                $reduceNoDeducible = true;
+                $casos[] = $debitaDeducible
+                    ? ($conDocumento
+                        ? ['amarillo', 'Pasa un gasto no deducible (' . $noDeducibles[$c['id']] . ') a una cuenta deducible, con documento indicado en el soporte: confirme que el comprobante cumple los requisitos de deducibilidad']
+                        : ['rojo', 'Pasa un gasto no deducible (' . $noDeducibles[$c['id']] . ') a una cuenta deducible sin documento: rebaja el impuesto a la renta. Solo con la factura o el comprobante que lo vuelve deducible (indíquelo en el soporte)'])
+                    : ['amarillo', 'Reduce un gasto no deducible (' . $noDeducibles[$c['id']] . '): si el gasto existió debe quedar registrado y sumarse en la conciliación tributaria; no se elimina para ocultarlo'];
             }
             if ($clase === 4 && $declaradoIva) {
                 $casos[] = $l['debe'] > 0
@@ -253,9 +278,24 @@ class AjustesEeffPropuestaService
         if ($tocaPatrimonio) {
             $validacion[] = ['nivel' => 'aviso', 'texto' => 'Toca cuentas de patrimonio: capital y reservas solo se modifican con acta de junta o documento equivalente.'];
         }
+        if ($renta) {
+            if (!$afectaResultados && !$tocaPatrimonio) {
+                $riesgo = self::peor($riesgo, 'amarillo');
+            }
+            $validacion[] = ['nivel' => $afectaResultados || $tocaPatrimonio ? 'error' : 'aviso', 'texto' => 'El ejercicio ' . substr($p['fecha'], 0, 4)
+                . ' ya tiene declaración de ' . $renta['tipo'] . ' (' . $renta['periodo'] . ').'
+                . ($afectaResultados || $tocaPatrimonio
+                    ? ' Un ajuste que cambia su resultado o su patrimonio requiere declaración sustitutiva: corrija en el ejercicio en curso contra resultados acumulados.'
+                    : ' Aunque no cambie el resultado, modifica los estados financieros que ya se presentaron con esa declaración (y a la Superintendencia de Compañías).')];
+        } elseif ($this->repo->fase5Disponible()) {
+            $validacion[] = ['nivel' => 'ok', 'texto' => 'El ejercicio ' . substr($p['fecha'], 0, 4) . ' no tiene declaración de impuesto a la renta registrada como presentada.'];
+        }
+        if ($reduceNoDeducible) {
+            $validacion[] = ['nivel' => 'aviso', 'texto' => 'Toca gastos no deducibles: el gasto no deducible se suma en la conciliación tributaria; reclasificarlo o eliminarlo cambia el impuesto a la renta y solo procede con el documento que lo respalde.'];
+        }
         if ($declaraciones) {
             $validacion[] = ['nivel' => $tocaImpuestos || ($declaradoIva && array_filter($lineas, fn ($x) => self::clase($x['codigo']) === 4)) ? 'aviso' : 'info',
-                'texto' => 'El mes tiene declaraciones presentadas: ' . $txtDecl . '. Las cuentas de impuestos e ingresos de ese mes no se ajustan sin sustitutiva.'];
+                'texto' => 'La fecha tiene declaraciones presentadas: ' . $txtDecl . '. Las cuentas de impuestos e ingresos de ese período no se ajustan sin sustitutiva.'];
         } else {
             $validacion[] = ['nivel' => 'ok', 'texto' => 'No hay declaraciones de IVA ni de retenciones guardadas para el mes de la fecha.'];
         }
@@ -488,7 +528,9 @@ class AjustesEeffPropuestaService
                 'tipo_comprobante' => 'diario',
                 'concepto' => mb_substr('Ajuste asistido (IA): ' . $p['glosa'], 0, 300),
                 'estado' => 'borrador',
-                'modulo_origen' => 'manual',
+                // Origen propio (fase 5): sigue siendo un asiento de Diario editable, pero se distingue
+                // en Asientos Contables (columna Origen, búsqueda «origen:ajuste_ia») y en los mayores.
+                'modulo_origen' => self::ORIGEN_ASIENTO,
                 'observaciones' => mb_substr($obs, 0, 2000),
             ], $detalles, $idEmpresa, $idUsuario);
 

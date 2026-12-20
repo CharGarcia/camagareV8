@@ -133,7 +133,7 @@ final class RedContadores
             'nota_debito' => 'Nota de débito', 'recibo_venta' => 'Recibo de venta',
             'retencion_venta' => 'Retención de venta', 'compra' => 'Compra',
             'liquidacion_compra' => 'Liquidación de compra', 'retencion_compra' => 'Retención de compra',
-            'ingreso' => 'Ingreso', 'egreso' => 'Egreso', 'manual' => 'Asiento manual',
+            'ingreso' => 'Ingreso', 'egreso' => 'Egreso', 'manual' => 'Asiento manual', 'ajuste_ia' => 'Ajuste asistido (IA)',
             'migracion' => 'Migración', 'consignacion_venta' => 'Consignación',
             'FACTURACION_CV' => 'Facturación de consignación', 'retorno_cv' => 'Retorno de consignación',
             'activos_fijos_depreciacion' => 'Depreciación de activos', 'rol_pago' => 'Rol de pagos',

@@ -1118,6 +1118,38 @@ class EstadosFinancierosController extends BaseModuloController
         });
     }
 
+    /** Fase 5: ejercicio con declaración de impuesto a la renta presentada (alta o actualización). */
+    public function asistenteIaRegistrarRentaAjax(): void
+    {
+        $this->configAsistenteIa(function ($svc, int $e, int $u) {
+            $svc->registrarRenta($_POST, $e, $u);
+            return $svc->vista($e);
+        });
+    }
+
+    public function asistenteIaQuitarRentaAjax(): void
+    {
+        $this->configAsistenteIa(function ($svc, int $e, int $u) {
+            $svc->quitarRenta((int) ($_POST['id'] ?? 0), $e, $u);
+            return $svc->vista($e);
+        });
+    }
+
+    public function asistenteIaMarcarNoDeducibleAjax(): void
+    {
+        $this->configAsistenteIa(function ($svc, int $e, int $u) {
+            $svc->marcarNoDeducible($_POST, $e, $u);
+            return $svc->vista($e);
+        });
+    }
+
+    public function asistenteIaQuitarNoDeducibleAjax(): void
+    {
+        $this->configAsistenteIa(function ($svc, int $e, int $u) {
+            $svc->quitarNoDeducible((int) ($_POST['id'] ?? 0), $e, $u);
+            return $svc->vista($e);
+        });
+    }
     protected function getRutaModulo(): string
     {
         return 'modulos/estados-financieros';

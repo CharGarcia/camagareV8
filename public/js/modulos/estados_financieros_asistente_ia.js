@@ -155,6 +155,20 @@
             + '<td>' + esc(x.motivo) + '</td><td class="text-nowrap">' + esc(x.creado) + '<div class="text-muted">' + esc(x.creado_por || '') + '</div></td>'
             + '<td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger py-0" data-eia-quitar="' + x.id + '" title="Quitar"><i class="bi bi-trash"></i></button></td></tr>').join('')
             || '<tr><td colspan="5" class="text-muted text-center">Ninguna cuenta protegida.</td></tr>';
+        $('eia-cfg-fase5').classList.toggle('d-none', !d.fase5);
+        if (!d.fase5) return;
+        const quitar = (tipo, id) => '<td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger py-0" data-eia-quitar-' + tipo + '="' + id + '" title="Quitar"><i class="bi bi-trash"></i></button></td>';
+        $('eia-cfg-renta-lista').innerHTML = (d.renta || []).map((x) =>
+            '<tr><td class="fw-semibold">' + x.anio + '</td><td>' + esc(x.formulario) + (x.sustitutiva ? ' <span class="badge bg-info bg-opacity-10 text-info border border-info">Sustitutiva</span>' : '') + '</td>'
+            + '<td>' + esc(x.fecha_presentacion) + '</td><td>' + esc(x.numero_formulario || '') + '</td><td>' + esc(x.creado_por || '') + '</td>' + quitar('renta', x.id) + '</tr>').join('')
+            || '<tr><td colspan="6" class="text-muted text-center">Ningún ejercicio registrado.</td></tr>';
+        $('eia-cfg-nd-lista').innerHTML = (d.no_deducibles || []).map((x) =>
+            '<tr><td>' + esc(x.codigo + ' ' + x.nombre) + '</td><td>' + esc(x.motivo || '') + '</td><td>' + esc(x.creado_por || '') + '</td>' + quitar('nd', x.id) + '</tr>').join('')
+            || '<tr><td colspan="4" class="text-muted text-center">Ninguna cuenta marcada.</td></tr>';
+        $('eia-cfg-nd-nombre').textContent = d.no_deducibles_por_nombre ? ' (hoy: ' + d.no_deducibles_por_nombre + ')' : '';
+        const f2 = $('eia-cfg-renta');
+        if (!f2.anio.value) f2.anio.value = new Date().getFullYear() - 1;
+        f2.anio.max = new Date().getFullYear();
     }
 
     async function accionConfig(accion, datos) {
@@ -180,8 +194,9 @@
             if (ocupadoCfg) return;
             ocupadoCfg = true;
             try {
-                if (await accionConfig(accion, Object.fromEntries(new FormData(ev.target))) && accion === 'asistenteIaProtegerCuentaAjax') {
+                if (await accionConfig(accion, Object.fromEntries(new FormData(ev.target))) && accion !== 'asistenteIaGuardarTopesAjax') {
                     ev.target.reset();
+                    if (accion === 'asistenteIaRegistrarRentaAjax') ev.target.anio.value = new Date().getFullYear() - 1;
                 }
                 if (accion === 'asistenteIaGuardarTopesAjax') Swal.fire({ icon: 'success', title: 'Topes guardados', timer: 1500, showConfirmButton: false });
             } finally {
@@ -190,6 +205,16 @@
         };
         $('eia-cfg-topes')?.addEventListener('submit', enviarCfg('asistenteIaGuardarTopesAjax'));
         $('eia-cfg-protegida')?.addEventListener('submit', enviarCfg('asistenteIaProtegerCuentaAjax'));
+        $('eia-cfg-renta')?.addEventListener('submit', enviarCfg('asistenteIaRegistrarRentaAjax'));
+        $('eia-cfg-nodeducible')?.addEventListener('submit', enviarCfg('asistenteIaMarcarNoDeducibleAjax'));
+        const quitarCfg = (lista, attr, titulo, accion) => $(lista)?.addEventListener('click', async (ev) => {
+            const b = ev.target.closest('[' + attr + ']');
+            if (!b) return;
+            const ok = await Swal.fire({ icon: 'question', title: titulo, showCancelButton: true, confirmButtonText: 'Quitar', cancelButtonText: 'Cancelar' });
+            if (ok.isConfirmed) accionConfig(accion, { id: b.getAttribute(attr) });
+        });
+        quitarCfg('eia-cfg-renta-lista', 'data-eia-quitar-renta', '¿Quitar el ejercicio? El asistente dejará de bloquear sus ajustes.', 'asistenteIaQuitarRentaAjax');
+        quitarCfg('eia-cfg-nd-lista', 'data-eia-quitar-nd', '¿Quitar la marca de no deducible?', 'asistenteIaQuitarNoDeducibleAjax');
         $('eia-cfg-lista')?.addEventListener('click', async (ev) => {
             const b = ev.target.closest('[data-eia-quitar]');
             if (!b) return;

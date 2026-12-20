@@ -388,6 +388,10 @@ class AjustesEeffRepository extends BaseRepository
                 $out[] = ['tipo' => $tipo, 'periodo' => date('d-m-Y', strtotime($r['fecha_desde'])) . ' al ' . date('d-m-Y', strtotime($r['fecha_hasta']))];
             }
         }
+        if ($r = $this->rentaDeclarada($idEmpresa, (int) substr($fecha, 0, 4))) {
+            $out[] = ['tipo' => 'Impuesto a la renta (' . $r['formulario'] . ')', 'periodo' => 'ejercicio ' . $r['anio'] . ', presentada el '
+                . date('d-m-Y', strtotime($r['fecha_presentacion'])) . ($r['numero_formulario'] ? ', Nº ' . $r['numero_formulario'] : ''), 'renta' => true];
+        }
         return $out;
     }
 
@@ -523,6 +527,228 @@ class AjustesEeffRepository extends BaseRepository
         return $m ? (string) $m : null;
     }
 
+    // ── Fase 5: renta declarada, no deducibles y configuración global ──────
+
+    public function fase5Disponible(): bool
+    {
+        static $cache = null;
+        return $cache ??= $this->tablaExiste('declaracion_renta_presentada') && $this->tablaExiste('eeff_cuentas_no_deducibles')
+            && $this->tablaExiste('eeff_asistente_config_global');
+    }
+
+    /** Renta presentada del ejercicio (o null). */
+    public function rentaDeclarada(int $idEmpresa, int $anio): ?array
+    {
+        if (!$this->fase5Disponible()) {
+            return null;
+        }
+        $st = $this->db->prepare('SELECT r.* FROM declaracion_renta_presentada r ' . $this->getBaseWhere($idEmpresa, 'r') . ' AND r.anio = :a');
+        $st->execute([':id_empresa' => $idEmpresa, ':a' => $anio]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    public function listarRenta(int $idEmpresa): array
+    {
+        $st = $this->db->prepare('SELECT r.id, r.anio, r.formulario, r.fecha_presentacion, r.numero_formulario, r.sustitutiva, r.observaciones,
+                                         u.nombre AS creado_por
+                                    FROM declaracion_renta_presentada r LEFT JOIN usuarios u ON u.id = r.created_by '
+            . $this->getBaseWhere($idEmpresa, 'r') . ' ORDER BY r.anio DESC');
+        $st->execute([':id_empresa' => $idEmpresa]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getRenta(int $id, int $idEmpresa): ?array
+    {
+        $st = $this->db->prepare('SELECT r.* FROM declaracion_renta_presentada r ' . $this->getBaseWhere($idEmpresa, 'r') . ' AND r.id = :id FOR UPDATE');
+        $st->execute([':id_empresa' => $idEmpresa, ':id' => $id]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /** Alta o actualización por ejercicio (una fila viva por año). Devuelve [id, antes]. */
+    public function guardarRenta(int $idEmpresa, array $d, int $idUsuario): array
+    {
+        $st = $this->db->prepare('SELECT * FROM declaracion_renta_presentada WHERE id_empresa = :e AND anio = :a AND eliminado = false FOR UPDATE');
+        $st->execute([':e' => $idEmpresa, ':a' => $d['anio']]);
+        $antes = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+        $v = [':f' => $d['formulario'], ':fp' => $d['fecha_presentacion'], ':n' => $d['numero_formulario'],
+            ':s' => $d['sustitutiva'] ? 'true' : 'false', ':o' => $d['observaciones'], ':u' => $idUsuario];
+        if ($antes) {
+            $this->db->prepare('UPDATE declaracion_renta_presentada SET formulario = :f, fecha_presentacion = :fp, numero_formulario = :n,
+                                  sustitutiva = :s, observaciones = :o, updated_at = NOW(), updated_by = :u WHERE id = :id')
+                ->execute($v + [':id' => $antes['id']]);
+            return [(int) $antes['id'], $antes];
+        }
+        $st = $this->db->prepare('INSERT INTO declaracion_renta_presentada (id_empresa, anio, formulario, fecha_presentacion, numero_formulario,
+                                         sustitutiva, observaciones, created_by, updated_by)
+                                  VALUES (:e, :a, :f, :fp, :n, :s, :o, :u, :u) RETURNING id');
+        $st->execute($v + [':e' => $idEmpresa, ':a' => $d['anio']]);
+        return [(int) $st->fetchColumn(), null];
+    }
+
+    public function eliminarRenta(int $id, int $idEmpresa, int $idUsuario): void
+    {
+        $this->db->prepare('UPDATE declaracion_renta_presentada SET eliminado = true, deleted_at = NOW(), deleted_by = :u
+                             WHERE id = :id AND id_empresa = :e AND eliminado = false')
+            ->execute([':u' => $idUsuario, ':id' => $id, ':e' => $idEmpresa]);
+    }
+
+    /**
+     * Cuentas de gasto no deducibles: las marcadas por la empresa y las de costos/gastos (clases
+     * 5 y 6) que lo dicen en el nombre. @return array<int,string> id_cuenta → por qué
+     */
+    public function noDeducibles(int $idEmpresa): array
+    {
+        $out = [];
+        $st = $this->db->prepare("SELECT id FROM plan_cuentas WHERE id_empresa = :e AND eliminado = false AND nivel = '5'
+                                     AND (codigo LIKE '5%' OR codigo LIKE '6%') AND nombre ~* 'no[[:space:]]+deducible'");
+        $st->execute([':e' => $idEmpresa]);
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            $out[(int) $id] = 'el nombre de la cuenta dice «no deducible»';
+        }
+        if ($this->fase5Disponible()) {
+            $st = $this->db->prepare('SELECT id_cuenta_contable, motivo FROM eeff_cuentas_no_deducibles n ' . $this->getBaseWhere($idEmpresa, 'n'));
+            $st->execute([':id_empresa' => $idEmpresa]);
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $out[(int) $r['id_cuenta_contable']] = 'marcada como no deducible por la empresa' . ($r['motivo'] ? ': ' . $r['motivo'] : '');
+            }
+        }
+        return $out;
+    }
+
+    public function listarNoDeducibles(int $idEmpresa): array
+    {
+        $st = $this->db->prepare('SELECT n.id, n.motivo, c.codigo, c.nombre, u.nombre AS creado_por
+                                    FROM eeff_cuentas_no_deducibles n
+                                    JOIN plan_cuentas c ON c.id = n.id_cuenta_contable
+                                    LEFT JOIN usuarios u ON u.id = n.created_by '
+            . $this->getBaseWhere($idEmpresa, 'n') . ' ORDER BY c.codigo');
+        $st->execute([':id_empresa' => $idEmpresa]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getNoDeducible(int $id, int $idEmpresa): ?array
+    {
+        $st = $this->db->prepare('SELECT n.* FROM eeff_cuentas_no_deducibles n ' . $this->getBaseWhere($idEmpresa, 'n') . ' AND n.id = :id FOR UPDATE');
+        $st->execute([':id_empresa' => $idEmpresa, ':id' => $id]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /** Alta o actualización (una fila viva por cuenta). Devuelve [id, antes]. */
+    public function guardarNoDeducible(int $idEmpresa, int $idCuenta, string $motivo, int $idUsuario): array
+    {
+        $st = $this->db->prepare('SELECT * FROM eeff_cuentas_no_deducibles WHERE id_empresa = :e AND id_cuenta_contable = :c AND eliminado = false FOR UPDATE');
+        $st->execute([':e' => $idEmpresa, ':c' => $idCuenta]);
+        $antes = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+        $motivo = (string) $this->caparTexto('motivo', $motivo, 'eeff_cuentas_no_deducibles');
+        if ($antes) {
+            $this->db->prepare('UPDATE eeff_cuentas_no_deducibles SET motivo = :m, updated_at = NOW(), updated_by = :u WHERE id = :id')
+                ->execute([':m' => $motivo, ':u' => $idUsuario, ':id' => $antes['id']]);
+            return [(int) $antes['id'], $antes];
+        }
+        $st = $this->db->prepare('INSERT INTO eeff_cuentas_no_deducibles (id_empresa, id_cuenta_contable, motivo, created_by, updated_by)
+                                  VALUES (:e, :c, :m, :u, :u) RETURNING id');
+        $st->execute([':e' => $idEmpresa, ':c' => $idCuenta, ':m' => $motivo, ':u' => $idUsuario]);
+        return [(int) $st->fetchColumn(), null];
+    }
+
+    public function eliminarNoDeducible(int $id, int $idEmpresa, int $idUsuario): void
+    {
+        $this->db->prepare('UPDATE eeff_cuentas_no_deducibles SET eliminado = true, deleted_at = NOW(), deleted_by = :u
+                             WHERE id = :id AND id_empresa = :e AND eliminado = false')
+            ->execute([':u' => $idUsuario, ':id' => $id, ':e' => $idEmpresa]);
+    }
+
+    /** Configuración GLOBAL (una fila, sin id_empresa). Sin la tabla, los valores de siempre. */
+    public function configGlobal(): array
+    {
+        $def = ['activo' => true, 'mensaje_inactivo' => null, 'modelo' => null, 'creditos_consulta' => 1, 'creditos_propuesta' => 2,
+            'max_turnos_dia' => 60, 'max_vueltas' => 8, 'updated_at' => null, 'updated_by' => null];
+        if (!$this->fase5Disponible()) {
+            return $def;
+        }
+        $r = $this->db->query('SELECT * FROM eeff_asistente_config_global WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
+        if (!$r) {
+            return $def;
+        }
+        $r['activo'] = in_array($r['activo'], [true, 't', 1, '1'], true);
+        foreach (['creditos_consulta', 'creditos_propuesta', 'max_turnos_dia', 'max_vueltas'] as $k) {
+            $r[$k] = (int) $r[$k];
+        }
+        return $r + $def;
+    }
+
+    /** Guarda la configuración global; devuelve la anterior (para el log). */
+    public function guardarConfigGlobal(array $d, int $idUsuario): array
+    {
+        $antes = $this->db->query('SELECT * FROM eeff_asistente_config_global WHERE id = 1 FOR UPDATE')->fetch(PDO::FETCH_ASSOC) ?: [];
+        $this->db->prepare(
+            'INSERT INTO eeff_asistente_config_global (id, activo, mensaje_inactivo, modelo, creditos_consulta, creditos_propuesta,
+                    max_turnos_dia, max_vueltas, created_by, updated_by)
+             VALUES (1, :a, :mi, :m, :cc, :cp, :t, :v, :u, :u)
+             ON CONFLICT (id) DO UPDATE SET activo = EXCLUDED.activo, mensaje_inactivo = EXCLUDED.mensaje_inactivo, modelo = EXCLUDED.modelo,
+                    creditos_consulta = EXCLUDED.creditos_consulta, creditos_propuesta = EXCLUDED.creditos_propuesta,
+                    max_turnos_dia = EXCLUDED.max_turnos_dia, max_vueltas = EXCLUDED.max_vueltas, updated_at = NOW(), updated_by = EXCLUDED.updated_by'
+        )->execute([':a' => $d['activo'] ? 'true' : 'false', ':mi' => $d['mensaje_inactivo'], ':m' => $d['modelo'],
+            ':cc' => $d['creditos_consulta'], ':cp' => $d['creditos_propuesta'], ':t' => $d['max_turnos_dia'], ':v' => $d['max_vueltas'], ':u' => $idUsuario]);
+        return $antes;
+    }
+
+    /** Consumo de todas las empresas en los últimos $dias días: totales y las 15 que más usan. */
+    public function consumoGlobal(int $dias): array
+    {
+        $desde = date('Y-m-d', strtotime('-' . max(1, $dias) . ' days'));
+        $where = "a.detalle LIKE :pref AND a.created_at >= :d";
+        $p = [':pref' => self::PREFIJO_ACCION . '%', ':d' => $desde];
+        $st = $this->db->prepare("SELECT COUNT(*) AS consultas, COALESCE(SUM(a.creditos), 0) AS creditos, COALESCE(SUM(a.costo_usd), 0) AS costo_usd,
+                                         COUNT(DISTINCT a.id_empresa) AS empresas, COUNT(*) FILTER (WHERE a.resultado = 'error') AS errores
+                                    FROM asistente_acciones a WHERE {$where}");
+        $st->execute($p);
+        $tot = $st->fetch(PDO::FETCH_ASSOC);
+        $st = $this->db->prepare("SELECT a.id_empresa, e.nombre_comercial, e.ruc, e.establecimiento, COUNT(*) AS consultas,
+                                         COALESCE(SUM(a.creditos), 0) AS creditos, COALESCE(SUM(a.costo_usd), 0) AS costo_usd
+                                    FROM asistente_acciones a LEFT JOIN empresas e ON e.id = a.id_empresa
+                                   WHERE {$where}
+                                   GROUP BY a.id_empresa, e.nombre_comercial, e.ruc, e.establecimiento
+                                   ORDER BY costo_usd DESC, consultas DESC LIMIT 15");
+        $st->execute($p);
+        $prop = 0;
+        if ($this->tablaExiste('eeff_ajustes_propuestas')) {
+            $s2 = $this->db->prepare("SELECT COUNT(*) FILTER (WHERE true) AS total, COUNT(*) FILTER (WHERE estado = 'creada') AS creadas
+                                        FROM eeff_ajustes_propuestas WHERE created_at >= :d");
+            $s2->execute([':d' => $desde]);
+            $prop = $s2->fetch(PDO::FETCH_ASSOC);
+        }
+        return ['desde' => $desde, 'totales' => $tot, 'empresas' => $st->fetchAll(PDO::FETCH_ASSOC), 'propuestas' => $prop];
+    }
+
+    // ── Fase 4: controles por estado ────────────────────────────────────────
+
+    /** Mapeo Supercías de las cuentas de movimiento, por código: {nombre, esf, eri}. */
+    public function mapeoSupercias(int $idEmpresa): array
+    {
+        $st = $this->db->prepare("SELECT codigo, nombre, supercias_esf, supercias_eri FROM plan_cuentas
+                                   WHERE id_empresa = :e AND eliminado = false AND nivel = '5'");
+        $st->execute([':e' => $idEmpresa]);
+        $out = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $out[(string) $r['codigo']] = ['nombre' => (string) $r['nombre'],
+                'esf' => trim((string) ($r['supercias_esf'] ?? '')), 'eri' => trim((string) ($r['supercias_eri'] ?? ''))];
+        }
+        return $out;
+    }
+
+    /** Tipo de compañía (Datos societarios): SA | CIA_LTDA | SAS | OTRA | null. */
+    public function tipoCompania(int $idEmpresa): ?string
+    {
+        if (!$this->tablaExiste('empresa_datos_societarios')) {
+            return null;
+        }
+        $st = $this->db->prepare('SELECT tipo_compania FROM empresa_datos_societarios WHERE id_empresa = :e AND eliminado = false ORDER BY id DESC LIMIT 1');
+        $st->execute([':e' => $idEmpresa]);
+        $t = $st->fetchColumn();
+        return $t ? (string) $t : null;
+    }
+
     // ── Consultas de las herramientas ───────────────────────────────────────
 
     /**
@@ -554,6 +780,16 @@ class AjustesEeffRepository extends BaseRepository
                   ORDER BY d.fecha_desde"
             );
             $st->execute([':e' => $idEmpresa, ':desde' => $desde, ':hasta' => $hasta]);
+            $out = array_merge($out, $st->fetchAll(PDO::FETCH_ASSOC));
+        }
+        if ($this->fase5Disponible()) {
+            $st = $this->db->prepare("SELECT 'Impuesto a la renta (' || r.formulario || ')' AS tipo, 'anual' AS tipo_periodo, r.anio AS periodo_anio, NULL AS periodo_valor,
+                        make_date(r.anio, 1, 1) AS fecha_desde, make_date(r.anio, 12, 31) AS fecha_hasta,
+                        CASE WHEN r.sustitutiva THEN 'presentada (sustitutiva)' ELSE 'presentada' END AS estado, NULL AS valor, NULL AS id_asiento,
+                        r.fecha_presentacion, r.numero_formulario
+                   FROM declaracion_renta_presentada r
+                  WHERE r.id_empresa = :e AND r.eliminado = false AND r.anio BETWEEN :ad AND :ah ORDER BY r.anio");
+            $st->execute([':e' => $idEmpresa, ':ad' => (int) substr($desde, 0, 4), ':ah' => (int) substr($hasta, 0, 4)]);
             $out = array_merge($out, $st->fetchAll(PDO::FETCH_ASSOC));
         }
         return $out;

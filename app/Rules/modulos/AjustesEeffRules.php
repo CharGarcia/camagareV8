@@ -243,6 +243,81 @@ class AjustesEeffRules
         return ['codigo' => $codigo, 'nivel' => $nivel, 'motivo' => self::textoLibre($in['motivo'] ?? '', 5, 300, 'El motivo')];
     }
 
+    /** Ejercicio con renta presentada: año, formulario, fecha de presentación, número, sustitutiva. */
+    public static function renta(array $in): array
+    {
+        $anio = trim((string) ($in['anio'] ?? ''));
+        if (!ctype_digit($anio) || (int) $anio < 2000 || (int) $anio > (int) date('Y')) {
+            throw new \InvalidArgumentException('El ejercicio debe ser un año entre 2000 y ' . date('Y') . '.');
+        }
+        $form = (string) ($in['formulario'] ?? 'F101');
+        if (!in_array($form, ['F101', 'F102'], true)) {
+            throw new \InvalidArgumentException('Elija el formulario (F101 sociedades o F102 personas naturales).');
+        }
+        $f = trim((string) ($in['fecha_presentacion'] ?? ''));
+        $dt = \DateTimeImmutable::createFromFormat('!Y-m-d', $f);
+        if (!$dt || $dt->format('Y-m-d') !== $f) {
+            throw new \InvalidArgumentException('La fecha de presentación no es válida.');
+        }
+        if ((int) $dt->format('Y') <= (int) $anio) {
+            throw new \InvalidArgumentException('La renta del ejercicio ' . $anio . ' se presenta en ' . ((int) $anio + 1) . ' o después: revise la fecha de presentación.');
+        }
+        if ($dt > new \DateTimeImmutable('today')) {
+            throw new \InvalidArgumentException('La fecha de presentación no puede ser futura.');
+        }
+        $num = trim((string) ($in['numero_formulario'] ?? ''));
+        if ($num !== '' && !preg_match('/^[A-Za-z0-9\-]{1,40}$/', $num)) {
+            throw new \InvalidArgumentException('El número de formulario solo admite letras, números y guiones (hasta 40).');
+        }
+        $obs = trim(preg_replace('/\s+/u', ' ', (string) ($in['observaciones'] ?? '')) ?? '');
+        return ['anio' => (int) $anio, 'formulario' => $form, 'fecha_presentacion' => $f, 'numero_formulario' => $num !== '' ? $num : null,
+            'sustitutiva' => in_array($in['sustitutiva'] ?? '', ['1', 'true', 'on', true, 1], true),
+            'observaciones' => $obs !== '' ? mb_substr($obs, 0, 500) : null];
+    }
+
+    /** Cuenta no deducible: código de cuenta (de costos o gastos) y motivo opcional. */
+    public static function noDeducible(array $in): array
+    {
+        $codigo = self::codigoCuenta(trim(explode(' ', trim((string) ($in['codigo'] ?? '')))[0]));
+        if (!in_array($codigo[0] ?? '', ['5', '6'], true)) {
+            throw new \InvalidArgumentException('Solo las cuentas de costos o gastos (clases 5 y 6) pueden marcarse como no deducibles.');
+        }
+        $motivo = trim(preg_replace('/\s+/u', ' ', (string) ($in['motivo'] ?? '')) ?? '');
+        return ['codigo' => $codigo, 'motivo' => mb_substr($motivo, 0, 300)];
+    }
+
+    /** Modelos que puede elegir el nivel 3 para el asistente de ajustes (vacío = el más capaz). */
+    public const MODELOS_GLOBAL = [
+        'claude-opus-5-5'   => 'Claude Opus 5.5 (el más capaz, recomendado)',
+        'claude-sonnet-5-5' => 'Claude Sonnet 5.5 (más económico)',
+    ];
+
+    /** Configuración global del asistente (nivel 3). */
+    public static function configGlobal(array $in): array
+    {
+        $ent = function (string $k, int $min, int $max, string $campo) use ($in): int {
+            $v = trim((string) ($in[$k] ?? ''));
+            if (!ctype_digit($v) || (int) $v < $min || (int) $v > $max) {
+                throw new \InvalidArgumentException("{$campo}: un número entre {$min} y {$max}.");
+            }
+            return (int) $v;
+        };
+        $modelo = trim((string) ($in['modelo'] ?? ''));
+        if ($modelo !== '' && !isset(self::MODELOS_GLOBAL[$modelo])) {
+            throw new \InvalidArgumentException('El modelo no está en la lista.');
+        }
+        $msg = trim(preg_replace('/\s+/u', ' ', (string) ($in['mensaje_inactivo'] ?? '')) ?? '');
+        return [
+            'activo' => in_array($in['activo'] ?? '', ['1', 'true', 'on', true, 1], true),
+            'mensaje_inactivo' => $msg !== '' ? mb_substr($msg, 0, 300) : null,
+            'modelo' => $modelo !== '' ? $modelo : null,
+            'creditos_consulta' => $ent('creditos_consulta', 0, 20, 'Créditos por consulta'),
+            'creditos_propuesta' => $ent('creditos_propuesta', 0, 20, 'Créditos por propuesta'),
+            'max_turnos_dia' => $ent('max_turnos_dia', 1, 500, 'Consultas por usuario y día'),
+            'max_vueltas' => $ent('max_vueltas', 2, 15, 'Consultas a herramientas por pregunta'),
+        ];
+    }
+
     /** Lo que escribe la persona al crear una propuesta amarilla: el documento de soporte. */
     public static function soporteConfirmado(?string $soporte, bool $obligatorio): ?string
     {

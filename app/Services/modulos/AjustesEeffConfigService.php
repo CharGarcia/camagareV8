@@ -2,6 +2,7 @@
 /**
  * Configuración por empresa del Asistente IA de Estados Financieros (fase 3, §7 y §11 del diseño):
  * cuentas protegidas (siempre rojo o siempre amarillo) y topes por propuesta (líneas y monto).
+ * Fase 5: ejercicios con declaración de impuesto a la renta presentada y cuentas no deducibles.
  * La administran los niveles 2 y 3 desde el panel del asistente.
  */
 
@@ -45,6 +46,18 @@ class AjustesEeffConfigService
                 'creado' => date('d-m-Y H:i:s', strtotime((string) $r['created_at'])),
             ], $this->repo->listarProtegidas($idEmpresa)),
             'cuentas' => array_map(fn ($r) => $r['codigo'] . ' ' . $r['nombre'], $this->repo->cuentasMovimiento($idEmpresa)),
+            'fase5' => $this->repo->fase5Disponible(),
+            'renta' => $this->repo->fase5Disponible() ? array_map(fn ($r) => [
+                'id' => (int) $r['id'], 'anio' => (int) $r['anio'], 'formulario' => $r['formulario'],
+                'fecha_presentacion' => date('d-m-Y', strtotime((string) $r['fecha_presentacion'])),
+                'numero_formulario' => $r['numero_formulario'], 'sustitutiva' => in_array($r['sustitutiva'], [true, 't', 1, '1'], true),
+                'observaciones' => $r['observaciones'], 'creado_por' => $r['creado_por'],
+            ], $this->repo->listarRenta($idEmpresa)) : [],
+            'no_deducibles' => $this->repo->fase5Disponible() ? array_map(fn ($r) => [
+                'id' => (int) $r['id'], 'codigo' => $r['codigo'], 'nombre' => $r['nombre'], 'motivo' => $r['motivo'], 'creado_por' => $r['creado_por'],
+            ], $this->repo->listarNoDeducibles($idEmpresa)) : [],
+            // Las que se detectan solas por el nombre (informativo, no se pueden quitar aquí).
+            'no_deducibles_por_nombre' => count(array_filter($this->repo->noDeducibles($idEmpresa), fn ($m) => str_starts_with($m, 'el nombre'))),
         ];
     }
 
@@ -84,6 +97,67 @@ class AjustesEeffConfigService
             $this->log->registrar($idUsuario, $idEmpresa, 'eliminar', 'eeff_cuentas_protegidas', $id,
                 ['id_cuenta_contable' => (int) $p['id_cuenta_contable'], 'nivel' => $p['nivel'], 'motivo' => $p['motivo']], null);
         });
+    }
+
+    public function registrarRenta(array $in, int $idEmpresa, int $idUsuario): void
+    {
+        $this->requiereFase5();
+        $d = AjustesEeffRules::renta($in);
+        $this->enTransaccion(function () use ($d, $idEmpresa, $idUsuario): void {
+            [$id, $antes] = $this->repo->guardarRenta($idEmpresa, $d, $idUsuario);
+            $this->log->registrar($idUsuario, $idEmpresa, $antes ? 'actualizar' : 'crear', 'declaracion_renta_presentada', $id,
+                $antes ? array_intersect_key($antes, $d) : null, $d);
+        });
+    }
+
+    public function quitarRenta(int $id, int $idEmpresa, int $idUsuario): void
+    {
+        $this->requiereFase5();
+        $this->enTransaccion(function () use ($id, $idEmpresa, $idUsuario): void {
+            $r = $this->repo->getRenta($id, $idEmpresa);
+            if ($r === null) {
+                throw new \InvalidArgumentException('El ejercicio no existe.');
+            }
+            $this->repo->eliminarRenta($id, $idEmpresa, $idUsuario);
+            $this->log->registrar($idUsuario, $idEmpresa, 'eliminar', 'declaracion_renta_presentada', $id,
+                ['anio' => (int) $r['anio'], 'formulario' => $r['formulario'], 'fecha_presentacion' => $r['fecha_presentacion']], null);
+        });
+    }
+
+    public function marcarNoDeducible(array $in, int $idEmpresa, int $idUsuario): void
+    {
+        $this->requiereFase5();
+        $d = AjustesEeffRules::noDeducible($in);
+        $cuenta = $this->repo->cuentasPorCodigo($idEmpresa, [$d['codigo']])[$d['codigo']] ?? null;
+        if ($cuenta === null || $cuenta['nivel'] !== 5) {
+            throw new \InvalidArgumentException('La cuenta ' . $d['codigo'] . ' no existe en el plan de cuentas o no es de movimiento (nivel 5).');
+        }
+        $this->enTransaccion(function () use ($d, $cuenta, $idEmpresa, $idUsuario): void {
+            [$id, $antes] = $this->repo->guardarNoDeducible($idEmpresa, $cuenta['id'], $d['motivo'], $idUsuario);
+            $this->log->registrar($idUsuario, $idEmpresa, $antes ? 'actualizar' : 'crear', 'eeff_cuentas_no_deducibles', $id,
+                $antes ? ['motivo' => $antes['motivo']] : null, ['cuenta' => $cuenta['codigo'] . ' ' . $cuenta['nombre'], 'motivo' => $d['motivo']]);
+        });
+    }
+
+    public function quitarNoDeducible(int $id, int $idEmpresa, int $idUsuario): void
+    {
+        $this->requiereFase5();
+        $this->enTransaccion(function () use ($id, $idEmpresa, $idUsuario): void {
+            $n = $this->repo->getNoDeducible($id, $idEmpresa);
+            if ($n === null) {
+                throw new \InvalidArgumentException('La cuenta no deducible no existe.');
+            }
+            $this->repo->eliminarNoDeducible($id, $idEmpresa, $idUsuario);
+            $this->log->registrar($idUsuario, $idEmpresa, 'eliminar', 'eeff_cuentas_no_deducibles', $id,
+                ['id_cuenta_contable' => (int) $n['id_cuenta_contable'], 'motivo' => $n['motivo']], null);
+        });
+    }
+
+    private function requiereFase5(): void
+    {
+        if (!$this->repo->fase5Disponible()) {
+            throw new \InvalidArgumentException('Falta aplicar database/2026-12-19_asistente_ajustes_eeff_fase5.sql.');
+        }
     }
 
     private function enTransaccion(callable $fn): void
