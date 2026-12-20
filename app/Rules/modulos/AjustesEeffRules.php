@@ -22,7 +22,11 @@ class AjustesEeffRules
     public const MAX_TURNOS_DIA = 60;
 
     /** Decisión 8: líneas por propuesta (evita «asientos escoba»). Sin tope de monto por defecto. */
+    /** Tope de líneas por defecto (decisión 8); cada empresa lo ajusta entre 2 y MAX_LINEAS_CONFIG. */
     public const MAX_LINEAS_PROPUESTA = 20;
+    public const MAX_LINEAS_CONFIG = 50;
+    /** Citas de normativa por propuesta. */
+    public const MAX_NORMAS = 10;
     /** Tope técnico de un importe (no es el tope de negocio, que no existe por defecto). */
     public const MAX_IMPORTE = 999999999.99;
     /** Créditos de una propuesta (decisión 5: 3 en total; el turno ya cobró 1 de consulta). */
@@ -123,7 +127,7 @@ class AjustesEeffRules
      * @return array{fecha:string, glosa:string, justificacion:string, soporte:?string, cifra_objetivo:?string,
      *               lineas:list<array{codigo:string, debe:float, haber:float, glosa:string}>, total:float}
      */
-    public static function propuesta(array $in): array
+    public static function propuesta(array $in, int $maxLineas = self::MAX_LINEAS_PROPUESTA): array
     {
         $fecha = self::fecha((string) ($in['fecha'] ?? ''));
         if ($fecha === null) {
@@ -138,8 +142,8 @@ class AjustesEeffRules
         if (!is_array($lineasIn) || count($lineasIn) < 2) {
             throw new \InvalidArgumentException('lineas: un asiento necesita al menos dos líneas.');
         }
-        if (count($lineasIn) > self::MAX_LINEAS_PROPUESTA) {
-            throw new \InvalidArgumentException('lineas: máximo ' . self::MAX_LINEAS_PROPUESTA . ' líneas por propuesta; divídala en varias propuestas independientes.');
+        if (count($lineasIn) > $maxLineas) {
+            throw new \InvalidArgumentException('lineas: máximo ' . $maxLineas . ' líneas por propuesta en esta empresa; divídala en varias propuestas independientes.');
         }
         $lineas = [];
         $debe = 0.0;
@@ -169,8 +173,74 @@ class AjustesEeffRules
         if ($debe !== $haber) {
             throw new \InvalidArgumentException(sprintf('No cuadra: Debe %.2f y Haber %.2f (diferencia %.2f). La partida doble debe ser exacta.', $debe, $haber, abs($debe - $haber)));
         }
+        // Citas: ids de fragmentos devueltos por buscar_normativa (el Service comprueba que existan y rijan).
+        $normas = [];
+        if (isset($in['normas']) && $in['normas'] !== null && $in['normas'] !== '') {
+            if (!is_array($in['normas'])) {
+                throw new \InvalidArgumentException('normas: lista de id_fragmento devueltos por buscar_normativa.');
+            }
+            foreach ($in['normas'] as $n) {
+                if (!is_numeric($n) || (int) $n <= 0 || (string) (int) $n !== trim((string) $n)) {
+                    throw new \InvalidArgumentException('normas: cada cita es un id_fragmento (número) devuelto por buscar_normativa.');
+                }
+                $normas[] = (int) $n;
+            }
+            $normas = array_values(array_unique($normas));
+            if (count($normas) > self::MAX_NORMAS) {
+                throw new \InvalidArgumentException('normas: cite como máximo ' . self::MAX_NORMAS . ' fragmentos.');
+            }
+        }
+        // Cifra objetivo estructurada: cuenta (código) y saldo al que debe llegar.
+        $cifraCuenta = null;
+        $cifraValor = null;
+        $cc = trim((string) ($in['cifra_cuenta'] ?? ''));
+        $cv = $in['cifra_valor'] ?? null;
+        if ($cc !== '' || ($cv !== null && $cv !== '')) {
+            if ($cc === '' || $cv === null || $cv === '') {
+                throw new \InvalidArgumentException('cifra_cuenta y cifra_valor van juntas (código de la cuenta y saldo final que se busca).');
+            }
+            try {
+                $cifraCuenta = self::codigoCuenta($cc);
+            } catch (\InvalidArgumentException $e) {
+                throw new \InvalidArgumentException('cifra_cuenta: ' . $e->getMessage());
+            }
+            if (!is_numeric($cv) || abs((float) $cv) > self::MAX_IMPORTE) {
+                throw new \InvalidArgumentException('cifra_valor: debe ser un número (el saldo final, puede ser negativo).');
+            }
+            $cifraValor = round((float) $cv, 2);
+            $cifra ??= $cifraCuenta . ' ' . number_format($cifraValor, 2, ',', '.');
+        }
         return ['fecha' => $fecha, 'glosa' => $glosa, 'justificacion' => $justificacion, 'soporte' => $soporte,
-            'cifra_objetivo' => $cifra, 'lineas' => $lineas, 'total' => $debe];
+            'cifra_objetivo' => $cifra, 'lineas' => $lineas, 'total' => $debe,
+            'normas' => $normas, 'cifra_cuenta' => $cifraCuenta, 'cifra_valor' => $cifraValor];
+    }
+
+    /** Topes por empresa (decisión 8): líneas entre 2 y 50; monto vacío = sin tope. */
+    public static function config(array $in): array
+    {
+        $l = trim((string) ($in['max_lineas'] ?? ''));
+        if (!ctype_digit($l) || (int) $l < 2 || (int) $l > self::MAX_LINEAS_CONFIG) {
+            throw new \InvalidArgumentException('El tope de líneas debe ser un número entre 2 y ' . self::MAX_LINEAS_CONFIG . '.');
+        }
+        $m = trim(str_replace(',', '.', (string) ($in['max_monto'] ?? '')));
+        if ($m === '') {
+            return ['max_lineas' => (int) $l, 'max_monto' => null];
+        }
+        if (!is_numeric($m) || (float) $m <= 0 || (float) $m > self::MAX_IMPORTE) {
+            throw new \InvalidArgumentException('El tope de monto debe ser mayor a cero (o déjelo vacío para no tener tope).');
+        }
+        return ['max_lineas' => (int) $l, 'max_monto' => round((float) $m, 2)];
+    }
+
+    /** Cuenta protegida: código de cuenta, nivel (rojo | amarillo) y motivo. */
+    public static function protegida(array $in): array
+    {
+        $codigo = self::codigoCuenta(trim(explode(' ', trim((string) ($in['codigo'] ?? '')))[0]));
+        $nivel = (string) ($in['nivel'] ?? '');
+        if (!in_array($nivel, ['rojo', 'amarillo'], true)) {
+            throw new \InvalidArgumentException('Elija si la cuenta queda bloqueada (rojo) o con advertencia (amarillo).');
+        }
+        return ['codigo' => $codigo, 'nivel' => $nivel, 'motivo' => self::textoLibre($in['motivo'] ?? '', 5, 300, 'El motivo')];
     }
 
     /** Lo que escribe la persona al crear una propuesta amarilla: el documento de soporte. */

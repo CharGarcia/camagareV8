@@ -40,7 +40,8 @@ class AjustesEeffPropuestaService
         private LogSistemaService $log,
         ?EstadosFinancierosService $eeff = null,
         private ?AsientoContableService $asientos = null,
-        private ?PeriodosContablesService $periodos = null
+        private ?PeriodosContablesService $periodos = null,
+        private ?\App\Services\NormativaIaService $normativa = null
     ) {
         $this->eeff = $eeff ?? new EstadosFinancierosService(new EstadosFinancierosRepository(), new ReportService());
     }
@@ -53,6 +54,19 @@ class AjustesEeffPropuestaService
     private function asientos(): AsientoContableService
     {
         return $this->asientos ??= new AsientoContableService(new AsientoContableRepository(), new AsientoContableRules(), $this->log);
+    }
+
+    private function normativa(): \App\Services\NormativaIaService
+    {
+        return $this->normativa ??= \App\Services\NormativaIaService::crear();
+    }
+
+    /** Topes de la empresa (decisión 8): líneas (20 por defecto) y monto (sin tope por defecto). */
+    public function topes(int $idEmpresa): array
+    {
+        $c = $this->repo->config($idEmpresa);
+        return ['max_lineas' => $c ? (int) $c['max_lineas'] : AjustesEeffRules::MAX_LINEAS_PROPUESTA,
+            'max_monto' => $c && $c['max_monto'] !== null ? (float) $c['max_monto'] : null];
     }
 
     private function periodos(): PeriodosContablesService
@@ -77,13 +91,18 @@ class AjustesEeffPropuestaService
             throw new \InvalidArgumentException('El reporte abierto es de otro establecimiento: el asiento solo se puede proponer en la empresa activa. '
                 . 'Pide al usuario que entre a ese establecimiento.');
         }
-        $p = AjustesEeffRules::propuesta($in);
+        $topes = $this->topes($idEmpresaActiva);
+        $p = AjustesEeffRules::propuesta($in, $topes['max_lineas']);
+        if ($topes['max_monto'] !== null && $p['total'] > $topes['max_monto']) {
+            throw new \InvalidArgumentException('El total (' . self::monto($p['total']) . ') supera el tope por propuesta de la empresa (' . self::monto($topes['max_monto'])
+                . '). Divide la corrección en propuestas por documento o explícale al usuario que el tope se cambia en la configuración del asistente.');
+        }
         if ($p['fecha'] < $ctx['fecha_inicio'] || $p['fecha'] > $ctx['fecha_fin']) {
             throw new \InvalidArgumentException('fecha: debe estar dentro del rango del reporte (' . $ctx['fecha_inicio'] . ' a ' . $ctx['fecha_fin'] . ').');
         }
 
         // Cuentas: del plan de la empresa, vigentes y de movimiento (nivel 5), clases 1 a 6.
-        $cuentas = $this->repo->cuentasPorCodigo($idEmpresaActiva, array_column($p['lineas'], 'codigo'));
+        $cuentas = $this->repo->cuentasPorCodigo($idEmpresaActiva, array_merge(array_column($p['lineas'], 'codigo'), array_filter([$p['cifra_cuenta']])));
         $errores = [];
         foreach ($p['lineas'] as $i => $l) {
             $c = $cuentas[$l['codigo']] ?? null;
@@ -96,22 +115,29 @@ class AjustesEeffPropuestaService
                 $errores[] = "línea {$n}: solo se ajustan cuentas de las clases 1 a 6";
             }
         }
+        if ($p['cifra_cuenta'] !== null && ($cuentas[$p['cifra_cuenta']]['nivel'] ?? 0) !== 5) {
+            $errores[] = 'cifra_cuenta ' . $p['cifra_cuenta'] . ' no es una cuenta de movimiento de la empresa';
+        }
         if ($errores) {
             throw new \InvalidArgumentException('Cuentas no válidas: ' . implode('; ', $errores) . '.');
         }
+        $citas = $p['normas'] ? $this->normativa()->citasVigentes($p['normas'], $p['fecha']) : [];
 
-        [$lineas, $validacion, $riesgo] = $this->evaluarRiesgo($p, $cuentas, $idEmpresaActiva);
+        $lineas = self::lineasConCuenta($p['lineas'], $cuentas);
         $simulacion = $this->simular($lineas, $ctx, $idEmpresaActiva);
+        [$lineas, $validacion, $riesgo] = $this->evaluarRiesgo($p, $lineas, $cuentas, $citas, $simulacion, $ctx, $idEmpresaActiva);
 
         $id = $this->repo->crearPropuesta([
             'id_empresa' => $idEmpresaActiva, 'id_usuario' => $idUsuario, 'id_conversacion' => $idConversacion, 'id_accion' => $idAccion,
             'fecha' => $p['fecha'], 'glosa' => $p['glosa'], 'lineas' => $lineas, 'justificacion' => $p['justificacion'],
             'soporte' => $p['soporte'], 'cifra_objetivo' => $p['cifra_objetivo'], 'total' => $p['total'],
             'riesgo' => $riesgo, 'validacion' => $validacion, 'simulacion' => $simulacion,
+            'normas' => $citas, 'cifra_cuenta' => $p['cifra_cuenta'], 'cifra_valor' => $p['cifra_valor'],
         ]);
         $this->log->registrar($idUsuario, $idEmpresaActiva, 'propuesta_ia', 'eeff_ajustes_propuestas', $id, null, [
             'fecha' => $p['fecha'], 'glosa' => $p['glosa'], 'total' => $p['total'], 'riesgo' => $riesgo,
             'lineas' => array_map(fn ($l) => [$l['codigo'], $l['debe'], $l['haber'], $l['riesgo']], $lineas),
+            'normas' => array_column($citas, 'id'), 'cifra' => $p['cifra_cuenta'] !== null ? [$p['cifra_cuenta'], $p['cifra_valor']] : null,
             'id_conversacion' => $idConversacion, 'id_accion' => $idAccion,
         ]);
 
@@ -125,56 +151,141 @@ class AjustesEeffPropuestaService
         ];
     }
 
+    /** Líneas validadas con los datos de su cuenta (antes de clasificar el riesgo). */
+    private static function lineasConCuenta(array $lineasIn, array $cuentas): array
+    {
+        return array_map(function (array $l) use ($cuentas): array {
+            $c = $cuentas[$l['codigo']];
+            return ['id_cuenta' => $c['id'], 'codigo' => $c['codigo'], 'nombre' => $c['nombre'],
+                'debe' => $l['debe'], 'haber' => $l['haber'], 'glosa' => $l['glosa'], 'riesgo' => 'verde', 'motivo' => '',
+                'efectivo' => $c['supercias_esf'] !== null && str_starts_with($c['supercias_esf'], '10101')];
+        }, $lineasIn);
+    }
+
     /**
-     * Matriz de riesgo de la fase 2 (§7). Por línea, con la clase de la cuenta:
-     * - 1 y 2 (activo, pasivo) → verde: reclasificación sin efecto en resultados ni impuestos.
-     * - 3 (patrimonio) → amarillo: requiere acta o documento.
-     * - 4, 5, 6 (resultados) → amarillo: cambia la base del impuesto a la renta y del 15 %.
-     * Propuesta: cifra objetivo → amarillo (la verificación contra la conciliación es de la fase 3);
-     * fecha en período cerrado → rojo (no se puede crear).
+     * Matriz de riesgo (§7), en PHP: la IA no puede saltársela. Por línea gana el peor caso:
+     *
+     * 🔴 rojo (no se crea): cuenta protegida en rojo; cuenta de impuestos (IVA, retenciones, renta)
+     *    en un mes con declaración presentada; ingresos rebajados en un mes con IVA declarado;
+     *    capital o reserva legal sin acta; fecha en período cerrado; cifra objetivo que contradice
+     *    la conciliación bancaria.
+     * 🟡 amarillo (soporte + casilla): afecta resultados (clases 4-6); patrimonio; cuenta de
+     *    impuestos sin declaración del mes; cuenta protegida en amarillo; cifra objetivo sin
+     *    respaldo; sin cita normativa vigente.
+     * 🟢 verde: reclasificación de balance (clases 1 y 2) con cita normativa.
      *
      * @return array{0:list<array>, 1:list<array{nivel:string,texto:string}>, 2:string}
      */
-    private function evaluarRiesgo(array $p, array $cuentas, int $idEmpresa): array
+    private function evaluarRiesgo(array $p, array $lineas, array $cuentas, array $citas, array $simulacion, array $ctx, int $idEmpresa): array
     {
         $validacion = [
             ['nivel' => 'ok', 'texto' => sprintf('Partida doble exacta: Debe = Haber = %s.', self::monto($p['total']))],
             ['nivel' => 'ok', 'texto' => 'Todas las cuentas son de movimiento, vigentes y de la empresa.'],
         ];
+        $declaraciones = $this->repo->declaracionesDeLaFecha($idEmpresa, $p['fecha']);
+        $declaradoIva = (bool) array_filter($declaraciones, fn ($d) => $d['tipo'] === 'IVA');
+        $txtDecl = implode(' y ', array_map(fn ($d) => $d['tipo'] . ' del ' . $d['periodo'], $declaraciones));
+        $impuestos = $this->repo->cuentasImpuestos($idEmpresa);
+        $protegidas = $this->repo->protegidas($idEmpresa);
+        $conActa = $p['soporte'] !== null && preg_match('/\bacta\b/iu', $p['soporte']);
+
         $riesgo = 'verde';
-        $lineas = [];
         $afectaResultados = false;
         $tocaPatrimonio = false;
-        foreach ($p['lineas'] as $l) {
+        $tocaImpuestos = false;
+        foreach ($lineas as &$l) {
             $c = $cuentas[$l['codigo']];
             $clase = self::clase($l['codigo']);
-            [$r, $motivo] = match (true) {
-                $clase >= 4 => ['amarillo', 'Afecta resultados'],
-                $clase === 3 => ['amarillo', 'Patrimonio: requiere acta o documento'],
-                default => ['verde', 'Reclasificación de balance'],
-            };
-            $afectaResultados = $afectaResultados || $clase >= 4;
-            $tocaPatrimonio = $tocaPatrimonio || $clase === 3;
-            $riesgo = self::peor($riesgo, $r);
-            $lineas[] = ['id_cuenta' => $c['id'], 'codigo' => $c['codigo'], 'nombre' => $c['nombre'],
-                'debe' => $l['debe'], 'haber' => $l['haber'], 'glosa' => $l['glosa'], 'riesgo' => $r, 'motivo' => $motivo,
-                'efectivo' => $c['supercias_esf'] !== null && str_starts_with($c['supercias_esf'], '10101')];
+            $esf = (string) ($c['supercias_esf'] ?? '');
+            $casos = [];
+            if ($clase >= 4) {
+                $casos[] = ['amarillo', 'Afecta resultados'];
+                $afectaResultados = true;
+            } elseif ($clase === 3) {
+                $casos[] = ['amarillo', 'Patrimonio: requiere acta o documento'];
+                $tocaPatrimonio = true;
+            } else {
+                $casos[] = ['verde', 'Reclasificación de balance'];
+            }
+            if ($clase === 4 && $declaradoIva) {
+                $casos[] = $l['debe'] > 0
+                    ? ['rojo', 'Rebaja ingresos de un mes con IVA declarado (' . $txtDecl . '): corresponde declaración sustitutiva']
+                    : ['amarillo', 'Ingresos de un mes con IVA declarado: revise si corresponde declaración sustitutiva'];
+            }
+            if (isset($impuestos[$c['id']])) {
+                $tocaImpuestos = true;
+                $casos[] = $declaraciones
+                    ? ['rojo', 'Cuenta de impuestos de un mes ya declarado (' . $txtDecl . '): se corrige con declaración sustitutiva, no con un ajuste']
+                    : ['amarillo', 'Cuenta de impuestos (' . $impuestos[$c['id']] . '): confirme que el mes no esté declarado'];
+            }
+            if (str_starts_with($esf, '301') || str_starts_with($esf, '30401')
+                || (str_starts_with($esf, '304') && preg_match('/legal/iu', $c['nombre']))) {
+                $casos[] = $conActa
+                    ? ['amarillo', 'Capital o reserva legal: con acta indicada en el soporte']
+                    : ['rojo', 'Capital o reserva legal: solo con acta de junta (indíquela en el soporte)'];
+            }
+            if (isset($protegidas[$c['id']])) {
+                $pr = $protegidas[$c['id']];
+                $casos[] = [$pr['nivel'], 'Cuenta protegida por la empresa: ' . $pr['motivo']];
+            }
+            usort($casos, fn ($a, $b) => self::RIESGO_ORDEN[$b[0]] <=> self::RIESGO_ORDEN[$a[0]]);
+            $l['riesgo'] = $casos[0][0];
+            $l['motivo'] = implode(' · ', array_unique(array_column(array_filter($casos, fn ($x) => $x[0] === $casos[0][0]), 1)));
+            $riesgo = self::peor($riesgo, $l['riesgo']);
+            foreach ($casos as $x) {
+                if ($x[0] === 'rojo') {
+                    $validacion[] = ['nivel' => 'error', 'texto' => $l['codigo'] . ' ' . $l['nombre'] . ': ' . $x[1] . '.'];
+                }
+            }
         }
+        unset($l);
 
         if ($afectaResultados) {
             $validacion[] = ['nivel' => 'aviso', 'texto' => 'Afecta resultados: cambia la utilidad y con ella la base del impuesto a la renta y del 15 % de participación de trabajadores. '
                 . 'Necesita documento de soporte; si toca un período ya declarado, revise si corresponde una declaración sustitutiva.'];
+            if ((int) substr($p['fecha'], 0, 4) < (int) date('Y')) {
+                $validacion[] = ['nivel' => 'aviso', 'texto' => 'La fecha es de un ejercicio anterior. Si corrige un error de un ejercicio ya cerrado, la NIC 8 / sección 10 de la NIIF para las PYMES '
+                    . 'lo llevan contra resultados acumulados (no contra los resultados del año) y puede requerir sustitutiva del impuesto a la renta.'];
+            }
         } else {
-            $validacion[] = ['nivel' => 'ok', 'texto' => 'No afecta resultados ni impuestos (reclasificación de balance).'];
+            $validacion[] = ['nivel' => 'ok', 'texto' => 'No afecta resultados (reclasificación de balance).'];
         }
         if ($tocaPatrimonio) {
             $validacion[] = ['nivel' => 'aviso', 'texto' => 'Toca cuentas de patrimonio: capital y reservas solo se modifican con acta de junta o documento equivalente.'];
         }
-        if ($p['cifra_objetivo'] !== null) {
-            $riesgo = self::peor($riesgo, 'amarillo');
-            $validacion[] = ['nivel' => 'aviso', 'texto' => 'Busca llegar a una cifra objetivo (' . $p['cifra_objetivo'] . '): confirme que la respalda un documento '
-                . '(estado de cuenta, conciliación, arqueo) antes de crear el asiento.'];
+        if ($declaraciones) {
+            $validacion[] = ['nivel' => $tocaImpuestos || ($declaradoIva && array_filter($lineas, fn ($x) => self::clase($x['codigo']) === 4)) ? 'aviso' : 'info',
+                'texto' => 'El mes tiene declaraciones presentadas: ' . $txtDecl . '. Las cuentas de impuestos e ingresos de ese mes no se ajustan sin sustitutiva.'];
+        } else {
+            $validacion[] = ['nivel' => 'ok', 'texto' => 'No hay declaraciones de IVA ni de retenciones guardadas para el mes de la fecha.'];
         }
+
+        // Cifra objetivo contra el respaldo (§4.2).
+        if ($p['cifra_cuenta'] !== null) {
+            [$nivel, $textos] = $this->evaluarCifra($p, $cuentas[$p['cifra_cuenta']], $simulacion, $ctx, $idEmpresa);
+            $riesgo = self::peor($riesgo, $nivel);
+            foreach ($textos as $t) {
+                $validacion[] = $t;
+            }
+        } elseif ($p['cifra_objetivo'] !== null) {
+            $riesgo = self::peor($riesgo, 'amarillo');
+            $validacion[] = ['nivel' => 'aviso', 'texto' => 'Busca llegar a una cifra objetivo (' . $p['cifra_objetivo'] . ') sin cuenta y valor verificables: '
+                . 'cifra sin respaldo, confirme el documento (estado de cuenta, arqueo) antes de crear el asiento.'];
+        }
+
+        // Normativa (§6): solo citas de la biblioteca, vigentes a la fecha.
+        if ($citas) {
+            $validacion[] = ['nivel' => 'ok', 'texto' => 'Normativa citada: ' . implode('; ', array_map(fn ($n) => $n['fuente'] . ' ' . $n['referencia'], $citas)) . '.'];
+        } else {
+            $riesgo = self::peor($riesgo, 'amarillo');
+            $validacion[] = ['nivel' => 'aviso', 'texto' => 'Sin cita normativa' . ($this->normativa()->hayVigentes($p['fecha'])
+                ? ': la propuesta no cita ninguna norma de la biblioteca vigente a la fecha.'
+                : ': la biblioteca de normativa no tiene documentos vigentes a la fecha (la carga el superadministrador).')];
+        }
+        if (count($citas) < count($p['normas'])) {
+            $validacion[] = ['nivel' => 'aviso', 'texto' => 'Se descartaron ' . (count($p['normas']) - count($citas)) . ' cita(s) que no existen en la biblioteca o no rigen a la fecha.'];
+        }
+
         if ($this->periodos()->esFechaEnPeriodoCerrado($p['fecha'], $idEmpresa)) {
             $riesgo = 'rojo';
             $validacion[] = ['nivel' => 'error', 'texto' => 'La fecha ' . self::fechaVista($p['fecha']) . ' está en un período contable cerrado: no se puede registrar. '
@@ -186,12 +297,53 @@ class AjustesEeffPropuestaService
             $validacion[] = ['nivel' => 'aviso', 'texto' => 'La empresa está en ambiente de PRUEBAS: el asiento se grabará en pruebas y los estados financieros '
                 . '(que solo muestran producción) no lo reflejarán.'];
         }
-        $validacion[] = ['nivel' => 'info', 'texto' => 'Revise que no toque IVA, retenciones ni impuesto a la renta de meses ya declarados: '
-            . 'el cruce automático con las declaraciones llega en una próxima versión.'];
-
         return [$lineas, $validacion, $riesgo];
     }
 
+    /**
+     * Cifra objetivo (§4.2): el saldo al que llegaría la cuenta contra la conciliación bancaria.
+     * Coincide → respaldo; no hay conciliación al cierre del reporte → amarillo «sin respaldo»;
+     * la contradice → rojo.
+     * @return array{0:string, 1:list<array{nivel:string,texto:string}>}
+     */
+    private function evaluarCifra(array $p, array $cuenta, array $simulacion, array $ctx, int $idEmpresa): array
+    {
+        $out = [];
+        $nombre = $cuenta['codigo'] . ' ' . $cuenta['nombre'];
+        $fila = null;
+        foreach ($simulacion['estados'][0]['filas'] ?? [] as $f) {
+            if (str_starts_with((string) $f['rubro'], $cuenta['codigo'] . ' ')) {
+                $fila = $f;
+            }
+        }
+        if ($fila === null) {
+            $out[] = ['nivel' => 'aviso', 'texto' => "La propuesta no mueve {$nombre}, la cuenta de la cifra objetivo."];
+        } elseif (abs((float) $fila['despues'] - (float) $p['cifra_valor']) >= 0.005) {
+            $out[] = ['nivel' => 'aviso', 'texto' => "Con el ajuste, {$nombre} cerraría en " . self::monto((float) $fila['despues'])
+                . ' y no en la cifra objetivo ' . self::monto((float) $p['cifra_valor']) . '.'];
+        } else {
+            $out[] = ['nivel' => 'ok', 'texto' => "Con el ajuste, {$nombre} cierra en la cifra objetivo " . self::monto((float) $p['cifra_valor']) . '.'];
+        }
+
+        $fp = $this->repo->formaPagoDeCuenta($idEmpresa, (int) $cuenta['id']);
+        $conc = $fp ? $this->repo->conciliacionAl($idEmpresa, (int) $fp['id'], $ctx['fecha_fin']) : null;
+        if ($conc && $conc['fecha_fin'] === $ctx['fecha_fin'] && $conc['saldo_banco'] !== null) {
+            $banco = (float) $conc['saldo_banco'];
+            if (abs($banco - (float) $p['cifra_valor']) < 0.005) {
+                $out[] = ['nivel' => 'ok', 'texto' => 'Respaldo: la conciliación bancaria de ' . $fp['nombre'] . ' al ' . self::fechaVista($conc['fecha_fin'])
+                    . ' tiene saldo del estado de cuenta ' . self::monto($banco) . ', igual a la cifra objetivo.'];
+                return [($fila !== null && abs((float) $fila['despues'] - $banco) < 0.005) ? 'verde' : 'amarillo', $out];
+            }
+            $out[] = ['nivel' => 'error', 'texto' => 'La cifra objetivo ' . self::monto((float) $p['cifra_valor']) . ' CONTRADICE la conciliación bancaria de ' . $fp['nombre']
+                . ' al ' . self::fechaVista($conc['fecha_fin']) . ' (saldo del estado de cuenta ' . self::monto($banco) . '): no se ajusta a una cifra sin respaldo.'];
+            return ['rojo', $out];
+        }
+        $out[] = ['nivel' => 'aviso', 'texto' => 'Cifra sin respaldo: ' . ($fp
+            ? 'no hay conciliación bancaria de ' . $fp['nombre'] . ' al ' . self::fechaVista($ctx['fecha_fin'])
+                . ($conc ? ' (la última es al ' . self::fechaVista($conc['fecha_fin']) . ', saldo del estado de cuenta ' . self::monto((float) $conc['saldo_banco']) . ')' : '')
+            : 'la cuenta no es una cuenta bancaria con conciliación') . '. Indique el documento que respalda la cifra.'];
+        return ['amarillo', $out];
+    }
     /**
      * §5.1: suma las líneas a los saldos reales en memoria y devuelve lo que cambia en cada estado.
      * Usa el rango del reporte SIN centro de costo ni proyecto (las líneas propuestas no los llevan).
@@ -325,7 +477,8 @@ class AjustesEeffPropuestaService
 
             $obs = 'Ajuste asistido (IA) — propuesta #' . $idPropuesta . ' del asistente de Estados Financieros. '
                 . 'Justificación: ' . $p['justificacion']
-                . ($soporte !== null ? ' Soporte: ' . $soporte . '.' : ($p['soporte'] ? ' Soporte indicado: ' . $p['soporte'] . '.' : ''));
+                . ($soporte !== null ? ' Soporte: ' . $soporte . '.' : ($p['soporte'] ? ' Soporte indicado: ' . $p['soporte'] . '.' : ''))
+                . (!empty($p['normas']) ? ' Normativa: ' . implode('; ', array_map(fn ($n) => $n['fuente'] . ' ' . $n['referencia'], $p['normas'])) . '.' : '');
             $detalles = array_map(fn ($l) => [
                 'id_cuenta_contable' => (int) $l['id_cuenta'], 'debe' => (float) $l['debe'], 'haber' => (float) $l['haber'],
                 'referencia_detalle' => (string) $l['glosa'],
@@ -394,7 +547,7 @@ class AjustesEeffPropuestaService
             'total' => (float) $p['total'], 'riesgo' => (string) $p['riesgo'], 'estado' => (string) $p['estado'],
             'lineas' => array_map(fn ($l) => ['codigo' => $l['codigo'], 'nombre' => $l['nombre'], 'debe' => (float) $l['debe'],
                 'haber' => (float) $l['haber'], 'glosa' => $l['glosa'], 'riesgo' => $l['riesgo'], 'motivo' => $l['motivo']], $p['lineas']),
-            'validacion' => $p['validacion'], 'simulacion' => $p['simulacion'],
+            'validacion' => $p['validacion'], 'simulacion' => $p['simulacion'], 'normas' => $p['normas'] ?? [],
             'id_asiento' => $p['id_asiento_contable'] !== null ? (int) $p['id_asiento_contable'] : null,
             'numero_asiento' => $p['numero_comprobante'] ?? null, 'estado_asiento' => $p['estado_asiento'] ?? null,
         ];

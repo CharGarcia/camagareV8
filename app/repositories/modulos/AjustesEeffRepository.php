@@ -223,7 +223,13 @@ class AjustesEeffRepository extends BaseRepository
             ':v' => json_encode($d['validacion'], JSON_UNESCAPED_UNICODE),
             ':si' => json_encode($d['simulacion'], JSON_UNESCAPED_UNICODE),
         ]);
-        return (int) $st->fetchColumn();
+        $id = (int) $st->fetchColumn();
+        if ($this->fase3Disponible()) {
+            $this->db->prepare('UPDATE eeff_ajustes_propuestas SET normas = CAST(:n AS JSONB), cifra_cuenta = :cc, cifra_valor = :cv WHERE id = :id')
+                ->execute([':n' => json_encode($d['normas'] ?? [], JSON_UNESCAPED_UNICODE), ':cc' => $d['cifra_cuenta'] ?? null,
+                    ':cv' => $d['cifra_valor'] ?? null, ':id' => $id]);
+        }
+        return $id;
     }
 
     /**
@@ -295,10 +301,226 @@ class AjustesEeffRepository extends BaseRepository
 
     private static function decodificarPropuesta(array $r): array
     {
-        foreach (['lineas', 'validacion', 'simulacion'] as $k) {
+        foreach (['lineas', 'validacion', 'simulacion', 'normas'] as $k) {
             $r[$k] = isset($r[$k]) && $r[$k] !== null ? (json_decode((string) $r[$k], true) ?: []) : [];
         }
         return $r;
+    }
+
+    // ── Fase 3: riesgo completo, cuentas protegidas y topes ─────────────────
+
+    /** ¿Están las tablas y columnas de la fase 3 (cuentas protegidas, topes, normas)? */
+    public function fase3Disponible(): bool
+    {
+        static $cache = null;
+        return $cache ??= $this->tablaExiste('eeff_cuentas_protegidas') && $this->tablaExiste('eeff_ajustes_config')
+            && $this->columnaExiste('eeff_ajustes_propuestas', 'normas');
+    }
+
+    /**
+     * Cuentas de impuestos de la empresa: las de la plantilla de asiento de las declaraciones, las
+     * usadas por los asientos de declaraciones guardadas, y las del ESF Supercías de impuestos
+     * corrientes (10105 activos por impuestos; 20107 obligaciones con la administración tributaria,
+     * filtradas por nombre porque esa partida también agrupa IESS y beneficios de ley).
+     * @return array<int,string> id_cuenta → por qué se considera de impuestos
+     */
+    public function cuentasImpuestos(int $idEmpresa): array
+    {
+        $out = [];
+        $st = $this->db->prepare(
+            "SELECT id FROM plan_cuentas
+              WHERE id_empresa = :e AND eliminado = false AND nivel = '5'
+                AND (supercias_esf LIKE '10105%'
+                     OR (supercias_esf LIKE '20107%' AND nombre ~* '(iva|reten|impuesto|renta|sri|tribut)'))"
+        );
+        $st->execute([':e' => $idEmpresa]);
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            $out[(int) $id] = 'cuenta de impuestos corrientes (mapeo Supercías)';
+        }
+        if ($this->tablaExiste('declaracion_asiento_plantilla')) {
+            $st = $this->db->prepare('SELECT DISTINCT id_cuenta_contable, tipo_declaracion FROM declaracion_asiento_plantilla
+                                       WHERE id_empresa = :e AND eliminado = false AND id_cuenta_contable IS NOT NULL');
+            $st->execute([':e' => $idEmpresa]);
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $out[(int) $r['id_cuenta_contable']] = 'cuenta de la plantilla de asiento de la declaración de ' . $r['tipo_declaracion'];
+            }
+        }
+        foreach (['declaracion_iva_cabecera' => 'IVA', 'declaracion_retenciones_cabecera' => 'retenciones'] as $tabla => $tipo) {
+            if (!$this->tablaExiste($tabla)) {
+                continue;
+            }
+            $st = $this->db->prepare(
+                "SELECT DISTINCT d.id_cuenta_contable
+                   FROM {$tabla} c
+                   JOIN asientos_contables_detalle d ON d.id_asiento = c.id_asiento AND d.eliminado = false
+                  WHERE c.id_empresa = :e AND c.eliminado = false AND c.estado <> 'anulado' AND c.id_asiento IS NOT NULL"
+            );
+            $st->execute([':e' => $idEmpresa]);
+            foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) {
+                $out[(int) $id] ??= "cuenta usada en el asiento de la declaración de {$tipo}";
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Declaraciones de PRODUCCIÓN no anuladas (IVA y F103) cuyo período incluye la fecha.
+     * @return list<array{tipo:string,periodo:string}>
+     */
+    public function declaracionesDeLaFecha(int $idEmpresa, string $fecha): array
+    {
+        $out = [];
+        foreach ([
+            ['declaracion_iva_cabecera', 'IVA'],
+            ['declaracion_retenciones_cabecera', 'Retenciones (F103)'],
+        ] as [$tabla, $tipo]) {
+            if (!$this->tablaExiste($tabla)) {
+                continue;
+            }
+            $st = $this->db->prepare(
+                "SELECT fecha_desde, fecha_hasta FROM {$tabla}
+                  WHERE id_empresa = :e AND eliminado = false AND tipo_ambiente = '2' AND estado <> 'anulado'
+                    AND fecha_desde <= :f AND fecha_hasta >= :f
+                  ORDER BY fecha_desde LIMIT 1"
+            );
+            $st->execute([':e' => $idEmpresa, ':f' => $fecha]);
+            if ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+                $out[] = ['tipo' => $tipo, 'periodo' => date('d-m-Y', strtotime($r['fecha_desde'])) . ' al ' . date('d-m-Y', strtotime($r['fecha_hasta']))];
+            }
+        }
+        return $out;
+    }
+
+    /** Cuentas protegidas de la empresa: id_cuenta → {nivel, motivo}. */
+    public function protegidas(int $idEmpresa): array
+    {
+        if (!$this->fase3Disponible()) {
+            return [];
+        }
+        $st = $this->db->prepare('SELECT id_cuenta_contable, nivel, motivo FROM eeff_cuentas_protegidas p '
+            . $this->getBaseWhere($idEmpresa, 'p'));
+        $st->execute([':id_empresa' => $idEmpresa]);
+        $out = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $out[(int) $r['id_cuenta_contable']] = ['nivel' => $r['nivel'], 'motivo' => $r['motivo']];
+        }
+        return $out;
+    }
+
+    /** Lista para la ventana de configuración. */
+    public function listarProtegidas(int $idEmpresa): array
+    {
+        $st = $this->db->prepare(
+            'SELECT p.id, p.nivel, p.motivo, p.created_at, c.codigo, c.nombre, u.nombre AS creado_por
+               FROM eeff_cuentas_protegidas p
+               JOIN plan_cuentas c ON c.id = p.id_cuenta_contable
+               LEFT JOIN usuarios u ON u.id = p.created_by '
+            . $this->getBaseWhere($idEmpresa, 'p') . ' ORDER BY c.codigo'
+        );
+        $st->execute([':id_empresa' => $idEmpresa]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getProtegida(int $id, int $idEmpresa): ?array
+    {
+        $st = $this->db->prepare('SELECT p.* FROM eeff_cuentas_protegidas p ' . $this->getBaseWhere($idEmpresa, 'p') . ' AND p.id = :id FOR UPDATE');
+        $st->execute([':id_empresa' => $idEmpresa, ':id' => $id]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /** Alta o actualización (una fila viva por cuenta). Devuelve [id, antes]. */
+    public function guardarProtegida(int $idEmpresa, int $idCuenta, string $nivel, string $motivo, int $idUsuario): array
+    {
+        $st = $this->db->prepare('SELECT * FROM eeff_cuentas_protegidas WHERE id_empresa = :e AND id_cuenta_contable = :c AND eliminado = false FOR UPDATE');
+        $st->execute([':e' => $idEmpresa, ':c' => $idCuenta]);
+        $antes = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+        $motivo = (string) $this->caparTexto('motivo', $motivo, 'eeff_cuentas_protegidas');
+        if ($antes) {
+            $this->db->prepare('UPDATE eeff_cuentas_protegidas SET nivel = :n, motivo = :m, updated_at = NOW(), updated_by = :u WHERE id = :id')
+                ->execute([':n' => $nivel, ':m' => $motivo, ':u' => $idUsuario, ':id' => $antes['id']]);
+            return [(int) $antes['id'], $antes];
+        }
+        $st = $this->db->prepare('INSERT INTO eeff_cuentas_protegidas (id_empresa, id_cuenta_contable, nivel, motivo, created_by, updated_by)
+                                  VALUES (:e, :c, :n, :m, :u, :u) RETURNING id');
+        $st->execute([':e' => $idEmpresa, ':c' => $idCuenta, ':n' => $nivel, ':m' => $motivo, ':u' => $idUsuario]);
+        return [(int) $st->fetchColumn(), null];
+    }
+
+    public function eliminarProtegida(int $id, int $idEmpresa, int $idUsuario): void
+    {
+        $this->db->prepare('UPDATE eeff_cuentas_protegidas SET eliminado = true, deleted_at = NOW(), deleted_by = :u
+                             WHERE id = :id AND id_empresa = :e AND eliminado = false')
+            ->execute([':u' => $idUsuario, ':id' => $id, ':e' => $idEmpresa]);
+    }
+
+    /** Topes de la empresa (null = valores por defecto). */
+    public function config(int $idEmpresa): ?array
+    {
+        if (!$this->fase3Disponible()) {
+            return null;
+        }
+        $st = $this->db->prepare('SELECT * FROM eeff_ajustes_config c ' . $this->getBaseWhere($idEmpresa, 'c'));
+        $st->execute([':id_empresa' => $idEmpresa]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /** Guarda los topes; devuelve los anteriores (para el log). */
+    public function guardarConfig(int $idEmpresa, int $maxLineas, ?float $maxMonto, int $idUsuario): ?array
+    {
+        $st = $this->db->prepare('SELECT * FROM eeff_ajustes_config WHERE id_empresa = :e AND eliminado = false FOR UPDATE');
+        $st->execute([':e' => $idEmpresa]);
+        $antes = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+        if ($antes) {
+            $this->db->prepare('UPDATE eeff_ajustes_config SET max_lineas = :l, max_monto = :m, updated_at = NOW(), updated_by = :u WHERE id = :id')
+                ->execute([':l' => $maxLineas, ':m' => $maxMonto, ':u' => $idUsuario, ':id' => $antes['id']]);
+        } else {
+            $this->db->prepare('INSERT INTO eeff_ajustes_config (id_empresa, max_lineas, max_monto, created_by, updated_by) VALUES (:e, :l, :m, :u, :u)')
+                ->execute([':e' => $idEmpresa, ':l' => $maxLineas, ':m' => $maxMonto, ':u' => $idUsuario]);
+        }
+        return $antes;
+    }
+
+    /** Cuentas de movimiento de la empresa (para elegir cuentas protegidas). */
+    public function cuentasMovimiento(int $idEmpresa): array
+    {
+        $st = $this->db->prepare("SELECT id, codigo, nombre FROM plan_cuentas
+                                   WHERE id_empresa = :e AND eliminado = false AND nivel = '5' ORDER BY codigo LIMIT 3000");
+        $st->execute([':e' => $idEmpresa]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Cuenta bancaria (forma de pago) ligada a una cuenta contable, si la hay. */
+    public function formaPagoDeCuenta(int $idEmpresa, int $idCuenta): ?array
+    {
+        $st = $this->db->prepare('SELECT id, nombre FROM empresa_formas_pago
+                                   WHERE id_empresa = :e AND eliminado = false AND id_cuenta_contable = :c ORDER BY id LIMIT 1');
+        $st->execute([':e' => $idEmpresa, ':c' => $idCuenta]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /** Última conciliación bancaria de la cuenta con fin hasta la fecha. */
+    public function conciliacionAl(int $idEmpresa, int $idFormaPago, string $hasta): ?array
+    {
+        if (!$this->tablaExiste('control_bancario_conciliaciones')) {
+            return null;
+        }
+        $st = $this->db->prepare('SELECT fecha_inicio, fecha_fin, saldo_final, saldo_banco FROM control_bancario_conciliaciones
+                                   WHERE id_empresa = :e AND eliminado = false AND id_forma_pago = :f AND fecha_fin <= :h
+                                   ORDER BY fecha_fin DESC, id DESC LIMIT 1');
+        $st->execute([':e' => $idEmpresa, ':f' => $idFormaPago, ':h' => $hasta]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /** Marco contable de la empresa (Datos societarios): NIIF_PYMES | NIIF_COMPLETAS | null. */
+    public function marcoContable(int $idEmpresa): ?string
+    {
+        if (!$this->tablaExiste('empresa_datos_societarios')) {
+            return null;
+        }
+        $st = $this->db->prepare('SELECT marco_contable FROM empresa_datos_societarios WHERE id_empresa = :e AND eliminado = false ORDER BY id DESC LIMIT 1');
+        $st->execute([':e' => $idEmpresa]);
+        $m = $st->fetchColumn();
+        return $m ? (string) $m : null;
     }
 
     // ── Consultas de las herramientas ───────────────────────────────────────

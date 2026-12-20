@@ -130,6 +130,74 @@
         return h + '<div class="text-muted" style="font-size:.64rem;">' + esc(sim.nota || '') + '</div>';
     }
 
+    function htmlNormas(normas) {
+        if (!normas || !normas.length) {
+            return '<div class="mt-1 text-warning"><i class="bi bi-journal-x me-1"></i>Sin cita normativa de la biblioteca.</div>';
+        }
+        return '<div class="mt-1"><strong><i class="bi bi-journal-bookmark me-1"></i>Normativa citada</strong><ul class="mb-0 ps-3">'
+            + normas.map((n) => '<li><span class="fw-semibold">' + esc(n.fuente) + ' · ' + esc(n.referencia) + '</span>'
+                + ' <span class="text-muted">— ' + esc(n.documento) + ', ' + esc(n.vigencia) + '</span>'
+                + (n.extracto ? '<div class="text-muted fst-italic">«' + esc(n.extracto) + '…»</div>' : '') + '</li>').join('')
+            + '</ul></div>';
+    }
+
+    // ── Configuración de la empresa (niveles 2 y 3) ────────────────────────
+    function pintarConfig(d) {
+        const f = $('eia-cfg-topes');
+        f.max_lineas.value = d.max_lineas;
+        f.max_lineas.max = d.max_lineas_config;
+        f.max_monto.value = d.max_monto !== null ? d.max_monto : '';
+        $('eia-cfg-cuentas').innerHTML = (d.cuentas || []).map((c) => '<option value="' + esc(c) + '">').join('');
+        $('eia-cfg-lista').innerHTML = (d.protegidas || []).map((x) =>
+            '<tr><td>' + esc(x.codigo + ' ' + x.nombre) + '</td>'
+            + '<td><span class="badge bg-' + (x.nivel === 'rojo' ? 'danger' : 'warning') + ' bg-opacity-10 text-' + (x.nivel === 'rojo' ? 'danger' : 'warning')
+            + ' border border-' + (x.nivel === 'rojo' ? 'danger' : 'warning') + '">' + (x.nivel === 'rojo' ? 'Rojo' : 'Amarillo') + '</span></td>'
+            + '<td>' + esc(x.motivo) + '</td><td class="text-nowrap">' + esc(x.creado) + '<div class="text-muted">' + esc(x.creado_por || '') + '</div></td>'
+            + '<td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger py-0" data-eia-quitar="' + x.id + '" title="Quitar"><i class="bi bi-trash"></i></button></td></tr>').join('')
+            || '<tr><td colspan="5" class="text-muted text-center">Ninguna cuenta protegida.</td></tr>';
+    }
+
+    async function accionConfig(accion, datos) {
+        const j = datos ? await postEia(accion, datos)
+            : await (await fetch(base() + '/' + accion, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })).json();
+        if (!j.success) { Swal.fire('Asistente', j.error || 'No se pudo.', 'warning'); return false; }
+        pintarConfig(j.data);
+        return true;
+    }
+
+    window.EIA_config = async function () {
+        if (await accionConfig('asistenteIaConfigAjax')) {
+            bootstrap.Modal.getOrCreateInstance($('modalEiaConfig')).show();
+        }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const modal = $('modalEiaConfig');
+        if (modal && modal.parentNode !== document.body) document.body.appendChild(modal);
+        let ocupadoCfg = false;
+        const enviarCfg = (accion) => async (ev) => {
+            ev.preventDefault();
+            if (ocupadoCfg) return;
+            ocupadoCfg = true;
+            try {
+                if (await accionConfig(accion, Object.fromEntries(new FormData(ev.target))) && accion === 'asistenteIaProtegerCuentaAjax') {
+                    ev.target.reset();
+                }
+                if (accion === 'asistenteIaGuardarTopesAjax') Swal.fire({ icon: 'success', title: 'Topes guardados', timer: 1500, showConfirmButton: false });
+            } finally {
+                ocupadoCfg = false;
+            }
+        };
+        $('eia-cfg-topes')?.addEventListener('submit', enviarCfg('asistenteIaGuardarTopesAjax'));
+        $('eia-cfg-protegida')?.addEventListener('submit', enviarCfg('asistenteIaProtegerCuentaAjax'));
+        $('eia-cfg-lista')?.addEventListener('click', async (ev) => {
+            const b = ev.target.closest('[data-eia-quitar]');
+            if (!b) return;
+            const ok = await Swal.fire({ icon: 'question', title: '¿Quitar la protección de la cuenta?', showCancelButton: true, confirmButtonText: 'Quitar', cancelButtonText: 'Cancelar' });
+            if (ok.isConfirmed) accionConfig('asistenteIaQuitarProtegidaAjax', { id: b.dataset.eiaQuitar });
+        });
+    });
+
     function htmlAcciones(p) {
         if (p.estado === 'creada') {
             const n = p.numero_asiento ? ' ' + esc(p.numero_asiento) : '';
@@ -181,6 +249,7 @@
             + '<div class="mt-1">' + esc(p.justificacion) + '</div>'
             + (p.soporte ? '<div class="mt-1"><strong>Soporte indicado:</strong> ' + esc(p.soporte) + '</div>' : '')
             + (p.cifra_objetivo ? '<div class="mt-1"><strong>Cifra objetivo:</strong> ' + esc(p.cifra_objetivo) + '</div>' : '')
+            + htmlNormas(p.normas)
             + '<ul class="list-unstyled mb-0 mt-1">' + val + '</ul></details>'
             + '<details class="mb-2" style="font-size:.7rem;"><summary class="text-primary">Efecto en los estados (antes → después)</summary>' + htmlSimulacion(p.simulacion) + '</details>'
             + '<div data-eia-acciones>' + htmlAcciones(p) + '</div>';
@@ -340,6 +409,7 @@
             if (!j.success) { agregar('assistant', j.error || 'No se pudo abrir el asistente.'); return; }
             estadoCargado = true;
             permisos = { crear: !!j.data.puede_crear_asiento, contabilizar: !!j.data.puede_contabilizar };
+            $('eia-btn-config')?.classList.toggle('d-none', !j.data.puede_configurar);
             pintarCreditos(j.data.creditos ? j.data.creditos.saldo : null);
             pintarHistorial(j.data.conversaciones);
             if (!j.data.disponible) {
@@ -382,40 +452,45 @@
         cargarEstado();
     }
 
-    // ── Ocultar mientras trabaja ───────────────────────────────────────────
-    // El panel se puede cerrar con una consulta en curso: la petición sigue y la respuesta se
-    // pinta en el panel aunque esté oculto. Mientras tanto, un aviso flotante abajo a la derecha
-    // dice que la IA está trabajando (o que ya respondió) y vuelve a abrir el panel.
+    // ── Ocultar a la derecha y ceja para volver ────────────────────────────
+    // El panel se guarda hacia la derecha (botón »). Queda una ceja pegada al borde derecho,
+    // como los menús laterales ocultos, que lo vuelve a mostrar. Una consulta en curso sigue:
+    // la ceja indica si la IA está trabajando o si ya respondió.
     let respuestaSinVer = false;
+    let usado = false; // la ceja aparece una vez que el panel se abrió en esta página
 
-    function flotante() {
-        let b = $('eia-flotante');
+    function ceja() {
+        let b = $('eia-ceja');
         if (!b) {
             b = document.createElement('button');
             b.type = 'button';
-            b.id = 'eia-flotante';
-            b.className = 'btn btn-sm shadow d-none';
-            b.style.cssText = 'position:fixed; right:1rem; bottom:1rem; z-index:5040; border-radius:2rem; font-size:.78rem; padding:.4rem .9rem;';
+            b.id = 'eia-ceja';
+            b.className = 'eia-ceja d-none';
             b.onclick = () => window.EIA_abrir();
             document.body.appendChild(b);
         }
         return b;
     }
 
-    function pintarFlotante() {
-        const b = flotante();
-        const visible = !panelAbierto() && (enviando || respuestaSinVer);
+    function pintarCeja() {
+        const b = ceja();
+        const visible = usado && !panelAbierto();
         b.classList.toggle('d-none', !visible);
         if (!visible) return;
+        b.classList.toggle('eia-ceja--trabajando', enviando);
+        b.classList.toggle('eia-ceja--lista', !enviando && respuestaSinVer);
+        let estado = '';
         if (enviando) {
-            b.className = 'btn btn-sm btn-primary shadow';
-            b.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>La IA está trabajando… · Mostrar';
-            b.title = 'El asistente sigue revisando la contabilidad. Pulse para volver a ver el chat.';
-        } else {
-            b.className = 'btn btn-sm btn-success shadow';
-            b.innerHTML = '<i class="bi bi-chat-dots-fill me-2"></i>Respuesta lista · Ver';
+            estado = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
+            b.title = 'La IA está trabajando… Pulse para volver a mostrar el asistente.';
+        } else if (respuestaSinVer) {
+            estado = '<span class="eia-ceja__punto"></span>';
             b.title = 'El asistente ya respondió. Pulse para ver la respuesta.';
+        } else {
+            b.title = 'Mostrar el Asistente IA';
         }
+        b.innerHTML = '<i class="bi bi-chevron-double-left"></i><i class="bi bi-stars"></i>' + estado
+            + '<span class="eia-ceja__texto">' + (enviando ? 'Trabajando' : (respuestaSinVer ? 'Respuesta lista' : 'Asistente IA')) + '</span>';
     }
 
     window.EIA_ocultar = function () {
@@ -426,10 +501,9 @@
     document.addEventListener('DOMContentLoaded', () => {
         const el = $('offcanvasAsistenteIa');
         if (!el) return;
-        el.addEventListener('shown.bs.offcanvas', () => { respuestaSinVer = false; pintarFlotante(); });
-        el.addEventListener('hidden.bs.offcanvas', pintarFlotante);
+        el.addEventListener('show.bs.offcanvas', () => { usado = true; respuestaSinVer = false; pintarCeja(); });
+        el.addEventListener('hidden.bs.offcanvas', pintarCeja);
     });
-
     /** Con una respuesta en curso no se cambia de conversación (llegaría a la que no es). */
     function ocupado() {
         if (!enviando) return false;
@@ -461,10 +535,10 @@
         enviando = true;
         respuestaSinVer = false;
         $('eia-enviar').disabled = true;
-        pintarFlotante();
+        pintarCeja();
         $('eia-texto').value = '';
         const burbujaUsuario = agregar('user', texto);
-        const espera = agregar('assistant', 'Revisando la contabilidad… Puede ocultar el panel mientras tanto: le avisaremos cuando responda.');
+        const espera = agregar('assistant', 'Revisando la contabilidad… Puede ocultar el panel (») mientras tanto: la ceja de la derecha le avisará cuando responda.');
         try {
             const body = new URLSearchParams({ mensaje: texto, id_conversacion: idConversacion ? String(idConversacion) : '' });
             const r = await fetch(base() + '/asistenteIaEnviarAjax?' + filtros().toString(), {
@@ -492,7 +566,7 @@
             $('eia-enviar').disabled = false;
             // Si el panel está oculto, el aviso pasa a «Respuesta lista».
             respuestaSinVer = !panelAbierto();
-            pintarFlotante();
+            pintarCeja();
             if (estadoCargado) cargarEstado();
         }
     };

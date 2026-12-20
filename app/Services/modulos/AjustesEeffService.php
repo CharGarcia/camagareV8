@@ -244,16 +244,23 @@ class AjustesEeffService
         $this->usadas = [];
         $this->propuestasTurno = [];
         $definiciones = $this->herramientas->definiciones();
+        $normativa = \App\Services\NormativaIaService::crear();
+        if ($normativa->disponible()) {
+            $definiciones[] = self::definicionNormativa();
+        }
         if ($this->repo->propuestasDisponibles()) {
-            $definiciones[] = self::definicionProponer();
+            $definiciones[] = self::definicionProponer($this->propuestas->topes($idEmpresa)['max_lineas']);
         }
         try {
             $r = $ia['proveedor']->conversar(
                 self::promptFijo(),
                 $historial,
                 $definiciones,
-                function (string $nombre, array $in) use ($idUsuario, $idEmpresa, $nivel, $ctx, $idConversacion, $idAccion): string {
+                function (string $nombre, array $in) use ($idUsuario, $idEmpresa, $nivel, $ctx, $idConversacion, $idAccion, $normativa): string {
                     $this->usadas[] = $nombre;
+                    if ($nombre === 'buscar_normativa') {
+                        return $this->ejecutarNormativa($normativa, $in, $ctx, $idEmpresa);
+                    }
                     if ($nombre === 'proponer_asiento') {
                         return ContextoUsuario::como($idUsuario, $idEmpresa, $nivel,
                             fn () => $this->ejecutarProponer($in, $ctx, $idEmpresa, $idUsuario, $idConversacion, $idAccion));
@@ -327,20 +334,53 @@ class AjustesEeffService
         }
     }
 
+    /** buscar_normativa: solo lectura, sobre la biblioteca global (vigente a la fecha, marco de la empresa). */
+    private function ejecutarNormativa(\App\Services\NormativaIaService $normativa, array $in, array $ctx, int $idEmpresa): string
+    {
+        $fecha = (string) ($in['fecha'] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) {
+            $fecha = (string) $ctx['fecha_fin'];
+        }
+        $r = $normativa->buscar((string) ($in['consulta'] ?? ''), $fecha, $this->repo->marcoContable($idEmpresa));
+        $json = ['fecha_vigencia' => $fecha, 'resultados' => $r];
+        if (!$r) {
+            $json['nota'] = $normativa->hayVigentes($fecha)
+                ? 'Ningún fragmento vigente coincide: prueba con otras palabras (p. ej. «corrección de errores», «efectivo», «conciliación tributaria»).'
+                : 'La biblioteca de normativa no tiene documentos vigentes a esa fecha: no cites normas; la propuesta saldrá «sin cita normativa».';
+        }
+        return json_encode($json, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
+    private static function definicionNormativa(): array
+    {
+        return [
+            'nombre' => 'buscar_normativa',
+            'descripcion' => 'Busca en la biblioteca de normativa revisada (NIIF para las PYMES o NIIF completas según la empresa, NIC, LORTI y su Reglamento, '
+                . 'resoluciones del SRI y de la Superintendencia de Compañías) los fragmentos vigentes a una fecha. Devuelve id_fragmento, fuente, '
+                . 'referencia (artículo / sección), vigencia y el texto. Es la ÚNICA fuente de citas normativas: cita solo lo que devuelva y pasa sus '
+                . 'id_fragmento en normas de proponer_asiento.',
+            'esquema' => ['type' => 'object', 'properties' => [
+                'consulta' => ['type' => 'string', 'description' => 'Tema en palabras clave, p. ej. «corrección de errores de períodos anteriores», «presentación del efectivo».'],
+                'fecha' => ['type' => 'string', 'description' => 'Fecha de vigencia AAAA-MM-DD (la del asiento). Por defecto, el fin del reporte.'],
+            ], 'required' => ['consulta']],
+        ];
+    }
+
     /** Definición de la única herramienta que «escribe»: guarda una propuesta, nunca un asiento. */
-    private static function definicionProponer(): array
+    private static function definicionProponer(int $maxLineas = AjustesEeffRules::MAX_LINEAS_PROPUESTA): array
     {
         return [
             'nombre' => 'proponer_asiento',
             'descripcion' => 'Guarda una PROPUESTA de asiento de ajuste para que el usuario la revise. No registra nada en la contabilidad: '
                 . 'el usuario decide si la crea como borrador y luego otra persona la contabiliza. El servidor valida la partida doble, '
                 . 'las cuentas (código de movimiento, nivel 5), la fecha (dentro del rango del reporte, período abierto) y clasifica el riesgo '
-                . '(verde: reclasificación de balance; amarillo: afecta resultados o patrimonio, o busca una cifra objetivo; rojo: bloqueada). '
+                . '(verde: reclasificación de balance con cita normativa; amarillo: afecta resultados o patrimonio, cuenta de impuestos, cifra sin respaldo o sin cita; '
+                . 'rojo: bloqueada por período cerrado, mes declarado, capital sin acta, cuenta protegida o cifra que contradice la conciliación). '
                 . 'Devuelve el riesgo, las validaciones y la simulación antes/después de los cuatro estados. Úsala solo después de diagnosticar.',
             'esquema' => ['type' => 'object', 'properties' => [
                 'fecha' => ['type' => 'string', 'description' => 'Fecha del asiento AAAA-MM-DD, dentro del rango del reporte.'],
                 'glosa' => ['type' => 'string', 'description' => 'Concepto del asiento (qué se corrige y por qué, con la referencia del documento si existe).'],
-                'lineas' => ['type' => 'array', 'description' => 'Entre 2 y ' . AjustesEeffRules::MAX_LINEAS_PROPUESTA . ' líneas. Debe = Haber.', 'items' => [
+                'lineas' => ['type' => 'array', 'description' => 'Entre 2 y ' . $maxLineas . ' líneas (tope de la empresa). Debe = Haber.', 'items' => [
                     'type' => 'object', 'properties' => [
                         'codigo' => ['type' => 'string', 'description' => 'Código de la cuenta de movimiento, p. ej. 1.1.01.01.001'],
                         'debe' => ['type' => 'number'], 'haber' => ['type' => 'number'],
@@ -349,7 +389,10 @@ class AjustesEeffService
                 ]],
                 'justificacion' => ['type' => 'string', 'description' => 'Por qué corresponde el ajuste, con los datos del diagnóstico (movimientos, mayor, cuadre).'],
                 'soporte' => ['type' => 'string', 'description' => 'Documento que respalda el ajuste (estado de cuenta, arqueo, acta, factura…), si se conoce.'],
-                'cifra_objetivo' => ['type' => 'string', 'description' => 'Solo si el usuario pidió llegar a un saldo: cuenta y cifra (p. ej. «Bancos 2.000,00»).'],
+                'cifra_objetivo' => ['type' => 'string', 'description' => 'Solo si el usuario pidió llegar a un saldo: descripción (p. ej. «Bancos 2.000,00»).'],
+                'cifra_cuenta' => ['type' => 'string', 'description' => 'Con cifra objetivo: código de la cuenta de movimiento que debe cerrar en cifra_valor. El servidor la compara con la conciliación bancaria.'],
+                'cifra_valor' => ['type' => 'number', 'description' => 'Con cifra objetivo: saldo final que se busca para cifra_cuenta al fin del reporte.'],
+                'normas' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'id_fragmento devueltos por buscar_normativa que respaldan el ajuste. Sin citas, la propuesta sale en amarillo «sin cita normativa».'],
             ], 'required' => ['fecha', 'glosa', 'lineas', 'justificacion']],
         ];
     }
@@ -461,7 +504,10 @@ Reglas:
 - Cifra objetivo: si el usuario quiere que una cuenta cierre en un valor (p. ej. «Bancos debe cerrar en 2.000»), tómalo como una hipótesis a comprobar, no como una orden. Para Bancos compárala con conciliacion_bancaria (saldo del estado de cuenta); para otras cuentas pide el respaldo (arqueo, estado de cuenta, documento). Si la cifra no tiene respaldo o lo contradice, dilo y explica la diferencia; nunca sugieras forzar una cuenta a una cifra sin respaldo.
 - Impuestos y entes de control: nunca sugieras ajustes que reduzcan impuestos sin documento de soporte, que oculten ingresos o gastos no deducibles, ni que modifiquen cuentas de IVA, retenciones o impuesto a la renta de meses ya declarados (consulta declaraciones_presentadas). Si un error afecta algo ya declarado, di que corresponde revisar una declaración sustitutiva con el SRI. Un ajuste que cambia resultados cambia la base del impuesto a la renta y del 15 % de participación de trabajadores: adviértelo siempre.
 - Clasifica cada corrección que menciones: «reclasificación sin efecto en resultados ni impuestos» (p. ej. Caja contra Bancos) o «afecta resultados» (requiere documento de soporte y revisión tributaria). No sugieras tocar capital ni reservas legales sin acta, ni períodos cerrados (se reabren primero en Períodos Contables).
-- Normativa: puedes nombrar el marco general (NIIF para las PYMES, NIC 8 / sección 10 para corrección de errores de períodos anteriores, que se ajustan contra resultados acumulados, NIC 7 para el flujo de efectivo), pero no cites artículos ni números de resolución concretos: todavía no tienes la biblioteca de normativa y podrías equivocarte.
+- Normativa: cita SOLO lo que devuelva buscar_normativa (fuente y referencia exactas) y pasa esos id_fragmento en normas al proponer. Nunca cites de memoria artículos, secciones ni resoluciones que la herramienta no devolvió, aunque los conozcas; si no hay respaldo en la biblioteca, dilo y no cites artículos concretos (puedes nombrar el marco general: NIIF para las PYMES, NIC 8 / sección 10 para corregir errores de períodos anteriores contra resultados acumulados, NIC 7 para el flujo de efectivo). Una propuesta sin cita sale en amarillo.
+- Antes de proponer, busca la norma que respalda el ajuste con buscar_normativa (con la fecha del asiento) y consulta declaraciones_presentadas si toca impuestos o ingresos.
+- Cifra objetivo: si el usuario pide que una cuenta cierre en un valor, pasa cifra_cuenta y cifra_valor; el servidor la compara con la conciliación bancaria. Si la contradice, la propuesta queda en rojo: explica la diferencia en vez de forzarla.
+- Meses declarados: las cuentas de IVA, retenciones e impuesto a la renta, y los ingresos rebajados, de un mes con declaración presentada quedan en rojo. No los propongas: explica que corresponde una declaración sustitutiva.
 - Nunca propongas asientos que reduzcan impuestos sin documento, que eliminen gastos no deducibles o ingresos, ni que toquen IVA, retenciones o impuesto a la renta de meses ya declarados (consulta declaraciones_presentadas antes de proponer algo que toque cuentas de impuestos).
 - Cuentas correctoras (depreciación acumulada, amortización, provisiones, devoluciones y descuentos en ventas) tienen saldo contrario por naturaleza: no las trates como error.
 - El Estado de Resultados es el Estado de Resultados Integral (ERI). Para el ECP y el EFE usa estado_financiero con tipo cambios_patrimonio o flujo_efectivo; sus cuadres dependen del mapeo Supercías de las cuentas.

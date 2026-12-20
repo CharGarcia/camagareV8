@@ -941,6 +941,8 @@ class EstadosFinancierosController extends BaseModuloController
                 // La tarjeta de la propuesta: crear el borrador (Crear) y abrirlo para contabilizarlo (Actualizar).
                 'puede_crear_asiento' => !empty($perm['crear']),
                 'puede_contabilizar' => !empty($perm['actualizar']),
+                // Cuentas protegidas y topes de la empresa: niveles 2 y 3 (fase 3).
+                'puede_configurar' => (int) ($_SESSION['nivel'] ?? 1) >= 2 && \App\Services\modulos\AjustesEeffConfigService::crear()->disponible(),
             ]]);
         } catch (\Throwable $th) {
             \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
@@ -1059,6 +1061,61 @@ class EstadosFinancierosController extends BaseModuloController
             \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['success' => false, 'error' => 'No se pudo descartar la propuesta.']);
         }
+    }
+
+    // ── Configuración del asistente en la empresa (fase 3): niveles 2 y 3 ─────
+
+    /** Ejecuta una acción de configuración del asistente (solo niveles 2 y 3). */
+    private function configAsistenteIa(callable $fn, bool $soloPost = true): void
+    {
+        try {
+            [$idEmpresa, $idUsuario] = $this->requireAsistenteIa();
+            if ((int) ($_SESSION['nivel'] ?? 1) < 2) {
+                $this->json(['success' => false, 'error' => 'La configuración del asistente la administran los niveles 2 y 3.'], 403);
+            }
+            if ($soloPost && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+                $this->json(['success' => false, 'error' => 'Método no permitido.'], 405);
+            }
+            $svc = \App\Services\modulos\AjustesEeffConfigService::crear();
+            if (!$svc->disponible()) {
+                $this->json(['success' => false, 'error' => 'Falta aplicar el SQL database/2026-12-19_asistente_ajustes_eeff_fase3.sql.']);
+            }
+            $this->json(['success' => true, 'data' => $fn($svc, $idEmpresa, $idUsuario)]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['success' => false, 'error' => $e->getMessage()]);
+        } catch (\Throwable $th) {
+            \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => 'config_asistente_ia']);
+            $this->json(['success' => false, 'error' => 'No se pudo completar la acción.']);
+        }
+    }
+
+    public function asistenteIaConfigAjax(): void
+    {
+        $this->configAsistenteIa(fn ($svc, int $e) => $svc->vista($e), false);
+    }
+
+    public function asistenteIaGuardarTopesAjax(): void
+    {
+        $this->configAsistenteIa(function ($svc, int $e, int $u) {
+            $svc->guardarTopes($_POST, $e, $u);
+            return $svc->vista($e);
+        });
+    }
+
+    public function asistenteIaProtegerCuentaAjax(): void
+    {
+        $this->configAsistenteIa(function ($svc, int $e, int $u) {
+            $svc->protegerCuenta($_POST, $e, $u);
+            return $svc->vista($e);
+        });
+    }
+
+    public function asistenteIaQuitarProtegidaAjax(): void
+    {
+        $this->configAsistenteIa(function ($svc, int $e, int $u) {
+            $svc->quitarProtegida((int) ($_POST['id'] ?? 0), $e, $u);
+            return $svc->vista($e);
+        });
     }
 
     protected function getRutaModulo(): string

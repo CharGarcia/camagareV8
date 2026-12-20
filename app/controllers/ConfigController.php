@@ -944,6 +944,23 @@ class ConfigController extends Controller
         $c->$method();
     }
 
+    /** Despachador de la tarjeta "Normativa para la IA" (/config/normativa-ia), solo nivel 3. */
+    public function normativaIa(): void
+    {
+        $sub = $_GET['action'] ?? $_POST['action'] ?? 'index';
+        $c = new NormativaIaController();
+        $method = match ($sub) {
+            'guardar'    => 'guardarAjax',
+            'baja'       => 'bajaAjax',
+            'reactivar'  => 'reactivarAjax',
+            'eliminar'   => 'eliminarAjax',
+            'fragmentos' => 'fragmentosAjax',
+            'probar'     => 'probarAjax',
+            default      => 'index',
+        };
+        $c->$method();
+    }
+
     /** Despachador de la tarjeta "Métricas del sistema" (/config/metricas-sistema), solo nivel 3. */
     public function metricasSistema(): void
     {

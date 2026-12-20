@@ -18,6 +18,17 @@
     #offcanvasAsistenteIa .eia-assistant p { margin: 0 0 .35rem; }
     #offcanvasAsistenteIa .eia-rapidas .btn { font-size: .72rem; }
     #offcanvasAsistenteIa textarea { font-size: .82rem; resize: none; }
+    /* Ceja del borde derecho para volver a mostrar el panel oculto (como un menú lateral). */
+    .eia-ceja { position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 5040;
+        display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: .6rem .3rem;
+        border: 1px solid var(--bs-primary); border-right: 0; border-radius: .6rem 0 0 .6rem;
+        background: #fff; color: var(--bs-primary); box-shadow: -2px 2px 8px rgba(0,0,0,.15); font-size: .8rem; cursor: pointer; }
+    .eia-ceja:hover { background: var(--bs-primary); color: #fff; }
+    .eia-ceja__texto { writing-mode: vertical-rl; transform: rotate(180deg); font-size: .7rem; font-weight: 600; white-space: nowrap; }
+    .eia-ceja--trabajando { background: var(--bs-primary); color: #fff; }
+    .eia-ceja--lista { border-color: var(--bs-success); color: var(--bs-success); }
+    .eia-ceja--lista:hover { background: var(--bs-success); color: #fff; }
+    .eia-ceja__punto { width: .55rem; height: .55rem; border-radius: 50%; background: var(--bs-success); }
 </style>
 <div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasAsistenteIa" data-bs-scroll="true" data-bs-backdrop="false" aria-labelledby="offcanvasAsistenteIaLabel">
     <div class="offcanvas-header border-bottom py-2 px-3">
@@ -27,8 +38,9 @@
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" title="Conversaciones anteriores"><i class="bi bi-clock-history"></i></button>
                 <ul class="dropdown-menu dropdown-menu-end" id="eia-historial" style="max-height:300px; overflow-y:auto; min-width:260px; font-size:.78rem;"></ul>
             </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="eia-btn-config" onclick="EIA_config()" title="Configuración del asistente: cuentas protegidas y topes (niveles 2 y 3)"><i class="bi bi-gear"></i></button>
             <button type="button" class="btn btn-sm btn-outline-primary" onclick="EIA_nueva()" title="Nueva conversación"><i class="bi bi-plus-lg"></i></button>
-            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="EIA_ocultar()" title="Ocultar el panel (la IA sigue trabajando; un aviso abajo a la derecha lo vuelve a mostrar)"><i class="bi bi-dash-lg"></i></button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="EIA_ocultar()" title="Ocultar a la derecha (la IA sigue trabajando; la ceja del borde lo vuelve a mostrar)"><i class="bi bi-chevron-double-right"></i></button>
             <button type="button" class="btn-close ms-1" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
         </div>
     </div>
@@ -48,4 +60,40 @@
             </div>
         </div>
     </div>
+</div>
+
+<!-- Configuración del asistente en la empresa (fase 3): cuentas protegidas y topes. Niveles 2 y 3. -->
+<div class="modal fade" id="modalEiaConfig" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+        <div class="modal-header py-2"><h6 class="modal-title"><i class="bi bi-gear me-1"></i>Configuración del Asistente IA</h6>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <div class="modal-body small">
+            <div class="fw-semibold mb-1">Topes por propuesta de asiento</div>
+            <form id="eia-cfg-topes" class="d-flex flex-wrap align-items-start gap-2 mb-3">
+                <div style="width:150px"><label class="form-label d-block mb-1">Máximo de líneas</label>
+                    <input type="number" class="form-control form-control-sm" name="max_lineas" min="2" max="50" required></div>
+                <div style="width:180px"><label class="form-label d-block mb-1">Monto máximo (vacío = sin tope)</label>
+                    <input type="text" inputmode="decimal" class="form-control form-control-sm" name="max_monto" placeholder="Sin tope"></div>
+                <div><label class="form-label d-block mb-1">&nbsp;</label>
+                    <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-check-lg me-1"></i>Guardar topes</button></div>
+            </form>
+
+            <div class="fw-semibold mb-1">Cuentas protegidas</div>
+            <div class="text-muted mb-2">Una cuenta en <strong>rojo</strong> nunca se ajusta con el asistente; en <strong>amarillo</strong> siempre pide soporte y confirmación.
+                Las cuentas de impuestos de meses declarados, el capital y la reserva legal ya están protegidos por el sistema.</div>
+            <form id="eia-cfg-protegida" class="d-flex flex-wrap align-items-start gap-2 mb-2">
+                <div style="width:300px"><label class="form-label d-block mb-1">Cuenta</label>
+                    <input type="text" class="form-control form-control-sm" name="codigo" list="eia-cfg-cuentas" required placeholder="Escriba el código o el nombre">
+                    <datalist id="eia-cfg-cuentas"></datalist></div>
+                <div style="width:120px"><label class="form-label d-block mb-1">Nivel</label>
+                    <select class="form-select form-select-sm" name="nivel"><option value="rojo">Rojo</option><option value="amarillo">Amarillo</option></select></div>
+                <div style="width:250px"><label class="form-label d-block mb-1">Motivo</label>
+                    <input type="text" class="form-control form-control-sm" name="motivo" maxlength="300" required placeholder="p. ej. Cuenta auditada, no tocar"></div>
+                <div><label class="form-label d-block mb-1">&nbsp;</label>
+                    <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-shield-lock me-1"></i>Proteger</button></div>
+            </form>
+            <table class="table table-sm mb-0"><thead class="table-light"><tr><th>Cuenta</th><th>Nivel</th><th>Motivo</th><th>Registrado</th><th></th></tr></thead>
+                <tbody id="eia-cfg-lista"></tbody></table>
+        </div>
+    </div></div>
 </div>
