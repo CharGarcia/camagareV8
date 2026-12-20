@@ -52,7 +52,7 @@
     window.EF_iconoAjustar = function (item) {
         const id = parseInt(item.id_cuenta || 0, 10);
         if (!(id > 0)) return '';
-        cuentas[id] = { id, codigo: String(item.codigo || ''), nombre: String(item.nombre || '') };
+        cuentas[id] = { id, codigo: String(item.codigo || ''), nombre: String(item.nombre || ''), saldo: saldoDelReporte(item) };
         idPorCodigo[cuentas[id].codigo] = id;
         return `<button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline text-muted ef-btn-ajustar" `
             + `onclick="event.stopPropagation(); EF_ajustarCuenta(${id})" title="Registrar un ajuste con esta cuenta">`
@@ -64,11 +64,48 @@
         abrir([{}, {}], '');
     };
 
+    /**
+     * Saldo de la cuenta tal como lo muestra el reporte (por naturaleza, igual que el Mayor):
+     * saldo_final en el reporte normal; en el comparativo por períodos, la columna Total
+     * (Resultados) o el último período (Situación, que ya es el saldo acumulado).
+     */
+    function saldoDelReporte(item) {
+        let v = null;
+        if (item.saldo_final !== undefined && item.saldo_final !== null) v = item.saldo_final;
+        else if (item.total !== undefined && item.total !== null) v = item.total;
+        else if (item.valores && typeof item.valores === 'object') {
+            const claves = Object.keys(item.valores);
+            if (claves.length) v = item.valores[claves[claves.length - 1]];
+        }
+        return Math.round((Number(v) || 0) * 100) / 100 || 0;
+    }
+
+    /**
+     * Abre el ajuste con la cuenta y su saldo en el lado que la deja en cero (deudoras —1, 5, 6—
+     * con saldo positivo al Haber; acreedoras —2, 3, 4— al Debe; un saldo negativo, al revés) y la
+     * contrapartida por el mismo valor, sin cuenta, para elegirla. Sin saldo, solo la cuenta.
+     */
+    function abrirConSaldo(c, saldo) {
+        if (!c || !enEstablecimientoActivo()) return;
+        if (!saldo) {
+            abrir([{ id_cuenta_contable: c.id, codigo_cuenta: c.codigo, nombre_cuenta: c.nombre }, {}],
+                `Ajuste de la cuenta ${c.codigo} ${c.nombre}`);
+            return;
+        }
+        const deudora = ['1', '5', '6'].includes(c.codigo.charAt(0));
+        const alHaber = deudora ? saldo > 0 : saldo < 0;
+        const valor = Math.abs(saldo);
+        abrir([
+            { id_cuenta_contable: c.id, codigo_cuenta: c.codigo, nombre_cuenta: c.nombre,
+              debe: alHaber ? 0 : valor, haber: alHaber ? valor : 0 },
+            { debe: alHaber ? valor : 0, haber: alHaber ? 0 : valor },
+        ], `Ajuste para dejar en cero la cuenta ${c.codigo} ${c.nombre}`);
+    }
+
+    /** Ícono «Ajustar» del reporte: con el saldo que muestra el reporte. */
     window.EF_ajustarCuenta = function (id) {
         const c = cuentas[id];
-        if (!c || !enEstablecimientoActivo()) return;
-        abrir([{ id_cuenta_contable: c.id, codigo_cuenta: c.codigo, nombre_cuenta: c.nombre }, {}],
-            `Ajuste de la cuenta ${c.codigo} ${c.nombre}`);
+        if (c) abrirConSaldo(c, c.saldo);
     };
 
     /** Lo llama verMayorAuxiliar() al abrir el Mayor de una cuenta. */
@@ -91,20 +128,9 @@
      */
     window.EF_ajustarCuentaMayor = function () {
         if (!mayor || !idPorCodigo[mayor.codigo]) return;
+        // Saldo del Mayor (aún cargando: el del reporte).
         const c = cuentas[idPorCodigo[mayor.codigo]];
-        const saldo = mayor.saldo;
-        if (!c || !saldo || !enEstablecimientoActivo()) {
-            if (c && !saldo) window.EF_ajustarCuenta(c.id);
-            return;
-        }
-        const deudora = ['1', '5', '6'].includes(c.codigo.charAt(0));
-        const alHaber = deudora ? saldo > 0 : saldo < 0;
-        const valor = Math.abs(saldo);
-        abrir([
-            { id_cuenta_contable: c.id, codigo_cuenta: c.codigo, nombre_cuenta: c.nombre,
-              debe: alHaber ? 0 : valor, haber: alHaber ? valor : 0 },
-            { debe: alHaber ? valor : 0, haber: alHaber ? 0 : valor },
-        ], `Ajuste para dejar en cero la cuenta ${c.codigo} ${c.nombre}`);
+        abrirConSaldo(c, mayor.saldo !== null ? mayor.saldo : (c ? c.saldo : 0));
     };
     // Avisos antes de guardar un ajuste hecho desde aquí (no bloquean). Respeta un gancho previo.
     const ganchoPrevio = window.ASIENTO_antesDeGuardar;

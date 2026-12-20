@@ -610,8 +610,11 @@ validaciones: partida doble, cuentas de movimiento y períodos cerrados.
   un asiento de Diario en blanco con la **fecha final del período** que está
   viendo. La fecha se puede cambiar.
 - **Ícono Ajustar** (un cuaderno con un +, junto al código de cada cuenta de
-  nivel 5): abre el asiento con esa cuenta ya puesta en la primera línea y la
-  glosa «Ajuste de la cuenta …». Complete el importe y la contrapartida.
+  nivel 5): abre el asiento con esa cuenta y **el saldo que muestra el reporte
+  en el lado que la deja en cero**, con la misma regla que *Ajustar esta cuenta*
+  (abajo). En el comparativo por períodos toma la columna *Total* del Estado de
+  Resultados o el último mes del Estado de Situación. Con saldo cero se abre solo
+  con la cuenta y la glosa «Ajuste de la cuenta …».
 - **Ajustar esta cuenta** (cabecera del Mayor auxiliar de una cuenta): abre el
   asiento con la cuenta y su **saldo final del Mayor ya puesto en el lado que la
   deja en cero**: en una cuenta deudora (activo, costos y gastos) un saldo
@@ -1310,7 +1313,7 @@ El capital, la reserva legal y las cuentas de impuestos de meses declarados ya e
 - **Todas las propuestas salen en amarillo «sin cita normativa»**: la biblioteca de normativa está vacía o no tiene documentos vigentes a esa fecha; la carga el superadministrador en Configuración → Normativa para la IA.
 ## Historial de cambios
 
-- **1.52** (20-12-2026) — *Ajustar esta cuenta* del Mayor pone el saldo final de la cuenta en el lado que la deja en cero, y la contrapartida por el mismo valor para elegir su cuenta.
+- **1.52** (20-12-2026) — *Ajustar esta cuenta* del Mayor y el ícono *Ajustar* del reporte ponen el saldo de la cuenta en el lado que la deja en cero, y la contrapartida por el mismo valor para elegir su cuenta.
 - **1.51** (20-12-2026) — **Reemplazar una cuenta por otra desde el Mayor**: botón *Reemplazar cuenta* con vista previa, motivo obligatorio, avisos, confirmación aparte al cambiar de clase y *Deshacer*. Salta períodos y años cerrados, la apertura y las líneas conciliadas; los asientos de documentos quedan como editados a mano.
 - **1.50** (20-12-2026) — **Asientos de ajuste desde el reporte**: botón *Nuevo asiento*, ícono *Ajustar* en cada cuenta de nivel 5 y botón *Ajustar esta cuenta* en el Mayor. Abren el modal de Asientos Contables con la fecha final del período, guardan con el origen «Ajuste desde Estados Financieros» y, antes de guardar, avisan (sin bloquear) de cuentas protegidas, gastos no deducibles y períodos declarados.
 - **1.49** (19-12-2026) — **Asistente IA, fase 5**: los ejercicios con impuesto a la renta presentado (se registran en el engranaje del panel) bloquean los ajustes que cambian su resultado; las cuentas de gastos no deducibles (marcadas o con «no deducible» en el nombre) bloquean pasarlas a gastos deducibles sin factura; los asientos creados desde una propuesta llevan el origen «Ajuste asistido (IA)»; CaMaGaRe fija el encendido, el modelo, los créditos y los límites en Configuración → Asistente de ajustes (EEFF).
