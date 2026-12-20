@@ -480,9 +480,16 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         <div class="modal-content shadow">
             <div class="modal-header bg-light py-2">
                 <h5 class="modal-title fw-bold" id="tituloModalMayor"><i class="bi bi-journal-text text-primary me-2"></i> Mayor Auxiliar</h5>
-                <button type="button" class="btn btn-sm btn-outline-primary ms-auto me-2 d-none" id="btnMayorAjustar" onclick="EF_ajustarCuentaMayor()" title="Registrar un asiento de ajuste con esta cuenta">
-                    <i class="bi bi-journal-plus"></i><span class="d-none d-md-inline ms-1">Ajustar esta cuenta</span>
-                </button>
+                <div class="ms-auto me-2 d-flex gap-1">
+                    <?php if (!empty($permAsientos['actualizar'])): // Reemplazar la cuenta en las líneas de este Mayor ?>
+                    <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="btnMayorReemplazar" onclick="EF_reemplazarCuentaMayor()" title="Cambiar esta cuenta por otra en las líneas de asiento de este Mayor">
+                        <i class="bi bi-arrow-left-right"></i><span class="d-none d-md-inline ms-1">Reemplazar cuenta</span>
+                    </button>
+                    <?php endif; ?>
+                    <button type="button" class="btn btn-sm btn-outline-primary d-none" id="btnMayorAjustar" onclick="EF_ajustarCuentaMayor()" title="Registrar un asiento de ajuste con esta cuenta">
+                        <i class="bi bi-journal-plus"></i><span class="d-none d-md-inline ms-1">Ajustar esta cuenta</span>
+                    </button>
+                </div>
                 <button type="button" class="btn-close ms-0" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body p-0">
@@ -1758,6 +1765,9 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
 <?php if (!empty($permAsientos['crear'])): // Asiento manual de ajuste desde esta pantalla ?>
 <script>window.EF_AVISOS_ASIENTO_URL = '<?= $urlBaseReporte ?>/avisosAsientoManualAjax';</script>
 <script src="<?= $base ?>/js/modulos/estados_financieros_ajuste_manual.js?v=<?= asset_ver('/js/modulos/estados_financieros_ajuste_manual.js') ?>"></script>
+<?php endif; ?>
+<?php if (!empty($permAsientos['actualizar'])): // Reemplazar una cuenta por otra desde el Mayor ?>
+<script src="<?= $base ?>/js/modulos/estados_financieros_reemplazo_cuenta.js?v=<?= asset_ver('/js/modulos/estados_financieros_reemplazo_cuenta.js') ?>"></script>
 <?php endif; ?>
 <?php
 // Modal común de la Comprobación con Contabilidad (botón de cada cuenta que no cuadra con su módulo).

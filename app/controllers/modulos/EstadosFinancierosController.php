@@ -1119,6 +1119,72 @@ class EstadosFinancierosController extends BaseModuloController
         }
     }
 
+    // ─── Reemplazar una cuenta por otra desde el Mayor (ReemplazoCuentaService) ───
+    // Lo usa quien puede ver Estados Financieros y modificar en Asientos Contables, siempre en la
+    // empresa activa (el Mayor de otro establecimiento no lo ofrece).
+
+    /** Exige Ver aquí y Modificar en Asientos Contables; devuelve [idEmpresa, idUsuario]. */
+    private function requireReemplazoCuenta(): array
+    {
+        $this->requireLeer();
+        if (empty(\App\Helpers\Permisos::porRuta('modulos/asientos_contables')['actualizar'])) {
+            $this->json(['success' => false, 'error' => 'Para reemplazar cuentas en los asientos necesita permiso de modificar en Asientos Contables.'], 403);
+        }
+        return [(int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario']];
+    }
+
+    /** Ejecuta una acción del reemplazo y responde JSON (errores de validación → 422). */
+    private function responderReemplazo(callable $fn): never
+    {
+        try {
+            $this->json(['success' => true] + $fn(\App\Services\modulos\ReemplazoCuentaService::crear()));
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['success' => false, 'error' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => 'reemplazoCuenta']);
+            $this->json(['success' => false, 'error' => 'No se pudo completar el reemplazo: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /** GET codigo: cuenta del Mayor (id) e historial de reemplazos. */
+    public function reemplazoCuentaInfoAjax(): void
+    {
+        [$e] = $this->requireReemplazoCuenta();
+        $this->responderReemplazo(function ($svc) use ($e) {
+            $c = $svc->cuentaPorCodigo($e, (string) ($_GET['codigo'] ?? ''));
+            return ['disponible' => $svc->disponible(), 'cuenta' => $c,
+                'historial' => $c ? $svc->historial($e, (int) $c['id']) : []];
+        });
+    }
+
+    /** GET q, excluir: cuentas de movimiento activas para elegir la nueva. */
+    public function reemplazoCuentaBuscarAjax(): void
+    {
+        [$e] = $this->requireReemplazoCuenta();
+        $this->responderReemplazo(fn ($svc) => ['cuentas' => $svc->buscarCuentas($e, (string) ($_GET['q'] ?? ''), (int) ($_GET['excluir'] ?? 0))]);
+    }
+
+    /** POST id_cuenta_origen, id_cuenta_destino, fecha_desde, fecha_hasta, id_centro_costo, id_proyecto. */
+    public function reemplazoCuentaVistaPreviaAjax(): void
+    {
+        [$e] = $this->requireReemplazoCuenta();
+        $this->responderReemplazo(fn ($svc) => ['previa' => $svc->vistaPrevia($_POST, $e)]);
+    }
+
+    /** POST lo mismo que la vista previa + motivo, lineas_previa y confirmar_clase. */
+    public function reemplazoCuentaAplicarAjax(): void
+    {
+        [$e, $u] = $this->requireReemplazoCuenta();
+        $this->responderReemplazo(fn ($svc) => ['resultado' => $svc->reemplazar($_POST, $e, $u)]);
+    }
+
+    /** POST id: deshace un reemplazo. */
+    public function reemplazoCuentaDeshacerAjax(): void
+    {
+        [$e, $u] = $this->requireReemplazoCuenta();
+        $this->responderReemplazo(fn ($svc) => ['resultado' => $svc->deshacer((int) ($_POST['id'] ?? 0), $e, $u)]);
+    }
+
     public function asistenteIaConfigAjax(): void
     {
         $this->configAsistenteIa(fn ($svc, int $e) => $svc->vista($e), false);

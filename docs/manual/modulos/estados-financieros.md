@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/estados_financieros
 tipo: modulo
 visibilidad: todos
-etiquetas: comparar con ventas, comparar con compras, ventas menos notas de credito, ventas vs ingresos, compras vs gastos, diferencia por mes, estados financieros, cuadre con modulos, cartera migrada no cuadra, cuentas por cobrar migradas, proveedores migrados, asientos migrados, ventas migradas no cuadran, cuenta del sistema anterior, compras vs gastos, gastos no cuadran con compras, cuadre de gastos, compras sin asiento, ventas vs contabilidad, ventas no cuadran con ingresos, cuadre de ventas, costo de ventas vs kardex, cuadre del estado de resultados, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior, datos societarios, socios, accionistas, nomina de socios, administradores, gerente general, presidente, comisario, capital suscrito, capital pagado, expediente supercias, objeto social, niif para pymes, marco contable, representante legal, correo del contador, personalizar, quitar columna codigo, ocultar filtros, pdf horizontal, presentacion anual, paquete anual, estados financieros comparativos, año anterior, notas explicativas, notas a los estados financieros, supercias, superintendencia de compañias, balance anual, estado de cambios en el patrimonio pdf, estado de flujos de efectivo pdf, cerrar presentacion, actualizar cifras, informe de gerencia, informe del gerente, informe del comisario, acta de junta general, acta de junta universal, junta ordinaria, quorum, convocatoria, destino de utilidades, reserva legal, dividendos, utilidades acumuladas, nomina de administradores, documentos para la superintendencia, aprobacion de balances, firma electronica, firmar balances, firmar estados financieros, firma del contador, firma de socios, p12, pfx, firmaec, enlace de firma, firmar por correo, documentos firmados, varias firmas en un pdf, zip, paquete de entrega, cargar a la superintendencia, portal supercias, informe de auditoria externa, auditoria externa, anexos, subir pdf, primer ejercicio, primer año, compañia nueva, sin año anterior, sin comparativo, un solo año, borrador del informe, redactar informe de gerencia, redactar acta, sello de firma, firma visible, firmado electronicamente por, ver la firma en el pdf, integridad del balance, controles del balance, asientos anulados no suman, partida doble, asientos repetidos, saldos iniciales, asiento de apertura, documentos sin asiento, comparar con cuentas por cobrar, comparar con cuentas por pagar, comparar con bancos, cartera vs contabilidad, bancos vs contabilidad, saldo por mes, boton comparar, comparar costo de ventas, comparar caja, comparar inventarios, comparar anticipos, comparar activos fijos, patente municipal, patente, impuesto de patente, 1.5 por mil, 1,5 por mil, uno punto cinco por mil, activos totales, impuesto municipal, municipio, ordenanza, tabla de la patente, cuanto pago de patente, pasivo corriente, pasivos contingentes, cootad, patente quito, patente guayaquil, tabla de referencia, compartir tabla, tarifa unica 15 dolares, no obligados a llevar contabilidad, asistente ia, inteligencia artificial, chat, preguntar a la ia, caja en negativo, saldo negativo, saldo contrario, cuadrar el balance, ajustes, asiento de ajuste, reclasificacion, por que no cuadra, diagnostico, creditos del asistente, propuesta de asiento, asiento borrador, ajuste asistido, normativa, cuentas protegidas, declaración sustitutiva, cifra objetivo, reserva legal, participación trabajadores, otro resultado integral, apertura, renta declarada, F101, gastos no deducibles, ajuste asistido, nuevo asiento, asiento manual, hacer un ajuste, asiento desde el balance, ajustar una cuenta, ajuste desde estados financieros, corregir saldo, registrar asiento
-version: 1.50
+etiquetas: comparar con ventas, comparar con compras, ventas menos notas de credito, ventas vs ingresos, compras vs gastos, diferencia por mes, estados financieros, cuadre con modulos, cartera migrada no cuadra, cuentas por cobrar migradas, proveedores migrados, asientos migrados, ventas migradas no cuadran, cuenta del sistema anterior, compras vs gastos, gastos no cuadran con compras, cuadre de gastos, compras sin asiento, ventas vs contabilidad, ventas no cuadran con ingresos, cuadre de ventas, costo de ventas vs kardex, cuadre del estado de resultados, tarjetas por liquidar, cuenta puente de tarjetas, activos fijos vs contabilidad, depreciacion acumulada vs contabilidad, cuadre de caja, caja vs contabilidad, anticipos vs contabilidad, cuadre de anticipos, cuadrar contabilidad con modulos, contabilidad vs bancos, contabilidad vs cartera, contabilidad vs inventario, comprobar con contabilidad, no cuadra con el modulo, balance, estado de resultados, situacion financiera, perdidas y ganancias, activo pasivo patrimonio, reportes por periodos, comparativo mensual, horizontal por mes, editar cuenta desde el balance, codigo sri, supercias, entidades de control, pdf con logo, firma del contador, firma del representante legal, balances firmados, excel por niveles, columnas por nivel, exportar excel, establecimiento, varios establecimientos, sucursal, sucursales, mismo ruc, todos los establecimientos, matriz, asientos pendientes de otro establecimiento, balance descuadrado, no cuadra, partida doble, asiento descuadrado, donde esta la diferencia, diferencia del balance, cuenta eliminada, periodo cerrado, documentos sin asiento, balance incompleto, saldo final del mayor auxiliar, saldo inicial del mayor auxiliar, saldo anterior, datos societarios, socios, accionistas, nomina de socios, administradores, gerente general, presidente, comisario, capital suscrito, capital pagado, expediente supercias, objeto social, niif para pymes, marco contable, representante legal, correo del contador, personalizar, quitar columna codigo, ocultar filtros, pdf horizontal, presentacion anual, paquete anual, estados financieros comparativos, año anterior, notas explicativas, notas a los estados financieros, supercias, superintendencia de compañias, balance anual, estado de cambios en el patrimonio pdf, estado de flujos de efectivo pdf, cerrar presentacion, actualizar cifras, informe de gerencia, informe del gerente, informe del comisario, acta de junta general, acta de junta universal, junta ordinaria, quorum, convocatoria, destino de utilidades, reserva legal, dividendos, utilidades acumuladas, nomina de administradores, documentos para la superintendencia, aprobacion de balances, firma electronica, firmar balances, firmar estados financieros, firma del contador, firma de socios, p12, pfx, firmaec, enlace de firma, firmar por correo, documentos firmados, varias firmas en un pdf, zip, paquete de entrega, cargar a la superintendencia, portal supercias, informe de auditoria externa, auditoria externa, anexos, subir pdf, primer ejercicio, primer año, compañia nueva, sin año anterior, sin comparativo, un solo año, borrador del informe, redactar informe de gerencia, redactar acta, sello de firma, firma visible, firmado electronicamente por, ver la firma en el pdf, integridad del balance, controles del balance, asientos anulados no suman, partida doble, asientos repetidos, saldos iniciales, asiento de apertura, documentos sin asiento, comparar con cuentas por cobrar, comparar con cuentas por pagar, comparar con bancos, cartera vs contabilidad, bancos vs contabilidad, saldo por mes, boton comparar, comparar costo de ventas, comparar caja, comparar inventarios, comparar anticipos, comparar activos fijos, patente municipal, patente, impuesto de patente, 1.5 por mil, 1,5 por mil, uno punto cinco por mil, activos totales, impuesto municipal, municipio, ordenanza, tabla de la patente, cuanto pago de patente, pasivo corriente, pasivos contingentes, cootad, patente quito, patente guayaquil, tabla de referencia, compartir tabla, tarifa unica 15 dolares, no obligados a llevar contabilidad, asistente ia, inteligencia artificial, chat, preguntar a la ia, caja en negativo, saldo negativo, saldo contrario, cuadrar el balance, ajustes, asiento de ajuste, reclasificacion, por que no cuadra, diagnostico, creditos del asistente, propuesta de asiento, asiento borrador, ajuste asistido, normativa, cuentas protegidas, declaración sustitutiva, cifra objetivo, reserva legal, participación trabajadores, otro resultado integral, apertura, renta declarada, F101, gastos no deducibles, ajuste asistido, nuevo asiento, asiento manual, hacer un ajuste, asiento desde el balance, ajustar una cuenta, ajuste desde estados financieros, corregir saldo, registrar asiento, reemplazar cuenta, cambiar cuenta, cambiar una cuenta por otra, cuenta equivocada, reclasificar cuenta, mover saldos de cuenta, unificar cuentas, deshacer reemplazo
+version: 1.51
 orden: 50
 estado: activo
 ---
@@ -648,6 +648,73 @@ Contables**; ver Estados Financieros no basta. Los asientos se registran en la
 empresa activa: si el filtro *Establecimiento* muestra otro establecimiento o
 *Todos*, el botón queda deshabilitado y los íconos no aparecen.
 
+## Reemplazar una cuenta por otra desde el Mayor
+
+Cuando una cuenta se usó por error (por ejemplo, gastos registrados en *Caja
+General* que eran de *Caja Chica*), en el **Mayor** de esa cuenta el botón
+**Reemplazar cuenta** cambia la cuenta, de una sola vez, en las líneas de
+asiento que muestra ese Mayor. La contrapartida de cada asiento no se toca y el
+asiento sigue cuadrado: solo cambia la cuenta de esas líneas.
+
+### Qué líneas cambia
+
+Las mismas que se ven en el Mayor: las fechas, el centro de costo y el proyecto
+del reporte en el momento de abrirlo, solo asientos **contabilizados** de
+producción (ni borradores ni anulados). Para cambiar solo una parte, achique el
+rango de fechas del reporte antes de abrir el Mayor.
+
+Nunca se cambian, y la ventana dice cuántas son y por qué:
+
+- las líneas de un **período contable cerrado**;
+- las de un año con **Cierre del Ejercicio** vigente;
+- las del **asiento de apertura** del ejercicio;
+- las marcadas en **Conciliación Bancaria** (perderían la marca).
+
+### Cómo se hace
+
+1. Abra el Mayor de la cuenta y pulse **Reemplazar cuenta**.
+2. Elija la **cuenta nueva** (de movimiento, nivel 5, activa) y escriba el
+   **motivo** (queda en la auditoría).
+3. Pulse **Ver qué cambiaría**: muestra cuántas líneas y asientos se cambian,
+   el total de debe y haber, cuántos asientos vienen de documentos, lo que se
+   salta y los avisos.
+4. Pulse **Reemplazar** y confirme. El Mayor y el reporte se actualizan solos.
+
+Si la cuenta nueva es de **otra clase** (por ejemplo, de activo a gasto), hay
+que marcar además una confirmación: ese cambio mueve saldos entre el balance y
+el estado de resultados y cambia la utilidad.
+
+### Avisos
+
+No impiden el reemplazo, pero conviene leerlos: cuentas protegidas por la
+empresa, gastos no deducibles, cuentas de impuestos o ingresos en meses ya
+declarados, ejercicios con impuesto a la renta declarado y cuentas bancarias de
+una forma de pago (Conciliación Bancaria sigue mostrando sus documentos, así que
+su saldo dejará de coincidir).
+
+### Asientos que vienen de documentos
+
+Si una línea es de un asiento generado por un documento (factura, compra,
+cobro…), ese asiento queda como **editado a mano**: así el documento no lo
+vuelve a generar con la cuenta vieja, pero tampoco se actualiza solo si después
+se modifica el documento. Los documentos **nuevos** seguirán usando la cuenta
+vieja hasta que la cambie en **Configuración Contable**.
+
+### Deshacer
+
+En la misma ventana aparecen los reemplazos anteriores de la cuenta (como
+origen o como destino), con fecha, usuario, motivo y el botón **Deshacer**. Al
+deshacer, las líneas que siguen con la cuenta nueva vuelven a la original y los
+asientos de documentos recuperan su estado. No se tocan las que se editaron,
+anularon o eliminaron después, ni las que ahora están en un período cerrado; el
+aviso final dice cuántas fueron.
+
+### Quién lo puede hacer
+
+Quien tiene permiso de **modificar en Asientos Contables**, y solo en la
+empresa activa (en el Mayor de otro establecimiento o de *Todos* el botón no
+aparece). Cada reemplazo y cada asiento tocado quedan en el registro de
+actividad.
 ## Ver o editar una cuenta desde el reporte
 
 En cualquiera de los cuatro reportes, el **código** de cada cuenta de nivel 2 a
@@ -1185,6 +1252,13 @@ El capital, la reserva legal y las cuentas de impuestos de meses declarados ya e
 - Cada pregunta, propuesta, creación de borrador y descarte queda registrada en el historial del sistema (Log del sistema).
 ## Errores frecuentes
 
+- **No veo el botón Reemplazar cuenta en el Mayor**: necesita permiso de
+  modificar en Asientos Contables y que el Mayor sea de la empresa activa.
+- **«El Mayor cambió desde la vista previa»**: alguien registró o modificó
+  asientos de la cuenta entretanto. Pulse otra vez *Ver qué cambiaría*.
+- **El reemplazo dejó líneas sin cambiar**: son de períodos cerrados, años
+  cerrados, el asiento de apertura o están conciliadas; la vista previa dice
+  cuántas de cada una.
 - **No veo el botón Nuevo asiento ni el ícono Ajustar**: necesita permiso de
   crear en Asientos Contables, y el filtro *Establecimiento* debe estar en la
   empresa activa. El ícono solo sale en las cuentas de nivel 5.
@@ -1229,6 +1303,7 @@ El capital, la reserva legal y las cuentas de impuestos de meses declarados ya e
 - **Todas las propuestas salen en amarillo «sin cita normativa»**: la biblioteca de normativa está vacía o no tiene documentos vigentes a esa fecha; la carga el superadministrador en Configuración → Normativa para la IA.
 ## Historial de cambios
 
+- **1.51** (20-12-2026) — **Reemplazar una cuenta por otra desde el Mayor**: botón *Reemplazar cuenta* con vista previa, motivo obligatorio, avisos, confirmación aparte al cambiar de clase y *Deshacer*. Salta períodos y años cerrados, la apertura y las líneas conciliadas; los asientos de documentos quedan como editados a mano.
 - **1.50** (20-12-2026) — **Asientos de ajuste desde el reporte**: botón *Nuevo asiento*, ícono *Ajustar* en cada cuenta de nivel 5 y botón *Ajustar esta cuenta* en el Mayor. Abren el modal de Asientos Contables con la fecha final del período, guardan con el origen «Ajuste desde Estados Financieros» y, antes de guardar, avisan (sin bloquear) de cuentas protegidas, gastos no deducibles y períodos declarados.
 - **1.49** (19-12-2026) — **Asistente IA, fase 5**: los ejercicios con impuesto a la renta presentado (se registran en el engranaje del panel) bloquean los ajustes que cambian su resultado; las cuentas de gastos no deducibles (marcadas o con «no deducible» en el nombre) bloquean pasarlas a gastos deducibles sin factura; los asientos creados desde una propuesta llevan el origen «Ajuste asistido (IA)»; CaMaGaRe fija el encendido, el modelo, los créditos y los límites en Configuración → Asistente de ajustes (EEFF).
 - **1.48** (19-12-2026) — **Asistente IA, fase 4 (controles por estado)**: al preguntar si el Estado de Cambios en el Patrimonio, el Flujo de Efectivo, el Resultados Integral o el Consolidado por RUC están bien, el asistente revisa sus cuadres (apertura del patrimonio y del efectivo contra el cierre del período anterior, reserva legal, otro resultado integral, participación e impuesto al cierre, saldos entre establecimientos) y separa lo que se corrige con un asiento de lo que se corrige en el mapeo Supercías.

@@ -6,7 +6,7 @@ ruta_modulo: modulos/asientos_contables
 tipo: modulo
 visibilidad: todos
 etiquetas: asientos, por palabra clave, crear regla desde el aviso, muchos items sin cuenta, items parecidos, cuenta eliminada, cuenta configurada no funciona, asiento contable, diario, debe, haber, partida doble, cuadrado, comprobante, contabilidad, imprimir, pdf, excel, documento origen, cuadre con el documento, total de la factura, cuenta por cobrar, cartera, editar asiento desde el documento, pestaña asiento contable, editado a mano, restaurar asiento automático, permisos de contabilidad, documentos migrados, migración, sistema anterior, buscar asiento, buscador, filtros, filtrar asientos, buscar por cuenta, buscar por referencia, libro diario, chips, asiento descuadrado, búsqueda lenta, se queda buscando, filtrar por origen, origen del asiento, módulo de origen, vista previa, costo de ventas, asiento sin costo, duplicar asiento, copiar asiento, clonar asiento, repetir asiento, centro de costo sugerido, proyecto sugerido, cambiar centro de costo desde el documento, cambiar proyecto desde la compra, período cerrado, no generar asientos de años anteriores, excluir año, ingreso sin valor, egreso sin valor, cheques anulados, siempre salen pendientes, vuelve a pedir generar, dice que se generaron y siguen pendientes, no puedo editar el asiento, no aparecen las cuentas, buscador de cuentas vacío, de qué documento es el asiento, nota de crédito en compras, factura de compra, asiento de apertura, cambiar cuenta de la apertura, editar apertura del ejercicio, asignar cuenta desde el aviso, configurar cuenta de gasto, cuenta de costo del proveedor, falta subtotal factura de compras, asignar cuenta al proveedor, asignar cuenta al cliente, cuenta por cobrar del cliente, cuenta de ingreso, forma de pago sin cuenta, concepto sin cuenta, cuenta por ítem, muchos pendientes, asignar a todos, pestañas del aviso, ver por categoría, cuenta por categoría, cuenta por marca, cuenta por producto, volver a generar, que compró el proveedor, items comprados, que cuenta asignar, propina en venta, factura en cero, factura con total cero, pide cuenta de propina, saldo inicial, saldo anterior, botón saldos, ver saldos de la cuenta, saldo de la cuenta antes del asiento, saldo final, saldo después del asiento, lista de cuentas recortada, no se ve la lista de cuentas, lista de cuentas dentro de la tarjeta, borrador sin asiento, factura en borrador, documento migrado sin enlazar, asiento histórico sin enlazar, documento sin asiento, asiento descuadrado, debe no cuadra con haber, egreso con nota de crédito no cuadra, ajuste asistido, asistente ia, ajuste ia
-version: 1.69
+version: 1.70
 orden: 20
 estado: activo
 ---
@@ -733,6 +733,11 @@ desde el reporte de Estados Financieros (botón *Nuevo asiento* o ícono *Ajusta
 También son asientos de Diario normales. Para verlos todos, elija ese origen o busque
 `origen:ajuste_eeff`.
 
+Si en el Mayor de Estados Financieros se usa **Reemplazar cuenta**, las líneas de los asientos
+cambian de cuenta pero el asiento conserva su origen; los que vienen de documentos quedan
+como **editados a mano** (el documento ya no los regenera). El historial del asiento muestra el
+cambio y el motivo. Ver *Estados Financieros → Reemplazar una cuenta por otra desde el Mayor*.
+
 **Pestaña Búsqueda por detalle** (lo que hay dentro del asiento). Es un único cuadro,
 **Buscar libremente dentro de los asientos**: escriba una cuenta (código o
 nombre), una referencia, un documento, un cliente, proveedor o empleado, un
@@ -872,6 +877,7 @@ genera el módulo **Cierre del Ejercicio**.
 
 ## Historial de cambios
 
+- **1.70** (20-12-2026) — Las líneas pueden cambiar de cuenta con **Reemplazar cuenta** desde el Mayor de Estados Financieros (con deshacer); los asientos de documentos quedan editados a mano.
 - **1.69** (20-12-2026) — Nuevo origen **Ajuste desde Estados Financieros** para los asientos registrados a mano desde el reporte de Estados Financieros.
 - **1.68** (19-12-2026) — Nuevo origen **Ajuste asistido (IA)** para los asientos creados desde una propuesta del Asistente IA de Estados Financieros (antes salían como asiento manual).
 - **1.67** (17-12-2026) — Estados Financieros y Balance de Comprobación avisan los asientos del rango cuyo Debe no coincide con su Haber. El aviso de **Generar ahora** ya no manda a configurar cuentas cuando las reglas arman un asiento descuadrado con todas las cuentas puestas: indica corregirlo a mano en la pestaña *Asiento contable* del documento.
