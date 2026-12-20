@@ -185,6 +185,37 @@ class AjustesEeffRepository extends BaseRepository
         return $out;
     }
 
+    /**
+     * Cuentas de la empresa por id (las que no son de la empresa o están eliminadas no salen).
+     * @param int[] $ids
+     * @return array<int,array{id:int,codigo:string,nombre:string,nivel:int,supercias_esf:?string}>
+     */
+    public function cuentasPorId(int $idEmpresa, array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn ($v) => $v > 0)));
+        if (!$ids) {
+            return [];
+        }
+        $ph = [];
+        $params = [':id_empresa' => $idEmpresa];
+        foreach ($ids as $i => $id) {
+            $ph[] = ":i{$i}";
+            $params[":i{$i}"] = $id;
+        }
+        $st = $this->db->prepare(
+            'SELECT id, codigo, nombre, nivel, supercias_esf
+               FROM plan_cuentas
+              WHERE id_empresa = :id_empresa AND eliminado = false AND id IN (' . implode(',', $ph) . ')'
+        );
+        $st->execute($params);
+        $out = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $out[(int) $r['id']] = ['id' => (int) $r['id'], 'codigo' => (string) $r['codigo'], 'nombre' => (string) $r['nombre'],
+                'nivel' => (int) $r['nivel'], 'supercias_esf' => $r['supercias_esf'] !== null ? (string) $r['supercias_esf'] : null];
+        }
+        return $out;
+    }
+
     /** Ambiente SRI actual de la empresa ('1' pruebas, '2' producción): con él se graban sus asientos. */
     public function ambienteEmpresa(int $idEmpresa): string
     {

@@ -52,6 +52,7 @@ final class OrigenAsiento
         'cierre_ejercicio'           => 'Cierre del ejercicio',
         'apertura_ejercicio'         => 'Apertura del ejercicio',
         'ajuste_ia'                  => 'Ajuste asistido (IA)',
+        'ajuste_eeff'                => 'Ajuste desde Estados Financieros',
         'manual'                   => 'Asiento manual',
         'migracion'                  => 'Migración (sistema anterior)',
     ];

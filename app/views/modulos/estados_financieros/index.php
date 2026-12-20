@@ -46,6 +46,11 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                     <i class="bi bi-journal-check"></i><span class="d-none d-md-inline ms-1">Presentación anual</span>
                 </button>
                 <?php endif; ?>
+                <?php if (!empty($permAsientos['crear'])): // Asiento manual de ajuste (origen «Ajuste desde Estados Financieros») ?>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btnEfNuevoAsiento" onclick="EF_nuevoAsiento()" title="Registrar un asiento de ajuste a mano, con la fecha final del período">
+                    <i class="bi bi-journal-plus"></i><span class="d-none d-md-inline ms-1">Nuevo asiento</span>
+                </button>
+                <?php endif; ?>
                 <?php if (!empty($puedeAsistenteIa)): // Asistente de ajustes con IA (fase 1: diagnóstico, solo lectura) ?>
                 <button type="button" class="btn btn-sm btn-outline-primary" onclick="EIA_abrir()" title="Pregúntele a la IA por qué un saldo, un descuadre o un control no está bien">
                     <i class="bi bi-stars"></i><span class="d-none d-md-inline ms-1">Asistente IA</span>
@@ -475,7 +480,10 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         <div class="modal-content shadow">
             <div class="modal-header bg-light py-2">
                 <h5 class="modal-title fw-bold" id="tituloModalMayor"><i class="bi bi-journal-text text-primary me-2"></i> Mayor Auxiliar</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn btn-sm btn-outline-primary ms-auto me-2 d-none" id="btnMayorAjustar" onclick="EF_ajustarCuentaMayor()" title="Registrar un asiento de ajuste con esta cuenta">
+                    <i class="bi bi-journal-plus"></i><span class="d-none d-md-inline ms-1">Ajustar esta cuenta</span>
+                </button>
+                <button type="button" class="btn-close ms-0" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body p-0">
                 <div id="loader-mayor" class="text-center py-5 d-none">
@@ -556,6 +564,11 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
             el.disabled = !propia;
             el.title = propia ? '' : 'Solo para el establecimiento activo';
         });
+        const btnAsiento = document.getElementById('btnEfNuevoAsiento');
+        if (btnAsiento) {
+            btnAsiento.disabled = !propia;
+            btnAsiento.title = propia ? 'Registrar un asiento de ajuste a mano, con la fecha final del período' : 'Los asientos se registran en el establecimiento activo: elíjalo para ajustar';
+        }
         document.querySelectorAll('#ef-botones-archivos .btn').forEach(btn => {
             btn.disabled = est === 'todos';
             btn.title = est === 'todos' ? 'Elija un establecimiento para descargar o revisar' : (btn.dataset.titulo || btn.title);
@@ -928,7 +941,9 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         // La ficha edita el plan de cuentas de la empresa activa: en otro establecimiento, solo texto.
         if (nivelItem >= 2 && idCuenta > 0 && EF_empRender === EF_EMPRESA_ACTUAL) {
             const titulo = PC_PUEDE_ACTUALIZAR ? 'Ver / editar la cuenta contable' : 'Ver la cuenta contable';
-            return `<td class="ef-td-codigo ${fwClass}"><a href="javascript:void(0)" class="text-decoration-none fw-medium" onclick="abrirCuentaContable(${idCuenta})" title="${titulo}"><i class="bi bi-pencil-square small me-1 text-muted"></i>${item.codigo}</a></td>`;
+            // Cuenta de movimiento: ícono para registrar un ajuste con ella (estados_financieros_ajuste_manual.js).
+            const ajustar = nivelItem === 5 && typeof EF_iconoAjustar === 'function' ? EF_iconoAjustar(item) : '';
+            return `<td class="ef-td-codigo ${fwClass}"><a href="javascript:void(0)" class="text-decoration-none fw-medium" onclick="abrirCuentaContable(${idCuenta})" title="${titulo}"><i class="bi bi-pencil-square small me-1 text-muted"></i>${item.codigo}</a>${ajustar}</td>`;
         }
         return `<td class="ef-td-codigo ${fwClass}">${item.codigo}</td>`;
     }
@@ -1650,6 +1665,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
     async function verMayorAuxiliar(codigoCuenta, nombreCuenta, idEmpresa = EF_EMPRESA_ACTUAL) {
         const esPropia = idEmpresa === EF_EMPRESA_ACTUAL;
         const idEst = esPropia ? '' : String(idEmpresa);
+        if (typeof EF_mayorAbierto === 'function') EF_mayorAbierto(codigoCuenta, nombreCuenta, idEmpresa);
         // El documento origen se lee del establecimiento del mayor (el servidor lo valida).
         window.DOCORIGEN_URL = `${urlBase}/getDocumentoOrigenAjax` + (idEst ? `?id_establecimiento=${idEst}` : '');
         // Una sola instancia por modal: con `new` cada vez se acumulaban instancias sobre el mismo
@@ -1739,6 +1755,10 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
 </script>
 <?php include __DIR__ . '/../asientos_contables/modal_asiento.php'; ?>
 <script src="<?= $base ?>/js/modulos/asientos_contables_modal.js?v=<?= asset_ver('/js/modulos/asientos_contables_modal.js') ?>"></script>
+<?php if (!empty($permAsientos['crear'])): // Asiento manual de ajuste desde esta pantalla ?>
+<script>window.EF_AVISOS_ASIENTO_URL = '<?= $urlBaseReporte ?>/avisosAsientoManualAjax';</script>
+<script src="<?= $base ?>/js/modulos/estados_financieros_ajuste_manual.js?v=<?= asset_ver('/js/modulos/estados_financieros_ajuste_manual.js') ?>"></script>
+<?php endif; ?>
 <?php
 // Modal común de la Comprobación con Contabilidad (botón de cada cuenta que no cuadra con su módulo).
 // El modal de asiento ya está incluido arriba: el partial no debe repetirlo.

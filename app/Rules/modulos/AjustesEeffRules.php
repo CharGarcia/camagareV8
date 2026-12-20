@@ -354,4 +354,93 @@ class AjustesEeffRules
         }
         return $f;
     }
+    // ── Asiento manual desde Estados Financieros (origen 'ajuste_eeff') ──────
+    // A diferencia de las propuestas de la IA, aquí nada se bloquea: el usuario hace el asiento
+    // y responde por él. Las mismas protecciones del asistente se le muestran como avisos.
+
+    /** Líneas máximas que se revisan (el asiento en sí lo valida Asientos Contables). */
+    public const MAX_LINEAS_AVISO = 300;
+
+    /**
+     * Entrada de la revisión de avisos: fecha y líneas {id_cuenta_contable, debe, haber}.
+     * @return array{fecha:string, lineas:list<array{id:int,debe:float,haber:float}>}
+     */
+    public static function entradaAvisosManual(array $in): array
+    {
+        $fecha = self::fecha((string) ($in['fecha'] ?? ''));
+        if ($fecha === null) {
+            throw new \InvalidArgumentException('Indique una fecha válida para el asiento.');
+        }
+        $lineas = [];
+        foreach (array_slice(is_array($in['lineas'] ?? null) ? $in['lineas'] : [], 0, self::MAX_LINEAS_AVISO) as $l) {
+            $id = (int) ($l['id_cuenta_contable'] ?? 0);
+            if ($id <= 0) {
+                continue;
+            }
+            $lineas[] = ['id' => $id, 'debe' => max(0.0, round((float) ($l['debe'] ?? 0), 2)), 'haber' => max(0.0, round((float) ($l['haber'] ?? 0), 2))];
+        }
+        return ['fecha' => $fecha, 'lineas' => $lineas];
+    }
+
+    /**
+     * Avisos para un asiento manual: cuentas protegidas, gastos no deducibles, cuentas de
+     * impuestos o ingresos de un mes declarado y ejercicio con renta declarada.
+     *
+     * @param list<array{id:int,debe:float,haber:float}> $lineas
+     * @param array<int,array{codigo:string,nombre:string}> $cuentas id → cuenta
+     * @param array<int,array{nivel:string,motivo:string}> $protegidas
+     * @param array<int,string> $noDeducibles
+     * @param array<int,string> $impuestos
+     * @param list<array{tipo:string,periodo:string,renta?:bool}> $declaraciones de la fecha
+     * @return list<array{nivel:string,texto:string}> nivel 'alto' (rojo en el asistente) o 'medio'
+     */
+    public static function avisosManual(array $lineas, array $cuentas, array $protegidas, array $noDeducibles,
+                                        array $impuestos, array $declaraciones, string $fecha): array
+    {
+        $mes = array_values(array_filter($declaraciones, fn ($d) => empty($d['renta'])));
+        $txtMes = implode(' y ', array_map(fn ($d) => $d['tipo'] . ' del ' . $d['periodo'], $mes));
+        $ivaDeclarado = (bool) array_filter($mes, fn ($d) => $d['tipo'] === 'IVA');
+        $renta = array_values(array_filter($declaraciones, fn ($d) => !empty($d['renta'])))[0] ?? null;
+
+        $out = [];
+        $add = function (string $nivel, string $texto) use (&$out): void {
+            $out[$nivel . '|' . $texto] = ['nivel' => $nivel, 'texto' => $texto];
+        };
+        $tocaResultadoOPatrimonio = false;
+        foreach ($lineas as $l) {
+            $c = $cuentas[$l['id']] ?? null;
+            if ($c === null) {
+                continue;
+            }
+            $etq = $c['codigo'] . ' ' . $c['nombre'];
+            $clase = (int) substr(ltrim($c['codigo']), 0, 1);
+            if ($clase >= 3 && ($l['debe'] > 0 || $l['haber'] > 0)) {
+                $tocaResultadoOPatrimonio = true;
+            }
+            if (isset($protegidas[$l['id']])) {
+                $p = $protegidas[$l['id']];
+                $add($p['nivel'] === 'rojo' ? 'alto' : 'medio', "{$etq}: cuenta protegida por la empresa ({$p['motivo']}).");
+            }
+            if (isset($noDeducibles[$l['id']]) && $l['haber'] > 0) {
+                $add('medio', "{$etq}: reduce un gasto no deducible ({$noDeducibles[$l['id']]}). Cambia la conciliación tributaria "
+                    . 'y el impuesto a la renta; procede solo con el documento que lo respalde.');
+            }
+            if (isset($impuestos[$l['id']]) && $mes) {
+                $add('alto', "{$etq}: cuenta de impuestos de un mes ya declarado ({$txtMes}). Normalmente se corrige con una declaración sustitutiva, no con un ajuste.");
+            }
+            if ($clase === 4 && $ivaDeclarado) {
+                $add($l['debe'] > 0 ? 'alto' : 'medio', "{$etq}: " . ($l['debe'] > 0 ? 'rebaja' : 'cambia') . " ingresos de un mes con IVA declarado ({$txtMes}): revise si corresponde declaración sustitutiva.");
+            }
+        }
+        if ($renta) {
+            $anio = substr($fecha, 0, 4);
+            $add($tocaResultadoOPatrimonio ? 'alto' : 'medio', "El ejercicio {$anio} ya tiene declaración de {$renta['tipo']} ({$renta['periodo']}). "
+                . ($tocaResultadoOPatrimonio
+                    ? 'Cambiar su resultado o su patrimonio exige declaración sustitutiva; si corrige un error, hágalo en el ejercicio en curso contra resultados acumulados (sección 10 de la NIIF para las PYMES).'
+                    : 'Aunque no cambie el resultado, modifica los estados financieros que ya se presentaron con esa declaración y a la Superintendencia de Compañías.'));
+        }
+        $lista = array_values($out);
+        usort($lista, fn ($a, $b) => ($a['nivel'] === 'alto' ? 0 : 1) <=> ($b['nivel'] === 'alto' ? 0 : 1));
+        return $lista;
+    }
 }

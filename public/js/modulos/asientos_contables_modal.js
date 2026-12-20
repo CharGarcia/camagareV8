@@ -170,6 +170,11 @@
     window.ASIENTO_abrirModalPropuesto = async function (p) {
         p = p || {};
         await window.ASIENTO_abrirModal(0);
+        // Origen opcional para un asiento sin documento (p. ej. 'ajuste_eeff' desde Estados Financieros).
+        if (p.modulo_origen) {
+            document.getElementById('asiento_modulo_origen').value = p.modulo_origen;
+            pintarDocumentoOrigen(null);
+        }
         if (p.fecha) document.getElementById('asiento_fecha').value = p.fecha;
         document.getElementById('asiento_concepto').value = p.concepto || '';
         document.getElementById('tbodyAsientoDetalles').innerHTML = '';
@@ -301,9 +306,12 @@
     function pintarDocumentoOrigen(doc) {
         const input = document.getElementById('asiento_documento_origen');
         if (!input) return;
+        // Orígenes sin documento con nombre propio (App\Helpers\OrigenAsiento).
+        const SIN_DOCUMENTO = { ajuste_eeff: 'Ajuste desde Estados Financieros', ajuste_ia: 'Ajuste asistido (IA)' };
+        const origen = (document.getElementById('asiento_modulo_origen') || {}).value || '';
         const texto = doc
             ? [doc.etiqueta, doc.numero].filter(Boolean).join(' ') + (doc.tercero ? ` · ${doc.tercero}` : '')
-            : 'Asiento manual (sin documento)';
+            : (SIN_DOCUMENTO[origen] ? SIN_DOCUMENTO[origen] + ' (sin documento)' : 'Asiento manual (sin documento)');
         input.value = texto;
         input.title = texto;
     }
@@ -882,6 +890,19 @@
         fd.append('detalles_json', JSON.stringify(detalles));
 
         try {
+            // Gancho opcional de la pantalla que abrió el modal (p. ej. Estados Financieros muestra
+            // avisos antes de guardar un ajuste). Si devuelve false, no se guarda. Va con el botón ya
+            // deshabilitado, para que un doble clic no lo dispare dos veces.
+            if (typeof window.ASIENTO_antesDeGuardar === 'function') {
+                const seguir = await window.ASIENTO_antesDeGuardar({
+                    id: id ? Number(id) : 0,
+                    modulo_origen: document.getElementById('asiento_modulo_origen').value,
+                    fecha: document.getElementById('asiento_fecha').value,
+                    estado: document.getElementById('asiento_estado').value,
+                    detalles,
+                });
+                if (seguir === false) return;
+            }
             let resp = await fetch(url, { method: 'POST', body: fd });
             let res = await resp.json();
 

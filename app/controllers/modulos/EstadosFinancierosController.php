@@ -1089,6 +1089,36 @@ class EstadosFinancierosController extends BaseModuloController
         }
     }
 
+    /**
+     * Asiento manual desde Estados Financieros (origen «Ajuste desde Estados Financieros»): antes
+     * de guardarlo, el modal de Asientos Contables pide aquí los avisos de las protecciones del
+     * asistente (cuentas protegidas, no deducibles, meses y renta declarados). No bloquea ni
+     * escribe; el asiento lo guarda Asientos Contables con sus propios permisos y validaciones.
+     * POST: fecha, lineas (JSON [{id_cuenta_contable, debe, haber}]).
+     */
+    public function avisosAsientoManualAjax(): void
+    {
+        $this->requireLeer();
+        $perm = \App\Helpers\Permisos::porRuta('modulos/asientos_contables');
+        if (empty($perm['crear']) && empty($perm['actualizar'])) {
+            $this->json(['success' => false, 'error' => 'No tiene permiso para registrar asientos contables.'], 403);
+        }
+        try {
+            $lineas = json_decode((string) ($_POST['lineas'] ?? '[]'), true);
+            $avisos = \App\Services\modulos\AjustesEeffPropuestaService::crear()->avisosAsientoManual(
+                ['fecha' => (string) ($_POST['fecha'] ?? ''), 'lineas' => is_array($lineas) ? $lineas : []],
+                (int) $_SESSION['id_empresa']
+            );
+            $this->json(['success' => true, 'avisos' => $avisos]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['success' => false, 'error' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            error_log('[EEFF avisosAsientoManual] ' . $e->getMessage());
+            // Sin avisos no se impide guardar: el asiento sigue sus validaciones normales.
+            $this->json(['success' => true, 'avisos' => [], 'sin_revision' => true]);
+        }
+    }
+
     public function asistenteIaConfigAjax(): void
     {
         $this->configAsistenteIa(fn ($svc, int $e) => $svc->vista($e), false);

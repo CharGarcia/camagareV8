@@ -877,7 +877,7 @@ class ControlBancarioRepository extends BaseRepository
                          WHEN ep.id IS NOT NULL AND NULLIF(ep.tipo_operacion_bancaria, '') IS NOT NULL
                              THEN UPPER(ep.tipo_operacion_bancaria)
                          WHEN ip.id IS NOT NULL OR ep.id IS NOT NULL
-                              OR ac.modulo_origen NOT IN ('migracion', 'manual', 'ajuste_ia')
+                              OR ac.modulo_origen NOT IN ('migracion', 'manual', 'ajuste_ia', 'ajuste_eeff')
                               OR UPPER(ac.tipo_comprobante) IN ('INGRESOS', 'EGRESOS') THEN
                              CASE fp.tipo
                                  WHEN 'CHEQUE' THEN 'CHEQUE'
@@ -890,7 +890,7 @@ class ControlBancarioRepository extends BaseRepository
                      CASE
                          WHEN ip.id IS NOT NULL THEN 'RECIBIDO'
                          WHEN ep.id IS NOT NULL THEN 'EMITIDO'
-                         WHEN ac.modulo_origen NOT IN ('migracion', 'manual', 'ajuste_ia')
+                         WHEN ac.modulo_origen NOT IN ('migracion', 'manual', 'ajuste_ia', 'ajuste_eeff')
                               OR UPPER(ac.tipo_comprobante) IN ('INGRESOS', 'EGRESOS') THEN
                              CASE WHEN ad.debe > 0 THEN 'RECIBIDO' WHEN ad.haber > 0 THEN 'EMITIDO' ELSE NULL END
                          ELSE NULL

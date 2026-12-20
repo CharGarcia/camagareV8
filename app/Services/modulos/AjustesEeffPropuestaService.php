@@ -595,6 +595,34 @@ class AjustesEeffPropuestaService
         ];
     }
 
+    // ── Asiento manual desde Estados Financieros ────────────────────────────
+
+    /** Origen de los asientos que el usuario hace a mano desde Estados Financieros. */
+    public const ORIGEN_MANUAL = 'ajuste_eeff';
+
+    /**
+     * Avisos (no bloqueos) para un asiento manual hecho desde Estados Financieros: las mismas
+     * protecciones que frenan al asistente —cuentas protegidas, no deducibles, impuestos o
+     * ingresos de un mes declarado, renta declarada—, para que el usuario decida informado.
+     * Solo lee: no escribe nada ni registra auditoría (el asiento la registra al guardarse).
+     *
+     * @return list<array{nivel:string,texto:string}>
+     */
+    public function avisosAsientoManual(array $in, int $idEmpresa): array
+    {
+        $e = AjustesEeffRules::entradaAvisosManual($in);
+        if (!$e['lineas']) {
+            return [];
+        }
+        $cuentas = $this->repo->cuentasPorId($idEmpresa, array_column($e['lineas'], 'id'));
+        if (!$cuentas) {
+            return [];
+        }
+        return AjustesEeffRules::avisosManual($e['lineas'], $cuentas, $this->repo->protegidas($idEmpresa),
+            $this->repo->noDeducibles($idEmpresa), $this->repo->cuentasImpuestos($idEmpresa),
+            $this->repo->declaracionesDeLaFecha($idEmpresa, $e['fecha']), $e['fecha']);
+    }
+
     // ── Utilidades ──────────────────────────────────────────────────────────
 
     public static function clase(string $codigo): int
