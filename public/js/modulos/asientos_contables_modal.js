@@ -182,12 +182,43 @@
             id_cuenta_contable: l.id_cuenta_contable || '',
             codigo_cuenta: l.codigo_cuenta || '',
             nombre_cuenta: l.nombre_cuenta || '',
-            id_centro_costo: '', id_proyecto: '',
-            documento_referencia: '',
+            id_centro_costo: l.id_centro_costo || '', id_proyecto: l.id_proyecto || '',
+            documento_referencia: l.documento_referencia || '',
             referencia_detalle: l.referencia_detalle || '',
             debe: l.debe || 0, haber: l.haber || 0,
         }));
         calcularTotales();
+    };
+
+    /**
+     * Lo que está escrito en el modal, tal como está (sin validar): para que la pantalla que lo
+     * abrió guarde un asiento en curso y lo vuelva a abrir con ASIENTO_abrirModalPropuesto().
+     */
+    window.ASIENTO_leerFormulario = function () {
+        const lineas = [];
+        document.querySelectorAll('#tbodyAsientoDetalles tr').forEach((tr) => {
+            const etiqueta = tr.querySelector('.cuenta-search')?.value || '';
+            const corte = etiqueta.indexOf(' - ');
+            const idCuenta = tr.querySelector('.cuenta-id')?.value || '';
+            lineas.push({
+                id_cuenta_contable: idCuenta,
+                codigo_cuenta: idCuenta && corte > 0 ? etiqueta.slice(0, corte) : '',
+                nombre_cuenta: idCuenta && corte > 0 ? etiqueta.slice(corte + 3) : (idCuenta ? etiqueta : ''),
+                id_centro_costo: tr.querySelector('.centro-costo')?.value || '',
+                id_proyecto: tr.querySelector('.proyecto')?.value || '',
+                documento_referencia: tr.querySelector('.doc-ref')?.value || '',
+                referencia_detalle: tr.querySelector('.ref-detalle')?.value || '',
+                debe: parseFloat(tr.querySelector('.input-debe')?.value) || 0,
+                haber: parseFloat(tr.querySelector('.input-haber')?.value) || 0,
+            });
+        });
+        return {
+            id: Number(document.getElementById('asiento_id')?.value) || 0,
+            modulo_origen: document.getElementById('asiento_modulo_origen')?.value || '',
+            fecha: document.getElementById('asiento_fecha')?.value || '',
+            concepto: document.getElementById('asiento_concepto')?.value || '',
+            lineas,
+        };
     };
 
     window.ASIENTO_abrirModalDesdeOrigen = async function (modulo, idRef) {

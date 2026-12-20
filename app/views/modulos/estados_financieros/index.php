@@ -1765,7 +1765,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
 <?php include __DIR__ . '/../asientos_contables/modal_asiento.php'; ?>
 <script src="<?= $base ?>/js/modulos/asientos_contables_modal.js?v=<?= asset_ver('/js/modulos/asientos_contables_modal.js') ?>"></script>
 <?php if (!empty($permAsientos['crear'])): // Asiento manual de ajuste desde esta pantalla ?>
-<script>window.EF_AVISOS_ASIENTO_URL = '<?= $urlBaseReporte ?>/avisosAsientoManualAjax';</script>
+<script>window.EF_AVISOS_ASIENTO_URL = '<?= $urlBaseReporte ?>/avisosAsientoManualAjax'; window.EF_USUARIO_ACTUAL = <?= (int) ($_SESSION['id_usuario'] ?? 0) ?>;</script>
 <script src="<?= $base ?>/js/modulos/estados_financieros_ajuste_manual.js?v=<?= asset_ver('/js/modulos/estados_financieros_ajuste_manual.js') ?>"></script>
 <?php endif; ?>
 <?php if (!empty($permAsientos['actualizar'])): // Reemplazar una cuenta por otra desde el Mayor ?>

@@ -11,6 +11,10 @@
  *  - Antes de guardar se consultan los avisos de las protecciones del asistente (cuentas
  *    protegidas, no deducibles, meses y renta declarados). Avisan, no bloquean.
  *  - Al guardar, el reporte se regenera (estados_financieros_cuadre.js) y el Mayor abierto se recarga.
+ *  - Asiento en curso: lo escrito se respalda en el navegador (localStorage, por empresa y usuario)
+ *    hasta que se guarda o se descarta. Al cerrar el modal queda una barra «Asiento en curso» con
+ *    Volver / Descartar, y mientras tanto el ícono Ajustar y «Ajustar esta cuenta» le agregan la
+ *    cuenta con su saldo en lugar de abrir otro asiento. Consultar otro asiento no lo pierde.
  *
  * Lo carga app/views/modulos/estados_financieros/index.php solo si el usuario tiene permiso de
  * crear en Asientos Contables. Usa del inline de la vista: EF_EMPRESA_ACTUAL, EF_establecimiento(),
@@ -38,15 +42,174 @@
         return false;
     }
 
-    function abrir(lineas, concepto) {
+    // ── Asiento en curso (respaldo en el navegador) ──────────────────────────
+    const CLAVE = `ef_asiento_curso_${typeof EF_EMPRESA_ACTUAL !== 'undefined' ? EF_EMPRESA_ACTUAL : 0}_${window.EF_USUARIO_ACTUAL || 0}`;
+    let enModal = false;          // el modal de asientos muestra ahora el asiento en curso
+    let asientoVisible = false;   // el modal de asientos está abierto (con este u otro asiento)
+    let temporizador = null;
+
+    function leerBorrador() {
+        try {
+            const b = JSON.parse(localStorage.getItem(CLAVE) || 'null');
+            return b && Array.isArray(b.lineas) ? b : null;
+        } catch (e) { return null; }
+    }
+
+    function tieneContenido(b) {
+        return !!b && (String(b.concepto || '').trim() !== '' || b.lineas.some(l =>
+            l.id_cuenta_contable || Number(l.debe) || Number(l.haber) || String(l.referencia_detalle || '').trim()));
+    }
+
+    function escribirBorrador(b) {
+        try {
+            if (tieneContenido(b)) localStorage.setItem(CLAVE, JSON.stringify({ ...b, actualizado: Date.now() }));
+            else localStorage.removeItem(CLAVE);
+        } catch (e) { /* almacenamiento no disponible: el modal funciona igual, sin respaldo */ }
+        pintarBarra();
+    }
+
+    function borrarBorrador() {
+        clearTimeout(temporizador);
+        try { localStorage.removeItem(CLAVE); } catch (e) { /* sin almacenamiento */ }
+        pintarBarra();
+    }
+
+    /** Copia lo que hay en el modal al respaldo (solo si el modal muestra el asiento en curso). */
+    function capturar() {
+        clearTimeout(temporizador);
+        if (!enModal || typeof window.ASIENTO_leerFormulario !== 'function') return;
+        const f = window.ASIENTO_leerFormulario();
+        if (f.id || f.modulo_origen !== ORIGEN) return;
+        escribirBorrador({ fecha: f.fecha, concepto: f.concepto, lineas: f.lineas });
+    }
+
+    function programarCaptura() {
+        if (!enModal) return;
+        clearTimeout(temporizador);
+        temporizador = setTimeout(capturar, 300);
+    }
+
+    const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+    const dinero = (v) => r2(v).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function resumen(b) {
+        const conCuenta = b.lineas.filter(l => l.id_cuenta_contable).length;
+        const dif = r2(b.lineas.reduce((t, l) => t + (Number(l.debe) || 0) - (Number(l.haber) || 0), 0));
+        return { lineas: conCuenta, dif };
+    }
+
+    /** Barra fija «Asiento en curso»: visible si hay respaldo y el modal de asientos está cerrado. */
+    function pintarBarra() {
+        let barra = document.getElementById('efAsientoCurso');
+        const b = leerBorrador();
+        if (!b || !tieneContenido(b) || asientoVisible) {
+            if (barra) barra.classList.add('d-none');
+            return;
+        }
+        if (!barra) {
+            barra = document.createElement('div');
+            barra.id = 'efAsientoCurso';
+            barra.className = 'position-fixed bottom-0 end-0 m-3 bg-white border border-primary rounded-3 shadow px-3 py-2 d-flex align-items-center gap-2 small';
+            barra.style.zIndex = '5070'; // sobre el Mayor (5060): se agregan cuentas desde ahí
+            document.body.appendChild(barra);
+        }
+        const { lineas, dif } = resumen(b);
+        barra.innerHTML = `<i class="bi bi-journal-text text-primary fs-5"></i>
+            <div class="lh-sm"><div class="fw-semibold">Asiento en curso</div>
+              <div class="text-muted">${lineas} cuenta(s) · ${dif === 0 ? '<span class="text-success">cuadrado</span>'
+                : `<span class="text-danger">diferencia ${dinero(Math.abs(dif))}</span>`}</div></div>
+            <button type="button" class="btn btn-sm btn-primary py-0 ms-2" id="efAsientoCursoVolver" title="Abrir el asiento tal como lo dejó"><i class="bi bi-box-arrow-up-right me-1"></i>Volver</button>
+            <button type="button" class="btn btn-sm btn-outline-danger py-0" id="efAsientoCursoDescartar" title="Descartar el asiento en curso"><i class="bi bi-trash"></i></button>`;
+        barra.classList.remove('d-none');
+        barra.querySelector('#efAsientoCursoVolver').addEventListener('click', abrirBorrador);
+        barra.querySelector('#efAsientoCursoDescartar').addEventListener('click', descartar);
+    }
+
+    async function descartar() {
+        const r = await Swal.fire({ icon: 'warning', title: '¿Descartar el asiento en curso?',
+            text: 'Se borra lo que tenía escrito y no se puede recuperar.', showCancelButton: true,
+            confirmButtonText: 'Sí, descartar', cancelButtonText: 'Cancelar', confirmButtonColor: '#d33', reverseButtons: true });
+        if (r.isConfirmed) borrarBorrador();
+    }
+
+    function abrirBorrador() {
+        const b = leerBorrador();
+        if (!b) return;
+        if (!enEstablecimientoActivo()) return;
+        abrir(b.lineas.length ? b.lineas : [{}, {}], b.concepto, b.fecha);
+    }
+
+    async function abrir(lineas, concepto, fecha) {
         if (typeof window.ASIENTO_abrirModalPropuesto !== 'function') return;
-        window.ASIENTO_abrirModalPropuesto({
+        await window.ASIENTO_abrirModalPropuesto({
             modulo_origen: ORIGEN,
-            fecha: fechaPeriodo(),
+            fecha: fecha || fechaPeriodo(),
             concepto: concepto || '',
             lineas,
         });
+        enModal = true;
+        capturar();
     }
+
+    /** Línea de la cuenta con su saldo en el lado que la deja en cero (deudoras 1, 5, 6 al Haber). */
+    function lineaQueCancela(c, saldo) {
+        const deudora = ['1', '5', '6'].includes(c.codigo.charAt(0));
+        const alHaber = deudora ? saldo > 0 : saldo < 0;
+        const valor = Math.abs(saldo || 0);
+        return { id_cuenta_contable: c.id, codigo_cuenta: c.codigo, nombre_cuenta: c.nombre,
+            debe: alHaber ? 0 : valor, haber: alHaber ? valor : 0 };
+    }
+
+    /** Con un asiento en curso, Ajustar le agrega la cuenta (en la primera línea vacía o al final). */
+    function agregarAlBorrador(c, saldo) {
+        const b = leerBorrador();
+        const toast = (icon, title) => Swal.fire({ toast: true, position: 'top-end', icon, title, timer: 3500, showConfirmButton: false });
+        if (b.lineas.some(l => String(l.id_cuenta_contable) === String(c.id))) {
+            toast('info', `${c.codigo} ya está en el asiento en curso`);
+            return;
+        }
+        const nueva = lineaQueCancela(c, saldo);
+        const vacia = b.lineas.findIndex(l => !l.id_cuenta_contable && !Number(l.debe) && !Number(l.haber)
+            && !String(l.referencia_detalle || '').trim());
+        if (vacia >= 0) b.lineas[vacia] = { ...b.lineas[vacia], ...nueva };
+        else b.lineas.push(nueva);
+        escribirBorrador(b);
+        const { lineas, dif } = resumen(b);
+        toast('success', `${c.codigo} agregada al asiento en curso (${lineas} cuenta(s)${dif ? ', diferencia ' + dinero(Math.abs(dif)) : ''})`);
+    }
+
+    // Abrir el modal para cualquier otro asiento (p. ej. consultar uno del Mayor) no pierde el que
+    // está en curso: se respalda antes y el modal deja de considerarse «el asiento en curso».
+    const abrirModalOriginal = window.ASIENTO_abrirModal;
+    if (typeof abrirModalOriginal === 'function') {
+        window.ASIENTO_abrirModal = function (...args) {
+            if (enModal) capturar();
+            enModal = false;
+            return abrirModalOriginal.apply(this, args);
+        };
+    }
+
+    const enModalAsiento = (ev) => ev.target && ev.target.closest && ev.target.closest('#modalAsientoContable');
+    ['input', 'change', 'click'].forEach(tipo => document.addEventListener(tipo, (ev) => {
+        if (enModal && enModalAsiento(ev)) programarCaptura();
+    }, true));
+    document.addEventListener('show.bs.modal', (ev) => {
+        if (ev.target && ev.target.id === 'modalAsientoContable') { asientoVisible = true; pintarBarra(); }
+    });
+    document.addEventListener('hide.bs.modal', (ev) => {
+        if (ev.target && ev.target.id === 'modalAsientoContable' && enModal) capturar();
+    });
+    document.addEventListener('hidden.bs.modal', (ev) => {
+        if (ev.target && ev.target.id === 'modalAsientoContable') { asientoVisible = false; enModal = false; pintarBarra(); }
+    });
+    // Guardado (contabilizado o borrador): el asiento en curso ya existe; se borra el respaldo.
+    document.addEventListener('asiento:guardado', (ev) => {
+        if (enModal && ev.detail && ev.detail.modulo_origen === ORIGEN) {
+            enModal = false;
+            borrarBorrador();
+        }
+    });
+    window.addEventListener('beforeunload', () => { if (enModal) capturar(); });
 
     /** Ícono «Ajustar» para la celda del código (lo llama celdaCodigo() de la vista). */
     window.EF_iconoAjustar = function (item) {
@@ -59,8 +222,19 @@
             + `<i class="bi bi-journal-plus small"></i></button>`;
     };
 
-    window.EF_nuevoAsiento = function () {
+    window.EF_nuevoAsiento = async function () {
         if (!enEstablecimientoActivo()) return;
+        const b = leerBorrador();
+        if (tieneContenido(b)) {
+            const { lineas } = resumen(b);
+            const r = await Swal.fire({ icon: 'question', title: 'Tiene un asiento en curso',
+                html: `Con ${lineas} cuenta(s)${b.concepto ? ': <em>' + esc(b.concepto) + '</em>' : ''}. ¿Lo continúa o empieza uno nuevo?`,
+                showDenyButton: true, showCancelButton: true, confirmButtonText: 'Continuar el que tengo',
+                denyButtonText: 'Empezar uno nuevo', cancelButtonText: 'Cancelar' });
+            if (r.isConfirmed) { abrirBorrador(); return; }
+            if (!r.isDenied) return;
+            borrarBorrador(); // empezar uno nuevo descarta el anterior
+        }
         abrir([{}, {}], '');
     };
 
@@ -87,19 +261,17 @@
      */
     function abrirConSaldo(c, saldo) {
         if (!c || !enEstablecimientoActivo()) return;
+        if (tieneContenido(leerBorrador())) {
+            agregarAlBorrador(c, saldo);
+            return;
+        }
         if (!saldo) {
             abrir([{ id_cuenta_contable: c.id, codigo_cuenta: c.codigo, nombre_cuenta: c.nombre }, {}],
                 `Ajuste de la cuenta ${c.codigo} ${c.nombre}`);
             return;
         }
-        const deudora = ['1', '5', '6'].includes(c.codigo.charAt(0));
-        const alHaber = deudora ? saldo > 0 : saldo < 0;
-        const valor = Math.abs(saldo);
-        abrir([
-            { id_cuenta_contable: c.id, codigo_cuenta: c.codigo, nombre_cuenta: c.nombre,
-              debe: alHaber ? 0 : valor, haber: alHaber ? valor : 0 },
-            { debe: alHaber ? valor : 0, haber: alHaber ? 0 : valor },
-        ], `Ajuste para dejar en cero la cuenta ${c.codigo} ${c.nombre}`);
+        const l = lineaQueCancela(c, saldo);
+        abrir([l, { debe: l.haber, haber: l.debe }], `Ajuste para dejar en cero la cuenta ${c.codigo} ${c.nombre}`);
     }
 
     /** Ícono «Ajustar» del reporte: con el saldo que muestra el reporte. */
@@ -179,4 +351,7 @@
             verMayorAuxiliar(mayor.codigo, mayor.nombre, mayor.idEmpresa);
         }
     });
+
+    // Al entrar a la pantalla: si quedó un asiento en curso (otra visita, recarga), su barra.
+    pintarBarra();
 })();
