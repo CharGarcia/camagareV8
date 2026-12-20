@@ -1744,6 +1744,8 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                         <td class="text-end">${formatMoney(sinCero(saldoFinal))}</td>
                     </tr>`;
                 tbody.innerHTML = html;
+                // Saldo final para «Ajustar esta cuenta» (estados_financieros_ajuste_manual.js).
+                if (typeof EF_mayorSaldo === 'function') EF_mayorSaldo(codigoCuenta, sinCero(saldoFinal));
             } else {
                 tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">${json.error || 'Error al obtener el mayor'}</td></tr>`;
             }

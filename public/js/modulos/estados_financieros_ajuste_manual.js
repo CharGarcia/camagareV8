@@ -22,7 +22,7 @@
     const ORIGEN = 'ajuste_eeff';
     const cuentas = {};        // id → {id, codigo, nombre} de las cuentas pintadas en el reporte
     const idPorCodigo = {};    // codigo → id
-    let mayor = null;          // {codigo, nombre, idEmpresa} del Mayor abierto
+    let mayor = null;          // {codigo, nombre, idEmpresa, saldo} del Mayor abierto (saldo: al terminar de cargar)
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -73,15 +73,39 @@
 
     /** Lo llama verMayorAuxiliar() al abrir el Mayor de una cuenta. */
     window.EF_mayorAbierto = function (codigo, nombre, idEmpresa) {
-        mayor = { codigo: String(codigo), nombre: String(nombre), idEmpresa };
+        mayor = { codigo: String(codigo), nombre: String(nombre), idEmpresa, saldo: null };
         const btn = document.getElementById('btnMayorAjustar');
         if (btn) btn.classList.toggle('d-none', !(idEmpresa === EF_EMPRESA_ACTUAL && idPorCodigo[mayor.codigo]));
     };
 
-    window.EF_ajustarCuentaMayor = function () {
-        if (mayor && idPorCodigo[mayor.codigo]) window.EF_ajustarCuenta(idPorCodigo[mayor.codigo]);
+    /** Lo llama verMayorAuxiliar() al terminar de pintar el Mayor: saldo final según la naturaleza. */
+    window.EF_mayorSaldo = function (codigo, saldo) {
+        if (mayor && mayor.codigo === String(codigo)) mayor.saldo = Math.round((Number(saldo) || 0) * 100) / 100 || 0;
     };
 
+    /**
+     * «Ajustar esta cuenta» del Mayor: la cuenta con su saldo final en el lado que lo deja en cero
+     * (cuentas deudoras —1, 5, 6— con saldo positivo van al Haber; acreedoras —2, 3, 4— al Debe;
+     * un saldo negativo, al revés) y la contrapartida por el mismo valor, sin cuenta, para elegirla.
+     * Sin saldo (o aún cargando) se abre como antes, solo con la cuenta.
+     */
+    window.EF_ajustarCuentaMayor = function () {
+        if (!mayor || !idPorCodigo[mayor.codigo]) return;
+        const c = cuentas[idPorCodigo[mayor.codigo]];
+        const saldo = mayor.saldo;
+        if (!c || !saldo || !enEstablecimientoActivo()) {
+            if (c && !saldo) window.EF_ajustarCuenta(c.id);
+            return;
+        }
+        const deudora = ['1', '5', '6'].includes(c.codigo.charAt(0));
+        const alHaber = deudora ? saldo > 0 : saldo < 0;
+        const valor = Math.abs(saldo);
+        abrir([
+            { id_cuenta_contable: c.id, codigo_cuenta: c.codigo, nombre_cuenta: c.nombre,
+              debe: alHaber ? 0 : valor, haber: alHaber ? valor : 0 },
+            { debe: alHaber ? valor : 0, haber: alHaber ? 0 : valor },
+        ], `Ajuste para dejar en cero la cuenta ${c.codigo} ${c.nombre}`);
+    };
     // Avisos antes de guardar un ajuste hecho desde aquí (no bloquean). Respeta un gancho previo.
     const ganchoPrevio = window.ASIENTO_antesDeGuardar;
     window.ASIENTO_antesDeGuardar = async function (info) {
