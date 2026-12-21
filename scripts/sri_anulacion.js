@@ -460,6 +460,8 @@ async function clicPorTexto(page, regex) {
 
 const RX_ERROR = /(error|no existe|no coincide|no corresponde|incorrect|no se puede|no es posible|no puede|fuera de(l)? plazo|vencid|invalid|ya (fue|ha sido|existe|se encuentra)|rechaz|no se encontr|no registrad|requerid|obligatori|formato|debe (ingresar|seleccionar)|seleccione|no valid|no es un|no tiene)/;
 const RX_EXITO = /(exito|exitosa|correctamente|se (ha )?registr|se (ha )?ingres|se (ha )?gener|se (ha )?envi|fue (registrad|ingresad|enviad|procesad)|solicitud (registrad|ingresad|enviad|generad|procesad))/;
+const RX_ANULADO = /((se )?encuentra|fue|ha sido|qued[a-z]*|esta|se ha) anulad|anulad[oa] (correctamente|exitosamente|con exito)|comprobante anulado/;
+const RX_NO_ANULADO = /no (se )?(encuentra|fue|ha sido|esta|puede ser|pudo ser) anulad|no anulad|sin anular/;
 
 /**
  * Espera el mensaje del SRI tras «Solicitar» (hasta 40 s). Si aparece un diálogo de
@@ -501,6 +503,14 @@ async function esperarRespuesta(page, textosAntes = new Set()) {
                 };
             }).catch(() => null);
             if (!info) continue;
+
+            // Confirmación real del SRI (21-12-2026, liquidación): recuadro verde arriba del
+            // formulario, «… número de autorización … se encuentra anulado». Manda sobre todo
+            // lo demás («ya se encuentra anulado» también es éxito: el comprobante quedó anulado).
+            const recientes = [...info.errores, ...info.avisos, ...info.info, ...info.dialogos,
+                ...info.sueltos.filter(t => !textosAntes.has(t))];
+            const anulado = recientes.find(t => RX_ANULADO.test(normalizarSinAcentos(t)) && !RX_NO_ANULADO.test(normalizarSinAcentos(t)));
+            if (anulado) return { resultado: 'aceptada', mensaje: anulado, dialogo: dialogoAceptado };
 
             if (info.errores.length) return { resultado: 'rechazada', mensaje: info.errores.join(' | '), dialogo: dialogoAceptado };
             if (info.info.length) {
