@@ -417,6 +417,7 @@ class SriAnulacionService
             'numeroAutorizacion'     => $d['clave_acceso'], // en comprobantes electrónicos, el número es la clave
             'identificacionReceptor' => $d['identificacion_receptor'],
             'correoReceptor'         => $d['correo_receptor'],
+            'ambiente'               => (string) ($d['tipo_ambiente'] ?? ''), // 1 pruebas · 2 producción: qué «Anulación» del menú
         ];
     }
 

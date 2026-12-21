@@ -102,8 +102,25 @@ async function main(cfg) {
         return C.emitir({ ok: false, resultado: 'no_enviada', enviado: false, error: acceso.detalle });
     }
 
+    // Con la sesión ya abierta, entrar por el enlace del menú «Facturación electrónica →
+    // Producción (o Pruebas) → Anulación», como el usuario. Abrir menuAnulacion.jsf directo
+    // deja una página sin formulario (21-12-2026: solo la tabla vacía «Obligación Pendiente»).
+    // Enlaces leídos del menú del portal el 21-12-2026.
+    const ambiente = String(cfg.ambiente || String(cfg.claveAcceso || '').charAt(23) || '2');
+    const pruebas = ambiente === '1';
+    paso(35, `Abriendo Anulación (${pruebas ? 'Pruebas' : 'Producción'}) desde el menú del SRI...`);
+    await C.ir(page, C.BASE + '/tuportal-internet/accederAplicacion.jspa?'
+        + (pruebas ? 'redireccion=67&idGrupo=64' : 'redireccion=61&idGrupo=58'), 30000);
+    const finRedir = Date.now() + 20000;
+    while (Date.now() < finRedir && page.url().includes('accederAplicacion')) await C.pausa(500);
+    if (page.url().includes('/auth/realms/')) {
+        await C.captura(page, 'ERROR_pide_ingreso_en_anulacion');
+        return C.emitir({ ok: false, resultado: 'no_enviada', enviado: false,
+            error: 'El SRI volvió a pedir el RUC y la clave al abrir Anulación. No se reintentó para no bloquear el usuario.' });
+    }
+
     paso(40, 'Abriendo la solicitud de anulación...');
-    let ctx = await buscarFormulario(page, 6000);
+    let ctx = await buscarFormulario(page, 10000);
     let aviso = null;
     if (!ctx) {
         // 21-12-2026: el SRI tapa el formulario con el aviso «Obligaciones pendientes».
@@ -200,7 +217,7 @@ async function cerrarAvisoObligaciones(page) {
                 .find(e => vis(e) && !e.children.length && /obligaci[a-z]* pendiente/.test(norm(e.textContent)));
             if (!marca) return null;
             const filas = Array.from(document.querySelectorAll('tr')).filter(vis)
-                .map(tr => Array.from(tr.querySelectorAll('td')).map(td => (td.textContent || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' '))
+                .map(tr => Array.from(tr.querySelectorAll('td')).map(td => (td.innerText || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' '))
                 .filter(t => t && !/obligaci[a-z]* pendiente/i.test(t)).slice(0, 5);
             return { obligaciones: filas };
         }).catch(() => null);
