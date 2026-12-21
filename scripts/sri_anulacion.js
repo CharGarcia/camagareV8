@@ -120,31 +120,32 @@ async function main(cfg) {
     }
 
     paso(40, 'Abriendo la solicitud de anulación...');
-    let ctx = await buscarFormulario(page, 10000);
+    let ctx = await buscarFormulario(page, 5000);
     let aviso = null;
     if (!ctx) {
-        // 21-12-2026: el SRI tapa el formulario con el aviso «Obligaciones pendientes».
-        aviso = await cerrarAvisoObligaciones(page);
-        if (aviso && !aviso.cerrado) {
-            return C.emitir({ ok: false, resultado: 'no_enviada', enviado: false,
-                error: (aviso.obligaciones.length
-                    ? 'El SRI muestra obligaciones pendientes de la empresa (' + aviso.obligaciones.join('; ') + ') y no se encontró cómo cerrar el aviso. '
-                    : 'El SRI muestra el cuadro «Obligaciones pendientes» (vacío) y no se encontró cómo cerrarlo. ')
-                    + await describirPantalla(page) });
+        // menuAnulacion.jsf es un MENÚ (confirmado por el usuario el 21-12-2026): el formulario
+        // se abre con su primer enlace, «Solicitud de anulación de comprobantes». La tabla
+        // vacía «No. | Obligación Pendiente | Período» que se ve ahí no tapa nada.
+        paso(42, 'Entrando a «Solicitud de anulación de comprobantes»...');
+        const fin = Date.now() + 10000;
+        let clic = false;
+        while (!clic && Date.now() < fin) {
+            clic = await clicPorTexto(page, /^solicitud de anulacion de comprobantes/)
+                || await clicPorTexto(page, /solicitud de anulaci|solicitar anulaci/);
+            if (!clic) await C.pausa(700);
         }
-        if (aviso) paso(45, 'El SRI mostró obligaciones pendientes; se cerró el aviso...');
-        ctx = await buscarFormulario(page, 15000);
+        if (clic) ctx = await buscarFormulario(page, 15000);
     }
     if (!ctx) {
-        // Puede que la pantalla muestre primero un menú: entrar a la opción de solicitud.
-        await clicPorTexto(page, /solicitud de anulaci|solicitar anulaci/);
-        ctx = await buscarFormulario(page, 10000);
+        // Por si el SRI muestra un aviso de obligaciones pendientes encima del formulario.
+        aviso = await cerrarAvisoObligaciones(page);
+        if (aviso && aviso.cerrado) ctx = await buscarFormulario(page, 10000);
     }
     if (!ctx) {
         await C.captura(page, 'ERROR_formulario_no_encontrado');
         return C.emitir({ ok: false, resultado: 'no_enviada', enviado: false,
             error: 'No se encontró el formulario «Solicitud de anulación de comprobantes» en el portal del SRI. '
-                + (aviso ? '(Se cerró un aviso de obligaciones pendientes, pero el formulario no apareció.) ' : '')
+                + (aviso && aviso.cerrado ? '(Se cerró un aviso de obligaciones pendientes, pero el formulario no apareció.) ' : '')
                 + await describirPantalla(page) });
     }
 
@@ -335,12 +336,12 @@ async function describirPantalla(page) {
                 campos: Array.from(document.querySelectorAll('input, select')).filter(e => e.type !== 'hidden' && vis(e)).length,
                 botones: Array.from(new Set(Array.from(document.querySelectorAll('button, a, input[type=button], input[type=submit], .ui-button'))
                     .filter(vis).map(e => (e.value || e.textContent || e.title || '').replace(/\s+/g, ' ').trim())
-                    .filter(t => t && t.length <= 30))).slice(0, 12),
+                    .filter(t => t && t.length <= 70))).slice(0, 30),
             };
         }).catch(() => null);
         if (d && (d.textos.length || d.campos)) partes.push(`${d.campos} campos; textos: ${d.textos.join(' | ') || '(ninguno)'}; botones: ${d.botones.join(' | ') || '(ninguno)'}`);
     }
-    return ('Página ' + page.url().split('?')[0] + ' — ' + (partes.join(' // ') || 'sin contenido')).substring(0, 900);
+    return ('Página ' + page.url().split('?')[0] + ' — ' + (partes.join(' // ') || 'sin contenido')).substring(0, 1500);
 }
 
 async function escribir(ctx, etiqueta, valor) {
@@ -440,13 +441,16 @@ async function ubicarBoton(ctx, regex) {
 
 async function clicPorTexto(page, regex) {
     for (const frame of page.frames()) {
-        const els = await frame.$$('a, button, span, li').catch(() => []);
+        // Primero enlaces y botones; un <li> o <span> que envuelve todo el menú no sirve.
+        for (const sel of ['a', 'button, input[type=button], input[type=submit]', 'span, li']) {
+        const els = await frame.$$(sel).catch(() => []);
         for (const e of els) {
-            const t = await e.evaluate(n => n.textContent || '').catch(() => '');
-            if (regex.test(C.normalizar(t)) && await e.isVisible().catch(() => false)) {
+            const t = await e.evaluate(n => n.value || n.textContent || '').catch(() => '');
+            if (t.length <= 80 && regex.test(C.normalizar(t)) && await e.isVisible().catch(() => false)) {
                 await e.click().catch(() => {});
                 return true;
             }
+        }
         }
     }
     return false;
