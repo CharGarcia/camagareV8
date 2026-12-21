@@ -1170,7 +1170,8 @@ class ComprasService
      * ¿Se puede registrar a mano el asiento de esta compra? Solo cuando el asiento automático es
      * imposible por el PROPIO comprobante y no hay otra forma de corregirlo:
      *  - es electrónico (el XML autorizado por el SRI no se modifica: los datos se guardan tal cual);
-     *  - no es migrado (su contabilidad es el diario del sistema anterior);
+     *  - si es migrado, el diario del sistema anterior no trae su asiento (si lo trae, se enlaza
+     *    volviendo a migrar la Contabilidad; registrar otro lo duplicaría);
      *  - no está anulado, pendiente de aprobación ni rechazado (el sincronizador tampoco los toma);
      *  - todavía no tiene asiento;
      *  - y el builder falla con AsientoDescuadreDocumentoException: todas las cuentas están
@@ -1188,8 +1189,14 @@ class ComprasService
         if (($compra['tipo_registro'] ?? 'fisica') !== 'electronico') {
             return $no('Solo los comprobantes electrónicos se contabilizan a mano: en un documento físico corrija sus totales.');
         }
-        if ($this->repository->esMigrado($idCompra, $idEmpresa)) {
-            return $no('La compra es migrada: su asiento es el del sistema anterior.');
+        // Una migrada SIN asiento cuyo diario del sistema anterior tampoco lo trae es, para la
+        // contabilidad, una compra más: «Generar contabilidad» ya la toma (ver
+        // SincronizadorAsientosService::construirExclusionMigracion), así que si su comprobante no
+        // cuadra también debe poder registrarse a mano; si no, quedaba sin salida. Solo se rechaza
+        // cuando el histórico sí trae su asiento (volver a migrar la Contabilidad lo enlaza).
+        if ($this->repository->esMigrado($idCompra, $idEmpresa)
+            && $this->repository->historicoTraeAsiento($idCompra, $idEmpresa)) {
+            return $no('La compra es migrada y su asiento viene del sistema anterior: vuelva a migrar la Contabilidad para enlazarlo.');
         }
         $estado = strtolower(trim((string) ($compra['estado'] ?? '')));
         if (in_array($estado, ['anulado', self::ESTADO_PENDIENTE, self::ESTADO_RECHAZADA], true)) {

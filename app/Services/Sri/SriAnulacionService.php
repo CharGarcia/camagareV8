@@ -57,6 +57,9 @@ class SriAnulacionService
         return match ($modulo) {
             'factura_venta'      => new FacturaVentaAnulable(),
             'liquidacion_compra' => new \App\Services\Sri\Anulacion\LiquidacionCompraAnulable(),
+            'nota_credito'       => new \App\Services\Sri\Anulacion\NotaCreditoAnulable(),
+            'retencion_compra'   => new \App\Services\Sri\Anulacion\RetencionCompraAnulable(),
+            'factura_reembolso'  => new \App\Services\Sri\Anulacion\FacturaReembolsoAnulable(),
             default => throw new Exception('Este documento todavía no se puede anular en el SRI desde el sistema.'),
         };
     }
@@ -103,6 +106,34 @@ class SriAnulacionService
                 // El SRI ya la anuló por esta vía: nunca se vuelve a pedir.
                 return $soloSistema;
             }
+            // Solicitud trabada (respuesta no reconocida o proceso cortado) de un comprobante que
+            // el SRI anula EN EL ACTO (factura 01, liquidación 03): el webservice decide.
+            // AUTORIZADO = el SRI no la registró → se cierra y se deja pedir otra vez;
+            // ANULADO = sí la registró → falta anularla en el sistema.
+            $trabada = $viva['estado'] === 'error_verificar'
+                || ($viva['estado'] === 'procesando'
+                    && strtotime((string) ($viva['updated_at'] ?? $viva['created_at'])) < time() - 600);
+            if ($consultarWs && $trabada && in_array((string) $viva['tipo_comprobante'], ['01', '03'], true)) {
+                try {
+                    $ws = (new SriEnvioService())->verificarAutorizacion($datos['clave_acceso'], '2');
+                    $estadoWs = strtoupper(trim((string) ($ws['estado'] ?? '')));
+                    if ($estadoWs === 'AUTORIZADO') {
+                        $this->cerrar((int) $viva['id'], $idEmpresa, 'rechazada_sri', ['mensaje_sistema' =>
+                            'El SRI no registró esta solicitud (el comprobante seguía AUTORIZADO al volver a pulsar Anular). Se permitió pedirla otra vez.'], $idUsuario);
+                        $viva = null;
+                    } elseif (in_array($estadoWs, ['ANULADO', 'NO AUTORIZADO', 'RECHAZADO'], true)) {
+                        $this->cerrar((int) $viva['id'], $idEmpresa, 'anulada_sri', ['confirmado_at' => 'NOW()',
+                            'mensaje_sistema' => 'Confirmado por el webservice del SRI (' . $estadoWs . ').'], $idUsuario);
+                        $viva = $this->repo->getPorIdEmpresa((int) $viva['id'], $idEmpresa);
+                        return ['modo' => 'completar_sistema', 'solicitud' => $this->resumen($viva),
+                            'mensaje' => 'El SRI ya anuló este comprobante; falta anularlo en el sistema.'];
+                    }
+                } catch (\Throwable $e) {
+                    // Sin webservice: sigue «en curso»; el seguimiento lo resolverá.
+                }
+            }
+        }
+        if ($viva) {
             return ['modo' => 'en_curso', 'solicitud' => $this->resumen($viva),
                 'mensaje' => $this->textoEstado($viva['estado'])];
         }
@@ -126,10 +157,19 @@ class SriAnulacionService
                 : 'La anulación en el SRI la hace un administrador. Pídasela, o anúlela en el portal del SRI y luego pulse Anular.'];
         }
 
-        if (!$this->rules->credencialesUsables($this->credenciales->getPorEmpresa($idEmpresa))) {
-            return ['modo' => 'sin_credenciales', 'mensaje' =>
-                'La empresa no tiene registrada la clave del SRI (o quedó bloqueada por una clave incorrecta). '
-                . 'Regístrela en Descargas SRI → Contraseña SRI, o anule el comprobante en el portal del SRI y luego pulse Anular.'];
+        $cfgSri = $this->credenciales->getPorEmpresa($idEmpresa);
+        if (!$this->rules->credencialesUsables($cfgSri)) {
+            $bloqueada = $cfgSri !== null && \App\Helpers\Booleano::es($cfgSri['login_bloqueado'] ?? false);
+            $motivo = trim((string) ($cfgSri['login_bloqueado_motivo'] ?? ''));
+            return ['modo' => 'sin_credenciales', 'enlace' => 'modulos/descargas_sri', 'clave_bloqueada' => $bloqueada,
+                'mensaje' => $bloqueada
+                    ? 'El SRI rechazó el RUC o la clave del SRI guardados en la empresa, y se bloqueó su uso automático para que el SRI no bloquee el usuario'
+                        . ($motivo !== '' ? ' (' . mb_substr($motivo, 0, 200) . ')' : '') . '. '
+                        . 'Actualice la clave en Descargas SRI → botón «Contraseña SRI»: al guardarla se desbloquea y puede volver a pulsar Anular. '
+                        . 'También puede anular el comprobante en el portal del SRI y luego pulsar Anular.'
+                    : 'La empresa no tiene registrada la clave del SRI. Regístrela en Descargas SRI → botón «Contraseña SRI» '
+                        . '(RUC y clave con que entra al portal SRI en línea) y vuelva a pulsar Anular. '
+                        . 'También puede anular el comprobante en el portal del SRI y luego pulsar Anular.'];
         }
 
         try {
@@ -289,7 +329,7 @@ class SriAnulacionService
                 'mensaje' => 'Anulada en el SRI y en el sistema.'];
         } catch (\Throwable $e) {
             // «ya está anulada» = alguien la anuló en el sistema entre tanto: se da por completa.
-            if (stripos($e->getMessage(), 'ya está anulada') !== false) {
+            if (preg_match('/ya (está|se encuentra) anulad/iu', $e->getMessage()) === 1) { // «ya está anulada», «ya se encuentra anulada»
                 $this->cerrar($idSol, $idEmpresa, 'completada', ['confirmado_at' => 'NOW()'], $idUsuario);
                 return ['estado' => 'completada', 'ok' => true, 'id_anulacion' => $idSol, 'mensaje' => 'Anulada en el SRI y en el sistema.'];
             }
@@ -383,6 +423,16 @@ class SriAnulacionService
                 $res = $this->completarSistema($doc, $this->repo->getPorIdEmpresa($idSol, $idEmpresa), $idUsuario);
                 $res['mensaje_sri'] = $mensajeSri;
                 return $res;
+
+            case 'pendiente_receptor':
+                // NC, ND y retenciones: el SRI recibió la solicitud y espera que el receptor la
+                // acepte. El seguimiento (cron) anula en el sistema cuando el SRI la dé por ANULADA.
+                $this->cerrar($idSol, $idEmpresa, 'pendiente_receptor', ['mensaje_sri' => $mensajeSri, 'enviado_at' => 'NOW()'], $idUsuario);
+                return ['estado' => 'pendiente_receptor', 'ok' => false, 'id_anulacion' => $idSol, 'mensaje_sri' => $mensajeSri,
+                    'mensaje' => 'El SRI recibió la solicitud de anulación y espera que el receptor la acepte'
+                        . ($mensajeSri !== '' ? ' (' . $mensajeSri . ')' : '') . '. '
+                        . 'Cuando el SRI la marque como ANULADA, el sistema anulará el documento automáticamente. '
+                        . 'No envíe la anulación otra vez.'];
 
             case 'rechazada':
                 $this->cerrar($idSol, $idEmpresa, 'rechazada_sri', ['mensaje_sri' => $mensajeSri, 'enviado_at' => 'NOW()'], $idUsuario);

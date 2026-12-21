@@ -259,7 +259,20 @@ class RetencionCompraService
      *        (RetencionCompraRules::validarPlazoAnulacion). Lo decide el servidor, no la vista.
      * @return string|null Fecha límite vencida (d-m-Y) si se anuló fuera de plazo; null si no.
      */
-    public function anular(int $id, int $idEmpresa, int $idUsuario, ?string $observacionExcepcion = null, bool $esSuperAdmin = false): ?string
+    /**
+     * Reglas antes de pedir la anulación en el SRI (adaptador RetencionCompraAnulable):
+     * no anulada, dentro del plazo del SRI (el portal no acepta fuera de él, ni siquiera
+     * para el superadmin) y con el período contable abierto.
+     */
+    public function validarAnulableEnSri(array $cabecera, int $idEmpresa): void
+    {
+        \App\Services\Sri\Anulacion\GuardiaAnulacionSri::validarPlazo($cabecera, $idEmpresa, 'la retención', 'La retención');
+        $this->validarPeriodoContable($cabecera['fecha_emision'] ?? '', $idEmpresa,
+            'No se puede anular la retención porque su período contable está cerrado.');
+    }
+
+    public function anular(int $id, int $idEmpresa, int $idUsuario, ?string $observacionExcepcion = null, bool $esSuperAdmin = false,
+                           ?int $idAnulacionSri = null): ?string
     {
         $cabecera = $this->repository->getPorId($id, $idEmpresa);
         if (!$cabecera || (int)($cabecera['id_empresa'] ?? 0) !== $idEmpresa) {
@@ -290,19 +303,10 @@ class RetencionCompraService
 
         // Verificación SRI (igual que factura de venta): si la retención está autorizada,
         // solo se puede anular internamente cuando el SRI ya NO la reporta como AUTORIZADO,
-        // es decir, cuando ya se anuló en el portal del SRI.
-        $claveAcceso = trim((string)($cabecera['clave_acceso'] ?? ''));
-        if (($cabecera['estado'] ?? '') === 'autorizada' && $claveAcceso !== '') {
-            $tipoAmbiente = (string)($cabecera['tipo_ambiente'] ?? '1');
-            $envioSri = new \App\Services\Sri\SriEnvioService();
-            $consulta = $envioSri->verificarAutorizacion($claveAcceso, $tipoAmbiente);
-            if (strtoupper($consulta['estado'] ?? '') === 'AUTORIZADO') {
-                throw new \Exception(
-                    'No se puede anular: el comprobante sigue AUTORIZADO en el SRI. ' .
-                    'Primero debe anularlo en el portal del SRI; cuando deje de estar autorizado podrá anularlo aquí.'
-                );
-            }
-        }
+        // es decir, cuando ya se anuló en el portal del SRI, o cuando la anulación la pidió
+        // el sistema y el SRI la aceptó ($idAnulacionSri, SriAnulacionService).
+        \App\Services\Sri\Anulacion\GuardiaAnulacionSri::exigirNoAutorizada(
+            $cabecera, 'retencion_compra', $id, $idEmpresa, $idAnulacionSri, 'la retención');
 
         $db = Database::getConnection();
         $managed = !$db->inTransaction();

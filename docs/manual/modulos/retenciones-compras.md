@@ -5,8 +5,8 @@ categoria: Compras
 ruta_modulo: modulos/retenciones_compras
 tipo: modulo
 visibilidad: todos
-etiquetas: retencion, retenciones, retencion de liquidacion, retener liquidacion de compra, liquidacion de compra, vincular compra, vincular documento, documento sustento, buscar compra para retener, comprobante de retencion, proveedor, iva, renta, sustento tributario, sri, plazo, base imponible, porcentaje, advertencias, ruc proveedor, ruc del proveedor del sistema, informacion adicional, resolucion 27, pdf, ride, imprimir, imprimir retencion, impresora, descargar pdf, ver pdf, buscar retencion, buscador, filtros, filtrar retenciones, buscar por codigo de retencion, estado de correo, chips, aparecen documentos que no busque, resultados que no corresponden, la busqueda trae otros documentos, archivo no cumple estructura xml, totalDigits, tarifa 14.99, retencion antes de la factura, enlazar retencion, retencion sin compra, factura registrada despues, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, eliminar retencion autorizada, borrar retencion, volver a cargar retencion, superadmin, conceptos sugeridos, retencion predeterminada del proveedor, conceptos del proveedor, codigos sugeridos, numero saltado, secuencial saltado, falta un numero, error 45, secuencial registrado, restaurar retencion, recuperar retencion eliminada, retenciones eliminadas, estado:eliminada, no autorizada, anular retencion, anular fuera de plazo, dia 7, plazo para anular, motivo de la excepcion, codigo repetido, codigo duplicado, mismo codigo dos veces, retencion migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento, asiento bloqueado, fecha del documento sustento, retencion anterior a la liquidacion, retencion anterior a la factura, fecha no coincide
-version: 1.40
+etiquetas: retencion, retenciones, retencion de liquidacion, retener liquidacion de compra, liquidacion de compra, vincular compra, vincular documento, documento sustento, buscar compra para retener, comprobante de retencion, proveedor, iva, renta, sustento tributario, sri, plazo, base imponible, porcentaje, advertencias, ruc proveedor, ruc del proveedor del sistema, informacion adicional, resolucion 27, pdf, ride, imprimir, imprimir retencion, impresora, descargar pdf, ver pdf, buscar retencion, buscador, filtros, filtrar retenciones, buscar por codigo de retencion, estado de correo, chips, aparecen documentos que no busque, resultados que no corresponden, la busqueda trae otros documentos, archivo no cumple estructura xml, totalDigits, tarifa 14.99, retencion antes de la factura, enlazar retencion, retencion sin compra, factura registrada despues, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, eliminar retencion autorizada, borrar retencion, volver a cargar retencion, superadmin, conceptos sugeridos, retencion predeterminada del proveedor, conceptos del proveedor, codigos sugeridos, numero saltado, secuencial saltado, falta un numero, error 45, secuencial registrado, restaurar retencion, recuperar retencion eliminada, retenciones eliminadas, estado:eliminada, no autorizada, anular retencion, anular fuera de plazo, dia 7, plazo para anular, motivo de la excepcion, codigo repetido, codigo duplicado, mismo codigo dos veces, retencion migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento, asiento bloqueado, fecha del documento sustento, retencion anterior a la liquidacion, retencion anterior a la factura, fecha no coincide, anular en el sri, anular retencion en el sri, anular sin entrar al portal, esperando al receptor, el proveedor debe aceptar la anulacion, sin efecto
+version: 1.41
 orden: 30
 estado: activo
 ---
@@ -367,6 +367,21 @@ Una compra que ya tiene retención **no se puede eliminar**: primero hay que
 eliminar la retención. Es una protección deliberada, porque la retención declara
 al SRI una compra que dejaría de existir.
 
+## Anular una retención también en el SRI
+
+Si la empresa tiene registrada la clave del SRI en **Descargas SRI** y el usuario puede
+*Anular en el SRI*, el botón **Anular** de una retención autorizada pide primero la
+anulación en el portal del SRI, en segundo plano (ver la guía *Anular en el SRI desde el
+sistema*). Funciona igual desde Retenciones de compras, Compras y Liquidaciones de compra.
+
+- El SRI le da al **proveedor 5 días hábiles** para aceptar la anulación. Mientras tanto
+  la retención queda *Esperando al receptor* (pestaña **SRI → Solicitudes de anulación en
+  el SRI**) y sigue vigente aquí. Cuando el SRI la marca ANULADA, el sistema la anula sola.
+- Si el proveedor no acepta a tiempo, queda *Sin efecto* y la retención sigue autorizada.
+- Fuera del plazo del día 7 el SRI no acepta la solicitud, así que no se envía; la
+  excepción del superadministrador (abajo) solo sirve para anular en el sistema una
+  retención que el SRI ya no reporta como autorizada.
+
 ## Anular una retención y el plazo del día 7
 
 El SRI permite anular una retención hasta el **día 7 del mes siguiente** a su
@@ -594,6 +609,7 @@ cambio queda en la auditoría. Hace falta permiso para modificar asientos contab
 
 ## Historial de cambios
 
+- **1.41** — **Anular en el SRI** desde el botón Anular (también desde Compras y Liquidaciones): la solicitud va al portal del SRI y la retención se anula aquí cuando el proveedor la acepta y el SRI la marca ANULADA. Ver *Anular una retención también en el SRI*.
 - **1.40** — Con la retención vinculada a una compra o liquidación, las fechas se comparan con la **fecha real del documento**: la fecha del sustento debe coincidir con ella y la retención no puede ser anterior. Antes solo se comparaban con la fecha escrita en la retención, y así se pudo autorizar una retención fechada antes que su liquidación.
 - **1.39** — Pestaña **Asiento contable** de una retención **migrada** o ya **autorizada**: el asiento ya se puede corregir y guardar (antes quedaba bloqueado junto con el resto de la retención). Período contable cerrado lo sigue bloqueando al guardar. Ver *Corregir el asiento de una retención migrada o autorizada*.
 - **1.38** — Al **enviar al SRI**, si en la misma serie hay números **anteriores sin autorizar** (borradores, devueltos o no autorizados) o números libres por debajo, aparece el aviso *Hay secuenciales anteriores sin autorizar* con la lista (los del mismo mes, resaltados). Solo avisa: se puede continuar o cancelar. Ver el artículo *Comprobantes eliminados y números del SRI*.

@@ -397,3 +397,30 @@ Diferencias con lo diseñado arriba:
   *Factura*, *Liquidación de compra de bienes y prestación de servicios*, *Notas de Crédito*,
   *Notas de Débito*, *Guías de Remisión*, *Comprobante de Retención*. Cada adaptador envía el
   texto exacto en `tipo_texto`; el script conserva búsqueda por prefijo/«contiene»/código como respaldo.
+
+### 14.2 Nota de crédito, retención de compra y factura de reembolso (21-12-2026)
+
+- Adaptadores `NotaCreditoAnulable` (04, receptor = cliente, `modulos/notas_credito`),
+  `RetencionCompraAnulable` (07, receptor = proveedor/sujeto retenido, `modulos/retenciones_compras`,
+  estado propio «autorizada»/«anulada») y `FacturaReembolsoAnulable` (01 «Factura», receptor =
+  cliente, `modulos/factura-reembolso`). Guías de remisión: no se anulan desde el sistema (decisión
+  del usuario).
+- `App\Services\Sri\Anulacion\GuardiaAnulacionSri`: piezas comunes de los Services —
+  `exigirNoAutorizada()` (no anular en el sistema mientras el webservice diga AUTORIZADO, salvo
+  solicitud del sistema aceptada: `enviada`/`anulada_sri`, mismo módulo, documento y clave) y
+  `validarPlazo()`. Cada Service expone `validarAnulableEnSri()` con las mismas reglas que exige
+  después `anular()` (reembolso: sin cobros vigentes), para no anular en el SRI algo que el sistema
+  luego rechazaría. `anular()` recibe `?int $idAnulacionSri` al final (llamadas existentes intactas).
+- **Aceptación del receptor** (NC, retención): el script lee «… se encuentra en estado X»; X =
+  ANULADO → `aceptada`; otro estado → `pendiente_receptor`. «Enviada con éxito» sin estado →
+  `aceptada` solo para 01/03, si no `pendiente_receptor`. `aplicarResultado()` deja la solicitud en
+  `pendiente_receptor` sin tocar el documento; el seguimiento la revisa cada hora (webservice
+  ANULADO → `anulada_sri` + completar) y a las 240 h la deja `sin_efecto`. **No verificado aún
+  contra el portal real**: confirmar con la primera NC/retención anulada.
+- **Solicitudes trabadas** (pruebas durante la puesta en marcha): para 01/03, si la solicitud está
+  en `error_verificar` o en `procesando` hace más de 10 min, `modo()` consulta el webservice al
+  pulsar Anular: AUTORIZADO → `rechazada_sri` (se puede pedir otra vez); ANULADO → `anulada_sri`
+  (completar en el sistema). El seguimiento hace lo mismo a los 15 min (24 h para 04/07).
+- Sin clave del SRI / clave rechazada: `modo()` devuelve `sin_credenciales` con `clave_bloqueada`,
+  el motivo y `enlace` = `modulos/descargas_sri`; la pantalla ofrece *Ir a Descargas SRI*. Guardar
+  la clave en Descargas SRI pone `login_bloqueado = false`.

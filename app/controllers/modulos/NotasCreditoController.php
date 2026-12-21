@@ -13,6 +13,14 @@ use App\repositories\modulos\BodegaRepository;
 
 class NotasCreditoController extends BaseModuloController
 {
+    use \App\Traits\AnulacionSriAjaxTrait;
+
+    /** Anulación en el SRI desde el botón Anular (AnulacionSriAjaxTrait). */
+    protected function moduloAnulacionSri(): string
+    {
+        return 'nota_credito';
+    }
+
     private $service;
     private $repository;
 

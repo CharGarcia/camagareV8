@@ -163,7 +163,8 @@ class SriAnulacionRepository extends BaseRepository
               WHERE eliminado = false
                 AND (   (estado IN ('error_verificar', 'anulada_sri', 'enviada')
                          AND COALESCE(updated_at, created_at) < NOW() - INTERVAL '15 minutes')
-                     OR (estado = 'procesando' AND COALESCE(updated_at, created_at) < NOW() - INTERVAL '10 minutes'))
+                     OR (estado = 'procesando' AND COALESCE(updated_at, created_at) < NOW() - INTERVAL '10 minutes')
+                     OR (estado = 'pendiente_receptor' AND COALESCE(updated_at, created_at) < NOW() - INTERVAL '60 minutes'))
                 AND created_at > NOW() - INTERVAL '15 days'
               ORDER BY id
               LIMIT :lim"

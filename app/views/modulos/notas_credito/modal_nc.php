@@ -331,6 +331,8 @@ $vistaConfigNC = \App\Helpers\PreferenciasHelper::getPreferenciasVista('notas_cr
                                             <li><strong>Aceptación:</strong> El emisor debe solicitar la anulación y el receptor tiene <strong>5 días hábiles</strong> para confirmarla. Si no responde, la solicitud se cancela y el comprobante mantiene su validez.</li>
                                             <li><strong>Emisores:</strong> Deben informar al receptor sobre cualquier cambio o modificación realizada al estado del documento electrónico.</li>
                                         </ul>
+                                        <?php // Anulación en el SRI desde el botón Anular: lo llena public/js/anulacion-sri.js ?>
+                                        <div id="nc-sri-aviso-anular-directo" class="small mt-2 pt-2 border-top border-warning border-opacity-25 d-none"></div>
                                     </div>
                                 </div>
                                 <!-- Columna izquierda -->
@@ -417,6 +419,22 @@ $vistaConfigNC = \App\Helpers\PreferenciasHelper::getPreferenciasVista('notas_cr
                                                     <td colspan="4" class="text-center py-3 text-muted">Sin historial de envíos.</td>
                                                 </tr>
                                             </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                <div class="col-12 d-none" id="nc-sri-anulaciones-wrap">
+                                    <label class="small fw-bold text-muted mb-1"><i class="bi bi-slash-circle me-1"></i>Solicitudes de anulación en el SRI</label>
+                                    <div class="border rounded-2 overflow-hidden">
+                                        <table class="table table-sm small mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th class="ps-2 py-1 text-muted" style="width:140px">Fecha / Hora</th>
+                                                    <th class="py-1 text-muted" style="width:130px">Usuario</th>
+                                                    <th class="py-1 text-muted" style="width:170px">Estado</th>
+                                                    <th class="py-1 text-muted">Respuesta del SRI / Detalle</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="nc-sri-tbody-anulaciones"></tbody>
                                         </table>
                                     </div>
                                 </div>
@@ -525,3 +543,5 @@ $vistaConfigNC = \App\Helpers\PreferenciasHelper::getPreferenciasVista('notas_cr
     // también desde Facturas de Venta; en /notas_credito lo pasa el controller.
     window.nc_calculo_iva = <?= json_encode((($ncCalculoIva ?? $empresa['calculo_iva_facturacion'] ?? 'linea_linea') === 'subtotal') ? 'subtotal' : 'linea_linea') ?>;
 </script>
+<?php // Anulación en el SRI desde el botón Anular (se protege contra doble carga). ?>
+<script src="<?= rtrim(BASE_URL, '/') ?>/js/anulacion-sri.js?v=<?= asset_ver('/js/anulacion-sri.js') ?>"></script>

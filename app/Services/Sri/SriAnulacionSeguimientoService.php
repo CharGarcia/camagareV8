@@ -73,9 +73,22 @@ class SriAnulacionSeguimientoService
         }
 
         $edadHoras = (time() - strtotime((string) ($sol['enviado_at'] ?? $sol['created_at']))) / 3600;
-        if ($estadoWs === 'AUTORIZADO' && $edadHoras >= 24) {
+        if ($sol['estado'] === 'pendiente_receptor') {
+            // El SRI da 5 días hábiles al receptor para aceptar; pasado eso (10 días corridos, con
+            // margen) la solicitud quedó sin efecto y el comprobante sigue vigente.
+            if ($edadHoras >= 240) {
+                $this->service->cerrar($idSol, $idEmpresa, 'sin_efecto', ['mensaje_sistema' =>
+                    'El receptor no aceptó la anulación en el plazo del SRI: el comprobante sigue AUTORIZADO. Puede pulsar Anular otra vez.'], null);
+                return 'rechazada_sri';
+            }
+            $this->repo->tocar($idSol);
+            return 'pendiente';
+        }
+        // Factura y liquidación se anulan en el acto: 15 min bastan para saber que no se registró.
+        $horasTope = in_array((string) ($sol['tipo_comprobante'] ?? ''), ['01', '03'], true) ? 0.25 : 24;
+        if ($estadoWs === 'AUTORIZADO' && $edadHoras >= $horasTope) {
             $this->service->cerrar($idSol, $idEmpresa, 'rechazada_sri', ['mensaje_sistema' =>
-                'Pasadas 24 horas el SRI sigue reportando el comprobante como AUTORIZADO: la solicitud no se registró. Puede pulsar Anular otra vez.'], null);
+                'Pasado el tiempo de espera, el SRI sigue reportando el comprobante como AUTORIZADO: la solicitud no se registró. Puede pulsar Anular otra vez.'], null);
             return 'rechazada_sri';
         }
         if ($sol['estado'] === 'procesando') {

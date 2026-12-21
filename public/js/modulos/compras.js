@@ -788,7 +788,12 @@ function mcAplicarSoloLectura(d) {
     if (bloqueadoPorMigracion && periodoCerrado) {
         msg = 'Esta compra proviene de una migración y su período contable está cerrado: es de solo lectura.';
     } else if (bloqueadoPorMigracion) {
-        msg = 'Esta compra proviene de una migración: es de solo lectura, no puede editarse. Su asiento contable sí se puede corregir en la pestaña «Asiento contable».';
+        // Con asiento: se corrige en la pestaña. Sin asiento (el sistema anterior no lo trajo):
+        // lo crea «Generar contabilidad» o, si el comprobante no cuadra, se registra a mano en
+        // la pestaña (ComprasService::evaluarAsientoManual).
+        msg = (parseInt(d.id_asiento_contable, 10) || 0) > 0
+            ? 'Esta compra proviene de una migración: es de solo lectura, no puede editarse. Su asiento contable sí se puede corregir en la pestaña «Asiento contable».'
+            : 'Esta compra proviene de una migración: es de solo lectura, no puede editarse. Aún no tiene asiento contable: se genera con «Generar contabilidad» o, si el comprobante no cuadra, se registra a mano en la pestaña «Asiento contable».';
     } else {
         msg = 'El período contable de esta compra está cerrado: es de solo lectura, no puede editarse.';
     }

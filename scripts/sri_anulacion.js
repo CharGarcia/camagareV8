@@ -45,6 +45,7 @@ function paso(pct, msg) {
     _paso = msg.replace(/\.\.\.$/, '');
     C.reportarProgreso(pct, msg);
 }
+let _tipoCodigo = '';              // 01 factura, 03 liquidación, 04 NC, 07 retención
 let _aceptarConfirmacion = false; // solo al pulsar «Enviar»
 const _dialogos = [];             // ventanas del navegador vistas (para el resultado)
 let _enviado = false; // se pulsó «Solicitar»: a partir de aquí un error = indeterminado
@@ -64,6 +65,7 @@ const ETIQUETAS = {
 
 async function main(cfg) {
     C.configurarCapturas(cfg.debugDir, cfg.prefijo || 'anulacion');
+    _tipoCodigo = String(cfg.tipoCodigo || String(cfg.claveAcceso || '').substring(8, 10) || '');
 
     paso(5, 'Abriendo el portal del SRI...');
     // En Linux (servidor) va CON ventana sobre la pantalla virtual de xvfb-run (lo pone
@@ -512,7 +514,9 @@ const RX_ERROR = /(error|no existe|no coincide|no corresponde|incorrect|no se pu
 const RX_EXITO = /(exito|exitosa|correctamente|se (ha )?registr|se (ha )?ingres|se (ha )?gener|se (ha )?envi|fue (registrad|ingresad|enviad|procesad)|solicitud (registrad|ingresad|enviad|generad|procesad))/;
 // Texto real del SRI (21-12-2026): «La solicitud del contribuyente ha sido enviada con éxito, al
 // momento el comprobante con clave de acceso … se encuentra en estado ANULADO».
-const RX_ANULADO = /((se )?encuentra|fue|ha sido|qued[a-z]*|esta|se ha)( en (estado|el estado))? anulad|estado:? anulad|solicitud del contribuyente ha sido enviada con exito|anulad[oa] (correctamente|exitosamente|con exito)|comprobante anulado/;
+const RX_ANULADO = /((se )?encuentra|fue|ha sido|qued[a-z]*|esta|se ha)( en (estado|el estado))? anulad|estado:? anulad|anulad[oa] (correctamente|exitosamente|con exito)|comprobante anulado/;
+const RX_EN_ESTADO = /se encuentra en (?:el )?estado:? ([a-z ]{3,60}?)(?:[.,;]|$)/;
+const RX_ENVIADA = /solicitud[a-z ]{0,30} (ha sido |fue )?(enviada|registrada|recibida|ingresada) (con exito|exitosamente|correctamente)/;
 const RX_NO_ANULADO = /no (se )?(encuentra|fue|ha sido|esta|puede ser|pudo ser)( en (estado|el estado))? anulad|no anulad|sin anular/;
 
 /**
@@ -561,8 +565,24 @@ async function esperarRespuesta(page, textosAntes = new Set()) {
             // lo demás («ya se encuentra anulado» también es éxito: el comprobante quedó anulado).
             const recientes = [...info.errores, ...info.avisos, ...info.info, ...info.dialogos,
                 ...info.sueltos.filter(t => !textosAntes.has(t))];
+            // «… se encuentra en estado X»: ANULADO = anulado ya; otro estado (p. ej. a la espera
+            // de que el receptor acepte, en notas de crédito y retenciones) = pendiente_receptor.
+            const conEstado = recientes.find(t => RX_EN_ESTADO.test(normalizarSinAcentos(t)) && !RX_NO_ANULADO.test(normalizarSinAcentos(t)));
+            if (conEstado) {
+                const est = normalizarSinAcentos(conEstado).match(RX_EN_ESTADO)[1].trim();
+                if (/^anulad/.test(est)) return { resultado: 'aceptada', mensaje: conEstado, dialogo: dialogoAceptado };
+                if (RX_ENVIADA.test(normalizarSinAcentos(conEstado)) && !/autorizad/.test(est)) {
+                    return { resultado: 'pendiente_receptor', mensaje: conEstado, dialogo: dialogoAceptado };
+                }
+            }
             const anulado = recientes.find(t => RX_ANULADO.test(normalizarSinAcentos(t)) && !RX_NO_ANULADO.test(normalizarSinAcentos(t)));
             if (anulado) return { resultado: 'aceptada', mensaje: anulado, dialogo: dialogoAceptado };
+            // «Enviada con éxito» sin estado: factura (01) y liquidación (03) se anulan en el acto;
+            // los demás comprobantes esperan al receptor.
+            const enviada = recientes.find(t => RX_ENVIADA.test(normalizarSinAcentos(t)));
+            if (enviada) {
+                return { resultado: ['01', '03'].includes(String(_tipoCodigo)) ? 'aceptada' : 'pendiente_receptor', mensaje: enviada, dialogo: dialogoAceptado };
+            }
 
             if (info.errores.length) return { resultado: 'rechazada', mensaje: info.errores.join(' | '), dialogo: dialogoAceptado };
             if (info.info.length) {

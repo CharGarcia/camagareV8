@@ -328,6 +328,8 @@
             NC_idActual         = null;
             NC_estadoActual     = 'borrador';
             window.NC_ID_ACTIVO = null;
+            window.NC_CAB_SRI = null;
+            ['nc-sri-aviso-anular-directo', 'nc-sri-anulaciones-wrap'].forEach(i => document.getElementById(i)?.classList.add('d-none'));
 
             NC_limpiarDropdownsProducto();
             NC_setBodega(null);
@@ -609,6 +611,8 @@
 
             // Cargar historial SRI
             ncCargarHistorialSri(data.id);
+            window.NC_CAB_SRI = { id: data.id, estado: data.estado, tipo_ambiente: data.tipo_ambiente, cliente_email: data.cliente_email };
+            ncCargarAnulacionSri();
 
             window.NC_ID_ACTIVO = data.id;
 
@@ -2544,6 +2548,23 @@
             }
         }
 
+        // ── ¿Se anula también en el SRI? (public/js/anulacion-sri.js) ──
+        if (window.CMG_AnulacionSri) {
+            const rSri = await CMG_AnulacionSri.intentar({
+                urlBase: `${BASE_URL}/modulos/notas_credito`, id, modal: 'modalNC',
+                nombre: 'la nota de crédito', boton: 'btnAnularNC',
+                alFallar: () => ncCargarAnulacionSri()
+            });
+            if (rSri === 'anulada') {
+                modalNC.hide();
+                window.NC_fetchSearch();
+                if (typeof window.fvRefrescarDatosModal === 'function') window.fvRefrescarDatosModal();
+                else if (typeof window.refrescarDesdeModuloHijo === 'function') window.refrescarDesdeModuloHijo();
+            }
+            if (rSri !== 'solo_sistema') return;
+            // solo_sistema: borrador, pruebas o ya anulada en el portal → como siempre.
+        }
+
         const result = await Swal.fire({
             title: '¿Anular Nota de Crédito?',
             text: 'Esta acción anulará el comprobante autorizado. No se puede revertir.',
@@ -2585,6 +2606,18 @@
             if (btn) { btn.disabled = false; btn.innerHTML = btnOrigHtml; }
         }
     };
+
+    // Anulación en el SRI desde el botón Anular (public/js/anulacion-sri.js): aviso y solicitudes.
+    function ncCargarAnulacionSri() {
+        const c = window.NC_CAB_SRI;
+        if (!window.CMG_AnulacionSri || !c || !c.id) return;
+        CMG_AnulacionSri.cargarPestana({
+                urlBase: `${BASE_URL}/modulos/notas_credito`, id: c.id, idActual: () => window.NC_ID_ACTIVO,
+                estado: c.estado, tipoAmbiente: c.tipo_ambiente, correo: c.cliente_email,
+                aviso: 'nc-sri-aviso-anular-directo', wrap: 'nc-sri-anulaciones-wrap',
+                tbody: 'nc-sri-tbody-anulaciones', nombre: 'esta nota de crédito', pestana: '#tab-nc-sri'
+        });
+    }
 
     // ─── HISTORIAL SRI ───────────────────────────────────────────────────────
 

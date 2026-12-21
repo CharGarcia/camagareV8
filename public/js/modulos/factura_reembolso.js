@@ -178,6 +178,8 @@
 
             FR_toggleBotonesAccion(false, 'borrador');
             window.FR_ID_ACTIVO = 0;
+            window.FR_CAB_SRI = null;
+            ['fr-sri-aviso-anular-directo', 'fr-sri-anulaciones-wrap'].forEach(i => document.getElementById(i)?.classList.add('d-none'));
 
             modalFR.show();
             document.getElementById('modalFR').addEventListener('shown.bs.modal', function onShown() {
@@ -270,6 +272,7 @@
                     setEl('fr_lbl_cliente_ruc', 'textContent', cab.cliente_ruc || '');
                     setEl('fr_lbl_cliente_direccion', 'textContent', cab.cliente_direccion || '');
                     setEl('fr_lbl_cliente_correo', 'textContent', cab.cliente_email || '');
+                    window.FR_CAB_SRI = { id: cab.id, estado: cab.estado, tipo_ambiente: cab.tipo_ambiente, cliente_email: cab.cliente_email };
                     const infoCli = document.getElementById('fr_info_cliente');
                     if (infoCli && cab.id_cliente) infoCli.classList.remove('d-none');
 
@@ -305,6 +308,7 @@
             }
 
             FR_cargarHistorialSri(data.id);
+            FR_cargarAnulacionSri();
             modalFR.show();
         } catch (err) {
             console.error('Error al abrir modal de edición:', err);
@@ -1254,9 +1258,36 @@
         }
     };
 
+    // Anulación en el SRI desde el botón Anular (public/js/anulacion-sri.js): aviso y solicitudes.
+    function FR_cargarAnulacionSri() {
+        const c = window.FR_CAB_SRI;
+        if (!window.CMG_AnulacionSri || !c || !c.id || String(c.id) !== String(window.FR_ID_ACTIVO)) return;
+        CMG_AnulacionSri.cargarPestana({
+            urlBase: `${BASE_URL}/modulos/factura-reembolso`, id: c.id, idActual: () => window.FR_ID_ACTIVO,
+            estado: c.estado, tipoAmbiente: c.tipo_ambiente, correo: c.cliente_email,
+            aviso: 'fr-sri-aviso-anular-directo', wrap: 'fr-sri-anulaciones-wrap',
+            tbody: 'fr-sri-tbody-anulaciones', nombre: 'esta factura de reembolso', pestana: '#tab-fr-sri'
+        });
+    }
+
     window.FR_anular = async () => {
         const id = document.getElementById('fr_id').value;
         if (!id) return;
+
+        // ── ¿Se anula también en el SRI? (public/js/anulacion-sri.js) ──
+        if (window.CMG_AnulacionSri) {
+            const rSri = await CMG_AnulacionSri.intentar({
+                urlBase: `${BASE_URL}/modulos/factura-reembolso`, id, modal: 'modalFR',
+                nombre: 'la factura de reembolso', boton: 'btnAnularFR',
+                alFallar: () => FR_cargarAnulacionSri()
+            });
+            if (rSri === 'anulada') {
+                window.FR_fetchSearch();
+                window.FR_abrirModalFR({ dataset: { row: JSON.stringify({ id: parseInt(id) }) } });
+            }
+            if (rSri !== 'solo_sistema') return;
+            // solo_sistema: borrador, pruebas o ya anulada en el portal → como siempre.
+        }
         const confirm = await Swal.fire({ icon: 'warning', title: '¿Anular esta factura de reembolso?', text: 'Se informará la anulación al SRI si corresponde.', showCancelButton: true, confirmButtonText: 'Sí, anular', confirmButtonColor: '#dc3545' });
         if (!confirm.isConfirmed) return;
 

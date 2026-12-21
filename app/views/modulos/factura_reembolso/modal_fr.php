@@ -315,6 +315,8 @@ $vistaConfigFR = \App\Helpers\PreferenciasHelper::getPreferenciasVista('modulos/
                         <!-- Pestaña: SRI -->
                         <div class="tab-pane fade p-3" id="tab-fr-sri" role="tabpanel">
                             <div class="row g-3">
+                                <?php // Anulación en el SRI desde el botón Anular: lo llena public/js/anulacion-sri.js ?>
+                                <div class="col-12 d-none" id="fr-sri-aviso-anular-directo"></div>
                                 <div class="col-12">
                                     <div class="d-flex align-items-center gap-2 mb-2">
                                         <span class="fw-bold small text-muted">Estado de autorización:</span>
@@ -382,6 +384,22 @@ $vistaConfigFR = \App\Helpers\PreferenciasHelper::getPreferenciasVista('modulos/
                                                     <td colspan="4" class="text-center py-3 text-muted">Sin historial de envíos.</td>
                                                 </tr>
                                             </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                <div class="col-12 d-none" id="fr-sri-anulaciones-wrap">
+                                    <label class="small fw-bold text-muted mb-1"><i class="bi bi-slash-circle me-1"></i>Solicitudes de anulación en el SRI</label>
+                                    <div class="border rounded-2 overflow-hidden">
+                                        <table class="table table-sm small mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th class="ps-2 py-1 text-muted" style="width:140px">Fecha / Hora</th>
+                                                    <th class="py-1 text-muted" style="width:130px">Usuario</th>
+                                                    <th class="py-1 text-muted" style="width:170px">Estado</th>
+                                                    <th class="py-1 text-muted">Respuesta del SRI / Detalle</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="fr-sri-tbody-anulaciones"></tbody>
                                         </table>
                                     </div>
                                 </div>
@@ -584,3 +602,5 @@ $vistaConfigFR = \App\Helpers\PreferenciasHelper::getPreferenciasVista('modulos/
     });
 })();
 </script>
+<?php // Anulación en el SRI desde el botón Anular (se protege contra doble carga). ?>
+<script src="<?= rtrim(BASE_URL, '/') ?>/js/anulacion-sri.js?v=<?= asset_ver('/js/anulacion-sri.js') ?>"></script>

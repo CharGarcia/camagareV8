@@ -101,7 +101,7 @@
             if (wrap) wrap.classList.remove('d-none');
         }
 
-        const autorizadaProd = String(opt.estado || '').toLowerCase() === 'autorizado' && String(opt.tipoAmbiente || '') === '2';
+        const autorizadaProd = ['autorizado', 'autorizada'].includes(String(opt.estado || '').toLowerCase()) && String(opt.tipoAmbiente || '') === '2';
         if (!aviso || !autorizadaProd || !json.habilitada) return;
 
         let html;
@@ -234,8 +234,9 @@
         }
         const pendiente = ['error_verificar', 'anulada_sri', 'procesando', 'enviada', 'pendiente_receptor'].includes(fin.estado);
         await Swal.fire({
-            icon: pendiente ? 'warning' : 'error',
-            title: pendiente ? 'Anulación pendiente' : 'No se anuló',
+
+            title: fin.estado === 'pendiente_receptor' ? 'Esperando al receptor' : (pendiente ? 'Anulación pendiente' : 'No se anuló'),
+            icon: fin.estado === 'pendiente_receptor' ? 'info' : (pendiente ? 'warning' : 'error'),
             text: fin.mensaje || 'No se pudo completar la anulación.',
             confirmButtonColor: '#d33', target
         });
@@ -289,6 +290,18 @@
             sin_permiso_sri: 'Anulación en el SRI', sin_credenciales: 'Falta la clave del SRI',
             en_curso: 'Anulación en curso', bloqueado: 'No se puede anular',
         };
+        if (prep.modo === 'sin_credenciales') {
+            // Botón directo a Descargas SRI, donde se registra o corrige la clave del SRI.
+            const base = (window.BASE_URL || '').replace(/\/$/, '');
+            const r = await Swal.fire({
+                icon: prep.clave_bloqueada ? 'error' : 'info',
+                title: prep.clave_bloqueada ? 'La clave del SRI fue rechazada' : 'Falta la clave del SRI',
+                text: prep.mensaje || '', target,
+                showCancelButton: true, confirmButtonText: 'Ir a Descargas SRI', cancelButtonText: 'Cerrar',
+            });
+            if (r.isConfirmed) window.open(base + '/' + (prep.enlace || 'modulos/descargas_sri'), '_blank');
+            return 'detenido';
+        }
         await Swal.fire({ icon: prep.modo === 'bloqueado' ? 'error' : 'info', title: titulos[prep.modo] || 'Anular',
             text: prep.mensaje || '', target });
         return 'detenido';

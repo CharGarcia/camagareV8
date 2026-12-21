@@ -786,6 +786,29 @@ class ComprasRepository extends BaseRepository
     }
 
     /**
+     * ¿El diario del sistema anterior trae el asiento de esta compra migrada? Lo trae si la
+     * Contabilidad migrada tiene la clave 'COM' + id viejo (mismo criterio que
+     * SincronizadorAsientosService::construirExclusionMigracion(), PREFIJO_DIARIO_MIGRACION).
+     * En ese caso no se genera ni se registra otro: volver a migrar la Contabilidad lo enlaza,
+     * y uno nuevo lo duplicaría. Usa el índice idx_migmap_clave_natural.
+     */
+    public function historicoTraeAsiento(int $id, int $idEmpresa): bool
+    {
+        $row = $this->query(
+            "SELECT 1
+               FROM migracion_mysql_map mm
+               JOIN migracion_mysql_map mc
+                 ON mc.id_empresa = mm.id_empresa
+                AND mc.entidad = 'contabilidad'
+                AND mc.clave_natural = 'COM' || mm.id_origen
+              WHERE mm.entidad = 'compras' AND mm.id_destino = ? AND mm.id_empresa = ?
+              LIMIT 1",
+            [$id, $idEmpresa]
+        )->fetchColumn();
+        return (bool) $row;
+    }
+
+    /**
      * Suma del importe de las notas de crédito (tipo 04) que modifican esta compra.
      * Vínculo: nc.documento_modificado = numero de la compra + mismo proveedor/empresa.
      */

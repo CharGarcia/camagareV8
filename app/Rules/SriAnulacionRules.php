@@ -18,7 +18,7 @@ class SriAnulacionRules
     /** ¿El documento debe anularse en el SRI? (autorizado, con clave y de PRODUCCIÓN) */
     public function requiereSri(array $datos): bool
     {
-        return strtolower($datos['estado'] ?? '') === 'autorizado'
+        return in_array(strtolower($datos['estado'] ?? ''), ['autorizado', 'autorizada'], true) // retenciones: «autorizada»
             && preg_match('/^\d{49}$/', (string) ($datos['clave_acceso'] ?? '')) === 1
             && (string) ($datos['tipo_ambiente'] ?? '') === '2';
     }

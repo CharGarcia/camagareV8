@@ -678,8 +678,29 @@ class NotaCreditoService
         );
     }
 
-    public function anular(int $id, int $idEmpresa, int $idUsuario): void
+    /**
+     * Reglas antes de pedir la anulación en el SRI (adaptador NotaCreditoAnulable):
+     * no anulada, dentro del plazo del SRI y con el período contable abierto.
+     */
+    public function validarAnulableEnSri(array $nc, int $idEmpresa): void
     {
+        \App\Services\Sri\Anulacion\GuardiaAnulacionSri::validarPlazo($nc, $idEmpresa, 'la nota de crédito', 'La nota de crédito');
+        $this->validarPeriodoContable($nc['fecha_emision'] ?? null, $idEmpresa, 'No se puede anular: el período contable de la nota de crédito está cerrado.');
+    }
+
+    /**
+     * @param int|null $idAnulacionSri solicitud de anulación que el SRI aceptó (SriAnulacionService):
+     *        permite anular aunque el webservice todavía la reporte autorizada.
+     */
+    public function anular(int $id, int $idEmpresa, int $idUsuario, ?int $idAnulacionSri = null): void
+    {
+        // Mientras el SRI la reporte AUTORIZADA no se anula aquí (consulta externa, fuera de la transacción).
+        $previa = $this->repository->getPorId($id);
+        if ($previa && (int) $previa['id_empresa'] === $idEmpresa) {
+            \App\Services\Sri\Anulacion\GuardiaAnulacionSri::exigirNoAutorizada(
+                $previa, 'nota_credito', $id, $idEmpresa, $idAnulacionSri, 'la nota de crédito');
+        }
+
         $db = Database::getConnection();
         $db->beginTransaction();
 

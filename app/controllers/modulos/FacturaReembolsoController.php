@@ -10,6 +10,14 @@ use App\models\Empresa;
 
 class FacturaReembolsoController extends BaseModuloController
 {
+    use \App\Traits\AnulacionSriAjaxTrait;
+
+    /** Anulación en el SRI desde el botón Anular (AnulacionSriAjaxTrait). */
+    protected function moduloAnulacionSri(): string
+    {
+        return 'factura_reembolso';
+    }
+
     private $service;
     private $repository;
 

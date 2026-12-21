@@ -467,6 +467,22 @@
     window.RET_anular = async () => {
         if (!retIdActual) return;
 
+        // ── ¿Se anula también en el SRI? (public/js/anulacion-sri.js) ──
+        // Va primero: si el SRI todavía la tiene autorizada, la anulación empieza allá.
+        if (window.CMG_AnulacionSri) {
+            const rSri = await CMG_AnulacionSri.intentar({
+                urlBase: BASE, id: retIdActual, modal: 'modalRetencion',
+                nombre: 'la retención', boton: 'ret-btn-anular',
+                alFallar: () => retCargarAnulacionSri()
+            });
+            if (rSri === 'anulada') {
+                RET_fetchSearch(1);
+                window.RET_abrirModal({ dataset: { row: JSON.stringify({ id: retIdActual }) } });
+            }
+            if (rSri !== 'solo_sistema') return;
+            // solo_sistema: borrador, pruebas o ya anulada en el portal → como siempre.
+        }
+
         // Igual que Facturas de Venta: el plazo es normativa SRI, así que solo el superadmin
         // (nivel 3) puede saltárselo; se le avisa qué omite y debe dejar el motivo, que queda
         // en la auditoría de la anulación. Para el resto sigue bloqueando.
@@ -1369,6 +1385,20 @@
 
         actualizarBadgeSriEstado(cab.estado || 'borrador');
         cargarHistorialSri(cab.id);
+        window.RET_CAB_SRI = { id: cab.id, estado: cab.estado, tipo_ambiente: cab.tipo_ambiente, proveedor_email: cab.proveedor_email };
+        retCargarAnulacionSri();
+    }
+
+    // Anulación en el SRI desde el botón Anular (public/js/anulacion-sri.js): aviso y solicitudes.
+    function retCargarAnulacionSri() {
+        const c = window.RET_CAB_SRI;
+        if (!window.CMG_AnulacionSri || !c || !c.id) return;
+        CMG_AnulacionSri.cargarPestana({
+            urlBase: BASE, id: c.id, idActual: () => window.RET_ID_ACTIVO,
+            estado: c.estado, tipoAmbiente: c.tipo_ambiente, correo: c.proveedor_email,
+            aviso: 'ret-sri-aviso-anular-directo', wrap: 'ret-sri-anulaciones-wrap',
+            tbody: 'ret-sri-tbody-anulaciones', nombre: 'esta retención', pestana: '#tab-ret-sri'
+        });
     }
 
     async function cargarHistorialSri(id) {
@@ -1471,6 +1501,8 @@
         });
         window.RET_FECHA_EMISION = null;
         window.RET_PROVEEDOR_RUC = '';
+        window.RET_CAB_SRI = null;
+        ['ret-sri-aviso-anular-directo', 'ret-sri-anulaciones-wrap'].forEach(i => document.getElementById(i)?.classList.add('d-none'));
         const h = document.getElementById('ret-sri-tbody-historial');
         if (h) h.innerHTML = '<tr><td colspan="4" class="text-center py-3 text-muted small">Sin historial de envíos.</td></tr>';
         actualizarBadgeSriEstado('borrador');

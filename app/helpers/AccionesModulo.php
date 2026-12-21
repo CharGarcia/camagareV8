@@ -52,6 +52,39 @@ final class AccionesModulo
                 ],
             ],
         ],
+        'modulos/notas_credito' => [
+            'titulo'   => 'Notas de crédito',
+            'icono'    => 'bi-file-earmark-minus',
+            'acciones' => [
+                self::ANULAR_SRI => [
+                    'titulo'      => 'Anular en el SRI',
+                    'icono'       => 'bi-slash-circle',
+                    'descripcion' => 'Al pulsar Anular en una nota de crédito autorizada, el sistema pide la anulación en el portal del SRI; cuando el cliente la acepta y el SRI la marca ANULADA, se anula aquí. No se puede revertir.',
+                ],
+            ],
+        ],
+        'modulos/retenciones_compras' => [
+            'titulo'   => 'Retenciones de compras',
+            'icono'    => 'bi-file-earmark-check',
+            'acciones' => [
+                self::ANULAR_SRI => [
+                    'titulo'      => 'Anular en el SRI',
+                    'icono'       => 'bi-slash-circle',
+                    'descripcion' => 'Al pulsar Anular en una retención autorizada, el sistema pide la anulación en el portal del SRI; cuando el proveedor la acepta y el SRI la marca ANULADA, se anula aquí. No se puede revertir.',
+                ],
+            ],
+        ],
+        'modulos/factura-reembolso' => [
+            'titulo'   => 'Factura de reembolso',
+            'icono'    => 'bi-receipt-cutoff',
+            'acciones' => [
+                self::ANULAR_SRI => [
+                    'titulo'      => 'Anular en el SRI',
+                    'icono'       => 'bi-slash-circle',
+                    'descripcion' => 'Al pulsar Anular en una factura de reembolso autorizada, el sistema la anula primero en el portal del SRI y luego aquí. No se puede revertir.',
+                ],
+            ],
+        ],
     ];
 
     /** Todos los módulos con acciones especiales, en el orden de sus tarjetas. */

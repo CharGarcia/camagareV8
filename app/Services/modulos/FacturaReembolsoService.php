@@ -389,8 +389,45 @@ class FacturaReembolsoService
             ->restaurar('factura_reembolso', $id, $idEmpresa, $idUsuario);
     }
 
-    public function anular(int $id, int $idEmpresa, int $idUsuario): void
+    /**
+     * Reglas antes de pedir la anulación en el SRI (adaptador FacturaReembolsoAnulable):
+     * no anulada, dentro del plazo del SRI, sin cobros vigentes y con el período abierto.
+     * Son las mismas que luego exige anular(): si fallaran después, el SRI ya la habría anulado.
+     */
+    public function validarAnulableEnSri(array $fr, int $idEmpresa): void
     {
+        \App\Services\Sri\Anulacion\GuardiaAnulacionSri::validarPlazo($fr, $idEmpresa, 'la factura de reembolso', 'La factura de reembolso');
+        $this->validarSinCobros((int) $fr['id'], $idEmpresa);
+        $this->validarPeriodoContable($fr['fecha_emision'] ?? null, $idEmpresa,
+            'No se puede anular la factura de reembolso porque su período contable está cerrado.');
+    }
+
+    /** Con cobros vigentes, anularla dejaría esos ingresos cobrando un documento anulado. */
+    private function validarSinCobros(int $id, int $idEmpresa): void
+    {
+        $cobros = $this->repository->getCobros($id, $idEmpresa);
+        if (!empty($cobros)) {
+            $numeros = implode(', ', array_map(static fn($c) => (string) ($c['numero_ingreso'] ?: ('#' . $c['id_ingreso'])), $cobros));
+            throw new Exception(
+                "No se puede anular la factura de reembolso porque tiene cobros registrados en Ingresos ({$numeros}). "
+                . 'Anule primero esos ingresos.'
+            );
+        }
+    }
+
+    /**
+     * @param int|null $idAnulacionSri solicitud de anulación que el SRI aceptó (SriAnulacionService):
+     *        permite anular aunque el webservice todavía la reporte autorizada.
+     */
+    public function anular(int $id, int $idEmpresa, int $idUsuario, ?int $idAnulacionSri = null): void
+    {
+        // Mientras el SRI la reporte AUTORIZADA no se anula aquí (consulta externa, fuera de la transacción).
+        $previa = $this->repository->getPorId($id);
+        if ($previa && (int) $previa['id_empresa'] === $idEmpresa) {
+            \App\Services\Sri\Anulacion\GuardiaAnulacionSri::exigirNoAutorizada(
+                $previa, 'factura_reembolso', $id, $idEmpresa, $idAnulacionSri, 'la factura de reembolso');
+        }
+
         $db = Database::getConnection();
         $db->beginTransaction();
 
@@ -405,14 +442,7 @@ class FacturaReembolsoService
 
             // Con cobros vigentes, anularla dejaría esos ingresos cobrando un documento anulado
             // (y su asiento acreditando una cuenta por cobrar que ya no existe).
-            $cobros = $this->repository->getCobros($id, $idEmpresa);
-            if (!empty($cobros)) {
-                $numeros = implode(', ', array_map(static fn($c) => (string) ($c['numero_ingreso'] ?: ('#' . $c['id_ingreso'])), $cobros));
-                throw new Exception(
-                    "No se puede anular la factura de reembolso porque tiene cobros registrados en Ingresos ({$numeros}). "
-                    . 'Anule primero esos ingresos.'
-                );
-            }
+            $this->validarSinCobros($id, $idEmpresa);
 
             // Anular revierte su asiento: no puede tocar un período ya cerrado.
             $this->validarPeriodoContable(
