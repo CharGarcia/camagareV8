@@ -267,19 +267,46 @@ class DeclaracionIvaService
 
         // 1. Obtener sumatorias desde base de datos (se mantienen los agrupados por código '401', etc)
         $rawSums = $this->resumenPorCasillerosGrupo($idsGrupo, $fechaDesde, $fechaHasta);
-        $sums = [];
-        $casillerosNegativos = [];
+        $totales = [];
         foreach ($rawSums as $row) {
-            // Aplicar MAX(0, valor) para casilleros directos (facturas - notas de crédito)
-            $total = (float) $row['total'];
-            if ($total < -0.005) {
-                $casillerosNegativos[(string) $row['casillero']] = round($total, 2);
-            }
-            $sums[$row['casillero']] = max(0, $total);
+            $totales[(string) $row['casillero']] = (float) $row['total'];
         }
 
         // 2. Obtener estructura oficial (ahora por filas de 7 columnas)
         $estructura = $this->repository->getEstructuraFormulario();
+
+        // Contexto del período: la declaración anterior trae el crédito tributario (605/606),
+        // el IVA diferido (483) y las notas de crédito pendientes de compensar.
+        $declActual = null; // declaración ya guardada de este período, si la hay (ver 2c y 2d-bis)
+        $declAnterior = null;
+        $ambiente = '';
+        $tieneContexto = ($tipoPeriodo !== '' && $anio > 0 && $periodoValor > 0);
+        if ($tieneContexto) {
+            $ambiente = $this->ambienteEmpresa($idEmpresa);
+            [$anioAnt, $periodoAnt] = $this->periodoAnterior($tipoPeriodo, $anio, $periodoValor);
+            $declAnterior = $this->repository->getDeclaracionAnterior($idEmpresa, $ambiente, $tipoPeriodo, $anioAnt, $periodoAnt);
+        }
+
+        // 1-bis. Notas de crédito que superan a las ventas / compras (instructivo del F104,
+        // casilleros 442, 443/453 y 543, 544/554): el neto y el impuesto no van negativos — quedan en 0 y el
+        // excedente pasa al casillero "Notas de crédito por compensar el próximo mes", que el mes
+        // siguiente se resta de los mismos casilleros. Ver compensarNotasCredito().
+        $nc = self::compensarNotasCredito($totales, $estructura, self::ncPendienteGuardado($declAnterior));
+        $sums = [];
+        $casillerosNegativos = [];
+        foreach ($totales as $casillero => $total) {
+            if (array_key_exists($casillero, $nc['valores'])) {
+                continue;
+            }
+            // Resto de casilleros directos (p. ej. el valor bruto): MAX(0, valor), con aviso.
+            if ($total < -0.005) {
+                $casillerosNegativos[$casillero] = round($total, 2);
+            }
+            $sums[$casillero] = max(0, $total);
+        }
+        foreach ($nc['valores'] as $casillero => $valor) {
+            $sums[$casillero] = $valor;
+        }
 
         // 2-bis. Avisos de notas de crédito que no restan donde deberían (ver avisosNotasCredito()).
         $avisosNotasCredito = $this->avisosNotasCredito($idsGrupo, $fechaDesde, $fechaHasta, $casillerosNegativos, $estructura);
@@ -299,13 +326,8 @@ class DeclaracionIvaService
         // 2c. Casilleros de arrastre de crédito tributario (605/606 entrante, 615/617 saliente).
         // Solo se calculan si se recibió el contexto del período (tipo_periodo/anio/periodo_valor);
         // sin eso (llamadas antiguas) simplemente no se pintan estos casilleros.
-        $declActual = null; // declaración ya guardada de este período, si la hay (ver 2c y 2d-bis)
-        $tieneContexto = ($tipoPeriodo !== '' && $anio > 0 && $periodoValor > 0);
         $usaDiferida = $this->usaLiquidacionDiferida($idEmpresa);
         if ($tieneContexto) {
-            $ambiente = $this->ambienteEmpresa($idEmpresa);
-            [$anioAnt, $periodoAnt] = $this->periodoAnterior($tipoPeriodo, $anio, $periodoValor);
-            $declAnterior = $this->repository->getDeclaracionAnterior($idEmpresa, $ambiente, $tipoPeriodo, $anioAnt, $periodoAnt);
             $sums['605'] = $declAnterior ? round((float) $declAnterior['saldo_favor_compras'], 2) : 0.0;
             $sums['606'] = $declAnterior ? round((float) $declAnterior['saldo_favor_retenciones'], 2) : 0.0;
 
@@ -497,7 +519,182 @@ class DeclaracionIvaService
             'avisos_formulas' => $avisosFormulas,
             // Notas de crédito que no restan donde deberían (ver paso 2-bis).
             'avisos_notas_credito' => $avisosNotasCredito,
+            // Notas de crédito por compensar (442, 443/453, 543, 544/554): lo que se compensó del mes
+            // anterior y lo que pasa al siguiente, casillero por casillero (ver compensarNotasCredito()).
+            'notas_credito_por_compensar' => $nc['detalle'],
+            // Lo que queda pendiente por casillero (negativo): guardarDeclaracion() lo deja en el
+            // snapshot para que el mes siguiente lo descuente.
+            'nc_pendiente' => $nc['pendiente'],
         ];
+    }
+
+    /** Clave reservada del snapshot valores_casilleros con las NC pendientes por casillero. */
+    public const CLAVE_NC_PENDIENTE = '__nc_por_compensar__';
+
+    /** NC pendientes (casillero => valor negativo) que dejó guardadas una declaración. */
+    private static function ncPendienteGuardado(?array $decl): array
+    {
+        if (!$decl || empty($decl['valores_casilleros'])) {
+            return [];
+        }
+        $snapshot = is_array($decl['valores_casilleros'])
+            ? $decl['valores_casilleros']
+            : (json_decode((string) $decl['valores_casilleros'], true) ?: []);
+        $pend = $snapshot[self::CLAVE_NC_PENDIENTE] ?? [];
+        $out = [];
+        foreach (is_array($pend) ? $pend : [] as $c => $v) {
+            if (preg_match('/^\d{3}$/', (string) $c) && (float) $v < -0.005) {
+                $out[(string) $c] = round((float) $v, 2);
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Notas de crédito que superan a las ventas o compras del período (instructivo oficial del
+     * Formulario 104, casilleros "Notas de crédito por compensar el próximo mes"):
+     *
+     *  - Cada casillero de Valor neto / Impuesto de ventas (4xx) y compras (5xx) que alimentan los
+     *    documentos suma lo del período MÁS lo que quedó pendiente del mes anterior (negativo).
+     *  - Si el resultado es negativo, el casillero queda en 0 y el excedente queda pendiente en
+     *    las filas "por compensar" de la estructura. El formulario tiene dos por lado:
+     *      ventas:  tarifa 0 % → base 442;  tarifa diferente de cero → base 443, impuesto 453
+     *      compras: tarifa 0 % → base 543;  tarifa diferente de cero → base 544, impuesto 554
+     *    La base de un casillero de tarifa 0 % / exento / no objeto (fila sin columna Impuesto) va
+     *    a la fila de 0 %; la de una tarifa gravada y todo el IVA, a la de tarifa diferente de
+     *    cero. Si la estructura tiene una sola fila "por compensar" por lado, todo va a esa. El
+     *    mes siguiente se vuelve a restar del mismo casillero, hasta agotarse.
+     *  - Las filas informativas (reembolsos como intermediario, 535/545/555) no se tocan.
+     *  - El excedente NO es crédito tributario (no toca 605/615): solo descuenta ventas futuras.
+     *
+     * Ejemplo del instructivo: ventas 2.000 (IVA 240) y NC 10.000 (IVA 1.400) → 411 = 0, 421 = 0,
+     * 443 = 8.000, 453 = 1.160; el mes siguiente esos 8.000 / 1.160 se restan del 411 / 421.
+     *
+     * @param array<string,float> $totales           casillero => suma del período (con signo)
+     * @param array<string,float> $pendienteAnterior casillero => pendiente del mes anterior (negativo)
+     * @return array{valores: array<string,float>, pendiente: array<string,float>, detalle: array, casilleros: array}
+     */
+    public static function compensarNotasCredito(array $totales, array $estructura, array $pendienteAnterior): array
+    {
+        // Filas "por compensar" de la estructura, separadas en tarifa 0 % y tarifa diferente de cero.
+        $filas = ['ventas' => ['cero' => null, 'gravada' => null], 'compras' => ['cero' => null, 'gravada' => null]];
+        $descripcion = [];
+        $columna = [];  // casillero => 'neto' | 'impuesto'
+        $gravada = [];  // casillero neto => su fila tiene columna Impuesto (tarifa diferente de 0 %)
+        $reservados = [];
+        foreach ($estructura as $e) {
+            $cb = trim((string) ($e['casillero_bruto'] ?? ''));
+            $cn = trim((string) ($e['casillero_neto'] ?? ''));
+            $ci = trim((string) ($e['casillero_impuesto'] ?? ''));
+            $desc = (string) ($e['descripcion'] ?? '');
+            $descNorm = self::sinTildes($desc);
+            $primero = $cb ?: ($cn ?: $ci);
+            $lado = $primero === '' ? null : ($primero[0] === '4' ? 'ventas' : ($primero[0] === '5' ? 'compras' : null));
+            if ($lado && str_contains($descNorm, 'por compensar')) {
+                $esCero = (bool) preg_match('/(tarifa\s*)?0\s*%/', $descNorm) && !str_contains($descNorm, 'diferente');
+                $filas[$lado][$esCero ? 'cero' : 'gravada'] = ['base' => $cb ?: $cn, 'impuesto' => $ci];
+                array_push($reservados, $cb, $cn, $ci);
+                continue;
+            }
+            if (str_contains($descNorm, 'informativo')) {
+                array_push($reservados, $cb, $cn, $ci); // reembolsos como intermediario, etc.
+                continue;
+            }
+            foreach (['neto' => [$cn, 'formula_neto'], 'impuesto' => [$ci, 'formula_impuesto']] as $col => [$codigo, $campoFormula]) {
+                if ($codigo === '' || trim((string) ($e[$campoFormula] ?? '')) !== '') {
+                    continue; // los totales con fórmula no se compensan: se recalculan solos
+                }
+                $n = (int) $codigo;
+                if (($n >= 400 && $n < 480) || ($n >= 500 && $n < 560)) {
+                    $columna[$codigo] = $col;
+                    $descripcion[$codigo] = $descripcion[$codigo] ?? $desc;
+                    if ($col === 'neto') {
+                        $gravada[$codigo] = $ci !== '';
+                    }
+                }
+            }
+        }
+        foreach (array_filter($reservados) as $r) {
+            unset($columna[$r]);
+        }
+
+        // Destino de cada tipo de valor. Sin filas en la estructura, los casilleros del instructivo.
+        $oficial = [
+            'ventas'  => ['cero' => '442', 'gravada' => '443', 'impuesto' => '453'],
+            'compras' => ['cero' => '543', 'gravada' => '544', 'impuesto' => '554'],
+        ];
+        $destino = [];
+        foreach ($filas as $lado => $f) {
+            $hayFila = $f['cero'] !== null || $f['gravada'] !== null;
+            $unica = $f['gravada'] ?? $f['cero']; // una sola fila por lado: todo va a esa
+            $destino[$lado] = [
+                'cero'     => $hayFila ? (($f['cero'] ?? $unica)['base'] ?? '') : $oficial[$lado]['cero'],
+                'gravada'  => $hayFila ? (($f['gravada'] ?? $unica)['base'] ?? '') : $oficial[$lado]['gravada'],
+                'impuesto' => $hayFila ? (($f['gravada']['impuesto'] ?? '') ?: ($unica['impuesto'] ?? '')) : $oficial[$lado]['impuesto'],
+                'fila'     => $hayFila,
+            ];
+        }
+
+        $valores = [];
+        $pendiente = [];
+        $detalle = [];
+        $acumulado = []; // casillero destino => valor que pasa al próximo mes
+        foreach ($destino as $d) {
+            foreach (['cero', 'gravada', 'impuesto'] as $k) {
+                if ($d[$k] !== '') {
+                    $acumulado[$d[$k]] = 0.0;
+                }
+            }
+        }
+        $codigos = array_unique(array_merge(array_keys($totales), array_keys($pendienteAnterior)));
+        sort($codigos, SORT_STRING);
+        foreach ($codigos as $c) {
+            $c = (string) $c;
+            if (!isset($columna[$c])) {
+                continue;
+            }
+            $delPeriodo = round((float) ($totales[$c] ?? 0), 2);
+            $anterior   = round((float) ($pendienteAnterior[$c] ?? 0), 2);
+            $neto       = round($delPeriodo + $anterior, 2);
+            $lado       = $c[0] === '4' ? 'ventas' : 'compras';
+            $tipo       = $columna[$c] === 'impuesto' ? 'impuesto' : (($gravada[$c] ?? true) ? 'gravada' : 'cero');
+            $codDestino = $destino[$lado][$tipo];
+            if ($neto < -0.005) {
+                $valores[$c] = 0.0;
+                $pendiente[$c] = $neto;
+                if ($codDestino !== '') {
+                    $acumulado[$codDestino] = round(($acumulado[$codDestino] ?? 0) - $neto, 2);
+                }
+            } else {
+                $valores[$c] = max(0.0, $neto);
+            }
+            if ($anterior < -0.005 || $neto < -0.005) {
+                $detalle[] = [
+                    'lado'         => $lado,
+                    'casillero'    => $c,
+                    'columna'      => $columna[$c],
+                    'descripcion'  => $descripcion[$c] ?? '',
+                    'del_periodo'  => $delPeriodo,
+                    'anterior'     => abs($anterior),
+                    // Parte del pendiente anterior que absorbieron las ventas/compras del período.
+                    'compensado'   => round(min(abs($anterior), max(0.0, $delPeriodo)), 2),
+                    'resultado'    => $valores[$c],
+                    'pasa'         => abs(min(0.0, $neto)),
+                    'destino'      => $codDestino,
+                    'fila_destino' => $destino[$lado]['fila'] && $codDestino !== '',
+                ];
+            }
+        }
+        foreach ($acumulado as $cod => $v) {
+            $valores[(string) $cod] = round(($valores[(string) $cod] ?? 0) + $v, 2);
+        }
+
+        return ['valores' => $valores, 'pendiente' => $pendiente, 'detalle' => $detalle, 'casilleros' => $destino];
+    }
+
+    private static function sinTildes(string $t): string
+    {
+        return strtr(mb_strtolower($t), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u']);
     }
 
     /**
@@ -1192,7 +1389,9 @@ class DeclaracionIvaService
             'liquidacion_diferida_484'     => $v('484'),
             'liquidacion_diferida_485'     => $v('485'),
             'liquidacion_diferida_499'     => $v('499'),
-            'valores_casilleros'           => $valoresCasilleros,
+            // Snapshot + las notas de crédito que quedan por compensar, casillero por casillero:
+            // la declaración del mes siguiente las lee de aquí (ver ncPendienteGuardado()).
+            'valores_casilleros'           => $valoresCasilleros + [self::CLAVE_NC_PENDIENTE => (object) ($resumen['nc_pendiente'] ?? [])],
             'estado'                       => $existente['estado'] ?? 'guardado',
             'observaciones'                => $data['observaciones'] ?? ($existente['observaciones'] ?? null),
             'usuario_id'                   => $idUsuario,

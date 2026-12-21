@@ -517,6 +517,36 @@ class DeclaracionIvaController extends BaseModuloController
                 }
             }
 
+            // Notas de crédito que superan a las ventas/compras: lo que se compensó del mes
+            // anterior y lo que pasa al casillero "por compensar el próximo mes" (442, 443/453, 543, 544/554).
+            $ncPorCompensar = $resumenCompleto['notas_credito_por_compensar'] ?? [];
+            if ($ncPorCompensar) {
+                $rowIdx++;
+                $sheet1->setCellValue('A' . $rowIdx, 'NOTAS DE CRÉDITO POR COMPENSAR');
+                $sheet1->mergeCells("A{$rowIdx}:G{$rowIdx}");
+                $sheet1->getStyle("A{$rowIdx}")->applyFromArray([
+                    'font' => ['bold' => true, 'color' => ['rgb' => '055160']],
+                    'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'CFF4FC']]
+                ]);
+                $rowIdx++;
+                foreach (['A' => 'Casillero', 'B' => 'Del período', 'C' => 'Pendiente mes anterior', 'D' => 'Compensado', 'E' => 'Queda en', 'F' => 'Pasa al próximo mes', 'G' => 'Casillero destino'] as $col => $txt) {
+                    $sheet1->setCellValue($col . $rowIdx, $txt);
+                }
+                $sheet1->getStyle("A{$rowIdx}:G{$rowIdx}")->getFont()->setBold(true);
+                $rowIdx++;
+                foreach ($ncPorCompensar as $f) {
+                    $sheet1->setCellValue('A' . $rowIdx, $f['casillero'] . (!empty($f['descripcion']) ? ' — ' . $f['descripcion'] : ''));
+                    $sheet1->setCellValue('B' . $rowIdx, (float) $f['del_periodo']);
+                    $sheet1->setCellValue('C' . $rowIdx, (float) $f['anterior']);
+                    $sheet1->setCellValue('D' . $rowIdx, (float) $f['compensado']);
+                    $sheet1->setCellValue('E' . $rowIdx, (float) $f['resultado']);
+                    $sheet1->setCellValue('F' . $rowIdx, (float) $f['pasa']);
+                    $sheet1->setCellValue('G' . $rowIdx, (string) $f['destino']);
+                    $sheet1->getStyle("B{$rowIdx}:F{$rowIdx}")->getNumberFormat()->setFormatCode('#,##0.00');
+                    $rowIdx++;
+                }
+            }
+
             // ==========================================
             // HOJA 2: DETALLE DE CASILLEROS (una fila por casillero)
             // ==========================================
@@ -732,6 +762,8 @@ class DeclaracionIvaController extends BaseModuloController
             $total480481 = 0.0;
             if ($declaracion) {
                 $declaracion['valores_casilleros'] = json_decode((string) ($declaracion['valores_casilleros'] ?? ''), true) ?: [];
+                // Dato interno del arrastre de notas de crédito, no es un casillero.
+                unset($declaracion['valores_casilleros'][\App\services\modulos\DeclaracionIvaService::CLAVE_NC_PENDIENTE]);
                 $formulario = $this->service->formularioDeclaracionGuardada($idEmpresa);
                 $layout = $formulario['layout'];
                 $motor = $formulario['motor'];

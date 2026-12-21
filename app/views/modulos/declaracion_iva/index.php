@@ -149,6 +149,7 @@
         <div class="tab-pane fade show active" id="resumen" role="tabpanel">
             <div id="avisoFormulas" class="alert alert-warning py-2 px-3 mb-2 d-none small"></div>
             <div id="avisoNotasCredito" class="alert alert-warning py-2 px-3 mb-2 d-none small"></div>
+            <div id="avisoNcPorCompensar" class="alert alert-info py-2 px-3 mb-2 d-none small"></div>
             <div id="formSRI" class="sri-container"></div>
         </div>
         
@@ -470,6 +471,35 @@
             cont.classList.remove('d-none');
         }
 
+        // Notas de crédito que superan a las ventas/compras: el casillero queda en 0 y el excedente
+        // pasa al casillero "por compensar el próximo mes" (442, 443/453 ventas; 543, 544/554 compras); lo
+        // pendiente del mes anterior se resta del mismo casillero (ver compensarNotasCredito()).
+        function renderNcPorCompensar(filas) {
+            const cont = document.getElementById('avisoNcPorCompensar');
+            if (!filas || !filas.length) { cont.classList.add('d-none'); cont.innerHTML = ''; return; }
+            const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+            const m = v => (parseFloat(v) || 0).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const sinFila = filas.some(f => !f.fila_destino);
+            cont.innerHTML =
+                `<div class="fw-bold mb-1"><i class="bi bi-arrow-repeat me-1"></i>Notas de crédito por compensar</div>` +
+                '<ul class="mb-1 ps-3">' +
+                filas.map(f => {
+                    const partes = [];
+                    if (f.anterior > 0) partes.push(`del mes anterior venían ${m(f.anterior)} y se compensaron ${m(f.compensado)}`);
+                    partes.push(f.pasa > 0
+                        ? `pasan ${m(f.pasa)} al casillero ${esc(f.destino)} para compensar el próximo mes`
+                        : 'queda compensado por completo');
+                    return `<li><b>Casillero ${esc(f.casillero)}</b>${f.descripcion ? ' — ' + esc(f.descripcion) : ''}: ` +
+                        `queda en ${m(f.resultado)}; ${partes.join('; ')}.</li>`;
+                }).join('') +
+                '</ul>' +
+                '<div class="text-muted" style="font-size:0.7rem;">El excedente no es crédito tributario: solo descuenta las ventas o compras de los meses siguientes. ' +
+                'Se arrastra si la declaración de este mes queda guardada.' +
+                (sinFila ? ' <b>Falta la fila «Notas de crédito por compensar el próximo mes» en Configuración → Casilleros SRI.</b>' : '') +
+                '</div>';
+            cont.classList.remove('d-none');
+        }
+
         function renderVentas(resumenData) {
             const layout = resumenData.layout;
             const valores = resumenData.valores;
@@ -477,6 +507,7 @@
 
             renderAvisosFormulas(resumenData.avisos_formulas);
             renderAvisosNotasCredito(resumenData.avisos_notas_credito);
+            renderNcPorCompensar(resumenData.notas_credito_por_compensar);
 
             ultimoLayout = layout;
             ultimosValores = valores;
