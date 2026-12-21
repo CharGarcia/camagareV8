@@ -510,8 +510,10 @@ async function clicPorTexto(page, regex) {
 
 const RX_ERROR = /(error|no existe|no coincide|no corresponde|incorrect|no se puede|no es posible|no puede|fuera de(l)? plazo|vencid|invalid|ya (fue|ha sido|existe|se encuentra)|rechaz|no se encontr|no registrad|requerid|obligatori|formato|debe (ingresar|seleccionar)|seleccione|no valid|no es un|no tiene)/;
 const RX_EXITO = /(exito|exitosa|correctamente|se (ha )?registr|se (ha )?ingres|se (ha )?gener|se (ha )?envi|fue (registrad|ingresad|enviad|procesad)|solicitud (registrad|ingresad|enviad|generad|procesad))/;
-const RX_ANULADO = /((se )?encuentra|fue|ha sido|qued[a-z]*|esta|se ha) anulad|anulad[oa] (correctamente|exitosamente|con exito)|comprobante anulado/;
-const RX_NO_ANULADO = /no (se )?(encuentra|fue|ha sido|esta|puede ser|pudo ser) anulad|no anulad|sin anular/;
+// Texto real del SRI (21-12-2026): «La solicitud del contribuyente ha sido enviada con éxito, al
+// momento el comprobante con clave de acceso … se encuentra en estado ANULADO».
+const RX_ANULADO = /((se )?encuentra|fue|ha sido|qued[a-z]*|esta|se ha)( en (estado|el estado))? anulad|estado:? anulad|solicitud del contribuyente ha sido enviada con exito|anulad[oa] (correctamente|exitosamente|con exito)|comprobante anulado/;
+const RX_NO_ANULADO = /no (se )?(encuentra|fue|ha sido|esta|puede ser|pudo ser)( en (estado|el estado))? anulad|no anulad|sin anular/;
 
 /**
  * Espera el mensaje del SRI tras «Solicitar» (hasta 40 s). Si aparece un diálogo de
