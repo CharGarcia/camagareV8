@@ -382,3 +382,18 @@ Diferencias con lo diseñado arriba:
   `sri_scraper.js` no se tocó.
 - Pendiente aparte: `sri_scraper.js` guarda capturas en `public/sri_debug` (accesible
   por URL) y la descarga no toma el candado `sri_portal:` que sí toma la anulación.
+
+### 14.1 Liquidación de compra (21-12-2026)
+
+- Adaptador `LiquidacionCompraAnulable` (código 03, receptor = proveedor; correo del campo
+  adicional «correo del proveedor»). Reglas en `LiquidacionCompraService::validarAnulableEnSri()`:
+  no anulada, plazo del día 7 (también en el servidor) y período contable abierto.
+- Piezas comunes nuevas, para los módulos que siguen: `XmlComprobanteSri` (lee factura,
+  liquidación, NC, ND y retención, sueltos o dentro de `<autorizacion>`/`<autorizaciones>`),
+  `App\Traits\AnulacionSriAjaxTrait` (los tres endpoints; el controlador solo define
+  `moduloAnulacionSri()`) y `public/js/anulacion-sri.js` (`CMG_AnulacionSri.intentar()` /
+  `cargarPestana()`). Factura de venta pasó a usarlas.
+- Opciones del select «Tipo de comprobante» del portal (captura del usuario, 21-12-2026):
+  *Factura*, *Liquidación de compra de bienes y prestación de servicios*, *Notas de Crédito*,
+  *Notas de Débito*, *Guías de Remisión*, *Comprobante de Retención*. Cada adaptador envía el
+  texto exacto en `tipo_texto`; el script conserva búsqueda por prefijo/«contiene»/código como respaldo.

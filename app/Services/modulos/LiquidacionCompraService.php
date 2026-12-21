@@ -543,7 +543,8 @@ class LiquidacionCompraService
         }
     }
 
-    public function anular(int $id, int $idEmpresa, int $idUsuario): void
+    /** @param int|null $idAnulacionSri solicitud de sri_anulaciones si viene de la anulación en el SRI (auditoría). */
+    public function anular(int $id, int $idEmpresa, int $idUsuario, ?int $idAnulacionSri = null): void
     {
         $cabecera = $this->repository->getPorId($id);
         if (!$cabecera || (int)$cabecera['id_empresa'] !== $idEmpresa) {
@@ -560,6 +561,13 @@ class LiquidacionCompraService
             $idEmpresa,
             'No se puede anular la liquidación porque su período contable está cerrado.'
         );
+
+        // Estado en el SRI (mismo criterio que FacturaVentaService::anular()): una liquidación
+        // autorizada solo se anula aquí cuando el SRI YA NO la reporta como AUTORIZADA, salvo
+        // que la anulación la haya pedido el propio sistema y el SRI la aceptó ($idAnulacionSri;
+        // el webservice puede tardar en reflejarla). El plazo del día 7 es del SRI: solo importa
+        // mientras siga autorizada allá (anulada en el portal, el sistema ya no depende de él).
+        $this->validarNoAutorizadaEnSri($cabecera, $id, $idEmpresa, $idAnulacionSri);
 
         $db = \App\core\Database::getConnection();
         $db->beginTransaction();
@@ -592,7 +600,7 @@ class LiquidacionCompraService
                 'liquidaciones_cabecera',
                 $id,
                 $cabecera,
-                ['nuevo_estado' => 'anulado']
+                ['nuevo_estado' => 'anulado', 'id_anulacion_sri' => $idAnulacionSri]
             );
 
             $decIvaRepo = new \App\repositories\modulos\DeclaracionIvaRepository();
@@ -603,6 +611,78 @@ class LiquidacionCompraService
             $db->rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * Reglas para anular la liquidación en el SRI desde el sistema (docs/diseno/anulacion-sri-fase1.md).
+     * Se revisan ANTES de ir al portal: si algo impide anularla aquí, no se anula allá.
+     * El SRI anula las liquidaciones directamente (sin aceptación del proveedor) hasta el
+     * día 7 del mes siguiente a la emisión.
+     */
+    /**
+     * Rechaza la anulación en el sistema mientras el SRI siga reportando la liquidación como
+     * AUTORIZADA. Si además venció el plazo del SRI, lo dice (ya no se podrá anular allá).
+     * Mismo criterio que la factura: si el webservice falla, el error corta la anulación; si
+     * responde sin estado AUTORIZADO (anulada, no encontrada), se deja anular.
+     */
+    private function validarNoAutorizadaEnSri(array $cabecera, int $id, int $idEmpresa, ?int $idAnulacionSri): void
+    {
+        $claveAcceso = trim((string) ($cabecera['clave_acceso'] ?? ''));
+        if (strtolower((string) ($cabecera['estado'] ?? '')) !== 'autorizado' || $claveAcceso === '') {
+            return;
+        }
+        if ($this->anulacionSriAceptada($idAnulacionSri, $idEmpresa, $id, $claveAcceso)) {
+            return;
+        }
+        $consulta = (new \App\Services\Sri\SriEnvioService())
+            ->verificarAutorizacion($claveAcceso, (string) ($cabecera['tipo_ambiente'] ?? '1'));
+        if (strtoupper(trim((string) ($consulta['estado'] ?? ''))) !== 'AUTORIZADO') {
+            return;
+        }
+        $vencio = \App\Helpers\PlazoAnulacionSri::vencido((string) ($cabecera['fecha_emision'] ?? ''));
+        if ($vencio !== null) {
+            throw new \Exception(
+                "No se puede anular: la liquidación sigue AUTORIZADA en el SRI y el plazo para anularla allá venció el {$vencio} " .
+                '(hasta el día 7 del mes siguiente a la emisión).'
+            );
+        }
+        throw new \Exception(
+            'No se puede anular: la liquidación sigue AUTORIZADA en el SRI. Anúlela primero en el SRI ' .
+            '(con el botón Anular, si la empresa tiene registrada la clave del SRI en Descargas SRI, o en el portal) y vuelva a intentarlo.'
+        );
+    }
+
+    /** La anulación la pidió el sistema y el SRI la aceptó (solicitud enviada / anulada_sri). */
+    private function anulacionSriAceptada(?int $idAnulacionSri, int $idEmpresa, int $idLiquidacion, string $claveAcceso): bool
+    {
+        if (!$idAnulacionSri) {
+            return false;
+        }
+        $sol = (new \App\repositories\modulos\SriAnulacionRepository())->getPorIdEmpresa($idAnulacionSri, $idEmpresa);
+        return $sol !== null
+            && $sol['modulo'] === 'liquidacion_compra'
+            && (int) $sol['id_documento'] === $idLiquidacion
+            && $sol['clave_acceso'] === $claveAcceso
+            && in_array($sol['estado'], ['enviada', 'anulada_sri'], true);
+    }
+
+    public function validarAnulableEnSri(array $cabecera, int $idEmpresa): void
+    {
+        if ((int) ($cabecera['id_empresa'] ?? 0) !== $idEmpresa) {
+            throw new \Exception('Liquidación no encontrada.');
+        }
+        if (strtolower((string) ($cabecera['estado'] ?? '')) === 'anulado') {
+            throw new \Exception('La liquidación ya está anulada.');
+        }
+        $vencio = \App\Helpers\PlazoAnulacionSri::vencido((string) ($cabecera['fecha_emision'] ?? ''));
+        if ($vencio !== null) {
+            throw new \Exception("El plazo para anular esta liquidación en el SRI venció el {$vencio} (hasta el día 7 del mes siguiente a la emisión).");
+        }
+        $this->validarPeriodoContable(
+            $cabecera['fecha_emision'] ?? null,
+            $idEmpresa,
+            'No se puede anular la liquidación porque su período contable está cerrado.'
+        );
     }
 
     public function eliminar(int $id, int $idEmpresa, int $idUsuario): bool

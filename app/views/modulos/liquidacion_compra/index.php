@@ -901,6 +901,8 @@ $pestanasConfigLiq = array_merge(
                                             <li><strong>Tiempo límite:</strong> Hasta el día <strong>7 del mes siguiente</strong> a la fecha de emisión del documento.</li>
                                             <li><strong>Excepciones:</strong> Si el día 7 cae en fin de semana o feriado, el plazo se extiende al siguiente día hábil.</li>
                                         </ul>
+                                        <?php // Anulación en el SRI desde el botón Anular: lo llena public/js/anulacion-sri.js ?>
+                                        <div id="liq-sri-aviso-anular-directo" class="small mt-2 pt-2 border-top border-warning border-opacity-25 d-none"></div>
                                     </div>
                                 </div>
                                 <!-- Columna izquierda -->
@@ -987,6 +989,23 @@ $pestanasConfigLiq = array_merge(
                                                     <td colspan="4" class="text-center py-3 text-muted">Sin historial de envíos.</td>
                                                 </tr>
                                             </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                <!-- Solicitudes de anulación enviadas al SRI desde el botón Anular -->
+                                <div class="col-12 d-none" id="liq-sri-anulaciones-wrap">
+                                    <label class="small fw-bold text-muted mb-1"><i class="bi bi-slash-circle me-1"></i>Solicitudes de anulación en el SRI</label>
+                                    <div class="border rounded-2 overflow-hidden">
+                                        <table class="table table-sm small mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th class="ps-2 py-1 text-muted" style="width:140px">Fecha / Hora</th>
+                                                    <th class="py-1 text-muted" style="width:130px">Usuario</th>
+                                                    <th class="py-1 text-muted" style="width:170px">Estado</th>
+                                                    <th class="py-1 text-muted">Respuesta del SRI / Detalle</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="liq-sri-tbody-anulaciones"></tbody>
                                         </table>
                                     </div>
                                 </div>
@@ -1089,6 +1108,7 @@ if (!empty($permRetencion['ver'])) {
 <script src="<?= $base ?>/js/modulos/asiento_contable_tab.js?v=<?= asset_ver('/js/modulos/asiento_contable_tab.js') ?>"></script>
 <script src="<?= $base ?>/js/modulos/proveedores_modal.js?v=<?= asset_ver('/js/modulos/proveedores_modal.js') ?>"></script>
 <script src="<?= $base ?>/js/components/detalle_columnas.js?v=<?= asset_ver('/js/components/detalle_columnas.js') ?>"></script>
+<script src="<?= $base ?>/js/anulacion-sri.js?v=<?= asset_ver('/js/anulacion-sri.js') ?>"></script>
 <script src="<?= $base ?>/js/modulos/liquidacion_compra.js?v=<?= asset_ver('/js/modulos/liquidacion_compra.js') ?>"></script>
 <?php if (!empty($permRetencion['ver'])): ?>
 <script src="<?= $base ?>/js/modulos/retenciones_compras.js?v=<?= asset_ver('/js/modulos/retenciones_compras.js') ?>"></script>

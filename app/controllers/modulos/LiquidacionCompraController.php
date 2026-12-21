@@ -11,6 +11,14 @@ use App\models\Empresa;
 
 class LiquidacionCompraController extends BaseModuloController
 {
+    use \App\Traits\AnulacionSriAjaxTrait;
+
+    /** Anulación en el SRI desde el botón Anular (AnulacionSriAjaxTrait). */
+    protected function moduloAnulacionSri(): string
+    {
+        return 'liquidacion_compra';
+    }
+
     private $service;
     private $repository;
 

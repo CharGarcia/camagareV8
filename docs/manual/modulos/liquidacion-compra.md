@@ -5,8 +5,8 @@ categoria: Compras
 ruta_modulo: modulos/liquidacion-compra
 tipo: modulo
 visibilidad: todos
-etiquetas: liquidacion de compra, liquidacion, proveedor sin factura, comprobante 03, sri, sustento, eliminar, borrar, borrador, anular, buscar liquidacion, buscador, filtros, filtrar liquidaciones, buscar por producto, saldo pendiente, estado de pago, chips, aparecen documentos que no busque, resultados que no corresponden, la busqueda trae otros documentos, totales, subtotal, descuento, iva, redondeo, centavos, decimales, decimales de precio, calculo del iva, al subtotal, linea por linea, no cuadra, diferencia de un centavo, error en diferencias, exento, no objeto de iva, codigo del item, item sin codigo, item sin descripcion, falta el codigo, error en estructura de comprobante, rechazado por estructura, no autorizado, informacion adicional, ruc proveedor, campo que no se puede borrar, no me deja eliminar la fila, concepto muy largo, limite de caracteres, maximo 100 caracteres, value too long, no se pudo guardar la liquidacion, registrar pago, pagar liquidacion, egreso de liquidacion, pestaña pagos, no deja pagar, error al registrar pago, secuencial de egreso, imprimir, impresora, retencion, emitir retencion, retener liquidacion, pestaña retenciones, comprobante de retencion, columna saldo, cuanto se debe, saldo por pagar, datos de otra liquidacion, modal no se actualiza, pestaña liquidacion, pagada en el sistema anterior, liquidaciones migradas pendientes, liquidaciones 2020, liquidaciones antiguas sin pago, sistema anterior no registraba pagos, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, proveedor del exterior, proveedor extranjero, no residente, identificacion del exterior, pasaporte, importacion de servicios, servicios del exterior, pago al exterior, pais de pago, convenio de doble tributacion, ats pago exterior, no aparece el proveedor, numero saltado, secuencial saltado, falta un numero, error 45, secuencial registrado, restaurar liquidacion, recuperar liquidacion eliminada, liquidaciones eliminadas, estado:eliminada, liquidacion migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento, descripcion cortada, no se ve toda la descripcion, texto completo del item, ancho de columna, ensanchar columna, pdf descripcion cortada, codigo partido en el pdf, espacios en blanco en el pdf
-version: 1.36
+etiquetas: liquidacion de compra, anular liquidacion, anular en el sri, sigue autorizada en el sri, no deja anular la liquidacion, anular sin entrar al portal, plazo para anular, dia 7, liquidacion, proveedor sin factura, comprobante 03, sri, sustento, eliminar, borrar, borrador, anular, buscar liquidacion, buscador, filtros, filtrar liquidaciones, buscar por producto, saldo pendiente, estado de pago, chips, aparecen documentos que no busque, resultados que no corresponden, la busqueda trae otros documentos, totales, subtotal, descuento, iva, redondeo, centavos, decimales, decimales de precio, calculo del iva, al subtotal, linea por linea, no cuadra, diferencia de un centavo, error en diferencias, exento, no objeto de iva, codigo del item, item sin codigo, item sin descripcion, falta el codigo, error en estructura de comprobante, rechazado por estructura, no autorizado, informacion adicional, ruc proveedor, campo que no se puede borrar, no me deja eliminar la fila, concepto muy largo, limite de caracteres, maximo 100 caracteres, value too long, no se pudo guardar la liquidacion, registrar pago, pagar liquidacion, egreso de liquidacion, pestaña pagos, no deja pagar, error al registrar pago, secuencial de egreso, imprimir, impresora, retencion, emitir retencion, retener liquidacion, pestaña retenciones, comprobante de retencion, columna saldo, cuanto se debe, saldo por pagar, datos de otra liquidacion, modal no se actualiza, pestaña liquidacion, pagada en el sistema anterior, liquidaciones migradas pendientes, liquidaciones 2020, liquidaciones antiguas sin pago, sistema anterior no registraba pagos, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, proveedor del exterior, proveedor extranjero, no residente, identificacion del exterior, pasaporte, importacion de servicios, servicios del exterior, pago al exterior, pais de pago, convenio de doble tributacion, ats pago exterior, no aparece el proveedor, numero saltado, secuencial saltado, falta un numero, error 45, secuencial registrado, restaurar liquidacion, recuperar liquidacion eliminada, liquidaciones eliminadas, estado:eliminada, liquidacion migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento, descripcion cortada, no se ve toda la descripcion, texto completo del item, ancho de columna, ensanchar columna, pdf descripcion cortada, codigo partido en el pdf, espacios en blanco en el pdf
+version: 1.38
 orden: 40
 estado: activo
 ---
@@ -348,6 +348,42 @@ Retenido**.
 Una liquidación que ya tiene retención **no se puede eliminar**: primero hay que
 eliminar la retención.
 
+## Anular una liquidación
+
+Una liquidación **autorizada** no se elimina: se **anula**. El SRI permite anularla
+**directamente**, sin que el proveedor tenga que aceptar, hasta el **día 7 del mes
+siguiente** a la emisión (o el siguiente día hábil si ese día cae en fin de semana).
+Fuera de ese plazo el botón **Anular** avisa *Fuera de plazo* y no deja seguir.
+
+Mientras el SRI siga mostrando la liquidación como **autorizada**, no se anula en el
+sistema: el servidor lo consulta al SRI y responde *La liquidación sigue AUTORIZADA en
+el SRI* (y, si ya pasó el día 7, que el plazo para anularla allá venció). Esto se revisa
+aunque la pantalla no lo detecte y aplica a todos los usuarios. Si la anulación en el SRI
+la pidió el propio sistema y el SRI la aceptó, se anula aquí aunque el SRI tarde en
+reflejarla.
+
+Al anular, el sistema marca la liquidación como **ANULADA**, anula su **asiento
+contable** y limpia sus casilleros de la declaración de IVA. Los **pagos (egresos)** y
+la **retención** que tenga no se tocan: anúlelos desde sus módulos si corresponde.
+
+### Anular en el SRI con el mismo botón
+
+Si la empresa tiene registrada la clave del SRI (Descargas SRI), el botón **Anular**
+de una liquidación autorizada en producción la anula **primero en el SRI y luego en el
+sistema**, sin entrar al portal. La confirmación muestra los datos que se enviarán:
+tipo *Liquidación de compra*, fecha de autorización, clave de acceso, identificación y
+correo del **proveedor** (el receptor de la liquidación). Si el proveedor tiene varios
+correos, al SRI va solo el primero.
+
+La pestaña **SRI** avisa cuándo se puede anular así (recuadro verde que parpadea al
+abrirla) y muestra las *Solicitudes de anulación en el SRI*. Un usuario de nivel 1
+necesita además la casilla **Anular en el SRI — Liquidación de compra** en Permisos de
+módulos. Detalle completo en la guía *Anular en el SRI desde el sistema*
+(`guias/anulacion-en-el-sri`).
+
+Sin la clave del SRI, en ambiente de pruebas o si ya la anuló en el portal, el botón
+Anular la anula solo en el sistema, como antes.
+
 ## Eliminar una liquidación
 
 Solo se pueden eliminar las liquidaciones en estado **borrador** —incluidas las
@@ -478,6 +514,8 @@ usuario.
 
 ## Historial de cambios
 
+- **1.38** (21-12-2026) — Al anular, el servidor consulta el estado en el SRI: si la liquidación sigue **autorizada** allá, no se anula en el sistema (y avisa si ya venció el plazo del día 7). Antes solo lo revisaba la pantalla, y únicamente el plazo.
+- **1.37** (21-12-2026) — El botón **Anular** anula la liquidación **en el SRI y en el sistema** sin entrar al portal (con la clave del SRI de Descargas SRI; solo el primer correo del proveedor). La pestaña SRI lo avisa y lista las solicitudes de anulación. Nueva sección *Anular una liquidación*.
 - **1.36** — El detalle de ítems se ve como en Facturas de Venta: **Descripción** y **Adicional** muestran el texto completo (crecen en alto con su contenido) y las columnas Código, Descripción y Adicional se ensanchan arrastrando el encabezado; el ancho se guarda por usuario. En el **PDF**, el detalle sigue el diseño del PDF de la factura: código en una sola línea sin partirse, descripción más ancha y filas sin espacios en blanco de sobra. Ver *Ver la descripción completa de cada ítem*.
 
 - **1.35** — Pestaña **Asiento contable** de una **liquidación migrada**: su asiento histórico ya se puede corregir y guardar (antes la pestaña no lo encontraba). Período contable cerrado lo sigue bloqueando. Ver *Corregir el asiento de una liquidación migrada*.

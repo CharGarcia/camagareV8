@@ -549,6 +549,9 @@
         if (hist) hist.innerHTML = '<tr><td colspan="4" class="text-center py-3 text-muted">Sin historial de envíos.</td></tr>';
         const btnAnular = document.getElementById('btnAnularLiq');
         if (btnAnular) btnAnular.classList.add('d-none');
+        // Anulación en el SRI: aviso y solicitudes eran del documento anterior.
+        document.getElementById('liq-sri-aviso-anular-directo')?.classList.add('d-none');
+        document.getElementById('liq-sri-anulaciones-wrap')?.classList.add('d-none');
     }
 
     function liqPoblarSri(cab) {
@@ -594,6 +597,17 @@
                 btnAnular.classList.add('d-none');
             }
         }
+
+        // Anulación en el SRI desde el botón Anular (public/js/anulacion-sri.js): aviso y solicitudes.
+        if (window.CMG_AnulacionSri && cab.id) {
+            CMG_AnulacionSri.cargarPestana({
+                urlBase: API_URL, id: cab.id, idActual: () => window.LC_ID_ACTIVO,
+                estado: cab.estado, tipoAmbiente: cab.tipo_ambiente, correo: cab.proveedor_email,
+                aviso: 'liq-sri-aviso-anular-directo', wrap: 'liq-sri-anulaciones-wrap',
+                tbody: 'liq-sri-tbody-anulaciones', nombre: 'esta liquidación', pestana: '#tab-liq-sri'
+            });
+        }
+        window.LC_CAB_SRI = { id: cab.id, estado: cab.estado, tipo_ambiente: cab.tipo_ambiente, proveedor_email: cab.proveedor_email };
 
         // Delegar el estado, la fecha formateada y los mensajes a la función unificada
         liqActualizarPestanhaSri({
@@ -2130,8 +2144,20 @@
         return limite;
     }
 
+    // Bandera «anulación en curso» (CLAUDE.md §8): antes del primer await, para que un doble
+    // clic no abra dos confirmaciones ni mande dos solicitudes al SRI.
+    let lcAnulando = false;
     window.LC_anularLiquidacion = async function() {
-        if (!window.LC_ID_ACTIVO) return;
+        if (!window.LC_ID_ACTIVO || lcAnulando) return;
+        lcAnulando = true;
+        try {
+            await lcAnularLiquidacionFlujo();
+        } finally {
+            lcAnulando = false;
+        }
+    };
+
+    async function lcAnularLiquidacionFlujo() {
 
         // ── Regla: Plazo del día 7 del mes siguiente ─────────────────────────
         if (window.LC_FECHA_EMISION) {
@@ -2153,6 +2179,31 @@
                 });
                 return;
             }
+        }
+
+        // ── ¿Se anula también en el SRI? (public/js/anulacion-sri.js) ──
+        if (window.CMG_AnulacionSri) {
+            const rSri = await CMG_AnulacionSri.intentar({
+                urlBase: API_URL, id: window.LC_ID_ACTIVO, modal: 'modalLiquidacion',
+                nombre: 'la liquidación', boton: 'btnAnularLiq',
+                alFallar: () => {
+                    const c = window.LC_CAB_SRI;
+                    if (!c || String(c.id) !== String(window.LC_ID_ACTIVO)) return;
+                    CMG_AnulacionSri.cargarPestana({
+                        urlBase: API_URL, id: c.id, idActual: () => window.LC_ID_ACTIVO,
+                        estado: c.estado, tipoAmbiente: c.tipo_ambiente, correo: c.proveedor_email,
+                        aviso: 'liq-sri-aviso-anular-directo', wrap: 'liq-sri-anulaciones-wrap',
+                        tbody: 'liq-sri-tbody-anulaciones', nombre: 'esta liquidación', pestana: '#tab-liq-sri'
+                    });
+                }
+            });
+            if (rSri === 'anulada') {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modalLiquidacion')).hide();
+                if (typeof window.LC_fetchSearch === 'function') window.LC_fetchSearch(window.LC_currentPage || 1);
+                else location.reload();
+            }
+            if (rSri !== 'solo_sistema') return;
+            // solo_sistema: borrador, pruebas o ya anulada en el portal → como siempre.
         }
 
         const result = await Swal.fire({
@@ -2196,7 +2247,7 @@
         } finally {
             if (btn) { btn.disabled = false; btn.innerHTML = btnOrigHtml; }
         }
-    };
+    }
 
     // Eliminar (borrado lógico). Solo aplica a liquidaciones en BORRADOR: un comprobante
     // ya emitido se anula, no se borra. El Service repite la validación del estado.

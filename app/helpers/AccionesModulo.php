@@ -41,6 +41,17 @@ final class AccionesModulo
                 ],
             ],
         ],
+        'modulos/liquidacion-compra' => [
+            'titulo'   => 'Liquidación de compra',
+            'icono'    => 'bi-file-earmark-text',
+            'acciones' => [
+                self::ANULAR_SRI => [
+                    'titulo'      => 'Anular en el SRI',
+                    'icono'       => 'bi-slash-circle',
+                    'descripcion' => 'Al pulsar Anular en una liquidación autorizada, el sistema la anula primero en el portal del SRI y luego aquí. No se puede revertir.',
+                ],
+            ],
+        ],
     ];
 
     /** Todos los módulos con acciones especiales, en el orden de sus tarjetas. */

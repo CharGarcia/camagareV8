@@ -2,8 +2,8 @@
 /**
  * Ensayo de la anulación en el SRI SIN enviarla: entra al portal con la clave de la
  * empresa, abre el formulario «Solicitud de anulación de comprobantes», llena los seis
- * campos con los datos de la factura, los vuelve a leer y se detiene ANTES de «Solicitar».
- * No graba nada en sri_anulaciones ni anula la factura.
+ * campos con los datos del comprobante, los vuelve a leer y se detiene ANTES de «Solicitar».
+ * No graba nada en sri_anulaciones ni anula el documento.
  *
  * Sirve para confirmar, antes de la primera anulación real, que el sistema encuentra los
  * campos y llena exactamente lo que dice el comprobante. Deja capturas (png + html) en
@@ -11,6 +11,7 @@
  *
  * Uso:
  *     php tools/sri_anulacion_prueba.php --empresa=2 --factura=12345 [--correo=x@y.com] [--ver]
+ *     php tools/sri_anulacion_prueba.php --empresa=2 --liquidacion=678   (liquidación de compra)
  *
  *   --correo  solo si el cliente no tiene correo (se usa el primero que se escriba)
  *   --ver     abre el navegador visible (en un PC; en el servidor no hay pantalla)
@@ -26,11 +27,12 @@ require dirname(__DIR__) . '/bootstrap.php';
 use App\Services\Sri\SriAnulacionPortalService;
 use App\Services\Sri\SriAnulacionService;
 
-$op = getopt('', ['empresa:', 'factura:', 'correo::', 'ver']);
+$op = getopt('', ['empresa:', 'factura:', 'liquidacion:', 'correo::', 'ver']);
 $idEmpresa = (int) ($op['empresa'] ?? 0);
-$idFactura = (int) ($op['factura'] ?? 0);
+$esLiq = isset($op['liquidacion']);
+$idFactura = (int) ($esLiq ? $op['liquidacion'] : ($op['factura'] ?? 0));
 if ($idEmpresa <= 0 || $idFactura <= 0) {
-    fwrite(STDERR, "Uso: php tools/sri_anulacion_prueba.php --empresa=ID --factura=ID [--correo=x@y.com] [--ver]\n");
+    fwrite(STDERR, "Uso: php tools/sri_anulacion_prueba.php --empresa=ID --factura=ID | --liquidacion=ID [--correo=x@y.com] [--ver]\n");
     exit(2);
 }
 if (isset($op['ver'])) {
@@ -39,7 +41,7 @@ if (isset($op['ver'])) {
 
 try {
     $r = SriAnulacionService::crear()->probarSinEnviar(
-        SriAnulacionService::documento('factura_venta'),
+        SriAnulacionService::documento($esLiq ? 'liquidacion_compra' : 'factura_venta'),
         $idFactura,
         $idEmpresa,
         isset($op['correo']) ? (string) $op['correo'] : null,

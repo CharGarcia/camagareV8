@@ -201,10 +201,18 @@ async function llenarFormulario(page, ctx, cfg) {
     if (!sel) return 'No se encontró el campo «Tipo de comprobante».';
     const opciones = await sel.evaluate(s => Array.from(s.options).map(o => ({ v: o.value, t: o.textContent })));
     const buscado = C.normalizar(cfg.tipoComprobante);
+    // Texto exacto → empieza con → contiene → valor = código SRI (01, 03…) como respaldo.
+    // Opciones del portal (verificadas el 21-12-2026): Factura · Liquidación de compra de bienes
+    // y prestación de servicios · Notas de Crédito · Notas de Débito · Guías de Remisión ·
+    // Comprobante de Retención. Cada adaptador envía el texto exacto; lo demás es respaldo.
+    const codigo = String(cfg.tipoCodigo || '').trim();
     const opcion = opciones.find(o => C.normalizar(o.t) === buscado)
-        || opciones.find(o => C.normalizar(o.t).startsWith(buscado));
+        || opciones.find(o => C.normalizar(o.t).startsWith(buscado))
+        || opciones.find(o => buscado.length >= 6 && C.normalizar(o.t).includes(buscado))
+        || (codigo ? opciones.find(o => String(o.v).trim() === codigo || String(o.v).trim() === String(Number(codigo))) : null);
     if (!opcion) return `El SRI no ofrece el tipo «${cfg.tipoComprobante}». Opciones: ` + opciones.map(o => o.t.trim()).join(', ');
     await sel.selectOption(opcion.v);
+    cfg._tipoElegido = opcion.t; // la relectura compara contra la opción elegida
     await C.pausa(1500); // el cambio de tipo puede repintar el formulario por AJAX
     ctx = (await buscarFormulario(page)) || ctx;
 
@@ -240,7 +248,7 @@ async function leerValores(ctx) {
 /** Lo que quedó escrito debe ser exactamente lo que se quería enviar. */
 function compararValores(v, cfg) {
     const dif = [];
-    if (C.normalizar(v.tipo) !== C.normalizar(cfg.tipoComprobante) && !C.normalizar(v.tipo).startsWith(C.normalizar(cfg.tipoComprobante))) dif.push(`Tipo quedó «${v.tipo}».`);
+    if (C.normalizar(v.tipo) !== C.normalizar(cfg._tipoElegido || cfg.tipoComprobante)) dif.push(`Tipo quedó «${v.tipo}».`);
     if (v.fecha !== cfg.fechaAutorizacion) dif.push(`Fecha quedó «${v.fecha}».`);
     if (v.clave !== cfg.claveAcceso) dif.push('La clave de acceso no quedó completa.');
     if (v.autorizacion !== cfg.numeroAutorizacion) dif.push('El número de autorización no quedó completo.');

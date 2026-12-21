@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/factura-venta
 tipo: guia
 visibilidad: todos
-etiquetas: anular en el sri, anulacion sri, anular factura en el sri, anular sin entrar al portal, solicitud de anulacion de comprobantes, srienlinea, portal del sri, anular automatico, anular directo, el sri sigue autorizada, primero hay que anularla en el portal, anulacion pendiente, anulacion en curso, no se pudo anular en el sri, clave del sri, contraseña sri, descargas sri, correo del receptor, primer correo, varios correos, permiso anular en el sri, acciones especiales, casilla anular en el sri, solicitudes de anulacion
-version: 1.0
+etiquetas: anular en el sri, anular liquidacion de compra en el sri, liquidacion de compra, anulacion sri, anular factura en el sri, anular sin entrar al portal, solicitud de anulacion de comprobantes, srienlinea, portal del sri, anular automatico, anular directo, el sri sigue autorizada, primero hay que anularla en el portal, anulacion pendiente, anulacion en curso, no se pudo anular en el sri, clave del sri, contraseña sri, descargas sri, correo del receptor, primer correo, varios correos, permiso anular en el sri, acciones especiales, casilla anular en el sri, solicitudes de anulacion
+version: 1.1
 orden: 40
 estado: activo
 ---
@@ -24,8 +24,12 @@ allí con los datos de la pestaña **SRI** y luego volver al sistema y pulsar **
 Ahora el mismo botón **Anular** hace las dos cosas, en ese orden: primero el SRI y
 después el sistema. No hay un botón nuevo.
 
-Disponible por ahora en **Facturas de Venta**. Los demás documentos (liquidaciones de
-compra, guías de remisión, notas de crédito y débito, retenciones) se irán sumando.
+Disponible en **Facturas de Venta** y **Liquidaciones de compra**. Los demás documentos
+(guías de remisión, notas de crédito y débito, retenciones) se irán sumando.
+
+En la **liquidación de compra** el receptor es el **proveedor**: se envían su
+identificación y su correo tal como figuran en el comprobante. El SRI la anula
+directamente, sin aceptación del proveedor, con el mismo plazo que la factura.
 
 ## Requisitos previos
 
@@ -83,7 +87,7 @@ avisa cuando ocurre, y la confirmación muestra cuál se usará.
 ## Quién puede anular en el SRI
 
 - **Superadministrador (nivel 3)**: siempre.
-- **Administrador (nivel 2)**: con permiso **Modificar** en Facturas de Venta.
+- **Administrador (nivel 2)**: con permiso **Modificar** en el módulo (Facturas de Venta o Liquidaciones de compra).
 - **Usuario (nivel 1)**: con permiso **Modificar** y, además, la casilla **Anular en el
   SRI** marcada en **Permisos de módulos → Acciones especiales**. Sin la casilla, el botón
   Anular le dice que pida a un administrador que la anule o le dé el permiso.
@@ -123,6 +127,7 @@ como antes (primero en el portal, luego con Anular).
 
 ## Historial de cambios
 
+- **1.1** (21-12-2026) — También en **Liquidaciones de compra** (receptor = proveedor). El sistema lee bien el XML guardado dentro de `<autorizaciones>`, que antes se ignoraba.
 - **1.0** (21-12-2026) — Primera versión: anulación en el SRI desde el botón Anular de
   Facturas de Venta, casilla *Anular en el SRI* por usuario y seguimiento automático de
   las solicitudes pendientes.

@@ -55,7 +55,8 @@ class SriAnulacionService
     public static function documento(string $modulo): DocumentoAnulableSri
     {
         return match ($modulo) {
-            'factura_venta' => new FacturaVentaAnulable(),
+            'factura_venta'      => new FacturaVentaAnulable(),
+            'liquidacion_compra' => new \App\Services\Sri\Anulacion\LiquidacionCompraAnulable(),
             default => throw new Exception('Este documento todavía no se puede anular en el SRI desde el sistema.'),
         };
     }
@@ -410,6 +411,7 @@ class SriAnulacionService
     {
         return [
             'tipoComprobante'        => $d['tipo_texto'],
+            'tipoCodigo'             => $d['tipo_comprobante'] ?? '', // por si la opción del portal lleva el código
             'fechaAutorizacion'      => date('d/m/Y', strtotime((string) $d['fecha_autorizacion'])),
             'claveAcceso'            => $d['clave_acceso'],
             'numeroAutorizacion'     => $d['clave_acceso'], // en comprobantes electrónicos, el número es la clave

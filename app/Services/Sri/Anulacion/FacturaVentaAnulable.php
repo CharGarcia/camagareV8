@@ -79,66 +79,9 @@ final class FacturaVentaAnulable implements DocumentoAnulableSri
         $this->service->anular($id, $idEmpresa, $idUsuario, true, null, false, $idAnulacionSri);
     }
 
-    /**
-     * Identificación del comprador, correo (campo adicional) y fecha de autorización del
-     * XML de la factura. Acepta el XML suelto o envuelto en <autorizacion><comprobante>.
-     * Público y estático para probarlo sin base de datos.
-     *
-     * @return array{identificacion?:string, correo?:string, fecha_autorizacion?:string}
-     */
+    /** Compatibilidad: el lector vive en XmlComprobanteSri (común a todos los comprobantes). */
     public static function datosDelXml(string $xml): array
     {
-        $xml = trim($xml);
-        if ($xml === '') {
-            return [];
-        }
-        $prev = libxml_use_internal_errors(true);
-        try {
-            $doc = simplexml_load_string($xml, \SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOCDATA);
-            if ($doc === false) {
-                return [];
-            }
-            $out = [];
-            // Envoltura de autorización: fecha y el comprobante dentro (como texto).
-            if ($doc->getName() === 'autorizacion' || isset($doc->comprobante)) {
-                $f = trim((string) ($doc->fechaAutorizacion ?? ''));
-                if ($f !== '' && ($ts = strtotime($f)) !== false) {
-                    $out['fecha_autorizacion'] = date('Y-m-d', $ts);
-                }
-                $interno = trim((string) ($doc->comprobante ?? ''));
-                if ($interno === '') {
-                    return $out;
-                }
-                $doc = simplexml_load_string($interno, \SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOCDATA);
-                if ($doc === false) {
-                    return $out;
-                }
-            }
-            $ident = trim((string) ($doc->infoFactura->identificacionComprador ?? ''));
-            if ($ident !== '') {
-                $out['identificacion'] = $ident;
-            }
-            // Correo: el campo «Correo del cliente» que pone el sistema y, si no, cualquier
-            // campo adicional cuyo nombre hable de correo/email.
-            $correo = null;
-            foreach ($doc->infoAdicional->campoAdicional ?? [] as $ca) {
-                $nombre = mb_strtolower(trim((string) ($ca['nombre'] ?? '')));
-                $valor = trim((string) $ca);
-                if ($nombre === 'correo del cliente') {
-                    $correo = $valor;
-                    break;
-                }
-                if ($correo === null && preg_match('/correo|e-?mail/u', $nombre) && Correos::primero($valor) !== null) {
-                    $correo = $valor;
-                }
-            }
-            if ($correo !== null && $correo !== '') {
-                $out['correo'] = $correo;
-            }
-            return $out;
-        } finally {
-            libxml_clear_errors();
-            libxml_use_internal_errors($prev);
-        }
+        return XmlComprobanteSri::datos($xml);
     }
 }

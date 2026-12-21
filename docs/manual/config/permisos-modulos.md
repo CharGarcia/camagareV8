@@ -7,7 +7,7 @@ tipo: modulo
 visibilidad: superadmin
 requiere_permiso_modulo: no
 etiquetas: permisos, accesos, roles, niveles, usuarios, modulos asignados, acceso total, buscar usuario, buscar por correo, buscar por cedula, identificacion, email, buscador, buscar empresa, ruc, razon social, nombre comercial, asignar empresa, empresa no asignada, crear usuario, invitacion, correo existente, pdf, imprimir, imprimir permisos, reporte de permisos, descargar permisos, acta de permisos, vendedores que puede ver, reporte de ventas por vendedor, supervisor de ventas, ver ventas de otros vendedores, jefe de ventas, pestañas que puede ver, ocultar pestañas, pestañas por usuario, pestañas del reporte de inventarios, no ve la pestaña, quitar pestaña a un usuario, vendedores que puede ver por reporte, ocultar vendedores a un usuario, limitar vendedores, coordinador de zona, ver solo algunos vendedores, acciones especiales, anular en el sri, permiso anular sri, casilla anular en el sri
-version: 1.14
+version: 1.15
 orden: 10
 estado: activo
 ---
@@ -122,8 +122,9 @@ aparecerá aquí sola, con el mismo funcionamiento.
 ## Acciones especiales (Anular en el SRI)
 
 También solo para usuarios de **nivel 1**, la tarjeta **Acciones especiales —
-Factura de venta** tiene la casilla **Anular en el SRI**. Marcada, el usuario puede
-usar el botón **Anular** para anular facturas autorizadas **en el SRI y en el sistema**
+Factura de venta** y **Acciones especiales — Liquidación de compra** tienen la casilla
+**Anular en el SRI**. Marcada, el usuario puede usar el botón **Anular** de ese módulo
+para anular documentos autorizados **en el SRI y en el sistema**
 (ver la guía *Anular en el SRI desde el sistema*).
 
 - **Sin marcarla, el usuario de nivel 1 no anula en el SRI**, aunque tenga permiso de
@@ -272,6 +273,7 @@ cambio se aplica en la siguiente página que abra.
 
 ## Historial de cambios
 
+- **1.15** (21-12-2026) — La tarjeta **Acciones especiales** incluye **Liquidación de compra** (casilla *Anular en el SRI*).
 - **1.14** (21-12-2026) — Nueva tarjeta **Acciones especiales** (usuarios de nivel 1) con la casilla **Anular en el SRI** de Facturas de Venta.
 - **1.13** (20-11-2026) — Nueva tarjeta **Pestañas que puede ver — Reporte de Ventas** con la casilla **Rentabilidad (costo y utilidad)**: al desmarcarla, el usuario deja de ver las agrupaciones de rentabilidad (costo, utilidad y margen) del Reporte de Ventas.
 - **1.12** — Las tarjetas **Pestañas que puede ver** incluyen **Proyectos** (Documentos, Avance) y **Centros de costo** (Documentos, Resumen).

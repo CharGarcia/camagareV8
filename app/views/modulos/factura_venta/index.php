@@ -1383,15 +1383,6 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
                                         <?php // Anulación en el SRI desde el botón Anular (docs/diseno/anulacion-sri-fase1.md).
                                               // El texto lo pone fvCargarAnulacionesSri() según haya o no clave SRI. ?>
                                         <div id="sri-aviso-anular-directo" class="small mt-2 pt-2 border-top border-warning border-opacity-25 d-none"></div>
-                                        <style>
-                                            /* Parpadeo suave del aviso «Anulación directa en el SRI» al abrir la pestaña (≈3,6 s). */
-                                            @keyframes fvAvisoAnularParpadeo {
-                                                0%, 100% { box-shadow: 0 0 0 0 rgba(25,135,84,0); transform: scale(1); }
-                                                50%      { box-shadow: 0 0 0 .35rem rgba(25,135,84,.35); transform: scale(1.015); }
-                                            }
-                                            .fv-aviso-anular-llamativo.fv-parpadea { animation: fvAvisoAnularParpadeo 1.2s ease-in-out 3; }
-                                            @media (prefers-reduced-motion: reduce) { .fv-aviso-anular-llamativo.fv-parpadea { animation: none; } }
-                                        </style>
                                     </div>
                                 </div>
                                 <!-- Columna izquierda -->
@@ -1569,6 +1560,7 @@ $page       = $pageOriginal;
 $totalPages = $totalPagesOriginal;
 ?>
 
+<script src="<?= BASE_URL ?>/js/anulacion-sri.js?v=<?= asset_ver('/js/anulacion-sri.js') ?>"></script>
 <script src="<?= BASE_URL ?>/js/components/detalle_columnas.js?v=<?= asset_ver('/js/components/detalle_columnas.js') ?>"></script>
 <script src="<?= BASE_URL ?>/js/components/ficha_producto_fila.js?v=<?= asset_ver('/js/components/ficha_producto_fila.js') ?>"></script>
 <?php require MVC_APP . '/views/partials/iva_modos_punto.php'; ?>
@@ -3727,219 +3719,15 @@ $totalPages = $totalPagesOriginal;
 
     // ”€”€ Historial SRI ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
 
-    // ── Anulación en el SRI desde el botón Anular (docs/diseno/anulacion-sri-fase1.md) ──
-
-    function fvAnEsc(t) {
-        return String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    }
-
-    /** Primer correo válido de un texto con varios (separados por espacio, coma o punto y coma). */
-    function fvPrimerCorreo(texto) {
-        return String(texto || '').split(/[\s,;]+/).find(c => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)) || '';
-    }
-
-    /**
-     * Pestaña SRI: aviso «puede anular directamente con el botón Anular» y la tabla de
-     * solicitudes de anulación enviadas al SRI. El aviso solo aparece en facturas
-     * autorizadas de producción.
-     */
-    async function fvCargarAnulacionesSri(id, cab) {
-        const aviso = document.getElementById('sri-aviso-anular-directo');
-        const wrap = document.getElementById('sri-anulaciones-wrap');
-        const tbody = document.getElementById('sri-tbody-anulaciones');
-        if (aviso) { aviso.classList.add('d-none'); aviso.innerHTML = ''; }
-        if (wrap) wrap.classList.add('d-none');
-        if (!id || !tbody) return;
-
-        let json;
-        try {
-            const resp = await fetch(`${B_URL}/${RUTA_MODULO}/historialAnulacionSriAjax?id=${encodeURIComponent(id)}`);
-            json = await resp.json();
-        } catch (e) { return; }
-        if (!json || !json.ok || String(FV_ID_ACTIVO) !== String(id)) return;
-
-        const filas = json.historial || [];
-        if (filas.length) {
-            const colores = {
-                completada: 'success', enviada: 'success', anulada_sri: 'warning', procesando: 'primary',
-                error_verificar: 'warning', rechazada_sri: 'danger', pendiente_receptor: 'info', sin_efecto: 'secondary',
-            };
-            tbody.innerHTML = filas.map(h => {
-                const c = colores[h.estado] || 'secondary';
-                const det = [h.mensaje_sri, h.mensaje_sistema].filter(Boolean).map(fvAnEsc).join('<br><span class="text-muted">') +
-                    (h.mensaje_sri && h.mensaje_sistema ? '</span>' : '');
-                return `<tr>
-                    <td class="ps-2">${fvAnEsc(h.created_at)}</td>
-                    <td>${fvAnEsc(h.usuario_nombre || '')}</td>
-                    <td><span class="badge bg-${c} bg-opacity-10 text-${c} border border-${c} border-opacity-25">${fvAnEsc(h.estado_texto)}</span></td>
-                    <td style="white-space:normal;">${det || '<span class="text-muted">—</span>'}
-                        <div class="text-muted" style="font-size:.7rem;">Receptor: ${fvAnEsc(h.identificacion_receptor || '')} · ${fvAnEsc(h.correo_receptor || '')}</div></td>
-                </tr>`;
-            }).join('');
-            if (wrap) wrap.classList.remove('d-none');
-        }
-
-        const esAutorizadaProd = String(cab?.estado || '').toLowerCase() === 'autorizado' && String(cab?.tipo_ambiente || '') === '2';
-        if (!aviso || !esAutorizadaProd || !json.habilitada) return;
-
-        let html;
-        if (json.credenciales) {
-            html = `<div class="fv-aviso-anular-llamativo d-flex align-items-center gap-2 p-2 rounded-3 bg-success bg-opacity-10 border border-success border-2 shadow-sm">
-                        <div class="d-flex align-items-center justify-content-center rounded-circle bg-success text-white flex-shrink-0" style="width:34px;height:34px;">
-                            <i class="bi bi-lightning-charge-fill fs-5"></i>
-                        </div>
-                        <div class="text-success-emphasis" style="font-size:.85rem;line-height:1.3;">
-                            <div class="fw-bold text-uppercase" style="letter-spacing:.02em;">Anulación directa en el SRI</div>
-                            Puede anular esta factura <strong>directamente con el botón
-                            <span class="badge bg-white text-warning-emphasis border border-warning align-middle"><i class="bi bi-slash-circle me-1"></i>Anular</span></strong>:
-                            el sistema la anula primero en el SRI y luego aquí, <strong>sin entrar al portal</strong>.
-                        </div>
-                    </div>`;
-            const correos = String(cab?.cliente_email || '').split(/[\s,;]+/).filter(c => c.includes('@'));
-            if (correos.length > 1) {
-                html += `<div class="text-muted mt-1"><i class="bi bi-envelope me-1"></i>El cliente tiene varios correos: al SRI se envía solo el primero (${fvAnEsc(fvPrimerCorreo(cab.cliente_email))}).</div>`;
-            }
-        } else {
-            html = '<i class="bi bi-key text-secondary me-1"></i>'
-                + 'Para anular en el SRI desde el sistema, registre la clave del SRI en <strong>Descargas SRI → Contraseña SRI</strong>. Mientras tanto, anúlela en el portal del SRI y luego pulse Anular.';
-        }
-        aviso.innerHTML = html;
-        aviso.classList.remove('d-none');
-        // Si la pestaña SRI ya está a la vista (se cargó estando abierta), parpadea ahora.
-        if (document.getElementById('m-tab-respuestas-sri')?.classList.contains('active')) fvParpadearAvisoAnular();
-    }
-
-    /** Hace parpadear unos segundos el aviso «Anulación directa en el SRI» (si está visible). */
-    function fvParpadearAvisoAnular() {
-        const caja = document.querySelector('#sri-aviso-anular-directo:not(.d-none) .fv-aviso-anular-llamativo');
-        if (!caja) return;
-        caja.classList.remove('fv-parpadea');
-        void caja.offsetWidth; // reinicia la animación
-        caja.classList.add('fv-parpadea');
-    }
-
-    // Cada vez que se abre la pestaña SRI del modal.
-    document.addEventListener('shown.bs.tab', (ev) => {
-        const destino = ev.target?.getAttribute('data-bs-target') || ev.target?.getAttribute('href') || '';
-        if (destino === '#m-tab-respuestas-sri') fvParpadearAvisoAnular();
-    });
-
-    /**
-     * Botón Anular con anulación en el SRI: confirma con los datos que se enviarán, muestra
-     * el avance del portal y el resultado. Devuelve true si la factura quedó anulada.
-     */
-    async function fvAnularEnSri(prep) {
-        const d = prep.datos || {};
-        const completar = prep.modo === 'completar_sistema';
-        const filas = [
-            ['Tipo de comprobante', d.tipo_comprobante], ['Fecha autorización', d.fecha_autorizacion],
-            ['Clave de acceso', d.clave_acceso], ['Identificación receptor', d.identificacion_receptor],
-        ].map(([k, v]) => `<tr><td class="text-muted pe-2 text-nowrap">${k}</td><td class="font-monospace text-break">${fvAnEsc(v)}</td></tr>`).join('');
-        const sinCorreo = !completar && !d.correo_receptor;
-
-        const conf = await Swal.fire({
-            title: completar ? '¿Anular en el sistema?' : '¿Anular en el SRI y en el sistema?',
-            html: completar
-                ? `${fvAnEsc(prep.mensaje)}<br>Se marcará como ANULADA y se reintegrará el stock al inventario.`
-                : `<div class="text-start small">
-                     <div class="alert alert-warning py-2 mb-2"><i class="bi bi-exclamation-triangle-fill me-1"></i>
-                       Se anulará <strong>primero en el SRI</strong> y luego en el sistema (stock, asiento y cobros). <strong>No se puede revertir.</strong></div>
-                     <div class="fw-bold mb-1">Datos que se enviarán al SRI${d.numero ? ' — factura ' + fvAnEsc(d.numero) : ''}:</div>
-                     <table class="table table-sm mb-1"><tbody>${filas}
-                       <tr><td class="text-muted pe-2 text-nowrap">Correo receptor</td><td>${sinCorreo
-                           ? '<input type="email" id="fv-anular-correo" class="form-control form-control-sm" placeholder="El cliente no tiene correo: escriba uno">'
-                           : fvAnEsc(d.correo_receptor)}</td></tr>
-                     </tbody></table>
-                   </div>`,
-            icon: 'warning',
-            width: 620,
-            showCancelButton: true,
-            confirmButtonColor: '#dc3545',
-            cancelButtonColor: '#6c757d',
-            confirmButtonText: '<i class="bi bi-slash-circle me-2"></i>Sí, anular',
-            cancelButtonText: 'Cancelar',
-            reverseButtons: true,
-            target: document.getElementById('modalNuevaFactura'),
-            preConfirm: () => {
-                if (!sinCorreo) return true;
-                const v = (document.getElementById('fv-anular-correo')?.value || '').trim();
-                if (!fvPrimerCorreo(v)) { Swal.showValidationMessage('Escriba un correo válido del receptor.'); return false; }
-                return fvPrimerCorreo(v);
-            }
+    // ── Anulación en el SRI desde el botón Anular: pieza común public/js/anulacion-sri.js ──
+    function fvCargarAnulacionesSri(id, cab) {
+        if (!window.CMG_AnulacionSri) return;
+        CMG_AnulacionSri.cargarPestana({
+            urlBase: `${B_URL}/${RUTA_MODULO}`, id, idActual: () => FV_ID_ACTIVO,
+            estado: cab?.estado, tipoAmbiente: cab?.tipo_ambiente, correo: cab?.cliente_email,
+            aviso: 'sri-aviso-anular-directo', wrap: 'sri-anulaciones-wrap', tbody: 'sri-tbody-anulaciones',
+            nombre: 'esta factura', pestana: '#m-tab-respuestas-sri'
         });
-        if (!conf.isConfirmed) return false;
-
-        const fd = new FormData();
-        fd.append('id', FV_ID_ACTIVO);
-        fd.append('token_guardado', window.CMG_nuevoTokenGuardado ? window.CMG_nuevoTokenGuardado() : '');
-        if (sinCorreo && typeof conf.value === 'string') fd.append('correo_receptor', conf.value);
-
-        Swal.fire({
-            title: completar ? 'Anulando en el sistema...' : 'Anulando en el SRI...',
-            html: '<div id="fv-anular-progreso" class="small text-muted">Conectando con el SRI...</div>'
-                + '<div class="progress mt-2" style="height:6px;"><div id="fv-anular-barra" class="progress-bar" style="width:5%"></div></div>'
-                + '<div class="small text-muted mt-2">No cierre esta ventana; puede tardar hasta un par de minutos.</div>',
-            allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false,
-            target: document.getElementById('modalNuevaFactura'),
-            didOpen: () => Swal.showLoading()
-        });
-
-        let fin = null;
-        try {
-            const resp = await fetch(`${B_URL}/${RUTA_MODULO}/anularEnSriAjax`, { method: 'POST', body: fd });
-            const reader = resp.body.getReader();
-            const dec = new TextDecoder();
-            let buf = '';
-            while (true) {
-                const { value, done } = await reader.read();
-                if (done) break;
-                buf += dec.decode(value, { stream: true });
-                let p;
-                while ((p = buf.indexOf('\n')) >= 0) {
-                    const linea = buf.slice(0, p).trim();
-                    buf = buf.slice(p + 1);
-                    if (!linea) continue;
-                    let ev; try { ev = JSON.parse(linea); } catch (e) { continue; }
-                    if (ev.type === 'progress') {
-                        const t = document.getElementById('fv-anular-progreso'); if (t) t.textContent = ev.message || '';
-                        const b = document.getElementById('fv-anular-barra'); if (b) b.style.width = Math.max(5, Math.min(100, ev.pct || 0)) + '%';
-                    } else if (ev.type === 'finish') {
-                        fin = ev;
-                    }
-                }
-            }
-            if (!fin && buf.trim()) { try { fin = JSON.parse(buf.trim()); } catch (e) {} }
-        } catch (err) {
-            console.error(err);
-        }
-
-        if (!fin) {
-            await Swal.fire({
-                icon: 'warning', title: 'Sin respuesta',
-                text: 'Se perdió la conexión mientras se anulaba. No vuelva a pulsar Anular todavía: abra la factura en unos minutos y revise «Solicitudes de anulación en el SRI» en la pestaña SRI.',
-                target: document.getElementById('modalNuevaFactura')
-            });
-            return false;
-        }
-        if (fin.ok && fin.estado === 'completada') {
-            await Swal.fire({
-                icon: 'success', title: 'Anulada', timer: 4000,
-                html: 'Factura anulada <strong>en el SRI y en el sistema</strong>. Inventario reintegrado.'
-                    + (fin.mensaje_sri ? `<div class="small text-muted mt-2">SRI: ${fvAnEsc(fin.mensaje_sri)}</div>` : ''),
-                target: document.getElementById('modalNuevaFactura')
-            });
-            return true;
-        }
-        const avisoEstado = ['error_verificar', 'anulada_sri', 'procesando', 'enviada', 'pendiente_receptor'].includes(fin.estado);
-        await Swal.fire({
-            icon: avisoEstado ? 'warning' : 'error',
-            title: avisoEstado ? 'Anulación pendiente' : 'No se anuló',
-            text: fin.mensaje || 'No se pudo completar la anulación.',
-            confirmButtonColor: '#d33',
-            target: document.getElementById('modalNuevaFactura')
-        });
-        if (FV_ID_ACTIVO) fvCargarAnulacionesSri(FV_ID_ACTIVO, window.FV_CAB_ACTIVA || null);
-        return false;
     }
 
     async function fvCargarHistorialSri(id) {
@@ -7839,63 +7627,20 @@ $totalPages = $totalPagesOriginal;
 
         const fueraDeReglas = infraccionesNormativa.length > 0;
 
-        // ── ¿Se anula también en el SRI? (docs/diseno/anulacion-sri-fase1.md) ──
+        // ── ¿Se anula también en el SRI? Pieza común public/js/anulacion-sri.js ──
         // Fuera de las reglas (excepción del superadmin) el SRI la rechazaría: flujo de siempre.
-        if (!fueraDeReglas) {
-            Swal.fire({
-                title: 'Revisando la factura...',
-                html: 'Consultando su estado en el SRI.',
-                allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false,
-                target: document.getElementById('modalNuevaFactura'),
-                didOpen: () => Swal.showLoading()
+        if (!fueraDeReglas && window.CMG_AnulacionSri) {
+            const rSri = await CMG_AnulacionSri.intentar({
+                urlBase: `${B_URL}/${RUTA_MODULO}`, id: FV_ID_ACTIVO, modal: 'modalNuevaFactura',
+                nombre: 'la factura', boton: 'btnAnularFacturaModal',
+                alFallar: () => fvCargarAnulacionesSri(FV_ID_ACTIVO, window.FV_CAB_ACTIVA || null)
             });
-            let prep = null;
-            try {
-                const fdp = new FormData();
-                fdp.append('id', FV_ID_ACTIVO);
-                const rp = await fetch(`${B_URL}/${RUTA_MODULO}/prepararAnulacionAjax`, { method: 'POST', body: fdp });
-                prep = await rp.json();
-            } catch (e) {
-                prep = null;
+            if (rSri === 'anulada') {
+                modalMain.hide();
+                if (typeof window.FV_fetchSearch === 'function') window.FV_fetchSearch(window.FV_currentPage || 1);
+                else location.reload();
             }
-            Swal.close();
-
-            if (!prep || !prep.ok) {
-                await Swal.fire({
-                    icon: 'error', title: 'No se pudo revisar la factura',
-                    text: (prep && prep.mensaje) || 'Error de conexión. Intente nuevamente.',
-                    target: document.getElementById('modalNuevaFactura')
-                });
-                return;
-            }
-            if (prep.modo === 'sri_y_sistema' || prep.modo === 'completar_sistema') {
-                const btnA = document.getElementById('btnAnularFacturaModal');
-                const htmlA = btnA?.innerHTML;
-                if (btnA) { btnA.disabled = true; btnA.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Anulando...'; }
-                try {
-                    if (await fvAnularEnSri(prep)) {
-                        modalMain.hide();
-                        if (typeof window.FV_fetchSearch === 'function') window.FV_fetchSearch(window.FV_currentPage || 1);
-                        else location.reload();
-                    }
-                } finally {
-                    if (btnA) { btnA.disabled = false; btnA.innerHTML = htmlA; }
-                }
-                return;
-            }
-            if (prep.modo !== 'solo_sistema') {
-                const titulos = {
-                    sin_permiso_sri: 'Anulación en el SRI', sin_credenciales: 'Falta la clave del SRI',
-                    en_curso: 'Anulación en curso', bloqueado: 'No se puede anular',
-                };
-                await Swal.fire({
-                    icon: prep.modo === 'bloqueado' ? 'error' : 'info',
-                    title: titulos[prep.modo] || 'Anular',
-                    text: prep.mensaje || '',
-                    target: document.getElementById('modalNuevaFactura')
-                });
-                return;
-            }
+            if (rSri !== 'solo_sistema') return;
             // solo_sistema: borrador, pruebas o ya anulada en el portal → como siempre.
         }
 
