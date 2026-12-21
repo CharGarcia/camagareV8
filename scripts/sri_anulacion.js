@@ -45,6 +45,8 @@ function paso(pct, msg) {
     _paso = msg.replace(/\.\.\.$/, '');
     C.reportarProgreso(pct, msg);
 }
+let _aceptarConfirmacion = false; // solo al pulsar «Enviar»
+const _dialogos = [];             // ventanas del navegador vistas (para el resultado)
 let _enviado = false; // se pulsó «Solicitar»: a partir de aquí un error = indeterminado
 
 process.on('exit', () => { if (_browser) _browser.close().catch(() => {}); });
@@ -86,6 +88,17 @@ async function main(cfg) {
     });
     const page = await context.newPage();
     _page = page;
+    // Ventanas nativas del navegador (confirm/alert). Se acepta SOLO la pregunta del SRI
+    // «¿está seguro de enviar la solicitud de anulación?» y solo al pulsar «Enviar»
+    // (21-12-2026: Playwright las rechaza por defecto y el SRI no enviaba nada).
+    page.on('dialog', async d => {
+        const msg = d.message() || '';
+        const esLaPregunta = _aceptarConfirmacion && d.type() === 'confirm'
+            && /seguro de enviar la solicitud de anulaci/.test(C.normalizar(msg));
+        _dialogos.push((esLaPregunta ? '[aceptada] ' : '[cerrada] ') + msg.substring(0, 200));
+        C.debugLog('Ventana del navegador ' + d.type() + ': ' + msg.substring(0, 200));
+        if (esLaPregunta) await d.accept().catch(() => {}); else await d.dismiss().catch(() => {});
+    });
     // Ninguna acción espera más de 20 s (ni 30 s una navegación): si el portal no responde,
     // falla ese paso con su nombre en vez de consumir todo el tiempo.
     page.setDefaultTimeout(20000);
@@ -214,6 +227,7 @@ async function main(cfg) {
         }
         for (const t of await textosVisibles(page)) textosAntes.add(t);
         await C.captura(page, 'paso_confirmacion');
+        _aceptarConfirmacion = true;
         await enviar.click();
         await C.pausa(1500);
         await C.captura(page, 'paso_tras_enviar');
@@ -232,7 +246,7 @@ async function main(cfg) {
         enviado: true,
         valores,
         mensaje: respuesta.mensaje,
-        dialogo: respuesta.dialogo || null,
+        dialogo: respuesta.dialogo || (_dialogos.length ? _dialogos.join(' | ') : null),
     });
 }
 
