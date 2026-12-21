@@ -107,13 +107,13 @@ async function main(cfg) {
     if (!ctx) {
         // Puede que la pantalla muestre primero un menú: entrar a la opción de solicitud.
         await clicPorTexto(page, /solicitud de anulaci|solicitar anulaci/);
-        await C.pausa(2500);
-        ctx = await buscarFormulario(page);
+        ctx = await buscarFormulario(page, 10000);
     }
     if (!ctx) {
         await C.captura(page, 'ERROR_formulario_no_encontrado');
         return C.emitir({ ok: false, resultado: 'no_enviada', enviado: false,
-            error: 'No se encontró el formulario «Solicitud de anulación de comprobantes» en el portal del SRI.' });
+            error: 'No se encontró el formulario «Solicitud de anulación de comprobantes» en el portal del SRI. '
+                + await describirPantalla(page) });
     }
 
     if (await C.detectaCaptcha(page)) {
@@ -124,7 +124,7 @@ async function main(cfg) {
 
     paso(55, 'Llenando la solicitud...');
     const errLlenado = await llenarFormulario(page, ctx, cfg);
-    ctx = (await buscarFormulario(page)) || ctx; // el select de tipo puede repintar el formulario
+    ctx = (await buscarFormulario(page, 3000)) || ctx; // el select de tipo puede repintar el formulario
     const valores = await leerValores(ctx);
     await C.captura(page, 'formulario_lleno');
 
@@ -168,41 +168,92 @@ async function main(cfg) {
 
 // ── Formulario ────────────────────────────────────────────────────────────────
 
-/** Página o frame que contiene el campo «Clave acceso» del formulario; null si no está. */
-async function buscarFormulario(page) {
-    for (const frame of page.frames()) {
-        const el = await campo(frame, ETIQUETAS.clave, 'input');
-        if (el) return frame;
-    }
+/** Página o frame con el campo «Clave acceso»; espera hasta `ms` a que JSF lo pinte. */
+async function buscarFormulario(page, ms = 20000) {
+    const fin = Date.now() + ms;
+    do {
+        for (const frame of page.frames()) {
+            const el = await campo(frame, ETIQUETAS.clave, 'input');
+            if (el) return frame;
+        }
+        await C.pausa(700);
+    } while (Date.now() < fin);
     return null;
 }
 
 /**
- * Control (input/select) que sigue a la etiqueta cuyo texto normalizado empieza con
- * `etiqueta` (las etiquetas llevan «*» de obligatorio delante).
+ * Control (input/select) de la etiqueta `etiqueta`. Tolera variaciones del texto del SRI
+ * («Clave Acceso», «Clave de acceso:», «* No. Autorización», «Número de autorización»):
+ * 1. etiqueta con exactamente esas palabras (sin «de», «del», «*», «:», puntos);
+ * 2. etiqueta corta que contiene todas esas palabras;
+ * 3. control cuyo id/name/placeholder/title las contiene (p. ej. «txtClaveAcceso»).
  */
 async function campo(ctx, etiqueta, tag) {
     const handle = await ctx.evaluateHandle(([etq, tg]) => {
-        const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-            .toLowerCase().replace(/[*:]/g, '').replace(/\s+/g, ' ').trim();
-        const candidatos = Array.from(document.querySelectorAll('label, td, th, span, div, p'))
-            .filter(e => !e.querySelector('input, select, textarea') && norm(e.textContent) === etq);
-        for (const lab of candidatos) {
+        const VACIAS = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'al', 'y']);
+        const SIN = { numero: 'no', nro: 'no', num: 'no' };
+        const palabras = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
+            .replace(/[^a-z0-9]+/g, ' ').trim().split(' ')
+            .filter(w => w && !VACIAS.has(w)).map(w => SIN[w] || w);
+        const buscadas = palabras(etq);
+        const visible = c => c.type !== 'hidden' && c.offsetParent !== null && !c.disabled;
+        const controles = Array.from(document.querySelectorAll(tg)).filter(visible);
+        if (!controles.length) return null;
+
+        const siguiente = lab => {
             if (lab.tagName === 'LABEL' && lab.htmlFor) {
                 const porFor = document.getElementById(lab.htmlFor);
-                if (porFor && porFor.tagName.toLowerCase() === tg) return porFor;
+                if (porFor && porFor.tagName.toLowerCase() === tg && visible(porFor)) return porFor;
             }
-            // El siguiente control del tipo pedido en el orden del documento.
-            const todos = Array.from(document.querySelectorAll(tg))
-                .filter(c => c.type !== 'hidden' && c.offsetParent !== null);
-            const sig = todos.find(c => lab.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
-            if (sig) return sig;
+            return controles.find(c => lab.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) || null;
+        };
+        const etiquetas = Array.from(document.querySelectorAll('label, td, th, span, div, p, b, strong'))
+            .filter(e => !e.querySelector('input, select, textarea') && (e.textContent || '').length <= 60);
+
+        // 1 y 2: por la etiqueta visible.
+        for (const exacta of [true, false]) {
+            for (const lab of etiquetas) {
+                const p = palabras(lab.textContent);
+                if (!p.length) continue;
+                const ok = exacta
+                    ? p.length === buscadas.length && buscadas.every(w => p.includes(w))
+                    : p.length <= buscadas.length + 3 && buscadas.every(w => p.includes(w));
+                if (!ok) continue;
+                const c = siguiente(lab);
+                if (c) return c;
+            }
+        }
+        // 3: por los atributos del propio control (id de JSF, name, placeholder…).
+        const claves = buscadas.filter(w => w !== 'no');
+        for (const c of controles) {
+            const attr = [c.id, c.name, c.placeholder, c.title, c.getAttribute('aria-label')].join(' ');
+            const junto = palabras(attr).join('');
+            if (claves.length && claves.every(w => junto.includes(w))) return c;
         }
         return null;
     }, [etiqueta, tag]).catch(() => null);
     if (!handle) return null;
-    const el = handle.asElement();
-    return el || null;
+    return handle.asElement() || null;
+}
+
+/** Textos cortos visibles y cantidad de campos de la página, para el mensaje de error. */
+async function describirPantalla(page) {
+    const partes = [];
+    for (const frame of page.frames()) {
+        const d = await frame.evaluate(() => {
+            const vis = e => e.offsetParent !== null;
+            const textos = Array.from(document.querySelectorAll('label, h1, h2, h3, legend, th, .ui-outputlabel, .ui-panel-title'))
+                .filter(vis).map(e => (e.textContent || '').replace(/\s+/g, ' ').trim())
+                .filter(t => t && t.length <= 50);
+            return {
+                textos: Array.from(new Set(textos)).slice(0, 15),
+                campos: Array.from(document.querySelectorAll('input, select')).filter(e => e.type !== 'hidden' && vis(e)).length,
+            };
+        }).catch(() => null);
+        if (d && (d.textos.length || d.campos)) partes.push(`${d.campos} campos; textos: ${d.textos.join(' | ') || '(ninguno)'}`);
+    }
+    return ('Página ' + page.url().split('?')[0] + ' — ' + (partes.join(' // ') || 'sin contenido')).substring(0, 600);
 }
 
 async function escribir(ctx, etiqueta, valor) {
@@ -244,7 +295,7 @@ async function llenarFormulario(page, ctx, cfg) {
     await sel.selectOption(opcion.v);
     cfg._tipoElegido = opcion.t; // la relectura compara contra la opción elegida
     await C.pausa(1500); // el cambio de tipo puede repintar el formulario por AJAX
-    ctx = (await buscarFormulario(page)) || ctx;
+    ctx = (await buscarFormulario(page, 3000)) || ctx;
 
     // 2. Campos de texto. La fecha lleva un calendario: Escape lo cierra.
     const err = await escribir(ctx, ETIQUETAS.fecha, cfg.fechaAutorizacion)
