@@ -155,39 +155,85 @@ async function loginKeycloak(page, usuario, clave) {
 }
 
 /**
- * Abre el portal, inicia sesión si hace falta y llega a `urlDestino` (una página de
- * comprobantes-electronicos-internet). El SRI puede encadenar dos logins seguidos
- * (portal y aplicación de comprobantes): se resuelven hasta 3.
- * Devuelve { estado: 'ok' } o { estado: 'credenciales', detalle }.
+ * Abre el portal, inicia sesión y llega a `urlDestino` (una página de
+ * comprobantes-electronicos-internet). Mismos pasos que sri_scraper.js, que funciona en
+ * producción: portal → menú Facturación electrónica → login Keycloak → esperar la
+ * redirección → ir al destino (la sesión ya vale para la aplicación de comprobantes).
+ *
+ * La clave se escribe UNA SOLA VEZ. Si el SRI vuelve a mostrar el login, se detiene con
+ * captura: reintentar el ingreso varias veces puede hacer que el SRI bloquee al usuario
+ * (21-12-2026: la versión anterior reingresaba hasta 6 veces y terminaba en el login).
+ *
+ * Devuelve { estado: 'ok' } | { estado: 'credenciales', detalle } | { estado: 'error', detalle }.
  */
 async function entrarA(page, usuario, clave, urlDestino) {
+    const destino = urlDestino.split('?')[0];
+    const enLogin = () => page.url().includes('/auth/realms/');
+    const esperar = async (cond, ms) => {
+        const fin = Date.now() + ms;
+        while (Date.now() < fin) {
+            if (await cond()) return true;
+            await pausa(500);
+        }
+        return false;
+    };
+    const hayMenu = () => page.evaluate(() => !!document.querySelector('.sri-menu-icon-facturacion-electronica')).catch(() => false);
+
+    // 1. Portal: o muestra el inicio (con menú) o manda directo al login.
     await ir(page, PORTAL_URL, 30000);
     await pausa(1000);
-
-    for (let vuelta = 0; vuelta < 6; vuelta++) {
-        const url = page.url();
-        if (url.includes('/auth/realms/')) {
-            reportarProgreso(15, 'Ingresando con el RUC y la clave del SRI...');
-            const r = await loginKeycloak(page, usuario, clave);
-            if (r.estado !== 'ok') return r;
-            await pausa(1500);
-            continue;
-        }
-        if (url.startsWith(urlDestino.split('?')[0])) {
-            return { estado: 'ok' };
-        }
-        // En el portal (con sesión o recién logueado): ir directo al destino.
-        const menu = await page.$('.sri-menu-icon-facturacion-electronica').catch(() => null);
-        if (menu || url.includes('/sri-en-linea/') || url.includes('comprobantes-electronicos-internet')) {
-            await ir(page, urlDestino, 30000);
-            await pausa(1500);
-            continue;
-        }
-        await pausa(1500);
+    const reconocido = await esperar(async () => enLogin() || await hayMenu(), 15000);
+    if (!reconocido) {
+        await captura(page, 'ERROR_inicio_no_reconocido');
+        return { estado: 'error', detalle: 'No se reconoció la página de inicio del SRI. Última dirección: ' + page.url().split('?')[0] };
     }
-    return page.url().startsWith(urlDestino.split('?')[0])
-        ? { estado: 'ok' }
-        : { estado: 'error', detalle: 'No se pudo llegar a la pantalla del SRI. Última dirección: ' + page.url().split('?')[0] };
+
+    // 2. Desde el inicio, entrar por el menú (como un usuario): lleva al login.
+    if (!enLogin()) {
+        try {
+            await page.evaluate(() => document.querySelector('.sri-menu-icon-facturacion-electronica').closest('a.ui-panelmenu-header-link').click());
+            await page.waitForSelector('a[href*="redireccion=57"]', { timeout: 10000 });
+            await pausa(500);
+            await page.click('a[href*="redireccion=57"]');
+        } catch (e) {
+            debugLog('Menú de Facturación electrónica no disponible; se va directo al destino.');
+            await ir(page, urlDestino, 30000);
+        }
+        await esperar(() => enLogin() || page.url().includes('comprobantes-electronicos-internet'), 15000);
+    }
+
+    // 3. Login (una sola vez) y esperar a que el SRI salga de la pantalla de ingreso.
+    if (enLogin()) {
+        reportarProgreso(15, 'Ingresando con el RUC y la clave del SRI...');
+        const r = await loginKeycloak(page, usuario, clave);
+        if (r.estado !== 'ok') return r;
+        const salio = await esperar(() => !enLogin(), 25000);
+        if (!salio) {
+            await captura(page, 'ERROR_login_sin_redireccion');
+            return { estado: 'error', detalle: 'El SRI recibió el ingreso pero no salió de la pantalla de inicio de sesión. No se volvió a intentar para no bloquear el usuario.' };
+        }
+        await pausa(1000);
+    }
+
+    // 4. Ir a la pantalla de destino con la sesión ya abierta.
+    if (!page.url().startsWith(destino)) {
+        reportarProgreso(30, 'Abriendo Facturación electrónica...');
+        await ir(page, urlDestino, 30000);
+    }
+    const llego = await esperar(() => page.url().startsWith(destino), 25000);
+    if (llego) return { estado: 'ok' };
+
+    const pideLogin = enLogin() && await page.evaluate(() => {
+        const b = document.querySelector('#kc-login');
+        return !!b && b.offsetParent !== null;
+    }).catch(() => false);
+    await captura(page, pideLogin ? 'ERROR_pide_ingreso_otra_vez' : 'ERROR_destino_no_alcanzado');
+    return {
+        estado: 'error',
+        detalle: pideLogin
+            ? 'El SRI volvió a pedir el RUC y la clave al abrir la anulación. No se reintentó para no bloquear el usuario.'
+            : 'No se pudo llegar a la pantalla de anulación del SRI. Última dirección: ' + page.url().split('?')[0],
+    };
 }
 
 /** Normaliza un texto para comparar: minúsculas, sin tildes, espacios simples. */
