@@ -449,6 +449,9 @@ class ReporteCarteraRepository extends BaseRepository
                        'Saldo Inicial', s.saldo_inicial, s.id, {$eSi}
                 FROM saldos_iniciales_cxc s
                 WHERE s.id_empresa = :emp4 AND s.eliminado = false {$wSi} {$fSi} {$dSi} {$vSi}
+                  -- Con la factura real del mismo número, el cargo es la factura (no dos veces).
+                  -- Un cobro hecho al saldo inicial sigue como abono: deja ver el cobro doble.
+                  AND " . AbonosVentaSql::saldoInicialSinFacturaReal('s') . "
 
                 UNION ALL
 
@@ -674,6 +677,7 @@ class ReporteCarteraRepository extends BaseRepository
                            s.saldo_inicial
                     FROM saldos_iniciales_cxc s
                     WHERE s.id_empresa = :pe3 AND s.eliminado = false {$wS} {$fS} {$dS} {$vS}
+                      AND " . AbonosVentaSql::saldoInicialSinFacturaReal('s') . " -- manda la factura real del mismo número
                 ),
                 abonos AS (
                     -- COBROS

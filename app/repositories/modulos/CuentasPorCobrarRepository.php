@@ -613,6 +613,7 @@ class CuentasPorCobrarRepository extends BaseRepository
     {
         $params = [];
         $where  = "s.id_empresa IN ({$this->phIn($idsEmpresa, 'si_emp', $params)}) AND s.eliminado = false";
+        $where .= " AND " . AbonosVentaSql::saldoInicialSinFacturaReal('s'); // con la factura real del mismo número, manda la factura
         $where .= $this->condAlcanceUsuario($filtros, "s", "created_by", "prop_si_stats", $params, false);
         $where .= $this->condVendedorSaldoInicial($filtros, 'ven_si_stats', $params);
 
@@ -718,6 +719,7 @@ class CuentasPorCobrarRepository extends BaseRepository
     {
         $params = [];
         $where  = "s.id_empresa IN ({$this->phIn($idsEmpresa, 'si_emp', $params)}) AND s.eliminado = false";
+        $where .= " AND " . AbonosVentaSql::saldoInicialSinFacturaReal('s'); // con la factura real del mismo número, manda la factura
         $where .= $this->condAlcanceUsuario($filtros, 's', 'created_by', 'prop_si_ant', $params, false);
         $vencSi = $this->sqlVencimientoSaldoInicial($filtros);
         $where .= $this->condVendedorSaldoInicial($filtros, 'ven_si_ant', $params);
@@ -1602,6 +1604,7 @@ class CuentasPorCobrarRepository extends BaseRepository
 
         $params = [];
         $where  = "s.id_empresa IN ({$this->phIn($this->idsEmpresa($idsEmpresa), 'si_emp', $params)}) AND s.eliminado = false";
+        $where .= " AND " . AbonosVentaSql::saldoInicialSinFacturaReal('s'); // con la factura real del mismo número, manda la factura
         $where .= $this->condAlcanceUsuario($filtros, 's', 'created_by', 'prop_si', $params, false);
         $where .= $this->condVendedorSaldoInicial($filtros, 'ven_si', $params);
         [$fCob, $fRet, $fNc] = $this->corteSaldoInicialCxc($filtros, $params);

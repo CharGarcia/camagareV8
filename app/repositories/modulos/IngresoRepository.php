@@ -727,6 +727,8 @@ class IngresoRepository extends BaseRepository
                     WHERE s.id_cliente = :id_cliente
                       AND s.id_empresa = :id_empresa
                       AND s.eliminado = FALSE
+                      -- Con la factura real del mismo número, manda la factura (no se cobra dos veces).
+                      AND " . AbonosVentaSql::saldoInicialSinFacturaReal('s') . "
                       AND (s.saldo_inicial - COALESCE(csi.total_cobrado, 0) - COALESCE(rsi.total_retenido, 0) - COALESCE(ncsi.total_nc, 0)) > 0
 
                     UNION ALL
@@ -870,6 +872,7 @@ class IngresoRepository extends BaseRepository
                           )
                     WHERE s.id_empresa = :id_empresa
                       AND s.eliminado = FALSE
+                      AND " . AbonosVentaSql::saldoInicialSinFacturaReal('s') . "
                       AND (s.saldo_inicial - COALESCE(csi.total_cobrado, 0) - COALESCE(rsi.total_retenido, 0) - COALESCE(ncsi.total_nc, 0)) > 0
 
                     UNION
@@ -1363,6 +1366,10 @@ class IngresoRepository extends BaseRepository
                           )
                     WHERE s.id_empresa = :id_empresa
                       AND s.eliminado = FALSE
+                      -- Con la factura real del mismo número, manda la factura. También cubre la
+                      -- revalidación del saldo al guardar (getSaldoPendienteDocumento): un saldo
+                      -- inicial duplicado ya no se puede cobrar ni desde una pantalla abierta antes.
+                      AND " . AbonosVentaSql::saldoInicialSinFacturaReal('s') . "
                       AND (s.saldo_inicial - COALESCE(csi.total_cobrado, 0) - COALESCE(rsi.total_retenido, 0) - COALESCE(ncsi.total_nc, 0)) > 0
                       $filtroBusqCxc
                       $alcSi

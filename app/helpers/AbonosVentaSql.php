@@ -345,6 +345,31 @@ final class AbonosVentaSql
     }
 
     /**
+     * Condición «manda la factura real» para un saldo inicial CxC (`saldos_iniciales_cxc`, alias
+     * `$aliasSi`): es verdadera mientras NO exista en la misma empresa una factura de venta de
+     * PRODUCCIÓN, no anulada, del mismo cliente y con el mismo número normalizado.
+     *
+     * Si la factura real entró al sistema después de cargar el saldo inicial (migración, carga
+     * de facturas), la misma deuda quedaba dos veces en la cartera y se podía cobrar dos veces
+     * (caso 21-12-2026: un Ingreso cobró la factura y otro el saldo inicial). Con la factura
+     * real presente, el saldo inicial deja de contar como pendiente: lo que se debe y se cobra
+     * es la factura. Una factura de PRUEBAS con el mismo número no lo oculta (coincidencia de
+     * numeración). Usa el índice `idx_ventas_cab_numero_norm`
+     * (database/migrations/20260903_indices_documento_solo_digitos.sql).
+     */
+    public static function saldoInicialSinFacturaReal(string $aliasSi = 's'): string
+    {
+        $a = preg_replace('/[^a-z0-9_]/i', '', $aliasSi) ?: 's';
+        return "NOT EXISTS (SELECT 1 FROM ventas_cabecera vfr
+                 WHERE vfr.id_empresa = {$a}.id_empresa
+                   AND vfr.eliminado = false
+                   AND vfr.estado <> 'anulado'
+                   AND vfr.tipo_ambiente = '" . AmbienteReporte::PRODUCCION . "'
+                   AND vfr.id_cliente = {$a}.id_cliente
+                   AND " . self::numFactura('vfr') . " = " . self::normalizar("{$a}.nro_documento") . ")";
+    }
+
+    /**
      * Subconsulta escalar (correlacionada con la factura `$alias`) con lo que ya se trasladó
      * de su saldo a favor al anticipo del cliente (ingresos vigentes). Se SUMA al saldo:
      *   saldo = total + ND − cobros − retenciones − NC + trasladado.

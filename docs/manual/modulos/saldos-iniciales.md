@@ -6,7 +6,7 @@ ruta_modulo: modulos/saldos-iniciales
 tipo: modulo
 visibilidad: admin
 etiquetas: saldos iniciales, apertura, arranque, migracion, cartera inicial, stock inicial, empezar a usar el sistema, numero del cobro, numero del pago, vista previa del numero, secuencial del egreso, secuencial del ingreso, pago duplicado, cobro duplicado, doble clic, no deja pagar saldo inicial, disponible 0, saldo inicial duplicado, cargado dos veces, importar dos veces, documento repetido, ya esta registrado como saldo inicial, ya existe en el sistema
-version: 1.9
+version: 1.10
 orden: 10
 estado: activo
 ---
@@ -85,6 +85,29 @@ Al **importar** un Excel, las filas repetidas (dentro del mismo archivo o con
 cargas anteriores) se informan como error de esa fila y el resto se carga
 normalmente, así que volver a subir el mismo archivo no duplica nada.
 
+## Si la factura real entra después del saldo inicial
+
+La validación anterior revisa al **cargar** el saldo inicial. Si la factura real
+llega al sistema **después** (por la migración o la carga de facturas, por
+ejemplo), el mismo documento quedaba dos veces en la cartera: como factura y como
+saldo inicial. Cada uno se podía cobrar aparte, y un mismo documento llegó a
+cobrarse dos veces.
+
+Desde la versión 1.10 **manda la factura real**: cuando existe una factura de venta
+de **producción**, no anulada, del **mismo cliente** y con el **mismo número**, su
+saldo inicial deja de contar como pendiente en **Cuentas por Cobrar**, en el
+**Reporte de Cartera**, en el buscador de documentos de **Ingresos** y en los cobros
+por **WhatsApp**. Lo que se debe y se cobra es la factura.
+
+- El saldo inicial **sigue en esta pantalla**, para que lo revise y lo elimine.
+- Una factura de **pruebas** con el mismo número, o una de **otro cliente**, no lo
+  oculta: es una coincidencia de numeración.
+- Si la factura real se **anula**, el saldo inicial vuelve a contar.
+- Un cobro que ya se registró contra ese saldo inicial **no desaparece**: en el
+  estado de cuenta del Reporte de Cartera queda como abono, y deja ver un **saldo a
+  favor** si el documento se cobró dos veces. Anule el Ingreso repetido en
+  **Ingresos** y luego elimine el saldo inicial aquí.
+
 El **stock inicial** (inventario) se importa distinto, **todo o nada**: si alguna fila
 tiene error (producto o bodega inexistente, cantidad inválida), no se graba ninguna y
 se listan los errores. Corrija el archivo y vuelva a cargarlo completo; como no entró
@@ -118,6 +141,7 @@ nada, no se duplica el stock.
 
 ## Historial de cambios
 
+- **1.10** — Un saldo inicial por cobrar cuya **factura real** (de producción, del mismo cliente y número) entró después al sistema deja de contar como pendiente en Cuentas por Cobrar, Reporte de Cartera, Ingresos y WhatsApp: manda la factura. Antes la deuda quedaba dos veces y se podía cobrar dos veces. Nueva sección *Si la factura real entra después del saldo inicial* (21-12-2026).
 - **1.9** — La importación del **stock inicial** desde Excel es **todo o nada**: si alguna fila tiene error, no se graba ninguna y se listan los errores; antes entraban las filas buenas y, al corregir y volver a cargar el archivo, se duplicaban.
 - **1.8** — Eliminar un saldo inicial de inventario solo acepta **movimientos de apertura** (saldo inicial). Antes el servidor aceptaba el número de cualquier movimiento del Kardex (de una factura, compra o transferencia) y lo anulaba dejando ese documento sin su movimiento.
 - **1.7** — Las cuentas por pagar de saldos iniciales ya se pueden pagar también desde **Egresos**: aparecen en el buscador de facturas de compra pendientes. Su pendiente se actualiza al pagar, editar o anular ese egreso.

@@ -1383,6 +1383,15 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
                                         <?php // Anulación en el SRI desde el botón Anular (docs/diseno/anulacion-sri-fase1.md).
                                               // El texto lo pone fvCargarAnulacionesSri() según haya o no clave SRI. ?>
                                         <div id="sri-aviso-anular-directo" class="small mt-2 pt-2 border-top border-warning border-opacity-25 d-none"></div>
+                                        <style>
+                                            /* Parpadeo suave del aviso «Anulación directa en el SRI» al abrir la pestaña (≈3,6 s). */
+                                            @keyframes fvAvisoAnularParpadeo {
+                                                0%, 100% { box-shadow: 0 0 0 0 rgba(25,135,84,0); transform: scale(1); }
+                                                50%      { box-shadow: 0 0 0 .35rem rgba(25,135,84,.35); transform: scale(1.015); }
+                                            }
+                                            .fv-aviso-anular-llamativo.fv-parpadea { animation: fvAvisoAnularParpadeo 1.2s ease-in-out 3; }
+                                            @media (prefers-reduced-motion: reduce) { .fv-aviso-anular-llamativo.fv-parpadea { animation: none; } }
+                                        </style>
                                     </div>
                                 </div>
                                 <!-- Columna izquierda -->
@@ -3775,8 +3784,17 @@ $totalPages = $totalPagesOriginal;
 
         let html;
         if (json.credenciales) {
-            html = '<i class="bi bi-lightning-charge-fill text-success me-1"></i>'
-                + 'Puede anular esta factura <strong>directamente con el botón Anular</strong>: el sistema la anula primero en el SRI y luego aquí, sin entrar al portal.';
+            html = `<div class="fv-aviso-anular-llamativo d-flex align-items-center gap-2 p-2 rounded-3 bg-success bg-opacity-10 border border-success border-2 shadow-sm">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle bg-success text-white flex-shrink-0" style="width:34px;height:34px;">
+                            <i class="bi bi-lightning-charge-fill fs-5"></i>
+                        </div>
+                        <div class="text-success-emphasis" style="font-size:.85rem;line-height:1.3;">
+                            <div class="fw-bold text-uppercase" style="letter-spacing:.02em;">Anulación directa en el SRI</div>
+                            Puede anular esta factura <strong>directamente con el botón
+                            <span class="badge bg-white text-warning-emphasis border border-warning align-middle"><i class="bi bi-slash-circle me-1"></i>Anular</span></strong>:
+                            el sistema la anula primero en el SRI y luego aquí, <strong>sin entrar al portal</strong>.
+                        </div>
+                    </div>`;
             const correos = String(cab?.cliente_email || '').split(/[\s,;]+/).filter(c => c.includes('@'));
             if (correos.length > 1) {
                 html += `<div class="text-muted mt-1"><i class="bi bi-envelope me-1"></i>El cliente tiene varios correos: al SRI se envía solo el primero (${fvAnEsc(fvPrimerCorreo(cab.cliente_email))}).</div>`;
@@ -3787,7 +3805,24 @@ $totalPages = $totalPagesOriginal;
         }
         aviso.innerHTML = html;
         aviso.classList.remove('d-none');
+        // Si la pestaña SRI ya está a la vista (se cargó estando abierta), parpadea ahora.
+        if (document.getElementById('m-tab-respuestas-sri')?.classList.contains('active')) fvParpadearAvisoAnular();
     }
+
+    /** Hace parpadear unos segundos el aviso «Anulación directa en el SRI» (si está visible). */
+    function fvParpadearAvisoAnular() {
+        const caja = document.querySelector('#sri-aviso-anular-directo:not(.d-none) .fv-aviso-anular-llamativo');
+        if (!caja) return;
+        caja.classList.remove('fv-parpadea');
+        void caja.offsetWidth; // reinicia la animación
+        caja.classList.add('fv-parpadea');
+    }
+
+    // Cada vez que se abre la pestaña SRI del modal.
+    document.addEventListener('shown.bs.tab', (ev) => {
+        const destino = ev.target?.getAttribute('data-bs-target') || ev.target?.getAttribute('href') || '';
+        if (destino === '#m-tab-respuestas-sri') fvParpadearAvisoAnular();
+    });
 
     /**
      * Botón Anular con anulación en el SRI: confirma con los datos que se enviarán, muestra
