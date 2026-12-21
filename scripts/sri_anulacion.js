@@ -101,6 +101,7 @@ async function main(cfg) {
         await C.captura(page, 'ERROR_navegacion');
         return C.emitir({ ok: false, resultado: 'no_enviada', enviado: false, error: acceso.detalle });
     }
+    await C.captura(page, 'paso_sesion_abierta');
 
     // Con la sesión ya abierta, entrar por el enlace del menú «Facturación electrónica →
     // Producción (o Pruebas) → Anulación», como el usuario. Abrir menuAnulacion.jsf directo
@@ -119,6 +120,7 @@ async function main(cfg) {
             error: 'El SRI volvió a pedir el RUC y la clave al abrir Anulación. No se reintentó para no bloquear el usuario.' });
     }
 
+    await C.captura(page, 'paso_menu_anulacion'); // una imagen por paso: storage/sri_anulacion/{RUC}/
     paso(40, 'Abriendo la solicitud de anulación...');
     let ctx = await buscarFormulario(page, 5000);
     let aviso = null;
@@ -135,6 +137,7 @@ async function main(cfg) {
             if (!clic) await C.pausa(700);
         }
         if (clic) ctx = await buscarFormulario(page, 15000);
+        await C.captura(page, 'paso_tras_clic_solicitud');
     }
     if (!ctx) {
         // Por si el SRI muestra un aviso de obligaciones pendientes encima del formulario.
@@ -183,7 +186,40 @@ async function main(cfg) {
     }
     _enviado = true;
     const textosAntes = await textosVisibles(page); // lo que ya estaba no es la respuesta
+    await C.captura(page, 'paso_antes_de_solicitar');
     await boton.click();
+    await C.pausa(1500);
+    await C.captura(page, 'paso_tras_solicitar');
+
+    // «Solicitar» NO envía: el SRI muestra una pantalla de confirmación con los datos y los
+    // botones «Anterior» / «Enviar» (capturas del 21-12-2026). Sin «Enviar» no se anula nada.
+    paso(78, 'Confirmando la solicitud en el SRI...');
+    let enviar = null;
+    const finConf = Date.now() + 20000;
+    while (!enviar && Date.now() < finConf) {
+        for (const frame of page.frames()) {
+            enviar = await ubicarBoton(frame, /^enviar$/);
+            if (enviar) break;
+        }
+        if (!enviar) await C.pausa(700);
+    }
+    if (enviar) {
+        // Antes de enviar: la confirmación debe mostrar la misma clave de acceso.
+        const textoConf = (await Promise.all(page.frames().map(fr =>
+            fr.evaluate(() => document.body ? document.body.innerText : '').catch(() => '')))).join(' ').replace(/\s+/g, '');
+        if (!textoConf.includes(String(cfg.claveAcceso))) {
+            await C.captura(page, 'ERROR_confirmacion_no_coincide');
+            return C.emitir({ ok: false, resultado: 'no_enviada', enviado: false, valores,
+                error: 'La pantalla de confirmación del SRI no muestra la clave de acceso del comprobante. No se pulsó «Enviar».' });
+        }
+        for (const t of await textosVisibles(page)) textosAntes.add(t);
+        await C.captura(page, 'paso_confirmacion');
+        await enviar.click();
+        await C.pausa(1500);
+        await C.captura(page, 'paso_tras_enviar');
+    } else {
+        C.debugLog('No apareció el botón «Enviar» tras «Solicitar»: se lee la respuesta tal cual.');
+    }
 
     paso(85, 'Leyendo la respuesta del SRI...');
     const respuesta = await esperarRespuesta(page, textosAntes);
@@ -431,7 +467,7 @@ function compararValores(v, cfg) {
 // ── Botones y respuesta ───────────────────────────────────────────────────────
 
 async function ubicarBoton(ctx, regex) {
-    const botones = await ctx.$$('button, input[type="submit"], input[type="button"], a.ui-button, a[role="button"]').catch(() => []);
+    const botones = await ctx.$$('button, input[type="submit"], input[type="button"], a.ui-button, a[role="button"], a').catch(() => []);
     for (const b of botones) {
         const visible = await b.isVisible().catch(() => false);
         if (!visible) continue;
