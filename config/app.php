@@ -124,7 +124,7 @@ $defaults = [
     //   'todos'      nivel 2 y 3 con permiso Modificar; nivel 1 con la casilla
     //                «Anular en el SRI» de /config/permisos-modulos.
     'sri_anulacion' => [
-        'modo' => 'superadmin',
+        'modo' => 'todos',
     ],
 
     // Binario de PHP CLI para lanzar el worker de envío en lote al SRI en segundo

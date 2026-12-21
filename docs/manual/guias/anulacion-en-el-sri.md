@@ -112,10 +112,10 @@ avisa cuando ocurre, y la confirmación muestra cuál se usará.
   Anular le dice que pida a un administrador que la anule o le dé el permiso.
 - Sin acceso total, cada usuario solo anula las facturas que él creó.
 
-Mientras se pone en marcha, la función puede estar habilitada **solo para el
-superadministrador**; en ese caso los demás ven el aviso *La anulación directa en el SRI
-está en prueba y por ahora solo la puede hacer un superadministrador* y siguen anulando
-como antes (primero en el portal, luego con Anular).
+La función está habilitada para todos los usuarios con estos permisos. Si soporte la
+limita temporalmente al superadministrador, los demás ven el aviso *La anulación directa
+en el SRI está en prueba y por ahora solo la puede hacer un superadministrador* y siguen
+anulando como antes (primero en el portal, luego con Anular).
 
 ## Reglas de negocio
 
@@ -164,7 +164,7 @@ como antes (primero en el portal, luego con Anular).
 
 ## Historial de cambios
 
-- **1.3** (21-12-2026) — También en **Notas de crédito**, **Retenciones de compras** y **Factura de reembolso**. En la nota de crédito y la retención el SRI espera que el receptor acepte: la solicitud queda *Esperando al receptor* y el sistema la anula aquí solo cuando el SRI la marque ANULADA (o *Sin efecto* si el receptor no acepta). Las anulaciones que quedaron trabadas (*Por verificar* o *Enviando al SRI*) se pueden volver a intentar: el sistema consulta al SRI y, si el comprobante sigue autorizado, deja pedirla otra vez. Si falta la clave del SRI o el SRI la rechazó, el mensaje dice dónde registrarla y trae el botón *Ir a Descargas SRI*. La factura de reembolso con cobros vigentes no se envía al SRI (antes hay que anular esos ingresos).
+- **1.3** (21-12-2026) — También en **Notas de crédito**, **Retenciones de compras** y **Factura de reembolso**. En la nota de crédito y la retención el SRI espera que el receptor acepte: la solicitud queda *Esperando al receptor* y el sistema la anula aquí solo cuando el SRI la marque ANULADA (o *Sin efecto* si el receptor no acepta). Las anulaciones que quedaron trabadas (*Por verificar* o *Enviando al SRI*) se pueden volver a intentar: el sistema consulta al SRI y, si el comprobante sigue autorizado, deja pedirla otra vez. Si falta la clave del SRI o el SRI la rechazó, el mensaje dice dónde registrarla y trae el botón *Ir a Descargas SRI*. La función queda habilitada para todos los usuarios con permiso (ya no solo el superadministrador). La factura de reembolso con cobros vigentes no se envía al SRI (antes hay que anular esos ingresos).
 
 - **1.2** (21-12-2026) — La conexión al portal sigue los mismos pasos que la descarga del SRI (mismo navegador, entrada por el menú Facturación electrónica) y escribe la clave **una sola vez**: si el SRI vuelve a pedirla, se detiene sin reintentar para no bloquear el usuario. Si el SRI no responde, el mensaje dice en qué paso se quedó. Ya dentro del SRI, espera a que se pinte el formulario de anulación y reconoce sus campos aunque el SRI cambie un poco los textos. Entra a la anulación por el menú del SRI (Facturación electrónica → Producción o Pruebas → Anulación → «Solicitud de anulación de comprobantes», según el ambiente del documento), llena el formulario, pulsa «Solicitar», confirma con «Enviar» y acepta la pregunta del SRI «¿está seguro de enviar la solicitud de anulación?», después de comprobar que la confirmación muestra la misma clave de acceso, como el usuario. El SRI responde con el recuadro verde «… se encuentra anulado». Si el SRI muestra el aviso de **obligaciones pendientes** de la empresa, lo cierra con su botón (Continuar/Aceptar) como lo haría el usuario; nunca pulsa pagar ni declarar.
 - **1.1** (21-12-2026) — También en **Liquidaciones de compra** (receptor = proveedor). El sistema lee bien el XML guardado dentro de `<autorizaciones>`, que antes se ignoraba.
