@@ -182,10 +182,11 @@ async function main(cfg) {
             error: 'No se encontró el botón «Solicitar» en el portal del SRI.' });
     }
     _enviado = true;
+    const textosAntes = await textosVisibles(page); // lo que ya estaba no es la respuesta
     await boton.click();
 
     paso(85, 'Leyendo la respuesta del SRI...');
-    const respuesta = await esperarRespuesta(page);
+    const respuesta = await esperarRespuesta(page, textosAntes);
     await C.captura(page, 'respuesta_' + respuesta.resultado);
 
     paso(100, 'Respuesta del SRI recibida.');
@@ -465,7 +466,19 @@ const RX_EXITO = /(exito|exitosa|correctamente|se (ha )?registr|se (ha )?ingres|
  * confirmación (Sí / Aceptar / Confirmar), lo acepta UNA vez: es la misma solicitud que
  * el usuario ya confirmó en el sistema.
  */
-async function esperarRespuesta(page) {
+/** Textos cortos visibles de la página (todas las frames), para comparar antes/después. */
+async function textosVisibles(page) {
+    const todos = new Set();
+    for (const frame of page.frames()) {
+        const t = await frame.evaluate(() => Array.from(document.querySelectorAll('span, div, p, td, li, label, h1, h2, h3, h4'))
+            .filter(e => e.offsetParent !== null && !e.querySelector('div, table, ul, input, select'))
+            .map(e => (e.innerText || '').replace(/\s+/g, ' ').trim()).filter(Boolean)).catch(() => []);
+        t.forEach(x => todos.add(x));
+    }
+    return todos;
+}
+
+async function esperarRespuesta(page, textosAntes = new Set()) {
     let dialogoAceptado = null;
     const fin = Date.now() + 40000;
     while (Date.now() < fin) {
@@ -476,10 +489,15 @@ async function esperarRespuesta(page) {
                 const textos = sel => Array.from(document.querySelectorAll(sel)).filter(vis)
                     .map(e => (e.innerText || '').trim()).filter(Boolean);
                 return {
-                    errores: textos('.ui-messages-error, .ui-messages-fatal, .ui-message-error, .ui-growl-item-container.ui-state-error, .alert-danger'),
-                    avisos:  textos('.ui-messages-warn, .ui-message-warn, .alert-warning'),
-                    info:    textos('.ui-messages-info, .ui-message-info, .ui-growl-item-container.ui-state-highlight, .alert-success, .alert-info'),
-                    dialogos: textos('.ui-dialog .ui-dialog-content, .ui-confirm-dialog .ui-dialog-content, [role="dialog"]'),
+                    // PrimeFaces (ui-*) y RichFaces (rf-*): la anulación del SRI usa RichFaces.
+                    errores: textos('.ui-messages-error, .ui-messages-fatal, .ui-message-error, .ui-growl-item-container.ui-state-error, .alert-danger, .rf-msgs-err, .rf-msg-err, .rf-msgs-ftl, .rf-msg-ftl, .rich-messages-error, .error'),
+                    avisos:  textos('.ui-messages-warn, .ui-message-warn, .alert-warning, .rf-msgs-wrn, .rf-msg-wrn'),
+                    info:    textos('.ui-messages-info, .ui-message-info, .ui-growl-item-container.ui-state-highlight, .alert-success, .alert-info, .rf-msgs-inf, .rf-msg-inf, .rf-msgs-ok, .rf-msg-ok'),
+                    dialogos: textos('.ui-dialog .ui-dialog-content, .ui-confirm-dialog .ui-dialog-content, [role="dialog"], .rf-pp-cntr .rf-pp-cnt, .rich-mpnl-body'),
+                    // Respaldo: textos cortos visibles que parezcan la respuesta (sin menús ni tablas grandes).
+                    sueltos: Array.from(document.querySelectorAll('span, div, p, td, li, label, h1, h2, h3, h4')).filter(vis)
+                        .filter(e => !e.querySelector('div, table, ul, input, select'))
+                        .map(e => (e.innerText || '').replace(/\s+/g, ' ').trim()).filter(t => t.length >= 12 && t.length <= 300),
                 };
             }).catch(() => null);
             if (!info) continue;
@@ -490,6 +508,14 @@ async function esperarRespuesta(page) {
                 return { resultado: RX_ERROR.test(normalizarSinAcentos(t)) ? 'rechazada' : 'aceptada', mensaje: t, dialogo: dialogoAceptado };
             }
             if (info.avisos.length) return { resultado: 'rechazada', mensaje: info.avisos.join(' | '), dialogo: dialogoAceptado };
+
+            // Por el texto: un mensaje suelto que diga claramente éxito o error.
+            const norm = t => normalizarSinAcentos(t);
+            const nuevos = info.sueltos.filter(t => !textosAntes.has(t));
+            const malos = nuevos.filter(t => RX_ERROR.test(norm(t)) && /solicitud|anulaci|comprobante|clave|correo|fecha|identificaci|autorizaci/.test(norm(t)));
+            const buenos = nuevos.filter(t => RX_EXITO.test(norm(t)) && /solicitud|anulaci/.test(norm(t)));
+            if (malos.length) return { resultado: 'rechazada', mensaje: Array.from(new Set(malos)).slice(0, 3).join(' | '), dialogo: dialogoAceptado };
+            if (buenos.length && !info.dialogos.length) return { resultado: 'aceptada', mensaje: Array.from(new Set(buenos)).slice(0, 3).join(' | '), dialogo: dialogoAceptado };
 
             if (info.dialogos.length) {
                 const t = info.dialogos.join(' | ');
@@ -509,8 +535,18 @@ async function esperarRespuesta(page) {
             }
         }
     }
-    const cuerpo = await page.evaluate(() => document.body.innerText).catch(() => '');
-    return { resultado: 'indeterminado', mensaje: 'El SRI no mostró un mensaje reconocible. ' + cuerpo.replace(/\s+/g, ' ').substring(0, 400), dialogo: dialogoAceptado };
+    // Sin mensaje reconocible: guardar los textos de la zona del formulario (no el menú del portal).
+    let cuerpo = '';
+    for (const frame of page.frames()) {
+        const t = await frame.evaluate(() => {
+            const btn = Array.from(document.querySelectorAll('button, input[type=submit], input[type=button], a'))
+                .find(b => /solicitar/i.test(b.value || b.textContent || ''));
+            const zona = (btn && (btn.closest('form') || btn.parentElement)) || document.querySelector('form') || document.body;
+            return (zona.innerText || '').replace(/\s+/g, ' ').trim();
+        }).catch(() => '');
+        if (t) cuerpo += (cuerpo ? ' // ' : '') + t;
+    }
+    return { resultado: 'indeterminado', mensaje: 'El SRI no mostró un mensaje reconocible. ' + cuerpo.substring(0, 900), dialogo: dialogoAceptado };
 }
 
 function normalizarSinAcentos(t) { return C.normalizar(t); }
