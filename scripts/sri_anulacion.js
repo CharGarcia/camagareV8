@@ -103,7 +103,20 @@ async function main(cfg) {
     }
 
     paso(40, 'Abriendo la solicitud de anulación...');
-    let ctx = await buscarFormulario(page);
+    let ctx = await buscarFormulario(page, 6000);
+    let aviso = null;
+    if (!ctx) {
+        // 21-12-2026: el SRI tapa el formulario con el aviso «Obligaciones pendientes».
+        aviso = await cerrarAvisoObligaciones(page);
+        if (aviso && !aviso.cerrado) {
+            return C.emitir({ ok: false, resultado: 'no_enviada', enviado: false,
+                error: 'El SRI muestra un aviso de obligaciones pendientes de la empresa y no se encontró cómo cerrarlo. '
+                    + (aviso.obligaciones.length ? 'Pendientes: ' + aviso.obligaciones.join('; ') + '. ' : '')
+                    + 'Revíselo en el portal del SRI.' });
+        }
+        if (aviso) paso(45, 'El SRI mostró obligaciones pendientes; se cerró el aviso...');
+        ctx = await buscarFormulario(page, 15000);
+    }
     if (!ctx) {
         // Puede que la pantalla muestre primero un menú: entrar a la opción de solicitud.
         await clicPorTexto(page, /solicitud de anulaci|solicitar anulaci/);
@@ -113,6 +126,7 @@ async function main(cfg) {
         await C.captura(page, 'ERROR_formulario_no_encontrado');
         return C.emitir({ ok: false, resultado: 'no_enviada', enviado: false,
             error: 'No se encontró el formulario «Solicitud de anulación de comprobantes» en el portal del SRI. '
+                + (aviso ? '(Se cerró un aviso de obligaciones pendientes, pero el formulario no apareció.) ' : '')
                 + await describirPantalla(page) });
     }
 
@@ -167,6 +181,58 @@ async function main(cfg) {
 }
 
 // ── Formulario ────────────────────────────────────────────────────────────────
+
+/**
+ * Aviso «Obligaciones pendientes» del SRI (tabla No. | Obligación Pendiente | Período).
+ * Aparece al entrar a la anulación cuando la empresa tiene declaraciones o pagos
+ * pendientes y tapa el formulario hasta cerrarlo. Es informativo: se cierra con su botón
+ * («Continuar», «Aceptar», «Cerrar»…) como lo haría el usuario. Nunca se pulsa nada de
+ * pagar o declarar. Devuelve null si no hay aviso, o { cerrado, obligaciones }.
+ */
+async function cerrarAvisoObligaciones(page) {
+    for (const frame of page.frames()) {
+        const info = await frame.evaluate(() => {
+            const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase().replace(/\s+/g, ' ').trim();
+            const vis = e => e.offsetParent !== null;
+            const marca = Array.from(document.querySelectorAll('th, td, span, label, div, h1, h2, h3, legend'))
+                .find(e => vis(e) && !e.children.length && /obligaci[a-z]* pendiente/.test(norm(e.textContent)));
+            if (!marca) return null;
+            const filas = Array.from(document.querySelectorAll('tr')).filter(vis)
+                .map(tr => Array.from(tr.querySelectorAll('td')).map(td => (td.textContent || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' '))
+                .filter(t => t && !/obligaci[a-z]* pendiente/i.test(t)).slice(0, 5);
+            return { obligaciones: filas };
+        }).catch(() => null);
+        if (!info) continue;
+
+        await C.captura(page, 'aviso_obligaciones_pendientes');
+        const preferidos = [/^continuar$/, /^aceptar$/, /^(cerrar|omitir|seguir|ok|entendido)$/, /^continuar|^aceptar/];
+        const prohibido = /(pag|declar|imprim|descarg)/;
+        const botones = await frame.$$('button, a.ui-button, input[type=button], input[type=submit], a[role=button], .ui-button').catch(() => []);
+        const candidatos = [];
+        for (const b of botones) {
+            if (!(await b.isVisible().catch(() => false))) continue;
+            const t = C.normalizar(await b.evaluate(n => n.value || n.textContent || n.title || '').catch(() => ''));
+            if (t && !prohibido.test(t)) candidatos.push({ b, t });
+        }
+        let elegido = null;
+        for (const rx of preferidos) {
+            elegido = candidatos.find(c => rx.test(c.t));
+            if (elegido) break;
+        }
+        if (!elegido) {
+            // Diálogo de PrimeFaces: la «x» de la barra de título.
+            const x = await frame.$('a.ui-dialog-titlebar-close').catch(() => null);
+            if (x && await x.isVisible().catch(() => false)) elegido = { b: x, t: 'x' };
+        }
+        if (!elegido) return { cerrado: false, obligaciones: info.obligaciones };
+        C.debugLog('Aviso de obligaciones pendientes: se pulsa «' + elegido.t + '».');
+        await elegido.b.click().catch(() => {});
+        await C.pausa(2000);
+        return { cerrado: true, obligaciones: info.obligaciones };
+    }
+    return null;
+}
 
 /** Página o frame con el campo «Clave acceso»; espera hasta `ms` a que JSF lo pinte. */
 async function buscarFormulario(page, ms = 20000) {

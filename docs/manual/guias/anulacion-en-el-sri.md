@@ -119,6 +119,9 @@ como antes (primero en el portal, luego con Anular).
   tiempo; no se envió nada y no cambió nada. Vuelva a intentar en unos minutos. El
   mensaje dice en qué paso se quedó y el sistema guarda una captura de la pantalla para
   soporte.
+- **«El SRI muestra un aviso de obligaciones pendientes… y no se encontró cómo
+  cerrarlo»**: la empresa tiene declaraciones o pagos pendientes en el SRI y el aviso
+  no tiene un botón para continuar. Revise esas obligaciones en el portal del SRI.
 - **«Hay otra conexión al SRI en curso para esta empresa»**: otra anulación se está
   procesando. Espere un minuto y vuelva a intentar.
 - **«La empresa no tiene registrada la clave del SRI (o quedó bloqueada…)»**:
@@ -131,7 +134,7 @@ como antes (primero en el portal, luego con Anular).
 
 ## Historial de cambios
 
-- **1.2** (21-12-2026) — La conexión al portal sigue los mismos pasos que la descarga del SRI (mismo navegador, entrada por el menú Facturación electrónica) y escribe la clave **una sola vez**: si el SRI vuelve a pedirla, se detiene sin reintentar para no bloquear el usuario. Si el SRI no responde, el mensaje dice en qué paso se quedó. Ya dentro del SRI, espera a que se pinte el formulario de anulación y reconoce sus campos aunque el SRI cambie un poco los textos.
+- **1.2** (21-12-2026) — La conexión al portal sigue los mismos pasos que la descarga del SRI (mismo navegador, entrada por el menú Facturación electrónica) y escribe la clave **una sola vez**: si el SRI vuelve a pedirla, se detiene sin reintentar para no bloquear el usuario. Si el SRI no responde, el mensaje dice en qué paso se quedó. Ya dentro del SRI, espera a que se pinte el formulario de anulación y reconoce sus campos aunque el SRI cambie un poco los textos. Si el SRI muestra el aviso de **obligaciones pendientes** de la empresa, lo cierra con su botón (Continuar/Aceptar) como lo haría el usuario; nunca pulsa pagar ni declarar.
 - **1.1** (21-12-2026) — También en **Liquidaciones de compra** (receptor = proveedor). El sistema lee bien el XML guardado dentro de `<autorizaciones>`, que antes se ignoraba.
 - **1.0** (21-12-2026) — Primera versión: anulación en el SRI desde el botón Anular de
   Facturas de Venta, casilla *Anular en el SRI* por usuario y seguimiento automático de
