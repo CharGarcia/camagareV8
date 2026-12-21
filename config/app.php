@@ -117,6 +117,16 @@ $defaults = [
     // Palanca reversible: poner en false para reactivar el modo automático.
     'sri_descarga_auto_suspendida' => true,
 
+    // Anulación en el SRI desde el botón «Anular» (docs/diseno/anulacion-sri-fase1.md).
+    //   'off'        el botón anula solo en el sistema, como antes;
+    //   'superadmin' solo el nivel 3 anula en el SRI (puesta en marcha: hasta confirmar
+    //                con la primera anulación real qué responde el portal);
+    //   'todos'      nivel 2 y 3 con permiso Modificar; nivel 1 con la casilla
+    //                «Anular en el SRI» de /config/permisos-modulos.
+    'sri_anulacion' => [
+        'modo' => 'superadmin',
+    ],
+
     // Binario de PHP CLI para lanzar el worker de envío en lote al SRI en segundo
     // plano (scripts/procesar_lote_sri.php). Vacío = autodetección
     // (Windows: C:\xampp\php\php.exe si existe; en otro caso 'php' del PATH).

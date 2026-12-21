@@ -4,8 +4,8 @@ resumen: Cómo vincular tu celular y qué le puedes pedir al asistente de CaMaGa
 categoria: Guías
 tipo: guia
 visibilidad: todos
-etiquetas: whatsapp, char, asistente char, responder con número, opciones numeradas, elegir opción, contestar 1 o 2, crear cliente por whatsapp, cliente nuevo, registrar cliente, nuevo cliente, alta de cliente, quién es char, compras por mes, compras por año, compras por proveedor, saldo por whatsapp, cuentas por pagar por whatsapp, ventas por mes, ventas por año, ventas por cliente, en qué empresa estoy, empresa actual, servicio nuevo, crear servicio por whatsapp, registro libre, facturar servicio, cobro con transferencia, cobro con depósito, cobro con cheque, operación bancaria, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp, enviar al sri por whatsapp, autorizar factura, factura en borrador, cobrar factura, cobro por whatsapp, registrar cobro, registrar pago de cliente, abono, ingreso por whatsapp, saldo de créditos, cuántos créditos me quedan, tokens, saldo de tokens, créditos por vencer, aviso de créditos, varias empresas, cambiar de empresa, elegir empresa, otra empresa, no pregunta la empresa
-version: 1.13
+etiquetas: whatsapp, char, cobrar saldo inicial, saldos iniciales por whatsapp, cartera anterior, asistente char, responder con número, opciones numeradas, elegir opción, contestar 1 o 2, crear cliente por whatsapp, cliente nuevo, registrar cliente, nuevo cliente, alta de cliente, quién es char, compras por mes, compras por año, compras por proveedor, saldo por whatsapp, cuentas por pagar por whatsapp, ventas por mes, ventas por año, ventas por cliente, en qué empresa estoy, empresa actual, servicio nuevo, crear servicio por whatsapp, registro libre, facturar servicio, cobro con transferencia, cobro con depósito, cobro con cheque, operación bancaria, asistente, vincular celular, vincular whatsapp, código de vinculación, mi perfil, consultar stock, consultar saldo, consultar ventas, reporte por whatsapp, excel por whatsapp, pdf por whatsapp, bot, inteligencia artificial, desvincular, facturar por whatsapp, factura por whatsapp, pedido por whatsapp, proforma por whatsapp, cotización por whatsapp, confirmar con sí, foto de pedido, enviar factura al cliente, nota de voz, audio, mensaje de voz, hablarle al asistente, reporte programado, reporte automático, reporte diario por whatsapp, enviar al sri por whatsapp, autorizar factura, factura en borrador, cobrar factura, cobro por whatsapp, registrar cobro, registrar pago de cliente, abono, ingreso por whatsapp, saldo de créditos, cuántos créditos me quedan, tokens, saldo de tokens, créditos por vencer, aviso de créditos, varias empresas, cambiar de empresa, elegir empresa, otra empresa, no pregunta la empresa
+version: 1.14
 orden: 0
 estado: activo
 ---
@@ -223,8 +223,10 @@ completo* o *abono*), la forma de cobro y el total. **Nada se guarda todavía.**
   tienes). Con **cheque** te pide además el **número del cheque** y su **fecha de cobro** (*hoy*
   si es al día; máximo un año adelante). La propuesta lo muestra y el Ingreso lo guarda igual
   que si lo registraras en el sistema.
-- Solo se cobran facturas de venta. Los anticipos, saldos iniciales y la anulación de cobros se
-  hacen en el sistema.
+- Se cobran las **facturas de venta** y los **saldos iniciales** de cartera (las facturas
+  anteriores al sistema que se cargaron en Saldos Iniciales): salen en la lista de pendientes
+  marcados como *saldo inicial* y se cobran igual, por su número. Los recibos de venta, los
+  anticipos y la anulación de cobros se hacen en el sistema.
 
 ## Hablarle con notas de voz
 
@@ -379,3 +381,5 @@ saldo que queda.
   módulo Clientes, no duplica y crea el cliente al responder SÍ (18-12-2026).
 - **1.13** — Opciones numeradas: Char numera siempre las opciones y se responde con el número; en
   las propuestas, 1 = SÍ y 2 = NO (solo como respuesta inmediata) (18-12-2026).
+- **1.14** — Cobros por WhatsApp de **saldos iniciales** de cartera: antes el saldo del cliente
+  salía en la consulta pero el cobro respondía que no tenía facturas pendientes (21-12-2026).

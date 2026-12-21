@@ -6,7 +6,7 @@ ruta_modulo: modulos/decimo-tercero
 tipo: modulo
 visibilidad: todos
 etiquetas: decimo tercero, decimo, bono navideno, declaracion, ministerio de trabajo, acumulado, mensualizado, base de calculo, solo lo que aporta iess, todos los ingresos, aporta iess, total ganado, recalcular, volver a calcular, actualizar al abrir, recalculo automatico, decimo bajo, decimo incompleto, roles migrados, sistema anterior, roles anulados, fuera del sistema, ingresos fuera del sistema, ingresos anteriores, empleado migrado, empleado nuevo en el sistema, meses sin rol, meses con rol, faltan roles, periodo completo
-version: 1.5
+version: 1.6
 orden: 50
 estado: activo
 ---
@@ -61,7 +61,7 @@ saldría tres sueldos divididos para 12.
 
 Cómo se reconoce y se corrige:
 
-1. Abra la declaración y vaya a la pestaña **Empleados**.
+1. Abra la declaración y vaya a la pestaña **Detalle**.
 2. Arriba de la tabla aparece un aviso con cuántos empleados tienen menos meses de rol que meses laborados. En la columna **Meses con rol** esos empleados salen resaltados, por ejemplo *3 de 12*.
 3. En **Fuera del sistema** escriba el total que ese empleado ganó en los meses que faltan, con el mismo criterio de la base de cálculo elegida (si la base es *Solo lo que aporta IESS*, solo lo que aportó).
 4. Al salir del campo se guarda: el total ganado, el valor del empleado y el total de la declaración se actualizan solos.
@@ -111,7 +111,7 @@ En las dos bases:
 año y misma base) antes de mostrarla, así refleja los roles nuevos o corregidos
 sin pulsar nada. Esto solo ocurre si el usuario tiene permiso de **Crear**; si no lo
 tiene, ve la declaración tal como quedó guardada. Si la actualización automática
-falla, se avisa en la pestaña *Resumen* y se muestra lo último guardado.
+falla, se avisa en el encabezado de la ventana y se muestra lo último guardado.
 
 También se puede usar el botón **Calcular** del listado: calcular de nuevo el mismo
 año **actualiza** la declaración existente; no crea
@@ -184,6 +184,7 @@ Cada cambio de *Fuera del sistema* queda en el registro de auditoría con el val
 
 ## Historial de cambios
 
+- **1.6** — La ventana de la declaración tiene una sola pestaña, **Detalle**, con la tabla de empleados; el resumen (año, base, período, fecha límite, empleados, total y pagado) queda fijo arriba como encabezado y, al bajar por la lista de empleados, solo se desplaza la tabla.
 - **1.5** — Nuevo **PDF borrador** de la declaración, para revisar los valores (y firmarlos) antes de subir el archivo al Ministerio del Trabajo.
 
 - **1.4** — Al abrir una declaración ya generada se vuelve a calcular automáticamente (mismo año y base), como en Décimo cuarto: ya no hace falta pulsar *Calcular* para ver los cambios de los roles. Solo para usuarios con permiso de Crear; conserva lo editado a mano y no toca a los empleados con pago.

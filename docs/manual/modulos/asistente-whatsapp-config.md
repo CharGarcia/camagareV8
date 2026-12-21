@@ -6,7 +6,7 @@ ruta_modulo: modulos/asistente-whatsapp-config
 tipo: modulo
 visibilidad: todos
 etiquetas: char, asistente char, asistente whatsapp, bot whatsapp, inteligencia artificial, ia, chatbot, consultar por whatsapp, stock por whatsapp, saldo de clientes por whatsapp, ventas por whatsapp, créditos, creditos del asistente, modo propio, modo compartido, aviso de privacidad, habilitar usuarios, reportes por whatsapp, probar asistente, aviso de créditos, facturar por whatsapp, pedidos por whatsapp, proformas por whatsapp, confirmar con sí, monto máximo, serie por whatsapp, foto de pedido, notas de voz, clave de openai, audio, paquete de créditos, comprar créditos, solicitar créditos, más créditos, reportes programados, cobro por whatsapp, cobrar facturas por whatsapp, ingreso por whatsapp, enviar al sri por whatsapp, factura en borrador
-version: 1.7
+version: 1.8
 orden: 12
 estado: activo
 ---
@@ -93,8 +93,8 @@ Cómo funciona para el usuario:
 - Los **cobros** (*Juan pagó $50 en efectivo de la factura 123*): el asistente busca las facturas
   pendientes del cliente, arma la propuesta (factura, monto o saldo completo, forma de cobro) y,
   con **SÍ**, crea un **Ingreso** con el mismo proceso del módulo Ingresos (saldo revalidado al
-  guardar, período, secuencial, asiento). Requiere el permiso **Crear** de Ingresos. Solo facturas
-  de venta; anticipos, saldos iniciales y anulaciones se hacen en el sistema.
+  guardar, período, secuencial, asiento). Requiere el permiso **Crear** de Ingresos. Cobra facturas
+  de venta y saldos iniciales de cartera; recibos, anticipos y anulaciones se hacen en el sistema.
 - El usuario recibe el **PDF** por el chat y puede pedir que se envíe al **correo del cliente**
   (también con propuesta y **SÍ**).
 
@@ -269,3 +269,4 @@ enviarlo, *Foto* cuando leyó una foto, *Nota de voz* cuando escuchó un audio y
   usuario las empresas donde le falta ser habilitado, y solo vincula quien está habilitado (17-12-2026).
 - **1.7** — El asistente se llama **Char**: se presenta así y cada respuesta por WhatsApp empieza con
   «🤖 Char» (18-12-2026).
+- **1.8** — Los cobros por WhatsApp incluyen los **saldos iniciales** de cartera (21-12-2026).

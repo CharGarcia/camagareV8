@@ -80,7 +80,7 @@ class AsistenteDocumentosService
             $out[] = ['nombre' => 'preparar_cobro',
              'descripcion' => 'Arma una propuesta de COBRO de facturas de venta de un cliente (crea un Ingreso), SIN guardarla. '
                  . 'El sistema se la muestra al usuario y él la confirma respondiendo SÍ (o NO). Necesitas el id del cliente (buscar_cliente). '
-                 . 'Llámala sin facturas para ver las facturas pendientes del cliente con su saldo. Sin monto, se cobra el saldo completo de la factura. '
+                 . 'Llámala sin facturas para ver las facturas pendientes del cliente con su saldo (incluye los saldos iniciales de cartera, que se cobran igual, por su número). Sin monto, se cobra el saldo completo de la factura. '
                  . 'La forma de cobro es la que dijo el usuario (efectivo, transferencia, banco…); si no la dijo o no coincide, el sistema te da la lista para preguntarle. '
                  . 'Si el usuario pide un cambio, vuelve a llamarla con todo actualizado: solo la última propuesta vale.',
              'esquema' => ['type' => 'object', 'properties' => [
@@ -333,7 +333,7 @@ class AsistenteDocumentosService
             return ['para_ia' => 'El cliente ' . $cliente['nombre'] . ' no tiene facturas pendientes de cobro.', 'resumen' => null];
         }
         $lista = self::json(array_map(fn($f) => ['numero' => $f['numero_documento'], 'fecha' => $f['fecha_emision'],
-            'total' => round((float) $f['importe_total'], 2), 'saldo' => round((float) $f['saldo_pendiente'], 2)], array_slice($pendientes, 0, 40)));
+            'tipo' => self::nombreTipoCobro((string) $f['tipo_documento']), 'total' => round((float) $f['importe_total'], 2), 'saldo' => round((float) $f['saldo_pendiente'], 2)], array_slice($pendientes, 0, 40)));
         if (empty($in['facturas'])) {
             return ['para_ia' => 'Facturas pendientes de ' . $cliente['nombre'] . ': ' . $lista
                 . '. Pregunta al usuario cuáles cobra (y cuánto, si no es todo el saldo) y vuelve a llamar a preparar_cobro con las facturas.', 'resumen' => null];
@@ -355,7 +355,9 @@ class AsistenteDocumentosService
                     : 'La factura ' . $s['numero'] . ' no está entre las pendientes del cliente.') . ' Pendientes: ' . $lista, 'resumen' => null];
             }
             $f = $hall[0];
-            if (isset($facturas[(int) $f['id']])) {
+            // Clave tipo:id: un saldo inicial y una factura pueden tener el mismo id (tablas distintas).
+            $clave = $f['tipo_documento'] . ':' . (int) $f['id'];
+            if (isset($facturas[$clave])) {
                 return ['para_ia' => 'La factura ' . $f['numero_documento'] . ' está repetida.', 'resumen' => null];
             }
             $saldo = round((float) $f['saldo_pendiente'], 2);
@@ -363,7 +365,7 @@ class AsistenteDocumentosService
             if ($monto > $saldo + 0.001) {
                 return ['para_ia' => 'La factura ' . $f['numero_documento'] . ' tiene saldo $' . self::dinero($saldo) . ': no se puede cobrar $' . self::dinero($monto) . '.', 'resumen' => null];
             }
-            $facturas[(int) $f['id']] = ['id' => (int) $f['id'], 'numero' => (string) $f['numero_documento'],
+            $facturas[$clave] = ['id' => (int) $f['id'], 'tipo' => (string) $f['tipo_documento'], 'numero' => (string) $f['numero_documento'],
                 'total' => round((float) $f['importe_total'], 2), 'saldo' => $saldo, 'monto' => round((float) $monto, 2)];
         }
         $formas = (new \App\repositories\modulos\FormaPagoRepository())->getFormasFiltradas($idEmpresa, 'INGRESO', true);
@@ -414,7 +416,7 @@ class AsistenteDocumentosService
         ];
         $l = ['*Propuesta de cobro*', 'Cliente: ' . $cliente['nombre'] . ' (' . $cliente['identificacion'] . ')', ''];
         foreach ($datos['facturas'] as $f) {
-            $l[] = '• Factura ' . $f['numero'] . ': $' . self::dinero($f['monto'])
+            $l[] = '• ' . ucfirst(self::nombreTipoCobro($f['tipo'] ?? 'FACTURA')) . ' ' . $f['numero'] . ': $' . self::dinero($f['monto'])
                 . ($f['monto'] < $f['saldo'] ? ' (abono; saldo $' . self::dinero($f['saldo']) . ')' : ' (saldo completo)');
         }
         $l[] = '';
@@ -517,12 +519,24 @@ class AsistenteDocumentosService
         ];
     }
 
-    /** Facturas de venta pendientes del cliente (mismo cálculo de saldo que el módulo Ingresos). */
+    /**
+     * Documentos pendientes del cliente que se cobran con un Ingreso «Factura de venta»
+     * (mismo cálculo de saldo que el módulo Ingresos): facturas y saldos iniciales CxC.
+     * Los recibos de venta no entran: en Ingresos se cobran con otro tipo («Recibo de venta»).
+     */
     private function facturasPendientes(int $idCliente, int $idEmpresa): array
     {
         $svc = new \App\Services\modulos\IngresoService(new \App\repositories\modulos\IngresoRepository(), new \App\Rules\modulos\IngresoRules(), $this->log);
         return array_values(array_filter($svc->getFacturasPendientes($idCliente, $idEmpresa),
-            fn($f) => ($f['tipo_documento'] ?? '') === 'FACTURA' && (float) $f['saldo_pendiente'] > 0.004));
+            fn($f) => in_array($f['tipo_documento'] ?? '', self::TIPOS_COBRO, true) && (float) $f['saldo_pendiente'] > 0.004));
+    }
+
+    /** Tipos de documento que el cobro por WhatsApp registra en un Ingreso FACTURA_VENTA. */
+    private const TIPOS_COBRO = ['FACTURA', 'SALDO_INICIAL'];
+
+    private static function nombreTipoCobro(string $tipo): string
+    {
+        return $tipo === 'SALDO_INICIAL' ? 'saldo inicial' : 'factura';
     }
 
     /** Forma de cobro por su nombre (sin tildes ni mayúsculas); con una sola forma, esa. */
@@ -870,19 +884,21 @@ class AsistenteDocumentosService
         // Saldos de ahora (la propuesta pudo armarse hace unos minutos).
         $pend = [];
         foreach ($this->facturasPendientes((int) $datos['id_cliente'], $idEmpresa) as $f) {
-            $pend[(int) $f['id']] = round((float) $f['saldo_pendiente'], 2);
+            $pend[$f['tipo_documento'] . ':' . (int) $f['id']] = round((float) $f['saldo_pendiente'], 2);
         }
         $detalles = [];
         foreach ($datos['facturas'] ?? [] as $f) {
-            $saldo = $pend[(int) $f['id']] ?? null;
+            // Propuestas armadas antes de este cambio no traen 'tipo': eran solo facturas.
+            $tipo = in_array($f['tipo'] ?? 'FACTURA', self::TIPOS_COBRO, true) ? ($f['tipo'] ?? 'FACTURA') : 'FACTURA';
+            $saldo = $pend[$tipo . ':' . (int) $f['id']] ?? null;
             if ($saldo === null) {
                 throw new \InvalidArgumentException('la factura ' . $f['numero'] . ' ya no tiene saldo pendiente.');
             }
             if ((float) $f['monto'] > $saldo + 0.001) {
                 throw new \InvalidArgumentException('la factura ' . $f['numero'] . ' ahora tiene saldo $' . self::dinero($saldo) . ', menor que lo que se iba a cobrar.');
             }
-            $detalles[] = ['tipo_documento' => 'FACTURA', 'id_referencia_documento' => (int) $f['id'], 'numero_documento' => (string) $f['numero'],
-                'descripcion' => 'Cobro factura ' . $f['numero'], 'monto_documento' => (float) $f['total'], 'saldo_anterior' => $saldo,
+            $detalles[] = ['tipo_documento' => $tipo, 'id_referencia_documento' => (int) $f['id'], 'numero_documento' => (string) $f['numero'],
+                'descripcion' => 'Cobro ' . self::nombreTipoCobro($tipo) . ' ' . $f['numero'], 'monto_documento' => (float) $f['total'], 'saldo_anterior' => $saldo,
                 'monto_cobrado' => (float) $f['monto'], 'saldo_actual' => round($saldo - (float) $f['monto'], 2)];
         }
         if (!$detalles) {

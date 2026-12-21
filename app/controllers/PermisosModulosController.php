@@ -1056,6 +1056,89 @@ class PermisosModulosController extends Controller
     }
 
     /**
+     * Tarjeta "Acciones especiales — {módulo}" (catálogo App\Helpers\AccionesModulo):
+     * las acciones del módulo, marcando las que el usuario de nivel 1 tiene habilitadas.
+     * AJAX/JSON. Parámetros: u (usuario), e (empresa), m (ruta MVC del módulo).
+     */
+    public function accionesModuloJson(): void
+    {
+        $this->requireAuth();
+        $this->requireNivel(2);
+        header('Content-Type: application/json');
+
+        $idUsuario = (int) ($_GET['u'] ?? 0);
+        $idEmpresa = (int) ($_GET['e'] ?? 0);
+        $modulo    = trim((string) ($_GET['m'] ?? ''));
+        $error = $this->validarGestionUsuarioEmpresa($idUsuario, $idEmpresa);
+        if ($error === null && \App\Helpers\AccionesModulo::definicion($modulo) === null) {
+            $error = 'Este módulo no tiene acciones especiales.';
+        }
+        if ($error !== null) {
+            echo json_encode(['ok' => false, 'error' => $error]);
+            exit;
+        }
+
+        try {
+            echo json_encode([
+                'ok'           => true,
+                'acciones'     => \App\Services\modulos\AccionesModuloService::crear()->getAccionesConMarca($idEmpresa, $idUsuario, $modulo),
+                'tabla_existe' => (new \App\repositories\modulos\AccionesModuloRepository())->disponible(),
+            ]);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            echo json_encode(['ok' => false, 'error' => 'No se pudieron cargar las acciones.']);
+        }
+        exit;
+    }
+
+    /** Habilita o quita una acción especial al usuario ("Acciones especiales"). AJAX/JSON. */
+    public function guardarAccionModulo(): void
+    {
+        $this->requireAuth();
+        $this->requireNivel(2);
+        header('Content-Type: application/json');
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            echo json_encode(['ok' => false, 'error' => 'Método no permitido.']);
+            exit;
+        }
+
+        $idUsuario  = (int) ($_POST['id_usuario'] ?? 0);
+        $idEmpresa  = (int) ($_POST['id_empresa'] ?? 0);
+        $modulo     = trim((string) ($_POST['modulo'] ?? ''));
+        $accion     = trim((string) ($_POST['accion'] ?? ''));
+        $habilitada = !empty($_POST['habilitada']) && $_POST['habilitada'] !== '0';
+
+        if ($modulo === '' || $accion === '') {
+            echo json_encode(['ok' => false, 'error' => 'Datos incompletos.']);
+            exit;
+        }
+        $error = $this->validarGestionUsuarioEmpresa($idUsuario, $idEmpresa);
+        if ($error !== null) {
+            echo json_encode(['ok' => false, 'error' => $error]);
+            exit;
+        }
+
+        try {
+            \App\Services\modulos\AccionesModuloService::crear()->establecer(
+                (int) ($_SESSION['id_usuario'] ?? 0),
+                (int) ($_SESSION['nivel'] ?? 1),
+                $idEmpresa,
+                $this->modelEmpresa->getUsuarioPorId($idUsuario),
+                $idUsuario,
+                $modulo,
+                $accion,
+                $habilitada
+            );
+            echo json_encode(['ok' => true]);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+        }
+        exit;
+    }
+
+    /**
      * Tarjeta "Vendedores que puede ver — {módulo}" (catálogo App\Helpers\VendedoresModulo):
      * los vendedores de la empresa, marcando los que el usuario ve en ese módulo.
      * AJAX/JSON. Parámetros: u (usuario), e (empresa), m (ruta MVC del módulo).

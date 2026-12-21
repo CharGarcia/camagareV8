@@ -281,6 +281,21 @@ try {
     echo "[" . date('Y-m-d H:i:s') . "] Error en reintentos de comprobantes SRI: " . $e->getMessage() . "\n";
 }
 
+// ── SRI: anulaciones pedidas desde el botón Anular que quedaron a medias ─────
+//    Nunca reenvía nada al portal: consulta el webservice de autorización y, si el
+//    SRI ya la anuló, la anula en el sistema. Cada solicitud se mira cada 15 min
+//    como máximo. Ver docs/diseno/anulacion-sri-fase1.md §7.5.
+try {
+    $resAnulSri = (new \App\Services\Sri\SriAnulacionSeguimientoService())->procesar();
+    if ($resAnulSri['revisadas'] > 0) {
+        echo "[" . date('Y-m-d H:i:s') . "] Anulaciones SRI: {$resAnulSri['revisadas']} revisada(s), "
+            . "{$resAnulSri['completadas']} completada(s), {$resAnulSri['rechazadas']} sin registrar en el SRI, "
+            . "{$resAnulSri['pendientes']} pendiente(s).\n";
+    }
+} catch (\Throwable $e) {
+    echo "[" . date('Y-m-d H:i:s') . "] Error en seguimiento de anulaciones SRI: " . $e->getMessage() . "\n";
+}
+
 // ── SRI: comprobantes emitidos entre empresas del sistema ────────────────────
 //    Va DESPUÉS de los reintentos: lo que acaban de autorizar ya queda encolado y
 //    se registra en la empresa receptora en este mismo tick. Corre en cada tick;

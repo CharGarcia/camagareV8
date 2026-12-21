@@ -1,6 +1,15 @@
 <?php
 /** @var array $perm */
 ?>
+<style>
+    /* Solo se desplaza la tabla: barra de acciones, encabezado y pestaña quedan fijos */
+    #modalDetalleDc .modal-body { display:flex; flex-direction:column; overflow:hidden; }
+    #modalDetalleDc .modal-body > :not(.tab-content) { flex-shrink:0; }
+    #modalDetalleDc .modal-body > .tab-content { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+    #modalDetalleDc #dcTabDetalle.active { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+    #modalDetalleDc #dcTabDetalle > * { flex-shrink:0; }
+    #modalDetalleDc #dcTabDetalle > .table-responsive { flex:1 1 auto; flex-shrink:1; min-height:120px; overflow:auto; }
+</style>
 <div class="modal fade" id="modalDetalleDc" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" style="z-index:1060;">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content shadow-lg border-0">
@@ -23,37 +32,35 @@
                     <button type="button" class="btn btn-outline-success btn-sm" onclick="window.exportarCsv()" title="Archivo CSV para el Ministerio del Trabajo"><i class="bi bi-file-earmark-spreadsheet me-1"></i>CSV Ministerio</button>
                 </div>
 
+                <!-- Encabezado del décimo (antes pestaña Resumen) -->
+                <div class="px-3 pt-3 pb-2 border-bottom bg-white">
+                    <div class="alert alert-warning small py-2 px-3 mb-2 d-none" id="dc_aviso_recalculo"></div>
+                    <div class="d-flex flex-wrap gap-4 small">
+                        <div><span class="text-muted d-block">Año</span><b id="dc_r_anio">—</b></div>
+                        <div><span class="text-muted d-block">Región</span><b id="dc_r_region">—</b></div>
+                        <div><span class="text-muted d-block">Período</span><b id="dc_r_periodo">—</b></div>
+                        <div><span class="text-muted d-block">Fecha límite de pago</span><b id="dc_r_limite">—</b></div>
+                        <div><span class="text-muted d-block">SBU aplicado</span><b id="dc_r_sbu">—</b></div>
+                        <div><span class="text-muted d-block">Empleados</span><b id="dc_r_empleados">—</b></div>
+                        <div><span class="text-muted d-block">Total calculado</span><b id="dc_r_total" class="text-success">—</b></div>
+                        <div><span class="text-muted d-block">Pagado</span><b id="dc_r_pagado" class="text-primary">—</b></div>
+                    </div>
+                    <div class="small text-muted mt-2">
+                        <i class="bi bi-info-circle me-1 text-info"></i>El pago se hace desde <b>Egresos → Nómina</b>, igual que un anticipo:
+                        ahí aparece cada empleado con su valor pendiente (los que mensualizan no aparecen, ya se les pagó en el rol).
+                        Ese egreso debita la cuenta "Décimo Cuarto por Pagar" provisionada mes a mes en el rol, así que no se duplica el gasto.
+                    </div>
+                </div>
+
                 <ul class="nav nav-tabs px-3 pt-2" id="dcDetTabs">
-                    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#dcTabResumen" type="button">Resumen</button></li>
-                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#dcTabEmpleados" type="button">Empleados</button></li>
+                    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#dcTabDetalle" type="button">Detalle</button></li>
                 </ul>
 
                 <div class="tab-content p-3">
-                    <div class="alert alert-warning small py-2 px-3 mb-3 d-none" id="dc_aviso_recalculo"></div>
-                    <div class="tab-pane fade show active" id="dcTabResumen">
-                        <div class="row g-2 small">
-                            <div class="col-md-3"><span class="text-muted d-block">Año</span><b id="dc_r_anio">—</b></div>
-                            <div class="col-md-3"><span class="text-muted d-block">Región</span><b id="dc_r_region">—</b></div>
-                            <div class="col-md-3"><span class="text-muted d-block">Período</span><b id="dc_r_periodo">—</b></div>
-                            <div class="col-md-3"><span class="text-muted d-block">Fecha límite de pago</span><b id="dc_r_limite">—</b></div>
-                            <div class="col-md-3"><span class="text-muted d-block">SBU aplicado</span><b id="dc_r_sbu">—</b></div>
-                            <div class="col-md-3"><span class="text-muted d-block">Empleados</span><b id="dc_r_empleados">—</b></div>
-                            <div class="col-md-3"><span class="text-muted d-block">Total calculado</span><b id="dc_r_total" class="text-success">—</b></div>
-                            <div class="col-md-3"><span class="text-muted d-block">Pagado</span><b id="dc_r_pagado" class="text-primary">—</b></div>
-                        </div>
-                        <div class="alert alert-info small mt-3 mb-0">
-                            El pago se hace desde <b>Egresos → Nómina</b>, igual que un anticipo: ahí aparece cada
-                            empleado con su valor de décimo cuarto pendiente (los que mensualizan no aparecen,
-                            ya se les pagó dentro del rol). Ese egreso debita directamente la cuenta
-                            "Décimo Cuarto por Pagar" que ya se viene provisionando mes a mes en el rol, así que
-                            no se duplica el gasto.
-                        </div>
-                    </div>
-
-                    <div class="tab-pane fade" id="dcTabEmpleados">
-                        <div class="table-responsive" style="max-height: 50vh;">
+                    <div class="tab-pane fade show active" id="dcTabDetalle">
+                        <div class="table-responsive">
                             <table class="table table-sm table-hover align-middle mb-0">
-                                <thead class="table-light" style="position: sticky; top: 0;">
+                                <thead class="table-light" style="position: sticky; top: 0; z-index: 1;">
                                     <tr>
                                         <th>Identificación</th>
                                         <th>Nombres</th>

@@ -6,7 +6,7 @@ ruta_modulo: modulos/decimo-cuarto
 tipo: modulo
 visibilidad: todos
 etiquetas: decimo cuarto, bono escolar, recalcular, volver a calcular, actualizar al abrir, recalculo automatico, declaracion, ministerio de trabajo, region, sierra, costa, acumulado, filtros, buscar declaracion, ordenar, columnas, exportar pdf, exportar excel
-version: 1.3
+version: 1.4
 orden: 60
 estado: activo
 ---
@@ -68,7 +68,7 @@ conviene revisar los valores en papel o pasarlos a quien aprueba. Para eso está
 (mismo año y misma región) antes de mostrarla, así refleja los cambios recientes
 en empleados y períodos sin pulsar nada. Esto solo ocurre si el usuario tiene
 permiso de **Crear**; si no lo tiene, ve la declaración tal como quedó guardada.
-Si la actualización automática falla, se avisa en el *Resumen* y se muestra lo
+Si la actualización automática falla, se avisa en el encabezado de la ventana y se muestra lo
 último guardado.
 
 También se puede usar el botón **Calcular** del listado con el mismo año y región:
@@ -92,6 +92,7 @@ anular los egresos.
 
 ## Historial de cambios
 
+- **1.4** — La ventana de la declaración tiene una sola pestaña, **Detalle**, con la tabla de empleados; el resumen (año, región, período, fecha límite, SBU, empleados, total y pagado) queda fijo arriba como encabezado y, al bajar por la lista de empleados, solo se desplaza la tabla.
 - **1.3** — Nuevo **PDF borrador** de la declaración, para revisar los valores (y firmarlos) antes de subir el archivo al Ministerio del Trabajo.
 
 - **1.2** — Se documenta que al abrir una declaración ya generada se vuelve a calcular sola (ahora solo para usuarios con permiso de Crear; los demás ven lo guardado sin aviso de error). Se corrige la explicación: con pagos registrados se recalcula a los empleados sin pago; lo que se bloquea es anular.

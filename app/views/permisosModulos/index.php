@@ -897,6 +897,166 @@ window.cmgOcultarResultadoPermisos = function() {
         })();
     </script>
 
+    <?php // Acciones especiales: una tarjeta por cada módulo del catálogo App\Helpers\AccionesModulo
+          // (hoy, «Anular en el SRI» de Factura de venta). Al revés que las pestañas: por
+          // defecto el usuario de nivel 1 NO puede; marcar la casilla se lo habilita. ?>
+    <?php foreach (\App\Helpers\AccionesModulo::catalogo() as $amModulo => $amDef): $amSlug = preg_replace('/[^a-z0-9]+/i', '-', $amModulo); ?>
+    <div class="card mt-3 am-card" id="card-acciones-<?= htmlspecialchars($amSlug) ?>" data-modulo="<?= htmlspecialchars($amModulo) ?>">
+        <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <strong><i class="bi bi-shield-exclamation"></i> Acciones especiales</strong>
+                <span class="text-secondary"><i class="bi bi-person-fill"></i> <?= htmlspecialchars($usuarioSel['nombre'] ?? '') ?></span>
+                <span class="text-secondary">en el módulo de</span>
+                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 fw-semibold" style="font-size:.85rem;"><?= htmlspecialchars($amDef['titulo']) ?></span>
+            </div>
+        </div>
+        <div class="card-body">
+            <p class="small text-muted mb-2">
+                <i class="bi bi-info-circle"></i>
+                Son acciones que <strong>no se pueden revertir</strong>. Por defecto un usuario <strong>no</strong> puede hacerlas;
+                marque las que le quiera permitir en esta empresa. Cada casilla se guarda al instante. Necesita además el permiso
+                de <strong>Modificar</strong> sobre el submódulo. Los administradores las pueden hacer siempre.
+            </p>
+            <div class="mb-2 d-flex align-items-center gap-2">
+                <span class="small am-status"></span>
+            </div>
+            <table class="table table-sm table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-center text-nowrap" style="width:110px">Puede hacerla</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody class="am-tbody">
+                    <tr><td colspan="2" class="text-center text-muted py-3"><span class="spinner-border spinner-border-sm"></span> Cargando acciones...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <?php endforeach; ?>
+
+    <script>
+        (function() {
+            var base      = '<?= $base ?>';
+            var idUsuario = '<?= (int)$idUsuarioSel ?>';
+            var idEmpresa = '<?= (int)$idEmpresaSel ?>';
+
+            document.querySelectorAll('.am-card').forEach(function(card) {
+                var modulo   = card.getAttribute('data-modulo') || '';
+                var tbody    = card.querySelector('.am-tbody');
+                var statusEl = card.querySelector('.am-status');
+                var statusTimer = null;
+
+                function setStatus(tipo, texto) {
+                    clearTimeout(statusTimer);
+                    var color = tipo === 'ok' ? 'text-success' : (tipo === 'err' ? 'text-danger' : 'text-secondary');
+                    var icon  = tipo === 'ok' ? 'bi-check-circle-fill' : (tipo === 'err' ? 'bi-x-circle-fill' : 'bi-arrow-repeat');
+                    statusEl.className = 'small am-status ' + color;
+                    statusEl.innerHTML = '<i class="bi ' + icon + '"></i> ';
+                    statusEl.appendChild(document.createTextNode(texto));
+                    if (tipo === 'ok') statusTimer = setTimeout(function() { statusEl.innerHTML = ''; }, 2000);
+                }
+
+                function mensaje(texto) {
+                    tbody.innerHTML = '';
+                    var tr = document.createElement('tr');
+                    var td = document.createElement('td');
+                    td.colSpan = 2;
+                    td.className = 'text-center text-muted py-3';
+                    td.textContent = texto;
+                    tr.appendChild(td);
+                    tbody.appendChild(tr);
+                }
+
+                function guardar(chk) {
+                    var fd = new FormData();
+                    fd.append('id_usuario', idUsuario);
+                    fd.append('id_empresa', idEmpresa);
+                    fd.append('modulo', modulo);
+                    fd.append('accion', chk.value);
+                    fd.append('habilitada', chk.checked ? '1' : '0');
+                    chk.disabled = true;
+                    setStatus('load', 'Guardando...');
+                    fetch(base + '/config/permisos-modulos?action=guardarAccionModulo', {
+                        method: 'POST', body: fd, credentials: 'same-origin',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    })
+                    .then(function(r) { return r.json(); })
+                    .then(function(j) {
+                        if (j.ok) {
+                            setStatus('ok', 'Guardado');
+                        } else {
+                            chk.checked = !chk.checked;
+                            setStatus('err', j.error || 'Error al guardar');
+                        }
+                    })
+                    .catch(function() {
+                        chk.checked = !chk.checked;
+                        setStatus('err', 'Error de conexión');
+                    })
+                    .finally(function() { chk.disabled = false; });
+                }
+
+                function pintar(acciones) {
+                    tbody.innerHTML = '';
+                    if (!acciones.length) { mensaje('Este módulo no tiene acciones especiales.'); return; }
+                    acciones.forEach(function(a) {
+                        var tr = document.createElement('tr');
+                        tr.style.cursor = 'pointer';
+
+                        var tdChk = document.createElement('td');
+                        tdChk.className = 'text-center align-middle';
+                        var chk = document.createElement('input');
+                        chk.type = 'checkbox';
+                        chk.className = 'form-check-input am-check';
+                        chk.value = a.clave;
+                        chk.checked = !!a.habilitada;
+                        chk.addEventListener('change', function() { guardar(chk); });
+                        tdChk.appendChild(chk);
+
+                        var tdNom = document.createElement('td');
+                        tdNom.className = 'align-middle';
+                        var ico = document.createElement('i');
+                        ico.className = 'bi ' + (a.icono || 'bi-lightning') + ' me-2 text-danger';
+                        tdNom.appendChild(ico);
+                        var tit = document.createElement('strong');
+                        tit.textContent = a.titulo || a.clave;
+                        tdNom.appendChild(tit);
+                        if (a.descripcion) {
+                            var desc = document.createElement('div');
+                            desc.className = 'small text-muted';
+                            desc.textContent = a.descripcion;
+                            tdNom.appendChild(desc);
+                        }
+
+                        tr.appendChild(tdChk);
+                        tr.appendChild(tdNom);
+                        tr.addEventListener('click', function(e) {
+                            if (e.target === chk || chk.disabled) return;
+                            chk.checked = !chk.checked;
+                            guardar(chk);
+                        });
+                        tbody.appendChild(tr);
+                    });
+                }
+
+                fetch(base + '/config/permisos-modulos?action=accionesModuloJson&u=' + encodeURIComponent(idUsuario) + '&e=' + encodeURIComponent(idEmpresa) + '&m=' + encodeURIComponent(modulo), {
+                    credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(j) {
+                    if (!j.ok) { mensaje(j.error || 'No se pudieron cargar las acciones.'); return; }
+                    if (!j.tabla_existe) {
+                        mensaje('Falta ejecutar database/2026-12-21_usuarios_acciones_permitidas.sql para usar esta configuración.');
+                        return;
+                    }
+                    pintar(j.acciones || []);
+                })
+                .catch(function() { mensaje('Error de conexión al cargar las acciones.'); });
+            });
+        })();
+    </script>
+
     <?php // Vendedores que puede ver por módulo: una tarjeta por cada módulo del catálogo
           // App\Helpers\VendedoresModulo (hoy, Reporte de Ventas). Por defecto ve a todos;
           // desmarcar un vendedor oculta sus ventas. Solo nivel 1. ?>

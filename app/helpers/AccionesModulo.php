@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Helpers;
+
+/**
+ * Catálogo de «acciones especiales» por módulo: acciones que no se pueden
+ * revertir y que, por eso, un usuario de nivel 1 solo puede hacer si un
+ * administrador se las habilita en /config/permisos-modulos (tarjeta
+ * «Acciones especiales — {módulo}»). Los niveles 2 y 3 pueden siempre, con el
+ * permiso del submódulo.
+ *
+ * Es la única fuente de verdad de qué acciones existen: la tarjeta las lista
+ * desde aquí y las Rules rechazan cualquier clave que no esté aquí. Quién puede
+ * se resuelve SIEMPRE con AccionesModuloService::puede().
+ *
+ * Para sumar otra acción o módulo: agregar su entrada aquí (ruta MVC como clave)
+ * y llamar puede() en el Service que la ejecuta. La tarjeta aparece sola.
+ *
+ * Al revés que PestanasModulo: se guardan las acciones HABILITADAS en
+ * `usuarios_acciones_permitidas` (database/2026-12-21_usuarios_acciones_permitidas.sql);
+ * sin filas, el usuario de nivel 1 no puede.
+ */
+final class AccionesModulo
+{
+    /** Anular un comprobante en el portal del SRI (docs/diseno/anulacion-sri-fase1.md). */
+    public const ANULAR_SRI = 'anular_sri';
+
+    /** @var array<string, array{titulo:string, icono:string, acciones: array<string, array{titulo:string, icono:string, descripcion:string}>}> */
+    public const CATALOGO = [
+        // Clave = getRutaModulo() del controlador (con guión, como en submodulos_menu).
+        'modulos/factura-venta' => [
+            'titulo'   => 'Factura de venta',
+            'icono'    => 'bi-receipt',
+            'acciones' => [
+                self::ANULAR_SRI => [
+                    'titulo'      => 'Anular en el SRI',
+                    'icono'       => 'bi-slash-circle',
+                    'descripcion' => 'Al pulsar Anular en una factura autorizada, el sistema la anula primero en el portal del SRI y luego aquí. No se puede revertir.',
+                ],
+            ],
+        ],
+    ];
+
+    /** Todos los módulos con acciones especiales, en el orden de sus tarjetas. */
+    public static function catalogo(): array
+    {
+        return self::CATALOGO;
+    }
+
+    /** Definición de un módulo (título, ícono y acciones), o null si no tiene. */
+    public static function definicion(string $modulo): ?array
+    {
+        return self::CATALOGO[$modulo] ?? null;
+    }
+
+    /** @return array<string, array{titulo:string, icono:string, descripcion:string}> */
+    public static function acciones(string $modulo): array
+    {
+        return self::CATALOGO[$modulo]['acciones'] ?? [];
+    }
+
+    public static function existe(string $modulo, string $accion): bool
+    {
+        return isset(self::CATALOGO[$modulo]['acciones'][$accion]);
+    }
+}

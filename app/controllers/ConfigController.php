@@ -59,6 +59,8 @@ class ConfigController extends Controller
             'guardarPestanaModulo' => 'guardarPestanaModulo',
             'vendedoresModuloJson' => 'vendedoresModuloJson',
             'guardarVendedorModulo' => 'guardarVendedorModulo',
+            'accionesModuloJson' => 'accionesModuloJson',
+            'guardarAccionModulo' => 'guardarAccionModulo',
             default => 'index',
         };
         if (method_exists($c, $method)) {

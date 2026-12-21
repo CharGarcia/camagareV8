@@ -1357,9 +1357,13 @@ class FacturaVentaService
      *        Final y plazo del día 7, FacturaVentaRules::validarReglasAnulacion): fuera de ellas
      *        solo el nivel 3 y con motivo. null = flujo interno (migración, facturación de
      *        consignaciones) que no pasa por esas reglas, como hasta ahora.
+     * @param int|null $idAnulacionSri Solicitud de sri_anulaciones que el SRI ya aceptó (botón Anular
+     *        con anulación en el SRI, docs/diseno/anulacion-sri-fase1.md). Con ella, el paso 1 acepta
+     *        la respuesta del portal aunque el webservice todavía diga AUTORIZADO; todo lo demás
+     *        (NC vigentes, período, reversiones) corre igual.
      * @return string[] Reglas omitidas por el superadmin (vacío si se anuló dentro de las reglas).
      */
-    public function anular(int $id, int $idEmpresa, int $idUsuario, bool $verificarSri = true, ?string $observacionExcepcion = null, ?bool $esSuperAdmin = null): array
+    public function anular(int $id, int $idEmpresa, int $idUsuario, bool $verificarSri = true, ?string $observacionExcepcion = null, ?bool $esSuperAdmin = null, ?int $idAnulacionSri = null): array
     {
         $cabecera = $this->repository->getPorId($id);
         if (!$cabecera || (int)$cabecera['id_empresa'] !== $idEmpresa) {
@@ -1406,7 +1410,7 @@ class FacturaVentaService
             $envioSri = new \App\Services\Sri\SriEnvioService();
             $consulta = $envioSri->verificarAutorizacion($claveAcceso, $tipoAmbiente);
             $estadoSri = strtoupper($consulta['estado'] ?? '');
-            if ($estadoSri === 'AUTORIZADO') {
+            if ($estadoSri === 'AUTORIZADO' && !$this->anulacionSriAceptada($idAnulacionSri, $idEmpresa, $id, $claveAcceso)) {
                 throw new \Exception(
                     'No se puede anular: el documento sigue AUTORIZADO en el SRI. ' .
                     'Primero debe anularlo en el portal del SRI; cuando deje de estar autorizado podrá anularlo aquí.'
@@ -1509,6 +1513,7 @@ class FacturaVentaService
                     'nuevo_estado' => 'anulado',
                     'observacion_excepcion' => $observacionExcepcion,
                     'reglas_omitidas' => $reglasOmitidas !== [] ? $reglasOmitidas : null,
+                    'id_anulacion_sri' => $idAnulacionSri,
                 ], fn($v) => $v !== null)
             );
 
@@ -1682,6 +1687,42 @@ class FacturaVentaService
                 }
                 return $this->repository->motivoNoRestaurable($id, $idEmpresa);
             }
+        );
+    }
+
+    /**
+     * ¿La solicitud $idAnulacionSri es de ESTA factura y el SRI ya la aceptó?
+     * (estado enviada / anulada_sri en sri_anulaciones). Solo así se acepta anular en el
+     * sistema mientras el webservice todavía la reporta AUTORIZADO.
+     */
+    private function anulacionSriAceptada(?int $idAnulacionSri, int $idEmpresa, int $idFactura, string $claveAcceso): bool
+    {
+        if (!$idAnulacionSri) {
+            return false;
+        }
+        $sol = (new \App\repositories\modulos\SriAnulacionRepository())->getPorIdEmpresa($idAnulacionSri, $idEmpresa);
+        return $sol !== null
+            && $sol['modulo'] === 'factura_venta'
+            && (int) $sol['id_documento'] === $idFactura
+            && $sol['clave_acceso'] === $claveAcceso
+            && in_array($sol['estado'], ['enviada', 'anulada_sri'], true);
+    }
+
+    /**
+     * Reglas para anular la factura EN EL SRI desde el botón Anular, antes de abrir el portal:
+     * las mismas de anular() que el SRI también exige (Consumidor Final y plazo del día 7, sin
+     * excepción de superadministrador porque el SRI la rechazaría igual), sin notas de crédito
+     * vigentes y con el período contable abierto (si no, el SRI la anularía y el sistema no
+     * podría reflejarlo). Lanza \Exception con el motivo.
+     */
+    public function validarAnulableEnSri(array $cabecera, int $idEmpresa): void
+    {
+        $this->rules->validarReglasAnulacion($cabecera, false, null);
+        $this->verificarSinNotasCredito((int) $cabecera['id'], $idEmpresa, 'anular');
+        $this->validarPeriodoContable(
+            $cabecera['fecha_emision'] ?? null,
+            $idEmpresa,
+            'No se puede anular la factura porque su período contable está cerrado.'
         );
     }
 
