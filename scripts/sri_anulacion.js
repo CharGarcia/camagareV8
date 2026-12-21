@@ -349,7 +349,8 @@ async function escribir(ctx, etiqueta, valor) {
     if (!el) return `No se encontró el campo «${etiqueta}».`;
     await el.click({ timeout: 5000 }).catch(() => {});
     await el.fill('').catch(() => {});
-    await el.pressSequentially(String(valor), { delay: 25 }).catch(() => {});
+    // ElementHandle no tiene pressSequentially (es de Locator): type() escribe tecla por tecla.
+    await el.type(String(valor), { delay: 25 }).catch(() => {});
     let actual = await el.inputValue().catch(() => '');
     if (actual.trim() !== String(valor)) {
         // Campo de solo lectura o con máscara: poner el valor y avisar el cambio.
