@@ -458,7 +458,7 @@ async function clicPorTexto(page, regex) {
     return false;
 }
 
-const RX_ERROR = /(error|no existe|no coincide|no corresponde|incorrect|no se puede|no es posible|no puede|fuera de(l)? plazo|vencid|invalid|ya (fue|ha sido|existe|se encuentra)|rechaz|no se encontr|no registrad)/;
+const RX_ERROR = /(error|no existe|no coincide|no corresponde|incorrect|no se puede|no es posible|no puede|fuera de(l)? plazo|vencid|invalid|ya (fue|ha sido|existe|se encuentra)|rechaz|no se encontr|no registrad|requerid|obligatori|formato|debe (ingresar|seleccionar)|seleccione|no valid|no es un|no tiene)/;
 const RX_EXITO = /(exito|exitosa|correctamente|se (ha )?registr|se (ha )?ingres|se (ha )?gener|se (ha )?envi|fue (registrad|ingresad|enviad|procesad)|solicitud (registrad|ingresad|enviad|generad|procesad))/;
 
 /**
@@ -512,7 +512,9 @@ async function esperarRespuesta(page, textosAntes = new Set()) {
             // Por el texto: un mensaje suelto que diga claramente éxito o error.
             const norm = t => normalizarSinAcentos(t);
             const nuevos = info.sueltos.filter(t => !textosAntes.has(t));
-            const malos = nuevos.filter(t => RX_ERROR.test(norm(t)) && /solicitud|anulaci|comprobante|clave|correo|fecha|identificaci|autorizaci/.test(norm(t)));
+            // Solo textos que aparecieron tras «Solicitar»: cualquier error cuenta (avisos junto al campo,
+            // como «Valor requerido» o «Formato inválido», no nombran la solicitud).
+            const malos = nuevos.filter(t => RX_ERROR.test(norm(t)));
             const buenos = nuevos.filter(t => RX_EXITO.test(norm(t)) && /solicitud|anulaci/.test(norm(t)));
             if (malos.length) return { resultado: 'rechazada', mensaje: Array.from(new Set(malos)).slice(0, 3).join(' | '), dialogo: dialogoAceptado };
             if (buenos.length && !info.dialogos.length) return { resultado: 'aceptada', mensaje: Array.from(new Set(buenos)).slice(0, 3).join(' | '), dialogo: dialogoAceptado };
