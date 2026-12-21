@@ -6,7 +6,7 @@ ruta_modulo: modulos/factura-venta
 tipo: guia
 visibilidad: todos
 etiquetas: anular en el sri, anular liquidacion de compra en el sri, liquidacion de compra, anulacion sri, anular factura en el sri, anular sin entrar al portal, solicitud de anulacion de comprobantes, srienlinea, portal del sri, anular automatico, anular directo, el sri sigue autorizada, primero hay que anularla en el portal, anulacion pendiente, anulacion en curso, no se pudo anular en el sri, clave del sri, contraseña sri, descargas sri, correo del receptor, primer correo, varios correos, permiso anular en el sri, acciones especiales, casilla anular en el sri, solicitudes de anulacion
-version: 1.1
+version: 1.2
 orden: 40
 estado: activo
 ---
@@ -115,6 +115,10 @@ como antes (primero en el portal, luego con Anular).
 
 ## Errores frecuentes
 
+- **«El portal del SRI no terminó en 150 s (se quedó en: …)»**: el SRI no respondió a
+  tiempo; no se envió nada y no cambió nada. Vuelva a intentar en unos minutos. El
+  mensaje dice en qué paso se quedó y el sistema guarda una captura de la pantalla para
+  soporte.
 - **«Hay otra conexión al SRI en curso para esta empresa»**: otra anulación se está
   procesando. Espere un minuto y vuelva a intentar.
 - **«La empresa no tiene registrada la clave del SRI (o quedó bloqueada…)»**:
@@ -127,6 +131,7 @@ como antes (primero en el portal, luego con Anular).
 
 ## Historial de cambios
 
+- **1.2** (21-12-2026) — La conexión al portal usa el mismo navegador que la descarga del SRI (antes se quedaba colgada: «no terminó en 150 s»). Si el SRI no responde, el mensaje dice en qué paso se quedó.
 - **1.1** (21-12-2026) — También en **Liquidaciones de compra** (receptor = proveedor). El sistema lee bien el XML guardado dentro de `<autorizaciones>`, que antes se ignoraba.
 - **1.0** (21-12-2026) — Primera versión: anulación en el SRI desde el botón Anular de
   Facturas de Venta, casilla *Anular en el SRI* por usuario y seguimiento automático de

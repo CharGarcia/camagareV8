@@ -21,15 +21,18 @@ class SriAnulacionPortalService
     private array $debugLog = [];
 
     /**
+     * null = lo decide el script (Linux: con ventana sobre xvfb; Windows: sin ventana).
+     * false = ventana visible: tools/sri_anulacion_prueba.php --ver, en un PC con pantalla.
+     */
+    public static ?bool $headless = null;
+
+    /**
      * @param array $solicitud tipoComprobante, fechaAutorizacion (d/m/Y), claveAcceso,
      *                         numeroAutorizacion, identificacionReceptor, correoReceptor
      * @param bool  $enviar    false = prueba: llena el formulario y no pulsa «Solicitar»
      * @param callable|null $onProgreso fn(int $pct, string $mensaje)
      * @return array El 'finish' del script: ok, resultado, enviado, mensaje, error, valores…
      */
-    /** Solo para tools/sri_anulacion_prueba.php --ver (en un PC con pantalla). */
-    public static bool $headless = true;
-
     public function ejecutar(string $usuario, string $clave, array $solicitud, bool $enviar, ?callable $onProgreso = null): array
     {
         $script = MVC_ROOT . '/scripts/sri_anulacion.js';
@@ -42,12 +45,18 @@ class SriAnulacionPortalService
             'clave'     => $clave,
             'enviar'    => $enviar,
             'timeoutMs' => self::TIMEOUT_MS,
-            'headless'  => self::$headless,
             'debugDir'  => MVC_ROOT . '/storage/sri_anulacion/' . $ruc,
             'prefijo'   => date('Ymd_His') . '_' . substr((string) ($solicitud['claveAcceso'] ?? ''), -9) . ($enviar ? '' : '_prueba'),
         ]);
+        if (self::$headless !== null) {
+            $config['headless'] = self::$headless;
+        }
 
-        $proc = proc_open('node ' . escapeshellarg($script), [
+        // En Linux el navegador va con ventana sobre una pantalla virtual (xvfb-run), igual que la
+        // descarga del SRI (SriDescargaAutomaticaService): headless, el portal se queda colgado.
+        $nodeCmd = 'node ' . escapeshellarg($script);
+        $cmd = (PHP_OS_FAMILY === 'Windows') ? $nodeCmd : ('xvfb-run -a ' . $nodeCmd);
+        $proc = proc_open($cmd, [
             0 => ['pipe', 'r'],
             1 => ['pipe', 'w'],
             2 => ['pipe', 'w'],

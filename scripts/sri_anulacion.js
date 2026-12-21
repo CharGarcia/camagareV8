@@ -27,12 +27,24 @@
 
 'use strict';
 
-const { chromium } = require('playwright');
+// Mismo navegador que la descarga del SRI (sri_scraper.js), que sí pasa el portal en
+// producción: playwright-extra con el plugin stealth y sin la marca de automatización.
+// Un Chromium headless «pelado» el portal lo deja colgado (21-12-2026: «no terminó en 150 s»).
+const { chromium } = require('playwright-extra');
+chromium.use(require('puppeteer-extra-plugin-stealth')());
 const C = require('./sri_portal_comun');
 
 const URL_ANULACION = C.BASE + '/comprobantes-electronicos-internet/pages/solicitud/anulacion/menuAnulacion.jsf';
 
 let _browser = null;
+let _page = null;
+let _paso = 'Abriendo el portal del SRI'; // último paso, para decir dónde se quedó
+
+/** Avance para PHP y, a la vez, el paso en curso (para el mensaje si se acaba el tiempo). */
+function paso(pct, msg) {
+    _paso = msg.replace(/\.\.\.$/, '');
+    C.reportarProgreso(pct, msg);
+}
 let _enviado = false; // se pulsó «Solicitar»: a partir de aquí un error = indeterminado
 
 process.on('exit', () => { if (_browser) _browser.close().catch(() => {}); });
@@ -51,17 +63,35 @@ const ETIQUETAS = {
 async function main(cfg) {
     C.configurarCapturas(cfg.debugDir, cfg.prefijo || 'anulacion');
 
-    C.reportarProgreso(5, 'Abriendo el portal del SRI...');
-    _browser = await chromium.launch({
-        headless: cfg.headless !== false,
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+    paso(5, 'Abriendo el portal del SRI...');
+    // En Linux (servidor) va CON ventana sobre la pantalla virtual de xvfb-run (lo pone
+    // SriAnulacionPortalService), igual que la descarga. En Windows: Chrome real y sin
+    // ventana, salvo cfg.headless === false (tools/sri_anulacion_prueba.php --ver).
+    const enWindows = process.platform === 'win32';
+    const headless = (typeof cfg.headless === 'boolean') ? cfg.headless : enWindows;
+    const opciones = {
+        headless,
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
+            '--disable-gpu', '--disable-blink-features=AutomationControlled'],
+    };
+    if (enWindows) opciones.channel = 'chrome';
+    _browser = await chromium.launch(opciones).catch(e => {
+        if (!opciones.channel) throw e;
+        delete opciones.channel; // sin Chrome instalado: la Chromium de Playwright
+        return chromium.launch(opciones);
     });
     const context = await _browser.newContext({
         viewport: { width: 1366, height: 900 },
         extraHTTPHeaders: { 'Accept-Language': 'es-EC,es;q=0.9' },
     });
     const page = await context.newPage();
+    _page = page;
+    // Ninguna acción espera más de 20 s (ni 30 s una navegación): si el portal no responde,
+    // falla ese paso con su nombre en vez de consumir todo el tiempo.
+    page.setDefaultTimeout(20000);
+    page.setDefaultNavigationTimeout(30000);
 
+    paso(10, 'Ingresando al SRI con el RUC y la clave...');
     const acceso = await C.entrarA(page, cfg.usuario, cfg.clave, URL_ANULACION);
     if (acceso.estado === 'credenciales') {
         return C.emitir({ ok: false, resultado: 'no_enviada', enviado: false, credenciales_incorrectas: true,
@@ -72,7 +102,7 @@ async function main(cfg) {
         return C.emitir({ ok: false, resultado: 'no_enviada', enviado: false, error: acceso.detalle });
     }
 
-    C.reportarProgreso(40, 'Abriendo la solicitud de anulación...');
+    paso(40, 'Abriendo la solicitud de anulación...');
     let ctx = await buscarFormulario(page);
     if (!ctx) {
         // Puede que la pantalla muestre primero un menú: entrar a la opción de solicitud.
@@ -92,7 +122,7 @@ async function main(cfg) {
             error: 'El SRI pide un captcha en la anulación. El sistema no lo resuelve: anúlela en el portal.' });
     }
 
-    C.reportarProgreso(55, 'Llenando la solicitud...');
+    paso(55, 'Llenando la solicitud...');
     const errLlenado = await llenarFormulario(page, ctx, cfg);
     ctx = (await buscarFormulario(page)) || ctx; // el select de tipo puede repintar el formulario
     const valores = await leerValores(ctx);
@@ -106,12 +136,12 @@ async function main(cfg) {
     }
 
     if (cfg.enviar !== true) {
-        C.reportarProgreso(100, 'Prueba sin enviar: formulario lleno, no se pulsó Solicitar.');
+        paso(100, 'Prueba sin enviar: formulario lleno, no se pulsó Solicitar.');
         return C.emitir({ ok: true, resultado: 'no_enviada', enviado: false, valores,
             mensaje: 'Prueba sin enviar: el formulario quedó lleno con los datos correctos y no se pulsó Solicitar.' });
     }
 
-    C.reportarProgreso(70, 'Enviando la solicitud al SRI...');
+    paso(70, 'Enviando la solicitud al SRI...');
     const boton = await ubicarBoton(ctx, /^solicitar$/);
     if (!boton) {
         await C.captura(page, 'ERROR_sin_boton_solicitar');
@@ -121,11 +151,11 @@ async function main(cfg) {
     _enviado = true;
     await boton.click();
 
-    C.reportarProgreso(85, 'Leyendo la respuesta del SRI...');
+    paso(85, 'Leyendo la respuesta del SRI...');
     const respuesta = await esperarRespuesta(page);
     await C.captura(page, 'respuesta_' + respuesta.resultado);
 
-    C.reportarProgreso(100, 'Respuesta del SRI recibida.');
+    paso(100, 'Respuesta del SRI recibida.');
     return C.emitir({
         ok: respuesta.resultado === 'aceptada',
         resultado: respuesta.resultado,
@@ -360,17 +390,25 @@ process.stdin.on('end', () => {
     }
 
     const timeoutMs = cfg.timeoutMs || 150000;
-    const tid = setTimeout(() => {
+    const tid = setTimeout(async () => {
+        // Antes de cortar: captura de cómo quedó la pantalla (máx. 8 s) y en qué paso iba.
+        let url = '';
+        try { url = _page ? _page.url().split('?')[0] : ''; } catch (e) {}
+        await Promise.race([C.captura(_page, 'ERROR_tiempo_agotado'), C.pausa(8000)]).catch(() => {});
         C.emitir({ ok: false, resultado: _enviado ? 'indeterminado' : 'no_enviada', enviado: _enviado,
-            error: `El portal del SRI no terminó en ${Math.round(timeoutMs / 1000)} s.` });
+            error: `El portal del SRI no terminó en ${Math.round(timeoutMs / 1000)} s (se quedó en: ${_paso}`
+                + (url ? `; página ${url}` : '') + ').' });
         process.exit(1);
     }, timeoutMs);
 
     main(cfg)
         .then(() => { clearTimeout(tid); process.exit(0); })
-        .catch(err => {
+        .catch(async err => {
             clearTimeout(tid);
-            C.emitir({ ok: false, resultado: _enviado ? 'indeterminado' : 'no_enviada', enviado: _enviado, error: err.message });
+            await Promise.race([C.captura(_page, 'ERROR_excepcion'), C.pausa(8000)]).catch(() => {});
+            const detalle = String((err && err.message) || err).split('\n')[0];
+            C.emitir({ ok: false, resultado: _enviado ? 'indeterminado' : 'no_enviada', enviado: _enviado,
+                error: `Falló el paso «${_paso}»: ${detalle}` });
             process.exit(1);
         });
 });
