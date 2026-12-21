@@ -110,9 +110,10 @@ async function main(cfg) {
         aviso = await cerrarAvisoObligaciones(page);
         if (aviso && !aviso.cerrado) {
             return C.emitir({ ok: false, resultado: 'no_enviada', enviado: false,
-                error: 'El SRI muestra un aviso de obligaciones pendientes de la empresa y no se encontró cómo cerrarlo. '
-                    + (aviso.obligaciones.length ? 'Pendientes: ' + aviso.obligaciones.join('; ') + '. ' : '')
-                    + 'Revíselo en el portal del SRI.' });
+                error: (aviso.obligaciones.length
+                    ? 'El SRI muestra obligaciones pendientes de la empresa (' + aviso.obligaciones.join('; ') + ') y no se encontró cómo cerrar el aviso. '
+                    : 'El SRI muestra el cuadro «Obligaciones pendientes» (vacío) y no se encontró cómo cerrarlo. ')
+                    + await describirPantalla(page) });
         }
         if (aviso) paso(45, 'El SRI mostró obligaciones pendientes; se cerró el aviso...');
         ctx = await buscarFormulario(page, 15000);
@@ -315,11 +316,14 @@ async function describirPantalla(page) {
             return {
                 textos: Array.from(new Set(textos)).slice(0, 15),
                 campos: Array.from(document.querySelectorAll('input, select')).filter(e => e.type !== 'hidden' && vis(e)).length,
+                botones: Array.from(new Set(Array.from(document.querySelectorAll('button, a, input[type=button], input[type=submit], .ui-button'))
+                    .filter(vis).map(e => (e.value || e.textContent || e.title || '').replace(/\s+/g, ' ').trim())
+                    .filter(t => t && t.length <= 30))).slice(0, 12),
             };
         }).catch(() => null);
-        if (d && (d.textos.length || d.campos)) partes.push(`${d.campos} campos; textos: ${d.textos.join(' | ') || '(ninguno)'}`);
+        if (d && (d.textos.length || d.campos)) partes.push(`${d.campos} campos; textos: ${d.textos.join(' | ') || '(ninguno)'}; botones: ${d.botones.join(' | ') || '(ninguno)'}`);
     }
-    return ('Página ' + page.url().split('?')[0] + ' — ' + (partes.join(' // ') || 'sin contenido')).substring(0, 600);
+    return ('Página ' + page.url().split('?')[0] + ' — ' + (partes.join(' // ') || 'sin contenido')).substring(0, 900);
 }
 
 async function escribir(ctx, etiqueta, valor) {
