@@ -5,7 +5,7 @@ categoria: Reportes
 tipo: guia
 visibilidad: todos
 etiquetas: personalizar reporte, solo para mí, para mí, mis columnas, personalizar para mi usuario, por usuario, toda la empresa, ocultar filtros, filtros visibles, quitar filtro, no quiero ver un filtro, filtros del reporte, candado de empresa, reportes de produccion, personalizar, columnas del reporte, ocultar columnas, mostrar columnas, quitar columna, no quiero ver una columna, columnas del pdf, columnas del excel, orientación del pdf, pdf horizontal, pdf vertical, hoja horizontal, hoja vertical, apaisado, retrato, configurar reporte, reporte por empresa, botón personalizar, no veo el botón personalizar, restablecer reporte, solo administradores, nivel 2, nivel 3, reporte de compras, reporte de ventas, cuentas por cobrar, cuentas por pagar, cartera, agregar columna, columna ruc, columna vendedor, raya, columna no disponible, reporte de cartera, estado de cuenta, reporte consolidado, flujo de caja, saldo acumulado, sin saldo, conciliacion bancaria, control bancario, movimientos del banco, estados financieros, balance, quitar codigo de cuenta, ent. control, reporte de inventarios, consignaciones
-version: 2.4
+version: 2.5
 orden: 37
 estado: activo
 ---
@@ -56,7 +56,7 @@ orientación del PDF.
 | Conciliación Bancaria | Sí | Las 13 columnas de los movimientos (pantalla, Excel y PDF por separado) y la orientación del PDF. Los PDF y Excel de **Conciliación** (período conciliado) no se personalizan |
 | Reporte de Inventarios | Sí, un botón en la tarjeta de **cada pestaña** (Existencias, Movimientos, Valorización, Consignaciones y Auditoría); abre en la vista de la pestaña que se está viendo | Una vista por cada Detalle / Agrupar por de la pestaña: pantalla, Excel y PDF. En Consignaciones · Detallado el Excel y el PDF van por línea y se eligen aparte, y se puede agregar *Valor saldo*. Auditoría solo tiene pantalla |
 | Declaración de IVA | Sí | Solo las columnas de la hoja *Detalle Casilleros* del Excel. El Resumen 104 es el formulario oficial del SRI y no cambia |
-| Estados Financieros | Sí | Situación financiera y resultados, de un periodo y por periodos: quitar la columna **Código** (pantalla y PDF) y **Ent. control** (pantalla), y la orientación del PDF. Las columnas de valores (niveles o meses) siempre se muestran. El Excel conserva su diseño |
+| Estados Financieros | Sí | Situación financiera y resultados, de un periodo y por periodos: quitar la columna **Código** (pantalla y PDF) y **Ent. control** (pantalla), la columna **Cuadre** (pantalla, solo de un periodo), y la orientación del PDF. Las columnas de valores (niveles o meses) siempre se muestran. El Excel conserva su diseño |
 
 En Cuentas por Cobrar y Cuentas por Pagar las vistas *Por cliente / Por
 proveedor*, *Por producto* y *Por antigüedad* tienen una estructura propia y no
@@ -200,6 +200,7 @@ opción elegida arriba. Pide confirmación antes de hacerlo.
 
 ## Historial de cambios
 
+- **2.5** (22-12-2026) — **Estados Financieros**: también se puede ocultar la columna **Cuadre**.
 - **2.4** (16-12-2026) — **Reporte de Inventarios**: el botón Personalizar llega a todas las pestañas (Existencias, Movimientos, Valorización y Auditoría, además de Consignaciones); cada una abre en la vista que se está viendo.
 - **2.3** (15-12-2026) — Disponible en **Estados Financieros**: quitar las columnas Código y Ent. control, orientación del PDF y ocultar los filtros Nivel, C. Costo y Proyecto.
 - **2.2** (13-12-2026) — Disponible en **Conciliación Bancaria** (Control Bancario): las 13 columnas de los movimientos en pantalla, Excel y PDF por separado, orientación del PDF y filtros Flujo, Tipo y Cheques.

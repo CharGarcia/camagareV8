@@ -201,7 +201,7 @@ final class ColumnasReporte
         // Estados Financieros (Situación Financiera y Resultados). Sin personalizar, todo como
         // siempre: pantalla con Código, Ent. control y Cuenta; PDF vertical de un periodo y
         // apaisado por periodos. Lo personalizable es quitar el Código (pantalla/PDF), las
-        // entidades de control (pantalla), la orientación del PDF y ocultar filtros.
+        // entidades de control y el Cuadre con módulos (pantalla), la orientación del PDF y ocultar filtros.
         'modulos/estados-financieros' => [
             'titulo' => 'Estados Financieros',
             'icono'  => 'bi-bar-chart-line',
@@ -216,7 +216,11 @@ final class ColumnasReporte
                     'titulo'       => 'Situación financiera y resultados',
                     'auto'         => 'P',
                     'pantalla_txt' => 'Pantalla',
-                    'columnas'     => self::EF_COLUMNAS,
+                    // Cuadre: la agrega estados_financieros_cuadre.js al final, solo si algo no cuadra.
+                    // No existe en el comparativo por periodos.
+                    'columnas'     => self::EF_COLUMNAS + [
+                        'cuadre' => ['titulo' => 'Cuadre', 'nombre' => 'Cuadre con módulos (botón Revisar)', 'no' => ['excel', 'pdf']],
+                    ],
                 ],
                 'PERIODOS' => [
                     'titulo'       => 'Por periodos (comparativo mensual)',

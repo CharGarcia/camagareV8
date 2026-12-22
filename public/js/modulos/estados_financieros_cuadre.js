@@ -130,6 +130,8 @@
     window.EF_cuadreMarcar = async function (desde, hasta, estado = 'situacion') {
         const miTurno = ++turno;
         filas = [];
+        // Columna oculta con «Personalizar»: ni se consulta (el turno ya descartó una respuesta pendiente).
+        if (typeof EF_col === 'function' && !EF_col('cuadre')) return;
         try {
             const resp = await fetch(`${urlBase}/cuadreModulosAjax?${new URLSearchParams({ fecha_inicio: desde, fecha_fin: hasta, estado })}`,
                 { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
