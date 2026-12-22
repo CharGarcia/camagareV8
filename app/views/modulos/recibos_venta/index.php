@@ -1863,6 +1863,8 @@ $totalPages = $totalPagesOriginal;
         document.querySelectorAll('#m-tbodyDetalle tr').forEach(tr => {
             const fila = {
                 id_producto: tr.querySelector('.input-id-producto')?.value || '',
+                inventariable: tr.dataset.inventariable || '',
+                tipo_produccion: tr.dataset.tipoProduccion || '',
                 codigo: tr.querySelector('.input-codigo')?.value || '',
                 nombre: tr.querySelector('.input-descripcion')?.value || '',
                 cantidad: tr.querySelector('.input-cantidad')?.value || '',
@@ -1998,6 +2000,14 @@ $totalPages = $totalPagesOriginal;
                     if (el && val !== undefined) el.value = val;
                 };
                 set('.input-id-producto', fila.id_producto);
+                // Sin estos datos la línea recuperada no consulta sus lotes ni su saldo.
+                tr.dataset.idProducto = fila.id_producto || '';
+                tr.dataset.inventariable = fila.inventariable || '';
+                tr.dataset.tipoProduccion = fila.tipo_produccion || '01';
+                // Inventariable: lote, vencimiento y NUP (si la empresa los exige) quedan a la vista.
+                if (['true', '1', 't'].includes(tr.dataset.inventariable) && tr.dataset.tipoProduccion !== '02') {
+                    tr.querySelectorAll('.input-lote, .input-caducidad, .input-nup').forEach(el => el.classList.remove('d-none'));
+                }
                 set('.input-codigo', fila.codigo);
                 set('.input-descripcion', fila.nombre);
                 set('.input-cantidad', fila.cantidad);
@@ -2017,7 +2027,7 @@ $totalPages = $totalPagesOriginal;
                     selCad.dataset.originalCad = fila.caducidad || '';
                     selCad.value = fila.caducidad || '';
                 }
-                if (fila.id_producto && (selLote || selCad)) {
+                if (fila.id_producto && (selLote || selCad || rvLineaMuestraSaldo(tr))) {
                     cargarLotesFila(tr);
                 }
 
@@ -2247,7 +2257,18 @@ $totalPages = $totalPagesOriginal;
         }
 
         // ”€”€ Lógica de Solo Lectura para la pestaña Recibo de Venta ”€”€
-        const esBorrador = st === 'borrador';
+        rvAplicarSoloLectura(st === 'borrador');
+    }
+
+    /**
+     * Aplica el modo lectura/edición a la pestaña del recibo (igual que Factura de Venta).
+     *   esBorrador = true  → formulario EDITABLE (borrador o recibo nuevo).
+     *   esBorrador = false → formulario BLOQUEADO (emitido, facturado o anulado).
+     * Se llama también al abrir un recibo nuevo: si se venía de ver uno no editable, sus
+     * controles quedaron deshabilitados (form.reset() no los rehabilita) y las líneas no
+     * mostraban el saldo al elegir o escanear un producto.
+     */
+    function rvAplicarSoloLectura(esBorrador) {
         RV_ES_BORRADOR = esBorrador;
         // Recibo emitido: el saldo de las líneas ya no aplica (ver rvMostrarSaldoFila).
         if (!esBorrador) document.querySelectorAll('#m-tbodyDetalle .span-saldo-info').forEach(el => el.classList.add('d-none'));
@@ -2345,6 +2366,8 @@ $totalPages = $totalPagesOriginal;
         RV_ESTADO_ACTIVO = ''; // recibo nuevo: sin estado hasta guardar
         RV_setConImpuestos(RV_favImpuestos()); // Nuevo recibo: usa el favorito del usuario (o CON impuestos por defecto)
         document.getElementById('m-tbodyDetalle').innerHTML = '';
+        // Antes de crear la primera fila, para no tocar sus campos bloqueados por configuración.
+        rvAplicarSoloLectura(true);
         document.getElementById('m-id-cliente').value = '';
         const _tipoCl = document.getElementById('m-tipo-id-cliente');
         const _nomTipoCl = document.getElementById('m-nombre-tipo-id-cliente');
@@ -2957,6 +2980,13 @@ $totalPages = $totalPagesOriginal;
                     btn.disabled = false;
                 });
             }
+
+            // El duplicado es un recibo nuevo y editable: sus líneas vuelven a mostrar el
+            // saldo y los lotes disponibles, que el original (emitido) no consultaba.
+            RV_ES_BORRADOR = true;
+            document.querySelectorAll('#m-tbodyDetalle .row-detalle').forEach(tr => {
+                if (rvLineaMuestraSaldo(tr)) cargarLotesFila(tr);
+            });
 
             // 10. Actualizar estado de botones superiores
             fvActualizarEstadoBotones('nuevo');
@@ -5305,7 +5335,10 @@ $totalPages = $totalPagesOriginal;
                     selCad.dataset.originalCad = d.fecha_caducidad || '';
                 }
 
-                if ((esInventariable || tieneDatoGuardado) && (selLote || selCad)) {
+                // Aunque la empresa no use lote ni caducidad, un borrador consulta el stock
+                // para mostrar el saldo de la línea.
+                const rvPideSaldo = rvCargaEsBorrador && esInventariable && !!d.id_producto && EMPRESA_CONFIG.facturacion_inventario;
+                if (((esInventariable || tieneDatoGuardado) && (selLote || selCad)) || rvPideSaldo) {
                     // Garantía final: tras cargarLotesFila (async: trae lotes de stock y arma
                     // los selects), forzar SIEMPRE el lote y la caducidad GUARDADOS en la BD.
                     // Es inmune a cualquier corte interno de cargarLotesFila (excepción, caso
