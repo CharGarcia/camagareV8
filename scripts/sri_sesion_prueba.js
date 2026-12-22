@@ -9,6 +9,9 @@
 
 'use strict';
 
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { chromium } = require('playwright-extra');
 chromium.use(require('puppeteer-extra-plugin-stealth')());
 const C = require('./sri_portal_comun');
@@ -17,6 +20,7 @@ const URL_RECIBIDOS = C.BASE + '/comprobantes-electronicos-internet/pages/consul
 const TIMEOUT_MS = 150000;
 
 let browser = null;
+let carpeta = null; // carpeta personal temporal del navegador (solo Linux)
 
 async function main(cfg) {
     C.configurarCapturas(cfg.debugDir, cfg.prefijo || 'sesion');
@@ -26,10 +30,23 @@ async function main(cfg) {
         args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
             '--disable-gpu', '--disable-blink-features=AutomationControlled'],
     };
-    if (enWindows) opciones.channel = 'chrome';
+    if (enWindows) {
+        opciones.channel = 'chrome';
+    } else {
+        // Lanzado por sudo, HOME es /var/www; si www-data no puede escribir ahí, el navegador se
+        // cierra al arrancar (causa probable del fallo del 22-12-2026). Solo se cambia para el
+        // navegador: Playwright sigue encontrando su Chromium en la carpeta de siempre.
+        carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'sri_sesion_'));
+        const { XDG_CONFIG_HOME, XDG_CACHE_HOME, ...entorno } = process.env;
+        opciones.env = { ...entorno, HOME: carpeta };
+    }
 
     C.reportarProgreso(5, 'Abriendo el portal del SRI...');
-    browser = await chromium.launch(opciones);
+    browser = await chromium.launch(opciones).catch(e => {
+        // Todavía no se usó la clave: el registro de arranque se puede mostrar completo.
+        C.debugLog('Registro del arranque del navegador:\n' + String(e.message || e).slice(0, 6000));
+        throw new Error('El navegador del servidor no arrancó (no se llegó a usar la clave del SRI).');
+    });
     const context = await browser.newContext({
         viewport: { width: 1366, height: 900 },
         extraHTTPHeaders: { 'Accept-Language': 'es-EC,es;q=0.9' },
@@ -66,5 +83,6 @@ process.stdin.on('end', async () => {
         clearTimeout(limite);
         // Cerrar el navegador NO cierra la sesión en el SRI: las cookies siguen valiendo.
         if (browser) await browser.close().catch(() => {});
+        if (carpeta) fs.rmSync(carpeta, { recursive: true, force: true });
     }
 });
