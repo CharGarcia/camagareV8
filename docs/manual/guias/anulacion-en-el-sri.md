@@ -6,7 +6,7 @@ ruta_modulo: modulos/factura-venta
 tipo: guia
 visibilidad: todos
 etiquetas: anular en el sri, anular liquidacion de compra en el sri, liquidacion de compra, anular nota de credito en el sri, anular retencion en el sri, anular factura de reembolso en el sri, nota de credito, retencion de compra, comprobante de retencion, factura de reembolso, esperando al receptor, pendiente de aceptacion del receptor, el receptor debe aceptar, sin efecto, solicitud trabada, anulacion quedo en proceso, volver a intentar anular, clave del sri incorrecta, clave del sri rechazada, donde registro la clave del sri, anulacion sri, anular factura en el sri, anular sin entrar al portal, solicitud de anulacion de comprobantes, srienlinea, portal del sri, anular automatico, anular directo, el sri sigue autorizada, primero hay que anularla en el portal, anulacion pendiente, anulacion en curso, no se pudo anular en el sri, clave del sri, contraseña sri, descargas sri, correo del receptor, primer correo, varios correos, permiso anular en el sri, acciones especiales, casilla anular en el sri, solicitudes de anulacion
-version: 1.6
+version: 1.7
 orden: 40
 estado: activo
 ---
@@ -112,7 +112,9 @@ avisa cuando ocurre, y la confirmación muestra cuál se usará.
 ## Quién puede anular en el SRI
 
 - **Superadministrador (nivel 3)**: siempre.
-- **Administrador (nivel 2)**: con permiso **Modificar** en el módulo del documento.
+- **Administrador (nivel 2)**: con permiso **Modificar** en el módulo del documento, salvo
+  que un superadministrador le haya quitado la casilla **Anular en el SRI** en **Permisos
+  de módulos → Acciones especiales**. Solo un superadministrador se la puede devolver.
 - **Usuario (nivel 1)**: con permiso **Modificar** y, además, la casilla **Anular en el
   SRI** marcada en **Permisos de módulos → Acciones especiales**. Sin la casilla, el botón
   Anular le dice que pida a un administrador que la anule o le dé el permiso.
@@ -178,6 +180,7 @@ anulando como antes (primero en el portal, luego con Anular).
 
 ## Historial de cambios
 
+- **1.7** (22-12-2026) — Un superadministrador puede quitarle a un administrador el permiso de anular en el SRI, por empresa y módulo.
 - **1.6** (22-12-2026) — Una anulación que quedaba *Por verificar* aunque el SRI ya la había anulado ahora se resuelve: el sistema también reconoce como anulado un comprobante que el SRI ya no devuelve como autorizado. Vale para todos los documentos. El mensaje *Anulación en curso* dice qué respondió el SRI y qué hacer.
 - **1.5** (22-12-2026) — Sin **Acceso total**, un usuario ya no puede anular (ni solo en el sistema) documentos que registró otro, ni ver sus solicitudes de anulación. Una solicitud trabada solo la destraba quien puede anular en el SRI. El aviso de anulación directa y el botón Anular solo aparecen a quien tiene permiso.
 - **1.4** (22-12-2026) — Si el comprobante ya se anuló en el portal del SRI, el botón Anular lo reconoce también cuando el SRI responde que ya no tiene autorización para esa clave, y lo anula en el sistema sin pedir la clave del SRI. Si sigue autorizado, el mensaje lo dice primero y registrar la clave queda como opción.

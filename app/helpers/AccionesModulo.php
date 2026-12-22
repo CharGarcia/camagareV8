@@ -8,8 +8,9 @@ namespace App\Helpers;
  * Catálogo de «acciones especiales» por módulo: acciones que no se pueden
  * revertir y que, por eso, un usuario de nivel 1 solo puede hacer si un
  * administrador se las habilita en /config/permisos-modulos (tarjeta
- * «Acciones especiales — {módulo}»). Los niveles 2 y 3 pueden siempre, con el
- * permiso del submódulo.
+ * «Acciones especiales — {módulo}»). El nivel 2 puede por defecto (con el permiso
+ * del submódulo), salvo que un superadministrador se la quite en esa misma tarjeta;
+ * el nivel 3 puede siempre.
  *
  * Es la única fuente de verdad de qué acciones existen: la tarjeta las lista
  * desde aquí y las Rules rechazan cualquier clave que no esté aquí. Quién puede
@@ -20,12 +21,16 @@ namespace App\Helpers;
  *
  * Al revés que PestanasModulo: se guardan las acciones HABILITADAS en
  * `usuarios_acciones_permitidas` (database/2026-12-21_usuarios_acciones_permitidas.sql);
- * sin filas, el usuario de nivel 1 no puede.
+ * sin filas, el usuario de nivel 1 no puede. Lo que se le quita a un administrador
+ * (nivel 2) va en la misma tabla con la clave de claveBloqueo(): sin filas, puede.
  */
 final class AccionesModulo
 {
     /** Anular un comprobante en el portal del SRI (docs/diseno/anulacion-sri-fase1.md). */
     public const ANULAR_SRI = 'anular_sri';
+
+    /** Prefijo de la clave con que se guarda una acción QUITADA a un administrador (nivel 2). */
+    private const PREFIJO_BLOQUEO = 'bloqueo:';
 
     /** @var array<string, array{titulo:string, icono:string, acciones: array<string, array{titulo:string, icono:string, descripcion:string}>}> */
     public const CATALOGO = [
@@ -103,6 +108,12 @@ final class AccionesModulo
     public static function acciones(string $modulo): array
     {
         return self::CATALOGO[$modulo]['acciones'] ?? [];
+    }
+
+    /** Clave con que se guarda en la tabla que un administrador (nivel 2) NO puede hacer la acción. */
+    public static function claveBloqueo(string $accion): string
+    {
+        return self::PREFIJO_BLOQUEO . $accion;
     }
 
     public static function existe(string $modulo, string $accion): bool

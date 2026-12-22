@@ -80,8 +80,12 @@ class FacturaVentaPdfService
         if (!$this->ver('leyenda')) {
             $empresa['leyenda_pdf_titulo'] = $empresa['leyenda_pdf_mensaje'] = '';
         }
+        $infoAdicional = $this->infoVisible($infoAdicional);
 
-        $this->pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+        $hoja           = $this->hoja();
+        $this->pageW    = $hoja['ancho'];
+        $this->contentW = $this->pageW - $this->marginL - $this->marginR;
+        $this->pdf = new TCPDF($hoja['orientacion'], 'mm', $hoja['formato'], true, 'UTF-8', false);
         $this->pdf->SetCreator('Sistema');
         $this->pdf->SetAuthor($empresa['nombre'] ?? '');
         $this->pdf->SetTitle('Factura ' . $this->numeroFactura($cabecera));
@@ -105,12 +109,17 @@ class FacturaVentaPdfService
     private function dibujarEncabezado(array $empresa, array $cabecera): float
     {
         $pdf = $this->pdf;
-        $mL  = $this->marginL;
+        $mL  = $this->marginL; // de la caja de la empresa (y el logo)
 
         // Dimensiones de las dos cajas
-        $izqW = 85;
-        $derW = $this->contentW - $izqW - 2; // 103mm
+        $izqW = \App\Helpers\PersonalizacionDocumento::ANCHOS_ENCABEZADO[$this->config['ancho_encabezado']]['mm']
+            + ($this->contentW - 190) * 0.45; // en hojas más anchas crecen las dos
+        $derW = $this->contentW - $izqW - 2; // 103mm en A4
         $derX = $mL + $izqW + 2;
+        if ($this->config['lado_empresa'] === 'R') {
+            $derX = $this->marginL;
+            $mL   = $derX + $derW + 2;
+        }
 
         $yTop = 8;
         $yLogo = $yTop;
@@ -162,6 +171,8 @@ class FacturaVentaPdfService
         if ($logoPath) {
             // Se usa el ancho casi total de la zona izquierda y fitbox 'CM' para centrado vertical y horizontal
             $pdf->Image($logoPath, $mL + 2, $yLogo + 2, $izqW - 4, $logoAreaHeight - 4, '', '', '', false, 300, '', false, false, 0, $this->ajusteLogo());
+        } elseif (!$this->ver('sin_logo')) {
+            $logoAreaHeight = 0; // la caja de la empresa ocupa todo el alto
         } else {
             // Placeholder "SIN LOGO"
             $pdf->SetFont($this->fuente, 'B', 18);
@@ -179,6 +190,9 @@ class FacturaVentaPdfService
         // Nombre comercial
         $nomComercial = trim($empresa['nombre_comercial'] ?? '');
         $nomRazon     = trim($empresa['nombre'] ?? '');
+        if ($nomRazon !== '' && !$this->ver('nombre_comercial')) {
+            $nomComercial = '';
+        }
         if ($nomComercial) {
             $pdf->SetFont($this->fuente, 'B', 9);
             $pdf->SetXY($mL + 2, $yIzq);
@@ -262,7 +276,7 @@ class FacturaVentaPdfService
             $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->Cell(30, 4.5, 'Contribuyente Especial', 0, 0, 'L');
             $pdf->SetFont($this->fuente, 'B', 7.5);
-            $pdf->Cell($izqW - 32, 4.5, $resCont, 0, 1, 'L');
+            $pdf->Cell($izqW - 32, 4.5, $resCont, 0, 1, 'L', false, '', $izqW < 85 ? 1 : 0);
             $yIzq = $pdf->GetY();
         }
 
@@ -283,7 +297,7 @@ class FacturaVentaPdfService
             $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->Cell(55, 4.5, 'Agente de Retención Resolución No.', 0, 0, 'L');
             $pdf->SetFont($this->fuente, 'B', 7.5);
-            $pdf->Cell($izqW - 57, 4.5, $agenteRet, 0, 1, 'L');
+            $pdf->Cell($izqW - 57, 4.5, $agenteRet, 0, 1, 'L', false, '', $izqW < 85 ? 1 : 0);
             $yIzq = $pdf->GetY() + 1;
         }
 
@@ -398,11 +412,13 @@ class FacturaVentaPdfService
                 'N'
             );
             $yDer += $barcodeH + 1;
-            // Número debajo del código de barras
-            $pdf->SetFont($this->fuente, '', 5.5);
-            $pdf->SetXY($derX + 2, $yDer);
-            $pdf->Cell($derW - 4, 3.5, $claveAcceso, 0, 1, 'C');
-            $yDer += 4;
+            // Número debajo del código de barras (el mismo de NÚMERO DE AUTORIZACIÓN)
+            if ($this->ver('clave_barras')) {
+                $pdf->SetFont($this->fuente, '', 5.5);
+                $pdf->SetXY($derX + 2, $yDer);
+                $pdf->Cell($derW - 4, 3.5, $claveAcceso, 0, 1, 'C');
+                $yDer += 4;
+            }
         }
 
         $yDer += 2;
@@ -520,8 +536,9 @@ class FacturaVentaPdfService
         // Datos del cliente que la empresa ocultó: su ancho pasa al último que queda.
         $verTel = $this->ver('cliente_telefono');
         $verCor = $this->ver('cliente_correo');
-        if (!$verTel || !$verCor) {
-            $bloques = array_values(array_filter([$bloques[0], $verTel ? $bloques[1] : null, $verCor ? $bloques[2] : null]));
+        $verDir = $this->ver('cliente_direccion');
+        $bloques = array_values(array_filter([$verDir ? $bloques[0] : null, $verTel ? $bloques[1] : null, $verCor ? $bloques[2] : null]));
+        if ($bloques && count($bloques) < 3) {
             $ult     = count($bloques) - 1;
             $bloques[$verCor ? $ult : 0][2] += $util - array_sum(array_column($bloques, 0)) - array_sum(array_column($bloques, 2));
         }
@@ -536,7 +553,7 @@ class FacturaVentaPdfService
             $pdf->MultiCell($wV, $lineH, $val, 0, 'L', false, 1);
             $x += $wL + $wV;
         }
-        $yBox = $rowY + $nMax * $lineH + 1;
+        $yBox = $rowY + ($bloques ? $nMax * $lineH + 1 : 0);
 
         // Borde de la caja
         $pdf->Rect($mL, $y, $cW, $yBox - $y, 'D');
@@ -625,6 +642,7 @@ class FacturaVentaPdfService
                 if ($txt !== '') { $wTexto = max($wTexto, $pdf->GetStringWidth($txt)); }
             }
             // +2mm = padding izquierdo/derecho de la celda.
+            if (isset($c['fijo'])) { continue; } // ancho elegido por la empresa
             $c['w'] = round(max((float)$c['w'], min($maxCod[$c['key']], $wTexto + 2.0)), 1);
         }
         unset($c);
@@ -646,6 +664,7 @@ class FacturaVentaPdfService
             foreach ($detalles as $d) {
                 $wTexto = max($wTexto, $pdf->GetStringWidth($fmtNum[$c['key']]($d)));
             }
+            if (isset($c['fijo'])) { continue; }
             $c['w'] = round(max((float)$c['w'], min($maxNum[$c['key']], $wTexto + 2.0)), 1);
         }
         unset($c);
@@ -673,6 +692,16 @@ class FacturaVentaPdfService
             }
         }
 
+        // Con anchos elegidos por la empresa puede no quedar sitio para la Descripción:
+        // las demás columnas se encogen en proporción hasta dejarle su mínimo.
+        $wOtras = array_sum(array_map(fn($c) => $c['key'] === 'desc' ? 0.0 : (float)$c['w'], $cols));
+        if ($cW - $wOtras < $minDesc - 0.01) {
+            foreach ($cols as &$c) {
+                if ($c['key'] !== 'desc') { $c['w'] *= ($cW - $minDesc) / $wOtras; }
+            }
+            unset($c);
+        }
+
         // Ajustar Descripción para que la suma sea exactamente contentW
         $sumaW = array_sum(array_column($cols, 'w'));
         if (abs($sumaW - $cW) > 0.01) {
@@ -693,6 +722,15 @@ class FacturaVentaPdfService
             $this->rellenoTitulo();
             $pdf->SetXY($mL, $yEnc);
             foreach ($cols as $col) {
+                // En columnas más angostas (o con letra grande) el título se achica hasta
+                // que su palabra más larga entre sin partirse.
+                if (isset($col['fijo']) || $this->fTitulo > 8.5) {
+                    $pdf->SetFontSize($this->fTitulo);
+                    $palabra = max(array_map(fn($p) => $pdf->GetStringWidth($p), preg_split('/\s+/u', $col['titulo'])));
+                    $pdf->SetFontSize(max(4.5, min($this->fTitulo, $this->fTitulo * ($col['w'] - 2.2) / max(0.1, $palabra))));
+                } elseif (abs($pdf->getFontSizePt() - $this->fTitulo) > 0.01) {
+                    $pdf->SetFontSize($this->fTitulo); // la columna anterior lo achicó
+                }
                 // Alto total 7.6 y alineación vertical 'M' (Middle)
                 $pdf->MultiCell($col['w'], $hdrH, $col['titulo'], $this->borde, 'C', true, 0, '', '', true, 0, false, true, $hdrH, 'M', $col['propio'] ?? false);
             }
@@ -894,9 +932,14 @@ class FacturaVentaPdfService
         // FUENTE_CUERPO la etiqueta más larga ("SUBTOTAL NO OBJETO DE IVA") ocupa
         // 49 mm y un importe de 9,999,999.99 unos 20.5 mm (con 18 mm, los importes
         // desde 1,000,000 se salían de la celda).
-        $totW = 74;
+        $totW = \App\Helpers\PersonalizacionDocumento::ANCHOS_TOTALES[$this->config['ancho_totales']]['mm'];
         $izqW = $cW - $totW - 2;
+        $xIzq = $mL;
         $totX = $mL + $izqW + 2;
+        if ($this->config['lado_totales'] === 'L') {
+            $totX = $mL;
+            $xIzq = $mL + $totW + 2;
+        }
         $lh   = $this->altoLinea;
 
         $propinaActiva = in_array((string)($empresa['mostrar_propina_factura'] ?? 'false'), ['t', 'true', '1'], true)
@@ -913,7 +956,8 @@ class FacturaVentaPdfService
         $verNoObj = $ceros || abs($noObjIva) >= 0.005;
         $verExent = $ceros || abs($exentoIva) >= 0.005;
         $verIce   = $ceros || abs($totalIce) >= 0.005;
-        $filasTotales = count($subtotMap) + (int)$verNoObj + (int)$verExent + 3 + (int)$verIce + count($ivaMap) + ($conPropina ? 1 : 0) + 1
+        $verDcto  = $this->ver('descuento_cero') || abs($totalDcto) >= 0.005;
+        $filasTotales = count($subtotMap) + (int)$verNoObj + (int)$verExent + ($verDcto ? 3 : 1) + (int)$verIce + count($ivaMap) + ($conPropina ? 1 : 0) + 1
             + ($totalSubsidio > 0 ? 3 : 0);
         $altoPie = max(
             $filasTotales * $lh,
@@ -928,7 +972,7 @@ class FacturaVentaPdfService
         $yTot = $y;
         $pdf->SetLineWidth(0.3);
 
-        $lblW = 52; // ancho etiqueta
+        $lblW = $totW - 22; // ancho etiqueta (52 mm en el estándar)
         $valW = $totW - $lblW;
 
         // Subtotales por concepto de IVA (codigo_porcentaje)
@@ -952,11 +996,13 @@ class FacturaVentaPdfService
         // subtotal sin descuento (totalSinImpuestos ya viene neto); en el RIDE se
         // muestra como información adicional para que la resta se lea en orden:
         // SIN DESCUENTO − TOTAL DESCUENTO = CON DESCUENTO (= totalSinImpuestos).
-        $this->filaTotales($pdf, $totX, $yTot, $lblW, $valW, $lh, 'SUBTOTAL SIN DESCUENTO', round($subtotalSinImp + $totalDcto, 2));
-        $yTot += $lh;
-        $this->filaTotales($pdf, $totX, $yTot, $lblW, $valW, $lh, 'TOTAL DESCUENTO', $totalDcto);
-        $yTot += $lh;
-        $this->filaTotales($pdf, $totX, $yTot, $lblW, $valW, $lh, 'SUBTOTAL CON DESCUENTO', $subtotalSinImp);
+        if ($verDcto) {
+            $this->filaTotales($pdf, $totX, $yTot, $lblW, $valW, $lh, 'SUBTOTAL SIN DESCUENTO', round($subtotalSinImp + $totalDcto, 2));
+            $yTot += $lh;
+            $this->filaTotales($pdf, $totX, $yTot, $lblW, $valW, $lh, 'TOTAL DESCUENTO', $totalDcto);
+            $yTot += $lh;
+        }
+        $this->filaTotales($pdf, $totX, $yTot, $lblW, $valW, $lh, $verDcto ? 'SUBTOTAL CON DESCUENTO' : 'SUBTOTAL SIN IMPUESTOS', $subtotalSinImp);
         $yTot += $lh;
         if ($verIce) {
             $this->filaTotales($pdf, $totX, $yTot, $lblW, $valW, $lh, 'ICE', $totalIce);
@@ -1011,10 +1057,71 @@ class FacturaVentaPdfService
             $yTot += $lh * 2;
         }
 
-        // ── Columna izquierda: Información Adicional + Forma de pago ──────────
+        // ── Al otro lado: Información Adicional, Observaciones y Forma de pago ──
         $yIzq      = $y;
         $paginaPie = $pdf->getPage();   // página donde quedaron los totales
-        $limiteY   = $pdf->getPageHeight() - $pdf->getBreakMargin();
+
+        // Los cuadros, en el orden que eligió la empresa. Observaciones y Forma de pago dejan
+        // 1 mm arriba: se descuenta si van primero, para quedar a la altura de los totales.
+        foreach ($this->config['orden_pie'] as $i => $cuadro) {
+            $yIzq = match ($cuadro) {
+                'info'          => $this->cuadroInfoAdicional($infoAdicional, $xIzq, $izqW, $yIzq + ($i > 0 && $infoAdicional ? 1 : 0)),
+                'observaciones' => $this->cuadroObservaciones($cab, $infoAdicional, $xIzq, $izqW, $yIzq - ($i === 0 ? 1 : 0)),
+                'pago'          => $this->cuadroPagos($pagos, $xIzq, $izqW, $yIzq - ($i === 0 ? 1 : 0)),
+            };
+        }
+
+        // Hasta dónde llegó el pie (los extras de la empresa van debajo).
+        $yExtras = $pdf->getPage() > $paginaPie ? $yIzq : max($yIzq, $yTot);
+
+        $this->dibujarExtras($yExtras, fn(float $yL): float => $this->dibujarLeyenda($empresa, $yL));
+    }
+
+    private function dibujarLeyenda(array $empresa, float $y): float
+    {
+        $pdf = $this->pdf;
+        $mL  = $this->marginL;
+        $cW  = $this->contentW;
+        $lh  = $this->altoLinea;
+
+        // Mensaje Personalizado (Leyenda PDF)
+        $leyendaTitulo  = $empresa['leyenda_pdf_titulo'] ?? '';
+        $leyendaMensaje = $empresa['leyenda_pdf_mensaje'] ?? '';
+        if (!empty($leyendaTitulo) || !empty($leyendaMensaje)) {
+            $yFinal = $y + 4;
+            
+            // Verificar salto de página manual si no cabe (aprox 30 unidades)
+            if ($yFinal + 30 > $pdf->getPageHeight() - $pdf->getBreakMargin()) {
+                $pdf->AddPage();
+                $yFinal = $pdf->GetY() + 4;
+            }
+
+            if (!empty($leyendaTitulo)) {
+                $pdf->SetFont($this->fuente, 'B', 7.5);
+                $this->rellenoTitulo();
+                $pdf->SetXY($mL, $yFinal);
+                $pdf->Cell($cW, $lh, mb_strtoupper($leyendaTitulo, 'UTF-8'), $this->borde, 1, 'C', true);
+                $yFinal += $lh;
+            }
+            if (!empty($leyendaMensaje)) {
+                $pdf->SetFont($this->fuente, '', 7);
+                $this->rellenoBlanco();
+                $pdf->SetXY($mL, $yFinal);
+                $pdf->MultiCell($cW, 4.5, $leyendaMensaje, $this->borde, 'L', false, 1);
+                $yFinal = $pdf->GetY();
+            }
+            $this->textoNormal();
+            return $yFinal;
+        }
+        return $y;
+    }
+
+    /** Cuadro «Información Adicional». Devuelve la Y donde termina. */
+    private function cuadroInfoAdicional(array $infoAdicional, float $mL, float $izqW, float $yIzq): float
+    {
+        $pdf     = $this->pdf;
+        $lh      = $this->altoLinea;
+        $limiteY = $pdf->getPageHeight() - $pdf->getBreakMargin();
 
         // Información Adicional — misma tipografía que la tabla de ítems: título
         // en negrita FUENTE_ENCABEZADO_TABLA y filas en FUENTE_CUERPO.
@@ -1062,6 +1169,15 @@ class FacturaVentaPdfService
                 $yIzq += $h;
             }
         }
+        return $yIzq;
+    }
+
+    /** Cuadro «Observaciones». Devuelve la Y donde termina. */
+    private function cuadroObservaciones(array $cab, array $infoAdicional, float $mL, float $izqW, float $yIzq): float
+    {
+        $pdf     = $this->pdf;
+        $lh      = $this->altoLinea;
+        $limiteY = $pdf->getPageHeight() - $pdf->getBreakMargin();
 
         // Observaciones. Se omite el recuadro cuando la información adicional ya
         // trae ese mismo texto bajo el concepto "Observaciones" (las facturas de
@@ -1093,6 +1209,15 @@ class FacturaVentaPdfService
             $pdf->MultiCell($izqW, $this->lCuerpo, $cab['observaciones'], $this->borde, 'L', false, 1);
             $yIzq = $pdf->GetY();
         }
+        return $yIzq;
+    }
+
+    /** Cuadro «Forma de pago». Devuelve la Y donde termina. */
+    private function cuadroPagos(array $pagos, float $mL, float $izqW, float $yIzq): float
+    {
+        $pdf     = $this->pdf;
+        $lh      = $this->altoLinea;
+        $limiteY = $pdf->getPageHeight() - $pdf->getBreakMargin();
 
         // Forma de pago
         if (!empty($pagos)) {
@@ -1103,8 +1228,9 @@ class FacturaVentaPdfService
             // largo: "OTROS CON UTILIZACION DEL SISTEMA FINANCIERO" queda en dos
             // líneas en vez de tres.
             $wValor  = 24;
-            $wDias   = 21;
-            $wPlazo  = 16;
+            $verPlazo = $this->verPlazo($pagos);
+            $wDias   = $verPlazo ? 21 : 0;
+            $wPlazo  = $verPlazo ? 16 : 0;
             $wNombre = $izqW - $wValor - $wDias - $wPlazo;
             // Encabezado y primera fila juntos: que el título no quede huérfano al
             // pie de la página.
@@ -1116,9 +1242,11 @@ class FacturaVentaPdfService
             $this->rellenoTitulo();
             $pdf->SetXY($mL, $yIzq);
             $pdf->Cell($wNombre, $lh, 'Forma de pago', $this->borde, 0, 'C', true);
-            $pdf->Cell($wValor,  $lh, 'Valor',         $this->borde, 0, 'C', true);
-            $pdf->Cell($wDias,   $lh, 'Días Crédito',  $this->borde, 0, 'C', true);
-            $pdf->Cell($wPlazo,  $lh, 'Plazo',         $this->borde, 1, 'C', true);
+            $pdf->Cell($wValor,  $lh, 'Valor',         $this->borde, $verPlazo ? 0 : 1, 'C', true);
+            if ($verPlazo) {
+                $pdf->Cell($wDias,   $lh, 'Días Crédito',  $this->borde, 0, 'C', true, '', 1);
+                $pdf->Cell($wPlazo,  $lh, 'Plazo',         $this->borde, 1, 'C', true);
+            }
             $yIzq += $lh;
 
             $pdf->SetFont($this->fuente, '', $this->fCuerpo);
@@ -1153,50 +1281,16 @@ class FacturaVentaPdfService
                 $pdf->MultiCell($wNombre, $rowH, $nombreP, $this->borde, 'L', false, 0, '', '', true, 0, false, true, $rowH, 'M');
 
                 // Las celdas adyacentes usarán el mismo alto total ($rowH)
-                $pdf->Cell($wValor, $rowH, $valorP,   $this->borde, 0, 'R', false, '', 1);
-                $pdf->Cell($wDias,  $rowH, $diasLbl,  $this->borde, 0, 'C');
-                $pdf->Cell($wPlazo, $rowH, $plazoLbl, $this->borde, 1, 'C');
+                $pdf->Cell($wValor, $rowH, $valorP,   $this->borde, $verPlazo ? 0 : 1, 'R', false, '', 1);
+                if ($verPlazo) {
+                    $pdf->Cell($wDias,  $rowH, $diasLbl,  $this->borde, 0, 'C');
+                    $pdf->Cell($wPlazo, $rowH, $plazoLbl, $this->borde, 1, 'C');
+                }
                 
                 $yIzq += $rowH;
             }
         }
-
-        // Hasta dónde llegó el pie (los extras de la empresa van debajo).
-        $yExtras = $pdf->getPage() > $paginaPie ? $yIzq : max($yIzq, $yTot);
-
-        // Mensaje Personalizado (Leyenda PDF)
-        $leyendaTitulo  = $empresa['leyenda_pdf_titulo'] ?? '';
-        $leyendaMensaje = $empresa['leyenda_pdf_mensaje'] ?? '';
-        if (!empty($leyendaTitulo) || !empty($leyendaMensaje)) {
-            // Posicionar debajo del máximo entre la columna izquierda y derecha
-            // Si la columna izquierda siguió en otra página, los totales quedaron en
-            // la anterior: en esta solo cuenta lo último de la columna izquierda.
-            $yFinal = ($pdf->getPage() > $paginaPie ? $yIzq : max($yIzq, $yTot)) + 4;
-            
-            // Verificar salto de página manual si no cabe (aprox 30 unidades)
-            if ($yFinal + 30 > $pdf->getPageHeight() - $pdf->getBreakMargin()) {
-                $pdf->AddPage();
-                $yFinal = $pdf->GetY() + 4;
-            }
-
-            if (!empty($leyendaTitulo)) {
-                $pdf->SetFont($this->fuente, 'B', 7.5);
-                $this->rellenoTitulo();
-                $pdf->SetXY($mL, $yFinal);
-                $pdf->Cell($cW, $lh, mb_strtoupper($leyendaTitulo, 'UTF-8'), $this->borde, 1, 'C', true);
-                $yFinal += $lh;
-            }
-            if (!empty($leyendaMensaje)) {
-                $pdf->SetFont($this->fuente, '', 7);
-                $this->rellenoBlanco();
-                $pdf->SetXY($mL, $yFinal);
-                $pdf->MultiCell($cW, 4.5, $leyendaMensaje, $this->borde, 'L', false, 1);
-                $yFinal = $pdf->GetY();
-            }
-            $this->textoNormal();
-            $yExtras = $yFinal;
-        }
-        $this->dibujarExtras($yExtras);
+        return $yIzq;
     }
 
     // ─── HELPERS ─────────────────────────────────────────────────────────────
@@ -1215,7 +1309,7 @@ class FacturaVentaPdfService
         if (!empty($infoAdicional)) {
             $etiqW = 40;
             $valIW = $izqW - $etiqW;
-            $alto += $lh; // título
+            $alto += $lh + ($this->config['orden_pie'][0] === 'info' ? 0 : 1); // título
             foreach ($infoAdicional as $info) {
                 $pdf->SetFont($this->fuente, 'B', $this->fCuerpo);
                 $nNom = max(1, $pdf->getNumLines((string)($info['nombre'] ?? ''), $etiqW));
@@ -1232,7 +1326,7 @@ class FacturaVentaPdfService
         }
 
         if (!empty($pagos)) {
-            $wNombre = $izqW - 24 - 21 - 16; // mismos anchos que la tabla de pagos
+            $wNombre = $izqW - 24 - ($this->verPlazo($pagos) ? 21 + 16 : 0); // mismos anchos que la tabla de pagos
             $alto   += 1 + $lh;              // separación + encabezado
             $pdf->SetFont($this->fuente, '', $this->fCuerpo);
             foreach ($pagos as $p) {
@@ -1243,6 +1337,12 @@ class FacturaVentaPdfService
         }
 
         return $alto;
+    }
+
+    /** ¿Salen «Días Crédito» y «Plazo»? La empresa puede quitarlos cuando ningún pago tiene plazo. */
+    private function verPlazo(array $pagos): bool
+    {
+        return $this->ver('plazo_contado') || array_filter($pagos, static fn(array $p): bool => (int)($p['plazo'] ?? 0) > 0) !== [];
     }
 
     private function filaTotales(

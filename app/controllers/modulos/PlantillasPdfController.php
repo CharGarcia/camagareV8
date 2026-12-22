@@ -98,7 +98,7 @@ class PlantillasPdfController extends BaseModuloController
         session_write_close();
         try {
             $pdf = DocumentoPersonalizacionService::crear()
-                ->vistaPrevia((string) ($_POST['tipo'] ?? ''), $idEmpresa, $this->configuracionRecibida(), !empty($_POST['larga']));
+                ->vistaPrevia((string) ($_POST['tipo'] ?? ''), $idEmpresa, $this->configuracionRecibida(), !empty($_POST['larga']), !empty($_POST['contado']));
             header('Content-Type: application/pdf');
             header('Content-Disposition: inline; filename="Vista_previa.pdf"');
             header('Cache-Control: no-store');

@@ -897,9 +897,16 @@ window.cmgOcultarResultadoPermisos = function() {
         })();
     </script>
 
+    <?php endif; // nivel 1 ?>
+
     <?php // Acciones especiales: una tarjeta por cada módulo del catálogo App\Helpers\AccionesModulo
           // (hoy, «Anular en el SRI» de Factura de venta). Al revés que las pestañas: por
-          // defecto el usuario de nivel 1 NO puede; marcar la casilla se lo habilita. ?>
+          // defecto el usuario de nivel 1 NO puede; marcar la casilla se lo habilita. El
+          // administrador (nivel 2) sí puede por defecto y solo el superadministrador ve esta
+          // tarjeta para quitárselo (lo exige también AccionesModuloRules).
+          $amNivelSel = (int)($usuarioSel['nivel'] ?? 0);
+          $amEsAdmin  = $amNivelSel === 2; ?>
+    <?php if ($amNivelSel === 1 || ($amEsAdmin && $esSuper)): ?>
     <?php foreach (\App\Helpers\AccionesModulo::catalogo() as $amModulo => $amDef): $amSlug = preg_replace('/[^a-z0-9]+/i', '-', $amModulo); ?>
     <div class="card mt-3 am-card" id="card-acciones-<?= htmlspecialchars($amSlug) ?>" data-modulo="<?= htmlspecialchars($amModulo) ?>">
         <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -913,9 +920,16 @@ window.cmgOcultarResultadoPermisos = function() {
         <div class="card-body">
             <p class="small text-muted mb-2">
                 <i class="bi bi-info-circle"></i>
+                <?php if ($amEsAdmin): ?>
+                Son acciones que <strong>no se pueden revertir</strong>. Por defecto un administrador <strong>sí</strong> puede hacerlas;
+                desmarque las que le quiera quitar en esta empresa. Cada casilla se guarda al instante. Solo un superadministrador
+                puede cambiarlas: otro administrador no puede quitárselas ni devolvérselas.
+                <?php else: ?>
                 Son acciones que <strong>no se pueden revertir</strong>. Por defecto un usuario <strong>no</strong> puede hacerlas;
                 marque las que le quiera permitir en esta empresa. Cada casilla se guarda al instante. Necesita además el permiso
-                de <strong>Modificar</strong> sobre el submódulo. Los administradores las pueden hacer siempre.
+                de <strong>Modificar</strong> sobre el submódulo. Los administradores las pueden hacer, salvo
+                que un superadministrador se las quite.
+                <?php endif; ?>
             </p>
             <div class="mb-2 d-flex align-items-center gap-2">
                 <span class="small am-status"></span>
@@ -1057,6 +1071,9 @@ window.cmgOcultarResultadoPermisos = function() {
         })();
     </script>
 
+    <?php endif; // acciones especiales ?>
+
+    <?php if ((int)($usuarioSel['nivel'] ?? 0) === 1): ?>
     <?php // Vendedores que puede ver por módulo: una tarjeta por cada módulo del catálogo
           // App\Helpers\VendedoresModulo (hoy, Reporte de Ventas). Por defecto ve a todos;
           // desmarcar un vendedor oculta sus ventas. Solo nivel 1. ?>

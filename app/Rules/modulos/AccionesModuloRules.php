@@ -21,14 +21,22 @@ class AccionesModuloRules
         }
     }
 
-    /** Solo tiene efecto sobre usuarios de nivel 1: los niveles 2 y 3 pueden siempre. */
-    public function validarUsuarioDestino(?array $usuario): void
+    /**
+     * A un usuario de nivel 1 lo configura cualquier administrador; a un administrador
+     * (nivel 2), solo el superadministrador: entre administradores no se quitan ni se
+     * devuelven acciones (ni a sí mismos). El nivel 3 puede siempre.
+     */
+    public function validarUsuarioDestino(?array $usuario, int $nivelActor): void
     {
         if (!$usuario) {
             throw new Exception('El usuario no existe.');
         }
-        if ((int) ($usuario['nivel'] ?? 0) >= 2) {
-            throw new Exception('Los administradores ya pueden hacer estas acciones; no necesitan esta configuración.');
+        $nivel = (int) ($usuario['nivel'] ?? 0);
+        if ($nivel >= 3) {
+            throw new Exception('El superadministrador puede hacer siempre estas acciones; no se le pueden quitar.');
+        }
+        if ($nivel === 2 && $nivelActor < 3) {
+            throw new Exception('Solo un superadministrador puede cambiar las acciones especiales de un administrador.');
         }
     }
 

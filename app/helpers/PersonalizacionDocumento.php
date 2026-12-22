@@ -56,11 +56,13 @@ final class PersonalizacionDocumento
      *    que, si tiene valor en alguna, obliga a mostrarla aunque esté oculta.
      *  - datos: clave => [título, visible por defecto].
      *  - firmas: clave => [título, rótulos bajo cada línea].
+     *  - avanzado: también se elige la distribución de los cuadros, el tipo de hoja, el tamaño de letra, el ancho de las columnas y
+     *    las filas de la información adicional (el servicio de PDF tiene que aplicarlos).
      */
     public const TIPOS = [
         'factura_venta' => [
             'titulo' => 'Factura', 'articulo' => 'la factura', 'plural' => 'las facturas de venta',
-            'url' => 'personalizar-factura', 'xml' => true,
+            'url' => 'personalizar-factura', 'xml' => true, 'avanzado' => true,
             'modelos' => self::AYUDA_MODELOS_SRI,
             'colores' => ['moderno' => self::AZUL, 'franja' => self::AZUL],
             'logo_posicion' => 'C',
@@ -70,8 +72,16 @@ final class PersonalizacionDocumento
                 'empresa_telefono' => ['Teléfono de la empresa', true],
                 'cliente_telefono' => ['Teléfono del cliente', true],
                 'cliente_correo'   => ['Correo del cliente', true],
+                'cliente_direccion' => ['Dirección del cliente', true],
+                'nombre_comercial' => ['Nombre comercial', true],
+                'sin_logo'         => ['Aviso «SIN LOGO» si la empresa no tiene logo', true],
+                'clave_barras'     => ['Número bajo el código de barras', true],
                 'guia_vacia'       => ['Guía de remisión, aunque esté vacía', true],
                 'totales_cero'     => ['Totales en cero (no objeto, exento, ICE)', true],
+                'descuento_cero'   => ['Totales de descuento, aunque no haya descuento', true],
+                'plazo_contado'    => ['Días Crédito y Plazo en ventas de contado', true],
+                'info_vendedor'    => ['Vendedor, en la información adicional', true],
+                'info_cajero'      => ['Cajero, en la información adicional', true],
                 'observaciones'    => ['Observaciones', true],
                 'leyenda'          => ['Leyenda del establecimiento', true],
                 'numero_pagina'    => ['Número de página', false],
@@ -254,6 +264,46 @@ final class PersonalizacionDocumento
 
     public const LOGO_POSICIONES = ['L' => 'Izquierda', 'C' => 'Centro', 'R' => 'Derecha'];
 
+    /** Hojas (formato y orientación de TCPDF; ancho en mm). Los márgenes laterales son de 10 mm. */
+    public const HOJAS = [
+        'a4'            => ['titulo' => 'A4 (210 × 297 mm)',                    'formato' => 'A4',         'orientacion' => 'P', 'ancho' => 210.0],
+        'carta'         => ['titulo' => 'Carta (216 × 279 mm)',                 'formato' => [216, 279],   'orientacion' => 'P', 'ancho' => 216.0],
+        'oficio'        => ['titulo' => 'Oficio (216 × 330 mm)',                'formato' => [216, 330],   'orientacion' => 'P', 'ancho' => 216.0],
+        'media'         => ['titulo' => 'Media hoja A5 horizontal (210 × 148 mm)', 'formato' => [148, 210], 'orientacion' => 'L', 'ancho' => 210.0],
+        'a4_horizontal' => ['titulo' => 'A4 horizontal (297 × 210 mm)',         'formato' => 'A4',         'orientacion' => 'L', 'ancho' => 297.0],
+    ];
+
+    /** Tamaño de la letra de los ítems, los datos del cliente y el pie. */
+    public const LETRAS = [
+        'pequena' => ['titulo' => 'Pequeña', 'factor' => 0.88],
+        'normal'  => ['titulo' => 'Normal',  'factor' => 1.0],
+        'grande'  => ['titulo' => 'Grande',  'factor' => 1.1],
+    ];
+
+    /** Distribución de los cuadros. */
+    public const LADOS_EMPRESA  = ['L' => 'Empresa a la izquierda', 'R' => 'Empresa a la derecha'];
+    public const LADOS_TOTALES  = ['R' => 'Totales a la derecha', 'L' => 'Totales a la izquierda'];
+    /** Ancho del cuadro de la empresa y del de totales, en mm; el cuadro vecino toma el resto. */
+    public const ANCHOS_ENCABEZADO = [
+        'normal'  => ['titulo' => 'Normal',                        'mm' => 85.0],
+        'empresa' => ['titulo' => 'Más ancho el de la empresa',    'mm' => 100.0],
+        'factura' => ['titulo' => 'Más ancho el de la factura',    'mm' => 75.0],
+    ];
+    public const ANCHOS_TOTALES = [
+        'normal'  => ['titulo' => 'Normal',             'mm' => 74.0],
+        'totales' => ['titulo' => 'Más ancho',   'mm' => 95.0],
+        'info'    => ['titulo' => 'Más angosto', 'mm' => 66.0],
+    ];
+    /** Cuadros que se pueden ordenar, en el orden estándar. */
+    public const CUADROS_PIE   = ['info' => 'Información Adicional', 'observaciones' => 'Observaciones', 'pago' => 'Forma de pago'];
+    public const CUADROS_FINAL = ['leyenda' => 'Leyenda del establecimiento', 'textos' => 'Textos propios', 'qr' => 'Código QR', 'firmas' => 'Firmas'];
+
+    /** Ancho elegido de una columna, en mm; la Descripción toma siempre lo que sobra. */
+    public const COLUMNA_MIN      = 10;
+    public const COLUMNA_MAX      = 80;
+    public const DESCRIPCION_MIN  = 28;
+
+    public const LARGO_OCULTAR    = 300;
     public const MAX_TEXTOS       = 3;
     public const LARGO_TITULO     = 80;
     public const LARGO_MENSAJE    = 1000;
@@ -261,13 +311,39 @@ final class PersonalizacionDocumento
     public const LARGO_QR         = 300;
     public const LARGO_QR_TEXTO   = 200;
 
+    /** ¿El documento ofrece hoja, tamaño de letra, anchos y filas de información adicional? */
+    public static function avanzado(string $tipo): bool
+    {
+        return !empty(self::TIPOS[$tipo]['avanzado']);
+    }
+
+    /** Ancho útil de la hoja, sin los márgenes. */
+    public static function anchoUtil(string $hoja): float
+    {
+        return self::HOJAS[$hoja]['ancho'] - 20;
+    }
+
+    /** Conceptos escritos en «no imprimir», separados por comas o líneas. */
+    public static function conceptosOcultos(string $lista): array
+    {
+        return array_values(array_filter(array_map(self::concepto(...), preg_split('/[,;\n]+/u', $lista) ?: [])));
+    }
+
+    /** Nombre de un concepto para comparar: sin tildes, mayúsculas ni dos puntos. */
+    public static function concepto(string $nombre): string
+    {
+        $n = strtr(mb_strtolower(trim($nombre), 'UTF-8'), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ñ' => 'n']);
+        return trim(preg_replace('/\s+/u', ' ', $n) ?? '', ' :');
+    }
+
     /** Diseño estándar del documento. */
     public static function defecto(string $tipo): array
     {
         $doc      = self::TIPOS[$tipo];
         $columnas = [];
         foreach ($doc['columnas'] as $clave => $c) {
-            $columnas[] = ['clave' => $clave, 'visible' => true, 'titulo' => $c['titulo']];
+            $columnas[] = ['clave' => $clave, 'visible' => true, 'titulo' => $c['titulo']]
+                + (self::avanzado($tipo) ? ['ancho' => 0] : []);
         }
         return [
             'modelo'        => 'clasico',
@@ -280,7 +356,9 @@ final class PersonalizacionDocumento
             'textos'        => [],
             'qr'            => ['contenido' => '', 'texto' => ''],
             'firmas'        => 'ninguna',
-        ];
+        ] + (self::avanzado($tipo) ? ['hoja' => 'a4', 'letra' => 'normal', 'ocultar_info' => '',
+            'lado_empresa' => 'L', 'ancho_encabezado' => 'normal', 'lado_totales' => 'R', 'ancho_totales' => 'normal',
+            'orden_pie' => array_keys(self::CUADROS_PIE), 'orden_final' => array_keys(self::CUADROS_FINAL)] : []);
     }
 
     /**
@@ -322,6 +400,10 @@ final class PersonalizacionDocumento
                 'visible' => $doc['columnas'][$clave]['fija'] || !empty($col['visible']),
                 'titulo'  => $titulo !== '' ? $titulo : $doc['columnas'][$clave]['titulo'],
             ];
+            if (self::avanzado($tipo)) {
+                $mm = is_numeric($col['ancho'] ?? null) ? (int) round((float) $col['ancho']) : 0;
+                $vistas[$clave]['ancho'] = $mm > 0 && $clave !== 'desc' ? max(self::COLUMNA_MIN, min(self::COLUMNA_MAX, $mm)) : 0;
+            }
         }
         foreach ($d['columnas'] as $col) {
             $vistas[$col['clave']] ??= $col;
@@ -353,7 +435,25 @@ final class PersonalizacionDocumento
                 'texto'     => $texto($c['qr']['texto'] ?? '', self::LARGO_QR_TEXTO),
             ];
         }
+        if (self::avanzado($tipo)) {
+            $out['hoja']         = $opcion($c['hoja'] ?? null, self::HOJAS, $d['hoja']);
+            $out['letra']        = $opcion($c['letra'] ?? null, self::LETRAS, $d['letra']);
+            $out['ocultar_info'] = $texto($c['ocultar_info'] ?? '', self::LARGO_OCULTAR);
+            $out['lado_empresa']     = $opcion($c['lado_empresa'] ?? null, self::LADOS_EMPRESA, $d['lado_empresa']);
+            $out['ancho_encabezado'] = $opcion($c['ancho_encabezado'] ?? null, self::ANCHOS_ENCABEZADO, $d['ancho_encabezado']);
+            $out['lado_totales']     = $opcion($c['lado_totales'] ?? null, self::LADOS_TOTALES, $d['lado_totales']);
+            $out['ancho_totales']    = $opcion($c['ancho_totales'] ?? null, self::ANCHOS_TOTALES, $d['ancho_totales']);
+            $out['orden_pie']        = self::orden($c['orden_pie'] ?? null, self::CUADROS_PIE);
+            $out['orden_final']      = self::orden($c['orden_final'] ?? null, self::CUADROS_FINAL);
+        }
         return $out;
+    }
+
+    /** Todos los cuadros, una vez cada uno: primero los guardados y luego los que falten. */
+    private static function orden($guardado, array $cuadros): array
+    {
+        $validos = array_filter(is_array($guardado) ? $guardado : [], static fn ($k): bool => is_string($k) && isset($cuadros[$k]));
+        return array_values(array_unique([...array_values($validos), ...array_keys($cuadros)]));
     }
 
     /** Color de acento que rige ('' = grises estándar). */

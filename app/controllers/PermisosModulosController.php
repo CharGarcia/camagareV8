@@ -1057,7 +1057,7 @@ class PermisosModulosController extends Controller
 
     /**
      * Tarjeta "Acciones especiales — {módulo}" (catálogo App\Helpers\AccionesModulo):
-     * las acciones del módulo, marcando las que el usuario de nivel 1 tiene habilitadas.
+     * las acciones del módulo, marcando las que el usuario puede hacer.
      * AJAX/JSON. Parámetros: u (usuario), e (empresa), m (ruta MVC del módulo).
      */
     public function accionesModuloJson(): void
@@ -1081,7 +1081,12 @@ class PermisosModulosController extends Controller
         try {
             echo json_encode([
                 'ok'           => true,
-                'acciones'     => \App\Services\modulos\AccionesModuloService::crear()->getAccionesConMarca($idEmpresa, $idUsuario, $modulo),
+                'acciones'     => \App\Services\modulos\AccionesModuloService::crear()->getAccionesConMarca(
+                    $idEmpresa,
+                    $idUsuario,
+                    $modulo,
+                    (int) ($this->modelEmpresa->getUsuarioPorId($idUsuario)['nivel'] ?? 0)
+                ),
                 'tabla_existe' => (new \App\repositories\modulos\AccionesModuloRepository())->disponible(),
             ]);
         } catch (\Throwable $e) {

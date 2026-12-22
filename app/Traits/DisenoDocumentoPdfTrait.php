@@ -63,8 +63,42 @@ trait DisenoDocumentoPdfTrait
         $this->altoMin      = $compacto ? 3.8 : 4.8;
         $this->altoLinea    = $compacto ? 4.0 : 5.0;
         $this->altoCabTabla = $compacto ? 8.0 : 9.8;
+        $factor = PersonalizacionDocumento::LETRAS[$config['letra'] ?? 'normal']['factor'];
+        if ($factor !== 1.0) {
+            foreach (['fCuerpo', 'fTitulo', 'lCuerpo', 'altoMin', 'altoLinea', 'altoCabTabla'] as $medida) {
+                $this->$medida = round($this->$medida * $factor, 2);
+            }
+        }
         $this->borde        = $config['modelo'] === 'moderno' ? 'B' : 1;
         $this->acento       = $color === '' ? null : array_map('hexdec', str_split(ltrim($color, '#'), 2));
+    }
+
+    /** Hoja elegida por la empresa (PersonalizacionDocumento::HOJAS). */
+    private function hoja(): array
+    {
+        return PersonalizacionDocumento::HOJAS[$this->config['hoja'] ?? 'a4'];
+    }
+
+    /**
+     * Información adicional sin las filas que la empresa pidió no imprimir. El RUC del proveedor
+     * del sistema sale siempre: lo exige el SRI.
+     */
+    private function infoVisible(array $infoAdicional): array
+    {
+        $ocultos = PersonalizacionDocumento::conceptosOcultos((string)($this->config['ocultar_info'] ?? ''));
+        foreach (['info_vendedor' => 'vendedor', 'info_cajero' => 'cajero'] as $dato => $concepto) {
+            if (!$this->ver($dato)) {
+                $ocultos[] = $concepto;
+            }
+        }
+        if (!$ocultos) {
+            return $infoAdicional;
+        }
+        $fijo = PersonalizacionDocumento::concepto(\App\Helpers\SriProveedorHelper::CAMPO_NOMBRE);
+        return array_values(array_filter($infoAdicional, static function (array $i) use ($ocultos, $fijo): bool {
+            $c = PersonalizacionDocumento::concepto((string)($i['nombre'] ?? ''));
+            return $c === $fijo || !in_array($c, $ocultos, true);
+        }));
     }
 
     private function ver(string $dato): bool
@@ -165,7 +199,7 @@ trait DisenoDocumentoPdfTrait
             if ($numerar) {
                 $pdf->SetFont($this->fuente, '', 7);
                 $pdf->SetTextColor(90, 90, 90);
-                $pdf->SetXY($this->marginL, 290.5);
+                $pdf->SetXY($this->marginL, round($pdf->getPageHeight()) - 6.5);
                 $pdf->Cell($this->contentW, 3.5, "Página {$i} de {$n}", 0, 0, 'R');
             }
             if ($this->configFija !== null) {
@@ -173,8 +207,10 @@ trait DisenoDocumentoPdfTrait
                 $pdf->SetFont('helvetica', 'B', 60);
                 $pdf->SetTextColor(200, 0, 0);
                 $pdf->StartTransform();
-                $pdf->Rotate(45, 105, 148);
-                $pdf->SetXY(5, 134);
+                $cx = $pdf->getPageWidth() / 2;
+                $cy = $pdf->getPageHeight() / 2;
+                $pdf->Rotate($pdf->getPageHeight() < 200 ? 30 : 45, $cx, $cy);
+                $pdf->SetXY($cx - 100, $cy - 14);
                 $pdf->Cell(200, 28, 'VISTA PREVIA', 0, 0, 'C');
                 $pdf->StopTransform();
                 $pdf->SetAlpha(1);
@@ -183,27 +219,43 @@ trait DisenoDocumentoPdfTrait
         $pdf->SetTextColor(0, 0, 0);
     }
 
-    /** Textos propios, código QR y firmas, debajo de todo lo demás. */
-    private function dibujarExtras(float $y): void
+    /**
+     * Textos propios, código QR y firmas, debajo de todo lo demás y en el orden elegido.
+     * $leyenda dibuja la del establecimiento en los documentos que permiten moverla.
+     */
+    private function dibujarExtras(float $y, ?callable $leyenda = null): void
     {
-        $pdf     = $this->pdf;
-        $mL      = $this->marginL;
-        $cW      = $this->contentW;
-        $lh      = $this->altoLinea;
-        $limiteY = $pdf->getPageHeight() - $pdf->getBreakMargin();
-        // Cada bloque pasa entero a la hoja siguiente si no cabe.
-        $ubicar = static function (float $y, float $alto) use ($pdf, $limiteY): float {
-            if ($y + $alto <= $limiteY) {
-                return $y;
-            }
-            $pdf->AddPage();
-            return $pdf->GetY() + 4;
-        };
+        foreach ($this->config['orden_final'] ?? ['textos', 'qr', 'firmas'] as $bloque) {
+            $y = match ($bloque) {
+                'leyenda' => $leyenda ? $leyenda($y) : $y,
+                'textos'  => $this->dibujarTextos($y),
+                'qr'      => $this->dibujarQr($y),
+                'firmas'  => $this->dibujarFirmas($y),
+            };
+        }
+    }
 
+    /** Y donde cabe un bloque: si no entra entero en lo que queda de la hoja, pasa a la siguiente. */
+    private function ubicarBloque(float $y, float $alto): float
+    {
+        $pdf = $this->pdf;
+        if ($y + $alto <= $pdf->getPageHeight() - $pdf->getBreakMargin()) {
+            return $y;
+        }
+        $pdf->AddPage();
+        return $pdf->GetY() + 4;
+    }
+
+    private function dibujarTextos(float $y): float
+    {
+        $pdf = $this->pdf;
+        $mL  = $this->marginL;
+        $cW  = $this->contentW;
+        $lh  = $this->altoLinea;
         foreach ($this->config['textos'] as $t) {
             $pdf->SetFont($this->fuente, '', $this->fCuerpo);
             $nLineas = $t['mensaje'] !== '' ? max(1, $pdf->getNumLines($t['mensaje'], $cW)) : 0;
-            $y = $ubicar($y + 3, ($t['titulo'] !== '' ? $lh : 0) + $nLineas * $this->lCuerpo);
+            $y = $this->ubicarBloque($y + 3, ($t['titulo'] !== '' ? $lh : 0) + $nLineas * $this->lCuerpo);
             if ($t['titulo'] !== '') {
                 $pdf->SetFont($this->fuente, 'B', $this->fTitulo);
                 $this->rellenoTitulo();
@@ -220,34 +272,49 @@ trait DisenoDocumentoPdfTrait
             }
             $this->textoNormal();
         }
+        return $y;
+    }
 
-        $qr = $this->config['qr'];
-        if ($qr['contenido'] !== '') {
-            $lado = 24.0;
-            $y    = $ubicar($y + 3, $lado);
-            $pdf->write2DBarcode($qr['contenido'], 'QRCODE,M', $mL, $y, $lado, $lado, [
-                'border' => false, 'padding' => 0, 'fgcolor' => [0, 0, 0], 'bgcolor' => false,
-            ], 'N');
-            if ($qr['texto'] !== '') {
-                $pdf->SetFont($this->fuente, '', $this->fCuerpo);
-                $pdf->SetXY($mL + $lado + 3, $y);
-                $pdf->MultiCell(90, $lado, $qr['texto'], 0, 'L', false, 1, '', '', true, 0, false, true, $lado, 'M');
-            }
-            $y += $lado;
+    private function dibujarQr(float $y): float
+    {
+        $pdf = $this->pdf;
+        $mL  = $this->marginL;
+        $qr  = $this->config['qr'];
+        if ($qr['contenido'] === '') {
+            return $y;
         }
-
-        $firmas = PersonalizacionDocumento::TIPOS[$this->tipoDiseno()]['firmas'][$this->config['firmas']][1];
-        if ($firmas) {
-            $y     = $ubicar($y + 3, 22);
-            $ancho = 65.0;
-            $xs    = count($firmas) === 2 ? [$mL + 15, $mL + $cW - 15 - $ancho] : [$mL + $cW - 15 - $ancho];
+        $lado = 24.0;
+        $y    = $this->ubicarBloque($y + 3, $lado);
+        $pdf->write2DBarcode($qr['contenido'], 'QRCODE,M', $mL, $y, $lado, $lado, [
+            'border' => false, 'padding' => 0, 'fgcolor' => [0, 0, 0], 'bgcolor' => false,
+        ], 'N');
+        if ($qr['texto'] !== '') {
             $pdf->SetFont($this->fuente, '', $this->fCuerpo);
-            foreach ($firmas as $i => $rotulo) {
-                $pdf->Line($xs[$i], $y + 16, $xs[$i] + $ancho, $y + 16);
-                $pdf->SetXY($xs[$i], $y + 16.5);
-                $pdf->Cell($ancho, 4.5, $rotulo, 0, 0, 'C');
-            }
+            $pdf->SetXY($mL + $lado + 3, $y);
+            $pdf->MultiCell(90, $lado, $qr['texto'], 0, 'L', false, 1, '', '', true, 0, false, true, $lado, 'M');
         }
+        return $y + $lado;
+    }
+
+    private function dibujarFirmas(float $y): float
+    {
+        $pdf    = $this->pdf;
+        $mL     = $this->marginL;
+        $cW     = $this->contentW;
+        $firmas = PersonalizacionDocumento::TIPOS[$this->tipoDiseno()]['firmas'][$this->config['firmas']][1];
+        if (!$firmas) {
+            return $y;
+        }
+        $y     = $this->ubicarBloque($y + 3, 22);
+        $ancho = 65.0;
+        $xs    = count($firmas) === 2 ? [$mL + 15, $mL + $cW - 15 - $ancho] : [$mL + $cW - 15 - $ancho];
+        $pdf->SetFont($this->fuente, '', $this->fCuerpo);
+        foreach ($firmas as $i => $rotulo) {
+            $pdf->Line($xs[$i], $y + 16, $xs[$i] + $ancho, $y + 16);
+            $pdf->SetXY($xs[$i], $y + 16.5);
+            $pdf->Cell($ancho, 4.5, $rotulo, 0, 0, 'C');
+        }
+        return $y + 21;
     }
 
     /**
@@ -276,6 +343,9 @@ trait DisenoDocumentoPdfTrait
             if ($cfg['titulo'] !== $catalogo[$clave]['titulo']) {
                 $col['titulo'] = $cfg['titulo'];
                 $col['propio'] = true;
+            }
+            if (($cfg['ancho'] ?? 0) > 0) {
+                $col['w'] = $col['fijo'] = (float)$cfg['ancho'];
             }
             $elegidas[] = $col;
         }

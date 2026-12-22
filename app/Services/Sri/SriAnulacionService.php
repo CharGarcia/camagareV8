@@ -164,7 +164,9 @@ class SriAnulacionService
         if (!$this->puedeUsarSri($doc, $datos, $idEmpresa, $idUsuario, $nivel, $idUsuarioFiltro)) {
             return ['modo' => 'sin_permiso_sri', 'mensaje' => self::habilitacion() === 'superadmin'
                 ? 'La anulación directa en el SRI está en prueba y por ahora solo la puede hacer un superadministrador. Anúlela en el portal del SRI y luego pulse Anular.'
-                : 'La anulación en el SRI la hace un administrador. Pídasela, o anúlela en el portal del SRI y luego pulse Anular.'];
+                : ($nivel >= 2
+                    ? 'Un superadministrador le quitó el permiso de anular en el SRI en este módulo. Pídale que lo haga o que se lo devuelva,'
+                    : 'La anulación en el SRI la hace un administrador. Pídasela,') . ' o anúlela en el portal del SRI y luego pulse Anular.'];
         }
 
         $cfgSri = $this->credenciales->getPorEmpresa($idEmpresa);

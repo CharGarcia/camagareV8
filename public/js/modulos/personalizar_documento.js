@@ -9,6 +9,10 @@
     const form = $('pf-form');
     if (!D || !form) return;
 
+    const AVANZADO = [['pf-hoja', 'hoja'], ['pf-letra', 'letra'], ['pf-ocultar-info', 'ocultar_info'],
+        ['pf-lado-empresa', 'lado_empresa'], ['pf-ancho-encabezado', 'ancho_encabezado'],
+        ['pf-lado-totales', 'lado_totales'], ['pf-ancho-totales', 'ancho_totales']];
+    const ordenes = {};        // orden de los cuadros: clave => lista
     let color = '';            // '' = el del modelo
     let columnas = [];
     let guardado = '';         // última configuración guardada, para avisar de cambios
@@ -33,6 +37,9 @@
         $('pf-qr').value = c.qr.contenido;
         $('pf-qr-texto').value = c.qr.texto;
         $('pf-firmas').value = c.firmas;
+        // Solo en los documentos con opciones avanzadas (hoja, letra, anchos).
+        AVANZADO.forEach(([id, clave]) => { if ($(id)) $(id).value = c[clave] ?? ''; });
+        Object.keys(D.cuadros).forEach(k => { ordenes[k] = [...c[k]]; pintarOrden(k); });
         pintarColumnas();
         pintarColor();
     }
@@ -40,7 +47,11 @@
     function leer() {
         const datos = {};
         document.querySelectorAll('.pf-dato').forEach(k => { datos[k.dataset.clave] = k.checked; });
+        const avanzado = {};
+        AVANZADO.forEach(([id, clave]) => { if ($(id)) avanzado[clave] = $(id).value.trim(); });
         return {
+            ...avanzado,
+            ...ordenes,
             modelo: modelo(),
             color: color,
             fuente: $('pf-fuente').value,
@@ -75,6 +86,7 @@
             tr.innerHTML =
                 '<td class="text-center"></td>' +
                 '<td class="p-0"><input type="text" class="form-control form-control-sm border-0" maxlength="20" style="padding:0 4px;height:24px;font-size:.8rem"></td>' +
+                (D.ancho ? '<td class="p-0"></td>' : '') +
                 '<td class="text-nowrap"><button type="button" class="btn btn-sm btn-link p-0 me-2" title="Subir"><i class="bi bi-arrow-up"></i></button>' +
                 '<button type="button" class="btn btn-sm btn-link p-0" title="Bajar"><i class="bi bi-arrow-down"></i></button></td>';
             const celda = tr.cells[0];
@@ -95,12 +107,58 @@
             inp.placeholder = def.titulo;
             inp.setAttribute('aria-label', 'Título de la columna ' + def.titulo);
             inp.addEventListener('input', () => { c.titulo = inp.value.trim() || def.titulo; });
+            if (D.ancho && c.clave === 'desc') {
+                tr.cells[2].innerHTML = '<span class="small text-muted px-1">lo que sobra</span>';
+            } else if (D.ancho) {
+                const mm = document.createElement('input');
+                mm.type = 'number';
+                mm.min = D.ancho.min; mm.max = D.ancho.max; mm.step = 1;
+                mm.className = 'form-control form-control-sm border-0';
+                mm.style.cssText = 'padding:0 4px;height:24px;font-size:.8rem';
+                mm.placeholder = 'Auto';
+                mm.value = c.ancho || '';
+                mm.setAttribute('aria-label', 'Ancho en milímetros de la columna ' + def.titulo);
+                mm.addEventListener('input', () => { c.ancho = Number(mm.value) || 0; });
+                tr.cells[2].appendChild(mm);
+            }
             const [subir, bajar] = tr.querySelectorAll('button');
             subir.disabled = i === 0;
             bajar.disabled = i === columnas.length - 1;
             subir.addEventListener('click', () => mover(i, -1));
             bajar.addEventListener('click', () => mover(i, 1));
             tb.appendChild(tr);
+        });
+    }
+
+    /** Lista de cuadros con flechas para cambiarlos de orden. */
+    function pintarOrden(clave) {
+        const ul = form.querySelector('.pf-orden[data-clave="' + clave + '"]');
+        const lista = ordenes[clave];
+        ul.textContent = '';
+        lista.forEach((k, i) => {
+            const li = document.createElement('li');
+            li.className = 'list-group-item d-flex align-items-center py-1 px-2 small';
+            const nombre = document.createElement('span');
+            nombre.className = 'me-auto';
+            nombre.textContent = D.cuadros[clave][k];
+            li.appendChild(nombre);
+            [[-1, 'up', 'Subir', i === 0], [1, 'down', 'Bajar', i === lista.length - 1]].forEach(([paso, icono, titulo, tope]) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'btn btn-sm btn-link p-0 ms-2';
+                b.title = titulo;
+                b.setAttribute('aria-label', titulo + ' ' + nombre.textContent);
+                b.innerHTML = '<i class="bi bi-arrow-' + icono + '"></i>';
+                b.disabled = tope;
+                b.addEventListener('click', () => {
+                    lista.splice(i, 1);
+                    lista.splice(i + paso, 0, k);
+                    pintarOrden(clave);
+                    cambio();
+                });
+                li.appendChild(b);
+            });
+            ul.appendChild(li);
         });
     }
 
@@ -136,7 +194,8 @@
         $('pf-cargando').classList.remove('d-none');
         try {
             const r = await enviar('vista-previa-documento-ajax', {
-                configuracion: JSON.stringify(leer()), larga: $('pf-ejemplo').value,
+                configuracion: JSON.stringify(leer()), larga: $('pf-ejemplo').value === '1' ? '1' : '',
+                contado: $('pf-ejemplo').value === 'contado' ? '1' : '',
             }, { signal: esta.signal, headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-Permitir-Repetido': '1' } });
             if (!(r.headers.get('Content-Type') || '').includes('application/pdf')) {
                 const j = await r.json().catch(() => ({}));

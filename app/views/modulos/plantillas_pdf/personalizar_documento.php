@@ -102,16 +102,60 @@ $json   = static fn ($v): string => json_encode($v, JSON_UNESCAPED_UNICODE | JSO
                         </select>
                     </div>
                 </div>
+                <?php if (P::avanzado($tipo)): ?>
+                <div class="row g-2 mt-0">
+                    <div class="col-8">
+                        <label class="form-label small d-block mb-1" for="pf-hoja">Tipo de hoja</label>
+                        <select id="pf-hoja" class="form-select form-select-sm">
+                            <?php foreach (P::HOJAS as $k => $t): ?><option value="<?= $e($k) ?>"><?= $e($t['titulo']) ?></option><?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small d-block mb-1" for="pf-letra">Tamaño de letra</label>
+                        <select id="pf-letra" class="form-select form-select-sm">
+                            <?php foreach (P::LETRAS as $k => $t): ?><option value="<?= $e($k) ?>"><?= $e($t['titulo']) ?></option><?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+                <?php endif; ?>
                 <div class="form-text">El logo se carga en los datos de la empresa (establecimiento o punto de emisión).</div>
             </div></div>
+
+            <?php if (P::avanzado($tipo)): ?>
+            <div class="card mb-3"><div class="card-body p-3">
+                <div class="pf-titulo">Distribución de los cuadros</div>
+                <div class="row g-2 mb-3">
+                    <?php foreach ([
+                        ['pf-lado-empresa', 'Encabezado', P::LADOS_EMPRESA], ['pf-ancho-encabezado', 'Ancho del encabezado', array_column(array_map(null, array_keys(P::ANCHOS_ENCABEZADO), array_column(P::ANCHOS_ENCABEZADO, 'titulo')), 1, 0)],
+                        ['pf-lado-totales', 'Totales', P::LADOS_TOTALES], ['pf-ancho-totales', 'Ancho de los totales', array_column(array_map(null, array_keys(P::ANCHOS_TOTALES), array_column(P::ANCHOS_TOTALES, 'titulo')), 1, 0)],
+                    ] as [$idSel, $rotulo, $lista]): ?>
+                    <div class="col-6">
+                        <label class="form-label small d-block mb-1" for="<?= $idSel ?>"><?= $e($rotulo) ?></label>
+                        <select id="<?= $idSel ?>" class="form-select form-select-sm">
+                            <?php foreach ($lista as $k => $t): ?><option value="<?= $e($k) ?>"><?= $e($t) ?></option><?php endforeach; ?>
+                        </select>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+                <div class="row g-2">
+                    <?php foreach (['orden_pie' => 'Orden junto a los totales', 'orden_final' => 'Orden al final'] as $k => $t): ?>
+                    <div class="col-sm-6">
+                        <div class="small mb-1"><?= $e($t) ?></div>
+                        <ul class="list-group pf-orden" data-clave="<?= $k ?>" aria-label="<?= $e($t) ?>"></ul>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+                <div class="form-text">Los cuadros vacíos no se imprimen.</div>
+            </div></div>
+            <?php endif; ?>
 
             <div class="card mb-3"><div class="card-body p-3">
                 <div class="pf-titulo">Columnas de los ítems</div>
                 <table class="table table-sm mb-1" style="font-size:.8rem">
-                    <thead class="table-light"><tr><th style="width:60px">Ver</th><th>Título</th><th style="width:80px">Orden</th></tr></thead>
+                    <thead class="table-light"><tr><th style="width:60px">Ver</th><th>Título</th><?php if (P::avanzado($tipo)): ?><th style="width:85px">Ancho mm</th><?php endif; ?><th style="width:80px">Orden</th></tr></thead>
                     <tbody id="pf-columnas"></tbody>
                 </table>
-                <div class="form-text">El candado marca las columnas obligatorias. <?= $e($doc['nota_columnas']) ?></div>
+                <div class="form-text">El candado marca las columnas obligatorias. <?= $e($doc['nota_columnas']) ?><?php if (P::avanzado($tipo)): ?> Ancho vacío = automático (<?= P::COLUMNA_MIN ?> a <?= P::COLUMNA_MAX ?> mm); la descripción toma el espacio que sobra.<?php endif; ?></div>
             </div></div>
 
             <div class="card mb-3"><div class="card-body p-3">
@@ -124,6 +168,11 @@ $json   = static fn ($v): string => json_encode($v, JSON_UNESCAPED_UNICODE | JSO
                     </div></div>
                     <?php endforeach; ?>
                 </div>
+                <?php if (P::avanzado($tipo)): ?>
+                <label class="form-label small d-block mb-1 mt-2" for="pf-ocultar-info">Otros datos de la información adicional que no se imprimen</label>
+                <input type="text" id="pf-ocultar-info" class="form-control form-control-sm" maxlength="<?= P::LARGO_OCULTAR ?>" placeholder="Ej.: Correo del cliente, Bodega">
+                <div class="form-text">Escriba los nombres como salen en la factura, separados por comas. Siguen viajando en el XML. El RUC Proveedor no se puede quitar.</div>
+                <?php endif; ?>
             </div></div>
 
             <div class="card mb-3"><div class="card-body p-3">
@@ -152,6 +201,7 @@ $json   = static fn ($v): string => json_encode($v, JSON_UNESCAPED_UNICODE | JSO
                 <select id="pf-ejemplo" class="form-select form-select-sm w-auto" aria-label="Documento de ejemplo">
                     <option value="">Ejemplo corto</option>
                     <option value="1">Ejemplo largo (45 ítems)</option>
+                    <?php if (P::avanzado($tipo)): ?><option value="contado">Ejemplo de contado, sin descuento</option><?php endif; ?>
                 </select>
                 <a id="pf-abrir" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Abrir</a>
             </div>
@@ -168,6 +218,8 @@ window.PF_DATOS = {
     articulo: <?= $json($doc['articulo']) ?>,
     config: <?= $json($config) ?>,
     columnas: <?= $json($doc['columnas']) ?>,
+    ancho: <?= $json(P::avanzado($tipo) ? ['min' => P::COLUMNA_MIN, 'max' => P::COLUMNA_MAX] : null) ?>,
+    cuadros: <?= $json(P::avanzado($tipo) ? ['orden_pie' => P::CUADROS_PIE, 'orden_final' => P::CUADROS_FINAL] : (object) []) ?>,
     coloresModelo: <?= $json((object) $doc['colores']) ?>
 };
 </script>

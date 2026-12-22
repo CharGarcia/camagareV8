@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Rules\modulos;
 
 use App\Helpers\PersonalizacionDocumento as P;
+use App\Helpers\SriProveedorHelper;
 use Exception;
 
 /** Reglas de la personalización del PDF de los documentos (Plantillas PDF → Personalizar…). */
@@ -31,6 +32,10 @@ class DocumentoPersonalizacionRules
             $this->largo($col['titulo'] ?? '', P::LARGO_COLUMNA, 'El título de la columna "' . $def['titulo'] . '"');
         }
 
+        if (P::avanzado($tipo)) {
+            $this->avanzado($c);
+        }
+
         $textos = is_array($c['textos'] ?? null) ? $c['textos'] : [];
         if (count($textos) > P::MAX_TEXTOS) {
             throw new Exception('Puede agregar hasta ' . P::MAX_TEXTOS . ' textos propios.');
@@ -45,6 +50,32 @@ class DocumentoPersonalizacionRules
         $this->largo($c['qr']['texto'] ?? '', P::LARGO_QR_TEXTO, 'El texto del código QR');
 
         return P::normalizar($tipo, $c);
+    }
+
+    /** Anchos de columna e información adicional que no se imprime. */
+    private function avanzado(array $c): void
+    {
+        $suma = 0.0;
+        foreach (is_array($c['columnas'] ?? null) ? $c['columnas'] : [] as $col) {
+            $mm = $col['ancho'] ?? 0;
+            if ($mm === '' || $mm === null || (is_numeric($mm) && (float) $mm == 0)) {
+                continue;
+            }
+            if (!is_numeric($mm) || $mm < P::COLUMNA_MIN || $mm > P::COLUMNA_MAX) {
+                throw new Exception('El ancho de cada columna va de ' . P::COLUMNA_MIN . ' a ' . P::COLUMNA_MAX . ' mm (vacío = automático).');
+            }
+            $suma += !empty($col['visible']) && $col['clave'] !== 'desc' ? (float) $mm : 0.0;
+        }
+        $hoja  = is_scalar($c['hoja'] ?? null) && isset(P::HOJAS[(string) $c['hoja']]) ? (string) $c['hoja'] : 'a4';
+        $cabe  = P::anchoUtil($hoja) - P::DESCRIPCION_MIN;
+        if ($suma > $cabe) {
+            throw new Exception("Los anchos elegidos suman {$suma} mm y en esta hoja caben {$cabe} mm (el resto es para la Descripción).");
+        }
+
+        $this->largo($c['ocultar_info'] ?? '', P::LARGO_OCULTAR, 'La lista de datos que no se imprimen');
+        if (in_array(P::concepto(SriProveedorHelper::CAMPO_NOMBRE), P::conceptosOcultos((string) ($c['ocultar_info'] ?? '')), true)) {
+            throw new Exception('«' . SriProveedorHelper::CAMPO_NOMBRE . '» lo exige el SRI y no se puede ocultar.');
+        }
     }
 
     public function tipo(string $tipo): void

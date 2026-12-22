@@ -195,7 +195,7 @@ class DocumentoPersonalizacionService
      * PDF de ejemplo con el diseño recibido (sin guardarlo) y los datos reales de la empresa
      * (logo, direcciones, leyenda). El documento es inventado y sale marcado «VISTA PREVIA».
      */
-    public function vistaPrevia(string $tipo, int $idEmpresa, array $config, bool $larga): string
+    public function vistaPrevia(string $tipo, int $idEmpresa, array $config, bool $larga, bool $contado = false): string
     {
         $config  = $this->rules->normalizar($tipo, $config);
         $empresa = ConfigEstablecimiento::empresa($idEmpresa, null);
@@ -212,7 +212,7 @@ class DocumentoPersonalizacionService
             ];
         };
         $detalles = [
-            $linea('PROD-001', 'Producto de ejemplo con una descripción larga para ver cómo se acomoda en varias líneas', 2, 25, 5, 15, 'Color azul', 'AUX-01'),
+            $linea('PROD-001', 'Producto de ejemplo con una descripción larga para ver cómo se acomoda en varias líneas', 2, 25, $contado ? 0 : 5, 15, 'Color azul', 'AUX-01'),
             $linea('PROD-002', 'Segundo producto de ejemplo', 10, 3.5, 0, 15),
             $linea('SERV-001', 'Servicio de ejemplo con tarifa 0%', 1, 40, 0, 0),
         ];
@@ -231,7 +231,7 @@ class DocumentoPersonalizacionService
             'vendedor_nombre' => 'Vendedor de ejemplo', 'usuario_nombre' => 'Cajero de ejemplo', 'observaciones' => 'Observación de ejemplo.',
             'total_sin_impuestos' => $base, 'total_descuento' => array_sum(array_column($detalles, 'descuento')), 'importe_total' => $total,
         ];
-        $pagos = [['nombre_forma_pago' => 'OTROS CON UTILIZACION DEL SISTEMA FINANCIERO', 'total' => $total, 'plazo' => 30, 'unidad_tiempo' => 'dias']];
+        $pagos = [['nombre_forma_pago' => 'OTROS CON UTILIZACION DEL SISTEMA FINANCIERO', 'total' => $total, 'plazo' => $contado ? 0 : 30, 'unidad_tiempo' => 'dias']];
         $info  = [['nombre' => 'Dato adicional', 'valor' => 'Valor de ejemplo']];
 
         switch ($tipo) {

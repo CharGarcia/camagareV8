@@ -8,7 +8,8 @@ use App\repositories\BaseRepository;
 use PDO;
 
 /**
- * Acciones especiales habilitadas a un usuario de nivel 1 en una empresa (tabla
+ * Acciones especiales habilitadas a un usuario de nivel 1, o quitadas a un administrador
+ * de nivel 2 (clave de AccionesModulo::claveBloqueo()), en una empresa (tabla
  * `usuarios_acciones_permitidas`, ver database/2026-12-21_usuarios_acciones_permitidas.sql).
  * Catálogo: App\Helpers\AccionesModulo.
  *
@@ -27,7 +28,7 @@ class AccionesModuloRepository extends BaseRepository
         return $this->tablaExiste($this->table);
     }
 
-    /** @return string[] claves de las acciones habilitadas al usuario en ese módulo y empresa. */
+    /** @return string[] claves guardadas (habilitaciones o bloqueos) del usuario en ese módulo y empresa. */
     public function getHabilitadas(int $idEmpresa, int $idUsuario, string $modulo): array
     {
         if (!$this->disponible()) {
@@ -42,7 +43,7 @@ class AccionesModuloRepository extends BaseRepository
         return array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));
     }
 
-    /** Fila vigente que habilita la acción, o null si no está habilitada. */
+    /** Fila vigente con esa clave (habilitación o bloqueo), o null si no hay. */
     public function getHabilitacion(int $idEmpresa, int $idUsuario, string $modulo, string $accion): ?array
     {
         if (!$this->disponible()) {
@@ -90,7 +91,7 @@ class AccionesModuloRepository extends BaseRepository
         return (int) $st->fetchColumn();
     }
 
-    /** Eliminación lógica: el usuario deja de poder hacer la acción. */
+    /** Eliminación lógica de la habilitación o del bloqueo. */
     public function eliminar(int $id, int $idEmpresa, int $idActor): bool
     {
         $st = $this->db->prepare(

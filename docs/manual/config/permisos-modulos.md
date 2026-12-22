@@ -7,7 +7,7 @@ tipo: modulo
 visibilidad: superadmin
 requiere_permiso_modulo: no
 etiquetas: permisos, accesos, roles, niveles, usuarios, modulos asignados, acceso total, buscar usuario, buscar por correo, buscar por cedula, identificacion, email, buscador, buscar empresa, ruc, razon social, nombre comercial, asignar empresa, empresa no asignada, crear usuario, invitacion, correo existente, pdf, imprimir, imprimir permisos, reporte de permisos, descargar permisos, acta de permisos, vendedores que puede ver, reporte de ventas por vendedor, supervisor de ventas, ver ventas de otros vendedores, jefe de ventas, pestañas que puede ver, ocultar pestañas, pestañas por usuario, pestañas del reporte de inventarios, no ve la pestaña, quitar pestaña a un usuario, vendedores que puede ver por reporte, ocultar vendedores a un usuario, limitar vendedores, coordinador de zona, ver solo algunos vendedores, acciones especiales, anular en el sri, permiso anular sri, casilla anular en el sri
-version: 1.16
+version: 1.17
 orden: 10
 estado: activo
 ---
@@ -121,7 +121,8 @@ aparecerá aquí sola, con el mismo funcionamiento.
 
 ## Acciones especiales (Anular en el SRI)
 
-También solo para usuarios de **nivel 1**, la tarjeta **Acciones especiales —
+Para usuarios de **nivel 1** (y para administradores, si quien entra es un
+**superadministrador**), las tarjetas **Acciones especiales —
 Factura de venta**, **Liquidación de compra**, **Notas de crédito**, **Retenciones de compras** y **Factura de reembolso** tienen la casilla
 **Anular en el SRI**. Marcada, el usuario puede usar el botón **Anular** de ese módulo
 para anular documentos autorizados **en el SRI y en el sistema**
@@ -131,7 +132,11 @@ para anular documentos autorizados **en el SRI y en el sistema**
   Modificar. Puede seguir anulando lo que no va al SRI (borradores, ambiente de
   pruebas, facturas ya anuladas en el portal).
 - Igual necesita el permiso **Modificar** del submódulo en la tabla de arriba.
-- Los niveles 2 y 3 no la necesitan: con Modificar ya pueden.
+- **Administradores (nivel 2)**: la casilla sale **marcada**; con Modificar ya pueden.
+  Solo un **superadministrador** ve la tarjeta de un administrador y puede desmarcarla
+  para quitarle el permiso en esa empresa, o volver a marcarla. Un administrador no puede
+  quitárselo ni devolvérselo a otro, ni a sí mismo.
+- **Superadministradores (nivel 3)**: pueden siempre; no se les puede quitar.
 - Es por **usuario y empresa**, se guarda al instante y queda en `log_sistema`
   (tabla `usuarios_acciones_permitidas`).
 - Requiere `database/2026-12-21_usuarios_acciones_permitidas.sql`; si no se ejecutó,
@@ -273,6 +278,7 @@ cambio se aplica en la siguiente página que abra.
 
 ## Historial de cambios
 
+- **1.17** (22-12-2026) — Un superadministrador puede quitarle a un administrador (nivel 2) la acción especial **Anular en el SRI**, por empresa y módulo. Entre administradores no se puede cambiar.
 - **1.16** (21-12-2026) — La tarjeta **Acciones especiales** incluye **Notas de crédito**, **Retenciones de compras** y **Factura de reembolso** (casilla *Anular en el SRI*).
 - **1.15** (21-12-2026) — La tarjeta **Acciones especiales** incluye **Liquidación de compra** (casilla *Anular en el SRI*).
 - **1.14** (21-12-2026) — Nueva tarjeta **Acciones especiales** (usuarios de nivel 1) con la casilla **Anular en el SRI** de Facturas de Venta.
