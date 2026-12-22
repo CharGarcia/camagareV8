@@ -13,6 +13,8 @@
 /** @var array $permisos */
 $base = BASE_URL;
 $ruta = $base . '/modulos/plantillas-pdf';
+// Documentos que no usan plantilla del diseñador (tienen su pantalla «Personalizar»).
+$tiposBloqueados = \App\Services\PlantillasPdfService::TIPOS_BLOQUEADOS;
 ?>
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
@@ -20,11 +22,23 @@ $ruta = $base . '/modulos/plantillas-pdf';
         <h5 class="mb-0"><i class="bi bi-file-earmark-pdf text-danger"></i> <?= htmlspecialchars($titulo) ?></h5>
         <p class="text-muted mb-0 small">Diseña los PDF de facturas y documentos electrónicos.</p>
     </div>
+    <div class="d-flex gap-2 flex-wrap">
+    <div class="dropdown">
+        <button type="button" class="btn btn-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" style="padding:4px 12px;font-size:0.8rem">
+            <i class="bi bi-palette"></i> Personalizar
+        </button>
+        <ul class="dropdown-menu">
+            <?php foreach (\App\Helpers\PersonalizacionDocumento::TIPOS as $docPers): ?>
+            <li><a class="dropdown-item small" href="<?= $ruta . '/' . htmlspecialchars($docPers['url']) ?>"><?= htmlspecialchars($docPers['titulo']) ?></a></li>
+            <?php endforeach; ?>
+        </ul>
+    </div>
     <?php if ($permisos['crear'] ?? false): ?>
     <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalNueva" style="padding:4px 12px;font-size:0.8rem">
         <i class="bi bi-plus-lg"></i> Nueva plantilla
     </button>
     <?php endif; ?>
+    </div>
 </div>
 
 <!-- Buscador y filtros -->
@@ -125,7 +139,11 @@ $filtrosPDF = [
                         <button type="button" class="btn btn-sm btn-outline-secondary btn-editar" style="padding:2px 6px;font-size:0.75rem" title="Editar datos">
                             <i class="bi bi-sliders"></i>
                         </button>
-                        <?php if (!$activa): ?>
+                        <?php if (!$activa && in_array($r['tipo_documento'], $tiposBloqueados, true)): ?>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" style="padding:2px 6px;font-size:0.75rem" title="No se puede activar: este documento se diseña con el botón «Personalizar»" disabled>
+                            <i class="bi bi-lock"></i>
+                        </button>
+                        <?php elseif (!$activa): ?>
                         <button type="button" class="btn btn-sm btn-outline-success btn-activar" style="padding:2px 6px;font-size:0.75rem" title="Activar" data-id="<?= (int)$r['id'] ?>">
                             <i class="bi bi-toggle-off"></i>
                         </button>
@@ -175,7 +193,7 @@ $filtrosPDF = [
                 <div class="mb-2">
                     <label class="form-label">Tipo de documento <span class="text-danger">*</span></label>
                     <select id="new-tipo" class="form-select form-select-sm" style="height:28px;font-size:0.85rem;padding:2px 8px">
-                        <?php foreach ($tiposDoc as $k => $v): ?>
+                        <?php foreach (array_diff_key($tiposDoc, array_flip($tiposBloqueados)) as $k => $v): ?>
                         <option value="<?= htmlspecialchars($k) ?>"><?= htmlspecialchars($v) ?></option>
                         <?php endforeach; ?>
                     </select>

@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\controllers\modulos;
 
+use App\Helpers\PersonalizacionDocumento;
+use App\Services\modulos\DocumentoPersonalizacionService;
 use App\Services\PlantillasPdfService;
 
 class PlantillasPdfController extends BaseModuloController
@@ -37,6 +39,106 @@ class PlantillasPdfController extends BaseModuloController
             'campos-disponibles'  => $this->accionCamposDisponibles(),
             default               => $this->accionLista(),
         };
+    }
+
+    // ── Personalizar documentos (/modulos/plantillas-pdf/personalizar-factura, …) ─
+
+    public function personalizarFactura(): void
+    {
+        $this->pantallaPersonalizar('factura_venta');
+    }
+
+    public function personalizarProforma(): void
+    {
+        $this->pantallaPersonalizar('proforma');
+    }
+
+    public function personalizarNotaCredito(): void
+    {
+        $this->pantallaPersonalizar('nota_credito');
+    }
+
+    private function pantallaPersonalizar(string $tipo): void
+    {
+        $this->requireLeer();
+        $this->viewWithLayout('layouts.main', 'modulos.plantillas_pdf.personalizar_documento', [
+            'titulo'     => 'Personalizar ' . mb_strtolower(PersonalizacionDocumento::TIPOS[$tipo]['titulo']),
+            'tipo'       => $tipo,
+            'config'     => DocumentoPersonalizacionService::vigente($tipo, (int) ($_SESSION['id_empresa'] ?? 0)),
+            'disponible' => DocumentoPersonalizacionService::crear()->disponible(),
+            'permisos'   => $this->getPermisos(),
+        ]);
+    }
+
+    /** PDF de ejemplo con el diseño que está en pantalla, sin guardarlo. */
+    public function vistaPreviaDocumentoAjax(): void
+    {
+        $this->requireLeer();
+        $idEmpresa = (int) ($_SESSION['id_empresa'] ?? 0);
+        session_write_close();
+        try {
+            $pdf = DocumentoPersonalizacionService::crear()
+                ->vistaPrevia((string) ($_POST['tipo'] ?? ''), $idEmpresa, $this->configuracionRecibida(), !empty($_POST['larga']));
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: inline; filename="Vista_previa.pdf"');
+            header('Cache-Control: no-store');
+            echo $pdf;
+        } catch (\Throwable $e) {
+            $this->responderError($e, __FUNCTION__);
+        }
+        exit;
+    }
+
+    public function guardarPersonalizacionAjax(): void
+    {
+        $this->requireActualizar();
+        header('Content-Type: application/json');
+        try {
+            $config = DocumentoPersonalizacionService::crear()->guardar(
+                (string) ($_POST['tipo'] ?? ''),
+                (int) ($_SESSION['id_empresa'] ?? 0),
+                (int) ($_SESSION['id_usuario'] ?? 0),
+                $this->configuracionRecibida()
+            );
+            echo json_encode(['ok' => true, 'mensaje' => 'Diseño guardado. Ya se usa en los documentos.', 'config' => $config], JSON_UNESCAPED_UNICODE);
+        } catch (\Throwable $e) {
+            $this->responderError($e, __FUNCTION__);
+        }
+        exit;
+    }
+
+    public function restablecerPersonalizacionAjax(): void
+    {
+        $this->requireActualizar();
+        header('Content-Type: application/json');
+        try {
+            $tipo = (string) ($_POST['tipo'] ?? '');
+            DocumentoPersonalizacionService::crear()->restablecer(
+                $tipo,
+                (int) ($_SESSION['id_empresa'] ?? 0),
+                (int) ($_SESSION['id_usuario'] ?? 0)
+            );
+            echo json_encode(['ok' => true, 'mensaje' => 'El documento volvió al diseño estándar.', 'config' => PersonalizacionDocumento::defecto($tipo)], JSON_UNESCAPED_UNICODE);
+        } catch (\Throwable $e) {
+            $this->responderError($e, __FUNCTION__);
+        }
+        exit;
+    }
+
+    private function configuracionRecibida(): array
+    {
+        $config = json_decode((string) ($_POST['configuracion'] ?? ''), true);
+        if (!is_array($config)) {
+            throw new \InvalidArgumentException('No se recibió el diseño del documento.');
+        }
+        return $config;
+    }
+
+    private function responderError(\Throwable $e, string $accion): void
+    {
+        \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => $accion]);
+        header('Content-Type: application/json');
+        echo json_encode(['ok' => false, 'mensaje' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
     }
 
     private function accionLista(): void

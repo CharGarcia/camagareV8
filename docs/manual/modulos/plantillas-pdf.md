@@ -5,8 +5,8 @@ categoria: Configuración de empresa
 ruta_modulo: modulos/plantillas-pdf
 tipo: modulo
 visibilidad: admin
-etiquetas: plantillas pdf, diseno de factura, formato de impresion, cheques, calibrar, membrete, personalizar documento, banco, plantilla por banco, plantilla original, tipos de documento, diseñador, buscar plantilla, filtrar plantillas, filtros, embudo, plantilla activa, borrador
-version: 1.4
+etiquetas: personalizar proforma, personalizar nota de credito, color de la proforma, diseño de proforma, diseño de nota de credito, aceptado por el cliente, plantillas pdf, diseno de factura, formato de impresion, cheques, calibrar, membrete, personalizar documento, banco, plantilla por banco, plantilla original, tipos de documento, diseñador, personalizar factura, color de la factura, modelo de factura, logo mas grande, mover logo, ocultar columna, quitar columna, orden de columnas, cuentas bancarias en la factura, texto al pie, condiciones, codigo qr en la factura, firma recibi conforme, numero de pagina, cambiar diseño de factura, vista previa, no puedo activar plantilla de factura, buscar plantilla, filtrar plantillas, filtros, embudo, plantilla activa, borrador
+version: 1.6
 orden: 30
 estado: activo
 ---
@@ -17,19 +17,67 @@ retenciones, guía de remisión, y más — ver la lista completa más abajo).
 
 ## Para qué se usa
 
-- Ajustar el diseño de la factura (o cualquier otro documento) al papel
-  membretado de la empresa.
+- **Personalizar la factura, la proforma y la nota de crédito**: modelo, color,
+  logo, columnas y textos propios, con vista previa (ver *Personalizar factura,
+  proforma y nota de crédito*).
+- Ajustar el diseño de los demás documentos al papel membretado de la empresa.
 - **Calibrar la impresión de cheques**, que es el caso más delicado: los campos
   tienen que caer exactamente en las casillas preimpresas del talonario.
 - Personalizar comprobantes internos (egresos, ingresos, consignaciones,
   retenciones…) que antes solo tenían un diseño fijo de fábrica.
 
+## Personalizar factura, proforma y nota de crédito
+
+El botón **Personalizar** permite elegir el documento; las pestañas de arriba
+cambian de uno a otro. **Cada documento guarda su propio diseño**: cambiar la
+factura no cambia la proforma. La pantalla muestra las opciones a la
+izquierda y una **vista previa** a la derecha, que se actualiza sola. Nada cambia
+en los documentos hasta pulsar **Guardar**.
+
+| Opción | Qué permite |
+|---|---|
+| Modelo | *Clásico* (el de siempre), *Moderno* (líneas suaves y títulos de color), *Compacto* (letra más pequeña, entran más ítems) y *Con franja* (franja de color en cada hoja). |
+| Color de los títulos | Un color de la lista o cualquier otro. La letra se pone blanca o negra sola para que se lea. |
+| Letra y logo | Tipo de letra, tamaño y posición del logo. El logo se carga en los datos de la empresa. |
+| Columnas de los ítems | Cambiar el título (hasta 20 letras) y el orden, y ocultar *Cód. Auxiliar*, *Detalle Adicional* o *Descuento*. En la proforma: *Código*, *Descuento* o *IVA*. |
+| Datos que se muestran | Correo y teléfono de la empresa y del cliente, guía de remisión vacía, totales en cero, observaciones, leyenda y número de página. Cada documento ofrece solo los datos que imprime; la proforma agrega la fecha *Válida hasta*. |
+| Textos propios | Hasta 3 textos al final: cuentas bancarias, condiciones, garantía, etc. |
+| Código QR | Un enlace (página web, WhatsApp) con un texto al lado. |
+| Firmas | *Recibí conforme*, o *Entregué y recibí conforme*. En la proforma: *Aceptado por el cliente*, sola o con *Elaborado por*. |
+
+En la vista previa puede elegir un ejemplo **corto** o uno **largo** (45 ítems)
+para ver cómo queda en varias hojas. Los datos del cliente y los ítems son
+inventados; el logo y los datos de la empresa son los suyos.
+
+### Qué debe saber
+
+- El diseño es **por empresa** y rige para todos sus establecimientos.
+- Se usa en todas las salidas del documento: descarga, impresión, correo,
+  WhatsApp, app móvil y descargas masivas. También al **volver a imprimir
+  documentos ya emitidos**.
+- El **XML del SRI no cambia**: solo cambia la presentación del PDF.
+- Las columnas con candado y los datos obligatorios no se pueden ocultar. La
+  columna *Descuento*, aunque la oculte, aparece en los documentos que tengan
+  descuento.
+- Ocultar los totales en cero no esconde valores: si el documento tiene ICE o
+  valores exentos, sus filas salen.
+- **Restablecer** borra lo personalizado y vuelve al diseño estándar.
+- Ver y probar requiere el permiso **Ver**; guardar y restablecer, **Modificar**.
+
+### Por qué ya no se activan plantillas de estos documentos
+
+El diseñador coloca cada elemento en un punto fijo de la hoja. Con muchos ítems,
+la tabla se encimaba con los totales y salían hojas de más. Por eso ya no se
+crean ni se activan plantillas de *Factura de Venta*, *Proforma* ni *Nota de
+Crédito*; las que existan se pueden
+abrir, pero no se usan al imprimir.
+
 ## Tipos de documento soportados
 
 | Documento | Tiene plantilla original | Notas |
 |---|---|---|
-| Factura de Venta | Sí | |
-| Nota de Crédito | Sí | |
+| Factura de Venta | — | No usa plantillas del diseñador: se cambia con el botón **Personalizar**. |
+| Nota de Crédito | — | Igual que la factura: botón **Personalizar**. |
 | Nota de Débito | No | Sin flujo de emisión propio todavía; el tipo existe pero no se usa. |
 | Guía de Remisión | Sí | |
 | Liquidación de Compra | Sí | |
@@ -40,7 +88,7 @@ retenciones, guía de remisión, y más — ver la lista completa más abajo).
 | Egreso | Sí | Incluye tabla del asiento contable. |
 | Ingreso | Sí | Incluye tabla del asiento contable. |
 | Traspaso | Sí | Incluye tabla del asiento contable. |
-| Proforma | Sí | |
+| Proforma | — | Igual que la factura: botón **Personalizar**. |
 | Retorno de Consignación | Sí | |
 | Consignación en Ventas | Sí | |
 | Facturación de Consignación | Sí | |
@@ -122,6 +170,8 @@ este diseñador directamente. Ver [Egresos](modulos/egresos).
 
 ## Errores frecuentes
 
+- **No puedo activar una plantilla de factura, proforma o nota de crédito** (sale
+  un candado): esos documentos se diseñan con el botón **Personalizar**.
 - **El cheque se imprime desplazado**: recalibre; compruebe también que la
   impresora no esté escalando la página (debe imprimir al 100%, sin "ajustar al
   papel").
@@ -135,6 +185,8 @@ este diseñador directamente. Ver [Egresos](modulos/egresos).
 
 ## Historial de cambios
 
+- **1.6** (22-12-2026) — La personalización con vista previa llega a **Proformas** y **Notas de Crédito**, cada una con su propio diseño. Sus plantillas del diseñador ya no se crean ni se activan.
+- **1.5** (22-12-2026) — Nueva pantalla **Personalizar factura** con vista previa: modelo, color, letra, logo, columnas, datos visibles, textos propios, código QR y firmas. Las plantillas de *Factura de Venta* del diseñador ya no se crean ni se activan.
 - **1.4** — El buscador pasa al diseño estándar: embudo con filtros (nombre, tipo de documento, banco, estado y descripción) y filtros fijos en la barra. El tipo de documento, que era una lista aparte, es ahora un filtro del embudo.
 - **1.3** — En la tabla de ítems, la columna **Det. Adicional** se oculta
   automáticamente cuando ningún ítem del documento trae ese dato; su espacio

@@ -12,9 +12,19 @@ use TCPDF;
  */
 class ProformaPdfService
 {
-    /** Color de acento (azul corporativo). */
+    use \App\Traits\DisenoDocumentoPdfTrait;
+
+    private TCPDF $pdf;
+    private float $marginL  = 14;
+    private float $contentW = 182;
+
+    /** Color de acento (azul corporativo, o el que eligió la empresa: ver aplicarColores()). */
     private array $accent = [31, 78, 121];
     private array $accentSoft = [223, 232, 244];
+    /** Títulos escritos con el color de acento; gris oscuro si el acento es muy claro para leerse. */
+    private array $colorTexto = [31, 78, 121];
+    /** Letra sobre el fondo de acento. */
+    private array $sobreAcento = [255, 255, 255];
     private array $grisLinea = [210, 214, 220];
     private array $grisTexto = [110, 116, 124];
 
@@ -24,6 +34,44 @@ class ProformaPdfService
     /** Decimales configurados por la empresa/establecimiento (igual que el RIDE de factura). */
     private int $decCantidad = 2;
     private int $decPrecio   = 2;
+
+    private function tipoDiseno(): string
+    {
+        return 'proforma';
+    }
+
+    private function moderno(): bool
+    {
+        return $this->config['modelo'] === 'moderno';
+    }
+
+    /** Colores de la proforma a partir del acento de la empresa (sin él, el azul de siempre). */
+    private function aplicarColores(): void
+    {
+        if ($this->config['color'] !== '') {
+            $this->accent     = $this->acento;
+            // Mismo color muy aclarado, para los fondos.
+            $this->accentSoft = array_map(static fn (int $c): int => (int) round(255 - (255 - $c) * 0.14), $this->acento);
+            if ($this->acentoClaro()) {
+                $this->colorTexto  = [60, 64, 72];
+                $this->sobreAcento = [0, 0, 0];
+            } else {
+                $this->colorTexto = $this->acento;
+            }
+        }
+    }
+
+    /** Títulos de las tablas y textos propios: en el modelo moderno, fondo suave y letra de color. */
+    private function rellenoTitulo(): void
+    {
+        if ($this->moderno()) {
+            $this->pdf->SetFillColor(...$this->accentSoft);
+            $this->pdf->SetTextColor(...$this->colorTexto);
+            return;
+        }
+        $this->pdf->SetFillColor(...$this->accent);
+        $this->pdf->SetTextColor(...$this->sobreAcento);
+    }
 
     public function generar(array $cabecera, array $detalles, array $adicional, array $empresa, string $outputDest = 'D'): string
     {
@@ -38,7 +86,14 @@ class ProformaPdfService
         // El IVA es el GUARDADO (calculado al guardar con la configuración de facturación
         // del establecimiento de la serie): el PDF muestra lo que se vio y se guardó.
 
-        $pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+        // Diseño elegido por la empresa (Plantillas PDF → Personalizar proforma).
+        $this->cargarDiseno((int) ($cabecera['id_empresa'] ?? 0));
+        $this->aplicarColores();
+        if (!$this->ver('observaciones')) {
+            $cabecera['observaciones'] = '';
+        }
+
+        $pdf = $this->pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
         $pdf->SetCreator('CaMaGaRe');
         $pdf->SetAuthor((string) ($empresa['nombre_comercial'] ?? $empresa['nombre'] ?? 'CaMaGaRe'));
         $pdf->SetTitle('Proforma ' . $numero);
@@ -53,7 +108,14 @@ class ProformaPdfService
         $this->tablaDetalle($pdf, $detalles, $empresa);
         $posTotales = $this->totales($pdf, $cabecera, $detalles);
         $this->pieAdicional($pdf, $cabecera, $adicional, $posTotales);
+        // El recuadro de los textos propios usa la línea tenue del resto del documento.
+        if ($this->config['textos'] || $this->config['firmas'] !== 'ninguna') {
+            $pdf->SetDrawColor(...$this->grisLinea);
+            $pdf->SetLineWidth(0.2);
+        }
+        $this->dibujarExtras($pdf->GetY());
         $this->pieDocumento($pdf, $empresa);
+        $this->decorarPaginas();
 
         return (string) $pdf->Output('Proforma_' . $numero . '.pdf', $outputDest);
     }
@@ -74,22 +136,22 @@ class ProformaPdfService
         //    empresa. Fitbox 'LM' = contain (no deforma), pegado a la izquierda y centrado
         //    verticalmente dentro de esa caja.
         $logoPath = $this->resolverLogo($empresa);
-        $logoW = $izqW - 4; $logoH = $boxH;
+        $logoW = $izqW - 4; $logoH = $boxH * $this->parteLogo() / 0.40;
         if ($logoPath) {
-            $pdf->Image($logoPath, $mL, $y0, $logoW, $logoH, '', '', '', false, 300, '', false, false, 0, 'LM');
+            $pdf->Image($logoPath, $mL, $y0, $logoW, $logoH, '', '', '', false, 300, '', false, false, 0, $this->ajusteLogo());
         }
 
         // ── Datos de la empresa (debajo del logo) ──
         $xTexto = $mL;
         $yTexto = $y0 + ($logoPath ? $logoH + 1.5 : 0);
         $pdf->SetXY($xTexto, $yTexto);
-        $pdf->SetTextColor(...$this->accent);
-        $pdf->SetFont('helvetica', 'B', 12);
+        $pdf->SetTextColor(...$this->colorTexto);
+        $pdf->SetFont($this->fuente, 'B', 12);
         $nombre = (string) ($empresa['nombre_comercial'] ?? $empresa['nombre'] ?? 'Empresa');
         $pdf->MultiCell($izqW, 5, $nombre, 0, 'L', false, 1);
 
         $pdf->SetTextColor(...$this->grisTexto);
-        $pdf->SetFont('helvetica', '', 8);
+        $pdf->SetFont($this->fuente, '', 8);
         if (!empty($empresa['nombre']) && ($empresa['nombre'] !== $nombre)) {
             $pdf->SetX($xTexto);
             $pdf->MultiCell($izqW, 4, (string) $empresa['nombre'], 0, 'L', false, 1);
@@ -104,9 +166,9 @@ class ProformaPdfService
             $pdf->MultiCell($izqW, 4, $dir, 0, 'L', false, 1);
         }
         $contacto = [];
-        if (!empty($empresa['telefono'])) $contacto[] = 'Tel: ' . $empresa['telefono'];
+        if (!empty($empresa['telefono']) && $this->ver('empresa_telefono')) $contacto[] = 'Tel: ' . $empresa['telefono'];
         $correoEmp = $empresa['correo'] ?? ($empresa['mail'] ?? ($empresa['email'] ?? ''));
-        if (!empty($correoEmp)) $contacto[] = $correoEmp;
+        if (!empty($correoEmp) && $this->ver('empresa_correo')) $contacto[] = $correoEmp;
         if ($contacto) {
             $pdf->SetX($xTexto);
             $pdf->MultiCell($izqW, 4, implode('  ·  ', $contacto), 0, 'L', false, 1);
@@ -118,15 +180,21 @@ class ProformaPdfService
 
         // ── Bloque PROFORMA (derecha) ──
         $xDer = $mL + $izqW;
-        $pdf->SetFillColor(...$this->accent);
-        $pdf->RoundedRect($xDer, $y0, $derW, $boxH, 2.2, '1111', 'F');
-
-        $pdf->SetTextColor(255, 255, 255);
-        $pdf->SetFont('helvetica', 'B', 15);
+        if ($this->moderno()) {
+            $pdf->SetDrawColor(...$this->accent);
+            $pdf->SetLineWidth(0.4);
+            $pdf->RoundedRect($xDer, $y0, $derW, $boxH, 2.2, '1111', 'D');
+            $pdf->SetTextColor(...$this->colorTexto);
+        } else {
+            $pdf->SetFillColor(...$this->accent);
+            $pdf->RoundedRect($xDer, $y0, $derW, $boxH, 2.2, '1111', 'F');
+            $pdf->SetTextColor(...$this->sobreAcento);
+        }
+        $pdf->SetFont($this->fuente, 'B', 15);
         $pdf->SetXY($xDer, $y0 + 3);
         $pdf->Cell($derW, 8, 'PROFORMA', 0, 1, 'C');
 
-        $pdf->SetFont('helvetica', '', 8.5);
+        $pdf->SetFont($this->fuente, '', 8.5);
         $pdf->SetXY($xDer, $y0 + 12.5);
         $pdf->Cell($derW, 5, 'N.º  ' . $numero, 0, 1, 'C');
 
@@ -136,8 +204,10 @@ class ProformaPdfService
 
         $dias = (int) ($cabecera['dias_vigencia'] ?? 15);
         $vence = date('d-m-Y', strtotime((string) ($cabecera['fecha_emision'] ?? 'now') . " +{$dias} days"));
-        $pdf->SetXY($xDer, $y0 + 22.5);
-        $pdf->Cell($derW, 5, 'Válida hasta: ' . $vence, 0, 1, 'C');
+        if ($this->ver('validez')) {
+            $pdf->SetXY($xDer, $y0 + 22.5);
+            $pdf->Cell($derW, 5, 'Válida hasta: ' . $vence, 0, 1, 'C');
+        }
 
         // Línea de acento bajo el encabezado: debajo de lo más bajo entre el texto de la
         // empresa y el bloque PROFORMA (así la caja del cliente nunca se solapa).
@@ -158,23 +228,23 @@ class ProformaPdfService
         $pdf->SetFillColor(...$this->accentSoft);
         $pdf->SetDrawColor(...$this->grisLinea);
         $pdf->SetLineWidth(0.2);
-        $pdf->RoundedRect($mL, $y, $w, $h, 1.5, '1111', 'DF');
+        $pdf->RoundedRect($mL, $y, $w, $h, 1.5, '1111', $this->moderno() ? 'D' : 'DF');
 
-        $pdf->SetTextColor(...$this->accent);
-        $pdf->SetFont('helvetica', 'B', 8);
+        $pdf->SetTextColor(...$this->colorTexto);
+        $pdf->SetFont($this->fuente, 'B', 8);
         $pdf->SetXY($mL + 3, $y + 2);
         $pdf->Cell(30, 4, 'CLIENTE', 0, 0, 'L');
 
         $pdf->SetTextColor(40, 44, 52);
-        $pdf->SetFont('helvetica', 'B', 9.5);
+        $pdf->SetFont($this->fuente, 'B', 9.5);
         $pdf->SetXY($mL + 3, $y + 6.5);
         $pdf->Cell($w - 6, 5, (string) ($cabecera['cliente_nombre'] ?? '—'), 0, 1, 'L');
 
         $pdf->SetTextColor(...$this->grisTexto);
-        $pdf->SetFont('helvetica', '', 8);
+        $pdf->SetFont($this->fuente, '', 8);
         $linea2 = [];
         if (!empty($cabecera['cliente_ruc']))   $linea2[] = 'RUC/CI: ' . $cabecera['cliente_ruc'];
-        if (!empty($cabecera['cliente_email'])) $linea2[] = $cabecera['cliente_email'];
+        if (!empty($cabecera['cliente_email']) && $this->ver('cliente_correo')) $linea2[] = $cabecera['cliente_email'];
         $pdf->SetXY($mL + 3, $y + 12);
         $pdf->Cell($w - 6, 4, implode('   ·   ', $linea2), 0, 1, 'L');
 
@@ -185,37 +255,58 @@ class ProformaPdfService
     private function tablaDetalle(TCPDF $pdf, array $detalles, array $empresa): void
     {
         $mL = 14; $w = 182;
-        // Anchos: Código, Descripción, Cant, P.Unit, Desc, IVA%, Subtotal
-        $cols = [26, 64, 15, 22, 17, 14, 24];
+        // El modelo compacto reduce la letra y el alto de las filas.
+        $compacto = $this->config['modelo'] === 'compacto';
+        $letra    = $compacto ? 7 : 8;
+        $altoCab  = $compacto ? 5.5 : 7;
+        $altoLin  = $compacto ? 3.7 : 4.6;
+        $altoMin  = $compacto ? 4.4 : 6;
 
-        // Encabezado
-        $pdf->SetFillColor(...$this->accent);
-        $pdf->SetTextColor(255, 255, 255);
-        $pdf->SetFont('helvetica', 'B', 8);
-        $pdf->SetX($mL);
-        $headers = ['CÓDIGO', 'DESCRIPCIÓN', 'CANT.', 'P. UNIT.', 'DESC.', 'IVA', 'SUBTOTAL'];
-        $aligns  = ['L', 'L', 'C', 'R', 'R', 'C', 'R'];
-        foreach ($headers as $i => $htxt) {
-            $pdf->Cell($cols[$i], 7, $htxt, 0, ($i === count($headers) - 1 ? 1 : 0), $aligns[$i], true);
-        }
+        // Columnas elegidas por la empresa; el ancho de las que oculta pasa a la descripción.
+        $columnas = $this->columnasElegidas([
+            ['key' => 'codp', 'titulo' => 'CÓDIGO',      'w' => 26, 'align' => 'L'],
+            ['key' => 'desc', 'titulo' => 'DESCRIPCIÓN', 'w' => 64, 'align' => 'L'],
+            ['key' => 'cant', 'titulo' => 'CANT.',       'w' => 15, 'align' => 'C'],
+            ['key' => 'pu',   'titulo' => 'P. UNIT.',    'w' => 22, 'align' => 'R'],
+            ['key' => 'dcto', 'titulo' => 'DESC.',       'w' => 17, 'align' => 'R'],
+            ['key' => 'iva',  'titulo' => 'IVA',         'w' => 14, 'align' => 'C'],
+            ['key' => 'ptot', 'titulo' => 'SUBTOTAL',    'w' => 24, 'align' => 'R'],
+        ], $detalles);
+        $claves  = array_column($columnas, 'key');
+        $cols    = array_column($columnas, 'w');
+        $headers = array_column($columnas, 'titulo');
+        $aligns  = array_column($columnas, 'align');
+        $cols[array_search('desc', $claves, true)] += $w - array_sum($cols);
 
+        // Encabezado: se repite al inicio de cada página.
+        $dibujarCabecera = function () use ($pdf, $mL, $cols, $headers, $aligns, $columnas, $letra, $altoCab): void {
+            $pdf->SetX($mL);
+            $this->rellenoTitulo();
+            $pdf->SetFont($this->fuente, 'B', $letra);
+            foreach ($headers as $i => $htxt) {
+                // Un título propio que no cabe se condensa dentro de su celda.
+                $pdf->Cell($cols[$i], $altoCab, $htxt, 0, ($i === count($headers) - 1 ? 1 : 0), $aligns[$i], true, '', empty($columnas[$i]['propio']) ? 0 : 1);
+            }
+        };
+        $dibujarCabecera();
         // Filas
-        $pdf->SetFont('helvetica', '', 8);
+        $pdf->SetFont($this->fuente, '', $letra);
         $fill = false;
         foreach ($detalles as $i => $d) {
             // Cantidad y precio con los decimales configurados por la empresa (los mismos
             // que muestra el modal); el subtotal es el valor guardado de la línea, no se
             // recalcula, igual que hace el RIDE de Facturas de Venta.
             $ivaPct = $this->tarifaIva($d);
-            $rowData = [
-                $this->codigoLinea($d),
-                (string) ($d['descripcion'] ?? ''),
-                number_format((float) ($d['cantidad'] ?? 0), $this->decCantidad, '.', ','),
-                '$' . number_format((float) ($d['precio_unitario'] ?? 0), $this->decPrecio, '.', ','),
-                '$' . $this->num((float) ($d['descuento'] ?? 0)),
-                $this->pct($ivaPct) . '%',
-                '$' . $this->num($this->baseLinea($d)),
+            $valores = [
+                'codp' => $this->codigoLinea($d),
+                'desc' => (string) ($d['descripcion'] ?? ''),
+                'cant' => number_format((float) ($d['cantidad'] ?? 0), $this->decCantidad, '.', ','),
+                'pu'   => '$' . number_format((float) ($d['precio_unitario'] ?? 0), $this->decPrecio, '.', ','),
+                'dcto' => '$' . $this->num((float) ($d['descuento'] ?? 0)),
+                'iva'  => $this->pct($ivaPct) . '%',
+                'ptot' => '$' . $this->num($this->baseLinea($d)),
             ];
+            $rowData = array_map(static fn (string $k): string => $valores[$k], $claves);
 
             // Alto dinámico: la fila crece con la columna que más líneas necesite.
             // Se mide cada celda (no solo la descripción) para que ninguna quede
@@ -224,19 +315,13 @@ class ProformaPdfService
             foreach ($rowData as $ci => $txt) {
                 $lineas = max($lineas, (int) $pdf->getNumLines($txt, $cols[$ci]));
             }
-            $rowH = max(6, 4.6 * $lineas);
+            $rowH = max($altoMin, $altoLin * $lineas);
 
             // Salto de página si no cabe
             if ($pdf->GetY() + $rowH > $pdf->getPageHeight() - 40) {
                 $pdf->AddPage();
-                $pdf->SetX($mL);
-                $pdf->SetFillColor(...$this->accent);
-                $pdf->SetTextColor(255, 255, 255);
-                $pdf->SetFont('helvetica', 'B', 8);
-                foreach ($headers as $k => $htxt) {
-                    $pdf->Cell($cols[$k], 7, $htxt, 0, ($k === count($headers) - 1 ? 1 : 0), $aligns[$k], true);
-                }
-                $pdf->SetFont('helvetica', '', 8);
+                $dibujarCabecera();
+                $pdf->SetFont($this->fuente, '', $letra);
             }
 
             $x0 = $mL; $y0 = $pdf->GetY();
@@ -285,27 +370,28 @@ class ProformaPdfService
         $filas = \App\Helpers\ProformaTotales::filas($des);
         $total = $des['total'];
         // La caja creció con el desglose: si ya no cabe en la página, se pasa a la siguiente.
-        $altoCaja = count($filas) * 6 + 14;
+        $altoFila = $this->config['modelo'] === 'compacto' ? 4.8 : 6;
+        $altoCaja = count($filas) * $altoFila + 14;
         if ($pdf->GetY() + $altoCaja > $pdf->getPageHeight() - 20) {
             $pdf->AddPage();
         }
         $y = $yIni = $pdf->GetY();
 
-        $pdf->SetFont('helvetica', '', 9);
+        $pdf->SetFont($this->fuente, '', $altoFila < 6 ? 8 : 9);
         foreach ($filas as $f) {
             $pdf->SetTextColor(...$this->grisTexto);
             $pdf->SetXY($x, $y);
-            $pdf->Cell($boxW * 0.5, 6, $f[0], 0, 0, 'L');
+            $pdf->Cell($boxW * 0.5, $altoFila, $f[0], 0, 0, 'L');
             $pdf->SetTextColor(45, 49, 57);
-            $pdf->Cell($boxW * 0.5, 6, '$' . $this->num($f[1]), 0, 1, 'R');
-            $y += 6;
+            $pdf->Cell($boxW * 0.5, $altoFila, '$' . $this->num($f[1]), 0, 1, 'R');
+            $y += $altoFila;
         }
 
         // TOTAL destacado
         $pdf->SetFillColor(...$this->accent);
         $pdf->RoundedRect($x, $y + 1, $boxW, 9, 1.5, '1111', 'F');
-        $pdf->SetTextColor(255, 255, 255);
-        $pdf->SetFont('helvetica', 'B', 11);
+        $pdf->SetTextColor(...$this->sobreAcento);
+        $pdf->SetFont($this->fuente, 'B', 11);
         $pdf->SetXY($x, $y + 1);
         $pdf->Cell($boxW * 0.5, 9, '  TOTAL', 0, 0, 'L');
         $pdf->Cell($boxW * 0.5 - 2, 9, '$' . $this->num($total), 0, 1, 'R');
@@ -339,12 +425,12 @@ class ProformaPdfService
         $pdf->setPage((int) $posTotales['pagina']);
         $pdf->SetXY($mL, (float) $posTotales['y']);
 
-        $pdf->SetTextColor(...$this->accent);
-        $pdf->SetFont('helvetica', 'B', 8);
+        $pdf->SetTextColor(...$this->colorTexto);
+        $pdf->SetFont($this->fuente, 'B', 8);
         $pdf->MultiCell($anchoIzq, 5, 'OBSERVACIONES', 0, 'L', false, 1);
 
         $pdf->SetTextColor(...$this->grisTexto);
-        $pdf->SetFont('helvetica', '', 8);
+        $pdf->SetFont($this->fuente, '', 8);
         if ($obs !== '') {
             $pdf->SetX($mL);
             $pdf->MultiCell($anchoIzq, 4.4, $obs, 0, 'L', false, 1);
@@ -377,7 +463,7 @@ class ProformaPdfService
 
         $pdf->SetY($pdf->GetY() + 1);
         $pdf->SetTextColor(...$this->grisTexto);
-        $pdf->SetFont('helvetica', 'I', 7);
+        $pdf->SetFont($this->fuente, 'I', 7);
         $pdf->Cell($w * 0.6, 4, 'Documento no tributario · Proforma sin validez de factura.', 0, 0, 'L');
         $pdf->Cell($w * 0.4, 4, 'Generado el ' . date('d-m-Y H:i'), 0, 1, 'R');
     }

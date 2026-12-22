@@ -1,0 +1,183 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\modulos;
+
+use App\Helpers\ConfigEstablecimiento;
+use App\Helpers\PersonalizacionDocumento;
+use App\repositories\modulos\DocumentoPersonalizacionRepository;
+use App\Rules\modulos\DocumentoPersonalizacionRules;
+use App\Services\LogSistemaService;
+use Exception;
+
+/**
+ * Diseño del PDF de factura, proforma y nota de crédito por empresa (Plantillas PDF →
+ * Personalizar…). Lo aplica el servicio de PDF de cada documento (DisenoDocumentoPdfTrait)
+ * en todas las salidas: descarga, correo, WhatsApp, app móvil y descargas masivas.
+ */
+class DocumentoPersonalizacionService
+{
+    /** Configuración ya leída en esta petición: "tipo:idEmpresa" => config. */
+    private static array $cache = [];
+
+    public function __construct(
+        private DocumentoPersonalizacionRepository $repository,
+        private DocumentoPersonalizacionRules $rules,
+        private LogSistemaService $logService
+    ) {
+    }
+
+    public static function crear(): self
+    {
+        return new self(new DocumentoPersonalizacionRepository(), new DocumentoPersonalizacionRules(), new LogSistemaService());
+    }
+
+    /**
+     * Diseño vigente del documento en la empresa. Nunca lanza: ante cualquier problema el
+     * documento se imprime con el diseño estándar.
+     */
+    public static function vigente(string $tipo, int $idEmpresa): array
+    {
+        if ($idEmpresa <= 0) {
+            return PersonalizacionDocumento::defecto($tipo);
+        }
+        $k = $tipo . ':' . $idEmpresa;
+        if (!isset(self::$cache[$k])) {
+            try {
+                $fila = (new DocumentoPersonalizacionRepository())->getVigente($idEmpresa, $tipo);
+            } catch (\Throwable $e) {
+                $fila = null;
+            }
+            $guardada = $fila ? json_decode((string) $fila['configuracion'], true) : null;
+            self::$cache[$k] = PersonalizacionDocumento::normalizar($tipo, is_array($guardada) ? $guardada : []);
+        }
+        return self::$cache[$k];
+    }
+
+    public function disponible(): bool
+    {
+        return $this->repository->disponible();
+    }
+
+    public function guardar(string $tipo, int $idEmpresa, int $idUsuario, array $config): array
+    {
+        $this->validarEmpresa($idEmpresa);
+        $config = $this->rules->normalizar($tipo, $config);
+        // Igual al estándar = sin personalización: no ocupa fila.
+        if ($config === PersonalizacionDocumento::defecto($tipo)) {
+            $this->restablecer($tipo, $idEmpresa, $idUsuario);
+            return $config;
+        }
+        $this->escribir($tipo, $idEmpresa, $idUsuario, $config);
+        return $config;
+    }
+
+    /** Vuelve al diseño estándar. */
+    public function restablecer(string $tipo, int $idEmpresa, int $idUsuario): void
+    {
+        $this->rules->tipo($tipo);
+        $this->validarEmpresa($idEmpresa);
+        $this->escribir($tipo, $idEmpresa, $idUsuario, null);
+    }
+
+    private function validarEmpresa(int $idEmpresa): void
+    {
+        if ($idEmpresa <= 0) {
+            throw new Exception('No hay una empresa activa.');
+        }
+        if (!$this->disponible()) {
+            throw new Exception('Falta ejecutar el SQL 2026-12-22_documentos_personalizacion.sql en la base de datos.');
+        }
+    }
+
+    private function escribir(string $tipo, int $idEmpresa, int $idUsuario, ?array $config): void
+    {
+        $tabla = 'documentos_personalizacion';
+        $this->repository->beginTransaction();
+        try {
+            $this->repository->lock($idEmpresa, $tipo);
+            $fila  = $this->repository->getVigente($idEmpresa, $tipo);
+            $antes = $fila ? (json_decode((string) $fila['configuracion'], true) ?: null) : null;
+
+            if ($config === null) {
+                if ($fila) {
+                    $this->repository->eliminar((int) $fila['id'], $idEmpresa, $idUsuario);
+                    $this->logService->registrar($idUsuario, $idEmpresa, 'ELIMINAR', $tabla, (int) $fila['id'], $antes, null);
+                }
+            } else {
+                $json = json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+                if ($fila) {
+                    $id = (int) $fila['id'];
+                    $this->repository->actualizar($id, $idEmpresa, $json, $idUsuario);
+                } else {
+                    $id = $this->repository->crear($idEmpresa, $tipo, $json, $idUsuario);
+                }
+                $this->logService->registrar($idUsuario, $idEmpresa, $fila ? 'ACTUALIZAR' : 'CREAR', $tabla, $id, $antes, $config);
+            }
+            $this->repository->commit();
+        } catch (\Throwable $e) {
+            $this->repository->rollBack();
+            throw $e;
+        }
+        unset(self::$cache[$tipo . ':' . $idEmpresa]);
+    }
+
+    /**
+     * PDF de ejemplo con el diseño recibido (sin guardarlo) y los datos reales de la empresa
+     * (logo, direcciones, leyenda). El documento es inventado y sale marcado «VISTA PREVIA».
+     */
+    public function vistaPrevia(string $tipo, int $idEmpresa, array $config, bool $larga): string
+    {
+        $config  = $this->rules->normalizar($tipo, $config);
+        $empresa = ConfigEstablecimiento::empresa($idEmpresa, null);
+
+        $linea = static function (string $codigo, string $nombre, float $cant, float $precio, float $dcto, float $tarifa, string $extra = '', string $aux = ''): array {
+            $base = round($cant * $precio - $dcto, 2);
+            return [
+                'codigo_principal' => $codigo, 'codigo_auxiliar' => $aux, 'descripcion' => $nombre, 'info_adicional' => $extra,
+                'cantidad' => $cant, 'precio_unitario' => $precio, 'descuento' => $dcto, 'precio_total_sin_impuesto' => $base,
+                'impuestos' => [[
+                    'codigo_impuesto' => '2', 'codigo_porcentaje' => $tarifa > 0 ? '4' : '0', 'tarifa' => $tarifa,
+                    'base_imponible' => $base, 'valor' => round($base * $tarifa / 100, 2),
+                ]],
+            ];
+        };
+        $detalles = [
+            $linea('PROD-001', 'Producto de ejemplo con una descripción larga para ver cómo se acomoda en varias líneas', 2, 25, 5, 15, 'Color azul', 'AUX-01'),
+            $linea('PROD-002', 'Segundo producto de ejemplo', 10, 3.5, 0, 15),
+            $linea('SERV-001', 'Servicio de ejemplo con tarifa 0%', 1, 40, 0, 0),
+        ];
+        for ($i = 4; $larga && $i <= 45; $i++) {
+            $detalles[] = $linea(sprintf('PROD-%03d', $i), "Producto de ejemplo número {$i}", 1, 10, 0, 15);
+        }
+
+        $base  = array_sum(array_column($detalles, 'precio_total_sin_impuesto'));
+        $iva   = array_sum(array_map(static fn (array $d): float => (float) $d['impuestos'][0]['valor'], $detalles));
+        $total = round($base + $iva, 2);
+        $cabecera = [
+            'id_empresa' => $idEmpresa, 'establecimiento' => '001', 'punto_emision' => '001', 'secuencial' => '000000000',
+            'fecha_emision' => date('Y-m-d'), 'fecha_autorizacion' => date('d/m/Y H:i:s'), 'clave_acceso' => str_repeat('0', 49),
+            'cliente_nombre' => 'CLIENTE DE EJEMPLO', 'cliente_ruc' => '9999999999999', 'cliente_direccion' => 'Dirección del cliente',
+            'cliente_telefono' => '0990000000', 'cliente_email' => 'cliente@ejemplo.com',
+            'vendedor_nombre' => 'Vendedor de ejemplo', 'usuario_nombre' => 'Cajero de ejemplo', 'observaciones' => 'Observación de ejemplo.',
+            'total_sin_impuestos' => $base, 'total_descuento' => array_sum(array_column($detalles, 'descuento')), 'importe_total' => $total,
+        ];
+        $pagos = [['nombre_forma_pago' => 'OTROS CON UTILIZACION DEL SISTEMA FINANCIERO', 'total' => $total, 'plazo' => 30, 'unidad_tiempo' => 'dias']];
+        $info  = [['nombre' => 'Dato adicional', 'valor' => 'Valor de ejemplo']];
+
+        switch ($tipo) {
+            case 'proforma':
+                return (new ProformaPdfService())->paraVistaPrevia($config)
+                    ->generar($cabecera + ['dias_vigencia' => 15], $detalles, $info, $empresa, 'S');
+            case 'nota_credito':
+                $cabecera += [
+                    'num_doc_modificado' => '001-001-000000000', 'motivo' => 'DEVOLUCIÓN DE PRODUCTOS',
+                    'fecha_emision_docs_sustento' => date('Y-m-d'),
+                ];
+                return (new NotaCreditoPdfService())->paraVistaPrevia($config)->generarBytes($cabecera, $detalles, $empresa, $info);
+            default:
+                return (new FacturaVentaPdfService())->paraVistaPrevia($config)->generarBytes($cabecera, $detalles, $pagos, $info, $empresa);
+        }
+    }
+}

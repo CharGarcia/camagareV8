@@ -9,6 +9,15 @@ class PlantillasPdfService
 {
     private PlantillasPdfRepository $repo;
 
+    /**
+     * Documentos que ya no usan plantilla del diseñador libre: se personalizan en su propia
+     * pantalla «Personalizar…» (DocumentoPersonalizacionService). El diseñador coloca todo en
+     * posiciones fijas y con muchos ítems los totales se encimaban y salían páginas de más.
+     */
+    public const TIPOS_BLOQUEADOS = ['factura_venta', 'proforma', 'nota_credito'];
+
+    private const MSG_BLOQUEADO = 'Este documento ya no usa plantillas del diseñador. Use el botón «Personalizar».';
+
     /** Bloque de campos de empresa (emisor), común a casi todos los documentos. */
     private const CAMPOS_EMPRESA = [
         '{empresa_nombre}'       => 'Nombre / Razón Social',
@@ -424,6 +433,7 @@ class PlantillasPdfService
     public function crear(array $data): int
     {
         $this->validar($data);
+        $this->validarNoBloqueado($data['tipo_documento']);
 
         $origen = $data['origen'] ?? 'original';
         unset($data['origen']);
@@ -450,6 +460,9 @@ class PlantillasPdfService
             throw new \RuntimeException('Plantilla no encontrada.');
         }
         $this->validar($data);
+        if ($data['tipo_documento'] !== $plantilla['tipo_documento']) {
+            $this->validarNoBloqueado($data['tipo_documento']);
+        }
         $this->repo->actualizar($id, $data);
     }
 
@@ -473,6 +486,7 @@ class PlantillasPdfService
         if (!$plantilla || (int)$plantilla['id_empresa'] !== $idEmpresa) {
             throw new \RuntimeException('Plantilla no encontrada.');
         }
+        $this->validarNoBloqueado($plantilla['tipo_documento']);
         $idBanco = isset($plantilla['id_banco']) && $plantilla['id_banco'] !== null ? (int)$plantilla['id_banco'] : null;
         $this->repo->activar($id, $idEmpresa, $plantilla['tipo_documento'], $idBanco);
     }
@@ -566,6 +580,13 @@ class PlantillasPdfService
             'cambio_producto_cv'    => 'Cambio de Productos',
             'cheque'                => 'Cheque',
         ];
+    }
+
+    private function validarNoBloqueado(string $tipo): void
+    {
+        if (in_array($tipo, self::TIPOS_BLOQUEADOS, true)) {
+            throw new \InvalidArgumentException(self::MSG_BLOQUEADO);
+        }
     }
 
     private function validar(array $data): void

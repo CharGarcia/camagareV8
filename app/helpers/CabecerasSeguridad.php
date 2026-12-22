@@ -140,7 +140,8 @@ class CabecerasSeguridad
             // https: cubre logos de empresa, códigos QR y teselas de mapa.
             "img-src 'self' data: blob: https:",
             "connect-src 'self' https:",
-            "frame-src 'self' {$marcos}",
+            // blob: vista previa de PDF generados al vuelo (impresión, Plantillas PDF).
+            "frame-src 'self' blob: {$marcos}",
         ];
 
         if (!$embebible) {

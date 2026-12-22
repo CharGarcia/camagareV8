@@ -29,6 +29,10 @@ class PlantillasPdfRendererService
 
     public function getPlantillaActiva(int $idEmpresa, string $tipoDocumento, ?int $idBanco = null): ?array
     {
+        // Estos documentos salen siempre con el diseño estándar, personalizado o no por la empresa.
+        if (in_array($tipoDocumento, PlantillasPdfService::TIPOS_BLOQUEADOS, true)) {
+            return null;
+        }
         return $this->repo->getActiva($idEmpresa, $tipoDocumento, $idBanco);
     }
 

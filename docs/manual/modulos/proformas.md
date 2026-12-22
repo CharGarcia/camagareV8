@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/proformas
 tipo: modulo
 visibilidad: todos
-etiquetas: proforma, proformas, crm, oportunidad, proforma desde el crm, embudo de ventas, ordenar por dos columnas, ordenar por estado y fecha, cotizacion, cotizar, presupuesto, oferta, duplicar, duplicar proforma, copiar proforma, repetir cotizacion, volver a cotizar, regresar a borrador, volver a borrador, reabrir proforma, reabrir, desaprobar, quitar aprobacion, editar proforma aprobada, convertir a factura, enviar a pedidos, generar pedido, pasar a pedido, crear pedido desde proforma, despacho, orden de despacho, items sin producto, concepto libre, linea sin producto, pestana pedidos, enviar por whatsapp, exportar excel, info productos, ficha de productos, catalogo, imagenes de productos, informacion adicional, plantillas, plantilla de proforma, guardar como plantilla, condiciones, terminos y condiciones, anexo, pdf de condiciones, texto con formato, clausulas, numeracion por fecha, numero con el año, reiniciar numeracion, reinicio anual, reinicio mensual, correlativo por año, correlativo por mes, modo de numeracion, pdf de la proforma, codigo del producto en el pdf, columna codigo, buscar por codigo, codigo en el detalle, columna codigo en la proforma, observaciones en el pdf, numero repetido, secuencial repetido, secuencial duplicado, dos proformas con el mismo numero, buscar proforma, buscador, filtros, filtrar proformas, buscar por producto, proformas vencidas, proformas sin facturar, filtro de fechas, chips, imprimir, impresora, vendedor del cliente, vendedor asignado, vendedor por defecto, celular, movil, telefono, columnas cortadas, descripcion completa, iva al subtotal, iva item por item, iva linea por linea, calculo del iva, cambiar la descripcion del producto en la proforma, editar descripcion, modificar descripcion del item, item libre, items libres, servicio libre, facturacion libre, registros libremente, producto que no esta en el catalogo, crear servicio desde la proforma, boton actualizar, guardar o actualizar, dice actualizar
-version: 1.37
+etiquetas: personalizar proforma, color de la proforma, diseño de la proforma, proforma, proformas, crm, oportunidad, proforma desde el crm, embudo de ventas, ordenar por dos columnas, ordenar por estado y fecha, cotizacion, cotizar, presupuesto, oferta, duplicar, duplicar proforma, copiar proforma, repetir cotizacion, volver a cotizar, regresar a borrador, volver a borrador, reabrir proforma, reabrir, desaprobar, quitar aprobacion, editar proforma aprobada, convertir a factura, enviar a pedidos, generar pedido, pasar a pedido, crear pedido desde proforma, despacho, orden de despacho, items sin producto, concepto libre, linea sin producto, pestana pedidos, enviar por whatsapp, exportar excel, info productos, ficha de productos, catalogo, imagenes de productos, informacion adicional, plantillas, plantilla de proforma, guardar como plantilla, condiciones, terminos y condiciones, anexo, pdf de condiciones, texto con formato, clausulas, numeracion por fecha, numero con el año, reiniciar numeracion, reinicio anual, reinicio mensual, correlativo por año, correlativo por mes, modo de numeracion, pdf de la proforma, codigo del producto en el pdf, columna codigo, buscar por codigo, codigo en el detalle, columna codigo en la proforma, observaciones en el pdf, numero repetido, secuencial repetido, secuencial duplicado, dos proformas con el mismo numero, buscar proforma, buscador, filtros, filtrar proformas, buscar por producto, proformas vencidas, proformas sin facturar, filtro de fechas, chips, imprimir, impresora, vendedor del cliente, vendedor asignado, vendedor por defecto, celular, movil, telefono, columnas cortadas, descripcion completa, iva al subtotal, iva item por item, iva linea por linea, calculo del iva, cambiar la descripcion del producto en la proforma, editar descripcion, modificar descripcion del item, item libre, items libres, servicio libre, facturacion libre, registros libremente, producto que no esta en el catalogo, crear servicio desde la proforma, boton actualizar, guardar o actualizar, dice actualizar
+version: 1.38
 orden: 15
 estado: activo
 ---
@@ -261,7 +261,7 @@ tarifa** y el **TOTAL**.
 
 **El IVA siempre sigue la configuración vigente.** Si la empresa calcula el IVA
 **al subtotal** o **ítem por ítem**, ese modo se aplica en la pantalla, al
-guardar, en el **PDF** (también con una plantilla PDF propia), en el **Excel**,
+guardar, en el **PDF** (también personalizado), en el **Excel**,
 en el total que se cita en el **correo** y en **WhatsApp**, y al **convertir**
 la proforma en factura, recibo de venta o pedido. Si una proforma se guardó
 cuando la empresa tenía otro modo, sus salidas y conversiones se calculan con
@@ -355,8 +355,10 @@ Al pie, las **observaciones** y la **información adicional** salen a la
 **izquierda, a la misma altura que el bloque de totales**, aprovechando el
 espacio que antes quedaba vacío junto a ellos.
 
-Si la empresa tiene una **plantilla de PDF propia** configurada para proformas,
-manda esa plantilla y el diseño descrito aquí no se usa.
+Este es el diseño estándar. Cada empresa puede cambiar el modelo, el color, el
+logo y las columnas, y agregar textos propios, código QR y la firma *Aceptado por
+el cliente* en [Plantillas PDF → Personalizar](modulos/plantillas-pdf). Las
+plantillas del diseñador ya no se usan para proformas.
 
 ## Exportar a Excel
 
@@ -583,6 +585,7 @@ manual del **CRM**.
 
 ## Historial de cambios
 
+- **1.38** (22-12-2026) — El PDF se puede personalizar por empresa en *Plantillas PDF → Personalizar*. Sin personalizar, sale igual que antes.
 - **1.37** — **Ítems libres** (proforma y plantillas): el largo del concepto (máximo 300 caracteres) se revisa **al escribirlo**, con un aviso que dice cuántos caracteres sobran; antes recién fallaba al guardar. Ver *Ítems libres: productos o servicios que no están en el catálogo*.
 - **1.36** — El botón del pie dice **Guardar** al abrir o recién guardar una proforma y cambia a **Actualizar** solo cuando modificas algo. Ver *Editar*.
 - **1.35** — Las **plantillas** también siguen la regla de ítems libres: con *Permitir ingreso de registros libremente* encendido, un ítem escrito a mano se ofrece como «servicio libre» y se crea en el catálogo al guardar la plantilla; apagado, solo productos del catálogo (las líneas libres ya guardadas se conservan).
