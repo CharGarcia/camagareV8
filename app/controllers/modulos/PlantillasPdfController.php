@@ -178,6 +178,8 @@ class PlantillasPdfController extends BaseModuloController
         $this->viewWithLayout('layouts.main', 'modulos.plantillas_pdf.index', [
             'titulo'     => 'Plantillas de Documentos',
             'rows'       => $result['rows'],
+            // Con qué diseño sale cada documento personalizable: solo en la primera página.
+            'documentos' => $page === 1 ? DocumentoPersonalizacionService::crear()->resumen($idEmpresa, $buscar, $tipo) : [],
             'total'      => $total,
             'page'       => $page,
             'totalPages' => $totalPages,

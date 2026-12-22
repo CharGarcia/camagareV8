@@ -5,8 +5,8 @@ categoria: Configuración de empresa
 ruta_modulo: modulos/plantillas-pdf
 tipo: modulo
 visibilidad: admin
-etiquetas: personalizar guia de remision, color de la guia, firma del transportista, personalizar liquidacion de compra, personalizar retencion, color de la retencion, diseño de retencion, personalizar recibo, color del recibo, quitar subsidio del recibo, hoja en blanco de mas, personalizar proforma, personalizar nota de credito, color de la proforma, diseño de proforma, diseño de nota de credito, aceptado por el cliente, plantillas pdf, diseno de factura, formato de impresion, cheques, calibrar, membrete, personalizar documento, banco, plantilla por banco, plantilla original, tipos de documento, diseñador, personalizar factura, color de la factura, modelo de factura, logo mas grande, mover logo, ocultar columna, quitar columna, orden de columnas, cuentas bancarias en la factura, texto al pie, condiciones, codigo qr en la factura, firma recibi conforme, numero de pagina, cambiar diseño de factura, vista previa, no puedo activar plantilla de factura, buscar plantilla, filtrar plantillas, filtros, embudo, plantilla activa, borrador
-version: 1.10
+etiquetas: que diseño usa la factura, saber si esta personalizado, documentos personalizados, diseño estandar, personalizar guia de remision, color de la guia, firma del transportista, personalizar liquidacion de compra, personalizar retencion, color de la retencion, diseño de retencion, personalizar recibo, color del recibo, quitar subsidio del recibo, hoja en blanco de mas, personalizar proforma, personalizar nota de credito, color de la proforma, diseño de proforma, diseño de nota de credito, aceptado por el cliente, plantillas pdf, diseno de factura, formato de impresion, cheques, calibrar, membrete, personalizar documento, banco, plantilla por banco, plantilla original, tipos de documento, diseñador, personalizar factura, color de la factura, modelo de factura, logo mas grande, mover logo, ocultar columna, quitar columna, orden de columnas, cuentas bancarias en la factura, texto al pie, condiciones, codigo qr en la factura, firma recibi conforme, numero de pagina, cambiar diseño de factura, vista previa, no puedo activar plantilla de factura, buscar plantilla, filtrar plantillas, filtros, embudo, plantilla activa, borrador
+version: 1.11
 orden: 30
 estado: activo
 ---
@@ -52,6 +52,25 @@ en los documentos hasta pulsar **Guardar**.
 En la vista previa puede elegir un ejemplo **corto** o uno **largo** (45 ítems)
 para ver cómo queda en varias hojas. Los datos del cliente y los ítems son
 inventados; el logo y los datos de la empresa son los suyos.
+
+### Saber qué diseño usa cada documento
+
+La lista de Plantillas PDF empieza con los documentos que se personalizan, y la
+columna **Estado** dice con qué diseño se imprimen hoy en la empresa:
+
+| Estado | Con qué se imprime |
+|---|---|
+| **Personalizado** | Con el diseño que guardó la empresa. *Descripción* muestra el modelo, la fecha y quién lo cambió. |
+| **Estándar** | Con el diseño general del sistema. |
+| **Activa** | Con esa plantilla del diseñador (egresos, ingresos, cheques y otros). |
+| **Borrador** | La plantilla existe, pero no se usa hasta activarla. |
+| **No se usa** | Plantilla antigua de un documento que ahora se diseña con **Personalizar**. |
+
+Los personalizados salen primero. El botón de la **paleta** abre directamente su
+personalización. Con el embudo, *Estado → Personalizado* deja solo esos.
+
+Un documento que no está en la lista, o que solo tiene plantillas en borrador, se
+imprime con el diseño estándar.
 
 ### Qué debe saber
 
@@ -192,6 +211,7 @@ este diseñador directamente. Ver [Egresos](modulos/egresos).
 
 ## Historial de cambios
 
+- **1.11** (22-12-2026) — La lista muestra con qué diseño se imprime cada documento (**Personalizado** o **Estándar**) y un botón que lleva a su personalización. Las plantillas antiguas de esos documentos dicen **No se usa**.
 - **1.10** (22-12-2026) — La personalización con vista previa llega a **Guías de Remisión**; sus plantillas del diseñador ya no se crean ni se activan.
 - **1.9** (22-12-2026) — La personalización con vista previa llega a **Liquidaciones de Compra** y **Retenciones en Compras**; sus plantillas del diseñador ya no se crean ni se activan.
 - **1.8** (22-12-2026) — Recibo de venta: las dos columnas de subsidio salen solo si algún ítem lo tiene; ya no hay que ocultarlas a mano.

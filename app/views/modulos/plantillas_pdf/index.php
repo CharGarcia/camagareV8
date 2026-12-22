@@ -1,5 +1,6 @@
 <?php
 /** @var array $rows */
+/** @var array $documentos Diseño vigente de los documentos personalizables (DocumentoPersonalizacionService::resumen) */
 /** @var int $total */
 /** @var int $page */
 /** @var int $totalPages */
@@ -54,6 +55,7 @@ $filtrosPDF = [
         'options' => array_map(fn($k, $v) => ['v' => (string) $k, 'l' => $v], array_keys($tiposDoc), $tiposDoc)],
     ['tab' => $tPDF, 'key' => 'banco',       'label' => 'Banco',             'icon' => 'bi-bank',             'type' => 'text',   'grupo' => 'Plantilla'],
     ['tab' => $tPDF, 'key' => 'estado',      'label' => 'Estado',            'icon' => 'bi-flag',             'type' => 'select', 'grupo' => 'Plantilla', 'options' => [
+        ['v' => 'personalizado', 'l' => 'Personalizado'], ['v' => 'estandar', 'l' => 'Diseño estándar'],
         ['v' => 'activa', 'l' => 'Activa'], ['v' => 'borrador', 'l' => 'Borrador'],
     ]],
     ['tab' => $tPDF, 'key' => 'descripcion', 'label' => 'Descripción',       'icon' => 'bi-card-text',        'type' => 'text',   'grupo' => 'Plantilla'],
@@ -64,7 +66,7 @@ $filtrosPDF = [
 <div class="d-flex gap-2 flex-wrap mb-3 align-items-center">
     <div id="fmBuscadorPDF"></div>
     <input type="hidden" id="inp-buscar" value="<?= htmlspecialchars($buscarInicial) ?>">
-    <small class="text-muted ms-auto"><?= $from ?>–<?= $to ?> de <?= $total ?></small>
+    <small class="text-muted ms-auto"><?= $from ?>–<?= $to ?> de <?= $total ?> plantilla(s)</small>
 </div>
 <script>
     document.addEventListener('DOMContentLoaded', () => {
@@ -101,21 +103,53 @@ $filtrosPDF = [
             </tr>
         </thead>
         <tbody id="tbody-plantillas">
-        <?php if (empty($rows)): ?>
+        <?php foreach ($documentos as $d): ?>
+            <tr>
+                <td>
+                    <a class="fw-medium text-decoration-none" href="<?= $ruta . '/' . htmlspecialchars($d['url']) ?>"><?= $d['personalizado'] ? 'Diseño personalizado' : 'Diseño estándar del sistema' ?></a>
+                </td>
+                <td><?= htmlspecialchars($tiposDoc[$d['tipo']] ?? $d['titulo']) ?></td>
+                <td><span class="text-muted">—</span></td>
+                <?php
+                    $detalle = '';
+                    if ($d['personalizado']) {
+                        $detalle = 'Modelo ' . $d['modelo']
+                            . ($d['cambiado_at'] ? ' · ' . date('d-m-Y H:i:s', strtotime($d['cambiado_at'])) : '')
+                            . ($d['cambiado_por'] !== '' ? ' · ' . $d['cambiado_por'] : '');
+                    }
+                ?>
+                <td class="text-muted text-truncate" style="max-width:200px" title="<?= htmlspecialchars($detalle) ?>"><?= htmlspecialchars($detalle) ?></td>
+                <td class="text-center">
+                    <?php if ($d['personalizado']): ?>
+                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">Personalizado</span>
+                    <?php else: ?>
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">Estándar</span>
+                    <?php endif; ?>
+                </td>
+                <td class="text-center">
+                    <a href="<?= $ruta . '/' . htmlspecialchars($d['url']) ?>" class="btn btn-sm <?= $d['personalizado'] ? 'btn-primary' : 'btn-outline-primary' ?>" style="padding:2px 6px;font-size:0.75rem" title="<?= $d['personalizado'] ? 'Ver o cambiar la personalización' : 'Personalizar' ?>">
+                        <i class="bi bi-palette"></i>
+                    </a>
+                </td>
+            </tr>
+        <?php endforeach; ?>
+        <?php if (empty($rows) && empty($documentos)): ?>
             <tr><td colspan="6" class="text-center py-5 text-muted">
                 <i class="bi bi-file-earmark-pdf fs-3 d-block mb-2"></i>
-                No hay plantillas. Crea la primera con el botón "Nueva plantilla".
+                <?= $buscarInicial !== '' ? 'No hay resultados con ese filtro.' : 'No hay plantillas. Crea la primera con el botón "Nueva plantilla".' ?>
             </td></tr>
         <?php else: ?>
             <?php foreach ($rows as $r): ?>
             <?php
                 $activa = (bool)($r['es_activa'] ?? false);
+                // Plantilla de un documento que ya no usa el diseñador: no se imprime aunque esté activa.
+                $sinUso = in_array($r['tipo_documento'], $tiposBloqueados, true);
                 $rowJson = htmlspecialchars(json_encode($r), ENT_QUOTES, 'UTF-8');
             ?>
             <tr data-row="<?= $rowJson ?>">
                 <td>
                     <span class="fw-medium"><?= htmlspecialchars($r['nombre']) ?></span>
-                    <?php if ($activa): ?>
+                    <?php if ($activa && !$sinUso): ?>
                     <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 ms-1" style="font-size:0.7rem">Activa</span>
                     <?php endif; ?>
                 </td>
@@ -123,7 +157,9 @@ $filtrosPDF = [
                 <td><?= $r['banco_nombre'] ? htmlspecialchars($r['banco_nombre']) : '<span class="text-muted">—</span>' ?></td>
                 <td class="text-muted text-truncate" style="max-width:200px"><?= htmlspecialchars($r['descripcion'] ?? '') ?></td>
                 <td class="text-center">
-                    <?php if ($activa): ?>
+                    <?php if ($sinUso): ?>
+                    <span class="badge bg-warning bg-opacity-10 text-warning-emphasis border border-warning border-opacity-25" title="Este documento se imprime con el diseño de «Personalizar»; esta plantilla no se usa">No se usa</span>
+                    <?php elseif ($activa): ?>
                     <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">Activa</span>
                     <?php else: ?>
                     <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">Borrador</span>
@@ -139,7 +175,7 @@ $filtrosPDF = [
                         <button type="button" class="btn btn-sm btn-outline-secondary btn-editar" style="padding:2px 6px;font-size:0.75rem" title="Editar datos">
                             <i class="bi bi-sliders"></i>
                         </button>
-                        <?php if (!$activa && in_array($r['tipo_documento'], $tiposBloqueados, true)): ?>
+                        <?php if (!$activa && $sinUso): ?>
                         <button type="button" class="btn btn-sm btn-outline-secondary" style="padding:2px 6px;font-size:0.75rem" title="No se puede activar: este documento se diseña con el botón «Personalizar»" disabled>
                             <i class="bi bi-lock"></i>
                         </button>
@@ -166,6 +202,8 @@ $filtrosPDF = [
         </tbody>
     </table>
 </div>
+
+<p class="text-muted small mt-2 mb-0">Los documentos que no aparecen aquí, o que solo tienen plantillas en borrador, se imprimen con el diseño estándar del sistema.</p>
 
 <!-- Paginación -->
 <?php if ($totalPages > 1): ?>

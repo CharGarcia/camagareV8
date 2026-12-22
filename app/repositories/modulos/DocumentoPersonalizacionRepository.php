@@ -37,6 +37,22 @@ class DocumentoPersonalizacionRepository extends BaseRepository
         return $st->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
+    /** Todos los diseños vigentes de la empresa, con quién y cuándo los cambió por última vez. */
+    public function getVigentes(int $idEmpresa): array
+    {
+        if (!$this->disponible()) {
+            return [];
+        }
+        $st = $this->db->prepare(
+            "SELECT d.tipo_documento, d.configuracion, COALESCE(d.updated_at, d.created_at) AS cambiado_at, u.nombre AS cambiado_por
+               FROM {$this->table} d
+               LEFT JOIN usuarios u ON u.id = COALESCE(d.updated_by, d.created_by)
+              WHERE d.id_empresa = :id_empresa AND d.eliminado = false"
+        );
+        $st->execute([':id_empresa' => $idEmpresa]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     /** Serializa los guardados de una empresa (§8). Dentro de la transacción del llamador. */
     public function lock(int $idEmpresa, string $tipo): void
     {

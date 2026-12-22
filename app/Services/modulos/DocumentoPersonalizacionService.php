@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\modulos;
 
 use App\Helpers\ConfigEstablecimiento;
+use App\Helpers\FiltrosBusqueda;
 use App\Helpers\PersonalizacionDocumento;
 use App\repositories\modulos\DocumentoPersonalizacionRepository;
 use App\Rules\modulos\DocumentoPersonalizacionRules;
@@ -58,6 +59,73 @@ class DocumentoPersonalizacionService
     public function disponible(): bool
     {
         return $this->repository->disponible();
+    }
+
+    /**
+     * Con qué diseño sale hoy cada documento de PersonalizacionDocumento::TIPOS en la empresa
+     * (los personalizados primero), para la lista de Plantillas PDF. `$buscar` es el del listado:
+     * aquí aplican el texto libre y los filtros tipo, nombre y estado (personalizado | estandar);
+     * con cualquier otro filtro (banco, descripción) no hay filas, porque no tienen ese dato.
+     *
+     * @return list<array{tipo:string, titulo:string, url:string, personalizado:bool, modelo:string, cambiado_at:?string, cambiado_por:string}>
+     */
+    public function resumen(int $idEmpresa, string $buscar = '', string $tipoUrl = ''): array
+    {
+        $guardadas = array_column($this->repository->getVigentes($idEmpresa), null, 'tipo_documento');
+        $filas = [];
+        foreach (PersonalizacionDocumento::TIPOS as $tipo => $doc) {
+            // Mismo criterio que al imprimir: lo que vale es el diseño ya normalizado.
+            $config = self::vigente($tipo, $idEmpresa);
+            $propio = $config !== PersonalizacionDocumento::defecto($tipo);
+            $filas[] = [
+                'tipo'          => $tipo,
+                'titulo'        => $doc['titulo'],
+                'url'           => $doc['url'],
+                'personalizado' => $propio,
+                'modelo'        => PersonalizacionDocumento::MODELOS[$config['modelo']] ?? '',
+                'cambiado_at'   => $propio ? ($guardadas[$tipo]['cambiado_at'] ?? null) : null,
+                'cambiado_por'  => $propio ? (string) ($guardadas[$tipo]['cambiado_por'] ?? '') : '',
+            ];
+        }
+        $filas = array_values(array_filter($filas, static fn (array $f): bool => self::coincide($f, $buscar, $tipoUrl)));
+        usort($filas, static fn (array $a, array $b): int => $b['personalizado'] <=> $a['personalizado']);
+        return $filas;
+    }
+
+    private static function coincide(array $fila, string $buscar, string $tipoUrl): bool
+    {
+        if ($tipoUrl !== '' && $fila['tipo'] !== $tipoUrl) {
+            return false;
+        }
+        $plano  = static fn (string $t): string => strtr(mb_strtolower($t, 'UTF-8'), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ñ' => 'n']);
+        $titulo = $plano($fila['titulo']);
+        $estado = $fila['personalizado'] ? 'personalizado' : 'estandar';
+        $tiene  = static function (string $donde, string $texto) use ($plano): bool {
+            foreach (preg_split('/\s+/u', $plano($texto), -1, PREG_SPLIT_NO_EMPTY) as $palabra) {
+                if (!str_contains($donde, $palabra)) {
+                    return false;
+                }
+            }
+            return true;
+        };
+
+        $parsed = FiltrosBusqueda::parsear($buscar);
+        if (!$tiene("{$titulo} {$fila['tipo']} {$estado}", $parsed['texto_libre'])) {
+            return false;
+        }
+        foreach ($parsed['filtros'] as $clave => $f) {
+            $valores = array_map(static fn ($v): string => $plano(trim((string) $v)), array_values((array) $f['valor']));
+            $ok = match ($clave) {
+                'tipo'   => in_array($fila['tipo'], $valores, true),
+                'estado' => in_array($estado, $valores, true),
+                'nombre' => $tiene($titulo, implode(' ', $valores)),
+                default  => null,
+            };
+            if ($ok === null || $ok === (bool) $f['neg']) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public function guardar(string $tipo, int $idEmpresa, int $idUsuario, array $config): array
