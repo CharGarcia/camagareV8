@@ -2425,6 +2425,7 @@ class FacturaVentaController extends BaseModuloController
         $esSuperAdmin = (int) ($_SESSION['nivel'] ?? 1) === 3;
 
         try {
+            $this->exigirRegistroPropioAnulacion($id);
             $omitidas = $this->service->anular($id, $idEmpresa, $idUsuario, true, $observacionExcepcion !== '' ? $observacionExcepcion : null, $esSuperAdmin);
             echo json_encode([
                 'ok' => true,

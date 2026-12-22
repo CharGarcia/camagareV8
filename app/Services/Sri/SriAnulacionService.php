@@ -34,6 +34,7 @@ use Exception;
 class SriAnulacionService
 {
     public const MODULO_GUARDADO = 'anulacion_sri';
+    private const MENSAJE_AJENO = 'Este documento lo registró otro usuario. Sin el permiso de Acceso total en el módulo solo puede consultar y anular los que usted registró.';
 
     public function __construct(
         private SriAnulacionRepository $repo,
@@ -90,6 +91,9 @@ class SriAnulacionService
         if ($datos === null) {
             throw new Exception('Documento no encontrado.');
         }
+        if (!self::esRegistroPropio($datos, $idUsuarioFiltro)) {
+            return ['modo' => 'bloqueado', 'mensaje' => self::MENSAJE_AJENO];
+        }
         $soloSistema = ['modo' => 'solo_sistema', 'mensaje' => ''];
 
         if (!$this->repo->disponible() || self::habilitacion() === 'off' || !$this->rules->requiereSri($datos)) {
@@ -113,7 +117,9 @@ class SriAnulacionService
             $trabada = $viva['estado'] === 'error_verificar'
                 || ($viva['estado'] === 'procesando'
                     && strtotime((string) ($viva['updated_at'] ?? $viva['created_at'])) < time() - 600);
-            if ($consultarWs && $trabada && in_array((string) $viva['tipo_comprobante'], ['01', '03'], true)) {
+            // Solo quien puede anular en el SRI la destraba; a los demás la resuelve el seguimiento.
+            if ($consultarWs && $trabada && in_array((string) $viva['tipo_comprobante'], ['01', '03'], true)
+                && $this->puedeUsarSri($doc, $datos, $idEmpresa, $idUsuario, $nivel, $idUsuarioFiltro)) {
                 try {
                     $ws = (new SriEnvioService())->verificarAutorizacion($datos['clave_acceso'], '2');
                     $estadoWs = strtoupper(trim((string) ($ws['estado'] ?? '')));
@@ -138,17 +144,11 @@ class SriAnulacionService
                 'mensaje' => $this->textoEstado($viva['estado'])];
         }
 
-        // ¿Ya se anuló a mano en el portal? El webservice no lo reporta como AUTORIZADO.
-        if ($consultarWs) {
-            try {
-                $ws = (new SriEnvioService())->verificarAutorizacion($datos['clave_acceso'], '2');
-                $estadoWs = strtoupper(trim((string) ($ws['estado'] ?? '')));
-                if (in_array($estadoWs, ['ANULADO', 'NO AUTORIZADO', 'RECHAZADO'], true)) {
-                    return $soloSistema;
-                }
-            } catch (\Throwable $e) {
-                // Sin respuesta del webservice: se sigue; el portal dirá si ya estaba anulada.
-            }
+        // Lo primero: ¿ya se anuló a mano en el portal? Entonces no hace falta permiso ni clave
+        // del SRI, se anula solo en el sistema (hay empresas que no usan la anulación directa).
+        $vigencia = $consultarWs ? $this->vigenciaEnSri($datos['clave_acceso']) : 'sin_confirmar';
+        if ($vigencia === 'no_vigente') {
+            return $soloSistema;
         }
 
         if (!$this->puedeUsarSri($doc, $datos, $idEmpresa, $idUsuario, $nivel, $idUsuarioFiltro)) {
@@ -161,15 +161,19 @@ class SriAnulacionService
         if (!$this->rules->credencialesUsables($cfgSri)) {
             $bloqueada = $cfgSri !== null && \App\Helpers\Booleano::es($cfgSri['login_bloqueado'] ?? false);
             $motivo = trim((string) ($cfgSri['login_bloqueado_motivo'] ?? ''));
+            $situacion = $vigencia === 'autorizado'
+                ? 'El SRI todavía reporta este comprobante como AUTORIZADO, por eso no se puede anular aquí. '
+                    . 'Anúlelo en el portal del SRI y vuelva a pulsar Anular (si acaba de anularlo, el SRI puede tardar en reflejarlo). '
+                : 'No se pudo confirmar con el SRI si este comprobante ya está anulado. '
+                    . 'Si ya lo anuló en el portal del SRI, espere unos minutos y vuelva a pulsar Anular. ';
             return ['modo' => 'sin_credenciales', 'enlace' => 'modulos/descargas_sri', 'clave_bloqueada' => $bloqueada,
-                'mensaje' => $bloqueada
-                    ? 'El SRI rechazó el RUC o la clave del SRI guardados en la empresa, y se bloqueó su uso automático para que el SRI no bloquee el usuario'
+                'titulo' => $vigencia === 'autorizado' ? 'Sigue autorizado en el SRI' : 'No se pudo confirmar con el SRI',
+                'mensaje' => $situacion . ($bloqueada
+                    ? 'La anulación directa no está disponible: el SRI rechazó el RUC o la clave guardados en la empresa, y se bloqueó su uso automático para que el SRI no bloquee el usuario'
                         . ($motivo !== '' ? ' (' . mb_substr($motivo, 0, 200) . ')' : '') . '. '
-                        . 'Actualice la clave en Descargas SRI → botón «Contraseña SRI»: al guardarla se desbloquea y puede volver a pulsar Anular. '
-                        . 'También puede anular el comprobante en el portal del SRI y luego pulsar Anular.'
-                    : 'La empresa no tiene registrada la clave del SRI. Regístrela en Descargas SRI → botón «Contraseña SRI» '
-                        . '(RUC y clave con que entra al portal SRI en línea) y vuelva a pulsar Anular. '
-                        . 'También puede anular el comprobante en el portal del SRI y luego pulsar Anular.'];
+                        . 'Para volver a usarla, actualice la clave en Descargas SRI → botón «Contraseña SRI».'
+                    : 'Opcional: si prefiere que el sistema lo anule en el SRI por usted, registre la clave del SRI '
+                        . 'en Descargas SRI → botón «Contraseña SRI».')];
         }
 
         try {
@@ -307,11 +311,35 @@ class SriAnulacionService
         if ($hab === 'off' || ($hab === 'superadmin' && $nivel < 3)) {
             return false;
         }
-        // Registros propios (§6): sin acceso total, solo los documentos que él creó.
-        if ($idUsuarioFiltro !== null && $nivel < 3 && (int) $datos['created_by'] !== $idUsuarioFiltro) {
+        if (!self::esRegistroPropio($datos, $idUsuarioFiltro)) {
             return false;
         }
         return AccionesModuloService::crear()->puede($idUsuario, $nivel, $idEmpresa, $doc->rutaModulo(), AccionesModulo::ANULAR_SRI);
+    }
+
+    /**
+     * Registros propios (§6): sin acceso total, solo los documentos que él registró. Vale
+     * created_by o id_usuario (la columna con que filtran los listados de estos módulos).
+     *
+     * @param int|null $idUsuarioFiltro id del usuario sin acceso total, o null (sin restricción)
+     */
+    public static function esRegistroPropio(array $datos, ?int $idUsuarioFiltro): bool
+    {
+        return $idUsuarioFiltro === null
+            || in_array($idUsuarioFiltro, [(int) ($datos['created_by'] ?? 0), (int) ($datos['id_usuario'] ?? 0)], true);
+    }
+
+    /** Lanza Exception si el documento no es de la empresa o, sin acceso total, lo registró otro. */
+    public function exigirRegistroPropio(DocumentoAnulableSri $doc, int $id, int $idEmpresa, ?int $idUsuarioFiltro): array
+    {
+        $datos = $doc->datos($id, $idEmpresa);
+        if ($datos === null) {
+            throw new Exception('Documento no encontrado.');
+        }
+        if (!self::esRegistroPropio($datos, $idUsuarioFiltro)) {
+            throw new Exception(self::MENSAJE_AJENO);
+        }
+        return $datos;
     }
 
     /** Anula en el sistema una solicitud que el SRI ya aceptó. */
@@ -359,6 +387,44 @@ class SriAnulacionService
             'error_verificar'    => 'Por verificar',
             'sin_efecto'         => 'Sin efecto',
         ][$estado] ?? $estado;
+    }
+
+    /**
+     * ¿El comprobante sigue vigente en el SRI? Solo consulta el webservice (sin clave).
+     *
+     *   'autorizado'    el SRI lo reporta AUTORIZADO
+     *   'no_vigente'    ANULADO / NO AUTORIZADO / RECHAZADO, o el SRI responde bien pero ya no
+     *                   tiene ninguna autorización para la clave (se pregunta dos veces, por si
+     *                   la primera respuesta vacía fue un fallo pasajero)
+     *   'sin_confirmar' no respondió, respondió un error, o RECHAZADA con error 80 (clave con
+     *                   fecha fuera del rango que consulta el SRI): no prueba que esté anulado
+     */
+    private function vigenciaEnSri(string $claveAcceso): string
+    {
+        try {
+            for ($intento = 1; $intento <= 2; $intento++) {
+                $ws = $this->consultarWs($claveAcceso);
+                $estado = strtoupper(trim((string) ($ws['estado'] ?? '')));
+                if ($estado === 'AUTORIZADO') {
+                    return 'autorizado';
+                }
+                if (in_array($estado, ['ANULADO', 'NO AUTORIZADO', 'RECHAZADO'], true)) {
+                    return 'no_vigente';
+                }
+                if (($ws['errores'][0]['mensaje'] ?? '') !== SriWebserviceService::SIN_AUTORIZACIONES) {
+                    return 'sin_confirmar';
+                }
+            }
+            return 'no_vigente';
+        } catch (\Throwable $e) {
+            return 'sin_confirmar';
+        }
+    }
+
+    /** Aparte para poder probar vigenciaEnSri() sin salir al SRI. */
+    protected function consultarWs(string $claveAcceso): array
+    {
+        return (new SriEnvioService())->verificarAutorizacion($claveAcceso, '2');
     }
 
     // ── Privados ──────────────────────────────────────────────────────────────

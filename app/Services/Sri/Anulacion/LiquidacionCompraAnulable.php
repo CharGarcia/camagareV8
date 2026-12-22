@@ -56,6 +56,7 @@ final class LiquidacionCompraAnulable implements DocumentoAnulableSri
             'estado'                  => (string) ($cab['estado'] ?? ''),
             'tipo_ambiente'           => (string) ($cab['tipo_ambiente'] ?? ''),
             'created_by'              => (int) ($cab['created_by'] ?? 0),
+            'id_usuario'              => (int) ($cab['id_usuario'] ?? 0),
             'fecha_emision'           => (string) ($cab['fecha_emision'] ?? ''),
             'numero'                  => sprintf('%03d-%03d-%09d', (int) ($cab['establecimiento'] ?? 0), (int) ($cab['punto_emision'] ?? 0), (int) ($cab['secuencial'] ?? 0)),
             'clave_acceso'            => trim((string) ($cab['clave_acceso'] ?? '')),

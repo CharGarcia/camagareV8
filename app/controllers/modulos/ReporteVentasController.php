@@ -372,7 +372,8 @@ class ReporteVentasController extends BaseModuloController
     /**
      * Filas del reporte según la agrupación elegida. Devuelve [filas, columnas]: las
      * columnas que dependen del resultado. En "Unidades por producto y mes" es la lista de
-     * meses 'YYYY-MM' del período; en "Unidades por cliente y categoría", el mapa
+     * meses 'YYYY-MM' del período; en "Unidades y precio promedio por producto", los meses o
+     * los años ('YYYY') según las fechas; en "Unidades por cliente y categoría", el mapa
      * clave => nombre de las categorías; vacío en las demás.
      * Único punto de despacho para la pantalla, el Excel y el PDF.
      */
@@ -393,6 +394,9 @@ class ReporteVentasController extends BaseModuloController
                 return [$this->repository->getReporteAgrupadoMes($idEmpresa, $filtros), []];
             case 'PRODUCTO_MES':
                 $r = $this->repository->getReporteUnidadesProductoMes($idEmpresa, $filtros);
+                return [$r['rows'], $r['meses']];
+            case 'PRODUCTO_PRECIO':
+                $r = $this->repository->getReportePrecioProducto($idEmpresa, $filtros);
                 return [$r['rows'], $r['meses']];
             case 'CLIENTE_CATEGORIA':
                 $r = $this->repository->getReporteClienteCategoria($idEmpresa, $filtros);
@@ -426,7 +430,7 @@ class ReporteVentasController extends BaseModuloController
             'NINGUNO'      => $conMotivo ? 12 : 11,
             'PRODUCTO'     => 7,
             'VARIANTE'     => 8,
-            'PRODUCTO_MES' => 3 + count($meses),
+            'PRODUCTO_MES', 'PRODUCTO_PRECIO' => 3 + count($meses),
             'CLIENTE_CATEGORIA' => 3 + count($meses),
             'RENT_PRODUCTO', 'RENT_CATEGORIA', 'RENT_MARCA', 'RENT_MES', 'RENT_CLIENTE', 'RENT_VENDEDOR' => count(self::clavesRentabilidad($agrupar, 'pantalla')),
             default        => 6,
@@ -715,7 +719,61 @@ class ReporteVentasController extends BaseModuloController
         return number_format($n, abs($n - round($n)) < 0.00001 ? 0 : 2);
     }
 
-    /** 'YYYY-MM' → 'Ene 2026' (cabeceras de las columnas de mes). */
+    /** Precio promedio: dos decimales, cuatro si vale menos de 1 (0.0350); raya sin unidades. */
+    private static function fmtPrecioProm(?float $p): string
+    {
+        if ($p === null) {
+            return '-';
+        }
+        return '$' . number_format($p, abs($p) > 0.000001 && abs($p) < 1 ? 4 : 2);
+    }
+
+    /** Unidades y precio promedio de un período (null = total) en una fila: [unidades, precio|null]. */
+    private static function unidadesYPrecio(array $r, ?string $periodo): array
+    {
+        $u = (float) ($periodo === null ? ($r['total_unidades'] ?? 0) : ($r['meses'][$periodo] ?? 0));
+        $v = (float) ($periodo === null ? ($r['total_venta'] ?? 0) : ($r['ventas'][$periodo] ?? 0));
+        return [$u, ReporteVentasRepository::precioPromedio($v, $u)];
+    }
+
+    /** Fila que suma todas las filas de unidades y precio promedio (el promedio sale ponderado). */
+    private static function sumaUnidadesPrecio(array $rows, array $periodos): array
+    {
+        $t = ['meses' => [], 'ventas' => [], 'total_unidades' => self::sumarCampo($rows, 'total_unidades'),
+              'total_venta' => self::sumarCampo($rows, 'total_venta')];
+        foreach ($periodos as $p) {
+            $t['meses'][$p]  = self::sumarUnidades($rows, $p);
+            $t['ventas'][$p] = array_sum(array_map(static fn (array $r): float => (float) ($r['ventas'][$p] ?? 0), $rows));
+        }
+        return $t;
+    }
+
+    /** Celda de pantalla: unidades y, debajo, el precio promedio. */
+    private static function tdUnidadesPrecio(array $r, ?string $periodo, string $cls = ''): string
+    {
+        [$u, $p] = self::unidadesYPrecio($r, $periodo);
+        if ($p === null) {
+            return "<td class='text-end text-muted {$cls}'>0</td>";
+        }
+        return "<td class='text-end {$cls}'>" . self::fmtCantidad($u)
+             . "<br><small class='text-muted fw-normal' title='Precio promedio por unidad, sin IVA'>" . self::fmtPrecioProm($p) . '</small></td>';
+    }
+
+    /** Fila de totales de "Unidades y precio promedio por producto" (pantalla). */
+    private function renderFilaTotalesPrecioHtml(array $rows, array $periodos, array $ocultas = []): string
+    {
+        $n   = count($rows);
+        $t   = self::sumaUnidadesPrecio($rows, $periodos);
+        $tds = implode('', array_map(static fn (string $p): string => self::tdUnidadesPrecio($t, $p), $periodos));
+        return self::filaTotalesHtml("TOTAL ({$n} producto" . ($n !== 1 ? 's' : '') . ')', [
+            'producto_codigo' => null,
+            'producto_nombre' => null,
+            '__meses'         => $tds,
+            'total_unidades'  => self::tdUnidadesPrecio($t, null, 'pe-4 text-primary'),
+        ], $ocultas);
+    }
+
+    /** 'YYYY-MM' → 'Ene 2026' (cabeceras de las columnas de mes); un año 'YYYY' queda igual. */
     private static function formatearMesCorto(string $mes): string
     {
         if (!preg_match('/^(\d{4})-(\d{2})$/', $mes, $m)) {
@@ -885,6 +943,8 @@ class ReporteVentasController extends BaseModuloController
                 }
                 if ($filtros['agrupar_por'] === 'PRODUCTO_MES') {
                     echo $this->renderFilaTotalesUnidadesHtml($rows, $meses, $ocultas);
+                } elseif ($filtros['agrupar_por'] === 'PRODUCTO_PRECIO') {
+                    echo $this->renderFilaTotalesPrecioHtml($rows, $meses, $ocultas);
                 } elseif ($filtros['agrupar_por'] === 'CLIENTE_CATEGORIA') {
                     echo $this->renderFilaTotalesClienteCategoriaHtml($rows, $meses, $ocultas);
                 } elseif ($filtros['agrupar_por'] === 'PRODUCTO') {
@@ -904,9 +964,10 @@ class ReporteVentasController extends BaseModuloController
                 'stats'       => $stats,
                 'estados'     => $resumenEstados,
                 'agrupacion'  => $filtros['agrupar_por'],
-                // Columnas de mes de "Unidades por producto y mes" ('YYYY-MM' => 'Ene 2026');
-                // el JS arma la cabecera con ellas. Vacío en las demás agrupaciones.
-                'meses'       => ($filtros['agrupar_por'] === 'PRODUCTO_MES' && $meses)
+                // Columnas de mes de "Unidades por producto y mes" ('YYYY-MM' => 'Ene 2026') y de
+                // mes o año ('2026' => '2026') de "Unidades y precio promedio por producto"; el
+                // JS arma la cabecera con ellas. Vacío en las demás agrupaciones.
+                'meses'       => (in_array($filtros['agrupar_por'], ['PRODUCTO_MES', 'PRODUCTO_PRECIO'], true) && $meses)
                     ? array_combine($meses, array_map([self::class, 'formatearMesCorto'], $meses))
                     : new \stdClass(),
                 // Columnas de "Unidades por cliente y categoría" (clave => nombre), en el orden de la tabla.
@@ -962,7 +1023,7 @@ class ReporteVentasController extends BaseModuloController
         }
 
         $attrs = '';
-        if (!in_array($agruparPor, ['CLIENTE', 'PRODUCTO', 'VARIANTE', 'FECHA', 'CAJERO', 'MES', 'PRODUCTO_MES', 'CLIENTE_CATEGORIA'], true) && !empty($r['id'])) {
+        if (!in_array($agruparPor, ['CLIENTE', 'PRODUCTO', 'VARIANTE', 'FECHA', 'CAJERO', 'MES', 'PRODUCTO_MES', 'PRODUCTO_PRECIO', 'CLIENTE_CATEGORIA'], true) && !empty($r['id'])) {
             // En el neto (Facturas − NC) cada fila trae su propio tipo; si no, deriva del filtro.
             $tipoDoc = $r['_doc_tipo'] ?? match ($tipoDocumento) {
                 'RECIBO'       => 'RECIBO',
@@ -1053,6 +1114,14 @@ class ReporteVentasController extends BaseModuloController
                 'producto_nombre' => "<td>".$e($r['producto_nombre'] ?? '')."</td>",
                 '__meses'         => $tdMeses,
                 'total_unidades'  => "<td class='text-end pe-4 fw-bold text-primary'>".self::fmtCantidad((float) ($r['total_unidades'] ?? 0))."</td>",
+            ];
+        } elseif ($agruparPor === 'PRODUCTO_PRECIO') {
+            // Una celda por mes o año con las unidades y, debajo, el precio promedio.
+            $celdas = [
+                'producto_codigo' => "<td class='ps-4'><span class='fw-bold'>".$e($r['producto_codigo'] ?? '')."</span></td>",
+                'producto_nombre' => "<td>".$e($r['producto_nombre'] ?? '')."</td>",
+                '__meses'         => implode('', array_map(static fn (string $p): string => self::tdUnidadesPrecio($r, $p), $meses)),
+                'total_unidades'  => self::tdUnidadesPrecio($r, null, 'pe-4 fw-bold text-primary'),
             ];
         } elseif ($agruparPor === 'CLIENTE_CATEGORIA') {
             // Unidades por cliente y categoría: cliente, una celda por categoría (en gris
@@ -1303,6 +1372,33 @@ class ReporteVentasController extends BaseModuloController
                         [self::sumarUnidades($rows, null)]
                     );
                 }
+            } elseif ($filtros['agrupar_por'] === 'PRODUCTO_PRECIO') {
+                // Dos columnas por mes o año (unidades y precio promedio) + las del total, y la
+                // fila de totales al final. Sin unidades, el promedio va vacío.
+                $headers = ['Código', 'Descripción'];
+                foreach ($meses as $p) {
+                    $headers[] = self::formatearMesCorto($p) . ' Unidades';
+                    $headers[] = self::formatearMesCorto($p) . ' Precio prom.';
+                }
+                array_push($headers, 'Total Unidades', 'Total Precio prom.');
+                $valores = static function (array $r) use ($meses): array {
+                    $out = [];
+                    foreach (array_merge($meses, [null]) as $p) {
+                        [$u, $prom] = self::unidadesYPrecio($r, $p);
+                        array_push($out, $u, $prom === null ? '' : round($prom, 4));
+                    }
+                    return $out;
+                };
+                $exportData = [];
+                foreach ($rows as $r) {
+                    $exportData[] = array_merge([$r['producto_codigo'], $r['producto_nombre']], $valores($r));
+                }
+                if ($rows) {
+                    $exportData[] = array_merge(
+                        ['TOTAL', count($rows) . ' producto' . (count($rows) !== 1 ? 's' : '')],
+                        $valores(self::sumaUnidadesPrecio($rows, $meses))
+                    );
+                }
             } elseif ($filtros['agrupar_por'] === 'CLIENTE_CATEGORIA') {
                 // Una columna por categoría + totales, y la fila TOTAL GENERAL al final.
                 $cats    = array_map('strval', array_keys($meses));
@@ -1402,6 +1498,7 @@ class ReporteVentasController extends BaseModuloController
                 'CAJERO'   => array_merge(['cajero_nombre', 'cantidad_facturas'], $montos),
                 'MES'      => array_merge(['mes', 'cantidad_facturas'], $montos),
                 'PRODUCTO_MES'      => array_merge(['producto_codigo', 'producto_nombre'], $dinamicas, ['total_unidades']),
+                'PRODUCTO_PRECIO'   => array_merge(['producto_codigo', 'producto_nombre'], $dinamicas, $dinamicas, ['total_unidades', 'total_unidades']),
                 'CLIENTE_CATEGORIA' => array_merge(['cliente_ruc', 'cliente_nombre'], $dinamicas, ['total_unidades', 'total_venta']),
                 'RENT_PRODUCTO', 'RENT_CATEGORIA', 'RENT_MARCA', 'RENT_MES', 'RENT_CLIENTE', 'RENT_VENDEDOR' => self::clavesRentabilidad($agr, 'excel'),
                 default    => array_merge(
@@ -1521,6 +1618,9 @@ class ReporteVentasController extends BaseModuloController
         $etiquetaTot = 'TOTALES GENERALES (' . count($rows) . ' ' . $this->sustantivoFilas($agrupar, count($rows)) . ')';
         $filaTotales = $this->filaTotalesPdf($cols, $totales, $rows, $etiquetaTot);
         $titulo      = 'Reporte de Ventas · ' . (self::AGRUPACION_LBL[$agrupar] ?? 'Detallado');
+        if ($agrupar === 'PRODUCTO_PRECIO' && $meses) {
+            $titulo .= strlen((string) $meses[0]) === 4 ? ' (por año)' : ' (por mes)';
+        }
 
         ob_start();
         ?>
@@ -1616,6 +1716,7 @@ class ReporteVentasController extends BaseModuloController
         'CAJERO'       => 'Por cajero',
         'MES'          => 'Por mes',
         'PRODUCTO_MES' => 'Unidades por producto y mes',
+        'PRODUCTO_PRECIO' => 'Unidades y precio promedio por producto',
         'CLIENTE_CATEGORIA' => 'Unidades por cliente y categoría',
         'RENT_PRODUCTO'  => 'Rentabilidad por producto',
         'RENT_CATEGORIA' => 'Rentabilidad por categoría',
@@ -1630,7 +1731,7 @@ class ReporteVentasController extends BaseModuloController
     {
         return match ($agrupar) {
             'CLIENTE', 'CLIENTE_CATEGORIA' => $n === 1 ? 'cliente' : 'clientes',
-            'PRODUCTO', 'PRODUCTO_MES', 'RENT_PRODUCTO' => $n === 1 ? 'producto' : 'productos',
+            'PRODUCTO', 'PRODUCTO_MES', 'PRODUCTO_PRECIO', 'RENT_PRODUCTO' => $n === 1 ? 'producto' : 'productos',
             'RENT_CATEGORIA' => $n === 1 ? 'categoría' : 'categorías',
             'RENT_MARCA'     => $n === 1 ? 'marca'     : 'marcas',
             'RENT_MES'       => $n === 1 ? 'mes'       : 'meses',
@@ -1646,7 +1747,7 @@ class ReporteVentasController extends BaseModuloController
 
     /**
      * Orientación de la hoja: horizontal para el detallado (once columnas) y para
-     * "Unidades por producto y mes" cuando el período pasa de seis meses.
+     * las vistas por producto y período cuando pasan de seis columnas de mes o año.
      */
     private static function pdfHorizontal(string $agrupar, array $meses): bool
     {
@@ -1654,7 +1755,7 @@ class ReporteVentasController extends BaseModuloController
         if (self::$orientacionPdf !== 'auto') {
             return self::$orientacionPdf === 'L';
         }
-        return $agrupar === 'NINGUNO' || ($agrupar === 'PRODUCTO_MES' && count($meses) > 6)
+        return $agrupar === 'NINGUNO' || (in_array($agrupar, ['PRODUCTO_MES', 'PRODUCTO_PRECIO'], true) && count($meses) > 6)
             || ($agrupar === 'CLIENTE_CATEGORIA' && count($meses) > 4);
     }
 
@@ -1664,7 +1765,7 @@ class ReporteVentasController extends BaseModuloController
      */
     private static function pdfFuentePt(string $agrupar, array $meses): float
     {
-        if (($agrupar === 'PRODUCTO_MES' && count($meses) > 12) || ($agrupar === 'CLIENTE_CATEGORIA' && count($meses) > 10)) {
+        if ((in_array($agrupar, ['PRODUCTO_MES', 'PRODUCTO_PRECIO'], true) && count($meses) > 12) || ($agrupar === 'CLIENTE_CATEGORIA' && count($meses) > 10)) {
             return 6.0;
         }
         // Detallado forzado a vertical: sus columnas necesitan la letra más chica.
@@ -1705,7 +1806,7 @@ class ReporteVentasController extends BaseModuloController
         // Las vistas con columnas que dependen de los datos se identifican por posición (el
         // nombre de un mes o de una categoría podría coincidir con una etiqueta fija).
         $porPosicion = match ($agrupar) {
-            'PRODUCTO_MES'      => [0 => 'producto_codigo', 1 => 'producto_nombre', $n - 1 => 'total_unidades'],
+            'PRODUCTO_MES', 'PRODUCTO_PRECIO' => [0 => 'producto_codigo', 1 => 'producto_nombre', $n - 1 => 'total_unidades'],
             'CLIENTE_CATEGORIA' => [0 => 'cliente_nombre', $n - 2 => 'total_unidades', $n - 1 => 'total_venta'],
             default             => null,
         };
@@ -1749,7 +1850,7 @@ class ReporteVentasController extends BaseModuloController
         $util      = self::pdfHorizontal($agrupar, $meses) ? 796.5 : 549.9;   // A4 horizontal / retrato con 8 mm de margen
         $ptFila    = self::pdfFuentePt($agrupar, $meses);                     // font-size del <td>
         $ptSub     = 6.5;                                                     // font-size del subtexto (.sub)
-        $pt        = static fn (int $w): float => $w / 100 * $util - 6.0;
+        $pt        = static fn (int|float $w): float => $w / 100 * $util - 6.0;
 
         // Html2Pdf reparte el texto en líneas por los espacios, pero NO parte una "palabra"
         // más larga que su columna: esa desborda sobre la vecina. Se cortan a mano solo esas,
@@ -1906,13 +2007,18 @@ class ReporteVentasController extends BaseModuloController
             return $cols;
         }
 
-        if ($agrupar === 'PRODUCTO_MES') {
+        if ($agrupar === 'PRODUCTO_MES' || $agrupar === 'PRODUCTO_PRECIO') {
             // Código y total fijos; los meses se reparten lo que queda hasta dejar a la
             // descripción al menos un 22 %, y cada mes se acota entre 4 % y 9 %.
             $n     = count($meses);
             $wCod  = 11;
             $wTot  = 8;
             $wMes  = $n > 0 ? max(4, min(9, (int) floor((100 - $wCod - $wTot - 22) / $n))) : 0;
+            if ($agrupar === 'PRODUCTO_PRECIO' && $n > 0) {
+                // Con decimales las cantidades son más largas: meses más anchos, descripción desde 19 %.
+                $wTot = 9;
+                $wMes = max(4, min(9, floor((100 - $wCod - $wTot - 19) / $n * 10) / 10));
+            }
             $wDesc = 100 - $wCod - $wTot - $wMes * $n;
             $cant  = static fn ($v): string => self::fmtCantidad((float) $v);
             $cols  = [
@@ -1921,6 +2027,21 @@ class ReporteVentasController extends BaseModuloController
                 ['lbl' => 'Descripción', 'w' => $wDesc, 'cls' => '',
                  'val' => static fn (array $r): string => $wrap((string) ($r['producto_nombre'] ?? ''), $pt($wDesc), $ptFila)],
             ];
+            if ($agrupar === 'PRODUCTO_PRECIO') {
+                // Unidades y, debajo, el precio promedio; el total se arma con la fila suma.
+                $celda = static function (array $r, ?string $p): string {
+                    [$u, $prom] = self::unidadesYPrecio($r, $p);
+                    return self::fmtCantidad($u) . ($prom === null ? '' : "<br><span class='sub'>" . self::fmtPrecioProm($prom) . '</span>');
+                };
+                foreach (array_merge($meses, [null]) as $p) {
+                    $cols[] = ['lbl' => $p === null ? 'Total' : self::formatearMesCorto($p), 'w' => $p === null ? $wTot : $wMes, 'cls' => 'text-end',
+                               'tot' => true,
+                               'tot_html' => static fn (array $rows): string => $celda(self::sumaUnidadesPrecio($rows, $meses), $p),
+                               'val' => static fn (array $r): string => $p === null
+                                   ? "<span style='font-weight:bold;'>" . $celda($r, null) . '</span>' : $celda($r, $p)];
+                }
+                return $cols;
+            }
             foreach ($meses as $m) {
                 $cols[] = ['lbl' => self::formatearMesCorto($m), 'w' => $wMes, 'cls' => 'text-end', 'fmt' => $cant,
                            'tot' => static fn (array $rows): float => self::sumarUnidades($rows, $m),
@@ -2081,7 +2202,10 @@ class ReporteVentasController extends BaseModuloController
         for ($i = $primera, $n = count($cols); $i < $n; $i++) {
             $c   = $cols[$i];
             $val = '';
-            if (!empty($c['tot'])) {
+            if (isset($c['tot_html'])) {
+                // La columna arma su propio total (unidades y precio promedio en una celda).
+                $val = ($c['tot_html'])($rows);
+            } elseif (!empty($c['tot'])) {
                 $crudo = $c['tot'] instanceof \Closure
                     ? ($c['tot'])($rows)
                     : ($totales[$c['tot']] ?? 0);

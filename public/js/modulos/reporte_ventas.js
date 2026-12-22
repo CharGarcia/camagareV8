@@ -199,15 +199,22 @@ window.RV_setVistaAgrupacion = function(valor) {
     window.RV_onAgruparChange();
 };
 
+// Vistas por producto con una columna por período (res.meses): mes, o mes / año según las
+// fechas en "Unidades y Precio Prom. por Producto".
+function RV_esPorPeriodo(modo) {
+    return modo === 'PRODUCTO_MES' || modo === 'PRODUCTO_PRECIO';
+}
+
 // Maneja el cambio de "Agrupar Por": al elegir "Por Mes" se fuerza el filtro Mes a "Todos".
-// En "Unidades por Producto / Mes" también se abre al año completo (una columna por mes),
+// En "Unidades por Producto / Mes" y "Unidades y Precio Prom. por Producto" también se abre
+// al año completo (una columna por mes),
 // pero el selector queda habilitado por si se quiere acotar a menos meses.
 window.RV_onAgruparChange = function() {
     const agruparPor = document.getElementById('rv_agrupar_por').value;
     const mesEl = document.getElementById('rv-mes');
     RV_sincronizarBotonesVista();
 
-    if (agruparPor === 'MES' || agruparPor === 'PRODUCTO_MES' || agruparPor === 'RENT_MES') {
+    if (agruparPor === 'MES' || RV_esPorPeriodo(agruparPor) || agruparPor === 'RENT_MES') {
         mesEl.disabled = (agruparPor === 'MES' || agruparPor === 'RENT_MES');
         if (mesEl.value !== 'TODOS') {
             mesEl.value = 'TODOS';
@@ -263,7 +270,7 @@ window.RV_generarReporte = function () {
     // llega la respuesta se conservan las del reporte anterior, si lo hubo.
     // Igual en "Unidades por Cliente / Categoría" con las columnas de categoría (res.categorias).
     const colSpanActual = RV_dibujarCabecera(agruparPor,
-        agruparPor === 'PRODUCTO_MES' ? (window.rv_last_meses || {})
+        RV_esPorPeriodo(agruparPor) ? (window.rv_last_meses || {})
         : agruparPor === 'CLIENTE_CATEGORIA' ? (window.rv_last_categorias || []) : {});
 
     const tbody = document.getElementById('rv_tbody');
@@ -294,19 +301,27 @@ window.RV_generarReporte = function () {
                 window.RV_OCULTAS = window.RV_OCULTAS || {};
                 const antes = (window.RV_OCULTAS[res.agrupacion] || []).join(',');
                 window.RV_OCULTAS[res.agrupacion] = res.ocultas;
-                if (antes !== res.ocultas.join(',') && res.agrupacion !== 'PRODUCTO_MES' && res.agrupacion !== 'CLIENTE_CATEGORIA') {
+                if (antes !== res.ocultas.join(',') && !RV_esPorPeriodo(res.agrupacion) && res.agrupacion !== 'CLIENTE_CATEGORIA') {
                     RV_dibujarCabecera(res.agrupacion);
                 }
             }
-            if (res.agrupacion === 'PRODUCTO_MES') {
-                // Cabecera definitiva con los meses del período consultado.
+            if (RV_esPorPeriodo(res.agrupacion)) {
+                // Cabecera definitiva con los meses (o años) del período consultado.
                 window.rv_last_meses = res.meses || {};
-                RV_dibujarCabecera('PRODUCTO_MES', window.rv_last_meses);
+                RV_dibujarCabecera(res.agrupacion, window.rv_last_meses);
             } else if (res.agrupacion === 'CLIENTE_CATEGORIA') {
                 window.rv_last_categorias = res.categorias || [];
                 RV_dibujarCabecera('CLIENTE_CATEGORIA', window.rv_last_categorias);
             }
             tbody.innerHTML = res.rows;
+            // «Por mes» o «Por año»: lo deciden las fechas (hasta 12 meses / más de 12).
+            const elTitulo = document.getElementById('rv-tabla-titulo');
+            if (elTitulo) {
+                const periodos = Object.keys(res.meses || {});
+                elTitulo.textContent = (res.agrupacion === 'PRODUCTO_PRECIO' && periodos.length)
+                    ? 'Unidades y precio promedio sin IVA · ' + (periodos[0].length === 4 ? 'Por año' : 'Por mes')
+                    : 'Resultados Generados';
+            }
             window.rv_tabla_agrupacion = res.agrupacion;   // agrupación de las filas en pantalla
 
             // Actualizar tarjetas estadísticas
@@ -450,9 +465,9 @@ function RV_dibujarGrafico(rawData, agrupacion) {
     let defaultType = 'bar';
     // Unidades por producto y mes: el gráfico es la curva de unidades vendidas por mes
     // (suma de todos los productos), no un importe: sin "$" en el eje ni en la leyenda.
-    const esUnidades = (agrupacion === 'PRODUCTO_MES' || agrupacion === 'CLIENTE_CATEGORIA');
+    const esUnidades = (RV_esPorPeriodo(agrupacion) || agrupacion === 'CLIENTE_CATEGORIA');
 
-    if (esUnidades) {
+    if (RV_esPorPeriodo(agrupacion)) {
         const meses = window.rv_last_meses || {};
         labels = Object.keys(meses).map(m => meses[m]);
         dataTotales = Object.keys(meses).map(m => rawData.reduce((acc, r) => acc + (parseFloat((r.meses || {})[m]) || 0), 0));
@@ -667,6 +682,15 @@ const RV_COLUMNAS = {
             ['total_unidades',    'Total',            'text-end pe-4'],
         ]
     },
+    // Unidades y precio promedio por producto: igual, con una columna por mes o por año.
+    PRODUCTO_PRECIO: {
+        def: ['total_unidades', 'DESC'],
+        cols: [
+            ['producto_codigo',   'Código',           'ps-4'],
+            ['producto_nombre',   'Descripción',      ''],
+            ['total_unidades',    'Total',            'text-end pe-4'],
+        ]
+    },
     // Unidades por cliente y categoría: entre Cliente y los totales van las columnas de
     // categoría del resultado (res.categorias, clave de orden `cat:<clave>`).
     CLIENTE_CATEGORIA: {
@@ -818,7 +842,7 @@ function RV_columnasDe(modo, meses) {
         const antes = base.filter(c => ['fecha_emision', 'numero_factura', 'tipo_doc', 'cliente_nombre'].includes(c[0]));
         return [...antes, ['motivo', 'Motivo', ''], ...base.filter(c => !antes.includes(c))];
     }
-    if (modo !== 'PRODUCTO_MES') return base;
+    if (!RV_esPorPeriodo(modo)) return base;
     const colsMes = Object.keys(meses || {}).map(m => ['mes:' + m, meses[m], 'text-end']);
     // Los meses van entre código/descripción y el total.
     return [...base.filter(c => c[0] !== 'total_unidades'), ...colsMes, ...base.filter(c => c[0] === 'total_unidades')];
@@ -852,7 +876,7 @@ function RV_dibujarCabecera(agruparPor, meses) {
     // no está en el período y ordena por el total.
     const [colActual] = RV_ordenActual();
     if (colActual && !cols.some(c => c[0] === colActual)
-        && !(modo === 'PRODUCTO_MES' && colActual.startsWith('mes:'))
+        && !(RV_esPorPeriodo(modo) && colActual.startsWith('mes:'))
         && !(modo === 'CLIENTE_CATEGORIA' && colActual.startsWith('cat:'))) RV_fijarOrden('', 'DESC');
 
     document.getElementById('rv_thead').innerHTML =

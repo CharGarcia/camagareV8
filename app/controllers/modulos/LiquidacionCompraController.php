@@ -419,6 +419,7 @@ class LiquidacionCompraController extends BaseModuloController
         }
 
         try {
+            $this->exigirRegistroPropioAnulacion($id);
             $this->service->anular($id, $idEmpresa, $idUsuario);
             echo json_encode(['ok' => true, 'mensaje' => 'Liquidación anulada correctamente.']);
         } catch (\Throwable $e) {

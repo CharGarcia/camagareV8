@@ -31,7 +31,9 @@ $vistaConfigFR = \App\Helpers\PreferenciasHelper::getPreferenciasVista('modulos/
                         <button id="fr-btn-xml" type="button" class="btn btn-outline-success btn-sm px-2" onclick="window.FR_exportarXml()" title="Exportar XML" disabled><i class="bi bi-file-earmark-code"></i></button>
                         <button id="fr-btn-excel" type="button" class="btn btn-outline-success btn-sm px-2" onclick="window.FR_exportarExcel()" title="Exportar Excel" disabled><i class="bi bi-file-earmark-excel"></i></button>
                         <button id="fr-btn-correo" type="button" class="btn btn-outline-info btn-sm px-2" onclick="window.FR_enviarPorCorreo()" title="Enviar por correo" disabled><i class="bi bi-envelope"></i></button>
+                        <?php if (\App\Helpers\Permisos::porRuta('modulos/factura-reembolso')['actualizar']): // no $perm: el modal se incluye desde otras vistas ?>
                         <button id="btnAnularFR" type="button" class="btn btn-outline-warning btn-sm px-2 d-none" onclick="window.FR_anular()" title="Anular"><i class="bi bi-slash-circle me-1"></i>Anular</button>
+                        <?php endif; ?>
                     </div>
 
                     <!-- Pestañas -->

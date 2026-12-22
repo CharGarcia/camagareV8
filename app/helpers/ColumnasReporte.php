@@ -434,6 +434,14 @@ final class ColumnasReporte
                         'total_unidades'  => ['titulo' => 'Total'],
                     ],
                 ],
+                'PRODUCTO_PRECIO' => [
+                    'titulo' => 'Unidades y precio promedio por producto', 'auto' => 'P', 'auto_txt' => 'según los meses o años', 'excel_propio' => true,
+                    'columnas' => [
+                        'producto_codigo' => ['titulo' => 'Código'],
+                        'producto_nombre' => ['titulo' => 'Descripción', 'fija' => true],
+                        'total_unidades'  => ['titulo' => 'Total', 'nombre' => 'Total (unidades y precio promedio)'],
+                    ],
+                ],
                 'CLIENTE_CATEGORIA' => [
                     'titulo' => 'Unidades por cliente y categoría', 'auto' => 'P', 'auto_txt' => 'según las categorías', 'excel_propio' => true,
                     'columnas' => [

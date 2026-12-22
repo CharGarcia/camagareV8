@@ -414,6 +414,7 @@ class RetencionesComprasController extends BaseModuloController
         $esSuperAdmin = (int) ($_SESSION['nivel'] ?? 1) === 3;
 
         try {
+            $this->exigirRegistroPropioAnulacion($id);
             $fueraDePlazo = $this->service->anular($id, $idEmpresa, $idUsuario, $observacionExcepcion !== '' ? $observacionExcepcion : null, $esSuperAdmin);
             echo json_encode([
                 'ok' => true,

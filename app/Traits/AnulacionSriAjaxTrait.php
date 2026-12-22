@@ -116,7 +116,12 @@ trait AnulacionSriAjaxTrait
         header('Content-Type: application/json');
         $id = (int) ($_GET['id'] ?? 0);
         try {
-            $rows = \App\Services\Sri\SriAnulacionService::crear()->historial($this->moduloAnulacionSri(), $id, (int) $_SESSION['id_empresa']);
+            $svc = \App\Services\Sri\SriAnulacionService::crear();
+            $doc = \App\Services\Sri\SriAnulacionService::documento($this->moduloAnulacionSri());
+            $idEmpresa = (int) $_SESSION['id_empresa'];
+            $filtro = $this->idUsuarioFiltroAnulacion();
+            $datos = $svc->exigirRegistroPropio($doc, $id, $idEmpresa, $filtro);
+            $rows = $svc->historial($this->moduloAnulacionSri(), $id, $idEmpresa);
             foreach ($rows as &$r) {
                 foreach (['created_at', 'enviado_at', 'confirmado_at'] as $c) {
                     $r[$c] = !empty($r[$c]) ? date('d-m-Y H:i:s', strtotime((string) $r[$c])) : '';
@@ -127,6 +132,10 @@ trait AnulacionSriAjaxTrait
                 'ok'          => true,
                 'historial'   => $rows,
                 'habilitada'  => \App\Services\Sri\SriAnulacionService::habilitacion() !== 'off',
+                // ¿El aviso «anulación directa» le sirve a este usuario?
+                'puede'       => !empty($this->getPermisos()['actualizar']) && $svc->puedeUsarSri(
+                    $doc, $datos, $idEmpresa, (int) $_SESSION['id_usuario'], (int) ($_SESSION['nivel'] ?? 1), $filtro
+                ),
                 'credenciales'=> (new \App\Rules\SriAnulacionRules())->credencialesUsables(
                     (new \App\models\SriConfigDescarga())->getPorEmpresa((int) $_SESSION['id_empresa'])
                 ),
@@ -136,6 +145,17 @@ trait AnulacionSriAjaxTrait
             echo json_encode(['ok' => false, 'historial' => []]);
         }
         exit;
+    }
+
+    /** Para anularAjax: lanza Exception si, sin acceso total, el documento lo registró otro usuario. */
+    protected function exigirRegistroPropioAnulacion(int $id): void
+    {
+        \App\Services\Sri\SriAnulacionService::crear()->exigirRegistroPropio(
+            \App\Services\Sri\SriAnulacionService::documento($this->moduloAnulacionSri()),
+            $id,
+            (int) $_SESSION['id_empresa'],
+            $this->idUsuarioFiltroAnulacion()
+        );
     }
 
     /** Registros propios (§6): sin acceso total, el id del usuario; con acceso total, null. */

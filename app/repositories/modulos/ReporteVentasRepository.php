@@ -453,6 +453,14 @@ class ReporteVentasRepository extends BaseRepository
             'producto_nombre' => 'producto_nombre {dir}',
             'total_unidades'  => 'total_unidades {dir}',
         ],
+        // Unidades y precio promedio por producto: mismo pivote; las columnas de cada período
+        // (`mes:YYYY-MM` o `mes:YYYY`) se validan en getReportePrecioProducto().
+        'PRODUCTO_PRECIO' => [
+            '_def'            => ['total_unidades', 'DESC'],
+            'producto_codigo' => 'producto_codigo {dir}',
+            'producto_nombre' => 'producto_nombre {dir}',
+            'total_unidades'  => 'total_unidades {dir}',
+        ],
         // Unidades por cliente y categoría: también es un pivote armado en PHP. Las columnas
         // de cada categoría (`cat:<clave>`) se validan contra las categorías del resultado
         // (ver getReporteClienteCategoria).
@@ -1883,8 +1891,9 @@ class ReporteVentasRepository extends BaseRepository
     // ── Unidades vendidas por producto y mes ──────────────────────────────────
 
     /**
-     * Filas planas producto × mes con las unidades vendidas (SUM(cantidad) de las líneas).
-     * Es la consulta base de getReporteUnidadesProductoMes(), que la pivotea; va aparte
+     * Filas planas producto × mes con las unidades vendidas (SUM(cantidad) de las líneas) y
+     * su venta sin impuestos (con el descuento ya restado). Es la consulta base de
+     * getReporteUnidadesProductoMes() y getReportePrecioProducto(), que la pivotean; va aparte
      * para que el neto "Facturas − NC" pueda restar las unidades devueltas mes a mes
      * (combinarNeto). El código sale del catálogo y, para líneas sin producto (concepto
      * libre), del código escrito en la línea.
@@ -1893,7 +1902,7 @@ class ReporteVentasRepository extends BaseRepository
     {
         if ($this->esNeto($filtros)) {
             return $this->combinarNeto($idEmpresa, $filtros, 'getUnidadesProductoMesPlano',
-                ['id_producto', 'producto_codigo', 'producto_nombre', 'mes'], ['cantidad']);
+                ['id_producto', 'producto_codigo', 'producto_nombre', 'mes'], ['cantidad', 'venta']);
         }
 
         $f = $this->fuente($filtros);
@@ -1905,7 +1914,8 @@ class ReporteVentasRepository extends BaseRepository
                 COALESCE(NULLIF(TRIM(p.codigo), ''), d.codigo_principal, '') AS producto_codigo,
                 COALESCE(p.nombre, d.descripcion) AS producto_nombre,
                 TO_CHAR(v.fecha_emision, 'YYYY-MM') AS mes,
-                SUM(d.cantidad) AS cantidad
+                SUM(d.cantidad) AS cantidad,
+                SUM(d.precio_total_sin_impuesto) AS venta
             FROM {$f['det']} d
             JOIN {$f['cab']} v ON v.id = d.{$f['fk_det']}
             LEFT JOIN productos p ON p.id = d.id_producto
@@ -1963,14 +1973,96 @@ class ReporteVentasRepository extends BaseRepository
         }
         $rows = array_values(array_filter($idx, static fn (array $r): bool => $r['total_unidades'] > 0.000001));
 
-        // Orden: un mes del período, o una de las columnas fijas (lista blanca del modo).
+        return ['meses' => $meses, 'rows' => $this->ordenarPorPeriodo($rows, $filtros, $meses, 'PRODUCTO_MES')];
+    }
+
+    /**
+     * Unidades y precio promedio por producto. Las fechas del filtro deciden las columnas:
+     * si abarcan hasta 12 meses calendario, una por mes ('YYYY-MM'); si abarcan más, una por
+     * año ('YYYY'), del primer al último año con ventas. Una fecha vacía se toma del
+     * primer/último mes con datos. Devuelve ['meses' => [período, …], 'rows' => […]].
+     *
+     * Precio promedio = venta sin impuestos (con descuento) ÷ unidades; el del total es el
+     * ponderado de todo el período, no el promedio de los promedios. Null si no hay unidades.
+     * Producto por código, productos con total > 0 y neto, igual que getReporteUnidadesProductoMes().
+     */
+    public function getReportePrecioProducto(int|array $idEmpresa, array $filtros): array
+    {
+        $plano    = $this->getUnidadesProductoMesPlano($idEmpresa, $filtros);
+        $periodos = self::periodosPrecio(
+            (string) ($filtros['fecha_desde'] ?? ''),
+            (string) ($filtros['fecha_hasta'] ?? ''),
+            array_column($plano, 'mes')
+        );
+        $largo = strlen($periodos[0] ?? '');   // 7 = por mes, 4 = por año
+
+        $idx = [];
+        foreach ($plano as $r) {
+            $codigo = trim((string) ($r['producto_codigo'] ?? ''));
+            $nombre = (string) ($r['producto_nombre'] ?? '');
+            $k = $codigo !== '' ? 'c:' . $codigo
+               : ($r['id_producto'] !== null ? 'p:' . $r['id_producto'] : 't:' . $nombre);
+            if (!isset($idx[$k])) {
+                $idx[$k] = [
+                    'id_producto'     => $r['id_producto'],
+                    'producto_codigo' => $codigo,
+                    'producto_nombre' => $nombre,
+                    'meses'           => array_fill_keys($periodos, 0.0),
+                    'ventas'          => array_fill_keys($periodos, 0.0),
+                    'total_unidades'  => 0.0,
+                    'total_venta'     => 0.0,
+                ];
+            }
+            $per = substr((string) $r['mes'], 0, $largo);
+            if (array_key_exists($per, $idx[$k]['meses'])) {
+                $idx[$k]['meses'][$per]  += (float) ($r['cantidad'] ?? 0);
+                $idx[$k]['ventas'][$per] += (float) ($r['venta'] ?? 0);
+            }
+            $idx[$k]['total_unidades'] += (float) ($r['cantidad'] ?? 0);
+            $idx[$k]['total_venta']    += (float) ($r['venta'] ?? 0);
+        }
+        $rows = array_values(array_filter($idx, static fn (array $r): bool => $r['total_unidades'] > 0.000001));
+
+        return ['meses' => $periodos, 'rows' => $this->ordenarPorPeriodo($rows, $filtros, $periodos, 'PRODUCTO_PRECIO')];
+    }
+
+    /** Precio promedio por unidad; null cuando no hay unidades. */
+    public static function precioPromedio(float $venta, float $unidades): ?float
+    {
+        return abs($unidades) > 0.000001 ? $venta / $unidades : null;
+    }
+
+    /** Columnas de getReportePrecioProducto(): meses 'YYYY-MM' (hasta 12) o años 'YYYY'. */
+    private static function periodosPrecio(string $desde, string $hasta, array $mesesConDatos): array
+    {
+        $con = array_values(array_unique(array_filter(array_map('strval', $mesesConDatos))));
+        sort($con);
+        if (!$con) {
+            return [];
+        }
+        $ok     = static fn (string $f): bool => (bool) preg_match('/^\d{4}-\d{2}/', $f);
+        $ini    = $ok($desde) ? substr($desde, 0, 7) : $con[0];
+        $fin    = $ok($hasta) ? substr($hasta, 0, 7) : end($con);
+        $numMes = static fn (string $m): int => (int) substr($m, 0, 4) * 12 + (int) substr($m, 5, 2);
+        if ($numMes($fin) - $numMes($ini) < 12) {
+            return self::mesesEntre($desde, $hasta, $con);
+        }
+        return array_map('strval', range((int) substr($con[0], 0, 4), (int) substr(end($con), 0, 4)));
+    }
+
+    /**
+     * Ordena las filas de un pivote por período: una columna de período (`mes:<período>`,
+     * por sus unidades) o una de las columnas fijas (lista blanca del modo).
+     */
+    private function ordenarPorPeriodo(array $rows, array $filtros, array $periodos, string $modo): array
+    {
         $colPedida = (string) ($filtros['orden_col'] ?? '');
-        if (preg_match('/^mes:(\d{4}-\d{2})$/', $colPedida, $m) && in_array($m[1], $meses, true)) {
+        if (preg_match('/^mes:(\d{4}(?:-\d{2})?)$/', $colPedida, $m) && in_array($m[1], $periodos, true)) {
             $mes = $m[1];
             $dir = strtoupper((string) ($filtros['orden_dir'] ?? '')) === 'ASC' ? 'ASC' : 'DESC';
             $val = static fn (array $r) => (float) ($r['meses'][$mes] ?? 0);
         } else {
-            [$col, $dir] = $this->resolverOrden($filtros, 'PRODUCTO_MES');
+            [$col, $dir] = $this->resolverOrden($filtros, $modo);
             $val = static fn (array $r) => $r[$col] ?? null;
         }
         $signo = $dir === 'ASC' ? 1 : -1;
@@ -1982,8 +2074,7 @@ class ReporteVentasRepository extends BaseRepository
                 : strcasecmp((string) $x, (string) $y);
             return ($signo * $cmp) ?: strcasecmp($a['producto_nombre'], $b['producto_nombre']);
         });
-
-        return ['meses' => $meses, 'rows' => $rows];
+        return $rows;
     }
 
     /**

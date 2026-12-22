@@ -16,6 +16,9 @@ namespace App\Services\Sri;
  */
 class SriWebserviceService
 {
+    /** El SRI respondió bien, pero no tiene ninguna autorización para la clave consultada. */
+    public const SIN_AUTORIZACIONES = 'Sin autorizaciones en respuesta';
+
     // ── Endpoints ─────────────────────────────────────────────────────────────
     private const ENDPOINTS = [
         '1' => [ // Pruebas
@@ -291,7 +294,7 @@ SOAP;
                 $fault = trim($xpath->query('//*[local-name()="faultstring"]')->item(0)?->textContent ?? '');
                 $result['errores'][] = $fault !== ''
                     ? ['id' => '', 'mensaje' => 'ERROR REPORTADO POR EL SERVICIO DEL SRI', 'tipo' => 'ERROR', 'info' => $fault]
-                    : ['id' => '', 'mensaje' => 'Sin autorizaciones en respuesta', 'tipo' => 'ERROR', 'info' => ''];
+                    : ['id' => '', 'mensaje' => self::SIN_AUTORIZACIONES, 'tipo' => 'ERROR', 'info' => ''];
                 return $result;
             }
 

@@ -809,6 +809,7 @@ class NotasCreditoController extends BaseModuloController
         $idUsuario = (int) $_SESSION['id_usuario'];
 
         try {
+            $this->exigirRegistroPropioAnulacion($id);
             $this->service->anular($id, $idEmpresa, $idUsuario);
             echo json_encode(['ok' => true, 'mensaje' => 'Nota de crédito anulada correctamente.']);
         } catch (\Throwable $e) {

@@ -6,7 +6,7 @@ ruta_modulo: modulos/factura-venta
 tipo: guia
 visibilidad: todos
 etiquetas: anular en el sri, anular liquidacion de compra en el sri, liquidacion de compra, anular nota de credito en el sri, anular retencion en el sri, anular factura de reembolso en el sri, nota de credito, retencion de compra, comprobante de retencion, factura de reembolso, esperando al receptor, pendiente de aceptacion del receptor, el receptor debe aceptar, sin efecto, solicitud trabada, anulacion quedo en proceso, volver a intentar anular, clave del sri incorrecta, clave del sri rechazada, donde registro la clave del sri, anulacion sri, anular factura en el sri, anular sin entrar al portal, solicitud de anulacion de comprobantes, srienlinea, portal del sri, anular automatico, anular directo, el sri sigue autorizada, primero hay que anularla en el portal, anulacion pendiente, anulacion en curso, no se pudo anular en el sri, clave del sri, contraseña sri, descargas sri, correo del receptor, primer correo, varios correos, permiso anular en el sri, acciones especiales, casilla anular en el sri, solicitudes de anulacion
-version: 1.3
+version: 1.5
 orden: 40
 estado: activo
 ---
@@ -49,10 +49,16 @@ queda **Sin efecto**, el comprobante sigue autorizado y puede volver a pulsar
 
 ## Requisitos previos
 
+> **¿Prefiere anular usted mismo en el portal del SRI?** No necesita nada de esto. Anule el
+> comprobante en el portal y luego pulse **Anular** aquí: el sistema primero consulta al SRI
+> y, si ya no está autorizado, lo anula solo en el sistema, sin pedir la clave del SRI.
+
+Para la anulación directa hace falta:
+
 - La **clave del SRI** de la empresa registrada en **Descargas SRI → botón «Contraseña
   SRI»** (el RUC y la clave con que entra a SRI en línea; la misma que usa la descarga
-  de comprobantes). Si no está, la pestaña SRI del documento lo avisa y, al pulsar
-  Anular, el mensaje dice dónde registrarla y trae el botón **Ir a Descargas SRI**.
+  de comprobantes). Si no está, la pestaña SRI del documento lo avisa. Al pulsar Anular
+  un comprobante que sigue autorizado, el mensaje trae el botón **Registrar clave del SRI**.
 - La factura **autorizada en producción**. Un borrador o una factura del ambiente de
   pruebas no van al SRI: se anulan solo en el sistema, como siempre.
 - Las **reglas del SRI para anular**: dentro del plazo (hasta el día 7 del mes
@@ -110,7 +116,8 @@ avisa cuando ocurre, y la confirmación muestra cuál se usará.
 - **Usuario (nivel 1)**: con permiso **Modificar** y, además, la casilla **Anular en el
   SRI** marcada en **Permisos de módulos → Acciones especiales**. Sin la casilla, el botón
   Anular le dice que pida a un administrador que la anule o le dé el permiso.
-- Sin acceso total, cada usuario solo anula las facturas que él creó.
+- Sin **Acceso total** (niveles 1 y 2), cada usuario solo anula los documentos que él
+  registró, tanto en el SRI como solo en el sistema, y solo ve las solicitudes de esos.
 
 La función está habilitada para todos los usuarios con estos permisos. Si soporte la
 limita temporalmente al superadministrador, los demás ven el aviso *La anulación directa
@@ -134,6 +141,9 @@ anulando como antes (primero en el portal, luego con Anular).
 
 ## Errores frecuentes
 
+- **«Este documento lo registró otro usuario»**: usted no tiene **Acceso total** en ese
+  módulo. Pida a un administrador que lo anule o que le dé ese permiso en **Permisos de
+  módulos**.
 - **«El portal del SRI no terminó en 150 s (se quedó en: …)»**: el SRI no respondió a
   tiempo; no se envió nada y no cambió nada. Vuelva a intentar en unos minutos. El
   mensaje dice en qué paso se quedó y el sistema guarda una captura de la pantalla para
@@ -143,9 +153,13 @@ anulando como antes (primero en el portal, luego con Anular).
   no tiene un botón para continuar. Revise esas obligaciones en el portal del SRI.
 - **«Hay otra conexión al SRI en curso para esta empresa»**: otra anulación se está
   procesando. Espere un minuto y vuelva a intentar.
-- **«Falta la clave del SRI»**: la empresa no tiene registrada la clave. Pulse **Ir a
-  Descargas SRI** y regístrela con el botón **Contraseña SRI**; luego vuelva a pulsar Anular.
-- **«La clave del SRI fue rechazada»**: el SRI no aceptó el RUC o la clave guardados (por
+- **«Sigue autorizado en el SRI»**: la empresa no usa la anulación directa y el SRI todavía
+  reporta el comprobante como AUTORIZADO. Anúlelo en el portal del SRI y vuelva a pulsar
+  Anular; si acaba de anularlo, espere a que el SRI lo refleje. Registrar la clave del SRI
+  es opcional: solo sirve para que el sistema lo anule en el SRI por usted.
+- **«No se pudo confirmar con el SRI»**: el SRI no respondió, o ya no permite consultar el
+  comprobante porque su fecha es muy antigua. Vuelva a intentar en unos minutos.
+- **El mensaje dice que el SRI rechazó el RUC o la clave guardados**: el SRI no aceptó el RUC o la clave guardados (por
   ejemplo, se cambió la clave en el SRI). El sistema dejó de usarla para que el SRI no
   bloquee el usuario. Actualícela en **Descargas SRI → Contraseña SRI**: al guardarla se
   desbloquea y puede volver a pulsar Anular.
@@ -164,6 +178,8 @@ anulando como antes (primero en el portal, luego con Anular).
 
 ## Historial de cambios
 
+- **1.5** (22-12-2026) — Sin **Acceso total**, un usuario ya no puede anular (ni solo en el sistema) documentos que registró otro, ni ver sus solicitudes de anulación. Una solicitud trabada solo la destraba quien puede anular en el SRI. El aviso de anulación directa y el botón Anular solo aparecen a quien tiene permiso.
+- **1.4** (22-12-2026) — Si el comprobante ya se anuló en el portal del SRI, el botón Anular lo reconoce también cuando el SRI responde que ya no tiene autorización para esa clave, y lo anula en el sistema sin pedir la clave del SRI. Si sigue autorizado, el mensaje lo dice primero y registrar la clave queda como opción.
 - **1.3** (21-12-2026) — También en **Notas de crédito**, **Retenciones de compras** y **Factura de reembolso**. En la nota de crédito y la retención el SRI espera que el receptor acepte: la solicitud queda *Esperando al receptor* y el sistema la anula aquí solo cuando el SRI la marque ANULADA (o *Sin efecto* si el receptor no acepta). Las anulaciones que quedaron trabadas (*Por verificar* o *Enviando al SRI*) se pueden volver a intentar: el sistema consulta al SRI y, si el comprobante sigue autorizado, deja pedirla otra vez. Si falta la clave del SRI o el SRI la rechazó, el mensaje dice dónde registrarla y trae el botón *Ir a Descargas SRI*. La función queda habilitada para todos los usuarios con permiso (ya no solo el superadministrador). La factura de reembolso con cobros vigentes no se envía al SRI (antes hay que anular esos ingresos).
 
 - **1.2** (21-12-2026) — La conexión al portal sigue los mismos pasos que la descarga del SRI (mismo navegador, entrada por el menú Facturación electrónica) y escribe la clave **una sola vez**: si el SRI vuelve a pedirla, se detiene sin reintentar para no bloquear el usuario. Si el SRI no responde, el mensaje dice en qué paso se quedó. Ya dentro del SRI, espera a que se pinte el formulario de anulación y reconoce sus campos aunque el SRI cambie un poco los textos. Entra a la anulación por el menú del SRI (Facturación electrónica → Producción o Pruebas → Anulación → «Solicitud de anulación de comprobantes», según el ambiente del documento), llena el formulario, pulsa «Solicitar», confirma con «Enviar» y acepta la pregunta del SRI «¿está seguro de enviar la solicitud de anulación?», después de comprobar que la confirmación muestra la misma clave de acceso, como el usuario. El SRI responde con el recuadro verde «… se encuentra anulado». Si el SRI muestra el aviso de **obligaciones pendientes** de la empresa, lo cierra con su botón (Continuar/Aceptar) como lo haría el usuario; nunca pulsa pagar ni declarar.

@@ -19,7 +19,7 @@ interface DocumentoAnulableSri
 
     /**
      * Datos del documento para la solicitud, o null si no existe en la empresa:
-     *  id, estado, tipo_ambiente, created_by, numero (para mostrar),
+     *  id, estado, tipo_ambiente, created_by, id_usuario, numero (para mostrar),
      *  clave_acceso, tipo_comprobante ('01'…), tipo_texto (opción del portal),
      *  fecha_autorizacion ('Y-m-d' o null), identificacion_receptor, correo_receptor (solo el primero o null).
      */

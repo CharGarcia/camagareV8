@@ -63,6 +63,7 @@
                             <?php endif; ?>
                             <option value="MES">Por Mes</option>
                             <option value="PRODUCTO_MES">Unidades por Producto / Mes</option>
+                            <option value="PRODUCTO_PRECIO">Unidades y Precio Prom. por Producto</option>
                             <option value="CLIENTE_CATEGORIA">Unidades por Cliente / Categoría</option>
                             <?php if (!empty($verRentabilidad)): ?>
                                 <?php // Venta sin impuestos − costo de lo vendido. Se ocultan por usuario en permisos-modulos (pestaña «Rentabilidad»). ?>
@@ -405,7 +406,7 @@
                 </div>
                 <!-- Información Paginación (Si aplica) -->
                 <div class="d-flex align-items-center gap-3">
-                    <span class="text-muted small fw-medium">Resultados Generados</span>
+                    <span class="text-muted small fw-medium" id="rv-tabla-titulo">Resultados Generados</span>
                 </div>
             </div>
         </div>

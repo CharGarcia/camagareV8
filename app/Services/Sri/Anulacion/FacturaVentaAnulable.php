@@ -56,6 +56,7 @@ final class FacturaVentaAnulable implements DocumentoAnulableSri
             'estado'                  => (string) ($cab['estado'] ?? ''),
             'tipo_ambiente'           => (string) ($cab['tipo_ambiente'] ?? ''),
             'created_by'              => (int) ($cab['created_by'] ?? 0),
+            'id_usuario'              => (int) ($cab['id_usuario'] ?? 0),
             'fecha_emision'           => (string) ($cab['fecha_emision'] ?? ''),
             'numero'                  => trim((string) ($cab['establecimiento'] ?? '') . '-' . ($cab['punto_emision'] ?? '') . '-' . ($cab['secuencial'] ?? ''), '-'),
             'clave_acceso'            => trim((string) ($cab['clave_acceso'] ?? '')),

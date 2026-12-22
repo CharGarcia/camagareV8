@@ -102,7 +102,7 @@
         }
 
         const autorizadaProd = ['autorizado', 'autorizada'].includes(String(opt.estado || '').toLowerCase()) && String(opt.tipoAmbiente || '') === '2';
-        if (!aviso || !autorizadaProd || !json.habilitada) return;
+        if (!aviso || !autorizadaProd || !json.habilitada || !json.puede) return; // sin permiso, el aviso no le sirve
 
         let html;
         if (json.credenciales) {
@@ -123,7 +123,7 @@
             }
         } else {
             html = '<i class="bi bi-key text-secondary me-1"></i>'
-                + 'Para anular en el SRI desde el sistema, registre la clave del SRI en <strong>Descargas SRI → Contraseña SRI</strong>. Mientras tanto, anúlela en el portal del SRI y luego pulse Anular.';
+                + 'Anúlela en el portal del SRI y luego pulse Anular. Opcional: para que el sistema la anule en el SRI por usted, registre la clave en <strong>Descargas SRI → Contraseña SRI</strong>.';
         }
         aviso.innerHTML = html;
         aviso.classList.remove('d-none');
@@ -287,19 +287,21 @@
         }
 
         const titulos = {
-            sin_permiso_sri: 'Anulación en el SRI', sin_credenciales: 'Falta la clave del SRI',
+            sin_permiso_sri: 'Anulación en el SRI',
             en_curso: 'Anulación en curso', bloqueado: 'No se puede anular',
         };
         if (prep.modo === 'sin_credenciales') {
-            // Botón directo a Descargas SRI, donde se registra o corrige la clave del SRI.
+            // No está anulado en el SRI (o no se pudo confirmar) y la empresa no usa la anulación
+            // directa: se anula en el portal. Registrar la clave es opcional (botón secundario).
             const base = (window.BASE_URL || '').replace(/\/$/, '');
             const r = await Swal.fire({
-                icon: prep.clave_bloqueada ? 'error' : 'info',
-                title: prep.clave_bloqueada ? 'La clave del SRI fue rechazada' : 'Falta la clave del SRI',
+                icon: 'info',
+                title: prep.titulo || 'Anulación en el SRI',
                 text: prep.mensaje || '', target,
-                showCancelButton: true, confirmButtonText: 'Ir a Descargas SRI', cancelButtonText: 'Cerrar',
+                confirmButtonText: 'Entendido', showDenyButton: true, denyButtonColor: '#6c757d',
+                denyButtonText: prep.clave_bloqueada ? 'Actualizar clave del SRI' : 'Registrar clave del SRI',
             });
-            if (r.isConfirmed) window.open(base + '/' + (prep.enlace || 'modulos/descargas_sri'), '_blank');
+            if (r.isDenied) window.open(base + '/' + (prep.enlace || 'modulos/descargas_sri'), '_blank');
             return 'detenido';
         }
         await Swal.fire({ icon: prep.modo === 'bloqueado' ? 'error' : 'info', title: titulos[prep.modo] || 'Anular',
