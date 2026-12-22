@@ -359,7 +359,7 @@ class ReciboVentaPdfService
         $dirValW = $cW - 2 - $dirLabelW;
         $rowY = $yBox + 1;
         $pdf->SetXY($mL + 2, $rowY);
-        $pdf->Cell($dirLabelW, $lh, 'Direccion:', 0, 0, 'L');
+        $pdf->Cell($dirLabelW, $lh, 'Dirección:', 0, 0, 'L');
         $dirVal = $cab['cliente_direccion'] ?? '';
         $nDir = max(1, $pdf->getNumLines($dirVal, $dirValW));
         $pdf->SetXY($mL + 2 + $dirLabelW, $rowY);

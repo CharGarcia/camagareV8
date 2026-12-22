@@ -489,16 +489,16 @@ class FacturaVentaPdfService
         // Fila 3: Dirección | Teléfono | Correo. Cualquiera puede traer texto largo
         // (dirección extensa, varios correos separados por coma): cada valor se
         // envuelve y la fila crece según el más alto de los tres.
-        $wLDir = $anchoTexto('Direccion:', '') + $gap;
-        $wLTel = $anchoTexto('Telefono:', '') + $gap;
+        $wLDir = $anchoTexto('Dirección:', '') + $gap;
+        $wLTel = $anchoTexto('Teléfono:', '') + $gap;
         $wLCor = $anchoTexto('Correo:', '') + $gap;
         $wVDir = 60.0;
         $wVTel = 26.0;
         $wVCor = $util - $wLDir - $wVDir - $wLTel - $wVTel - $wLCor;
 
         $bloques = [
-            [$wLDir, 'Direccion:', $wVDir, (string)($cab['cliente_direccion'] ?? '')],
-            [$wLTel, 'Telefono:',  $wVTel, (string)($cab['cliente_telefono']  ?? '')],
+            [$wLDir, 'Dirección:', $wVDir, (string)($cab['cliente_direccion'] ?? '')],
+            [$wLTel, 'Teléfono:',  $wVTel, (string)($cab['cliente_telefono']  ?? '')],
             [$wLCor, 'Correo:',    $wVCor, (string)($cab['cliente_email']     ?? '')],
         ];
         $pdf->SetFont('helvetica', '', $fs);
