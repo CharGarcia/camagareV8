@@ -377,8 +377,9 @@ $rowsHtml = $rowsHtml ?? '';
                                     <label for="edit-nivel" class="form-label">Nivel</label>
                                     <select id="edit-nivel" name="nivel" class="form-select form-select-sm">
                                         <option value="1">Usuario</option>
+                                        <?php // El administrador lo ve al abrir a un administrador, pero bloqueado. ?>
+                                        <option value="2">Administrador</option>
                                         <?php if ($nivel >= 3): ?>
-                                            <option value="2">Administrador</option>
                                             <option value="3">Super administrador</option>
                                         <?php endif; ?>
                                     </select>
@@ -665,12 +666,24 @@ $rowsHtml = $rowsHtml ?? '';
             document.getElementById('edit-mail').value = mailOriginal;
             document.getElementById('edit-telefono').value = el.dataset.telefono || '';
             document.getElementById('edit-nivel').value = el.dataset.nivel || '1';
+            <?php if ($nivel < 3): ?>
+            // Un administrador no cambia niveles (el servidor también lo valida).
+            document.getElementById('edit-nivel').disabled = true;
+            document.getElementById('edit-nivel').title = 'Solo un superadministrador puede cambiar el nivel.';
+            <?php endif; ?>
             // Solo el Propietario otorga el nivel 3 (el servidor también lo valida).
             var optSuper = document.querySelector('#edit-nivel option[value="3"]');
             if (optSuper) {
                 optSuper.disabled = <?= !empty($puedeOtorgarNivel3) ? 'false' : 'true' ?> && el.dataset.nivel !== '3';
             }
             document.getElementById('edit-estado').value = el.dataset.estado === '1' ? '1' : '0';
+            <?php if ($nivel < 3): ?>
+            // Un administrador no desactiva ni elimina a otro administrador (el servidor también lo valida).
+            var otroAdmin = parseInt(el.dataset.nivel, 10) >= 2 && idUsuario !== <?= (int)($_SESSION['id_usuario'] ?? 0) ?>;
+            document.getElementById('edit-estado').disabled = otroAdmin;
+            document.getElementById('edit-estado').title = otroAdmin ? 'Solo un superadministrador puede cambiar el estado de un administrador.' : '';
+            document.getElementById('btn-eliminar-usuario').classList.toggle('d-none', otroAdmin);
+            <?php endif; ?>
 
             var chkAppMovil = document.getElementById('edit-puede-app-movil');
             if (chkAppMovil) {

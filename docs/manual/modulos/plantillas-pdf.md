@@ -5,8 +5,8 @@ categoria: Configuración de empresa
 ruta_modulo: modulos/plantillas-pdf
 tipo: modulo
 visibilidad: admin
-etiquetas: mover cuadros, cambiar de lado, totales a la izquierda, logo a la derecha, orden de los cuadros, distribucion, tipo de hoja, tamaño de papel, carta, oficio, media hoja, a5, horizontal, ancho de columnas, letra mas grande, quitar sin logo, quitar vendedor de la factura, quitar plazo, que diseño usa la factura, saber si esta personalizado, documentos personalizados, diseño estandar, personalizar guia de remision, color de la guia, firma del transportista, personalizar liquidacion de compra, personalizar retencion, color de la retencion, diseño de retencion, personalizar recibo, color del recibo, quitar subsidio del recibo, hoja en blanco de mas, personalizar proforma, personalizar nota de credito, color de la proforma, diseño de proforma, diseño de nota de credito, aceptado por el cliente, plantillas pdf, diseno de factura, formato de impresion, cheques, calibrar, membrete, personalizar documento, banco, plantilla por banco, plantilla original, tipos de documento, diseñador, personalizar factura, color de la factura, modelo de factura, logo mas grande, mover logo, ocultar columna, quitar columna, orden de columnas, cuentas bancarias en la factura, texto al pie, condiciones, codigo qr en la factura, firma recibi conforme, numero de pagina, cambiar diseño de factura, vista previa, no puedo activar plantilla de factura, buscar plantilla, filtrar plantillas, filtros, embudo, plantilla activa, borrador
-version: 1.13
+etiquetas: tamaño de hoja de la proforma, media hoja recibo, ancho de columnas nota de credito, letra grande guia, mover totales, mover cuadros, cambiar de lado, totales a la izquierda, logo a la derecha, orden de los cuadros, distribucion, tipo de hoja, tamaño de papel, carta, oficio, media hoja, a5, horizontal, ancho de columnas, letra mas grande, quitar sin logo, quitar vendedor de la factura, quitar plazo, que diseño usa la factura, saber si esta personalizado, documentos personalizados, diseño estandar, personalizar guia de remision, color de la guia, firma del transportista, personalizar liquidacion de compra, personalizar retencion, color de la retencion, diseño de retencion, personalizar recibo, color del recibo, quitar subsidio del recibo, hoja en blanco de mas, personalizar proforma, personalizar nota de credito, color de la proforma, diseño de proforma, diseño de nota de credito, aceptado por el cliente, plantillas pdf, diseno de factura, formato de impresion, cheques, calibrar, membrete, personalizar documento, banco, plantilla por banco, plantilla original, tipos de documento, diseñador, personalizar factura, color de la factura, modelo de factura, logo mas grande, mover logo, ocultar columna, quitar columna, orden de columnas, cuentas bancarias en la factura, texto al pie, condiciones, codigo qr en la factura, firma recibi conforme, numero de pagina, cambiar diseño de factura, vista previa, no puedo activar plantilla de factura, buscar plantilla, filtrar plantillas, filtros, embudo, plantilla activa, borrador
+version: 1.14
 orden: 30
 estado: activo
 ---
@@ -53,9 +53,9 @@ En la vista previa puede elegir un ejemplo **corto** o uno **largo** (45 ítems)
 para ver cómo queda en varias hojas. Los datos del cliente y los ítems son
 inventados; el logo y los datos de la empresa son los suyos.
 
-### Más opciones para la factura: hoja, letra, cuadros, anchos y campos
+### Hoja, letra, cuadros, anchos y campos
 
-Por ahora solo en **Factura de Venta**:
+En los siete documentos, cada uno con los cuadros que realmente tiene:
 
 | Opción | Qué permite |
 |---|---|
@@ -63,20 +63,30 @@ Por ahora solo en **Factura de Venta**:
 | Tamaño de letra | Pequeña, Normal o Grande, para los ítems, los datos del cliente y el pie. |
 | Encabezado | Empresa y logo a la izquierda (como siempre) o a la derecha, y cuál de los dos cuadros es más ancho. |
 | Totales | A la derecha (como siempre) o a la izquierda, y su ancho. |
-| Orden junto a los totales | Con las flechas: *Información Adicional*, *Observaciones* y *Forma de pago*. |
-| Orden al final | Con las flechas: leyenda, textos propios, código QR y firmas. |
+| Orden junto a los totales | Con las flechas: *Información Adicional*, *Observaciones* y *Forma de pago* (los que tenga el documento). |
+| Orden al final | Con las flechas: leyenda (si el documento la lleva), textos propios, código QR y firmas. |
 | Ancho mm | Ancho de cada columna de ítems, de 10 a 80 mm. Vacío = automático. La *Descripción* toma lo que sobra. |
-| Datos que se muestran | Además de los anteriores: dirección del cliente, nombre comercial, aviso «SIN LOGO», número bajo el código de barras, totales de descuento, *Días Crédito* y *Plazo*, *Vendedor* y *Cajero*. |
-| Datos de la información adicional que no se imprimen | Los nombres de las filas que no quiere en el PDF, separados por comas, escritos como salen en la factura. |
+| Datos que se muestran | Además de los anteriores: dirección del cliente, nombre comercial, aviso «SIN LOGO», número bajo el código de barras, totales de descuento, *Días Crédito* y *Plazo*, *Vendedor* y *Cajero*. Cada documento ofrece solo los suyos. |
+| Datos de la información adicional que no se imprimen | Los nombres de las filas que no quiere en el PDF, separados por comas, escritos como salen en el documento. |
 
-- Los totales de descuento y el plazo solo se quitan cuando la factura **no** tiene
+Lo que no aplica en algún documento:
+
+| Documento | Diferencia |
+|---|---|
+| Guía de Remisión | No tiene totales: sus cuadros van a todo el ancho, debajo de los ítems. |
+| Nota de Crédito | No tiene *Forma de pago*. |
+| Proforma | Las observaciones y la información adicional van juntas: se ordena solo lo del final. No es un documento del SRI, así que no tiene clave ni código de barras. |
+| Recibo de Venta | No tiene clave ni código de barras. |
+| Retención en Compras | Su información adicional no se quita, y se ordena solo lo del final. |
+
+- Los totales de descuento y el plazo solo se quitan cuando el documento **no** tiene
   descuento o es de contado. Si los tiene, salen siempre.
-- Las filas que se quitan de la información adicional siguen en el **XML**. La fila
+- Las filas que se quitan de la información adicional siguen en el **XML** de los documentos electrónicos. La fila
   *RUC Proveedor* no se puede quitar: la exige el SRI.
 - Si un número no cabe en el ancho elegido, se condensa dentro de su celda. Si los
   anchos no dejan sitio a la descripción, las demás columnas se reducen.
 - En la **media hoja**, el encabezado ocupa más de la mitad de la primera página, así
-  que los totales suelen pasar a la segunda.
+  que los totales, y a veces también los ítems, suelen pasar a la segunda.
 - Elija en la impresora el mismo tamaño de papel, o la hoja saldrá recortada o reducida.
 - En la vista previa, **Ejemplo de contado, sin descuento** muestra cómo quedan los
   datos que solo se quitan en esas ventas.
@@ -239,6 +249,7 @@ este diseñador directamente. Ver [Egresos](modulos/egresos).
 
 ## Historial de cambios
 
+- **1.14** (22-12-2026) — Tipo de hoja, letra, anchos, cambio de lado, orden de los cuadros y datos que se quitan, también en Proforma, Nota de Crédito, Recibo de Venta, Liquidación de Compra, Retención en Compras y Guía de Remisión.
 - **1.13** (22-12-2026) — Factura de Venta: cambiar de lado el encabezado y los totales, su ancho y el orden de los cuadros.
 - **1.12** (22-12-2026) — Factura de Venta: tipo de hoja, tamaño de letra, ancho de cada columna y más datos que se pueden quitar.
 - **1.11** (22-12-2026) — La lista muestra con qué diseño se imprime cada documento (**Personalizado** o **Estándar**) y un botón que lleva a su personalización. Las plantillas antiguas de esos documentos dicen **No se usa**.

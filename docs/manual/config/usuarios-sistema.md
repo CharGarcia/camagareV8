@@ -6,7 +6,7 @@ ruta_modulo: config/usuarios-sistema
 tipo: modulo
 visibilidad: admin
 etiquetas: usuarios del sistema, propietario, dueño del sistema, varios superadministradores, otro superadmin, proteger mi usuario, no pueden eliminarme, quien puede dar nivel 3, superadministrador delegado, crear usuario, asignar empresa, empresa a asignar, invitar usuario, limite de usuarios, usuario existente, que usuarios veo, no aparece el usuario, lista de usuarios, usuarios de mi empresa, cambiar cedula, editar cedula, identificacion del usuario, cedula repetida, usuario bloqueado, demasiados intentos, reiniciar intentos, desbloquear usuario, no puede iniciar sesion, reenviar invitacion, no le llego el correo, no recibio la invitacion, invitacion pendiente, reenviar correo de bienvenida, clave provisional, contrasena provisional, asignar contrasena, poner clave al usuario, cambiar nombre del usuario, editar nombre, nombre mal escrito, desaparecio el boton de invitacion, se perdio la invitacion al guardar, no me deja reenviar la invitacion, boton de invitacion en gris, telefono del usuario, celular, numero de telefono, editar telefono, cambiar telefono, columna telefono, app movil, puede usar la app, buscar usuario, filtrar usuarios, filtros de usuarios, exportar usuarios, pdf de usuarios, excel de usuarios, ordenar usuarios, columnas del listado
-version: 1.7
+version: 1.9
 orden: 3
 estado: activo
 ---
@@ -275,6 +275,24 @@ cuando el usuario no tiene intentos fallidos pendientes.
   «Propietario del sistema y varios superadministradores»). El intento queda
   registrado en el log del sistema.
 
+## Entre administradores: nivel, empresas, estado y eliminar
+
+Un **administrador (nivel 2)** no puede tocar lo que define el acceso de otro
+administrador. Solo un **superadministrador** puede:
+
+- **Cambiarle el nivel.** Un administrador ve el campo **Nivel** bloqueado; al
+  guardar otros datos de la ficha (teléfono, correo, nombre) el nivel no cambia.
+- **Desactivarlo, reactivarlo o eliminarlo.** Un administrador ve el campo
+  **Estado** bloqueado y no ve el botón **Eliminar usuario** en la ficha de otro
+  administrador.
+- **Quitarle una empresa**, porque con ella se borran todos sus permisos en esa
+  empresa. En la lista de empresas, en lugar del botón de quitar, dice *Solo
+  superadministrador*.
+
+Con los usuarios de nivel 1 todo sigue igual. Los permisos **Modificar** y
+**Eliminar** de un administrador tienen la misma protección (ver *Permisos de
+módulos*).
+
 ## Propietario del sistema y varios superadministradores
 
 Para que otras personas hagan el trabajo del superadministrador sin poder
@@ -307,6 +325,12 @@ acción `BLOQUEO_PROPIETARIO`.
 
 ## Historial de cambios
 
+- **1.9** (22-12-2026) — Un administrador ya no puede desactivar, reactivar ni
+  eliminar a otro administrador.
+- **1.8** (22-12-2026) — Un administrador ya no puede cambiarle el nivel ni
+  quitarle empresas a otro administrador. Se corrigió que, al guardar la ficha de
+  un administrador (incluida la propia), un administrador lo dejara como usuario
+  de nivel 1 sin querer.
 - **1.7** — Nuevo rol **Propietario**: protege la cuenta del dueño frente a
   otros superadministradores y reserva para él otorgar el nivel 3 y
   gestionar a los demás superadministradores. Nueva sección «Propietario del

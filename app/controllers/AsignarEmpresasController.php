@@ -129,6 +129,7 @@ class AsignarEmpresasController extends Controller
         $idActual = (int) $_SESSION['id_usuario'];
         $nivel = (int) $_SESSION['nivel'];
         $empresas = $this->model->getEmpresasDeUsuario($idUsuario, $idActual, $nivel);
+        $bloqueado = $this->bloqueaQuitarEmpresa($idActual, $nivel, $idUsuario);
 
         $html = '';
         foreach ($empresas as $e) {
@@ -137,7 +138,9 @@ class AsignarEmpresasController extends Controller
             $html .= '<td>' . htmlspecialchars($e['nombre_comercial'] ?? '') . '</td>';
             $html .= '<td><code>' . htmlspecialchars($e['ruc'] ?? '') . '</code></td>';
             $html .= '<td class="text-end">';
-            if ($puedeQuitar) {
+            if ($bloqueado) {
+                $html .= '<span class="text-muted small" title="Solo un superadministrador puede quitarle empresas a un administrador."><i class="bi bi-lock-fill"></i> Solo superadministrador</span>';
+            } elseif ($puedeQuitar) {
                 $html .= '<button type="button" class="btn btn-sm btn-outline-danger btn-quitar-empresa cmg-btn-table" data-id="' . (int)($e['id_registro'] ?? 0) . '" title="Quitar"><i class="bi bi-trash"></i></button>';
             } else {
                 $html .= '<span class="text-muted small">Asignada por otro</span>';
@@ -261,6 +264,10 @@ class AsignarEmpresasController extends Controller
                 $_SESSION[$msgKey] = ['danger', $motivo];
                 $this->redirect($targetUrl);
             }
+            if ($this->bloqueaQuitarEmpresa($idActual, $nivel, $idUsuarioDestino)) {
+                $_SESSION[$msgKey] = ['danger', 'Solo un superadministrador puede quitarle empresas a un administrador.'];
+                $this->redirect($targetUrl);
+            }
         }
 
         try {
@@ -273,6 +280,15 @@ class AsignarEmpresasController extends Controller
             $_SESSION[$msgKey] = ['danger', 'Error: ' . $e->getMessage()];
         }
         $this->redirect($targetUrl);
+    }
+
+    /** Quitar la empresa borra los permisos: a otro administrador solo se la quita el superadministrador. */
+    private function bloqueaQuitarEmpresa(int $idActual, int $nivel, int $idUsuarioDestino): bool
+    {
+        // getDatosGestion() también encuentra a los inactivos (getUsuarioPorId() no).
+        $destino = (new \App\models\Usuario())->getDatosGestion($idUsuarioDestino);
+        return (new \App\Rules\PermisosModulosRules())
+            ->bloqueaQuitarEmpresa($idActual, $nivel, $idUsuarioDestino, (int) ($destino['nivel'] ?? 0));
     }
 
     private function puedeAsignar(int $idActual, int $nivel, int $idUsuarioDestino, int $idEmpresa): bool

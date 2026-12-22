@@ -40,6 +40,14 @@ class AccionesModuloRules
         }
     }
 
+    /** Nadie da lo que no tiene: un administrador al que se la quitaron no la habilita a otros (sí puede quitarla). */
+    public function validarActorPuedeDarla(bool $habilitada, bool $actorPuede): void
+    {
+        if ($habilitada && !$actorPuede) {
+            throw new Exception('Un superadministrador le quitó a usted esta acción en esta empresa; no puede dársela a otros usuarios.');
+        }
+    }
+
     /** El módulo debe tener acciones especiales y la acción, ser una de las suyas (catálogo). */
     public function validarAccion(string $modulo, string $accion): void
     {

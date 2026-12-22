@@ -9,7 +9,7 @@
     const form = $('pf-form');
     if (!D || !form) return;
 
-    const AVANZADO = [['pf-hoja', 'hoja'], ['pf-letra', 'letra'], ['pf-ocultar-info', 'ocultar_info'],
+    const CAMPOS = [['pf-hoja', 'hoja'], ['pf-letra', 'letra'], ['pf-ocultar-info', 'ocultar_info'],
         ['pf-lado-empresa', 'lado_empresa'], ['pf-ancho-encabezado', 'ancho_encabezado'],
         ['pf-lado-totales', 'lado_totales'], ['pf-ancho-totales', 'ancho_totales']];
     const ordenes = {};        // orden de los cuadros: clave => lista
@@ -38,7 +38,7 @@
         $('pf-qr-texto').value = c.qr.texto;
         $('pf-firmas').value = c.firmas;
         // Solo en los documentos con opciones avanzadas (hoja, letra, anchos).
-        AVANZADO.forEach(([id, clave]) => { if ($(id)) $(id).value = c[clave] ?? ''; });
+        CAMPOS.forEach(([id, clave]) => { if ($(id)) $(id).value = c[clave] ?? ''; });
         Object.keys(D.cuadros).forEach(k => { ordenes[k] = [...c[k]]; pintarOrden(k); });
         pintarColumnas();
         pintarColor();
@@ -47,10 +47,10 @@
     function leer() {
         const datos = {};
         document.querySelectorAll('.pf-dato').forEach(k => { datos[k.dataset.clave] = k.checked; });
-        const avanzado = {};
-        AVANZADO.forEach(([id, clave]) => { if ($(id)) avanzado[clave] = $(id).value.trim(); });
+        const campos = {};
+        CAMPOS.forEach(([id, clave]) => { if ($(id)) campos[clave] = $(id).value.trim(); });
         return {
-            ...avanzado,
+            ...campos,
             ...ordenes,
             modelo: modelo(),
             color: color,
@@ -86,7 +86,7 @@
             tr.innerHTML =
                 '<td class="text-center"></td>' +
                 '<td class="p-0"><input type="text" class="form-control form-control-sm border-0" maxlength="20" style="padding:0 4px;height:24px;font-size:.8rem"></td>' +
-                (D.ancho ? '<td class="p-0"></td>' : '') +
+                '<td class="p-0"></td>' +
                 '<td class="text-nowrap"><button type="button" class="btn btn-sm btn-link p-0 me-2" title="Subir"><i class="bi bi-arrow-up"></i></button>' +
                 '<button type="button" class="btn btn-sm btn-link p-0" title="Bajar"><i class="bi bi-arrow-down"></i></button></td>';
             const celda = tr.cells[0];
@@ -107,9 +107,9 @@
             inp.placeholder = def.titulo;
             inp.setAttribute('aria-label', 'Título de la columna ' + def.titulo);
             inp.addEventListener('input', () => { c.titulo = inp.value.trim() || def.titulo; });
-            if (D.ancho && c.clave === 'desc') {
+            if (c.clave === 'desc') {
                 tr.cells[2].innerHTML = '<span class="small text-muted px-1">lo que sobra</span>';
-            } else if (D.ancho) {
+            } else {
                 const mm = document.createElement('input');
                 mm.type = 'number';
                 mm.min = D.ancho.min; mm.max = D.ancho.max; mm.step = 1;

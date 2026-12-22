@@ -60,6 +60,7 @@ class LiquidacionCompraPdfService
 
         // Diseño elegido por la empresa (Plantillas PDF → Personalizar).
         $this->cargarDiseno((int)($cabecera['id_empresa'] ?? 0));
+        $infoAdicional = $this->infoVisible($infoAdicional);
         $this->letraPequena();
         if (!$this->ver('observaciones')) {
             $cabecera['observaciones'] = '';
@@ -71,7 +72,8 @@ class LiquidacionCompraPdfService
             $empresa['telefono'] = '';
         }
 
-        $pdf = $this->pdf = new \TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+        $hoja = $this->prepararHoja();
+        $pdf = $this->pdf = new \TCPDF($hoja['orientacion'], 'mm', $hoja['formato'], true, 'UTF-8', false);
         $pdf->SetCreator('Sistema');
         $pdf->SetAuthor($empresa['nombre'] ?? '');
         $pdf->SetTitle('Liquidación de Compra');
@@ -83,6 +85,7 @@ class LiquidacionCompraPdfService
 
         $this->dibujarEncabezado($pdf, $cabecera, $empresa);
         $this->dibujarProveedor($pdf, $cabecera);
+        $pdf->SetY($this->filaPie($pdf->GetY(), 20)); // el título nunca queda solo al pie
         $this->dibujarDetalles($pdf, $detalles, $empresa);
         $this->dibujarPie($pdf, $cabecera, $detalles, $pagos, $infoAdicional);
         // Textos, QR y firmas de la empresa: pasan solos a otra hoja si no caben.
@@ -96,11 +99,7 @@ class LiquidacionCompraPdfService
 
     private function dibujarEncabezado(\TCPDF $pdf, array $cab, array $emp): void
     {
-        $mL       = self::MARGEN_H;
-        $contentW = $pdf->getPageWidth() - 2 * self::MARGEN_H; // 190mm
-        $izqW     = 85;
-        $derW     = $contentW - $izqW - 2;   // 103mm
-        $derX     = $mL + $izqW + 2;
+        [$mL, $izqW, $derX, $derW] = $this->cajasEncabezado($pdf->getPageWidth() - 2 * self::MARGEN_H);
 
         $yTop           = 8;
         $yLogo          = $yTop;
@@ -139,6 +138,8 @@ class LiquidacionCompraPdfService
 
         if ($logoPath) {
             $pdf->Image($logoPath, $mL + 2, $yLogo + 2, $izqW - 4, $logoAreaHeight - 4, '', '', '', false, 300, '', false, false, 0, $this->ajusteLogo());
+        } elseif (!$this->ver('sin_logo')) {
+            $logoAreaHeight = 0; // la caja de la empresa ocupa todo el alto
         } else {
             $pdf->SetFont($this->fuente, 'B', 18);
             $pdf->SetTextColor(160, 160, 160);
@@ -154,6 +155,9 @@ class LiquidacionCompraPdfService
 
         $nomComercial = trim($emp['nombre_comercial'] ?? '');
         $nomRazon     = trim($emp['nombre'] ?? '');
+        if ($nomRazon !== '' && !$this->ver('nombre_comercial')) {
+            $nomComercial = '';
+        }
         if ($nomComercial) {
             $pdf->SetFont($this->fuente, 'B', 9);
             $pdf->SetXY($mL + 2, $yIzq);
@@ -226,7 +230,7 @@ class LiquidacionCompraPdfService
             $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->Cell(30, 4.5, 'Contribuyente Especial', 0, 0, 'L');
             $pdf->SetFont($this->fuente, 'B', 7.5);
-            $pdf->Cell($izqW - 32, 4.5, $resCont, 0, 1, 'L');
+            $pdf->Cell($izqW - 32, 4.5, $resCont, 0, 1, 'L', false, '', $izqW < 85 ? 1 : 0);
             $yIzq = $pdf->GetY();
         }
 
@@ -247,7 +251,7 @@ class LiquidacionCompraPdfService
             $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->Cell(55, 4.5, 'Agente de Retención Resolución No.', 0, 0, 'L');
             $pdf->SetFont($this->fuente, 'B', 7.5);
-            $pdf->Cell($izqW - 57, 4.5, $agenteRet, 0, 1, 'L');
+            $pdf->Cell($izqW - 57, 4.5, $agenteRet, 0, 1, 'L', false, '', $izqW < 85 ? 1 : 0);
             $yIzq = $pdf->GetY() + 1;
         }
 
@@ -354,10 +358,12 @@ class LiquidacionCompraPdfService
                 ['position' => '', 'text' => false, 'stretcharray' => '', 'stretch' => true], 'N'
             );
             $yDer += $barcodeH + 1;
-            $pdf->SetFont($this->fuente, '', 5.5);
-            $pdf->SetXY($derX + 2, $yDer);
-            $pdf->Cell($derW - 4, 3.5, $claveBarcode, 0, 1, 'C');
-            $yDer += 4;
+            if ($this->ver('clave_barras')) {
+                $pdf->SetFont($this->fuente, '', 5.5);
+                $pdf->SetXY($derX + 2, $yDer);
+                $pdf->Cell($derW - 4, 3.5, $claveBarcode, 0, 1, 'C');
+                $yDer += 4;
+            }
         }
 
         $yDer += 2;
@@ -374,32 +380,33 @@ class LiquidacionCompraPdfService
 
     private function dibujarProveedor(\TCPDF $pdf, array $cab): void
     {
+        $st  = $this->escala > 1 ? 1 : 0; // con letra grande, el texto que no cabe se condensa
         $pageW = $pdf->getPageWidth() - 2 * self::MARGEN_H;
         $x     = self::MARGEN_H;
         $y     = $pdf->GetY();
 
         $pdf->SetXY($x, $y);
-        $pdf->SetFont($this->fuente, 'B', 8);
+        $pdf->SetFont($this->fuente, 'B', $this->esc(8));
         $this->rellenoTitulo(240);
-        $pdf->Cell($pageW, 5, 'DATOS DEL PROVEEDOR', $this->borde, 1, 'C', true);
+        $pdf->Cell($pageW, $this->esc(5), 'DATOS DEL PROVEEDOR', $this->borde, 1, 'C', true);
         $this->textoNormal();
 
-        $pdf->SetFont($this->fuente, '', 7.5);
+        $pdf->SetFont($this->fuente, '', $this->esc(7.5));
         $halfW = $pageW / 2;
 
         $pdf->SetX($x);
-        $pdf->Cell($halfW * 0.35, 4.5, 'Razón Social:', $this->lados('LB'), 0, 'L');
-        $pdf->Cell($halfW * 0.65, 4.5, $cab['proveedor_nombre'] ?? '', $this->lados('RB'), 0, 'L');
-        $pdf->Cell($halfW * 0.35, 4.5, 'Identificación:', $this->lados('LB'), 0, 'L');
-        $pdf->Cell($halfW * 0.65, 4.5, $cab['proveedor_ruc'] ?? '', $this->lados('RB'), 1, 'L');
+        $pdf->Cell($halfW * 0.35, $this->esc(4.5), 'Razón Social:', $this->lados('LB'), 0, 'L', false, '', $st);
+        $pdf->Cell($halfW * 0.65, $this->esc(4.5), $cab['proveedor_nombre'] ?? '', $this->lados('RB'), 0, 'L', false, '', $st);
+        $pdf->Cell($halfW * 0.35, $this->esc(4.5), 'Identificación:', $this->lados('LB'), 0, 'L', false, '', $st);
+        $pdf->Cell($halfW * 0.65, $this->esc(4.5), $cab['proveedor_ruc'] ?? '', $this->lados('RB'), 1, 'L', false, '', $st);
 
         $pdf->SetX($x);
-        $pdf->Cell($pageW * 0.175, 4.5, 'Fecha Emisión:', $this->lados('LB'), 0, 'L');
+        $pdf->Cell($pageW * 0.175, $this->esc(4.5), 'Fecha Emisión:', $this->lados('LB'), 0, 'L', false, '', $st);
         $fe = !empty($cab['fecha_emision']) ? date('d/m/Y', strtotime($cab['fecha_emision'])) : '';
-        $pdf->Cell($pageW * 0.325, 4.5, $fe, $this->lados('B'), 0, 'L');
+        $pdf->Cell($pageW * 0.325, $this->esc(4.5), $fe, $this->lados('B'), 0, 'L', false, '', $st);
         $verDir = $this->ver('proveedor_direccion');
-        $pdf->Cell($pageW * 0.175, 4.5, $verDir ? 'Dirección:' : '', $this->lados('LB'), 0, 'L');
-        $pdf->Cell($pageW * 0.325, 4.5, $verDir ? ($cab['proveedor_direccion'] ?? '') : '', $this->lados('RB'), 1, 'L');
+        $pdf->Cell($pageW * 0.175, $this->esc(4.5), $verDir ? 'Dirección:' : '', $this->lados('LB'), 0, 'L', false, '', $st);
+        $pdf->Cell($pageW * 0.325, $this->esc(4.5), $verDir ? ($cab['proveedor_direccion'] ?? '') : '', $this->lados('RB'), 1, 'L', false, '', $st);
 
         $pdf->Ln(2);
     }
@@ -415,9 +422,9 @@ class LiquidacionCompraPdfService
         $x     = self::MARGEN_H;
 
         $pdf->SetX($x);
-        $pdf->SetFont($this->fuente, 'B', 8);
+        $pdf->SetFont($this->fuente, 'B', $this->esc(8));
         $this->rellenoTitulo(240);
-        $pdf->Cell($pageW, 5, 'DETALLE', $this->borde, 1, 'C', true);
+        $pdf->Cell($pageW, $this->esc(5), 'DETALLE', $this->borde, 1, 'C', true);
 
         // "Det. Adicional" solo se dibuja si algún ítem trae información (mismo
         // criterio que la factura). En el XML del SRI el dato sí viaja siempre que exista.
@@ -476,14 +483,23 @@ class LiquidacionCompraPdfService
         if (in_array('deta', $claves, true)) {
             $anchos['deta'] = round($pageW * 0.18, 1);
         }
+        // Los anchos elegidos por la empresa mandan sobre los medidos.
+        $fijos  = array_column($cols, 'fijo', 'key');
+        $anchos = array_replace($anchos, $fijos);
         // Piso de la descripción: si el código se llevó demasiado, se le devuelve.
         $minDesc = 45.0;
         $resto   = $pageW - array_sum($anchos);
-        if ($resto < $minDesc) {
+        if ($resto < $minDesc && isset($anchos['codp']) && !isset($fijos['codp'])) {
             $anchos['codp'] = max($limites['codp'][0], $anchos['codp'] - ($minDesc - $resto));
             $resto = $pageW - array_sum($anchos);
         }
         $anchos['desc'] = $resto;
+        foreach ($cols as &$c) {
+            $c['w'] = $anchos[$c['key']];
+        }
+        unset($c);
+        $cols   = $this->repartirDescripcion($cols, $pageW);
+        $anchos = array_column($cols, 'w', 'key');
 
         // Encabezado de la tabla. Se encapsula porque hay que repetirlo al inicio de cada
         // página cuando el detalle no cabe en una sola.
@@ -493,7 +509,7 @@ class LiquidacionCompraPdfService
             $pdf->SetX($x);
             foreach ($cols as $i => $c) {
                 // Un título propio se achica si no cabe.
-                $pdf->Cell($anchos[$c['key']], $this->altoLinea, $c['titulo'], $this->borde, $i === $ultima ? 1 : 0, $c['th'], true, '', empty($c['propio']) ? 0 : 1);
+                $pdf->Cell($anchos[$c['key']], $this->altoLinea, $c['titulo'], $this->borde, $i === $ultima ? 1 : 0, $c['th'], true, '', empty($c['propio']) ? $this->condensa($c) : 1);
             }
             $pdf->SetFont($this->fuente, '', $this->fCuerpo);
             $this->rellenoBlanco();
@@ -608,15 +624,13 @@ class LiquidacionCompraPdfService
         $total    = (float)($cab['importe_total'] ?? ($subtotalSinImp + $totalIva));
 
         // Layout de dos columnas (igual que factura).
-        $totW    = 72;
-        $izqW    = $cW - $totW - 2;
-        $totX    = $mL + $izqW + 2;
+        [$xIzq, $izqW, $totX, $totW] = $this->columnasPie($cW, 72.0);
         $lh      = $this->altoLinea;
-        $lblW    = 54;
-        $valW    = $totW - $lblW;
-        $etiqW   = 40;                     // Información Adicional: etiqueta | valor
-        $valIW   = $izqW - $etiqW;
-        $wNombre = $izqW - 28 - 22 - 22;   // Forma de pago: nombre | valor | días | plazo
+        $valW    = 18.0;
+        $lblW    = $totW - $valW;
+        $valIW   = $izqW - $this->esc(40);              // valor de la información adicional
+        $wNombre = $this->anchoNombrePago($pagos, $izqW);
+        $verDcto = $this->ver('descuento_cero') || abs($totalDcto) >= 0.005;
 
         // El pie no se parte entre dos páginas: si no cabe entero —la más alta de sus dos
         // columnas— en lo que queda de página, empieza en la siguiente. Antes solo se miraba
@@ -624,7 +638,7 @@ class LiquidacionCompraPdfService
         // página y, como sus celdas se colocan con SetXY y una Y fija, las que no cabían
         // abrían páginas nuevas de a una.
         $filasTot = count($subtotMap) + count($ivaMap) + ($noObjIva > 0 ? 1 : 0) + ($exentoIva > 0 ? 1 : 0)
-                  + 3; // SUBTOTAL SIN IMPUESTOS, TOTAL DESCUENTO y VALOR TOTAL
+                  + ($verDcto ? 3 : 2); // SUBTOTAL SIN IMPUESTOS, TOTAL DESCUENTO y VALOR TOTAL
         $altoPie  = max($filasTot * $lh, $this->altoColumnaIzquierda($pdf, $cab, $pagos, $infoAdicional, $izqW, $valIW, $wNombre, $lh));
         $y = $pdf->GetY() + 1;
         if ($y + $altoPie > $pdf->getPageHeight() - $pdf->getBreakMargin()) {
@@ -633,7 +647,8 @@ class LiquidacionCompraPdfService
         }
 
         // ── Columna derecha: totales ──────────────────────────────────────────
-        $yTot = $y;
+        $yTot   = $y;
+        $pagina = $pdf->getPage();
         $pdf->SetLineWidth(0.3);
 
         // Subtotales por concepto de IVA (etiqueta con la tarifa real).
@@ -652,8 +667,10 @@ class LiquidacionCompraPdfService
         }
         $this->filaTotales($pdf, $totX, $yTot, $lblW, $valW, $lh, 'SUBTOTAL SIN IMPUESTOS', $subtotalSinImp);
         $yTot += $lh;
-        $this->filaTotales($pdf, $totX, $yTot, $lblW, $valW, $lh, 'TOTAL DESCUENTO', $totalDcto);
-        $yTot += $lh;
+        if ($verDcto) {
+            $this->filaTotales($pdf, $totX, $yTot, $lblW, $valW, $lh, 'TOTAL DESCUENTO', $totalDcto);
+            $yTot += $lh;
+        }
         // IVA por concepto (etiqueta con la tarifa real).
         foreach ($ivaMap as $codPct => $val) {
             $lbl = 'IVA ' . self::tarLabel($tarifaMap[$codPct] ?? 0.0) . '%';
@@ -661,7 +678,7 @@ class LiquidacionCompraPdfService
             $yTot += $lh;
         }
         // VALOR TOTAL (negrita, con fondo)
-        $pdf->SetFont($this->fuente, 'B', 8);
+        $pdf->SetFont($this->fuente, 'B', $this->esc(8));
         $this->rellenoTotal();
         $pdf->SetXY($totX, $yTot);
         $pdf->Cell($lblW, $lh, 'VALOR TOTAL', $this->borde, 0, 'L', true);
@@ -669,91 +686,20 @@ class LiquidacionCompraPdfService
         $this->textoNormal();
         $yTot += $lh;
 
-        // ── Columna izquierda: Info Adicional + Observaciones + Forma de pago ──
-        $yIzq = $y;
+        // ── Columna izquierda: los cuadros, en el orden elegido ───────────────
+        $info       = array_filter($infoAdicional, static fn (array $i): bool => !(empty($i['nombre']) && ($i['valor'] ?? '') === ''));
+        $nombrePago = static fn (array $p): string => self::formaPagoLabel((string)($p['forma_pago'] ?? ''));
+        $yIzq = $this->dibujarCuadros([
+            'info'          => $infoAdicional ? fn (float $y): float => $this->cuadroInfo($info, $xIzq, $izqW, $y) : null,
+            'observaciones' => !empty($cab['observaciones']) ? fn (float $y): float => $this->cuadroTexto((string)$cab['observaciones'], $xIzq, $izqW, $y) : null,
+            'pago'          => $pagos ? fn (float $y): float => $this->cuadroFormaPago($pagos, $nombrePago, $xIzq, $izqW, $y) : null,
+        ], $y);
 
-        // Información Adicional
-        if (!empty($infoAdicional)) {
-            $pdf->SetFont($this->fuente, 'B', 7.5);
-            $this->rellenoTitulo();
-            $pdf->SetXY($mL, $yIzq);
-            $pdf->Cell($izqW, $lh, 'Información Adicional', $this->borde, 1, 'C', true);
-            $yIzq += $lh;
-
-            $this->rellenoBlanco();
-            foreach ($infoAdicional as $info) {
-                if (empty($info['nombre']) && ($info['valor'] ?? '') === '') continue;
-                $pdf->SetXY($mL, $yIzq);
-                $pdf->SetFont($this->fuente, 'B', 7);
-                $pdf->Cell($etiqW, $lh, (string)($info['nombre'] ?? ''), $this->borde, 0, 'L');
-                $pdf->SetFont($this->fuente, '', 7);
-                $pdf->MultiCell($valIW, $lh, (string)($info['valor'] ?? ''), $this->borde, 'L', false, 1);
-                $yIzq = $pdf->GetY();
-            }
-        }
-
-        // Observaciones
-        if (!empty($cab['observaciones'])) {
-            $yIzq += 1;
-            $pdf->SetFont($this->fuente, 'B', 7.5);
-            $this->rellenoTitulo();
-            $pdf->SetXY($mL, $yIzq);
-            $pdf->Cell($izqW, $lh, 'Observaciones', $this->borde, 1, 'C', true);
-            $yIzq += $lh;
-            $pdf->SetFont($this->fuente, '', 7);
-            $this->rellenoBlanco();
-            $pdf->SetXY($mL, $yIzq);
-            $pdf->MultiCell($izqW, 4.5, (string)$cab['observaciones'], $this->borde, 'L', false, 1);
-            $yIzq = $pdf->GetY();
-        }
-
-        // Forma de pago
-        if (!empty($pagos)) {
-            $yIzq += 1;
-            $pdf->SetFont($this->fuente, 'B', 7);
-            $this->rellenoTitulo();
-            $pdf->SetXY($mL, $yIzq);
-            $pdf->Cell($wNombre, $lh, 'Forma de pago', $this->borde, 0, 'C', true);
-            $pdf->Cell(28,       $lh, 'Valor',        $this->borde, 0, 'C', true);
-            $pdf->Cell(22,       $lh, 'Días Crédito', $this->borde, 0, 'C', true);
-            $pdf->Cell(22,       $lh, 'Plazo',        $this->borde, 1, 'C', true);
-            $yIzq += $lh;
-
-            $pdf->SetFont($this->fuente, '', 7);
-            $this->rellenoBlanco();
-            foreach ($pagos as $p) {
-                $nombreP  = self::formaPagoLabel((string)($p['forma_pago'] ?? ''));
-                $valorP   = number_format((float)($p['total'] ?? 0), 2);
-                $dias     = (int)($p['plazo'] ?? 0);
-                $unidad   = trim((string)($p['unidad_tiempo'] ?? 'dias'));
-                $plazoLbl = $dias > 0 ? $dias . ' ' . $unidad : '—';
-                $diasLbl  = $dias > 0 ? (string)$dias : '0';
-
-                $numLines = max(1, $pdf->getNumLines($nombreP, $wNombre));
-                $rowH     = $numLines * $lh;
-
-                $pdf->SetXY($mL, $yIzq);
-                $pdf->MultiCell($wNombre, $rowH, $nombreP, $this->borde, 'L', false, 0);
-                $pdf->Cell(28, $rowH, $valorP,   $this->borde, 0, 'R');
-                $pdf->Cell(22, $rowH, $diasLbl,  $this->borde, 0, 'C');
-                $pdf->Cell(22, $rowH, $plazoLbl, $this->borde, 1, 'C');
-                $yIzq += $rowH;
-            }
-        }
-
-        $pdf->SetY(max($yTot, $yIzq) + 2);
+        // Si lo de la izquierda pasó de hoja, manda ese lado.
+        $pdf->SetY(($pdf->getPage() > $pagina ? $yIzq : max($yTot, $yIzq)) + 2);
     }
 
     // ── Helpers ──────────────────────────────────────────────────
-
-    private function filaTotales(\TCPDF $pdf, float $x, float $y, float $lblW, float $valW, float $h, string $lbl, float $val): void
-    {
-        $pdf->SetFont($this->fuente, '', 7);
-        $this->rellenoBlanco();
-        $pdf->SetXY($x, $y);
-        $pdf->Cell($lblW, $h, $lbl, $this->borde, 0, 'L');
-        $pdf->Cell($valW, $h, number_format($val, 2), $this->borde, 0, 'R');
-    }
 
     /**
      * Alto de la columna izquierda del pie (información adicional, observaciones y forma
@@ -761,7 +707,7 @@ class LiquidacionCompraPdfService
      */
     private function altoColumnaIzquierda(\TCPDF $pdf, array $cab, array $pagos, array $infoAdicional, float $izqW, float $valIW, float $wNombre, float $lh): float
     {
-        $pdf->SetFont($this->fuente, '', 7);
+        $pdf->SetFont($this->fuente, '', $this->esc(7));
         $alto = 0.0;
 
         if (!empty($infoAdicional)) {
@@ -772,7 +718,7 @@ class LiquidacionCompraPdfService
             }
         }
         if (!empty($cab['observaciones'])) {
-            $alto += 1 + $lh + max(4.5, $pdf->getStringHeight($izqW, (string)$cab['observaciones'], false, true, null, 1));
+            $alto += 1 + $lh + max($this->esc(4.5), $pdf->getStringHeight($izqW, (string)$cab['observaciones'], false, true, null, 1));
         }
         if (!empty($pagos)) {
             $alto += 1 + $lh;

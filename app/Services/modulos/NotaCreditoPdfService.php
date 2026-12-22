@@ -68,6 +68,7 @@ class NotaCreditoPdfService
 
         // Diseño elegido por la empresa (Plantillas PDF → Personalizar nota de crédito).
         $this->cargarDiseno((int)($nc['id_empresa'] ?? 0));
+        $infoAdicional = $this->infoVisible($infoAdicional);
         if (!$this->ver('observaciones')) {
             $nc['observaciones'] = '';
         }
@@ -76,7 +77,8 @@ class NotaCreditoPdfService
         $this->decCantidad = max(0, (int)($empresa['decimales_cantidad'] ?? 2));
         $this->decPrecio   = max(0, (int)($empresa['decimales_precio']   ?? 2));
 
-        $this->pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+        $hoja = $this->prepararHoja();
+        $this->pdf = new TCPDF($hoja['orientacion'], 'mm', $hoja['formato'], true, 'UTF-8', false);
         $this->pdf->SetCreator('Sistema');
         $this->pdf->SetAuthor($empresa['nombre'] ?? '');
         $this->pdf->SetTitle('Nota de Crédito ' . $this->numeroNC($nc));
@@ -88,9 +90,9 @@ class NotaCreditoPdfService
         $this->pdf->SetFont($this->fuente, '', 8);
 
         $y = $this->dibujarEncabezado($empresa, $nc);
-        $y = $this->dibujarDatosCliente($nc, $y + 2);
-        $y = $this->dibujarDocModificado($nc, $y + 2);
-        $y = $this->dibujarDetalle($detalles, $y + 2);
+        $y = $this->recuadro(fn (float $y): float => $this->dibujarDatosCliente($nc, $y), $y + 2);
+        $y = $this->recuadro(fn (float $y): float => $this->dibujarDocModificado($nc, $y), $y + 2);
+        $y = $this->dibujarDetalle($detalles, $this->filaPie($y + 2, 20)); // el título nunca queda solo al pie
         // Pie: si no cabe entero en esta hoja, pasa completo a la siguiente. Se mide
         // dibujándolo de prueba (PdfBloque::cabe) en vez de con un umbral fijo de Y.
         $yPie = $y + 2;
@@ -107,11 +109,7 @@ class NotaCreditoPdfService
     private function dibujarEncabezado(array $empresa, array $cabecera): float
     {
         $pdf = $this->pdf;
-        $mL  = $this->marginL;
-
-        $izqW = 85;
-        $derW = $this->contentW - $izqW - 2; // 103mm
-        $derX = $mL + $izqW + 2;
+        [$mL, $izqW, $derX, $derW] = $this->cajasEncabezado($this->contentW);
 
         $yTop = 8;
         $yLogo = $yTop;
@@ -151,6 +149,8 @@ class NotaCreditoPdfService
 
         if ($logoPath) {
             $pdf->Image($logoPath, $mL + 2, $yLogo + 2, $izqW - 4, $logoAreaHeight - 4, '', '', '', false, 300, '', false, false, 0, $this->ajusteLogo());
+        } elseif (!$this->ver('sin_logo')) {
+            $logoAreaHeight = 0; // la caja de la empresa ocupa todo el alto
         } else {
             $pdf->SetFont($this->fuente, 'B', 18);
             $pdf->SetTextColor(160, 160, 160);
@@ -166,6 +166,9 @@ class NotaCreditoPdfService
 
         $nomComercial = trim($empresa['nombre_comercial'] ?? '');
         $nomRazon     = trim($empresa['nombre'] ?? '');
+        if ($nomRazon !== '' && !$this->ver('nombre_comercial')) {
+            $nomComercial = '';
+        }
         if ($nomComercial) {
             $pdf->SetFont($this->fuente, 'B', 9);
             $pdf->SetXY($mL + 2, $yIzq);
@@ -238,7 +241,7 @@ class NotaCreditoPdfService
             $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->Cell(30, 4.5, 'Contribuyente Especial', 0, 0, 'L');
             $pdf->SetFont($this->fuente, 'B', 7.5);
-            $pdf->Cell($izqW - 32, 4.5, $resCont, 0, 1, 'L');
+            $pdf->Cell($izqW - 32, 4.5, $resCont, 0, 1, 'L', false, '', $izqW < 85 ? 1 : 0);
             $yIzq = $pdf->GetY();
         }
 
@@ -257,7 +260,7 @@ class NotaCreditoPdfService
             $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->Cell(55, 4.5, 'Agente de Retención Resolución No.', 0, 0, 'L');
             $pdf->SetFont($this->fuente, 'B', 7.5);
-            $pdf->Cell($izqW - 57, 4.5, $agenteRet, 0, 1, 'L');
+            $pdf->Cell($izqW - 57, 4.5, $agenteRet, 0, 1, 'L', false, '', $izqW < 85 ? 1 : 0);
             $yIzq = $pdf->GetY() + 1;
         }
 
@@ -353,10 +356,12 @@ class NotaCreditoPdfService
                 ['position' => '', 'text' => false, 'stretcharray' => '', 'stretch' => true], 'N'
             );
             $yDer += $barcodeH + 1;
-            $pdf->SetFont($this->fuente, '', 5.5);
-            $pdf->SetXY($derX + 2, $yDer);
-            $pdf->Cell($derW - 4, 3.5, $claveAcceso, 0, 1, 'C');
-            $yDer += 4;
+            if ($this->ver('clave_barras')) {
+                $pdf->SetFont($this->fuente, '', 5.5);
+                $pdf->SetXY($derX + 2, $yDer);
+                $pdf->Cell($derW - 4, 3.5, $claveAcceso, 0, 1, 'C');
+                $yDer += 4;
+            }
         }
 
         $yDer += 2;
@@ -371,12 +376,13 @@ class NotaCreditoPdfService
     // ─── DATOS DEL CLIENTE ────────────────────────────────────────────────────
     private function dibujarDatosCliente(array $cab, float $y): float
     {
+        $st  = $this->escala > 1 ? 1 : 0; // con letra grande, el texto que no cabe se condensa
         $pdf = $this->pdf;
         $mL  = $this->marginL;
         $cW  = $this->contentW;
 
         $pdf->SetLineWidth(0.3);
-        $lh = 5;
+        $lh = $this->esc(5.0);
 
         $fecha = '';
         if (!empty($cab['fecha_emision'])) {
@@ -387,36 +393,42 @@ class NotaCreditoPdfService
         $yBox = $y;
 
         // Fila 1: Razón Social / Nombres y Apellidos
-        $pdf->SetFont($this->fuente, '', 7.5);
+        $pdf->SetFont($this->fuente, '', $this->esc(7.5));
         $pdf->SetXY($mL + 2, $yBox + 1.5);
-        $pdf->Cell(48, $lh, 'Razón Social / Nombres y Apellidos:', 0, 0, 'L');
-        $pdf->SetFont($this->fuente, 'B', 7.5);
-        $pdf->Cell($cW - 50, $lh, $cab['cliente_nombre'] ?? '', 0, 1, 'L');
+        $pdf->Cell(48, $lh, 'Razón Social / Nombres y Apellidos:', 0, 0, 'L', false, '', $st);
+        $pdf->SetFont($this->fuente, 'B', $this->esc(7.5));
+        $pdf->Cell($cW - 50, $lh, $cab['cliente_nombre'] ?? '', 0, 1, 'L', false, '', $st);
         $yBox += $lh + 1;
 
         // Fila 2: Identificación | Fecha emisión
-        $pdf->SetFont($this->fuente, '', 7.5);
+        $pdf->SetFont($this->fuente, '', $this->esc(7.5));
         $pdf->SetXY($mL + 2, $yBox + 1);
-        $pdf->Cell(20, $lh, 'Identificación:', 0, 0, 'L');
-        $pdf->SetFont($this->fuente, 'B', 7.5);
-        $pdf->Cell(60, $lh, $cab['cliente_ruc'] ?? '', 0, 0, 'L');
+        $pdf->Cell(20, $lh, 'Identificación:', 0, 0, 'L', false, '', $st);
+        $pdf->SetFont($this->fuente, 'B', $this->esc(7.5));
+        $pdf->Cell(60, $lh, $cab['cliente_ruc'] ?? '', 0, 0, 'L', false, '', $st);
 
-        $pdf->SetFont($this->fuente, '', 7.5);
-        $pdf->Cell(22, $lh, 'Fecha emisión:', 0, 0, 'L');
-        $pdf->SetFont($this->fuente, 'B', 7.5);
-        $pdf->Cell($cW - 104, $lh, $fecha, 0, 1, 'L');
+        $pdf->SetFont($this->fuente, '', $this->esc(7.5));
+        $pdf->Cell(22, $lh, 'Fecha emisión:', 0, 0, 'L', false, '', $st);
+        $pdf->SetFont($this->fuente, 'B', $this->esc(7.5));
+        $pdf->Cell($cW - 104, $lh, $fecha, 0, 1, 'L', false, '', $st);
         $yBox += $lh + 1;
+
+        if (!$this->ver('cliente_direccion')) {
+            $yBox += 1;
+            $pdf->Rect($mL, $y, $cW, $yBox - $y, 'D');
+            return $yBox;
+        }
 
         // Fila 3: Dirección
         // Se envuelve con MultiCell (una dirección larga no debe salirse de la
         // caja) y el recuadro crece según lo que ocupe.
-        $pdf->SetFont($this->fuente, '', 7.5);
-        $lineH3 = 3.6;
+        $pdf->SetFont($this->fuente, '', $this->esc(7.5));
+        $lineH3 = $this->esc(3.6);
         $dirLabelW = 15;
         $dirValW = $cW - 2 - $dirLabelW;
         $rowY = $yBox + 1;
         $pdf->SetXY($mL + 2, $rowY);
-        $pdf->Cell($dirLabelW, $lh, 'Dirección:', 0, 0, 'L');
+        $pdf->Cell($dirLabelW, $lh, 'Dirección:', 0, 0, 'L', false, '', $st);
         $dirVal = $cab['cliente_direccion'] ?? '';
         $nDir = max(1, $pdf->getNumLines($dirVal, $dirValW));
         $pdf->SetXY($mL + 2 + $dirLabelW, $rowY);
@@ -431,10 +443,11 @@ class NotaCreditoPdfService
     // Bloque obligatorio del RIDE de NC: comprobante modificado y motivo.
     private function dibujarDocModificado(array $cab, float $y): float
     {
+        $st  = $this->escala > 1 ? 1 : 0; // con letra grande, el texto que no cabe se condensa
         $pdf = $this->pdf;
         $mL  = $this->marginL;
         $cW  = $this->contentW;
-        $lh  = 5;
+        $lh  = $this->esc(5.0);
 
         $fechaSust = '';
         if (!empty($cab['fecha_emision_docs_sustento'])) {
@@ -445,28 +458,28 @@ class NotaCreditoPdfService
         $yBox = $y;
 
         // Fila 1: Comprobante que se modifica | Número | Fecha emisión
-        $pdf->SetFont($this->fuente, '', 7.5);
+        $pdf->SetFont($this->fuente, '', $this->esc(7.5));
         $pdf->SetXY($mL + 2, $yBox + 1.5);
-        $pdf->Cell(45, $lh, 'Comprobante que se modifica:', 0, 0, 'L');
-        $pdf->SetFont($this->fuente, 'B', 7.5);
-        $pdf->Cell(20, $lh, 'FACTURA', 0, 0, 'L');
+        $pdf->Cell(45, $lh, 'Comprobante que se modifica:', 0, 0, 'L', false, '', $st);
+        $pdf->SetFont($this->fuente, 'B', $this->esc(7.5));
+        $pdf->Cell(20, $lh, 'FACTURA', 0, 0, 'L', false, '', $st);
 
-        $pdf->SetFont($this->fuente, '', 7.5);
-        $pdf->Cell(14, $lh, 'No.:', 0, 0, 'L');
-        $pdf->SetFont($this->fuente, 'B', 7.5);
-        $pdf->Cell(45, $lh, $cab['num_doc_modificado'] ?? '', 0, 0, 'L');
+        $pdf->SetFont($this->fuente, '', $this->esc(7.5));
+        $pdf->Cell(14, $lh, 'No.:', 0, 0, 'L', false, '', $st);
+        $pdf->SetFont($this->fuente, 'B', $this->esc(7.5));
+        $pdf->Cell(45, $lh, $cab['num_doc_modificado'] ?? '', 0, 0, 'L', false, '', $st);
 
-        $pdf->SetFont($this->fuente, '', 7.5);
-        $pdf->Cell(22, $lh, 'Fecha emisión:', 0, 0, 'L');
-        $pdf->SetFont($this->fuente, 'B', 7.5);
-        $pdf->Cell($cW - 148, $lh, $fechaSust, 0, 1, 'L');
+        $pdf->SetFont($this->fuente, '', $this->esc(7.5));
+        $pdf->Cell(22, $lh, 'Fecha emisión:', 0, 0, 'L', false, '', $st);
+        $pdf->SetFont($this->fuente, 'B', $this->esc(7.5));
+        $pdf->Cell($cW - 148, $lh, $fechaSust, 0, 1, 'L', false, '', $st);
         $yBox += $lh + 1;
 
         // Fila 2: Razón de la modificación (motivo)
-        $pdf->SetFont($this->fuente, '', 7.5);
+        $pdf->SetFont($this->fuente, '', $this->esc(7.5));
         $pdf->SetXY($mL + 2, $yBox + 1);
-        $pdf->Cell(45, $lh, 'Razón de la modificación:', 0, 0, 'L');
-        $pdf->SetFont($this->fuente, 'B', 7.5);
+        $pdf->Cell(45, $lh, 'Razón de la modificación:', 0, 0, 'L', false, '', $st);
+        $pdf->SetFont($this->fuente, 'B', $this->esc(7.5));
         $pdf->MultiCell($cW - 49, $lh, $cab['motivo'] ?? '', 0, 'L', false, 1);
         $yBox = max($pdf->GetY(), $yBox + $lh) + 1;
 
@@ -529,6 +542,7 @@ class NotaCreditoPdfService
                 if ($txt !== '') { $wTexto = max($wTexto, $pdf->GetStringWidth($txt)); }
             }
             // +2mm = padding izquierdo/derecho de la celda.
+            if (isset($c['fijo'])) { continue; } // ancho elegido por la empresa
             $c['w'] = round(max((float)$c['w'], min($maxCod[$c['key']], $wTexto + 2.0)), 1);
         }
         unset($c);
@@ -550,6 +564,7 @@ class NotaCreditoPdfService
             foreach ($detalles as $d) {
                 $wTexto = max($wTexto, $pdf->GetStringWidth($fmtNum[$c['key']]($d)));
             }
+            if (isset($c['fijo'])) { continue; }
             $c['w'] = round(max((float)$c['w'], min($maxNum[$c['key']], $wTexto + 2.0)), 1);
         }
         unset($c);
@@ -576,14 +591,8 @@ class NotaCreditoPdfService
             }
         }
 
-        // Ajustar Descripción para que la suma sea exactamente contentW
-        $sumaW = array_sum(array_column($cols, 'w'));
-        if (abs($sumaW - $cW) > 0.01) {
-            foreach ($cols as &$c) {
-                if ($c['key'] === 'desc') { $c['w'] += ($cW - $sumaW); break; }
-            }
-            unset($c);
-        }
+        // La Descripción toma lo que sobra.
+        $cols = $this->repartirDescripcion($cols, $cW);
 
         // Encabezado (2 líneas). Se encapsula porque hay que repetirlo al inicio
         // de cada página cuando el detalle no cabe en una sola.
@@ -593,6 +602,7 @@ class NotaCreditoPdfService
             $this->rellenoTitulo();
             $pdf->SetXY($mL, $yEnc);
             foreach ($cols as $col) {
+                $this->letraTitulo($col, $this->fTitulo);
                 $pdf->MultiCell($col['w'], $hdrH, $col['titulo'], $this->borde, 'C', true, 0, '', '', true, 0, false, true, $hdrH, 'M', $col['propio'] ?? false);
             }
             $pdf->Ln();
@@ -765,12 +775,10 @@ class NotaCreditoPdfService
         // (PdfBloque::cabe). Antes había aquí un umbral fijo que mandaba el pie
         // a una hoja nueva aunque cupiera en la actual.
 
-        $totW = 72;
-        $izqW = $cW - $totW - 2;
-        $totX = $mL + $izqW + 2;
+        [$xIzq, $izqW, $totX, $totW] = $this->columnasPie($cW, 72.0);
         $lh   = $this->altoLinea;
-        $lblW = 54;
-        $valW = $totW - $lblW;
+        $valW = 18.0;
+        $lblW = $totW - $valW;
 
         // ── Columna derecha: totales ─────────────────────────────────────────
         $yTot   = $y;
@@ -794,8 +802,10 @@ class NotaCreditoPdfService
         }
         $this->filaTotales($pdf, $totX, $yTot, $lblW, $valW, $lh, 'SUBTOTAL SIN IMPUESTOS', $subtotalSinImp);
         $yTot += $lh;
-        $this->filaTotales($pdf, $totX, $yTot, $lblW, $valW, $lh, 'TOTAL DESCUENTO', $totalDcto);
-        $yTot += $lh;
+        if ($this->ver('descuento_cero') || abs($totalDcto) >= 0.005) {
+            $this->filaTotales($pdf, $totX, $yTot, $lblW, $valW, $lh, 'TOTAL DESCUENTO', $totalDcto);
+            $yTot += $lh;
+        }
         if ($ceros || abs($totalIce) >= 0.005) {
             $this->filaTotales($pdf, $totX, $yTot, $lblW, $valW, $lh, 'ICE', $totalIce);
             $yTot += $lh;
@@ -809,7 +819,7 @@ class NotaCreditoPdfService
         }
 
         // VALOR TOTAL (negrita, fondo)
-        $pdf->SetFont($this->fuente, 'B', 8);
+        $pdf->SetFont($this->fuente, 'B', $this->esc(8));
         $this->rellenoTotal();
         $pdf->SetXY($totX, $yTot);
         $pdf->Cell($lblW, $lh, 'VALOR TOTAL', $this->borde, 0, 'L', true);
@@ -817,60 +827,17 @@ class NotaCreditoPdfService
         $this->textoNormal();
         $yTot += $lh;
 
-        // ── Columna izquierda: Información Adicional + Observaciones ──────────
-        $yIzq = $y;
-
-        if (!empty($infoAdicional)) {
-            $pdf->SetFont($this->fuente, 'B', 7.5);
-            $this->rellenoTitulo();
-            $pdf->SetXY($mL, $yIzq);
-            $pdf->Cell($izqW, $lh, 'Información Adicional', $this->borde, 1, 'C', true);
-            $yIzq += $lh;
-
-            $etiqW = 40;
-            $valIW = $izqW - $etiqW;
-            $this->rellenoBlanco();
-            foreach ($infoAdicional as $info) {
-                $pdf->SetXY($mL, $yIzq);
-                $pdf->SetFont($this->fuente, 'B', 7);
-                $pdf->Cell($etiqW, $lh, $info['nombre'] ?? '', $this->borde, 0, 'L');
-                $pdf->SetFont($this->fuente, '', 7);
-                $pdf->MultiCell($valIW, $lh, $info['valor'] ?? '', $this->borde, 'L', false, 1);
-                $yIzq = $pdf->GetY();
-            }
-        }
-
-        if (!empty($cab['observaciones'])) {
-            $yIzq += 1;
-            $pdf->SetFont($this->fuente, 'B', 7.5);
-            $this->rellenoTitulo();
-            $pdf->SetXY($mL, $yIzq);
-            $pdf->Cell($izqW, $lh, 'Observaciones', $this->borde, 1, 'C', true);
-            $yIzq += $lh;
-            $pdf->SetFont($this->fuente, '', 7);
-            $this->rellenoBlanco();
-            $pdf->SetXY($mL, $yIzq);
-            $pdf->MultiCell($izqW, 4.5, $cab['observaciones'], $this->borde, 'L', false, 1);
-            $yIzq = $pdf->GetY();
-        }
+        // ── Columna izquierda: los cuadros, en el orden elegido ──────────────
+        $yIzq = $this->dibujarCuadros([
+            'info'          => $infoAdicional ? fn (float $y): float => $this->cuadroInfo($infoAdicional, $xIzq, $izqW, $y) : null,
+            'observaciones' => !empty($cab['observaciones']) ? fn (float $y): float => $this->cuadroTexto((string)$cab['observaciones'], $xIzq, $izqW, $y) : null,
+        ], $y);
 
         // Hasta dónde llegó el pie; si lo de la izquierda pasó de hoja, manda ese lado.
         return $pdf->getPage() > $pagina ? $yIzq : max($yIzq, $yTot);
     }
 
     // ─── HELPERS ─────────────────────────────────────────────────────────────
-    private function filaTotales(
-        TCPDF $pdf, float $x, float $y,
-        float $lblW, float $valW, float $h,
-        string $lbl, float $val
-    ): void {
-        $pdf->SetFont($this->fuente, '', 7);
-        $this->rellenoBlanco();
-        $pdf->SetXY($x, $y);
-        $pdf->Cell($lblW, $h, $lbl, $this->borde, 0, 'L');
-        $pdf->Cell($valW, $h, number_format($val, 2), $this->borde, 0, 'R');
-    }
-
     private function numeroNC(array $nc): string
     {
         $est = str_pad((string)($nc['establecimiento'] ?? '001'), 3, '0', STR_PAD_LEFT);

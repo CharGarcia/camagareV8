@@ -93,7 +93,10 @@ class ProformaPdfService
             $cabecera['observaciones'] = '';
         }
 
-        $pdf = $this->pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+        $adicional = $this->infoVisible($adicional);
+
+        $hoja = $this->prepararHoja();
+        $pdf = $this->pdf = new TCPDF($hoja['orientacion'], 'mm', $hoja['formato'], true, 'UTF-8', false);
         $pdf->SetCreator('CaMaGaRe');
         $pdf->SetAuthor((string) ($empresa['nombre_comercial'] ?? $empresa['nombre'] ?? 'CaMaGaRe'));
         $pdf->SetTitle('Proforma ' . $numero);
@@ -123,10 +126,13 @@ class ProformaPdfService
     // ── Encabezado: logo + datos empresa (izq) y bloque PROFORMA (der) ──────────
     private function encabezado(TCPDF $pdf, array $cabecera, array $empresa, string $numero): void
     {
-        $mL = 14; $w = 182;
+        $mL = $this->marginL; $w = $this->contentW;
         $y0 = 14;
-        $izqW = $w * 0.58;
-        $derW = $w - $izqW;
+        [$xEmp, $izqW, $xDer, $derW] = $this->cajasEncabezado($w, 182 * 0.58, 182.0, 0.0);
+        if ($xEmp > $mL) {
+            $xEmp += 4; // la tarjeta PROFORMA quedó a la izquierda: que no se peguen
+            $izqW -= 4;
+        }
 
         // Alto de la tarjeta PROFORMA (se usa también como alto del logo).
         $boxH = 30;
@@ -138,16 +144,19 @@ class ProformaPdfService
         $logoPath = $this->resolverLogo($empresa);
         $logoW = $izqW - 4; $logoH = $boxH * $this->parteLogo() / 0.40;
         if ($logoPath) {
-            $pdf->Image($logoPath, $mL, $y0, $logoW, $logoH, '', '', '', false, 300, '', false, false, 0, $this->ajusteLogo());
+            $pdf->Image($logoPath, $xEmp, $y0, $logoW, $logoH, '', '', '', false, 300, '', false, false, 0, $this->ajusteLogo());
         }
 
         // ── Datos de la empresa (debajo del logo) ──
-        $xTexto = $mL;
+        $xTexto = $xEmp;
         $yTexto = $y0 + ($logoPath ? $logoH + 1.5 : 0);
         $pdf->SetXY($xTexto, $yTexto);
         $pdf->SetTextColor(...$this->colorTexto);
         $pdf->SetFont($this->fuente, 'B', 12);
         $nombre = (string) ($empresa['nombre_comercial'] ?? $empresa['nombre'] ?? 'Empresa');
+        if (!empty($empresa['nombre']) && !$this->ver('nombre_comercial')) {
+            $nombre = (string) $empresa['nombre'];
+        }
         $pdf->MultiCell($izqW, 5, $nombre, 0, 'L', false, 1);
 
         $pdf->SetTextColor(...$this->grisTexto);
@@ -179,7 +188,6 @@ class ProformaPdfService
         $yEmpresaBottom = $pdf->GetY();
 
         // ── Bloque PROFORMA (derecha) ──
-        $xDer = $mL + $izqW;
         if ($this->moderno()) {
             $pdf->SetDrawColor(...$this->accent);
             $pdf->SetLineWidth(0.4);
@@ -221,9 +229,9 @@ class ProformaPdfService
     // ── Caja del cliente ────────────────────────────────────────────────────────
     private function cajaCliente(TCPDF $pdf, array $cabecera): void
     {
-        $mL = 14; $w = 182;
+        $mL = $this->marginL; $w = $this->contentW;
         $y = $pdf->GetY();
-        $h = 20;
+        $h = $this->esc(20);
 
         $pdf->SetFillColor(...$this->accentSoft);
         $pdf->SetDrawColor(...$this->grisLinea);
@@ -231,22 +239,22 @@ class ProformaPdfService
         $pdf->RoundedRect($mL, $y, $w, $h, 1.5, '1111', $this->moderno() ? 'D' : 'DF');
 
         $pdf->SetTextColor(...$this->colorTexto);
-        $pdf->SetFont($this->fuente, 'B', 8);
-        $pdf->SetXY($mL + 3, $y + 2);
-        $pdf->Cell(30, 4, 'CLIENTE', 0, 0, 'L');
+        $pdf->SetFont($this->fuente, 'B', $this->esc(8));
+        $pdf->SetXY($mL + 3, $y + $this->esc(2));
+        $pdf->Cell(30, $this->esc(4), 'CLIENTE', 0, 0, 'L');
 
         $pdf->SetTextColor(40, 44, 52);
-        $pdf->SetFont($this->fuente, 'B', 9.5);
-        $pdf->SetXY($mL + 3, $y + 6.5);
-        $pdf->Cell($w - 6, 5, (string) ($cabecera['cliente_nombre'] ?? '—'), 0, 1, 'L');
+        $pdf->SetFont($this->fuente, 'B', $this->esc(9.5));
+        $pdf->SetXY($mL + 3, $y + $this->esc(6.5));
+        $pdf->Cell($w - 6, $this->esc(5), (string) ($cabecera['cliente_nombre'] ?? '—'), 0, 1, 'L');
 
         $pdf->SetTextColor(...$this->grisTexto);
-        $pdf->SetFont($this->fuente, '', 8);
+        $pdf->SetFont($this->fuente, '', $this->esc(8));
         $linea2 = [];
         if (!empty($cabecera['cliente_ruc']))   $linea2[] = 'RUC/CI: ' . $cabecera['cliente_ruc'];
         if (!empty($cabecera['cliente_email']) && $this->ver('cliente_correo')) $linea2[] = $cabecera['cliente_email'];
-        $pdf->SetXY($mL + 3, $y + 12);
-        $pdf->Cell($w - 6, 4, implode('   ·   ', $linea2), 0, 1, 'L');
+        $pdf->SetXY($mL + 3, $y + $this->esc(12));
+        $pdf->Cell($w - 6, $this->esc(4), implode('   ·   ', $linea2), 0, 1, 'L');
 
         $pdf->SetY($y + $h + 4);
     }
@@ -254,16 +262,16 @@ class ProformaPdfService
     // ── Tabla de detalle ────────────────────────────────────────────────────────
     private function tablaDetalle(TCPDF $pdf, array $detalles, array $empresa): void
     {
-        $mL = 14; $w = 182;
+        $mL = $this->marginL; $w = $this->contentW;
         // El modelo compacto reduce la letra y el alto de las filas.
         $compacto = $this->config['modelo'] === 'compacto';
-        $letra    = $compacto ? 7 : 8;
-        $altoCab  = $compacto ? 5.5 : 7;
-        $altoLin  = $compacto ? 3.7 : 4.6;
-        $altoMin  = $compacto ? 4.4 : 6;
+        $letra    = $this->esc($compacto ? 7 : 8);
+        $altoCab  = $this->esc($compacto ? 5.5 : 7);
+        $altoLin  = $this->esc($compacto ? 3.7 : 4.6);
+        $altoMin  = $this->esc($compacto ? 4.4 : 6);
 
         // Columnas elegidas por la empresa; el ancho de las que oculta pasa a la descripción.
-        $columnas = $this->columnasElegidas([
+        $columnas = $this->repartirDescripcion($this->columnasElegidas([
             ['key' => 'codp', 'titulo' => 'CÓDIGO',      'w' => 26, 'align' => 'L'],
             ['key' => 'desc', 'titulo' => 'DESCRIPCIÓN', 'w' => 64, 'align' => 'L'],
             ['key' => 'cant', 'titulo' => 'CANT.',       'w' => 15, 'align' => 'C'],
@@ -271,12 +279,13 @@ class ProformaPdfService
             ['key' => 'dcto', 'titulo' => 'DESC.',       'w' => 17, 'align' => 'R'],
             ['key' => 'iva',  'titulo' => 'IVA',         'w' => 14, 'align' => 'C'],
             ['key' => 'ptot', 'titulo' => 'SUBTOTAL',    'w' => 24, 'align' => 'R'],
-        ], $detalles);
+        ], $detalles), $w);
         $claves  = array_column($columnas, 'key');
         $cols    = array_column($columnas, 'w');
         $headers = array_column($columnas, 'titulo');
         $aligns  = array_column($columnas, 'align');
-        $cols[array_search('desc', $claves, true)] += $w - array_sum($cols);
+        // Cifras de una columna con ancho elegido: en una sola línea, condensadas si no caben.
+        $unaLinea = array_map(fn (array $c): bool => !in_array($c['key'], ['codp', 'desc'], true) && $this->condensa($c) === 1, $columnas);
 
         // Encabezado: se repite al inicio de cada página.
         $dibujarCabecera = function () use ($pdf, $mL, $cols, $headers, $aligns, $columnas, $letra, $altoCab): void {
@@ -285,9 +294,14 @@ class ProformaPdfService
             $pdf->SetFont($this->fuente, 'B', $letra);
             foreach ($headers as $i => $htxt) {
                 // Un título propio que no cabe se condensa dentro de su celda.
-                $pdf->Cell($cols[$i], $altoCab, $htxt, 0, ($i === count($headers) - 1 ? 1 : 0), $aligns[$i], true, '', empty($columnas[$i]['propio']) ? 0 : 1);
+                $pdf->Cell($cols[$i], $altoCab, $htxt, 0, ($i === count($headers) - 1 ? 1 : 0), $aligns[$i], true, '', empty($columnas[$i]['propio']) ? $this->condensa($columnas[$i]) : 1);
             }
         };
+        // Sitio que se deja al pie; en media hoja, solo el de la línea final.
+        $limiteY = $pdf->getPageHeight() - ($pdf->getPageHeight() < 200 ? 18 : 40);
+        if ($pdf->GetY() + $altoCab + 2 * $altoLin > $limiteY) {
+            $pdf->AddPage(); // el título nunca queda solo al pie
+        }
         $dibujarCabecera();
         // Filas
         $pdf->SetFont($this->fuente, '', $letra);
@@ -313,12 +327,12 @@ class ProformaPdfService
             // recortada cuando su texto no cabe en el ancho de su columna.
             $lineas = 1;
             foreach ($rowData as $ci => $txt) {
-                $lineas = max($lineas, (int) $pdf->getNumLines($txt, $cols[$ci]));
+                $lineas = max($lineas, $unaLinea[$ci] ? 1 : (int) $pdf->getNumLines($txt, $cols[$ci]));
             }
             $rowH = max($altoMin, $altoLin * $lineas);
 
             // Salto de página si no cabe
-            if ($pdf->GetY() + $rowH > $pdf->getPageHeight() - 40) {
+            if ($pdf->GetY() + $rowH > $limiteY) {
                 $pdf->AddPage();
                 $dibujarCabecera();
                 $pdf->SetFont($this->fuente, '', $letra);
@@ -336,7 +350,11 @@ class ProformaPdfService
             // desbordarse sobre la columna vecina, y queda centrado en vertical.
             foreach ($rowData as $ci => $txt) {
                 $pdf->SetXY($x0, $y0);
-                $pdf->MultiCell($cols[$ci], $rowH, $txt, 0, $aligns[$ci], false, 0, '', '', true, 0, false, true, $rowH, 'M');
+                if ($unaLinea[$ci]) {
+                    $pdf->Cell($cols[$ci], $rowH, $txt, 0, 0, $aligns[$ci], false, '', 1);
+                } else {
+                    $pdf->MultiCell($cols[$ci], $rowH, $txt, 0, $aligns[$ci], false, 0, '', '', true, 0, false, true, $rowH, 'M');
+                }
                 $x0 += $cols[$ci];
             }
             $pdf->SetY($y0 + $rowH);
@@ -362,22 +380,24 @@ class ProformaPdfService
      */
     private function totales(TCPDF $pdf, array $cabecera, array $detalles = []): array
     {
-        $mL = 14; $w = 182;
-        $boxW = self::TOTALES_W;
-        $x = $mL + $w - $boxW;
+        [$xIzq, $wIzq, $x, $boxW] = $this->columnasPie($this->contentW, self::TOTALES_W, 6.0);
 
         $des   = \App\Helpers\ProformaTotales::desglosar($cabecera, $detalles);
         $filas = \App\Helpers\ProformaTotales::filas($des);
+        if (!$this->ver('descuento_cero') && abs($des['descuento']) < 0.005) {
+            $filas = array_filter($filas, static fn (array $f): bool => $f[0] !== '(-) Descuento');
+        }
         $total = $des['total'];
         // La caja creció con el desglose: si ya no cabe en la página, se pasa a la siguiente.
-        $altoFila = $this->config['modelo'] === 'compacto' ? 4.8 : 6;
+        $compacto = $this->config['modelo'] === 'compacto';
+        $altoFila = $this->esc($compacto ? 4.8 : 6);
         $altoCaja = count($filas) * $altoFila + 14;
         if ($pdf->GetY() + $altoCaja > $pdf->getPageHeight() - 20) {
             $pdf->AddPage();
         }
         $y = $yIni = $pdf->GetY();
 
-        $pdf->SetFont($this->fuente, '', $altoFila < 6 ? 8 : 9);
+        $pdf->SetFont($this->fuente, '', $this->esc($compacto ? 8 : 9));
         foreach ($filas as $f) {
             $pdf->SetTextColor(...$this->grisTexto);
             $pdf->SetXY($x, $y);
@@ -400,13 +420,12 @@ class ProformaPdfService
 
         // Dónde quedó la caja: lo necesita pieAdicional() para escribir las
         // observaciones a su izquierda, a la misma altura.
-        return ['pagina' => $pdf->getPage(), 'y' => $yIni, 'yFin' => $pdf->GetY()];
+        return ['pagina' => $pdf->getPage(), 'y' => $yIni, 'yFin' => $pdf->GetY(), 'xIzq' => $xIzq, 'wIzq' => $wIzq];
     }
 
     // ── Observaciones + info adicional ──────────────────────────────────────────
     private function pieAdicional(TCPDF $pdf, array $cabecera, array $adicional, array $posTotales): void
     {
-        $mL = 14; $w = 182;
         $obs = trim((string) ($cabecera['observaciones'] ?? ''));
 
         $extra = [];
@@ -421,23 +440,23 @@ class ProformaPdfService
         // Va a la IZQUIERDA de la caja de totales y a su misma altura: se vuelve a la
         // página y a la Y donde arrancó esa caja, y se escribe en la franja libre que
         // queda a su izquierda (así no se desperdicia el espacio bajo la tabla).
-        $anchoIzq = $w - self::TOTALES_W - 6;
+        [$mL, $anchoIzq] = [$posTotales['xIzq'], $posTotales['wIzq']];
         $pdf->setPage((int) $posTotales['pagina']);
         $pdf->SetXY($mL, (float) $posTotales['y']);
 
         $pdf->SetTextColor(...$this->colorTexto);
-        $pdf->SetFont($this->fuente, 'B', 8);
-        $pdf->MultiCell($anchoIzq, 5, 'OBSERVACIONES', 0, 'L', false, 1);
+        $pdf->SetFont($this->fuente, 'B', $this->esc(8));
+        $pdf->MultiCell($anchoIzq, $this->esc(5), 'OBSERVACIONES', 0, 'L', false, 1);
 
         $pdf->SetTextColor(...$this->grisTexto);
-        $pdf->SetFont($this->fuente, '', 8);
+        $pdf->SetFont($this->fuente, '', $this->esc(8));
         if ($obs !== '') {
             $pdf->SetX($mL);
-            $pdf->MultiCell($anchoIzq, 4.4, $obs, 0, 'L', false, 1);
+            $pdf->MultiCell($anchoIzq, $this->esc(4.4), $obs, 0, 'L', false, 1);
         }
         foreach ($extra as $line) {
             $pdf->SetX($mL);
-            $pdf->MultiCell($anchoIzq, 4.4, '· ' . $line, 0, 'L', false, 1);
+            $pdf->MultiCell($anchoIzq, $this->esc(4.4), '· ' . $line, 0, 'L', false, 1);
         }
 
         // El cursor queda debajo del más bajo de los dos bloques (totales a la derecha,
@@ -451,7 +470,7 @@ class ProformaPdfService
     // ── Pie de documento ────────────────────────────────────────────────────────
     private function pieDocumento(TCPDF $pdf, array $empresa): void
     {
-        $mL = 14; $w = 182;
+        $mL = $this->marginL; $w = $this->contentW;
         // Desactivar el salto automático: escribir en el margen inferior con auto-break
         // activo generaría una página en blanco extra.
         $pdf->SetAutoPageBreak(false);

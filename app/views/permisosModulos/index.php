@@ -319,6 +319,10 @@ window.cmgOcultarResultadoPermisos = function() {
 <?php endif; ?>
 
 <?php if (!empty($modulos)): ?>
+    <?php // Modificar y Eliminar de un administrador solo los cambia el superadministrador
+          // (lo exige el servidor; aquí solo se ven bloqueados).
+          $bloqueaMod = (new \App\Rules\PermisosModulosRules())->bloqueaModificarEliminar((int)$nivel, (int)($usuarioSel['nivel'] ?? 0));
+          $attrBloqueo = $bloqueaMod ? ' disabled title="' . htmlspecialchars(\App\Rules\PermisosModulosRules::MENSAJE_BLOQUEO) . '"' : ''; ?>
     <div class="card" id="card-modulos">
         <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
             <strong><i class="bi bi-person-fill"></i> <?= htmlspecialchars($usuarioSel['nombre'] ?? '') ?> - <i class="bi bi-building"></i> <?= htmlspecialchars($empresaSel['nombre_comercial'] ?? $empresaSel['ruc'] ?? '') ?></strong>
@@ -329,9 +333,11 @@ window.cmgOcultarResultadoPermisos = function() {
                         <i class="bi bi-box-seam"></i> Aplicar combo
                     </button>
                     <?php endif; ?>
+                    <?php if (!$bloqueaMod): ?>
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalCopiarDesdeEmpresa">
                         <i class="bi bi-building-gear"></i> Copiar desde otra empresa
                     </button>
+                    <?php endif; ?>
                     <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalCopiarPermisos">
                         <i class="bi bi-files"></i> Copiar permisos a otro usuario
                     </button>
@@ -386,11 +392,11 @@ window.cmgOcultarResultadoPermisos = function() {
                                         </td>
                                         <td class="text-center align-middle">
                                             <input type="hidden" name="perm[<?= (int)$sub['id_submodulo'] ?>][actualizar]" value="0">
-                                            <input type="checkbox" class="form-check-input perm-check perm-actualizar" name="perm[<?= (int)$sub['id_submodulo'] ?>][actualizar]" value="1" <?= ($sub['actualizar'] ?? 0) ? 'checked' : '' ?>>
+                                            <input type="checkbox" class="form-check-input perm-check perm-actualizar" name="perm[<?= (int)$sub['id_submodulo'] ?>][actualizar]" value="1" <?= ($sub['actualizar'] ?? 0) ? 'checked' : '' ?><?= $attrBloqueo ?>>
                                         </td>
                                         <td class="text-center align-middle">
                                             <input type="hidden" name="perm[<?= (int)$sub['id_submodulo'] ?>][eliminar]" value="0">
-                                            <input type="checkbox" class="form-check-input perm-check perm-eliminar" name="perm[<?= (int)$sub['id_submodulo'] ?>][eliminar]" value="1" <?= ($sub['eliminar'] ?? 0) ? 'checked' : '' ?>>
+                                            <input type="checkbox" class="form-check-input perm-check perm-eliminar" name="perm[<?= (int)$sub['id_submodulo'] ?>][eliminar]" value="1" <?= ($sub['eliminar'] ?? 0) ? 'checked' : '' ?><?= $attrBloqueo ?>>
                                         </td>
                                         <td class="text-center align-middle bg-warning bg-opacity-10 border-start border-warning border-opacity-25">
                                             <input type="hidden" name="perm[<?= (int)$sub['id_submodulo'] ?>][t]" value="0">
@@ -404,6 +410,9 @@ window.cmgOcultarResultadoPermisos = function() {
                 </div>
                 <div class="mt-2 small text-muted">
                     <i class="bi bi-info-circle"></i> Los cambios se guardan automáticamente al marcar cada casilla.
+                    <?php if ($bloqueaMod): ?>
+                    <span class="d-block"><i class="bi bi-lock-fill"></i> <?= htmlspecialchars(\App\Rules\PermisosModulosRules::MENSAJE_BLOQUEO) ?></span>
+                    <?php endif; ?>
                     <span id="perm-status" class="ms-2"></span>
                 </div>
             </form>
@@ -464,7 +473,12 @@ window.cmgOcultarResultadoPermisos = function() {
                 .then(function(r) { return r.json(); })
                 .then(function(j) {
                     if (j.ok) {
-                        setStatus('ok', 'Guardado');
+                        // Lo que el servidor no dejó cambiar vuelve a su valor guardado
+                        if (j.aviso && j.permisos) {
+                            row.querySelector('.perm-actualizar').checked = !!j.permisos.actualizar;
+                            row.querySelector('.perm-eliminar').checked = !!j.permisos.eliminar;
+                        }
+                        setStatus(j.aviso ? 'err' : 'ok', j.aviso || 'Guardado');
                         actualizarIndicadorFila(row);
                         // El primer permiso en una empresa sin asignar crea la asignación:
                         // el aviso de arriba deja de tener sentido.
@@ -505,7 +519,7 @@ window.cmgOcultarResultadoPermisos = function() {
                 // Clic en la fila (fuera de un checkbox): alterna todos y guarda
                 row.addEventListener('click', function(e) {
                     if (e.target.type === 'checkbox') return;
-                    var checks = this.querySelectorAll('.perm-check');
+                    var checks = this.querySelectorAll('.perm-check:not(:disabled)');
                     var allChecked = Array.from(checks).every(function(c) { return c.checked; });
                     checks.forEach(function(c) { c.checked = !allChecked; });
                     guardarFila(this);
@@ -1389,6 +1403,7 @@ window.cmgOcultarResultadoPermisos = function() {
                                 if ($valOpt === (int)$idUsuarioSel) continue;          // no a sí mismo
                                 if ($nivelOpt >= 3) continue;                          // nunca a superadmin
                                 if ($nivelOpt > $nivelOrigen) continue;                // usuario(1) no puede a admin(2)
+                                if ($nivelOpt >= 2 && !$esSuper) continue;             // hacia un admin, solo el superadmin
                                 ?>
                                 <option value="<?= $valOpt ?>" data-mail="<?= htmlspecialchars($opt['mail'] ?? '') ?>"><?= htmlspecialchars($opt['text'] ?? '') ?></option>
                             <?php endforeach; ?>

@@ -1154,7 +1154,13 @@ class EmpresasSistemaController extends Controller
             $nivel = (int) ($u['nivel'] ?? 1);
             $badge = $nivel >= 3 ? 'danger' : ($nivel >= 2 ? 'info' : 'secondary');
             $nivelTxt = $nivel >= 3 ? 'Super Admin' : ($nivel >= 2 ? 'Admin' : 'Usuario');
-            $puedeQuitar = (int) ($u['usu_asignador'] ?? 0) === $idActual;
+            $puedeQuitar = (int) ($u['usu_asignador'] ?? 0) === $idActual
+                && !(new \App\Rules\PermisosModulosRules())->bloqueaQuitarEmpresa(
+                    $idActual,
+                    (int) ($_SESSION['nivel'] ?? 1),
+                    (int) ($u['id_usuario'] ?? 0),
+                    $nivel
+                );
             $html .= '<tr><td>' . htmlspecialchars($u['nombre'] ?? '') . '</td>';
             $html .= '<td><code>' . htmlspecialchars($u['cedula'] ?? '') . '</code></td>';
             $html .= '<td>' . htmlspecialchars($u['mail'] ?? '—') . '</td>';

@@ -16,6 +16,7 @@ class PermisosModulosController extends Controller
 {
     private EmpresaAsignada $modelEmpresa;
     private PermisoSubmodulo $modelPermiso;
+    private \App\Rules\PermisosModulosRules $rules;
     private const BASE_PATH = '/config/permisos-modulos';
     private const PER_PAGE = 10;
 
@@ -24,6 +25,7 @@ class PermisosModulosController extends Controller
         parent::__construct();
         $this->modelEmpresa = new EmpresaAsignada();
         $this->modelPermiso = new PermisoSubmodulo();
+        $this->rules = new \App\Rules\PermisosModulosRules();
     }
 
     public function index(): void
@@ -244,6 +246,18 @@ class PermisosModulosController extends Controller
             't'          => !empty($_POST['t']),
         ];
 
+        // Modificar y Eliminar de un administrador solo los cambia el superadministrador:
+        // para los demás se conserva lo guardado, venga lo que venga en la petición.
+        $aviso = null;
+        if ($this->bloqueaModificarEliminar($nivel, $idUsuario)) {
+            $pedido = $p;
+            $actuales = $this->modelPermiso->getPermisosDeUsuario($idUsuario, $idEmpresa);
+            $p = $this->rules->conservarModificarEliminar($pedido, $actuales[$idSub] ?? null);
+            if ($p !== $pedido) {
+                $aviso = \App\Rules\PermisosModulosRules::MENSAJE_BLOQUEO;
+            }
+        }
+
         // El superadministrador puede marcar permisos en una empresa que el usuario
         // todavía no tiene asignada: la asignación se crea aquí, si no el permiso
         // quedaría guardado pero el usuario nunca podría entrar a esa empresa.
@@ -279,6 +293,8 @@ class PermisosModulosController extends Controller
         echo json_encode([
             'ok'                => $ok,
             'empresa_asignada'  => $empresaRecienAsignada,
+            'permisos'          => $p,
+            'aviso'             => $aviso,
             'error'             => $ok ? null : 'Error al guardar.',
         ]);
         exit;
@@ -319,6 +335,12 @@ class PermisosModulosController extends Controller
         if (!$this->puedeGestionarUsuario($idActual, $nivel, $idUsuarioOrigen)
             || !$this->puedeGestionarUsuario($idActual, $nivel, $idUsuarioDestino)) {
             echo json_encode(['ok' => false, 'error' => 'Sin permiso para gestionar alguno de los usuarios.']);
+            exit;
+        }
+
+        // Copiar reemplaza todos los permisos del destino, también Modificar y Eliminar.
+        if ($this->bloqueaModificarEliminar($nivel, $idUsuarioDestino)) {
+            echo json_encode(['ok' => false, 'error' => 'Solo un superadministrador puede copiar permisos hacia un administrador, porque reemplaza Modificar y Eliminar.']);
             exit;
         }
 
@@ -403,6 +425,12 @@ class PermisosModulosController extends Controller
 
         if (!$this->puedeGestionarUsuario($idActual, $nivel, $idUsuario)) {
             $_SESSION['permisos_msg'] = ['danger', 'No tiene permiso para gestionar ese usuario.'];
+            $this->redirect(BASE_URL . self::BASE_PATH);
+        }
+
+        // Este guardado reemplaza todos los permisos de una vez (la pantalla usa guardarUno).
+        if ($this->bloqueaModificarEliminar($nivel, $idUsuario)) {
+            $_SESSION['permisos_msg'] = ['danger', \App\Rules\PermisosModulosRules::MENSAJE_BLOQUEO];
             $this->redirect(BASE_URL . self::BASE_PATH);
         }
 
@@ -1262,6 +1290,13 @@ class PermisosModulosController extends Controller
             new \App\Rules\modulos\VendedorVisibleRules(),
             new \App\Services\LogSistemaService()
         );
+    }
+
+    /** ¿Quien configura NO puede cambiar Modificar y Eliminar de este usuario? */
+    private function bloqueaModificarEliminar(int $nivelActor, int $idUsuarioDestino): bool
+    {
+        $destino = $this->modelEmpresa->getUsuarioPorId($idUsuarioDestino);
+        return $this->rules->bloqueaModificarEliminar($nivelActor, (int) ($destino['nivel'] ?? 0));
     }
 
     private function puedeGestionarUsuario(int $idActual, int $nivel, int $idUsuarioDestino): bool

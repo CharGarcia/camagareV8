@@ -30,6 +30,8 @@ trait DisenoDocumentoPdfTrait
     private float $altoMin      = 4.8;    // mm, fila de una sola línea
     private float $altoLinea    = 5.0;    // filas de totales y títulos del pie
     private float $altoCabTabla = 9.8;    // encabezado de la tabla de ítems, 2 líneas
+    /** Factor del tamaño de letra elegido (1 = normal). */
+    private float $escala       = 1.0;
     /** Borde de las celdas: 1 = recuadro completo, 'B' = solo la línea de abajo. */
     private int|string $borde   = 1;
     /** Color de acento [r, g, b]; null = grises del diseño estándar. */
@@ -63,20 +65,65 @@ trait DisenoDocumentoPdfTrait
         $this->altoMin      = $compacto ? 3.8 : 4.8;
         $this->altoLinea    = $compacto ? 4.0 : 5.0;
         $this->altoCabTabla = $compacto ? 8.0 : 9.8;
-        $factor = PersonalizacionDocumento::LETRAS[$config['letra'] ?? 'normal']['factor'];
-        if ($factor !== 1.0) {
-            foreach (['fCuerpo', 'fTitulo', 'lCuerpo', 'altoMin', 'altoLinea', 'altoCabTabla'] as $medida) {
-                $this->$medida = round($this->$medida * $factor, 2);
-            }
+        $this->escala       = PersonalizacionDocumento::LETRAS[$config['letra']]['factor'];
+        foreach (['fCuerpo', 'fTitulo', 'lCuerpo', 'altoMin', 'altoLinea', 'altoCabTabla'] as $medida) {
+            $this->$medida = $this->esc($this->$medida);
         }
         $this->borde        = $config['modelo'] === 'moderno' ? 'B' : 1;
         $this->acento       = $color === '' ? null : array_map('hexdec', str_split(ltrim($color, '#'), 2));
     }
 
-    /** Hoja elegida por la empresa (PersonalizacionDocumento::HOJAS). */
-    private function hoja(): array
+    /** Medida (puntos o mm) según el tamaño de letra elegido. */
+    private function esc(float $medida): float
     {
-        return PersonalizacionDocumento::HOJAS[$this->config['hoja'] ?? 'a4'];
+        return $this->escala === 1.0 ? $medida : round($medida * $this->escala, 2);
+    }
+
+    /** Hoja elegida por la empresa (PersonalizacionDocumento::HOJAS); fija el ancho útil. */
+    private function prepararHoja(): array
+    {
+        $hoja           = PersonalizacionDocumento::HOJAS[$this->config['hoja']];
+        $this->contentW = $hoja['ancho'] - 2 * $this->marginL;
+        return $hoja;
+    }
+
+    /**
+     * Las dos cajas del encabezado según el lado y el ancho elegidos:
+     * [x empresa, ancho empresa, x documento, ancho documento]. $normal es el ancho estándar de
+     * la caja de la empresa en una hoja con $base mm útiles; en hojas más anchas crecen las dos.
+     */
+    private function cajasEncabezado(float $cW, float $normal = 85.0, float $base = 190.0, float $sep = 2.0): array
+    {
+        $anchos = PersonalizacionDocumento::ANCHOS_ENCABEZADO;
+        $wEmp   = $normal + $anchos[$this->config['ancho_encabezado']]['mm'] - $anchos['normal']['mm'] + (round($cW) - $base) * 0.45;
+        $wDoc   = $cW - $wEmp - $sep;
+        return $this->config['lado_empresa'] === 'R'
+            ? [$this->marginL + $wDoc + $sep, $wEmp, $this->marginL, $wDoc]
+            : [$this->marginL, $wEmp, $this->marginL + $wEmp + $sep, $wDoc];
+    }
+
+    /**
+     * Las dos partes del pie según el lado y el ancho elegidos para los totales:
+     * [x cuadros, ancho cuadros, x totales, ancho totales]. $normal es el ancho estándar de los totales.
+     */
+    private function columnasPie(float $cW, float $normal, float $sep = 2.0): array
+    {
+        $anchos = PersonalizacionDocumento::ANCHOS_TOTALES;
+        $wTot   = $normal + $anchos[$this->config['ancho_totales']]['mm'] - $anchos['normal']['mm'];
+        $wIzq   = $cW - $wTot - $sep;
+        return $this->config['lado_totales'] === 'L'
+            ? [$this->marginL + $wTot + $sep, $wIzq, $this->marginL, $wTot]
+            : [$this->marginL, $wIzq, $this->marginL + $wIzq + $sep, $wTot];
+    }
+
+    /** Dibuja un recuadro entero: si no cabe en lo que queda de la hoja, pasa a la siguiente. */
+    private function recuadro(callable $dibujar, float $y): float
+    {
+        if (!\App\Helpers\PdfBloque::cabe($this->pdf, static fn () => $dibujar($y))) {
+            $this->pdf->AddPage();
+            $y = 12;
+        }
+        return $dibujar($y);
     }
 
     /**
@@ -85,7 +132,7 @@ trait DisenoDocumentoPdfTrait
      */
     private function infoVisible(array $infoAdicional): array
     {
-        $ocultos = PersonalizacionDocumento::conceptosOcultos((string)($this->config['ocultar_info'] ?? ''));
+        $ocultos = PersonalizacionDocumento::conceptosOcultos((string)$this->config['ocultar_info']);
         foreach (['info_vendedor' => 'vendedor', 'info_cajero' => 'cajero'] as $dato => $concepto) {
             if (!$this->ver($dato)) {
                 $ocultos[] = $concepto;
@@ -149,9 +196,9 @@ trait DisenoDocumentoPdfTrait
     private function letraPequena(): void
     {
         $compacto      = $this->config['modelo'] === 'compacto';
-        $this->fCuerpo = $this->fTitulo = $compacto ? 6.2 : 7.0;
-        $this->lCuerpo = $compacto ? 2.9 : 3.2;
-        $this->altoMin = $compacto ? 3.6 : 4.5;
+        $this->fCuerpo = $this->fTitulo = $this->esc($compacto ? 6.2 : 7.0);
+        $this->lCuerpo = $this->esc($compacto ? 2.9 : 3.2);
+        $this->altoMin = $this->esc($compacto ? 3.6 : 4.5);
     }
 
     /** Fondo de la fila VALOR TOTAL. */
@@ -225,7 +272,7 @@ trait DisenoDocumentoPdfTrait
      */
     private function dibujarExtras(float $y, ?callable $leyenda = null): void
     {
-        foreach ($this->config['orden_final'] ?? ['textos', 'qr', 'firmas'] as $bloque) {
+        foreach ($this->config['orden_final'] as $bloque) {
             $y = match ($bloque) {
                 'leyenda' => $leyenda ? $leyenda($y) : $y,
                 'textos'  => $this->dibujarTextos($y),
@@ -233,6 +280,163 @@ trait DisenoDocumentoPdfTrait
                 'firmas'  => $this->dibujarFirmas($y),
             };
         }
+    }
+
+    /** Días de crédito y plazo: ocultos solo si la empresa lo pidió y todo es de contado. */
+    private function verPlazo(array $pagos): bool
+    {
+        return $this->ver('plazo_contado') || array_filter($pagos, static fn (array $p): bool => (int)($p['plazo'] ?? 0) > 0) !== [];
+    }
+
+    /**
+     * Cuadros del pie en el orden elegido. Cada uno es clave => función(float $y): float, o null si
+     * está vacío. Entre uno y otro queda 1 mm; el que va primero arranca a la altura de los totales.
+     */
+    private function dibujarCuadros(array $cuadros, float $y): float
+    {
+        foreach ($this->config['orden_pie'] as $i => $clave) {
+            if (isset($cuadros[$clave])) {
+                $y = $cuadros[$clave]($y + ($i > 0 ? 1 : 0));
+            }
+        }
+        return $y;
+    }
+
+    /** Y de la siguiente fila del pie; abre otra hoja si no cabe. */
+    private function filaPie(float $y, float $alto): float
+    {
+        $pdf = $this->pdf;
+        if ($y + $alto <= $pdf->getPageHeight() - $pdf->getBreakMargin()) {
+            return $y;
+        }
+        $pdf->AddPage();
+        return $pdf->GetY();
+    }
+
+    /** Fila de los totales: etiqueta | valor. */
+    private function filaTotales(\TCPDF $pdf, float $x, float $y, float $lblW, float $valW, float $h, string $lbl, float $val): void
+    {
+        // Con letra grande o totales angostos, lo que no cabe se condensa en su celda.
+        $st = $this->escala > 1 || $this->config['ancho_totales'] === 'info' ? 1 : 0;
+        $pdf->SetFont($this->fuente, '', $this->esc(7));
+        $this->rellenoBlanco();
+        $pdf->SetXY($x, $y);
+        $pdf->Cell($lblW, $h, $lbl, $this->borde, 0, 'L', false, '', $st);
+        $pdf->Cell($valW, $h, number_format($val, 2), $this->borde, 0, 'R', false, '', $st);
+    }
+
+    /** Cuadro «Información Adicional» (nombre | valor). Lo usan los documentos con pie de 7 puntos. */
+    private function cuadroInfo(array $filas, float $x, float $w, float $y, float $etiqW = 40.0): float
+    {
+        $pdf   = $this->pdf;
+        $lh    = $this->altoLinea;
+        $etiqW = $this->esc($etiqW);
+        $y     = $this->tituloCuadro('Información Adicional', $x, $w, $y);
+        foreach ($filas as $f) {
+            $y = $this->filaPie($y, $lh);
+            $pdf->SetXY($x, $y);
+            $pdf->SetFont($this->fuente, 'B', $this->esc(7));
+            $pdf->Cell($etiqW, $lh, (string)($f['nombre'] ?? ''), $this->borde, 0, 'L');
+            $pdf->SetFont($this->fuente, '', $this->esc(7));
+            $pdf->MultiCell($w - $etiqW, $lh, (string)($f['valor'] ?? ''), $this->borde, 'L', false, 1);
+            $y = $pdf->GetY();
+        }
+        return $y;
+    }
+
+    /** Cuadro «Observaciones». */
+    private function cuadroTexto(string $texto, float $x, float $w, float $y): float
+    {
+        $y = $this->tituloCuadro('Observaciones', $x, $w, $y);
+        $this->pdf->SetXY($x, $y);
+        $this->pdf->MultiCell($w, $this->esc(4.5), $texto, $this->borde, 'L', false, 1);
+        return $this->pdf->GetY();
+    }
+
+    private function tituloCuadro(string $titulo, float $x, float $w, float $y): float
+    {
+        $pdf = $this->pdf;
+        $lh  = $this->altoLinea;
+        $y   = $this->filaPie($y, 2 * $lh);
+        $pdf->SetFont($this->fuente, 'B', $this->esc(7.5));
+        $this->rellenoTitulo();
+        $pdf->SetXY($x, $y);
+        $pdf->Cell($w, $lh, $titulo, $this->borde, 1, 'C', true);
+        $pdf->SetFont($this->fuente, '', $this->esc(7));
+        $this->rellenoBlanco();
+        return $y + $lh;
+    }
+
+    /** Cuadro «Forma de pago»; $nombre devuelve el de cada pago. */
+    private function cuadroFormaPago(array $pagos, callable $nombre, float $x, float $w, float $y): float
+    {
+        $pdf      = $this->pdf;
+        $lh       = $this->altoLinea;
+        $plazo    = $this->verPlazo($pagos);
+        $wNombre  = $this->anchoNombrePago($pagos, $w);
+        $y        = $this->filaPie($y, 2 * $lh);
+        $pdf->SetFont($this->fuente, 'B', $this->esc(7));
+        $this->rellenoTitulo();
+        $pdf->SetXY($x, $y);
+        $pdf->Cell($wNombre, $lh, 'Forma de pago', $this->borde, 0, 'C', true);
+        $pdf->Cell(28, $lh, 'Valor', $this->borde, $plazo ? 0 : 1, 'C', true);
+        if ($plazo) {
+            $pdf->Cell(22, $lh, 'Días Crédito', $this->borde, 0, 'C', true);
+            $pdf->Cell(22, $lh, 'Plazo', $this->borde, 1, 'C', true);
+        }
+        $y += $lh;
+
+        $pdf->SetFont($this->fuente, '', $this->esc(7));
+        $this->rellenoBlanco();
+        foreach ($pagos as $p) {
+            $texto = $nombre($p);
+            $dias  = (int)($p['plazo'] ?? 0);
+            $rowH  = max(1, $pdf->getNumLines($texto, $wNombre)) * $lh;
+            $y     = $this->filaPie($y, $rowH);
+            $pdf->SetXY($x, $y);
+            $pdf->MultiCell($wNombre, $rowH, $texto, $this->borde, 'L', false, 0);
+            $pdf->Cell(28, $rowH, number_format((float)($p['total'] ?? 0), 2), $this->borde, $plazo ? 0 : 1, 'R');
+            if ($plazo) {
+                $pdf->Cell(22, $rowH, $dias > 0 ? (string)$dias : '0', $this->borde, 0, 'C');
+                $pdf->Cell(22, $rowH, $dias > 0 ? $dias . ' ' . trim((string)($p['unidad_tiempo'] ?? 'dias')) : '—', $this->borde, 1, 'C');
+            }
+            $y += $rowH;
+        }
+        return $y;
+    }
+
+    private function anchoNombrePago(array $pagos, float $w): float
+    {
+        return $w - 28 - ($this->verPlazo($pagos) ? 44 : 0);
+    }
+
+    /** Leyenda del establecimiento, a todo el ancho (documentos con pie de 7 puntos). */
+    private function dibujarLeyendaPie(array $empresa, float $y): float
+    {
+        $titulo  = (string)($empresa['leyenda_pdf_titulo'] ?? '');
+        $mensaje = (string)($empresa['leyenda_pdf_mensaje'] ?? '');
+        if ($titulo === '' && $mensaje === '') {
+            return $y;
+        }
+        $pdf = $this->pdf;
+        $lh  = $this->altoLinea;
+        $y   = $this->ubicarBloque($y + 4, 30);
+        if ($titulo !== '') {
+            $pdf->SetFont($this->fuente, 'B', $this->esc(7.5));
+            $this->rellenoTitulo();
+            $pdf->SetXY($this->marginL, $y);
+            $pdf->Cell($this->contentW, $lh, mb_strtoupper($titulo, 'UTF-8'), $this->borde, 1, 'C', true);
+            $y += $lh;
+        }
+        if ($mensaje !== '') {
+            $pdf->SetFont($this->fuente, '', $this->esc(7));
+            $this->rellenoBlanco();
+            $pdf->SetXY($this->marginL, $y);
+            $pdf->MultiCell($this->contentW, $this->esc(4.5), $mensaje, $this->borde, 'L', false, 1);
+            $y = $pdf->GetY();
+        }
+        $this->textoNormal();
+        return $y;
     }
 
     /** Y donde cabe un bloque: si no entra entero en lo que queda de la hoja, pasa a la siguiente. */
@@ -344,12 +548,53 @@ trait DisenoDocumentoPdfTrait
                 $col['titulo'] = $cfg['titulo'];
                 $col['propio'] = true;
             }
-            if (($cfg['ancho'] ?? 0) > 0) {
+            if ($cfg['ancho'] > 0) {
                 $col['w'] = $col['fijo'] = (float)$cfg['ancho'];
             }
             $elegidas[] = $col;
         }
         return $elegidas;
+    }
+
+    /**
+     * La Descripción toma lo que dejan las demás columnas. Si los anchos elegidos no le dejan su
+     * mínimo, las demás se encogen en proporción.
+     */
+    private function repartirDescripcion(array $cols, float $cW): array
+    {
+        $min   = PersonalizacionDocumento::DESCRIPCION_MIN;
+        $otras = array_sum(array_map(static fn (array $c): float => $c['key'] === 'desc' ? 0.0 : (float)$c['w'], $cols));
+        if ($cW - $otras < $min - 0.01) {
+            foreach ($cols as &$c) {
+                if ($c['key'] !== 'desc') { $c['w'] *= ($cW - $min) / $otras; }
+            }
+            unset($c);
+        }
+        $falta = $cW - array_sum(array_column($cols, 'w'));
+        foreach ($cols as &$c) {
+            if ($c['key'] === 'desc' && abs($falta) > 0.01) { $c['w'] += $falta; }
+        }
+        unset($c);
+        return $cols;
+    }
+
+    /** ¿El contenido de la columna puede no caber? (ancho elegido o letra grande): se condensa en su celda. */
+    private function condensa(array $col): int
+    {
+        return isset($col['fijo']) || $this->escala > 1 ? 1 : 0;
+    }
+
+    /** Letra del título de una columna: se achica hasta que su palabra más larga entre sin partirse. */
+    private function letraTitulo(array $col, float $pt): void
+    {
+        $pdf = $this->pdf;
+        if ($this->condensa($col)) {
+            $pdf->SetFontSize($pt);
+            $palabra = max(array_map(static fn (string $p): float => $pdf->GetStringWidth($p), preg_split('/\s+/u', $col['titulo'])));
+            $pdf->SetFontSize(max(4.5, min($pt, $pt * ($col['w'] - 2.2) / max(0.1, $palabra))));
+        } elseif (abs($pdf->getFontSizePt() - $pt) > 0.01) {
+            $pdf->SetFontSize($pt); // la columna anterior lo achicó
+        }
     }
 
     /** Parte del alto del encabezado que ocupa el logo (0.40 en el diseño estándar). */

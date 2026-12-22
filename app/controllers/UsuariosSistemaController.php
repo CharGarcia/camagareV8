@@ -417,7 +417,16 @@ class UsuariosSistemaController extends Controller
         }
 
         $nivelActual = (int) ($_SESSION['nivel'] ?? 1);
-        if ($nivelActual < 3 && $nivel > 1) {
+        // Un administrador no cambia el nivel de un administrador: se conserva el guardado.
+        $destino = $this->model->getDatosGestion($id);
+        $nivelDestino = (int) ($destino['nivel'] ?? 0);
+        $rules = new \App\Rules\PermisosModulosRules();
+        $nivel = $rules->nivelAGuardar($nivelActual, $nivelDestino, $nivel);
+        // Tampoco desactiva ni reactiva a otro administrador: se conserva su estado.
+        if ($rules->bloqueaDesactivarEliminar((int) ($_SESSION['id_usuario'] ?? 0), $nivelActual, $id, $nivelDestino)) {
+            $estado = (int) ($destino['estado'] ?? 0) === 1;
+        }
+        if ($nivelActual < 3 && $nivel > 1 && $nivel !== $nivelDestino) {
             $this->json(['ok' => false, 'msg' => 'Solo el super administrador puede asignar nivel de administrador.']);
         }
 
@@ -470,6 +479,11 @@ class UsuariosSistemaController extends Controller
         }
 
         $this->requireGestionable($id);
+
+        $nivelDestino = (int) ($this->model->getDatosGestion($id)['nivel'] ?? 0);
+        if ((new \App\Rules\PermisosModulosRules())->bloqueaDesactivarEliminar($idActual, (int) ($_SESSION['nivel'] ?? 1), $id, $nivelDestino)) {
+            $this->json(['ok' => false, 'msg' => 'Solo un superadministrador puede eliminar a un administrador.']);
+        }
 
         try {
             if ($this->model->eliminar($id, $idActual)) {

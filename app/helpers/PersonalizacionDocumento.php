@@ -56,13 +56,16 @@ final class PersonalizacionDocumento
      *    que, si tiene valor en alguna, obliga a mostrarla aunque esté oculta.
      *  - datos: clave => [título, visible por defecto].
      *  - firmas: clave => [título, rótulos bajo cada línea].
-     *  - avanzado: también se elige la distribución de los cuadros, el tipo de hoja, el tamaño de letra, el ancho de las columnas y
-     *    las filas de la información adicional (el servicio de PDF tiene que aplicarlos).
+     *  - cuadros: los de CUADROS_PIE que se pueden ordenar (vacío = no se ordenan).
+     *  - totales: tiene un cuadro de totales que se puede cambiar de lado y de ancho.
+     *  - margen: lateral, en mm (10 si no se indica).
+     *  - info_fija: su información adicional no tiene filas que se puedan quitar.
      */
     public const TIPOS = [
         'factura_venta' => [
             'titulo' => 'Factura', 'articulo' => 'la factura', 'plural' => 'las facturas de venta',
-            'url' => 'personalizar-factura', 'xml' => true, 'avanzado' => true,
+            'url' => 'personalizar-factura', 'xml' => true,
+            'cuadros' => ['info', 'observaciones', 'pago'], 'totales' => true,
             'modelos' => self::AYUDA_MODELOS_SRI,
             'colores' => ['moderno' => self::AZUL, 'franja' => self::AZUL],
             'logo_posicion' => 'C',
@@ -91,6 +94,7 @@ final class PersonalizacionDocumento
         'proforma' => [
             'titulo' => 'Proforma', 'articulo' => 'la proforma', 'plural' => 'las proformas',
             'url' => 'personalizar-proforma', 'xml' => false,
+            'cuadros' => [], 'totales' => true, 'margen' => 14,
             'modelos' => [
                 'clasico'  => 'El diseño de siempre, con fondos de color.',
                 'moderno'  => 'Fondo blanco: líneas y títulos de color.',
@@ -114,6 +118,8 @@ final class PersonalizacionDocumento
                 'empresa_telefono' => ['Teléfono de la empresa', true],
                 'cliente_correo'   => ['Correo del cliente', true],
                 'validez'          => ['Fecha «Válida hasta»', true],
+                'nombre_comercial' => ['Nombre comercial', true],
+                'descuento_cero'   => ['Descuento en los totales, aunque no haya', true],
                 'observaciones'    => ['Observaciones', true],
                 'numero_pagina'    => ['Número de página', false],
             ],
@@ -126,6 +132,7 @@ final class PersonalizacionDocumento
         'nota_credito' => [
             'titulo' => 'Nota de crédito', 'articulo' => 'la nota de crédito', 'plural' => 'las notas de crédito',
             'url' => 'personalizar-nota-credito', 'xml' => true,
+            'cuadros' => ['info', 'observaciones'], 'totales' => true,
             'modelos' => self::AYUDA_MODELOS_SRI,
             'colores' => ['moderno' => self::AZUL, 'franja' => self::AZUL],
             'logo_posicion' => 'C',
@@ -133,7 +140,12 @@ final class PersonalizacionDocumento
             'datos' => [
                 'empresa_correo'   => ['Correo de la empresa', true],
                 'empresa_telefono' => ['Teléfono de la empresa', true],
+                'cliente_direccion' => ['Dirección del cliente', true],
+                'nombre_comercial' => ['Nombre comercial', true],
+                'sin_logo'         => ['Aviso «SIN LOGO» si la empresa no tiene logo', true],
+                'clave_barras'     => ['Número bajo el código de barras', true],
                 'totales_cero'     => ['Totales en cero (no objeto, exento, ICE)', true],
+                'descuento_cero'   => ['Totales de descuento, aunque no haya descuento', true],
                 'observaciones'    => ['Observaciones', true],
                 'numero_pagina'    => ['Número de página', false],
             ],
@@ -142,6 +154,7 @@ final class PersonalizacionDocumento
         'recibo_venta' => [
             'titulo' => 'Recibo de venta', 'articulo' => 'el recibo de venta', 'plural' => 'los recibos de venta',
             'url' => 'personalizar-recibo', 'xml' => false,
+            'cuadros' => ['info', 'observaciones', 'pago'], 'totales' => true,
             'modelos' => self::AYUDA_MODELOS_SRI,
             'colores' => ['moderno' => self::AZUL, 'franja' => self::AZUL],
             'logo_posicion' => 'C',
@@ -159,10 +172,15 @@ final class PersonalizacionDocumento
             ],
             'nota_columnas' => 'Las dos columnas de subsidio solo salen si algún ítem lo tiene; el descuento, aunque lo oculte, sale siempre que el recibo tenga alguno.',
             'datos' => [
+                'cliente_direccion' => ['Dirección del cliente', true],
+                'nombre_comercial' => ['Nombre comercial', true],
+                'sin_logo'         => ['Aviso «SIN LOGO» si la empresa no tiene logo', true],
                 'impuestos'     => ['Etiqueta «Con impuestos / Sin impuestos»', true],
                 'placa_vacia'   => ['Placa, aunque esté vacía', true],
                 'guia_vacia'    => ['Guía de remisión, aunque esté vacía', true],
                 'totales_cero'  => ['Totales en cero (no objeto, exento, ICE, propina)', true],
+                'descuento_cero'   => ['Totales de descuento, aunque no haya descuento', true],
+                'plazo_contado'    => ['Días Crédito y Plazo en ventas de contado', true],
                 'observaciones' => ['Observaciones', true],
                 'leyenda'       => ['Leyenda del establecimiento', true],
                 'numero_pagina' => ['Número de página', false],
@@ -172,6 +190,7 @@ final class PersonalizacionDocumento
         'liquidacion_compra' => [
             'titulo' => 'Liquidación de compra', 'articulo' => 'la liquidación de compra', 'plural' => 'las liquidaciones de compra',
             'url' => 'personalizar-liquidacion', 'xml' => true,
+            'cuadros' => ['info', 'observaciones', 'pago'], 'totales' => true,
             'modelos' => self::AYUDA_MODELOS_SRI,
             'colores' => ['moderno' => self::AZUL, 'franja' => self::AZUL],
             'logo_posicion' => 'C',
@@ -189,6 +208,11 @@ final class PersonalizacionDocumento
                 'empresa_correo'      => ['Correo de la empresa', true],
                 'empresa_telefono'    => ['Teléfono de la empresa', true],
                 'proveedor_direccion' => ['Dirección del proveedor', true],
+                'nombre_comercial' => ['Nombre comercial', true],
+                'sin_logo'         => ['Aviso «SIN LOGO» si la empresa no tiene logo', true],
+                'clave_barras'     => ['Número bajo el código de barras', true],
+                'descuento_cero'   => ['Totales de descuento, aunque no haya descuento', true],
+                'plazo_contado'    => ['Días Crédito y Plazo en compras de contado', true],
                 'observaciones'       => ['Observaciones', true],
                 'numero_pagina'       => ['Número de página', false],
             ],
@@ -201,6 +225,7 @@ final class PersonalizacionDocumento
         'retencion_compra' => [
             'titulo' => 'Retención en compras', 'articulo' => 'la retención en compras', 'plural' => 'las retenciones en compras',
             'url' => 'personalizar-retencion', 'xml' => true,
+            'cuadros' => [], 'totales' => true, 'info_fija' => true,
             'modelos' => self::AYUDA_MODELOS_SRI,
             'colores' => ['moderno' => self::AZUL, 'franja' => self::AZUL],
             'logo_posicion' => 'C',
@@ -216,6 +241,9 @@ final class PersonalizacionDocumento
             'datos' => [
                 'empresa_correo'   => ['Correo de la empresa', true],
                 'empresa_telefono' => ['Teléfono de la empresa', true],
+                'nombre_comercial' => ['Nombre comercial', true],
+                'sin_logo'         => ['Aviso «SIN LOGO» si la empresa no tiene logo', true],
+                'clave_barras'     => ['Número bajo el código de barras', true],
                 'totales_cero'     => ['Totales en cero (renta o IVA)', true],
                 'observaciones'    => ['Observaciones', true],
                 'numero_pagina'    => ['Número de página', false],
@@ -229,6 +257,7 @@ final class PersonalizacionDocumento
         'guia_remision' => [
             'titulo' => 'Guía de remisión', 'articulo' => 'la guía de remisión', 'plural' => 'las guías de remisión',
             'url' => 'personalizar-guia', 'xml' => true,
+            'cuadros' => ['info', 'observaciones'], 'totales' => false,
             'modelos' => self::AYUDA_MODELOS_SRI,
             'colores' => ['moderno' => self::AZUL, 'franja' => self::AZUL],
             'logo_posicion' => 'C',
@@ -242,6 +271,9 @@ final class PersonalizacionDocumento
             'datos' => [
                 'transportista_correo' => ['Correo del transportista', true],
                 'destino_vacio'        => ['Código de establecimiento de destino, aunque esté vacío', true],
+                'nombre_comercial' => ['Nombre comercial', true],
+                'sin_logo'         => ['Aviso «SIN LOGO» si la empresa no tiene logo', true],
+                'clave_barras'     => ['Número bajo el código de barras', true],
                 'observaciones'        => ['Observaciones', true],
                 'leyenda'              => ['Leyenda del establecimiento', true],
                 'numero_pagina'        => ['Número de página', false],
@@ -287,7 +319,7 @@ final class PersonalizacionDocumento
     public const ANCHOS_ENCABEZADO = [
         'normal'  => ['titulo' => 'Normal',                        'mm' => 85.0],
         'empresa' => ['titulo' => 'Más ancho el de la empresa',    'mm' => 100.0],
-        'factura' => ['titulo' => 'Más ancho el de la factura',    'mm' => 75.0],
+        'factura' => ['titulo' => 'Más ancho el del documento',    'mm' => 75.0],
     ];
     public const ANCHOS_TOTALES = [
         'normal'  => ['titulo' => 'Normal',             'mm' => 74.0],
@@ -311,16 +343,22 @@ final class PersonalizacionDocumento
     public const LARGO_QR         = 300;
     public const LARGO_QR_TEXTO   = 200;
 
-    /** ¿El documento ofrece hoja, tamaño de letra, anchos y filas de información adicional? */
-    public static function avanzado(string $tipo): bool
+    /** Cuadros que se ordenan junto a los totales: clave => título. */
+    public static function cuadrosPie(string $tipo): array
     {
-        return !empty(self::TIPOS[$tipo]['avanzado']);
+        return array_intersect_key(self::CUADROS_PIE, array_flip(self::TIPOS[$tipo]['cuadros']));
+    }
+
+    /** Bloques que se ordenan al final: la leyenda, solo en los documentos que la imprimen. */
+    public static function cuadrosFinal(string $tipo): array
+    {
+        return isset(self::TIPOS[$tipo]['datos']['leyenda']) ? self::CUADROS_FINAL : array_diff_key(self::CUADROS_FINAL, ['leyenda' => 1]);
     }
 
     /** Ancho útil de la hoja, sin los márgenes. */
-    public static function anchoUtil(string $hoja): float
+    public static function anchoUtil(string $tipo, string $hoja): float
     {
-        return self::HOJAS[$hoja]['ancho'] - 20;
+        return self::HOJAS[$hoja]['ancho'] - 2 * (self::TIPOS[$tipo]['margen'] ?? 10);
     }
 
     /** Conceptos escritos en «no imprimir», separados por comas o líneas. */
@@ -342,8 +380,7 @@ final class PersonalizacionDocumento
         $doc      = self::TIPOS[$tipo];
         $columnas = [];
         foreach ($doc['columnas'] as $clave => $c) {
-            $columnas[] = ['clave' => $clave, 'visible' => true, 'titulo' => $c['titulo']]
-                + (self::avanzado($tipo) ? ['ancho' => 0] : []);
+            $columnas[] = ['clave' => $clave, 'visible' => true, 'titulo' => $c['titulo'], 'ancho' => 0];
         }
         return [
             'modelo'        => 'clasico',
@@ -356,9 +393,16 @@ final class PersonalizacionDocumento
             'textos'        => [],
             'qr'            => ['contenido' => '', 'texto' => ''],
             'firmas'        => 'ninguna',
-        ] + (self::avanzado($tipo) ? ['hoja' => 'a4', 'letra' => 'normal', 'ocultar_info' => '',
-            'lado_empresa' => 'L', 'ancho_encabezado' => 'normal', 'lado_totales' => 'R', 'ancho_totales' => 'normal',
-            'orden_pie' => array_keys(self::CUADROS_PIE), 'orden_final' => array_keys(self::CUADROS_FINAL)] : []);
+            'hoja'          => 'a4',
+            'letra'         => 'normal',
+            'ocultar_info'  => '',
+            'lado_empresa'  => 'L',
+            'ancho_encabezado' => 'normal',
+            'lado_totales'  => 'R',
+            'ancho_totales' => 'normal',
+            'orden_pie'     => array_keys(self::cuadrosPie($tipo)),
+            'orden_final'   => array_keys(self::cuadrosFinal($tipo)),
+        ];
     }
 
     /**
@@ -400,10 +444,8 @@ final class PersonalizacionDocumento
                 'visible' => $doc['columnas'][$clave]['fija'] || !empty($col['visible']),
                 'titulo'  => $titulo !== '' ? $titulo : $doc['columnas'][$clave]['titulo'],
             ];
-            if (self::avanzado($tipo)) {
-                $mm = is_numeric($col['ancho'] ?? null) ? (int) round((float) $col['ancho']) : 0;
-                $vistas[$clave]['ancho'] = $mm > 0 && $clave !== 'desc' ? max(self::COLUMNA_MIN, min(self::COLUMNA_MAX, $mm)) : 0;
-            }
+            $mm = is_numeric($col['ancho'] ?? null) ? (int) round((float) $col['ancho']) : 0;
+            $vistas[$clave]['ancho'] = $mm > 0 && $clave !== 'desc' ? max(self::COLUMNA_MIN, min(self::COLUMNA_MAX, $mm)) : 0;
         }
         foreach ($d['columnas'] as $col) {
             $vistas[$col['clave']] ??= $col;
@@ -435,17 +477,15 @@ final class PersonalizacionDocumento
                 'texto'     => $texto($c['qr']['texto'] ?? '', self::LARGO_QR_TEXTO),
             ];
         }
-        if (self::avanzado($tipo)) {
-            $out['hoja']         = $opcion($c['hoja'] ?? null, self::HOJAS, $d['hoja']);
-            $out['letra']        = $opcion($c['letra'] ?? null, self::LETRAS, $d['letra']);
-            $out['ocultar_info'] = $texto($c['ocultar_info'] ?? '', self::LARGO_OCULTAR);
-            $out['lado_empresa']     = $opcion($c['lado_empresa'] ?? null, self::LADOS_EMPRESA, $d['lado_empresa']);
-            $out['ancho_encabezado'] = $opcion($c['ancho_encabezado'] ?? null, self::ANCHOS_ENCABEZADO, $d['ancho_encabezado']);
-            $out['lado_totales']     = $opcion($c['lado_totales'] ?? null, self::LADOS_TOTALES, $d['lado_totales']);
-            $out['ancho_totales']    = $opcion($c['ancho_totales'] ?? null, self::ANCHOS_TOTALES, $d['ancho_totales']);
-            $out['orden_pie']        = self::orden($c['orden_pie'] ?? null, self::CUADROS_PIE);
-            $out['orden_final']      = self::orden($c['orden_final'] ?? null, self::CUADROS_FINAL);
-        }
+        $out['hoja']         = $opcion($c['hoja'] ?? null, self::HOJAS, $d['hoja']);
+        $out['letra']        = $opcion($c['letra'] ?? null, self::LETRAS, $d['letra']);
+        $out['ocultar_info'] = $texto($c['ocultar_info'] ?? '', self::LARGO_OCULTAR);
+        $out['lado_empresa']     = $opcion($c['lado_empresa'] ?? null, self::LADOS_EMPRESA, $d['lado_empresa']);
+        $out['ancho_encabezado'] = $opcion($c['ancho_encabezado'] ?? null, self::ANCHOS_ENCABEZADO, $d['ancho_encabezado']);
+        $out['lado_totales']     = $opcion($c['lado_totales'] ?? null, self::LADOS_TOTALES, $d['lado_totales']);
+        $out['ancho_totales']    = $opcion($c['ancho_totales'] ?? null, self::ANCHOS_TOTALES, $d['ancho_totales']);
+        $out['orden_pie']        = self::orden($c['orden_pie'] ?? null, self::cuadrosPie($tipo));
+        $out['orden_final']      = self::orden($c['orden_final'] ?? null, self::cuadrosFinal($tipo));
         return $out;
     }
 

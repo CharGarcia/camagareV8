@@ -97,6 +97,7 @@ class AccionesModuloService
         $this->rules->validarActor($nivelActor);
         $this->rules->validarUsuarioDestino($usuarioDestino, $nivelActor);
         $this->rules->validarAccion($modulo, $accion);
+        $this->rules->validarActorPuedeDarla($habilitada, $this->puede($idActor, $nivelActor, $idEmpresa, $modulo, $accion));
 
         $esAdmin = (int) ($usuarioDestino['nivel'] ?? 0) === 2;
         $clave = $esAdmin ? AccionesModulo::claveBloqueo($accion) : $accion;

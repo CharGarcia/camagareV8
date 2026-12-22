@@ -82,9 +82,8 @@ class FacturaVentaPdfService
         }
         $infoAdicional = $this->infoVisible($infoAdicional);
 
-        $hoja           = $this->hoja();
-        $this->pageW    = $hoja['ancho'];
-        $this->contentW = $this->pageW - $this->marginL - $this->marginR;
+        $hoja        = $this->prepararHoja();
+        $this->pageW = $hoja['ancho'];
         $this->pdf = new TCPDF($hoja['orientacion'], 'mm', $hoja['formato'], true, 'UTF-8', false);
         $this->pdf->SetCreator('Sistema');
         $this->pdf->SetAuthor($empresa['nombre'] ?? '');
@@ -100,7 +99,7 @@ class FacturaVentaPdfService
 
         $y = $this->dibujarEncabezado($empresa, $cabecera);
         $y = $this->dibujarDatosCliente($cabecera, $y + 2);
-        $y = $this->dibujarDetalle($detalles, $y + 2);
+        $y = $this->dibujarDetalle($detalles, $this->filaPie($y + 2, 20)); // el título nunca queda solo al pie
         $this->dibujarPie($cabecera, $detalles, $pagos, $infoAdicional, $empresa, $y + 2);
         $this->decorarPaginas();
     }
@@ -109,17 +108,8 @@ class FacturaVentaPdfService
     private function dibujarEncabezado(array $empresa, array $cabecera): float
     {
         $pdf = $this->pdf;
-        $mL  = $this->marginL; // de la caja de la empresa (y el logo)
-
-        // Dimensiones de las dos cajas
-        $izqW = \App\Helpers\PersonalizacionDocumento::ANCHOS_ENCABEZADO[$this->config['ancho_encabezado']]['mm']
-            + ($this->contentW - 190) * 0.45; // en hojas más anchas crecen las dos
-        $derW = $this->contentW - $izqW - 2; // 103mm en A4
-        $derX = $mL + $izqW + 2;
-        if ($this->config['lado_empresa'] === 'R') {
-            $derX = $this->marginL;
-            $mL   = $derX + $derW + 2;
-        }
+        // Las dos cajas; $mL es la de la empresa (y el logo).
+        [$mL, $izqW, $derX, $derW] = $this->cajasEncabezado($this->contentW);
 
         $yTop = 8;
         $yLogo = $yTop;
@@ -692,27 +682,8 @@ class FacturaVentaPdfService
             }
         }
 
-        // Con anchos elegidos por la empresa puede no quedar sitio para la Descripción:
-        // las demás columnas se encogen en proporción hasta dejarle su mínimo.
-        $wOtras = array_sum(array_map(fn($c) => $c['key'] === 'desc' ? 0.0 : (float)$c['w'], $cols));
-        if ($cW - $wOtras < $minDesc - 0.01) {
-            foreach ($cols as &$c) {
-                if ($c['key'] !== 'desc') { $c['w'] *= ($cW - $minDesc) / $wOtras; }
-            }
-            unset($c);
-        }
-
-        // Ajustar Descripción para que la suma sea exactamente contentW
-        $sumaW = array_sum(array_column($cols, 'w'));
-        if (abs($sumaW - $cW) > 0.01) {
-            foreach ($cols as &$c) {
-                if ($c['key'] === 'desc') {
-                    $c['w'] += ($cW - $sumaW);
-                    break;
-                }
-            }
-            unset($c);
-        }
+        // La Descripción toma lo que sobra.
+        $cols = $this->repartirDescripcion($cols, $cW);
 
         // Encabezado (2 líneas). Se encapsula porque hay que repetirlo al inicio
         // de cada página cuando el detalle no cabe en una sola.
@@ -722,15 +693,7 @@ class FacturaVentaPdfService
             $this->rellenoTitulo();
             $pdf->SetXY($mL, $yEnc);
             foreach ($cols as $col) {
-                // En columnas más angostas (o con letra grande) el título se achica hasta
-                // que su palabra más larga entre sin partirse.
-                if (isset($col['fijo']) || $this->fTitulo > 8.5) {
-                    $pdf->SetFontSize($this->fTitulo);
-                    $palabra = max(array_map(fn($p) => $pdf->GetStringWidth($p), preg_split('/\s+/u', $col['titulo'])));
-                    $pdf->SetFontSize(max(4.5, min($this->fTitulo, $this->fTitulo * ($col['w'] - 2.2) / max(0.1, $palabra))));
-                } elseif (abs($pdf->getFontSizePt() - $this->fTitulo) > 0.01) {
-                    $pdf->SetFontSize($this->fTitulo); // la columna anterior lo achicó
-                }
+                $this->letraTitulo($col, $this->fTitulo);
                 // Alto total 7.6 y alineación vertical 'M' (Middle)
                 $pdf->MultiCell($col['w'], $hdrH, $col['titulo'], $this->borde, 'C', true, 0, '', '', true, 0, false, true, $hdrH, 'M', $col['propio'] ?? false);
             }
@@ -932,14 +895,7 @@ class FacturaVentaPdfService
         // FUENTE_CUERPO la etiqueta más larga ("SUBTOTAL NO OBJETO DE IVA") ocupa
         // 49 mm y un importe de 9,999,999.99 unos 20.5 mm (con 18 mm, los importes
         // desde 1,000,000 se salían de la celda).
-        $totW = \App\Helpers\PersonalizacionDocumento::ANCHOS_TOTALES[$this->config['ancho_totales']]['mm'];
-        $izqW = $cW - $totW - 2;
-        $xIzq = $mL;
-        $totX = $mL + $izqW + 2;
-        if ($this->config['lado_totales'] === 'L') {
-            $totX = $mL;
-            $xIzq = $mL + $totW + 2;
-        }
+        [$xIzq, $izqW, $totX, $totW] = $this->columnasPie($cW, 74.0);
         $lh   = $this->altoLinea;
 
         $propinaActiva = in_array((string)($empresa['mostrar_propina_factura'] ?? 'false'), ['t', 'true', '1'], true)
@@ -1337,12 +1293,6 @@ class FacturaVentaPdfService
         }
 
         return $alto;
-    }
-
-    /** ¿Salen «Días Crédito» y «Plazo»? La empresa puede quitarlos cuando ningún pago tiene plazo. */
-    private function verPlazo(array $pagos): bool
-    {
-        return $this->ver('plazo_contado') || array_filter($pagos, static fn(array $p): bool => (int)($p['plazo'] ?? 0) > 0) !== [];
     }
 
     private function filaTotales(

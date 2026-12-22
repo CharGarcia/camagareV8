@@ -32,9 +32,7 @@ class DocumentoPersonalizacionRules
             $this->largo($col['titulo'] ?? '', P::LARGO_COLUMNA, 'El título de la columna "' . $def['titulo'] . '"');
         }
 
-        if (P::avanzado($tipo)) {
-            $this->avanzado($c);
-        }
+        $this->anchos($tipo, $c);
 
         $textos = is_array($c['textos'] ?? null) ? $c['textos'] : [];
         if (count($textos) > P::MAX_TEXTOS) {
@@ -53,7 +51,7 @@ class DocumentoPersonalizacionRules
     }
 
     /** Anchos de columna e información adicional que no se imprime. */
-    private function avanzado(array $c): void
+    private function anchos(string $tipo, array $c): void
     {
         $suma = 0.0;
         foreach (is_array($c['columnas'] ?? null) ? $c['columnas'] : [] as $col) {
@@ -67,7 +65,7 @@ class DocumentoPersonalizacionRules
             $suma += !empty($col['visible']) && $col['clave'] !== 'desc' ? (float) $mm : 0.0;
         }
         $hoja  = is_scalar($c['hoja'] ?? null) && isset(P::HOJAS[(string) $c['hoja']]) ? (string) $c['hoja'] : 'a4';
-        $cabe  = P::anchoUtil($hoja) - P::DESCRIPCION_MIN;
+        $cabe  = P::anchoUtil($tipo, $hoja) - P::DESCRIPCION_MIN;
         if ($suma > $cabe) {
             throw new Exception("Los anchos elegidos suman {$suma} mm y en esta hoja caben {$cabe} mm (el resto es para la Descripción).");
         }
