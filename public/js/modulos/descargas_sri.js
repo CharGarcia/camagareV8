@@ -1198,8 +1198,9 @@ function escHtml(str) {
 }
 
 
-// Marca la empresa activa como "pendiente de login" y abre el portal del SRI.
-// La extensión detecta el login, escribe RUC+clave y navega a Comprobantes recibidos.
+// El servidor ingresa al SRI con la empresa activa (el usuario solo ve el avance) y la extensión
+// abre Comprobantes recibidos con esa sesión. Con una extensión anterior a la 1.23.0, o si el
+// ingreso del servidor no está disponible, la extensión ingresa a la vista en el portal.
 function generarDescargaSri() {
     Swal.fire({
         title: 'Antes de continuar',
@@ -1214,24 +1215,112 @@ function generarDescargaSri() {
     });
 }
 
-function ejecutarGenerarDescargaSri() {
+// Pide algo a la extensión (content_sistema.js). null = no respondió: no está o es anterior.
+function pedirExtensionSri(tipo, datos, espera) {
+    return new Promise((resolve) => {
+        const id = Date.now() + '-' + Math.random();
+        const fin = (r) => { clearTimeout(reloj); window.removeEventListener('message', oir); resolve(r); };
+        const oir = (e) => {
+            if (e.source !== window || !e.data || e.data.source !== 'cmg-extension' || e.data.id !== id) return;
+            fin(e.data);
+        };
+        const reloj = setTimeout(() => fin(null), espera);
+        window.addEventListener('message', oir);
+        window.postMessage({ source: 'cmg-sistema', tipo, id, ...datos }, location.origin);
+    });
+}
+
+// Ingreso desde el servidor. Devuelve el resultado final, o null si se cortó la respuesta.
+async function ingresarSriDesdeServidor(onProgreso) {
+    let fin = null;
+    const leer = (linea) => {
+        let ev; try { ev = JSON.parse(linea); } catch (e) { return; }
+        if (ev.type === 'progress') onProgreso(ev.pct, ev.message);
+        else if (ev.type === 'finish') fin = ev;
+    };
+    try {
+        const resp = await fetch(`${BASE_URL}/modulos/descargas_sri/abrirSesionSriAjax`, { method: 'POST' });
+        const reader = resp.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            let p;
+            while ((p = buf.indexOf('\n')) >= 0) { leer(buf.slice(0, p)); buf = buf.slice(p + 1); }
+        }
+        leer(buf);
+    } catch (err) {
+        console.error(err);
+    }
+    return fin;
+}
+
+// Ingreso a la vista, como antes de la 1.23.0: marca la empresa y abre el portal.
+async function abrirSriALaVista(conExtension) {
+    const data = await fetch(`${BASE_URL}/modulos/descargas_sri/marcarLoginPendienteAjax`, { method: 'POST' }).then(r => r.json());
+    if (!data.ok) throw new Error(data.error || 'No se pudo iniciar la descarga.');
+    if (conExtension) {
+        // La abre la extensión: tras la espera, el navegador bloquearía un window.open.
+        const r = await pedirExtensionSri('abrir_sri', { respaldo: true }, 15000);
+        if (!r || !r.ok) throw new Error('La extensión no pudo abrir el SRI. Recargue esta página y vuelva a intentar.');
+        return;
+    }
+    window.open('https://srienlinea.sri.gob.ec/comprobantes-electronicos-internet/pages/consultas/recibidos/comprobantesRecibidos.jsf', '_blank');
+}
+
+let generandoDescargaSri = false;
+async function ejecutarGenerarDescargaSri() {
+    if (generandoDescargaSri) return;
+    generandoDescargaSri = true;
     const btn = document.getElementById('btnGenerarDescargaSri');
     if (btn) btn.disabled = true;
-    fetch(`${BASE_URL}/modulos/descargas_sri/marcarLoginPendienteAjax`, { method: 'POST' })
-        .then(r => r.json())
-        .then(data => {
-            if (btn) btn.disabled = false;
-            if (!data.ok) {
-                Swal.fire('Atención', data.error || 'No se pudo iniciar la descarga.', 'warning');
-                return;
-            }
-            window.open('https://srienlinea.sri.gob.ec/comprobantes-electronicos-internet/pages/consultas/recibidos/comprobantesRecibidos.jsf', '_blank');
-        })
-        .catch(err => {
-            if (btn) btn.disabled = false;
-            console.error(err);
-            Swal.fire('Error', 'Problema de conexión con el sistema.', 'error');
+    try {
+        const ext = await pedirExtensionSri('ping', {}, 1200);
+        if (ext && ext.recargar) {
+            await Swal.fire('Recargue la página', 'La extensión de Chrome se actualizó. Recargue esta página y vuelva a pulsar «Generar descarga del SRI».', 'info');
+            return;
+        }
+        if (!ext || !ext.ok) {
+            await abrirSriALaVista(false);
+            return;
+        }
+
+        Swal.fire({
+            title: 'Ingresando al SRI...',
+            html: '<div id="sri-sesion-progreso" class="small text-muted" role="status">Conectando con el SRI...</div>'
+                + '<div class="progress mt-2" style="height:6px;"><div id="sri-sesion-barra" class="progress-bar" style="width:5%"></div></div>'
+                + '<div class="small text-muted mt-2">Comprobantes recibidos se abrirá sola cuando esté lista. Puede tardar hasta un par de minutos.</div>',
+            allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false,
         });
+        const progreso = (pct, msg) => {
+            const t = document.getElementById('sri-sesion-progreso'); if (t) t.textContent = msg || '';
+            const b = document.getElementById('sri-sesion-barra'); if (b) b.style.width = Math.max(5, Math.min(100, pct || 0)) + '%';
+        };
+
+        const fin = await ingresarSriDesdeServidor(progreso);
+        if (fin && !fin.ok && !fin.respaldo) {
+            Swal.fire('Atención', fin.mensaje || 'No se pudo ingresar al SRI.', 'warning');
+            return;
+        }
+        if (!fin || !fin.ok) {
+            progreso(100, 'Se continuará en el portal del SRI...');
+            await abrirSriALaVista(true);
+            Swal.close();
+            return;
+        }
+        progreso(100, 'Abriendo Comprobantes recibidos...');
+        const r = await pedirExtensionSri('abrir_sri', {}, 60000);
+        if (!r || !r.ok) throw new Error((r && r.error) || 'La extensión no pudo abrir el SRI. Recargue esta página y vuelva a intentar.');
+        Swal.close();
+    } catch (err) {
+        console.error(err);
+        Swal.fire('Atención', err.message || 'Problema de conexión con el sistema.', 'warning');
+    } finally {
+        generandoDescargaSri = false;
+        if (btn) btn.disabled = false;
+    }
 }
 
 // "Descarga Automática" es ahora la pestaña activa por defecto. Antes su

@@ -124,6 +124,7 @@ class Application
                 'agenteRegistrarXmlsAjax',
                 'agenteClavesPendientesAjax',
                 'agenteLoginPendienteAjax',
+                'agenteTomarSesionSriAjax',
             ],
             // Red Contable: formulario público de postulación y verificación del correo.
             // Llevan su propia validación (token del formulario, campo trampa, límite por IP).

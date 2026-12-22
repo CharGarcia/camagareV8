@@ -260,11 +260,8 @@
             chrome.runtime.sendMessage({ tipo: 'cerrar_sesion' }, () => { void chrome.runtime.lastError; });
         } catch (e) { /* el contexto ya se estaba descargando */ }
 
-        setTimeout(() => {
-            window.close();
-            // Si el navegador no permite cerrar la pestaña, volver al inicio (pedirá login).
-            setTimeout(() => { try { location.href = 'https://srienlinea.sri.gob.ec/'; } catch (e) {} }, 500);
-        }, 400);
+        // background.js cierra la pestaña al terminar. Si no pudo, volver al inicio (pedirá login).
+        setTimeout(() => { location.href = 'https://srienlinea.sri.gob.ec/'; }, 3000);
     }
 
     // Aviso de estado/resultado (order 1 = arriba del todo).

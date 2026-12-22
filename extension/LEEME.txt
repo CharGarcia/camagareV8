@@ -4,8 +4,8 @@
 
 ¿QUÉ HACE?
   1) Desde el sistema CaMaGaRe pulsas "Generar descarga del SRI".
-  2) La extensión abre el portal del SRI, escribe sola tu RUC y tu clave, entra,
-     y te lleva directo a "Comprobantes electrónicos recibidos".
+  2) El sistema ingresa al SRI con tu RUC y tu clave, y la extensión abre
+     "Comprobantes electrónicos recibidos" cuando ya está lista.
   3) Tú eliges los filtros y CONSULTAS (resuelves el captcha como siempre).
   4) Aparece el botón azul "Enviar comprobantes al sistema": un clic y CaMaGaRe
      descarga y registra todos los comprobantes.
@@ -36,7 +36,7 @@ PASO 3 — Pega tu token (una sola vez; sirve para TODAS tus empresas)
 USO DIARIO
 --------------------------------------------------------------
   1) En el sistema elige la empresa y pulsa "Generar descarga del SRI".
-  2) Espera: la extensión entra sola y abre Comprobantes recibidos.
+  2) Espera: Comprobantes recibidos se abre sola en una pestaña nueva.
   3) Filtra, CONSULTA (resuelve el captcha) y pulsa "Enviar comprobantes al sistema".
   Para otra empresa: cambia la empresa en el sistema y repite. No tocas el token.
 

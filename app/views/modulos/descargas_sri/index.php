@@ -460,7 +460,7 @@ $rucEmpresa = htmlspecialchars($rucEmpresa ?? '');
                                     </button>
                                     <div class="small text-muted mt-3">
                                         <div class="fw-semibold mb-1">¿Qué hace este botón?</div>
-                                        <p class="mb-2">Abre el portal del SRI con el RUC y clave del SRI actual, y automáticamente se ubica en <strong>descargas de documentos recibidos</strong> para que el usuario seleccione <strong>año, mes, día y tipo de documento</strong> y dé clic en <strong>Consultar</strong>.</p>
+                                        <p class="mb-2">Ingresa al SRI con el RUC y la clave guardados de esta empresa y, cuando está listo, abre <strong>Comprobantes recibidos</strong> en una pestaña nueva para que el usuario seleccione <strong>año, mes, día y tipo de documento</strong> y dé clic en <strong>Consultar</strong>.</p>
                                         <p class="mb-2">Luego pulsa <strong>«Enviar comprobantes al sistema»</strong> en el portal.</p>
                                         <div class="accordion mt-2" id="accordionExtensionSri">
                                           <div class="accordion-item border border-secondary border-opacity-25 rounded-3 overflow-hidden">

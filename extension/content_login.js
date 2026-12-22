@@ -2,6 +2,8 @@
 
 /**
  * CaMaGaRe — Login automático + salto a comprobantes en el portal del SRI.
+ * RESPALDO desde la v1.23.0: normalmente el sistema ingresa al SRI y background.js abre la sesión
+ * ya iniciada; esto solo actúa si esa vía no estuvo disponible y el SRI muestra su ingreso.
  * Si el usuario pulsó "Generar descarga del SRI" (hay descarga marcada):
  *  - En el LOGIN: escribe RUC+clave una vez y entra; deja una marca de un solo uso.
  *  - En la PRIMERA página logueada (p.ej. el perfil): consume la marca y va a comprobantes UNA vez.

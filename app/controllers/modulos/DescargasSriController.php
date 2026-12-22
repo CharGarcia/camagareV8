@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\controllers\modulos;
 
+use App\Services\Sri\SriSesionPortalService;
 use App\Services\SriService;
 use App\Services\modulos\DescargaPdfService;
 use App\Services\modulos\DescargaSriVistaPreviaService;
@@ -1131,6 +1132,75 @@ class DescargasSriController extends BaseModuloController
 
         (new Usuario())->setLoginPendiente($idUsuario, $idEmpresa);
         echo json_encode(['ok' => true]);
+        exit;
+    }
+
+    /**
+     * Ingresa al SRI desde el servidor con la empresa activa y deja la sesión lista para que la
+     * extensión la recoja (agenteTomarSesionSriAjax). La página solo recibe el avance, nunca la
+     * sesión. Responde en líneas JSON: {type:'progress', pct, message} y {type:'finish', ...}.
+     */
+    public function abrirSesionSriAjax(): void
+    {
+        $this->requireCrear();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            exit;
+        }
+        $idUsuario = (int) ($_SESSION['id_usuario'] ?? 0);
+        $idEmpresa = (int) ($_SESSION['id_empresa'] ?? 0);
+        session_write_close();
+
+        ignore_user_abort(true); // el ingreso debe terminar y soltar sus candados
+        @set_time_limit(240);
+        @ini_set('zlib.output_compression', '0');
+        while (ob_get_level() > 0) {
+            @ob_end_clean();
+        }
+        header('Content-Type: application/x-ndjson; charset=utf-8');
+        header('Cache-Control: no-cache');
+        header('X-Accel-Buffering: no');
+
+        $enviar = static function (array $obj): void {
+            echo json_encode($obj, JSON_UNESCAPED_UNICODE) . "\n";
+            @flush();
+        };
+        try {
+            $res = SriSesionPortalService::crear()->abrir(
+                $idEmpresa,
+                $idUsuario,
+                static fn(int $pct, string $msg) => $enviar(['type' => 'progress', 'pct' => $pct, 'message' => $msg])
+            );
+        } catch (Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $res = ['ok' => false, 'respaldo' => true, 'mensaje' => 'No se pudo ingresar al SRI desde el sistema.'];
+        }
+        $enviar(['type' => 'finish'] + $res);
+        exit;
+    }
+
+    /**
+     * La extensión recoge la sesión del SRI que abrió abrirSesionSriAjax. Autenticado por el
+     * token personal del usuario. Se entrega UNA sola vez y dentro de los 2 minutos.
+     */
+    public function agenteTomarSesionSriAjax(): void
+    {
+        header('Content-Type: application/json');
+        header('Cache-Control: no-store');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            echo json_encode(['ok' => false, 'error' => 'Método no permitido.']);
+            exit;
+        }
+        $usuario = (new Usuario())->getPorAgenteToken(trim((string) ($_POST['agente_token'] ?? '')));
+        if (!$usuario) {
+            http_response_code(403);
+            echo json_encode(['ok' => false, 'error' => 'Token inválido.']);
+            exit;
+        }
+        $cookies = SriSesionPortalService::crear()->tomar((int) $usuario['id']);
+        echo json_encode($cookies === null
+            ? ['ok' => false, 'error' => 'No hay una sesión del SRI lista.']
+            : ['ok' => true, 'cookies' => $cookies]);
         exit;
     }
 

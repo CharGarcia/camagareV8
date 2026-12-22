@@ -53,6 +53,28 @@ class SriAnulacionRepository extends BaseRepository
         $st->execute([':e' => $idEmpresa]);
     }
 
+    /**
+     * Cupo de ingresos al SRI simultáneos en todo el servidor (cada uno abre un navegador).
+     * No espera: devuelve el número de cupo tomado o null si todos están ocupados.
+     */
+    public function tomarCupoSesion(int $cupos): ?int
+    {
+        $st = $this->db->prepare("SELECT pg_try_advisory_lock(hashtext('sri_sesion_cupo:' || :n))");
+        for ($n = 1; $n <= $cupos; $n++) {
+            $st->execute([':n' => $n]);
+            if ($st->fetchColumn()) {
+                return $n;
+            }
+        }
+        return null;
+    }
+
+    public function soltarCupoSesion(int $cupo): void
+    {
+        $st = $this->db->prepare("SELECT pg_advisory_unlock(hashtext('sri_sesion_cupo:' || :n))");
+        $st->execute([':n' => $cupo]);
+    }
+
     /** Solicitud viva para el comprobante (cualquier módulo), o null. */
     public function getViva(int $idEmpresa, string $claveAcceso): ?array
     {

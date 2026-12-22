@@ -31,7 +31,25 @@
         if (++intentos > 20) clearInterval(iv); // ~6s
     }, 300);
 
-    // 2) postMessage (compatibilidad).
+    // 2) Pedidos de Descargas SRI: 'ping' (¿hay extensión que abra el SRI sola?) y 'abrir_sri'.
+    //    La sesión del SRI nunca pasa por la página: la recoge background.js con el token.
+    window.addEventListener('message', (e) => {
+        if (e.source !== window || e.origin !== location.origin) return;
+        const d = e.data;
+        if (!d || d.source !== 'cmg-sistema' || !['ping', 'abrir_sri'].includes(d.tipo)) return;
+        const responder = (r) => window.postMessage({ source: 'cmg-extension', id: d.id, ...r }, location.origin);
+        try {
+            chrome.runtime.sendMessage({ tipo: d.tipo, respaldo: !!d.respaldo }, (resp) => {
+                const err = chrome.runtime.lastError;
+                responder(resp || { ok: false, error: err ? err.message : 'Sin respuesta.' });
+            });
+        } catch (err) {
+            // La extensión se actualizó con la página abierta: hay que recargarla.
+            responder({ ok: false, recargar: true });
+        }
+    });
+
+    // 3) postMessage (compatibilidad).
     window.addEventListener('message', (e) => {
         if (e.source !== window) return;
         const d = e.data;

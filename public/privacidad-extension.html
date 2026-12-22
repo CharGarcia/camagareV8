@@ -40,7 +40,7 @@
     </div>
   </header>
 
-  <p><em>Última actualización: 20 de julio de 2026.</em></p>
+  <p><em>Última actualización: 22 de diciembre de 2026.</em></p>
 
   <p>Esta política describe cómo la extensión <strong>«CaMaGaRe — Descarga SRI»</strong> trata la
   información. La extensión es una herramienta de trabajo que conecta el portal del SRI (Servicio de
@@ -54,7 +54,12 @@
         navegador (<code>chrome.storage.local</code>).</li>
     <li><strong>Credenciales del SRI (RUC y clave):</strong> la extensión las recibe de tu propio
         servidor CaMaGaRe únicamente para escribirlas en el formulario de inicio de sesión del portal
-        del SRI. <strong>No se almacenan</strong>: se usan en el momento y se descartan.</li>
+        del SRI. <strong>No se almacenan</strong>: se usan en el momento y se descartan.
+        Normalmente no hace falta: el ingreso lo hace tu sistema CaMaGaRe.</li>
+    <li><strong>Sesión del SRI iniciada por tu sistema:</strong> al pulsar «Generar descarga del SRI»,
+        tu servidor CaMaGaRe ingresa al SRI con la clave que guardaste, y la extensión recibe de él las
+        cookies de esa sesión para colocarlas en tu navegador y abrir «Comprobantes recibidos». Se
+        entregan una sola vez y el servidor no las conserva después de entregarlas.</li>
     <li><strong>Claves de acceso de los comprobantes:</strong> la extensión lee las claves de acceso
         (49 dígitos) que muestra la página de «Comprobantes electrónicos recibidos» del SRI y las
         envía a tu servidor CaMaGaRe para su registro.</li>
@@ -66,8 +71,9 @@
         totales. La extensión <strong>no almacena</strong> estos archivos: los transmite y los descarta.
         Antes de descargar, consulta a tu servidor qué comprobantes faltan, para no volver a bajar los
         que ya tienes.</li>
-    <li><strong>Cookies del SRI:</strong> al pulsar «Cerrar sesión SRI», la extensión elimina las
-        cookies del dominio del SRI en tu navegador para cerrar la sesión. No las lee ni las transmite.</li>
+    <li><strong>Cookies del SRI en tu navegador:</strong> al generar una descarga o al pulsar «Cerrar
+        sesión SRI», la extensión elimina las cookies del dominio del SRI para cerrar la sesión anterior.
+        No transmite a ningún lado las cookies de tu navegador.</li>
   </ul>
 
   <h2>Con quién se comparten</h2>
@@ -84,7 +90,7 @@
   <h2>Permisos</h2>
   <ul>
     <li><code>storage</code>: guardar el token y la URL del servidor.</li>
-    <li><code>cookies</code>: cerrar sesión en el SRI eliminando sus cookies.</li>
+    <li><code>cookies</code>: abrir la sesión del SRI que inició tu sistema y cerrar la anterior.</li>
     <li>Acceso a <code>*.sri.gob.ec</code>: operar dentro del portal del SRI (inicio de sesión, lectura
         de las claves de acceso y descarga del XML de cada comprobante).</li>
     <li>Acceso al dominio de tu sistema CaMaGaRe: recibir el token, consultar qué comprobantes faltan y

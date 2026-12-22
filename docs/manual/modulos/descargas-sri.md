@@ -5,8 +5,8 @@ categoria: Compras
 ruta_modulo: modulos/descargas-sri
 tipo: modulo
 visibilidad: todos
-etiquetas: descargas sri, vista previa, ver comprobante, consultar clave de acceso, pdf de la clave de acceso, imprimir comprobante del sri, ride del comprobante, detalle del documento, ver factura antes de registrar, cancelar carga, claves a no registrar, documentos para no descargar, lista negra, ignorar documento, no volver a descargar, documento anulado, factura anulada en el sri, emitida por error, otro establecimiento, alcance, comprobantes recibidos, xml, facturas de proveedores, importar compras, portal sri, empresas del sistema, documentos entre empresas, compra automática, factura entre empresas, adicional del item, detalle adicional, pdf, ride, leer pdf, cargar pdf, registrar desde pdf, comprobante sin xml, inteligencia artificial, clave de acceso, archivo txt, documento de más de un mes, sri no responde, no carga el documento, ingreso manual, registrar a mano, digitar comprobante, comprobante emitido sin xml, factura emitida en otro sistema, sin ia
-version: 1.23
+etiquetas: descargas sri, generar descarga del sri, ingresar al sri, entrar al sri, extensión de chrome, comprobantes recibidos del sri, no se abre el sri, vista previa, ver comprobante, consultar clave de acceso, pdf de la clave de acceso, imprimir comprobante del sri, ride del comprobante, detalle del documento, ver factura antes de registrar, cancelar carga, claves a no registrar, documentos para no descargar, lista negra, ignorar documento, no volver a descargar, documento anulado, factura anulada en el sri, emitida por error, otro establecimiento, alcance, comprobantes recibidos, xml, facturas de proveedores, importar compras, portal sri, empresas del sistema, documentos entre empresas, compra automática, factura entre empresas, adicional del item, detalle adicional, pdf, ride, leer pdf, cargar pdf, registrar desde pdf, comprobante sin xml, inteligencia artificial, clave de acceso, archivo txt, documento de más de un mes, sri no responde, no carga el documento, ingreso manual, registrar a mano, digitar comprobante, comprobante emitido sin xml, factura emitida en otro sistema, sin ia
+version: 1.24
 orden: 50
 estado: activo
 ---
@@ -23,6 +23,30 @@ tal como lo entrega el SRI.
 
 Desde ahí, los comprobantes se pueden registrar como compras sin volver a
 escribir nada.
+
+## Generar descarga del SRI
+
+Requiere Google Chrome con la **extensión de CaMaGaRe** (se instala una sola vez
+desde esta pantalla) y la clave del SRI guardada en *Contraseña SRI*.
+
+1. Elija la empresa y pulse **Generar descarga del SRI**.
+2. El sistema ingresa al SRI. Usted solo ve el avance; no aparecen las pantallas
+   de ingreso. Puede tardar hasta un par de minutos.
+3. **Comprobantes recibidos** se abre sola en una pestaña nueva cuando está lista.
+4. Elija año, mes, día y tipo de documento, y pulse **Consultar**.
+5. Pulse el botón azul **Enviar comprobantes al sistema**, que aparece cuando la
+   consulta muestra resultados. Repita los pasos 4 y 5 para otros períodos.
+
+Tenga en cuenta:
+
+- Si tenía abierta una sesión del SRI en ese Chrome, **se cierra**: puede ser de
+  otra empresa.
+- Si el ingreso desde el sistema no está disponible, o la extensión es anterior a
+  la **1.23.0**, el portal se abre a la vista y la extensión escribe el RUC y la
+  clave, como antes.
+- Si el SRI rechaza la clave, el sistema **no vuelve a intentar** hasta que un
+  administrador la actualice en *Contraseña SRI*, para que el SRI no bloquee al
+  usuario.
 
 ## Duplicados
 
@@ -503,6 +527,7 @@ se escribe una nueva; no hay forma de recuperarla desde el sistema.
 
 ## Historial de cambios
 
+- **1.24** (22-12-2026) — **Generar descarga del SRI** ya no muestra las pantallas de ingreso: el sistema ingresa al SRI y Comprobantes recibidos se abre sola cuando está lista. Requiere la extensión de Chrome **1.23.0**; con una anterior funciona como antes. Ver *Generar descarga del SRI*.
 - **1.23** (17-12-2026) — **Por Clave de Acceso**: la ventana del comprobante tiene un botón **PDF** que genera el RIDE desde el XML, sin registrar nada (factura, liquidación, nota de crédito, nota de débito y retención). Ver *PDF del comprobante consultado*.
 - **1.22** (10-12-2026) — **Por Clave de Acceso** ya no registra de inmediato: el botón **Consultar** abre una ventana con todo el documento (emisor, comprador, detalle de ítems, impuestos, pagos, retenciones e información adicional) y el usuario decide **Registrar** o **Cancelar**.
 - **1.21** (02-12-2026) — La **retención automática** usa la serie elegida en la ficha del proveedor o, si no hay, la primera serie con el secuencial de *Retenciones de compras*. Antes tomaba la primera serie del primer establecimiento aunque no emitiera retenciones, y el consecutivo salía mal.
