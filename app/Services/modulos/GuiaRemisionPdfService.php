@@ -17,6 +17,8 @@ use TCPDF;
  */
 class GuiaRemisionPdfService
 {
+    use \App\Traits\DisenoDocumentoPdfTrait;
+
     private TCPDF $pdf;
 
     private float $marginL  = 10;
@@ -35,6 +37,11 @@ class GuiaRemisionPdfService
         '06' => 'GUÍA DE REMISIÓN',
         '07' => 'COMPROBANTE DE RETENCIÓN',
     ];
+
+    private function tipoDiseno(): string
+    {
+        return 'guia_remision';
+    }
 
     /**
      * @param string $outputDest Destino TCPDF: 'D' descarga, 'I' inline, 'S' string.
@@ -70,6 +77,19 @@ class GuiaRemisionPdfService
         $this->decCantidad = max(0, min(6, (int)($empresa['decimales_cantidad'] ?? 2)));
         $cabecera          = $this->completarDatosSri($cabecera);
 
+        // Diseño elegido por la empresa (Plantillas PDF → Personalizar guía de remisión).
+        $this->cargarDiseno((int)($cabecera['id_empresa'] ?? 0));
+        $this->letraPequena();
+        if (!$this->ver('transportista_correo')) {
+            $cabecera['transportista_email'] = '';
+        }
+        if (!$this->ver('observaciones')) {
+            $cabecera['observaciones'] = '';
+        }
+        if (!$this->ver('leyenda')) {
+            $empresa['leyenda_pdf_titulo'] = $empresa['leyenda_pdf_mensaje'] = '';
+        }
+
         $this->pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
         $this->pdf->SetCreator('Sistema');
         $this->pdf->SetAuthor($empresa['nombre'] ?? '');
@@ -79,13 +99,15 @@ class GuiaRemisionPdfService
         $this->pdf->setPrintHeader(false);
         $this->pdf->setPrintFooter(false);
         $this->pdf->AddPage();
-        $this->pdf->SetFont('helvetica', '', 8);
+        $this->pdf->SetFont($this->fuente, '', 8);
 
         $y = $this->dibujarEncabezado($empresa, $cabecera);
         $y = $this->dibujarTransportista($cabecera, $y + 2);
         $y = $this->dibujarDestinatario($cabecera, $y + 2);
         $y = $this->dibujarDetalle($detalles, $y + 2);
-        $this->dibujarPie($cabecera, $infoAdicional, $empresa, $y + 2);
+        // Textos, QR y firmas de la empresa: pasan solos a otra hoja si no caben.
+        $this->dibujarExtras($this->dibujarPie($cabecera, $infoAdicional, $empresa, $y + 2));
+        $this->decorarPaginas();
     }
 
     // ─── ENCABEZADO ──────────────────────────────────────────────────────────
@@ -102,7 +124,7 @@ class GuiaRemisionPdfService
         $yLogo = $yTop;
 
         $boxHeight      = 73.5;
-        $logoAreaHeight = $boxHeight * 0.40;
+        $logoAreaHeight = $boxHeight * $this->parteLogo();
 
         // Logo (misma resolución de rutas que la factura)
         $logoPath = '';
@@ -130,12 +152,14 @@ class GuiaRemisionPdfService
         }
 
         $pdf->SetLineWidth(0.3);
-        $pdf->SetDrawColor(0, 0, 0);
+        // El modelo moderno usa líneas gris claro; el resto, negras.
+        $linea = $this->config['modelo'] === 'moderno' ? 185 : 0;
+        $pdf->SetDrawColor($linea, $linea, $linea);
 
         if ($logoPath) {
-            $pdf->Image($logoPath, $mL + 2, $yLogo + 2, $izqW - 4, $logoAreaHeight - 4, '', '', '', false, 300, '', false, false, 0, 'CM');
+            $pdf->Image($logoPath, $mL + 2, $yLogo + 2, $izqW - 4, $logoAreaHeight - 4, '', '', '', false, 300, '', false, false, 0, $this->ajusteLogo());
         } else {
-            $pdf->SetFont('helvetica', 'B', 18);
+            $pdf->SetFont($this->fuente, 'B', 18);
             $pdf->SetTextColor(160, 160, 160);
             $pdf->SetXY($mL + 2, $yLogo + ($logoAreaHeight / 2) - 5);
             $pdf->Cell($izqW - 4, 15, 'SIN LOGO', 0, 1, 'C');
@@ -150,13 +174,13 @@ class GuiaRemisionPdfService
         $nomComercial = trim($empresa['nombre_comercial'] ?? '');
         $nomRazon     = trim($empresa['nombre'] ?? '');
         if ($nomComercial) {
-            $pdf->SetFont('helvetica', 'B', 9);
+            $pdf->SetFont($this->fuente, 'B', 9);
             $pdf->SetXY($mL + 2, $yIzq);
             $pdf->MultiCell($izqW - 4, 5, $nomComercial, 0, 'L', false, 1);
             $yIzq = $pdf->GetY();
         }
         if ($nomRazon && $nomRazon !== $nomComercial) {
-            $pdf->SetFont('helvetica', '', 8);
+            $pdf->SetFont($this->fuente, '', 8);
             $pdf->SetXY($mL + 2, $yIzq);
             $pdf->MultiCell($izqW - 4, 4.5, $nomRazon, 0, 'L', false, 1);
             $yIzq = $pdf->GetY();
@@ -165,9 +189,9 @@ class GuiaRemisionPdfService
         $dirMat = trim($empresa['direccion_matriz'] ?? $empresa['direccion'] ?? '');
         if ($dirMat) {
             $pdf->SetXY($mL + 2, $yIzq);
-            $pdf->SetFont('helvetica', 'B', 7);
+            $pdf->SetFont($this->fuente, 'B', 7);
             $pdf->Cell(22, 4, 'Dirección Matriz:', 0, 0, 'L');
-            $pdf->SetFont('helvetica', '', 7);
+            $pdf->SetFont($this->fuente, '', 7);
             $pdf->MultiCell($izqW - 26, 4, $dirMat, 0, 'L', false, 1);
             $yIzq = $pdf->GetY();
         }
@@ -178,12 +202,12 @@ class GuiaRemisionPdfService
         if ($dirSuc) {
             $yBefore = $pdf->GetY();
             $pdf->SetXY($mL + 2, $yBefore);
-            $pdf->SetFont('helvetica', 'B', 7);
+            $pdf->SetFont($this->fuente, 'B', 7);
             $pdf->MultiCell(20, 3.5, "Dirección\nSucursal:", 0, 'L', false, 1);
             $yAfterLabel = $pdf->GetY();
 
             $pdf->SetXY($mL + 22, $yBefore);
-            $pdf->SetFont('helvetica', '', 7);
+            $pdf->SetFont($this->fuente, '', 7);
             $pdf->MultiCell($izqW - 24, 3.5, $dirSuc, 0, 'L', false, 1);
             $yAfterValue = $pdf->GetY();
             $yIzq = max($yAfterLabel, $yAfterValue);
@@ -192,9 +216,9 @@ class GuiaRemisionPdfService
         $resCont = trim($empresa['resolucion_contribuyente'] ?? '');
         if ($resCont) {
             $pdf->SetXY($mL + 2, $yIzq);
-            $pdf->SetFont('helvetica', '', 7.5);
+            $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->Cell(30, 4.5, 'Contribuyente Especial', 0, 0, 'L');
-            $pdf->SetFont('helvetica', 'B', 7.5);
+            $pdf->SetFont($this->fuente, 'B', 7.5);
             $pdf->Cell($izqW - 32, 4.5, $resCont, 0, 1, 'L');
             $yIzq = $pdf->GetY();
         }
@@ -202,18 +226,18 @@ class GuiaRemisionPdfService
         $oblStr  = strtoupper(trim((string)($empresa['obligado_contabilidad'] ?? 'NO')));
         $oblabel = ($oblStr === 'SI' || $oblStr === '1' || $oblStr === 'TRUE') ? 'SI' : 'NO';
         $pdf->SetXY($mL + 2, $yIzq);
-        $pdf->SetFont('helvetica', '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->Cell(55, 4.5, 'OBLIGADO A LLEVAR CONTABILIDAD', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->Cell($izqW - 57, 4.5, $oblabel, 0, 1, 'L');
         $yIzq = $pdf->GetY() + 1;
 
         $agenteRet = trim((string)($empresa['agente_retencion'] ?? ''));
         if ($agenteRet !== '' && $agenteRet !== '0' && strtoupper($agenteRet) !== 'NO' && strtoupper($agenteRet) !== 'N/A') {
             $pdf->SetXY($mL + 2, $yIzq);
-            $pdf->SetFont('helvetica', '', 7.5);
+            $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->Cell(55, 4.5, 'Agente de Retención Resolución No.', 0, 0, 'L');
-            $pdf->SetFont('helvetica', 'B', 7.5);
+            $pdf->SetFont($this->fuente, 'B', 7.5);
             $pdf->Cell($izqW - 57, 4.5, $agenteRet, 0, 1, 'L');
             $yIzq = $pdf->GetY() + 1;
         }
@@ -222,7 +246,7 @@ class GuiaRemisionPdfService
         $rimpe = \App\Helpers\SriEmisorHelper::regimenRimpeLeyenda($empresa);
         if ($rimpe) {
             $pdf->SetXY($mL + 2, $yIzq);
-            $pdf->SetFont('helvetica', 'B', 7.5);
+            $pdf->SetFont($this->fuente, 'B', 7.5);
             $pdf->MultiCell($izqW - 4, 4.5, $rimpe, 0, 'L', false, 1);
             $yIzq = $pdf->GetY() + 1;
         }
@@ -232,26 +256,30 @@ class GuiaRemisionPdfService
         // ── Caja derecha (datos del comprobante) ─────────────────────────────
         $yDer = $yTop;
 
-        $pdf->SetFont('helvetica', '', 8);
+        $pdf->SetFont($this->fuente, '', 8);
         $pdf->SetXY($derX + 2, $yDer + 2);
         $pdf->Cell(14, 5, 'R.U.C.:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 8);
+        $pdf->SetFont($this->fuente, 'B', 8);
         $pdf->Cell($derW - 16, 5, $empresa['ruc'] ?? '', 0, 1, 'L');
         $yDer += 8;
 
         // GUÍA DE REMISIÓN (título)
-        $pdf->SetFont('helvetica', 'B', 13);
+        $pdf->SetFont($this->fuente, 'B', 13);
         $pdf->SetXY($derX + 2, $yDer);
+        if ($this->acento !== null && !$this->acentoClaro()) {
+            $pdf->SetTextColor(...$this->acento);
+        }
         $pdf->Cell($derW - 4, 7, 'GUÍA DE REMISIÓN', 0, 1, 'L');
+        $this->textoNormal();
         $yDer += 7;
 
-        $pdf->SetFont('helvetica', '', 8);
+        $pdf->SetFont($this->fuente, '', 8);
         $pdf->SetXY($derX + 2, $yDer);
         $pdf->Cell(7, 5, 'No.', 0, 0, 'L');
         $pdf->Cell($derW - 9, 5, $this->numeroGuia($cabecera), 0, 1, 'L');
         $yDer += 6;
 
-        $pdf->SetFont('helvetica', '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->SetXY($derX + 2, $yDer);
         $pdf->Cell($derW - 4, 4.5, 'NÚMERO DE AUTORIZACIÓN', 0, 1, 'L');
         $yDer += 5;
@@ -260,7 +288,7 @@ class GuiaRemisionPdfService
         $claveAcceso = trim((string)($cabecera['clave_acceso'] ?? ''));
         $numAut      = trim((string)($cabecera['numero_autorizacion'] ?? '')) ?: $claveAcceso;
         if ($numAut) {
-            $pdf->SetFont('helvetica', '', 7);
+            $pdf->SetFont($this->fuente, '', 7);
             $pdf->SetXY($derX + 2, $yDer);
             $pdf->MultiCell($derW - 4, 4, $numAut, 0, 'L', false, 1);
             $yDer = $pdf->GetY() + 1;
@@ -270,7 +298,7 @@ class GuiaRemisionPdfService
             $ts        = strtotime((string)$cabecera['fecha_autorizacion']);
             $fechaAut  = $ts ? date('d/m/Y H:i:s', $ts) : (string)$cabecera['fecha_autorizacion'];
             $pdf->SetXY($derX + 2, $yDer);
-            $pdf->SetFont('helvetica', '', 7.5);
+            $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->Cell(32, 4.5, 'FECHA Y HORA DE', 0, 0, 'L');
             $pdf->Cell($derW - 34, 4.5, $fechaAut, 0, 1, 'L');
             $yDer += 4.5;
@@ -282,34 +310,35 @@ class GuiaRemisionPdfService
         $tipoAmb  = (string)($cabecera['tipo_ambiente'] ?? $empresa['tipo_ambiente'] ?? '1');
         $ambiente = ($tipoAmb === '2') ? 'PRODUCCIÓN' : 'PRUEBAS';
         $pdf->SetXY($derX + 2, $yDer);
-        $pdf->SetFont('helvetica', '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->Cell(22, 4.5, 'AMBIENTE:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->Cell($derW - 24, 4.5, $ambiente, 0, 1, 'L');
         $yDer += 4.5;
 
         $emisionCode = (string)($cabecera['tipo_emision'] ?? $empresa['tipo_emision'] ?? '1');
         $tipoEmision = ($emisionCode === '2') ? 'INDISPONIBILIDAD' : 'NORMAL';
         $pdf->SetXY($derX + 2, $yDer);
-        $pdf->SetFont('helvetica', '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->Cell(22, 4.5, 'EMISIÓN:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->Cell($derW - 24, 4.5, $tipoEmision, 0, 1, 'L');
         $yDer += 5;
 
-        $pdf->SetFont('helvetica', '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->SetXY($derX + 2, $yDer);
         $pdf->Cell($derW - 4, 4.5, 'CLAVE DE ACCESO', 0, 1, 'L');
         $yDer += 5;
 
         if ($claveAcceso) {
             $barcodeH = 12;
+            // Centrado en el recuadro, con 4 mm libres a cada lado para que el lector lo reconozca.
             $pdf->write1DBarcode(
-                $claveAcceso, 'C128', $derX + 2, $yDer, $derW - 1, $barcodeH, 0.4,
-                ['position' => 'R', 'text' => false, 'stretcharray' => '', 'stretch' => true], 'N'
+                $claveAcceso, 'C128', $derX + 4, $yDer, $derW - 8, $barcodeH, 0.4,
+                ['position' => '', 'text' => false, 'stretcharray' => '', 'stretch' => true], 'N'
             );
             $yDer += $barcodeH + 1;
-            $pdf->SetFont('helvetica', '', 5.5);
+            $pdf->SetFont($this->fuente, '', 5.5);
             $pdf->SetXY($derX + 2, $yDer);
             $pdf->Cell($derW - 4, 3.5, $claveAcceso, 0, 1, 'C');
             $yDer += 4;
@@ -341,10 +370,10 @@ class GuiaRemisionPdfService
         $yBox = $y;
 
         // Fila 1: Razón Social / Nombres y Apellidos del transportista
-        $pdf->SetFont('helvetica', '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->SetXY($mL + 2, $yBox + 1.5);
         $pdf->Cell(48, $lh, 'Razón Social / Nombres Transportista:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->Cell($cW - 50, $lh, $cab['transportista_nombre'] ?? '', 0, 1, 'L');
         $yBox += $lh + 1;
 
@@ -353,50 +382,50 @@ class GuiaRemisionPdfService
         // coma o espacio: se imprime uno por línea para que ninguno se corte.
         $correos = preg_split('/[\s,;]+/', trim((string)($cab['transportista_email'] ?? '')), -1, PREG_SPLIT_NO_EMPTY) ?: [];
         if ($correos) {
-            $pdf->SetFont('helvetica', '', 7.5);
+            $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->SetXY($mL + 2, $yBox + 1);
             $pdf->Cell(48, $lh, 'Correo Transportista:', 0, 0, 'L');
-            $pdf->SetFont('helvetica', 'B', 7.5);
+            $pdf->SetFont($this->fuente, 'B', 7.5);
             $pdf->MultiCell($cW - 52, $lh, implode("\n", $correos), 0, 'L', false, 1);
             $yBox = max($pdf->GetY(), $yBox + $lh) + 1;
         }
 
         // Fila 2: Identificación | Placa | Fecha emisión
-        $pdf->SetFont('helvetica', '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->SetXY($mL + 2, $yBox + 1);
         $pdf->Cell(20, $lh, 'Identificación:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->Cell(40, $lh, $cab['transportista_ruc'] ?? '', 0, 0, 'L');
 
-        $pdf->SetFont('helvetica', '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->Cell(25, $lh, 'Placa / Matrícula:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->Cell(30, $lh, mb_strtoupper((string)($cab['placa'] ?? '')), 0, 0, 'L');
 
-        $pdf->SetFont('helvetica', '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->Cell(22, $lh, 'Fecha emisión:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->Cell($cW - 141, $lh, $fechaEmi, 0, 1, 'L');
         $yBox += $lh + 1;
 
         // Fila 3: Fecha inicio | Fecha fin del transporte
-        $pdf->SetFont('helvetica', '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->SetXY($mL + 2, $yBox + 1);
         $pdf->Cell(35, $lh, 'Fecha inicio transporte:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->Cell(25, $lh, $fechaIni, 0, 0, 'L');
 
-        $pdf->SetFont('helvetica', '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->Cell(32, $lh, 'Fecha fin transporte:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->Cell($cW - 96, $lh, $fechaFin, 0, 1, 'L');
         $yBox += $lh + 1;
 
         // Fila 4: Punto de partida
-        $pdf->SetFont('helvetica', '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->SetXY($mL + 2, $yBox + 1);
         $pdf->Cell(25, $lh, 'Punto de partida:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->MultiCell($cW - 29, $lh, $cab['direccion_partida'] ?? '', 0, 'L', false, 1);
         $yBox = max($pdf->GetY(), $yBox + $lh) + 1;
 
@@ -415,41 +444,44 @@ class GuiaRemisionPdfService
         $yBox = $y;
 
         // Fila 1: Razón Social / Nombres y Apellidos del destinatario
-        $pdf->SetFont('helvetica', '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->SetXY($mL + 2, $yBox + 1.5);
         $pdf->Cell(48, $lh, 'Razón Social / Nombres Destinatario:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->Cell($cW - 50, $lh, $cab['cliente_nombre'] ?? '', 0, 1, 'L');
         $yBox += $lh + 1;
 
         // Fila 2: Identificación | Cód. establecimiento destino
-        $pdf->SetFont('helvetica', '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->SetXY($mL + 2, $yBox + 1);
         $pdf->Cell(20, $lh, 'Identificación:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->Cell(40, $lh, $cab['cliente_ruc'] ?? '', 0, 0, 'L');
 
-        $pdf->SetFont('helvetica', '', 7.5);
-        $pdf->Cell(40, $lh, 'Cód. establecimiento destino:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 7.5);
-        $pdf->Cell($cW - 104, $lh, $cab['cod_establecimiento_destino'] ?? '', 0, 1, 'L');
+        $codDestino = (string)($cab['cod_establecimiento_destino'] ?? '');
+        if ($this->ver('destino_vacio') || trim($codDestino) !== '') {
+            $pdf->SetFont($this->fuente, '', 7.5);
+            $pdf->Cell(40, $lh, 'Cód. establecimiento destino:', 0, 0, 'L');
+            $pdf->SetFont($this->fuente, 'B', 7.5);
+            $pdf->Cell($cW - 104, $lh, $codDestino, 0, 1, 'L');
+        }
         $yBox += $lh + 1;
 
         // Fila 3: Punto de llegada (dirección de destino; si no hay, la del cliente)
         $dirDestino = trim((string)($cab['direccion_destino'] ?? ''));
         if ($dirDestino === '') $dirDestino = trim((string)($cab['cliente_direccion'] ?? ''));
-        $pdf->SetFont('helvetica', '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->SetXY($mL + 2, $yBox + 1);
         $pdf->Cell(25, $lh, 'Punto de llegada:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->MultiCell($cW - 29, $lh, $dirDestino, 0, 'L', false, 1);
         $yBox = max($pdf->GetY(), $yBox + $lh) + 1;
 
         // Fila 4: Motivo del traslado
-        $pdf->SetFont('helvetica', '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->SetXY($mL + 2, $yBox);
         $pdf->Cell(28, $lh, 'Motivo del traslado:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->MultiCell($cW - 32, $lh, $cab['motivo_traslado'] ?? '', 0, 'L', false, 1);
         $yBox = max($pdf->GetY(), $yBox + $lh);
 
@@ -457,15 +489,15 @@ class GuiaRemisionPdfService
         $ruta      = trim((string)($cab['ruta'] ?? ''));
         $docAduana = trim((string)($cab['doc_aduanero_unico'] ?? ''));
         if ($ruta !== '' || $docAduana !== '') {
-            $pdf->SetFont('helvetica', '', 7.5);
+            $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->SetXY($mL + 2, $yBox);
             $pdf->Cell(12, $lh, 'Ruta:', 0, 0, 'L');
-            $pdf->SetFont('helvetica', 'B', 7.5);
+            $pdf->SetFont($this->fuente, 'B', 7.5);
             $pdf->Cell(68, $lh, $ruta, 0, 0, 'L');
 
-            $pdf->SetFont('helvetica', '', 7.5);
+            $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->Cell(38, $lh, 'Documento aduanero único:', 0, 0, 'L');
-            $pdf->SetFont('helvetica', 'B', 7.5);
+            $pdf->SetFont($this->fuente, 'B', 7.5);
             $pdf->Cell($cW - 122, $lh, $docAduana, 0, 1, 'L');
             $yBox += $lh;
         }
@@ -478,28 +510,28 @@ class GuiaRemisionPdfService
             $autSust   = trim((string)($cab['num_autorizacion_doc_sustento'] ?? ''));
             $fechaSust = $this->fechaCorta($cab['fecha_emision_doc_sustento'] ?? null);
 
-            $pdf->SetFont('helvetica', '', 7.5);
+            $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->SetXY($mL + 2, $yBox);
             $pdf->Cell(30, $lh, 'Doc. de sustento:', 0, 0, 'L');
-            $pdf->SetFont('helvetica', 'B', 7.5);
+            $pdf->SetFont($this->fuente, 'B', 7.5);
             $pdf->Cell(35, $lh, $tipoSust, 0, 0, 'L');
 
-            $pdf->SetFont('helvetica', '', 7.5);
+            $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->Cell(10, $lh, 'No.:', 0, 0, 'L');
-            $pdf->SetFont('helvetica', 'B', 7.5);
+            $pdf->SetFont($this->fuente, 'B', 7.5);
             $pdf->Cell(35, $lh, $numSust, 0, 0, 'L');
 
-            $pdf->SetFont('helvetica', '', 7.5);
+            $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->Cell(22, $lh, 'Fecha emisión:', 0, 0, 'L');
-            $pdf->SetFont('helvetica', 'B', 7.5);
+            $pdf->SetFont($this->fuente, 'B', 7.5);
             $pdf->Cell($cW - 136, $lh, $fechaSust, 0, 1, 'L');
             $yBox += $lh;
 
             if ($autSust !== '') {
-                $pdf->SetFont('helvetica', '', 7.5);
+                $pdf->SetFont($this->fuente, '', 7.5);
                 $pdf->SetXY($mL + 2, $yBox);
                 $pdf->Cell(45, $lh, 'Autorización doc. de sustento:', 0, 0, 'L');
-                $pdf->SetFont('helvetica', 'B', 7);
+                $pdf->SetFont($this->fuente, 'B', 7);
                 $pdf->Cell($cW - 49, $lh, $autSust, 0, 1, 'L');
                 $yBox += $lh;
             }
@@ -525,6 +557,10 @@ class GuiaRemisionPdfService
             ['key' => 'desc', 'titulo' => "Descripción",     'w' => 105, 'align' => 'L'],
         ];
 
+        // Columnas elegidas por la empresa: el ancho de la oculta lo toma la Descripción.
+        $cols     = $this->columnasElegidas($cols, $detalles);
+        $compacto = $this->config['modelo'] === 'compacto';
+
         // Ajustar Descripción para que la suma sea exactamente contentW
         $sumaW = array_sum(array_column($cols, 'w'));
         if ($sumaW !== (int)$cW) {
@@ -534,18 +570,22 @@ class GuiaRemisionPdfService
             unset($c);
         }
 
+        $wDesc = array_column($cols, 'w', 'key')['desc'];
+
         // Encabezado (2 líneas)
-        $pdf->SetFont('helvetica', 'B', 6.5);
-        $pdf->SetFillColor(230, 230, 230);
+        $hdrH = $compacto ? 6.4 : 7.6;
+        $pdf->SetFont($this->fuente, 'B', $compacto ? 6.0 : 6.5);
+        $this->rellenoTitulo();
         $pdf->SetXY($mL, $y);
         foreach ($cols as $col) {
-            $pdf->MultiCell($col['w'], 7.6, $col['titulo'], 1, 'C', true, 0, '', '', true, 0, false, true, 7.6, 'M');
+            $pdf->MultiCell($col['w'], $hdrH, $col['titulo'], $this->borde, 'C', true, 0, '', '', true, 0, false, true, $hdrH, 'M', $col['propio'] ?? false);
         }
         $pdf->Ln();
-        $y += 7.6;
+        $y += $hdrH;
 
         // Filas
-        $pdf->SetFont('helvetica', '', 7);
+        $this->textoNormal();
+        $pdf->SetFont($this->fuente, '', $this->fCuerpo);
         $altColor = false;
 
         foreach ($detalles as $d) {
@@ -560,8 +600,12 @@ class GuiaRemisionPdfService
                 'desc' => $d['descripcion'] ?? '',
             ];
 
-            $nDesc = max(1, (int)ceil($pdf->GetStringWidth($vals['desc']) / ($cols[3]['w'] - 2)));
-            $ch    = max(5, $nDesc * 4.5);
+            if ($compacto) {
+                $ch = max($this->altoMin, $pdf->getNumLines($vals['desc'], $wDesc) * $this->lCuerpo);
+            } else {
+                $nDesc = max(1, (int)ceil($pdf->GetStringWidth($vals['desc']) / ($wDesc - 2)));
+                $ch    = max(5, $nDesc * 4.5);
+            }
 
             // Salto de página manual: la fila no debe partirse a la mitad.
             if ($pdf->GetY() + $ch > $pdf->getPageHeight() - $pdf->getBreakMargin()) {
@@ -576,9 +620,9 @@ class GuiaRemisionPdfService
                 $val = $vals[$col['key']];
                 $pdf->SetXY($xCur, $yRow);
                 if ($col['key'] === 'desc') {
-                    $pdf->MultiCell($col['w'], $ch, $val, 1, $col['align'], true, 0, '', '', true, 0, false, true, 0, 'M');
+                    $pdf->MultiCell($col['w'], $ch, $val, $this->borde, $col['align'], true, 0, '', '', true, 0, false, true, 0, 'M');
                 } else {
-                    $pdf->Cell($col['w'], $ch, $val, 1, 0, $col['align'], true);
+                    $pdf->Cell($col['w'], $ch, $val, $this->borde, 0, $col['align'], true);
                 }
                 $xCur += $col['w'];
             }
@@ -590,48 +634,48 @@ class GuiaRemisionPdfService
 
     // ─── PIE ─────────────────────────────────────────────────────────────────
     // Información adicional + Observaciones + leyenda configurada por la empresa.
-    private function dibujarPie(array $cab, array $infoAdicional, array $empresa, float $y): void
+    private function dibujarPie(array $cab, array $infoAdicional, array $empresa, float $y): float
     {
         $pdf = $this->pdf;
         $mL  = $this->marginL;
         $cW  = $this->contentW;
-        $lh  = 5;
+        $lh  = $this->altoLinea;
 
         if ($y > 250) { $pdf->AddPage(); $y = 12; }
 
         $izqW = $cW;
 
         if (!empty($infoAdicional)) {
-            $pdf->SetFont('helvetica', 'B', 7.5);
-            $pdf->SetFillColor(230, 230, 230);
+            $pdf->SetFont($this->fuente, 'B', 7.5);
+            $this->rellenoTitulo();
             $pdf->SetXY($mL, $y);
-            $pdf->Cell($izqW, $lh, 'Información Adicional', 1, 1, 'C', true);
+            $pdf->Cell($izqW, $lh, 'Información Adicional', $this->borde, 1, 'C', true);
             $y += $lh;
 
             $etiqW = 45;
             $valIW = $izqW - $etiqW;
-            $pdf->SetFillColor(255, 255, 255);
+            $this->rellenoBlanco();
             foreach ($infoAdicional as $info) {
                 $pdf->SetXY($mL, $y);
-                $pdf->SetFont('helvetica', 'B', 7);
-                $pdf->Cell($etiqW, $lh, $info['nombre'] ?? '', 1, 0, 'L');
-                $pdf->SetFont('helvetica', '', 7);
-                $pdf->MultiCell($valIW, $lh, $info['valor'] ?? '', 1, 'L', false, 1);
+                $pdf->SetFont($this->fuente, 'B', 7);
+                $pdf->Cell($etiqW, $lh, $info['nombre'] ?? '', $this->borde, 0, 'L');
+                $pdf->SetFont($this->fuente, '', 7);
+                $pdf->MultiCell($valIW, $lh, $info['valor'] ?? '', $this->borde, 'L', false, 1);
                 $y = $pdf->GetY();
             }
         }
 
         if (!empty($cab['observaciones'])) {
             $y += 1;
-            $pdf->SetFont('helvetica', 'B', 7.5);
-            $pdf->SetFillColor(230, 230, 230);
+            $pdf->SetFont($this->fuente, 'B', 7.5);
+            $this->rellenoTitulo();
             $pdf->SetXY($mL, $y);
-            $pdf->Cell($izqW, $lh, 'Observaciones', 1, 1, 'C', true);
+            $pdf->Cell($izqW, $lh, 'Observaciones', $this->borde, 1, 'C', true);
             $y += $lh;
-            $pdf->SetFont('helvetica', '', 7);
-            $pdf->SetFillColor(255, 255, 255);
+            $pdf->SetFont($this->fuente, '', 7);
+            $this->rellenoBlanco();
             $pdf->SetXY($mL, $y);
-            $pdf->MultiCell($izqW, 4.5, $cab['observaciones'], 1, 'L', false, 1);
+            $pdf->MultiCell($izqW, 4.5, $cab['observaciones'], $this->borde, 'L', false, 1);
             $y = $pdf->GetY();
         }
 
@@ -645,19 +689,22 @@ class GuiaRemisionPdfService
                 $y = $pdf->GetY() + 4;
             }
             if (!empty($leyendaTitulo)) {
-                $pdf->SetFont('helvetica', 'B', 7.5);
-                $pdf->SetFillColor(230, 230, 230);
+                $pdf->SetFont($this->fuente, 'B', 7.5);
+                $this->rellenoTitulo();
                 $pdf->SetXY($mL, $y);
-                $pdf->Cell($cW, $lh, mb_strtoupper($leyendaTitulo, 'UTF-8'), 1, 1, 'C', true);
+                $pdf->Cell($cW, $lh, mb_strtoupper($leyendaTitulo, 'UTF-8'), $this->borde, 1, 'C', true);
                 $y += $lh;
             }
             if (!empty($leyendaMensaje)) {
-                $pdf->SetFont('helvetica', '', 7);
-                $pdf->SetFillColor(255, 255, 255);
+                $pdf->SetFont($this->fuente, '', 7);
+                $this->rellenoBlanco();
                 $pdf->SetXY($mL, $y);
-                $pdf->MultiCell($cW, 4.5, $leyendaMensaje, 1, 'L', false, 1);
+                $pdf->MultiCell($cW, 4.5, $leyendaMensaje, $this->borde, 'L', false, 1);
+                $y = $pdf->GetY();
             }
+            $this->textoNormal();
         }
+        return $y;
     }
 
     // ─── HELPERS ─────────────────────────────────────────────────────────────

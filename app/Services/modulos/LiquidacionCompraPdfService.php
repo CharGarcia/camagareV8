@@ -16,8 +16,18 @@ namespace App\Services\modulos;
  */
 class LiquidacionCompraPdfService
 {
+    use \App\Traits\DisenoDocumentoPdfTrait;
+
     private const MARGEN_H = 10;
-    private const FUENTE   = 'helvetica';
+
+    private \TCPDF $pdf;
+    private float $marginL  = self::MARGEN_H;
+    private float $contentW = 190;
+
+    private function tipoDiseno(): string
+    {
+        return 'liquidacion_compra';
+    }
 
     // ── Descarga directa ─────────────────────────────────────────
 
@@ -48,7 +58,20 @@ class LiquidacionCompraPdfService
 
         require_once MVC_ROOT . '/vendor/autoload.php';
 
-        $pdf = new \TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+        // Diseño elegido por la empresa (Plantillas PDF → Personalizar).
+        $this->cargarDiseno((int)($cabecera['id_empresa'] ?? 0));
+        $this->letraPequena();
+        if (!$this->ver('observaciones')) {
+            $cabecera['observaciones'] = '';
+        }
+        if (!$this->ver('empresa_correo')) {
+            $empresa['mail'] = $empresa['email'] = $empresa['correo'] = '';
+        }
+        if (!$this->ver('empresa_telefono')) {
+            $empresa['telefono'] = '';
+        }
+
+        $pdf = $this->pdf = new \TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
         $pdf->SetCreator('Sistema');
         $pdf->SetAuthor($empresa['nombre'] ?? '');
         $pdf->SetTitle('Liquidación de Compra');
@@ -62,6 +85,9 @@ class LiquidacionCompraPdfService
         $this->dibujarProveedor($pdf, $cabecera);
         $this->dibujarDetalles($pdf, $detalles, $empresa);
         $this->dibujarPie($pdf, $cabecera, $detalles, $pagos, $infoAdicional);
+        // Textos, QR y firmas de la empresa: pasan solos a otra hoja si no caben.
+        $this->dibujarExtras($pdf->GetY());
+        $this->decorarPaginas();
 
         return $pdf;
     }
@@ -79,7 +105,7 @@ class LiquidacionCompraPdfService
         $yTop           = 8;
         $yLogo          = $yTop;
         $boxHeight      = 73.5;
-        $logoAreaHeight = $boxHeight * 0.40;
+        $logoAreaHeight = $boxHeight * $this->parteLogo();
 
         // Resolver ruta del logo (mismo criterio que factura/retención)
         $logoPath = '';
@@ -107,12 +133,14 @@ class LiquidacionCompraPdfService
         }
 
         $pdf->SetLineWidth(0.3);
-        $pdf->SetDrawColor(0, 0, 0);
+        // El modelo moderno usa líneas gris claro; el resto, negras.
+        $linea = $this->config['modelo'] === 'moderno' ? 185 : 0;
+        $pdf->SetDrawColor($linea, $linea, $linea);
 
         if ($logoPath) {
-            $pdf->Image($logoPath, $mL + 2, $yLogo + 2, $izqW - 4, $logoAreaHeight - 4, '', '', '', false, 300, '', false, false, 0, 'CM');
+            $pdf->Image($logoPath, $mL + 2, $yLogo + 2, $izqW - 4, $logoAreaHeight - 4, '', '', '', false, 300, '', false, false, 0, $this->ajusteLogo());
         } else {
-            $pdf->SetFont(self::FUENTE, 'B', 18);
+            $pdf->SetFont($this->fuente, 'B', 18);
             $pdf->SetTextColor(160, 160, 160);
             $pdf->SetXY($mL + 2, $yLogo + ($logoAreaHeight / 2) - 5);
             $pdf->Cell($izqW - 4, 15, 'SIN LOGO', 0, 1, 'C');
@@ -127,13 +155,13 @@ class LiquidacionCompraPdfService
         $nomComercial = trim($emp['nombre_comercial'] ?? '');
         $nomRazon     = trim($emp['nombre'] ?? '');
         if ($nomComercial) {
-            $pdf->SetFont(self::FUENTE, 'B', 9);
+            $pdf->SetFont($this->fuente, 'B', 9);
             $pdf->SetXY($mL + 2, $yIzq);
             $pdf->MultiCell($izqW - 4, 5, $nomComercial, 0, 'L', false, 1);
             $yIzq = $pdf->GetY();
         }
         if ($nomRazon && $nomRazon !== $nomComercial) {
-            $pdf->SetFont(self::FUENTE, '', 8);
+            $pdf->SetFont($this->fuente, '', 8);
             $pdf->SetXY($mL + 2, $yIzq);
             $pdf->MultiCell($izqW - 4, 4.5, $nomRazon, 0, 'L', false, 1);
             $yIzq = $pdf->GetY();
@@ -143,9 +171,9 @@ class LiquidacionCompraPdfService
         $dirMat = trim($emp['direccion_matriz'] ?? $emp['direccion'] ?? '');
         if ($dirMat) {
             $pdf->SetXY($mL + 2, $yIzq);
-            $pdf->SetFont(self::FUENTE, 'B', 7);
+            $pdf->SetFont($this->fuente, 'B', 7);
             $pdf->Cell(22, 4, 'Dirección Matriz:', 0, 0, 'L');
-            $pdf->SetFont(self::FUENTE, '', 7);
+            $pdf->SetFont($this->fuente, '', 7);
             $pdf->MultiCell($izqW - 26, 4, $dirMat, 0, 'L', false, 1);
             $yIzq = $pdf->GetY();
         }
@@ -156,11 +184,11 @@ class LiquidacionCompraPdfService
         if ($dirSuc && $dirSuc !== $dirMat) {
             $yBefore = $pdf->GetY();
             $pdf->SetXY($mL + 2, $yBefore);
-            $pdf->SetFont(self::FUENTE, 'B', 7);
+            $pdf->SetFont($this->fuente, 'B', 7);
             $pdf->MultiCell(20, 3.5, "Dirección\nSucursal:", 0, 'L', false, 1);
             $yAfterLabel = $pdf->GetY();
             $pdf->SetXY($mL + 22, $yBefore);
-            $pdf->SetFont(self::FUENTE, '', 7);
+            $pdf->SetFont($this->fuente, '', 7);
             $pdf->MultiCell($izqW - 24, 3.5, $dirSuc, 0, 'L', false, 1);
             $yIzq = max($yAfterLabel, $pdf->GetY());
         }
@@ -169,11 +197,11 @@ class LiquidacionCompraPdfService
         $correoEmp = trim((string)($emp['mail'] ?? $emp['email'] ?? $emp['correo'] ?? ''));
         if ($correoEmp !== '') {
             $pdf->SetXY($mL + 2, $yIzq);
-            $pdf->SetFont(self::FUENTE, 'B', 7);
+            $pdf->SetFont($this->fuente, 'B', 7);
             $pdf->MultiCell(20, 3.5, "Correo:", 0, 'L', false, 1);
             $yLbl = $pdf->GetY();
             $pdf->SetXY($mL + 22, $yIzq);
-            $pdf->SetFont(self::FUENTE, '', 7);
+            $pdf->SetFont($this->fuente, '', 7);
             $pdf->MultiCell($izqW - 24, 3.5, $correoEmp, 0, 'L', false, 1);
             $yIzq = max($yLbl, $pdf->GetY());
         }
@@ -182,11 +210,11 @@ class LiquidacionCompraPdfService
         $telEmp = trim((string)($emp['telefono'] ?? ''));
         if ($telEmp !== '') {
             $pdf->SetXY($mL + 2, $yIzq);
-            $pdf->SetFont(self::FUENTE, 'B', 7);
+            $pdf->SetFont($this->fuente, 'B', 7);
             $pdf->MultiCell(20, 3.5, "Teléfono:", 0, 'L', false, 1);
             $yLbl = $pdf->GetY();
             $pdf->SetXY($mL + 22, $yIzq);
-            $pdf->SetFont(self::FUENTE, '', 7);
+            $pdf->SetFont($this->fuente, '', 7);
             $pdf->MultiCell($izqW - 24, 3.5, $telEmp, 0, 'L', false, 1);
             $yIzq = max($yLbl, $pdf->GetY());
         }
@@ -195,9 +223,9 @@ class LiquidacionCompraPdfService
         $resCont = trim((string)($emp['resolucion_contribuyente'] ?? $emp['contribuyente_especial'] ?? ''));
         if ($resCont) {
             $pdf->SetXY($mL + 2, $yIzq);
-            $pdf->SetFont(self::FUENTE, '', 7.5);
+            $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->Cell(30, 4.5, 'Contribuyente Especial', 0, 0, 'L');
-            $pdf->SetFont(self::FUENTE, 'B', 7.5);
+            $pdf->SetFont($this->fuente, 'B', 7.5);
             $pdf->Cell($izqW - 32, 4.5, $resCont, 0, 1, 'L');
             $yIzq = $pdf->GetY();
         }
@@ -206,9 +234,9 @@ class LiquidacionCompraPdfService
         $oblStr  = strtoupper(trim((string)($emp['obligado_contabilidad'] ?? 'NO')));
         $oblabel = ($oblStr === 'SI' || $oblStr === '1' || $oblStr === 'TRUE') ? 'SI' : 'NO';
         $pdf->SetXY($mL + 2, $yIzq);
-        $pdf->SetFont(self::FUENTE, '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->Cell(55, 4.5, 'OBLIGADO A LLEVAR CONTABILIDAD', 0, 0, 'L');
-        $pdf->SetFont(self::FUENTE, 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->Cell($izqW - 57, 4.5, $oblabel, 0, 1, 'L');
         $yIzq = $pdf->GetY() + 1;
 
@@ -216,9 +244,9 @@ class LiquidacionCompraPdfService
         $agenteRet = \App\Helpers\SriEmisorHelper::agenteRetencionNumero($emp);
         if ($agenteRet !== '') {
             $pdf->SetXY($mL + 2, $yIzq);
-            $pdf->SetFont(self::FUENTE, '', 7.5);
+            $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->Cell(55, 4.5, 'Agente de Retención Resolución No.', 0, 0, 'L');
-            $pdf->SetFont(self::FUENTE, 'B', 7.5);
+            $pdf->SetFont($this->fuente, 'B', 7.5);
             $pdf->Cell($izqW - 57, 4.5, $agenteRet, 0, 1, 'L');
             $yIzq = $pdf->GetY() + 1;
         }
@@ -227,7 +255,7 @@ class LiquidacionCompraPdfService
         $rimpe = \App\Helpers\SriEmisorHelper::regimenRimpeLeyenda($emp);
         if ($rimpe) {
             $pdf->SetXY($mL + 2, $yIzq);
-            $pdf->SetFont(self::FUENTE, 'B', 7.5);
+            $pdf->SetFont($this->fuente, 'B', 7.5);
             $pdf->MultiCell($izqW - 4, 4.5, $rimpe, 0, 'L', false, 1);
             $yIzq = $pdf->GetY() + 1;
         }
@@ -238,31 +266,35 @@ class LiquidacionCompraPdfService
         $yDer = $yTop;
 
         // R.U.C.
-        $pdf->SetFont(self::FUENTE, '', 8);
+        $pdf->SetFont($this->fuente, '', 8);
         $pdf->SetXY($derX + 2, $yDer + 2);
         $pdf->Cell(14, 5, 'R.U.C.:', 0, 0, 'L');
-        $pdf->SetFont(self::FUENTE, 'B', 8);
+        $pdf->SetFont($this->fuente, 'B', 8);
         $pdf->Cell($derW - 16, 5, $emp['ruc'] ?? '', 0, 1, 'L');
         $yDer += 8;
 
         // Título del comprobante (nombre oficial SRI para codDoc 03)
-        $pdf->SetFont(self::FUENTE, 'B', 9.5);
+        $pdf->SetFont($this->fuente, 'B', 9.5);
         $pdf->SetXY($derX + 2, $yDer);
+        if ($this->acento !== null && !$this->acentoClaro()) {
+            $pdf->SetTextColor(...$this->acento);
+        }
         $pdf->MultiCell($derW - 4, 4.8, 'LIQUIDACIÓN DE COMPRA DE BIENES Y PRESTACIÓN DE SERVICIOS', 0, 'L', false, 1);
+        $this->textoNormal();
         $yDer = $pdf->GetY() + 1;
 
         // Número
         $num = str_pad((string)($cab['establecimiento'] ?? '001'), 3, '0', STR_PAD_LEFT) . '-'
              . str_pad((string)($cab['punto_emision']   ?? '001'), 3, '0', STR_PAD_LEFT) . '-'
              . str_pad((string)($cab['secuencial'] ?? ''), 9, '0', STR_PAD_LEFT);
-        $pdf->SetFont(self::FUENTE, '', 8);
+        $pdf->SetFont($this->fuente, '', 8);
         $pdf->SetXY($derX + 2, $yDer);
         $pdf->Cell(7, 5, 'No.', 0, 0, 'L');
         $pdf->Cell($derW - 9, 5, $num, 0, 1, 'L');
         $yDer += 6;
 
         // NÚMERO DE AUTORIZACIÓN
-        $pdf->SetFont(self::FUENTE, '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->SetXY($derX + 2, $yDer);
         $pdf->Cell($derW - 4, 4.5, 'NÚMERO DE AUTORIZACIÓN', 0, 1, 'L');
         $yDer += 5;
@@ -270,7 +302,7 @@ class LiquidacionCompraPdfService
         // Clave de acceso / autorización como texto
         $claveAcceso = trim((string)($cab['numero_autorizacion'] ?? '')) ?: trim((string)($cab['clave_acceso'] ?? ''));
         if ($claveAcceso) {
-            $pdf->SetFont(self::FUENTE, '', 7);
+            $pdf->SetFont($this->fuente, '', 7);
             $pdf->SetXY($derX + 2, $yDer);
             $pdf->MultiCell($derW - 4, 4, $claveAcceso, 0, 'L', false, 1);
             $yDer = $pdf->GetY() + 1;
@@ -280,7 +312,7 @@ class LiquidacionCompraPdfService
         if (!empty($cab['fecha_autorizacion'])) {
             $fa = date('d/m/Y H:i:s', strtotime($cab['fecha_autorizacion']));
             $pdf->SetXY($derX + 2, $yDer);
-            $pdf->SetFont(self::FUENTE, '', 7.5);
+            $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->Cell(32, 4.5, 'FECHA Y HORA', 0, 0, 'L');
             $pdf->Cell($derW - 34, 4.5, $fa, 0, 1, 'L');
             $yDer += 4.5;
@@ -293,35 +325,36 @@ class LiquidacionCompraPdfService
         $tipoAmb  = (string)($cab['tipo_ambiente'] ?? $emp['tipo_ambiente'] ?? '1');
         $ambiente = ($tipoAmb === '2') ? 'PRODUCCIÓN' : 'PRUEBAS';
         $pdf->SetXY($derX + 2, $yDer);
-        $pdf->SetFont(self::FUENTE, '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->Cell(22, 4.5, 'AMBIENTE:', 0, 0, 'L');
-        $pdf->SetFont(self::FUENTE, 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->Cell($derW - 24, 4.5, $ambiente, 0, 1, 'L');
         $yDer += 4.5;
 
         // Emisión
         $pdf->SetXY($derX + 2, $yDer);
-        $pdf->SetFont(self::FUENTE, '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $pdf->Cell(22, 4.5, 'EMISIÓN:', 0, 0, 'L');
-        $pdf->SetFont(self::FUENTE, 'B', 7.5);
+        $pdf->SetFont($this->fuente, 'B', 7.5);
         $pdf->Cell($derW - 24, 4.5, 'NORMAL', 0, 1, 'L');
         $yDer += 5;
 
         // CLAVE DE ACCESO (etiqueta + barcode)
         $claveBarcode = trim((string)($cab['clave_acceso'] ?? ''));
         if ($claveBarcode) {
-            $pdf->SetFont(self::FUENTE, '', 7.5);
+            $pdf->SetFont($this->fuente, '', 7.5);
             $pdf->SetXY($derX + 2, $yDer);
             $pdf->Cell($derW - 4, 4.5, 'CLAVE DE ACCESO', 0, 1, 'L');
             $yDer += 5;
 
             $barcodeH = 12;
+            // Centrado en el recuadro, con 4 mm libres a cada lado para que el lector lo reconozca.
             $pdf->write1DBarcode(
-                $claveBarcode, 'C128', $derX + 2, $yDer, $derW - 1, $barcodeH, 0.4,
-                ['position' => 'R', 'text' => false, 'stretcharray' => '', 'stretch' => true], 'N'
+                $claveBarcode, 'C128', $derX + 4, $yDer, $derW - 8, $barcodeH, 0.4,
+                ['position' => '', 'text' => false, 'stretcharray' => '', 'stretch' => true], 'N'
             );
             $yDer += $barcodeH + 1;
-            $pdf->SetFont(self::FUENTE, '', 5.5);
+            $pdf->SetFont($this->fuente, '', 5.5);
             $pdf->SetXY($derX + 2, $yDer);
             $pdf->Cell($derW - 4, 3.5, $claveBarcode, 0, 1, 'C');
             $yDer += 4;
@@ -346,25 +379,27 @@ class LiquidacionCompraPdfService
         $y     = $pdf->GetY();
 
         $pdf->SetXY($x, $y);
-        $pdf->SetFont(self::FUENTE, 'B', 8);
-        $pdf->SetFillColor(240, 240, 240);
-        $pdf->Cell($pageW, 5, 'DATOS DEL PROVEEDOR', 1, 1, 'C', true);
+        $pdf->SetFont($this->fuente, 'B', 8);
+        $this->rellenoTitulo(240);
+        $pdf->Cell($pageW, 5, 'DATOS DEL PROVEEDOR', $this->borde, 1, 'C', true);
+        $this->textoNormal();
 
-        $pdf->SetFont(self::FUENTE, '', 7.5);
+        $pdf->SetFont($this->fuente, '', 7.5);
         $halfW = $pageW / 2;
 
         $pdf->SetX($x);
-        $pdf->Cell($halfW * 0.35, 4.5, 'Razón Social:', 'LB', 0, 'L');
-        $pdf->Cell($halfW * 0.65, 4.5, $cab['proveedor_nombre'] ?? '', 'RB', 0, 'L');
-        $pdf->Cell($halfW * 0.35, 4.5, 'Identificación:', 'LB', 0, 'L');
-        $pdf->Cell($halfW * 0.65, 4.5, $cab['proveedor_ruc'] ?? '', 'RB', 1, 'L');
+        $pdf->Cell($halfW * 0.35, 4.5, 'Razón Social:', $this->lados('LB'), 0, 'L');
+        $pdf->Cell($halfW * 0.65, 4.5, $cab['proveedor_nombre'] ?? '', $this->lados('RB'), 0, 'L');
+        $pdf->Cell($halfW * 0.35, 4.5, 'Identificación:', $this->lados('LB'), 0, 'L');
+        $pdf->Cell($halfW * 0.65, 4.5, $cab['proveedor_ruc'] ?? '', $this->lados('RB'), 1, 'L');
 
         $pdf->SetX($x);
-        $pdf->Cell($pageW * 0.175, 4.5, 'Fecha Emisión:', 'LB', 0, 'L');
+        $pdf->Cell($pageW * 0.175, 4.5, 'Fecha Emisión:', $this->lados('LB'), 0, 'L');
         $fe = !empty($cab['fecha_emision']) ? date('d/m/Y', strtotime($cab['fecha_emision'])) : '';
-        $pdf->Cell($pageW * 0.325, 4.5, $fe, 'B', 0, 'L');
-        $pdf->Cell($pageW * 0.175, 4.5, 'Dirección:', 'LB', 0, 'L');
-        $pdf->Cell($pageW * 0.325, 4.5, $cab['proveedor_direccion'] ?? '', 'RB', 1, 'L');
+        $pdf->Cell($pageW * 0.325, 4.5, $fe, $this->lados('B'), 0, 'L');
+        $verDir = $this->ver('proveedor_direccion');
+        $pdf->Cell($pageW * 0.175, 4.5, $verDir ? 'Dirección:' : '', $this->lados('LB'), 0, 'L');
+        $pdf->Cell($pageW * 0.325, 4.5, $verDir ? ($cab['proveedor_direccion'] ?? '') : '', $this->lados('RB'), 1, 'L');
 
         $pdf->Ln(2);
     }
@@ -380,9 +415,9 @@ class LiquidacionCompraPdfService
         $x     = self::MARGEN_H;
 
         $pdf->SetX($x);
-        $pdf->SetFont(self::FUENTE, 'B', 8);
-        $pdf->SetFillColor(240, 240, 240);
-        $pdf->Cell($pageW, 5, 'DETALLE', 1, 1, 'C', true);
+        $pdf->SetFont($this->fuente, 'B', 8);
+        $this->rellenoTitulo(240);
+        $pdf->Cell($pageW, 5, 'DETALLE', $this->borde, 1, 'C', true);
 
         // "Det. Adicional" solo se dibuja si algún ítem trae información (mismo
         // criterio que la factura). En el XML del SRI el dato sí viaja siempre que exista.
@@ -391,23 +426,46 @@ class LiquidacionCompraPdfService
             if (trim((string)($d['info_adicional'] ?? '')) !== '') { $hayDetalle = true; break; }
         }
 
+        // Columnas elegidas por la empresa: visibles, orden y títulos. Las cifras y el
+        // código van en una línea (`multi` = varias líneas).
+        $cols = [
+            ['key' => 'codp', 'titulo' => 'CÓDIGO',         'th' => 'C', 'align' => 'C'],
+            ['key' => 'desc', 'titulo' => 'DESCRIPCIÓN',    'th' => 'C', 'align' => 'L', 'multi' => true],
+            ['key' => 'deta', 'titulo' => 'DET. ADICIONAL', 'th' => 'C', 'align' => 'L', 'multi' => true],
+            ['key' => 'cant', 'titulo' => 'CANT.',          'th' => 'C', 'align' => 'C'],
+            ['key' => 'pu',   'titulo' => 'P. UNIT.',       'th' => 'R', 'align' => 'R'],
+            ['key' => 'dcto', 'titulo' => 'DESC.',          'th' => 'R', 'align' => 'R'],
+            ['key' => 'ptot', 'titulo' => 'SUBTOTAL',       'th' => 'R', 'align' => 'R'],
+        ];
+        if (!$hayDetalle) {
+            $cols = array_values(array_filter($cols, static fn (array $c): bool => $c['key'] !== 'deta'));
+        }
+        $cols   = $this->columnasElegidas($cols, $detalles);
+        $claves = array_column($cols, 'key');
+        $ultima = count($cols) - 1;
+
         // Anchos como en el PDF de Factura de Venta: el código y las cifras se miden
         // con su CONTENIDO real (entre un ancho base y un tope) y la Descripción se
         // queda con todo lo que sobra. Antes eran porcentajes fijos: el código se
         // partía a mitad de palabra y la descripción quedaba angosta mientras las
         // columnas de números tenían espacio de más.
-        $pdf->SetFont(self::FUENTE, '', 7);
+        $pdf->SetFont($this->fuente, '', $this->fCuerpo);
         $fmt = [
-            'codigo' => fn($d) => trim((string)($d['codigo_principal'] ?? '')),
-            'cant'   => fn($d) => number_format((float)($d['cantidad'] ?? 0), $decCant),
-            'precio' => fn($d) => number_format((float)($d['precio_unitario'] ?? 0), $decPrecio),
-            'descto' => fn($d) => number_format((float)($d['descuento'] ?? 0), 2),
-            'total'  => fn($d) => number_format((float)($d['precio_total_sin_impuesto'] ?? 0), 2),
+            'codp' => fn($d) => trim((string)($d['codigo_principal'] ?? '')),
+            'desc' => fn($d) => (string)($d['descripcion'] ?? ''),
+            'deta' => fn($d) => trim((string)($d['info_adicional'] ?? '')),
+            'cant' => fn($d) => number_format((float)($d['cantidad'] ?? 0), $decCant),
+            'pu'   => fn($d) => number_format((float)($d['precio_unitario'] ?? 0), $decPrecio),
+            'dcto' => fn($d) => number_format((float)($d['descuento'] ?? 0), 2),
+            'ptot' => fn($d) => number_format((float)($d['precio_total_sin_impuesto'] ?? 0), 2),
         ];
         // [base, tope] en mm. El base deja caber el título de la columna.
-        $limites = ['codigo' => [16.0, 42.0], 'cant' => [13.0, 26.0], 'precio' => [17.0, 30.0], 'descto' => [14.0, 24.0], 'total' => [19.0, 30.0]];
+        $limites = ['codp' => [16.0, 42.0], 'cant' => [13.0, 26.0], 'pu' => [17.0, 30.0], 'dcto' => [14.0, 24.0], 'ptot' => [19.0, 30.0]];
         $anchos = [];
         foreach ($limites as $k => [$base, $tope]) {
+            if (!in_array($k, $claves, true)) {
+                continue;
+            }
             $wTexto = 0.0;
             foreach ($detalles as $d) {
                 $wTexto = max($wTexto, $pdf->GetStringWidth($fmt[$k]($d)));
@@ -415,54 +473,45 @@ class LiquidacionCompraPdfService
             // +2 mm: relleno izquierdo/derecho de la celda.
             $anchos[$k] = round(max($base, min($tope, $wTexto + 2.0)), 1);
         }
-        if ($hayDetalle) {
+        if (in_array('deta', $claves, true)) {
             $anchos['deta'] = round($pageW * 0.18, 1);
         }
         // Piso de la descripción: si el código se llevó demasiado, se le devuelve.
         $minDesc = 45.0;
         $resto   = $pageW - array_sum($anchos);
         if ($resto < $minDesc) {
-            $anchos['codigo'] = max($limites['codigo'][0], $anchos['codigo'] - ($minDesc - $resto));
+            $anchos['codp'] = max($limites['codp'][0], $anchos['codp'] - ($minDesc - $resto));
             $resto = $pageW - array_sum($anchos);
         }
         $anchos['desc'] = $resto;
 
         // Encabezado de la tabla. Se encapsula porque hay que repetirlo al inicio de cada
         // página cuando el detalle no cabe en una sola.
-        $dibujarCabeceraTabla = function () use ($pdf, $x, $anchos, $hayDetalle): void {
-            $pdf->SetFont(self::FUENTE, 'B', 7);
-            $pdf->SetFillColor(220, 220, 220);
+        $dibujarCabeceraTabla = function () use ($pdf, $x, $anchos, $cols, $ultima): void {
+            $pdf->SetFont($this->fuente, 'B', $this->fTitulo);
+            $this->rellenoColumnas();
             $pdf->SetX($x);
-            $pdf->Cell($anchos['codigo'], 5, 'CÓDIGO',        1, 0, 'C', true);
-            $pdf->Cell($anchos['desc'],   5, 'DESCRIPCIÓN',   1, 0, 'C', true);
-            if ($hayDetalle) {
-                $pdf->Cell($anchos['deta'], 5, 'DET. ADICIONAL', 1, 0, 'C', true);
+            foreach ($cols as $i => $c) {
+                // Un título propio se achica si no cabe.
+                $pdf->Cell($anchos[$c['key']], $this->altoLinea, $c['titulo'], $this->borde, $i === $ultima ? 1 : 0, $c['th'], true, '', empty($c['propio']) ? 0 : 1);
             }
-            $pdf->Cell($anchos['cant'],   5, 'CANT.',         1, 0, 'C', true);
-            $pdf->Cell($anchos['precio'], 5, 'P. UNIT.',      1, 0, 'R', true);
-            $pdf->Cell($anchos['descto'], 5, 'DESC.',         1, 0, 'R', true);
-            $pdf->Cell($anchos['total'],  5, 'SUBTOTAL',      1, 1, 'R', true);
-
-            $pdf->SetFont(self::FUENTE, '', 7);
-            $pdf->SetFillColor(255, 255, 255);
+            $pdf->SetFont($this->fuente, '', $this->fCuerpo);
+            $this->rellenoBlanco();
         };
 
         $dibujarCabeceraTabla();
         $limiteY = $pdf->getPageHeight() - $pdf->getBreakMargin();
 
         foreach ($detalles as $d) {
-            $codigo = trim((string)($d['codigo_principal'] ?? ''));
-            $desc   = (string)($d['descripcion'] ?? '');
-            $deta   = $hayDetalle ? trim((string)($d['info_adicional'] ?? '')) : '';
-
             // Alto de la fila = alto REAL del texto más largo (descripción o detalle
             // adicional), como en la factura. La estimación por número de caracteres
             // que había antes dejaba filas con espacio en blanco de sobra.
-            $h = max(
-                4.5,
-                $pdf->getStringHeight($anchos['desc'], $desc, false, true, null, 1),
-                $hayDetalle ? $pdf->getStringHeight($anchos['deta'], $deta, false, true, null, 1) : 0
-            );
+            $h = $this->altoMin;
+            foreach ($cols as $c) {
+                if (!empty($c['multi'])) {
+                    $h = max($h, $pdf->getStringHeight($anchos[$c['key']], $fmt[$c['key']]($d), false, true, null, 1));
+                }
+            }
 
             // Salto de página CONTROLADO. Sin esto, la fila que no cabía se partía entre
             // dos páginas y el SetY() del final —calculado con la Y de la página anterior—
@@ -480,15 +529,15 @@ class LiquidacionCompraPdfService
             // con el tope no caben, TCPDF los condensa dentro de su celda (se ven
             // completos y no se parten ni pisan la columna vecina). Descripción y
             // detalle adicional, en varias líneas centradas en alto.
-            $pdf->Cell($anchos['codigo'], $h, $codigo, 1, 0, 'C', false, '', 1);
-            $pdf->MultiCell($anchos['desc'], $h, $desc, 1, 'L', false, 0, '', '', true, 0, false, true, $h, 'M');
-            if ($hayDetalle) {
-                $pdf->MultiCell($anchos['deta'], $h, $deta, 1, 'L', false, 0, '', '', true, 0, false, true, $h, 'M');
+            foreach ($cols as $i => $c) {
+                $w   = $anchos[$c['key']];
+                $val = $fmt[$c['key']]($d);
+                if (!empty($c['multi'])) {
+                    $pdf->MultiCell($w, $h, $val, $this->borde, $c['align'], false, 0, '', '', true, 0, false, true, $h, 'M');
+                } else {
+                    $pdf->Cell($w, $h, $val, $this->borde, $i === $ultima ? 1 : 0, $c['align'], false, '', 1);
+                }
             }
-            $pdf->Cell($anchos['cant'],   $h, $fmt['cant']($d),   1, 0, 'C', false, '', 1);
-            $pdf->Cell($anchos['precio'], $h, $fmt['precio']($d), 1, 0, 'R', false, '', 1);
-            $pdf->Cell($anchos['descto'], $h, $fmt['descto']($d), 1, 0, 'R', false, '', 1);
-            $pdf->Cell($anchos['total'],  $h, $fmt['total']($d),  1, 1, 'R', false, '', 1);
 
             $pdf->SetY(max($pdf->GetY(), $yBefore + $h));
         }
@@ -562,7 +611,7 @@ class LiquidacionCompraPdfService
         $totW    = 72;
         $izqW    = $cW - $totW - 2;
         $totX    = $mL + $izqW + 2;
-        $lh      = 5;
+        $lh      = $this->altoLinea;
         $lblW    = 54;
         $valW    = $totW - $lblW;
         $etiqW   = 40;                     // Información Adicional: etiqueta | valor
@@ -612,11 +661,12 @@ class LiquidacionCompraPdfService
             $yTot += $lh;
         }
         // VALOR TOTAL (negrita, con fondo)
-        $pdf->SetFont(self::FUENTE, 'B', 8);
-        $pdf->SetFillColor(210, 210, 210);
+        $pdf->SetFont($this->fuente, 'B', 8);
+        $this->rellenoTotal();
         $pdf->SetXY($totX, $yTot);
-        $pdf->Cell($lblW, $lh, 'VALOR TOTAL', 1, 0, 'L', true);
-        $pdf->Cell($valW, $lh, number_format($total, 2), 1, 1, 'R', true);
+        $pdf->Cell($lblW, $lh, 'VALOR TOTAL', $this->borde, 0, 'L', true);
+        $pdf->Cell($valW, $lh, number_format($total, 2), $this->borde, 1, 'R', true);
+        $this->textoNormal();
         $yTot += $lh;
 
         // ── Columna izquierda: Info Adicional + Observaciones + Forma de pago ──
@@ -624,20 +674,20 @@ class LiquidacionCompraPdfService
 
         // Información Adicional
         if (!empty($infoAdicional)) {
-            $pdf->SetFont(self::FUENTE, 'B', 7.5);
-            $pdf->SetFillColor(230, 230, 230);
+            $pdf->SetFont($this->fuente, 'B', 7.5);
+            $this->rellenoTitulo();
             $pdf->SetXY($mL, $yIzq);
-            $pdf->Cell($izqW, $lh, 'Información Adicional', 1, 1, 'C', true);
+            $pdf->Cell($izqW, $lh, 'Información Adicional', $this->borde, 1, 'C', true);
             $yIzq += $lh;
 
-            $pdf->SetFillColor(255, 255, 255);
+            $this->rellenoBlanco();
             foreach ($infoAdicional as $info) {
                 if (empty($info['nombre']) && ($info['valor'] ?? '') === '') continue;
                 $pdf->SetXY($mL, $yIzq);
-                $pdf->SetFont(self::FUENTE, 'B', 7);
-                $pdf->Cell($etiqW, $lh, (string)($info['nombre'] ?? ''), 1, 0, 'L');
-                $pdf->SetFont(self::FUENTE, '', 7);
-                $pdf->MultiCell($valIW, $lh, (string)($info['valor'] ?? ''), 1, 'L', false, 1);
+                $pdf->SetFont($this->fuente, 'B', 7);
+                $pdf->Cell($etiqW, $lh, (string)($info['nombre'] ?? ''), $this->borde, 0, 'L');
+                $pdf->SetFont($this->fuente, '', 7);
+                $pdf->MultiCell($valIW, $lh, (string)($info['valor'] ?? ''), $this->borde, 'L', false, 1);
                 $yIzq = $pdf->GetY();
             }
         }
@@ -645,32 +695,32 @@ class LiquidacionCompraPdfService
         // Observaciones
         if (!empty($cab['observaciones'])) {
             $yIzq += 1;
-            $pdf->SetFont(self::FUENTE, 'B', 7.5);
-            $pdf->SetFillColor(230, 230, 230);
+            $pdf->SetFont($this->fuente, 'B', 7.5);
+            $this->rellenoTitulo();
             $pdf->SetXY($mL, $yIzq);
-            $pdf->Cell($izqW, $lh, 'Observaciones', 1, 1, 'C', true);
+            $pdf->Cell($izqW, $lh, 'Observaciones', $this->borde, 1, 'C', true);
             $yIzq += $lh;
-            $pdf->SetFont(self::FUENTE, '', 7);
-            $pdf->SetFillColor(255, 255, 255);
+            $pdf->SetFont($this->fuente, '', 7);
+            $this->rellenoBlanco();
             $pdf->SetXY($mL, $yIzq);
-            $pdf->MultiCell($izqW, 4.5, (string)$cab['observaciones'], 1, 'L', false, 1);
+            $pdf->MultiCell($izqW, 4.5, (string)$cab['observaciones'], $this->borde, 'L', false, 1);
             $yIzq = $pdf->GetY();
         }
 
         // Forma de pago
         if (!empty($pagos)) {
             $yIzq += 1;
-            $pdf->SetFont(self::FUENTE, 'B', 7);
-            $pdf->SetFillColor(230, 230, 230);
+            $pdf->SetFont($this->fuente, 'B', 7);
+            $this->rellenoTitulo();
             $pdf->SetXY($mL, $yIzq);
-            $pdf->Cell($wNombre, $lh, 'Forma de pago', 1, 0, 'C', true);
-            $pdf->Cell(28,       $lh, 'Valor',        1, 0, 'C', true);
-            $pdf->Cell(22,       $lh, 'Días Crédito', 1, 0, 'C', true);
-            $pdf->Cell(22,       $lh, 'Plazo',        1, 1, 'C', true);
+            $pdf->Cell($wNombre, $lh, 'Forma de pago', $this->borde, 0, 'C', true);
+            $pdf->Cell(28,       $lh, 'Valor',        $this->borde, 0, 'C', true);
+            $pdf->Cell(22,       $lh, 'Días Crédito', $this->borde, 0, 'C', true);
+            $pdf->Cell(22,       $lh, 'Plazo',        $this->borde, 1, 'C', true);
             $yIzq += $lh;
 
-            $pdf->SetFont(self::FUENTE, '', 7);
-            $pdf->SetFillColor(255, 255, 255);
+            $pdf->SetFont($this->fuente, '', 7);
+            $this->rellenoBlanco();
             foreach ($pagos as $p) {
                 $nombreP  = self::formaPagoLabel((string)($p['forma_pago'] ?? ''));
                 $valorP   = number_format((float)($p['total'] ?? 0), 2);
@@ -683,10 +733,10 @@ class LiquidacionCompraPdfService
                 $rowH     = $numLines * $lh;
 
                 $pdf->SetXY($mL, $yIzq);
-                $pdf->MultiCell($wNombre, $rowH, $nombreP, 1, 'L', false, 0);
-                $pdf->Cell(28, $rowH, $valorP,   1, 0, 'R');
-                $pdf->Cell(22, $rowH, $diasLbl,  1, 0, 'C');
-                $pdf->Cell(22, $rowH, $plazoLbl, 1, 1, 'C');
+                $pdf->MultiCell($wNombre, $rowH, $nombreP, $this->borde, 'L', false, 0);
+                $pdf->Cell(28, $rowH, $valorP,   $this->borde, 0, 'R');
+                $pdf->Cell(22, $rowH, $diasLbl,  $this->borde, 0, 'C');
+                $pdf->Cell(22, $rowH, $plazoLbl, $this->borde, 1, 'C');
                 $yIzq += $rowH;
             }
         }
@@ -698,11 +748,11 @@ class LiquidacionCompraPdfService
 
     private function filaTotales(\TCPDF $pdf, float $x, float $y, float $lblW, float $valW, float $h, string $lbl, float $val): void
     {
-        $pdf->SetFont(self::FUENTE, '', 7);
-        $pdf->SetFillColor(255, 255, 255);
+        $pdf->SetFont($this->fuente, '', 7);
+        $this->rellenoBlanco();
         $pdf->SetXY($x, $y);
-        $pdf->Cell($lblW, $h, $lbl, 1, 0, 'L');
-        $pdf->Cell($valW, $h, number_format($val, 2), 1, 0, 'R');
+        $pdf->Cell($lblW, $h, $lbl, $this->borde, 0, 'L');
+        $pdf->Cell($valW, $h, number_format($val, 2), $this->borde, 0, 'R');
     }
 
     /**
@@ -711,7 +761,7 @@ class LiquidacionCompraPdfService
      */
     private function altoColumnaIzquierda(\TCPDF $pdf, array $cab, array $pagos, array $infoAdicional, float $izqW, float $valIW, float $wNombre, float $lh): float
     {
-        $pdf->SetFont(self::FUENTE, '', 7);
+        $pdf->SetFont($this->fuente, '', 7);
         $alto = 0.0;
 
         if (!empty($infoAdicional)) {

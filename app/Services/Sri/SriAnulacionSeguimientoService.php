@@ -63,12 +63,14 @@ class SriAnulacionSeguimientoService
         }
 
         // procesando abandonada o error_verificar: preguntar al webservice.
-        $ws = (new SriEnvioService())->verificarAutorizacion((string) $sol['clave_acceso'], '2');
-        $estadoWs = strtoupper(trim((string) ($ws['estado'] ?? '')));
+        // «no_vigente» incluye que el SRI ya no devuelva ninguna autorización para la clave (así
+        // responde a veces con los anulados); aquí nadie lo mira, así que solo vale si la
+        // solicitud llegó a enviarse.
+        $vigencia = $this->service->vigenciaEnSri((string) $sol['clave_acceso']);
 
-        if (in_array($estadoWs, ['ANULADO', 'NO AUTORIZADO', 'RECHAZADO'], true)) {
+        if ($vigencia === 'no_vigente' && !empty($sol['enviado_at'])) {
             $this->service->cerrar($idSol, $idEmpresa, 'anulada_sri', ['confirmado_at' => 'NOW()',
-                'mensaje_sistema' => 'Confirmado por el webservice del SRI (' . $estadoWs . ').'], null);
+                'mensaje_sistema' => 'Confirmado por el webservice del SRI: el comprobante ya no está autorizado.'], null);
             return $this->service->completarSistema($doc, $this->repo->getPorIdEmpresa($idSol, $idEmpresa), $idUsuario)['estado'];
         }
 
@@ -86,7 +88,7 @@ class SriAnulacionSeguimientoService
         }
         // Factura y liquidación se anulan en el acto: 15 min bastan para saber que no se registró.
         $horasTope = in_array((string) ($sol['tipo_comprobante'] ?? ''), ['01', '03'], true) ? 0.25 : 24;
-        if ($estadoWs === 'AUTORIZADO' && $edadHoras >= $horasTope) {
+        if ($vigencia === 'autorizado' && $edadHoras >= $horasTope) {
             $this->service->cerrar($idSol, $idEmpresa, 'rechazada_sri', ['mensaje_sistema' =>
                 'Pasado el tiempo de espera, el SRI sigue reportando el comprobante como AUTORIZADO: la solicitud no se registró. Puede pulsar Anular otra vez.'], null);
             return 'rechazada_sri';

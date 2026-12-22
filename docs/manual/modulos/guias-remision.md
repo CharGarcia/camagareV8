@@ -5,8 +5,8 @@ categoria: Ventas
 ruta_modulo: modulos/guias_remision
 tipo: modulo
 visibilidad: todos
-etiquetas: guia de remision, secuencial ya existe, secuencial repetido, guardada con otro numero, guias, traslado, transporte, envio, placa, transportista, sri, mercaderia en transito, ride, pdf, imprimir guia, guia desde transferencia, traslado entre bodegas, traslado entre establecimientos, buscar guia, buscador, filtros, filtrar guias, buscar por producto, filtro de fechas, chips, aparecen documentos que no busque, resultados que no corresponden, la busqueda trae otros documentos, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, guia eliminada, restaurar guia, recuperar guia eliminada, estado:eliminada, numero saltado, se salto un numero, error 45, secuencial registrado, sin documento de sustento, numero de documento de sustento, fecha invalida, fecha del documento de sustento, mensajes del sri, error 35, archivo no cumple estructura xml, codigointerno, linea sin codigo, historial de envios, informacion, quien creo, quien modifico, auditoria, falta completar un campo, campo obligatorio, campo vacio, texto gris, placeholder, ejemplo en el campo, cursor en el campo
-version: 1.22
+etiquetas: personalizar guia, color de la guia, firma del transportista, diseño del pdf, guia de remision, secuencial ya existe, secuencial repetido, guardada con otro numero, guias, traslado, transporte, envio, placa, transportista, sri, mercaderia en transito, ride, pdf, imprimir guia, guia desde transferencia, traslado entre bodegas, traslado entre establecimientos, buscar guia, buscador, filtros, filtrar guias, buscar por producto, filtro de fechas, chips, aparecen documentos que no busque, resultados que no corresponden, la busqueda trae otros documentos, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, guia eliminada, restaurar guia, recuperar guia eliminada, estado:eliminada, numero saltado, se salto un numero, error 45, secuencial registrado, sin documento de sustento, numero de documento de sustento, fecha invalida, fecha del documento de sustento, mensajes del sri, error 35, archivo no cumple estructura xml, codigointerno, linea sin codigo, historial de envios, informacion, quien creo, quien modifico, auditoria, falta completar un campo, campo obligatorio, campo vacio, texto gris, placeholder, ejemplo en el campo, cursor en el campo
+version: 1.24
 orden: 55
 estado: activo
 ---
@@ -173,8 +173,7 @@ comprobantes electrónicos (factura, nota de crédito, retención):
 - **Transportista y traslado**: nombre del transportista y, debajo, su
   **correo** (si en su ficha hay varios correos, se imprimen uno por línea);
   luego identificación, placa, fechas de inicio y fin del transporte y punto
-  de partida. En plantillas personalizadas el correo está disponible como el
-  campo `{gr_transportista_email}`.
+  de partida.
 - **Destinatario**: nombre, identificación, punto de llegada, motivo del
   traslado, ruta, documento aduanero, código de establecimiento de destino y el
   documento de sustento (tipo, número, fecha y autorización) cuando se registró.
@@ -187,8 +186,16 @@ esas columnas están vacías pero la guía tiene guardado el sobre del SRI, se l
 de ahí. Una guía que nunca se envió al SRI no tiene autorización que mostrar: el
 código de barras aparece solo cuando existe clave de acceso.
 
-Cuando la empresa tiene una **plantilla PDF activa** para guías de remisión, se
-usa esa plantilla en lugar de este formato.
+Las plantillas del diseñador ya no se usan para las guías; el formato se ajusta como
+indica la sección siguiente.
+
+## Personalizar el PDF
+
+Cada empresa puede cambiar el modelo, el color y el logo del PDF de la guía,
+ocultar el código auxiliar, el correo del transportista u otros datos, y agregar
+textos propios, código QR y firmas (por ejemplo, *Transportista* y *Destinatario*)
+en [Plantillas PDF → Personalizar](modulos/plantillas-pdf). El XML que va al SRI
+no cambia.
 
 ## Exportar a Excel
 
@@ -389,6 +396,8 @@ cargados. Solo queda completar el **destinatario**, el **transportista** y la
 
 ## Historial de cambios
 
+- **1.24** (22-12-2026) — El PDF se puede personalizar por empresa en *Plantillas PDF → Personalizar*. Sin personalizar, sale igual que antes.
+- **1.23** (22-12-2026) — PDF: el código de barras de la clave de acceso queda centrado dentro de su recuadro; antes se salía por los lados.
 - **1.22** — Al **enviar al SRI**, si en la misma serie hay números **anteriores sin autorizar** (borradores, devueltos o no autorizados) o números libres por debajo, aparece el aviso *Hay secuenciales anteriores sin autorizar* con la lista (los del mismo mes, resaltados). Solo avisa: se puede continuar o cancelar. Ver el artículo *Comprobantes eliminados y números del SRI*.
 - **1.21** — Al guardar con un **campo obligatorio vacío**, el aviso deja el cursor en ese campo y lo resalta en rojo (antes el texto de ejemplo del campo hacía creer que ya estaba lleno). La revisión se hace antes de enviar al servidor.
 

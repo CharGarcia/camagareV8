@@ -14,7 +14,7 @@ class PlantillasPdfService
      * pantalla «Personalizar…» (DocumentoPersonalizacionService). El diseñador coloca todo en
      * posiciones fijas y con muchos ítems los totales se encimaban y salían páginas de más.
      */
-    public const TIPOS_BLOQUEADOS = ['factura_venta', 'proforma', 'nota_credito'];
+    public const TIPOS_BLOQUEADOS = ['factura_venta', 'proforma', 'nota_credito', 'recibo_venta', 'liquidacion_compra', 'retencion_compra', 'guia_remision'];
 
     private const MSG_BLOQUEADO = 'Este documento ya no usa plantillas del diseñador. Use el botón «Personalizar».';
 

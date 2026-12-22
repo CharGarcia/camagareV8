@@ -5,8 +5,8 @@ categoria: Configuración de empresa
 ruta_modulo: modulos/plantillas-pdf
 tipo: modulo
 visibilidad: admin
-etiquetas: personalizar proforma, personalizar nota de credito, color de la proforma, diseño de proforma, diseño de nota de credito, aceptado por el cliente, plantillas pdf, diseno de factura, formato de impresion, cheques, calibrar, membrete, personalizar documento, banco, plantilla por banco, plantilla original, tipos de documento, diseñador, personalizar factura, color de la factura, modelo de factura, logo mas grande, mover logo, ocultar columna, quitar columna, orden de columnas, cuentas bancarias en la factura, texto al pie, condiciones, codigo qr en la factura, firma recibi conforme, numero de pagina, cambiar diseño de factura, vista previa, no puedo activar plantilla de factura, buscar plantilla, filtrar plantillas, filtros, embudo, plantilla activa, borrador
-version: 1.6
+etiquetas: personalizar guia de remision, color de la guia, firma del transportista, personalizar liquidacion de compra, personalizar retencion, color de la retencion, diseño de retencion, personalizar recibo, color del recibo, quitar subsidio del recibo, hoja en blanco de mas, personalizar proforma, personalizar nota de credito, color de la proforma, diseño de proforma, diseño de nota de credito, aceptado por el cliente, plantillas pdf, diseno de factura, formato de impresion, cheques, calibrar, membrete, personalizar documento, banco, plantilla por banco, plantilla original, tipos de documento, diseñador, personalizar factura, color de la factura, modelo de factura, logo mas grande, mover logo, ocultar columna, quitar columna, orden de columnas, cuentas bancarias en la factura, texto al pie, condiciones, codigo qr en la factura, firma recibi conforme, numero de pagina, cambiar diseño de factura, vista previa, no puedo activar plantilla de factura, buscar plantilla, filtrar plantillas, filtros, embudo, plantilla activa, borrador
+version: 1.10
 orden: 30
 estado: activo
 ---
@@ -17,16 +17,20 @@ retenciones, guía de remisión, y más — ver la lista completa más abajo).
 
 ## Para qué se usa
 
-- **Personalizar la factura, la proforma y la nota de crédito**: modelo, color,
-  logo, columnas y textos propios, con vista previa (ver *Personalizar factura,
-  proforma y nota de crédito*).
+- **Personalizar la factura, la proforma, la nota de crédito, el recibo de venta,
+  la liquidación de compra, la retención en compras y la guía de remisión**: modelo, color, logo,
+  columnas y textos propios, con vista previa (ver *Personalizar factura y otros
+  documentos*).
 - Ajustar el diseño de los demás documentos al papel membretado de la empresa.
 - **Calibrar la impresión de cheques**, que es el caso más delicado: los campos
   tienen que caer exactamente en las casillas preimpresas del talonario.
 - Personalizar comprobantes internos (egresos, ingresos, consignaciones,
   retenciones…) que antes solo tenían un diseño fijo de fábrica.
 
-## Personalizar factura, proforma y nota de crédito
+## Personalizar factura y otros documentos
+
+Documentos disponibles: **factura, proforma, nota de crédito, recibo de venta,
+liquidación de compra, retención en compras y guía de remisión**.
 
 El botón **Personalizar** permite elegir el documento; las pestañas de arriba
 cambian de uno a otro. **Cada documento guarda su propio diseño**: cambiar la
@@ -39,11 +43,11 @@ en los documentos hasta pulsar **Guardar**.
 | Modelo | *Clásico* (el de siempre), *Moderno* (líneas suaves y títulos de color), *Compacto* (letra más pequeña, entran más ítems) y *Con franja* (franja de color en cada hoja). |
 | Color de los títulos | Un color de la lista o cualquier otro. La letra se pone blanca o negra sola para que se lea. |
 | Letra y logo | Tipo de letra, tamaño y posición del logo. El logo se carga en los datos de la empresa. |
-| Columnas de los ítems | Cambiar el título (hasta 20 letras) y el orden, y ocultar *Cód. Auxiliar*, *Detalle Adicional* o *Descuento*. En la proforma: *Código*, *Descuento* o *IVA*. |
-| Datos que se muestran | Correo y teléfono de la empresa y del cliente, guía de remisión vacía, totales en cero, observaciones, leyenda y número de página. Cada documento ofrece solo los datos que imprime; la proforma agrega la fecha *Válida hasta*. |
+| Columnas de los ítems | Cambiar el título (hasta 20 letras) y el orden, y ocultar *Cód. Auxiliar*, *Detalle Adicional* o *Descuento*. En la proforma: *Código*, *Descuento* o *IVA*. En el recibo, también los códigos. En la liquidación: *Det. Adicional* o *Desc.* En la guía: *Cod. Auxiliar*. En la retención no se oculta ninguna. |
+| Datos que se muestran | Correo y teléfono de la empresa y del cliente, guía de remisión vacía, totales en cero, observaciones, leyenda y número de página. Cada documento ofrece solo los datos que imprime; la proforma agrega la fecha *Válida hasta*, y el recibo, la placa vacía y la etiqueta *Con impuestos / Sin impuestos*; la liquidación, la dirección del proveedor; la guía, el correo del transportista y el código de destino vacío. |
 | Textos propios | Hasta 3 textos al final: cuentas bancarias, condiciones, garantía, etc. |
 | Código QR | Un enlace (página web, WhatsApp) con un texto al lado. |
-| Firmas | *Recibí conforme*, o *Entregué y recibí conforme*. En la proforma: *Aceptado por el cliente*, sola o con *Elaborado por*. |
+| Firmas | *Recibí conforme*, o *Entregué y recibí conforme*. En la proforma: *Aceptado por el cliente*, sola o con *Elaborado por*. En la liquidación: *Firma del proveedor*, sola o con *Por la empresa*. En la retención: *Recibí conforme*, o *Agente de retención* y *Sujeto retenido*. En la guía, además: *Transportista* y *Destinatario*. |
 
 En la vista previa puede elegir un ejemplo **corto** o uno **largo** (45 ítems)
 para ver cómo queda en varias hojas. Los datos del cliente y los ítems son
@@ -59,6 +63,9 @@ inventados; el logo y los datos de la empresa son los suyos.
 - Las columnas con candado y los datos obligatorios no se pueden ocultar. La
   columna *Descuento*, aunque la oculte, aparece en los documentos que tengan
   descuento.
+- En el **recibo de venta**, las columnas *Subsidio* y *Precio sin Subsidio* salen
+  solo si algún ítem tiene subsidio. La **tirilla** (ticket térmico) del recibo no
+  usa este diseño.
 - Ocultar los totales en cero no esconde valores: si el documento tiene ICE o
   valores exentos, sus filas salen.
 - **Restablecer** borra lo personalizado y vuelve al diseño estándar.
@@ -68,8 +75,8 @@ inventados; el logo y los datos de la empresa son los suyos.
 
 El diseñador coloca cada elemento en un punto fijo de la hoja. Con muchos ítems,
 la tabla se encimaba con los totales y salían hojas de más. Por eso ya no se
-crean ni se activan plantillas de *Factura de Venta*, *Proforma* ni *Nota de
-Crédito*; las que existan se pueden
+crean ni se activan plantillas de *Factura de Venta*, *Proforma*, *Nota de
+Crédito*, *Recibo de Venta*, *Liquidación de Compra*, *Retención en Compras* ni *Guía de Remisión*; las que existan se pueden
 abrir, pero no se usan al imprimir.
 
 ## Tipos de documento soportados
@@ -79,12 +86,12 @@ abrir, pero no se usan al imprimir.
 | Factura de Venta | — | No usa plantillas del diseñador: se cambia con el botón **Personalizar**. |
 | Nota de Crédito | — | Igual que la factura: botón **Personalizar**. |
 | Nota de Débito | No | Sin flujo de emisión propio todavía; el tipo existe pero no se usa. |
-| Guía de Remisión | Sí | |
-| Liquidación de Compra | Sí | |
+| Guía de Remisión | — | Igual que la factura: botón **Personalizar**. |
+| Liquidación de Compra | — | Igual que la factura: botón **Personalizar**. |
 | Compras (documento recibido) | Sí | Reconstruye el PDF a partir del XML del proveedor; la plantilla cambia la presentación, no los datos. |
-| Retención en Compras | Sí | |
+| Retención en Compras | — | Igual que la factura: botón **Personalizar**. |
 | Retención en Ventas | Sí | Solo aplica a retenciones **manuales**; las que tienen XML autorizado del SRI siempre se imprimen desde ese XML. |
-| Recibo de Venta | Sí | |
+| Recibo de Venta | — | Igual que la factura: botón **Personalizar**. |
 | Egreso | Sí | Incluye tabla del asiento contable. |
 | Ingreso | Sí | Incluye tabla del asiento contable. |
 | Traspaso | Sí | Incluye tabla del asiento contable. |
@@ -170,8 +177,8 @@ este diseñador directamente. Ver [Egresos](modulos/egresos).
 
 ## Errores frecuentes
 
-- **No puedo activar una plantilla de factura, proforma o nota de crédito** (sale
-  un candado): esos documentos se diseñan con el botón **Personalizar**.
+- **No puedo activar una plantilla de factura, proforma, nota de crédito,
+  recibo, liquidación, retención en compras o guía de remisión** (sale un candado): esos documentos se diseñan con el botón **Personalizar**.
 - **El cheque se imprime desplazado**: recalibre; compruebe también que la
   impresora no esté escalando la página (debe imprimir al 100%, sin "ajustar al
   papel").
@@ -185,6 +192,10 @@ este diseñador directamente. Ver [Egresos](modulos/egresos).
 
 ## Historial de cambios
 
+- **1.10** (22-12-2026) — La personalización con vista previa llega a **Guías de Remisión**; sus plantillas del diseñador ya no se crean ni se activan.
+- **1.9** (22-12-2026) — La personalización con vista previa llega a **Liquidaciones de Compra** y **Retenciones en Compras**; sus plantillas del diseñador ya no se crean ni se activan.
+- **1.8** (22-12-2026) — Recibo de venta: las dos columnas de subsidio salen solo si algún ítem lo tiene; ya no hay que ocultarlas a mano.
+- **1.7** (22-12-2026) — La personalización con vista previa llega a **Recibos de Venta**; sus plantillas del diseñador ya no se crean ni se activan. Corregido: con *Número de página* activado, los documentos de varias hojas salían con hojas en blanco de más.
 - **1.6** (22-12-2026) — La personalización con vista previa llega a **Proformas** y **Notas de Crédito**, cada una con su propio diseño. Sus plantillas del diseñador ya no se crean ni se activan.
 - **1.5** (22-12-2026) — Nueva pantalla **Personalizar factura** con vista previa: modelo, color, letra, logo, columnas, datos visibles, textos propios, código QR y firmas. Las plantillas de *Factura de Venta* del diseñador ya no se crean ni se activan.
 - **1.4** — El buscador pasa al diseño estándar: embudo con filtros (nombre, tipo de documento, banco, estado y descripción) y filtros fijos en la barra. El tipo de documento, que era una lista aparte, es ahora un filtro del embudo.

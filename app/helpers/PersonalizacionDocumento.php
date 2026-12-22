@@ -6,7 +6,7 @@ namespace App\Helpers;
 
 /**
  * Catálogo de lo que una empresa puede personalizar en el PDF de sus documentos
- * (Plantillas PDF → Personalizar factura / proforma / nota de crédito) y sus valores
+ * (Plantillas PDF → Personalizar…) y sus valores
  * por defecto. Lo que cambia de un documento a otro está en TIPOS; el resto es común.
  *
  * Los valores por defecto reproducen EXACTAMENTE el diseño estándar: una empresa sin
@@ -28,7 +28,7 @@ final class PersonalizacionDocumento
         'desc' => ['titulo' => 'Descripción',       'fija' => true],
         'deta' => ['titulo' => 'Detalle Adicional', 'fija' => false],
         'pu'   => ['titulo' => 'Precio Unitario',   'fija' => true],
-        'dcto' => ['titulo' => 'Descuento',         'fija' => false],
+        'dcto' => ['titulo' => 'Descuento',         'fija' => false, 'si_hay' => 'descuento'],
         'ptot' => ['titulo' => 'Precio Total',      'fija' => true],
     ];
 
@@ -52,7 +52,8 @@ final class PersonalizacionDocumento
      *  - url: acción de PlantillasPdfController que abre su pantalla.
      *  - colores: color de cada modelo cuando la empresa no eligió (sin él = grises).
      *  - logo_posicion: la del diseño estándar.
-     *  - columnas: de la tabla de ítems; `fija` = no se puede ocultar.
+     *  - columnas: de la tabla de ítems; `fija` = no se puede ocultar; `si_hay` = campo de la línea
+     *    que, si tiene valor en alguna, obliga a mostrarla aunque esté oculta.
      *  - datos: clave => [título, visible por defecto].
      *  - firmas: clave => [título, rótulos bajo cada línea].
      */
@@ -93,7 +94,7 @@ final class PersonalizacionDocumento
                 'desc' => ['titulo' => 'DESCRIPCIÓN', 'fija' => true],
                 'cant' => ['titulo' => 'CANT.',       'fija' => true],
                 'pu'   => ['titulo' => 'P. UNIT.',    'fija' => true],
-                'dcto' => ['titulo' => 'DESC.',       'fija' => false],
+                'dcto' => ['titulo' => 'DESC.',       'fija' => false, 'si_hay' => 'descuento'],
                 'iva'  => ['titulo' => 'IVA',         'fija' => false],
                 'ptot' => ['titulo' => 'SUBTOTAL',    'fija' => true],
             ],
@@ -127,6 +128,117 @@ final class PersonalizacionDocumento
                 'numero_pagina'    => ['Número de página', false],
             ],
             'firmas' => self::FIRMAS_ENTREGA,
+        ],
+        'recibo_venta' => [
+            'titulo' => 'Recibo de venta', 'articulo' => 'el recibo de venta', 'plural' => 'los recibos de venta',
+            'url' => 'personalizar-recibo', 'xml' => false,
+            'modelos' => self::AYUDA_MODELOS_SRI,
+            'colores' => ['moderno' => self::AZUL, 'franja' => self::AZUL],
+            'logo_posicion' => 'C',
+            'columnas' => [
+                'codp' => ['titulo' => 'Cod. Principal',      'fija' => false],
+                'coda' => ['titulo' => 'Cod. Auxiliar',       'fija' => false],
+                'cant' => ['titulo' => 'Cantidad',            'fija' => true],
+                'desc' => ['titulo' => 'Descripción',         'fija' => true],
+                'deta' => ['titulo' => 'Detalle Adicional',   'fija' => false],
+                'pu'   => ['titulo' => 'Precio Unitario',     'fija' => true],
+                'sub'  => ['titulo' => 'Subsidio',            'fija' => true],
+                'pss'  => ['titulo' => 'Precio sin Subsidio', 'fija' => true],
+                'dcto' => ['titulo' => 'Descuento',           'fija' => false, 'si_hay' => 'descuento'],
+                'ptot' => ['titulo' => 'Precio Total',        'fija' => true],
+            ],
+            'nota_columnas' => 'Las dos columnas de subsidio solo salen si algún ítem lo tiene; el descuento, aunque lo oculte, sale siempre que el recibo tenga alguno.',
+            'datos' => [
+                'impuestos'     => ['Etiqueta «Con impuestos / Sin impuestos»', true],
+                'placa_vacia'   => ['Placa, aunque esté vacía', true],
+                'guia_vacia'    => ['Guía de remisión, aunque esté vacía', true],
+                'totales_cero'  => ['Totales en cero (no objeto, exento, ICE, propina)', true],
+                'observaciones' => ['Observaciones', true],
+                'leyenda'       => ['Leyenda del establecimiento', true],
+                'numero_pagina' => ['Número de página', false],
+            ],
+            'firmas' => self::FIRMAS_ENTREGA,
+        ],
+        'liquidacion_compra' => [
+            'titulo' => 'Liquidación de compra', 'articulo' => 'la liquidación de compra', 'plural' => 'las liquidaciones de compra',
+            'url' => 'personalizar-liquidacion', 'xml' => true,
+            'modelos' => self::AYUDA_MODELOS_SRI,
+            'colores' => ['moderno' => self::AZUL, 'franja' => self::AZUL],
+            'logo_posicion' => 'C',
+            'columnas' => [
+                'codp' => ['titulo' => 'CÓDIGO',         'fija' => true],
+                'desc' => ['titulo' => 'DESCRIPCIÓN',    'fija' => true],
+                'deta' => ['titulo' => 'DET. ADICIONAL', 'fija' => false],
+                'cant' => ['titulo' => 'CANT.',          'fija' => true],
+                'pu'   => ['titulo' => 'P. UNIT.',       'fija' => true],
+                'dcto' => ['titulo' => 'DESC.',          'fija' => false, 'si_hay' => 'descuento'],
+                'ptot' => ['titulo' => 'SUBTOTAL',       'fija' => true],
+            ],
+            'nota_columnas' => 'El detalle adicional solo sale si algún ítem lo tiene; el descuento sale siempre que la liquidación tenga alguno.',
+            'datos' => [
+                'empresa_correo'      => ['Correo de la empresa', true],
+                'empresa_telefono'    => ['Teléfono de la empresa', true],
+                'proveedor_direccion' => ['Dirección del proveedor', true],
+                'observaciones'       => ['Observaciones', true],
+                'numero_pagina'       => ['Número de página', false],
+            ],
+            'firmas' => [
+                'ninguna' => ['Sin firmas', []],
+                'recibi'  => ['Firma del proveedor', ['Firma del proveedor']],
+                'ambas'   => ['Firmas de la empresa y del proveedor', ['Por la empresa', 'Firma del proveedor']],
+            ],
+        ],
+        'retencion_compra' => [
+            'titulo' => 'Retención en compras', 'articulo' => 'la retención en compras', 'plural' => 'las retenciones en compras',
+            'url' => 'personalizar-retencion', 'xml' => true,
+            'modelos' => self::AYUDA_MODELOS_SRI,
+            'colores' => ['moderno' => self::AZUL, 'franja' => self::AZUL],
+            'logo_posicion' => 'C',
+            'columnas' => [
+                'imp'   => ['titulo' => 'IMPUESTO',    'fija' => true],
+                'cod'   => ['titulo' => 'CÓDIGO',      'fija' => true],
+                'desc'  => ['titulo' => 'CONCEPTO',    'fija' => true],
+                'base'  => ['titulo' => 'BASE IMPON.', 'fija' => true],
+                'porc'  => ['titulo' => '%',           'fija' => true],
+                'valor' => ['titulo' => 'VALOR RET.',  'fija' => true],
+            ],
+            'nota_columnas' => 'En la retención todas lo son: puede cambiar su título y su orden.',
+            'datos' => [
+                'empresa_correo'   => ['Correo de la empresa', true],
+                'empresa_telefono' => ['Teléfono de la empresa', true],
+                'totales_cero'     => ['Totales en cero (renta o IVA)', true],
+                'observaciones'    => ['Observaciones', true],
+                'numero_pagina'    => ['Número de página', false],
+            ],
+            'firmas' => [
+                'ninguna' => ['Sin firmas', []],
+                'recibi'  => ['Recibí conforme', ['Recibí conforme']],
+                'ambas'   => ['Agente de retención y sujeto retenido', ['Agente de retención', 'Sujeto retenido']],
+            ],
+        ],
+        'guia_remision' => [
+            'titulo' => 'Guía de remisión', 'articulo' => 'la guía de remisión', 'plural' => 'las guías de remisión',
+            'url' => 'personalizar-guia', 'xml' => true,
+            'modelos' => self::AYUDA_MODELOS_SRI,
+            'colores' => ['moderno' => self::AZUL, 'franja' => self::AZUL],
+            'logo_posicion' => 'C',
+            'columnas' => [
+                'codp' => ['titulo' => 'Cod. Principal', 'fija' => true],
+                'coda' => ['titulo' => 'Cod. Auxiliar',  'fija' => false],
+                'cant' => ['titulo' => 'Cantidad',       'fija' => true],
+                'desc' => ['titulo' => 'Descripción',    'fija' => true],
+            ],
+            'nota_columnas' => 'La descripción ocupa el espacio de la columna que oculte.',
+            'datos' => [
+                'transportista_correo' => ['Correo del transportista', true],
+                'destino_vacio'        => ['Código de establecimiento de destino, aunque esté vacío', true],
+                'observaciones'        => ['Observaciones', true],
+                'leyenda'              => ['Leyenda del establecimiento', true],
+                'numero_pagina'        => ['Número de página', false],
+            ],
+            'firmas' => self::FIRMAS_ENTREGA + [
+                'transporte' => ['Transportista y destinatario', ['Transportista', 'Destinatario']],
+            ],
         ],
     ];
 

@@ -9,7 +9,8 @@ use App\Services\modulos\DocumentoPersonalizacionService;
 
 /**
  * Diseño por empresa del PDF de un documento (Plantillas PDF → Personalizar…): lo común a
- * factura, proforma y nota de crédito. Cada servicio declara tipoDiseno(), llama a
+ * factura, proforma, nota de crédito, recibo de venta,
+ * liquidación y retención de compra y guía de remisión. Cada servicio declara tipoDiseno(), llama a
  * cargarDiseno() antes de dibujar, a dibujarExtras() debajo de todo su contenido y a
  * decorarPaginas() al final. Las opciones y sus valores están en PersonalizacionDocumento.
  *
@@ -79,15 +80,44 @@ trait DisenoDocumentoPdfTrait
     }
 
     /** Fondo (y color de letra) de los títulos de las tablas. */
-    private function rellenoTitulo(): void
+    private function rellenoTitulo(int $gris = 230): void
     {
         if ($this->acento === null) {
-            $this->pdf->SetFillColor(230, 230, 230);
+            $this->pdf->SetFillColor($gris, $gris, $gris);
             return;
         }
         $this->pdf->SetFillColor(...$this->acento);
         $t = $this->acentoClaro() ? 0 : 255;
         $this->pdf->SetTextColor($t, $t, $t);
+    }
+
+    /** Fondo de los títulos de columna que van debajo de una barra de título: el acento, muy claro. */
+    private function rellenoColumnas(int $gris = 220): void
+    {
+        if ($this->acento === null) {
+            $this->pdf->SetFillColor($gris, $gris, $gris);
+            return;
+        }
+        $this->pdf->SetFillColor(...array_map(static fn (int $c): int => (int)round(255 - (255 - $c) * 0.16), $this->acento));
+        $this->textoNormal();
+    }
+
+    /** Borde parcial (p. ej. 'LB') según el modelo: el moderno solo conserva la línea de abajo. */
+    private function lados(string $borde): int|string
+    {
+        if ($this->borde === 1) {
+            return $borde;
+        }
+        return str_contains($borde, 'B') ? 'B' : 0;
+    }
+
+    /** Letra y altos de los documentos cuyo diseño estándar usa cuerpo de 7 puntos. */
+    private function letraPequena(): void
+    {
+        $compacto      = $this->config['modelo'] === 'compacto';
+        $this->fCuerpo = $this->fTitulo = $compacto ? 6.2 : 7.0;
+        $this->lCuerpo = $compacto ? 2.9 : 3.2;
+        $this->altoMin = $compacto ? 3.6 : 4.5;
     }
 
     /** Fondo de la fila VALOR TOTAL. */
@@ -123,10 +153,12 @@ trait DisenoDocumentoPdfTrait
         if (!$franja && !$numerar && $this->configFija === null) {
             return;
         }
-        $pdf->SetAutoPageBreak(false);
         $n = $pdf->getNumPages();
         for ($i = 1; $i <= $n; $i++) {
             $pdf->setPage($i);
+            // Después de setPage(), que repone el salto automático de esa hoja: con él activo,
+            // escribir en el margen inferior agregaría hojas en blanco.
+            $pdf->SetAutoPageBreak(false);
             if ($franja) {
                 $pdf->Rect(0, 0, $pdf->getPageWidth(), 3.5, 'F', [], $this->acento);
             }
@@ -219,22 +251,25 @@ trait DisenoDocumentoPdfTrait
     }
 
     /**
-     * Columnas de la tabla según lo elegido: visibles, orden y títulos. El descuento solo
-     * se oculta si ninguna línea lo tiene: si lo hay, se imprime siempre. Las que llevan un
+     * Columnas de la tabla según lo elegido: visibles, orden y títulos. Una columna
+     * con `si_hay` (descuento) solo se oculta si ninguna línea trae ese valor. Las que llevan un
      * título propio salen con `propio` = true (el título se achica si no cabe).
      */
     private function columnasElegidas(array $cols, array $detalles): array
     {
-        $hayDcto = false;
-        foreach ($detalles as $d) {
-            if (abs((float)($d['descuento'] ?? 0)) >= 0.005) { $hayDcto = true; break; }
-        }
+        $hayValor = static function (string $campo) use ($detalles): bool {
+            foreach ($detalles as $d) {
+                if (abs((float)($d[$campo] ?? 0)) > 0.000001) { return true; }
+            }
+            return false;
+        };
         $catalogo = PersonalizacionDocumento::TIPOS[$this->tipoDiseno()]['columnas'];
         $porClave = array_column($cols, null, 'key');
         $elegidas = [];
         foreach ($this->config['columnas'] as $cfg) {
             $clave = $cfg['clave'];
-            if (!isset($porClave[$clave]) || (!$cfg['visible'] && !($clave === 'dcto' && $hayDcto))) {
+            $siHay = $catalogo[$clave]['si_hay'] ?? '';
+            if (!isset($porClave[$clave]) || (!$cfg['visible'] && !($siHay !== '' && $hayValor($siHay)))) {
                 continue;
             }
             $col = $porClave[$clave];

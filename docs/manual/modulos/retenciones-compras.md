@@ -5,8 +5,8 @@ categoria: Compras
 ruta_modulo: modulos/retenciones_compras
 tipo: modulo
 visibilidad: todos
-etiquetas: retencion, retenciones, retencion de liquidacion, retener liquidacion de compra, liquidacion de compra, vincular compra, vincular documento, documento sustento, buscar compra para retener, comprobante de retencion, proveedor, iva, renta, sustento tributario, sri, plazo, base imponible, porcentaje, advertencias, ruc proveedor, ruc del proveedor del sistema, informacion adicional, resolucion 27, pdf, ride, imprimir, imprimir retencion, impresora, descargar pdf, ver pdf, buscar retencion, buscador, filtros, filtrar retenciones, buscar por codigo de retencion, estado de correo, chips, aparecen documentos que no busque, resultados que no corresponden, la busqueda trae otros documentos, archivo no cumple estructura xml, totalDigits, tarifa 14.99, retencion antes de la factura, enlazar retencion, retencion sin compra, factura registrada despues, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, eliminar retencion autorizada, borrar retencion, volver a cargar retencion, superadmin, conceptos sugeridos, retencion predeterminada del proveedor, conceptos del proveedor, codigos sugeridos, numero saltado, secuencial saltado, falta un numero, error 45, secuencial registrado, restaurar retencion, recuperar retencion eliminada, retenciones eliminadas, estado:eliminada, no autorizada, anular retencion, anular fuera de plazo, dia 7, plazo para anular, motivo de la excepcion, codigo repetido, codigo duplicado, mismo codigo dos veces, retencion migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento, asiento bloqueado, fecha del documento sustento, retencion anterior a la liquidacion, retencion anterior a la factura, fecha no coincide, anular en el sri, anular retencion en el sri, anular sin entrar al portal, esperando al receptor, el proveedor debe aceptar la anulacion, sin efecto
-version: 1.41
+etiquetas: personalizar retencion, color de la retencion, diseño del pdf, retencion, retenciones, retencion de liquidacion, retener liquidacion de compra, liquidacion de compra, vincular compra, vincular documento, documento sustento, buscar compra para retener, comprobante de retencion, proveedor, iva, renta, sustento tributario, sri, plazo, base imponible, porcentaje, advertencias, ruc proveedor, ruc del proveedor del sistema, informacion adicional, resolucion 27, pdf, ride, imprimir, imprimir retencion, impresora, descargar pdf, ver pdf, buscar retencion, buscador, filtros, filtrar retenciones, buscar por codigo de retencion, estado de correo, chips, aparecen documentos que no busque, resultados que no corresponden, la busqueda trae otros documentos, archivo no cumple estructura xml, totalDigits, tarifa 14.99, retencion antes de la factura, enlazar retencion, retencion sin compra, factura registrada despues, aviso, avisos, novedad sri, documentos con novedad, devuelto, no autorizado, pendientes de enviar, borrador, borradores, eliminar retencion autorizada, borrar retencion, volver a cargar retencion, superadmin, conceptos sugeridos, retencion predeterminada del proveedor, conceptos del proveedor, codigos sugeridos, numero saltado, secuencial saltado, falta un numero, error 45, secuencial registrado, restaurar retencion, recuperar retencion eliminada, retenciones eliminadas, estado:eliminada, no autorizada, anular retencion, anular fuera de plazo, dia 7, plazo para anular, motivo de la excepcion, codigo repetido, codigo duplicado, mismo codigo dos veces, retencion migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento, asiento bloqueado, fecha del documento sustento, retencion anterior a la liquidacion, retencion anterior a la factura, fecha no coincide, anular en el sri, anular retencion en el sri, anular sin entrar al portal, esperando al receptor, el proveedor debe aceptar la anulacion, sin efecto
+version: 1.43
 orden: 30
 estado: activo
 ---
@@ -550,6 +550,14 @@ asiento (la actual y la nueva) no puede estar en un **período contable cerrado*
 cuadrar (Debe = Haber), se avisa si deja de coincidir con el total de la retención y el
 cambio queda en la auditoría. Hace falta permiso para modificar asientos contables.
 
+## Personalizar el PDF
+
+Cada empresa puede cambiar el modelo, el color y el logo del PDF de la retención, y agregar
+textos propios, código QR y firmas en
+[Plantillas PDF → Personalizar](modulos/plantillas-pdf). Las columnas se
+pueden renombrar y reordenar, pero no ocultar. El XML que va
+al SRI no cambia.
+
 ## Errores frecuentes
 
 - **La retención no genera asiento: "el código de retención … no existe en el catálogo
@@ -609,6 +617,8 @@ cambio queda en la auditoría. Hace falta permiso para modificar asientos contab
 
 ## Historial de cambios
 
+- **1.43** (22-12-2026) — PDF: el código de barras de la clave de acceso queda centrado dentro de su recuadro; antes se salía por los lados.
+- **1.42** (22-12-2026) — El PDF se puede personalizar por empresa en *Plantillas PDF → Personalizar*. Sin personalizar, sale igual que antes.
 - **1.41** — **Anular en el SRI** desde el botón Anular (también desde Compras y Liquidaciones): la solicitud va al portal del SRI y la retención se anula aquí cuando el proveedor la acepta y el SRI la marca ANULADA. Ver *Anular una retención también en el SRI*.
 - **1.40** — Con la retención vinculada a una compra o liquidación, las fechas se comparan con la **fecha real del documento**: la fecha del sustento debe coincidir con ella y la retención no puede ser anterior. Antes solo se comparaban con la fecha escrita en la retención, y así se pudo autorizar una retención fechada antes que su liquidación.
 - **1.39** — Pestaña **Asiento contable** de una retención **migrada** o ya **autorizada**: el asiento ya se puede corregir y guardar (antes quedaba bloqueado junto con el resto de la retención). Período contable cerrado lo sigue bloqueando al guardar. Ver *Corregir el asiento de una retención migrada o autorizada*.

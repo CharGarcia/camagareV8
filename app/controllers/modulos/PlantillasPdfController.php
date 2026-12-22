@@ -58,6 +58,26 @@ class PlantillasPdfController extends BaseModuloController
         $this->pantallaPersonalizar('nota_credito');
     }
 
+    public function personalizarRecibo(): void
+    {
+        $this->pantallaPersonalizar('recibo_venta');
+    }
+
+    public function personalizarLiquidacion(): void
+    {
+        $this->pantallaPersonalizar('liquidacion_compra');
+    }
+
+    public function personalizarRetencion(): void
+    {
+        $this->pantallaPersonalizar('retencion_compra');
+    }
+
+    public function personalizarGuia(): void
+    {
+        $this->pantallaPersonalizar('guia_remision');
+    }
+
     private function pantallaPersonalizar(string $tipo): void
     {
         $this->requireLeer();

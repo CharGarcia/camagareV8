@@ -12,8 +12,8 @@ use App\Services\LogSistemaService;
 use Exception;
 
 /**
- * Diseño del PDF de factura, proforma y nota de crédito por empresa (Plantillas PDF →
- * Personalizar…). Lo aplica el servicio de PDF de cada documento (DisenoDocumentoPdfTrait)
+ * Diseño del PDF de los documentos de PersonalizacionDocumento::TIPOS por empresa
+ * (Plantillas PDF → Personalizar…). Lo aplica el servicio de PDF de cada documento (DisenoDocumentoPdfTrait)
  * en todas las salidas: descarga, correo, WhatsApp, app móvil y descargas masivas.
  */
 class DocumentoPersonalizacionService
@@ -176,6 +176,43 @@ class DocumentoPersonalizacionService
                     'fecha_emision_docs_sustento' => date('Y-m-d'),
                 ];
                 return (new NotaCreditoPdfService())->paraVistaPrevia($config)->generarBytes($cabecera, $detalles, $empresa, $info);
+            case 'recibo_venta':
+                return (new ReciboVentaPdfService())->paraVistaPrevia($config)
+                    ->generarBytes($cabecera + ['con_impuestos' => true], $detalles, $pagos, $info, $empresa);
+            case 'liquidacion_compra':
+                $cabecera = [
+                    'proveedor_nombre' => 'PROVEEDOR DE EJEMPLO', 'proveedor_ruc' => '9999999999', 'proveedor_direccion' => 'Dirección del proveedor',
+                    'fecha_autorizacion' => date('Y-m-d H:i:s'),
+                ] + $cabecera;
+                return (new LiquidacionCompraPdfService())->paraVistaPrevia($config)
+                    ->generarBytes($cabecera, $detalles, [['forma_pago' => '20'] + $pagos[0]], $info, $empresa);
+            case 'retencion_compra':
+                $retener = static fn (string $imp, string $cod, string $concepto, float $base, float $porc): array => [
+                    'codigo_impuesto' => $imp, 'codigo_sri' => $cod, 'concepto' => $concepto,
+                    'base_imponible' => $base, 'porcentaje_retener' => $porc, 'valor_retenido' => round($base * $porc / 100, 2),
+                ];
+                $lineas = [
+                    $retener('1', '000', 'Retención de renta de ejemplo con un concepto largo para ver cómo se acomoda en varias líneas', 100, 2),
+                    $retener('2', '0', 'Retención de IVA de ejemplo', 15, 30),
+                ];
+                for ($i = 3; $larga && $i <= 45; $i++) {
+                    $lineas[] = $retener('1', '000', "Retención de ejemplo número {$i}", 10, 1);
+                }
+                $cabecera = [
+                    'proveedor_razon_social' => 'PROVEEDOR DE EJEMPLO', 'proveedor_identificacion' => '9999999999999',
+                    'periodo_fiscal' => date('m/Y'), 'tipo_doc_sustento' => '01', 'num_doc_sustento' => '001-001-000000000',
+                    'fecha_emision_doc_sustento' => date('Y-m-d'), 'fecha_autorizacion' => date('Y-m-d H:i:s'),
+                ] + $cabecera;
+                return (new RetencionCompraPdfService())->paraVistaPrevia($config)->generarBytes($cabecera, $lineas, $empresa);
+            case 'guia_remision':
+                $cabecera = [
+                    'transportista_nombre' => 'TRANSPORTISTA DE EJEMPLO', 'transportista_ruc' => '9999999999999', 'transportista_email' => 'transporte@ejemplo.com',
+                    'placa' => 'AAA0000', 'fecha_inicio_transporte' => date('Y-m-d'), 'fecha_fin_transporte' => date('Y-m-d'),
+                    'direccion_partida' => 'Dirección de partida', 'direccion_destino' => 'Dirección de destino', 'motivo_traslado' => 'VENTA',
+                    'cod_doc_sustento' => '01', 'num_doc_sustento' => '001-001-000000000', 'fecha_emision_doc_sustento' => date('Y-m-d'),
+                    'fecha_autorizacion' => date('Y-m-d H:i:s'),
+                ] + $cabecera;
+                return (new GuiaRemisionPdfService())->paraVistaPrevia($config)->generarBytes($cabecera, $detalles, $info, $empresa);
             default:
                 return (new FacturaVentaPdfService())->paraVistaPrevia($config)->generarBytes($cabecera, $detalles, $pagos, $info, $empresa);
         }

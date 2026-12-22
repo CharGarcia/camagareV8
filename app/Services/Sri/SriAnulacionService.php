@@ -110,32 +110,42 @@ class SriAnulacionService
                 // El SRI ya la anuló por esta vía: nunca se vuelve a pedir.
                 return $soloSistema;
             }
-            // Solicitud trabada (respuesta no reconocida o proceso cortado) de un comprobante que
-            // el SRI anula EN EL ACTO (factura 01, liquidación 03): el webservice decide.
-            // AUTORIZADO = el SRI no la registró → se cierra y se deja pedir otra vez;
-            // ANULADO = sí la registró → falta anularla en el sistema.
+            // Solicitud trabada (respuesta no reconocida o proceso cortado): el webservice decide.
+            // Ya no vigente = el SRI la anuló → falta anularla en el sistema (cualquier comprobante);
+            // AUTORIZADO en uno que se anula EN EL ACTO (factura 01, liquidación 03) = el SRI no la
+            // registró → se cierra y se deja pedir otra vez.
             $trabada = $viva['estado'] === 'error_verificar'
                 || ($viva['estado'] === 'procesando'
                     && strtotime((string) ($viva['updated_at'] ?? $viva['created_at'])) < time() - 600);
             // Solo quien puede anular en el SRI la destraba; a los demás la resuelve el seguimiento.
-            if ($consultarWs && $trabada && in_array((string) $viva['tipo_comprobante'], ['01', '03'], true)
+            if ($consultarWs && $trabada
                 && $this->puedeUsarSri($doc, $datos, $idEmpresa, $idUsuario, $nivel, $idUsuarioFiltro)) {
-                try {
-                    $ws = (new SriEnvioService())->verificarAutorizacion($datos['clave_acceso'], '2');
-                    $estadoWs = strtoupper(trim((string) ($ws['estado'] ?? '')));
-                    if ($estadoWs === 'AUTORIZADO') {
-                        $this->cerrar((int) $viva['id'], $idEmpresa, 'rechazada_sri', ['mensaje_sistema' =>
-                            'El SRI no registró esta solicitud (el comprobante seguía AUTORIZADO al volver a pulsar Anular). Se permitió pedirla otra vez.'], $idUsuario);
-                        $viva = null;
-                    } elseif (in_array($estadoWs, ['ANULADO', 'NO AUTORIZADO', 'RECHAZADO'], true)) {
-                        $this->cerrar((int) $viva['id'], $idEmpresa, 'anulada_sri', ['confirmado_at' => 'NOW()',
-                            'mensaje_sistema' => 'Confirmado por el webservice del SRI (' . $estadoWs . ').'], $idUsuario);
-                        $viva = $this->repo->getPorIdEmpresa((int) $viva['id'], $idEmpresa);
-                        return ['modo' => 'completar_sistema', 'solicitud' => $this->resumen($viva),
-                            'mensaje' => 'El SRI ya anuló este comprobante; falta anularlo en el sistema.'];
-                    }
-                } catch (\Throwable $e) {
-                    // Sin webservice: sigue «en curso»; el seguimiento lo resolverá.
+                // Un comprobante anulado puede volver «sin autorizaciones» en vez de ANULADO: lo
+                // distingue vigenciaEnSri(). Si no contesta, sigue «en curso» y lo resuelve el seguimiento.
+                $vigencia = $this->vigenciaEnSri($datos['clave_acceso']);
+                $enElActo = in_array((string) $viva['tipo_comprobante'], ['01', '03'], true);
+                if ($vigencia === 'autorizado' && !$enElActo) {
+                    // NC y retención: puede estar esperando al receptor; se libera a las 24 h (seguimiento).
+                    return ['modo' => 'en_curso', 'solicitud' => $this->resumen($viva),
+                        'mensaje' => 'La solicitud de anulación ya se envió y el SRI todavía reporta el comprobante como AUTORIZADO: '
+                            . 'puede estar esperando que el receptor la acepte. El sistema lo revisa solo; si a las 24 horas del envío '
+                            . 'sigue autorizado, podrá pulsar Anular otra vez.'];
+                }
+                if ($vigencia === 'sin_confirmar') {
+                    return ['modo' => 'en_curso', 'solicitud' => $this->resumen($viva),
+                        'mensaje' => 'Ya se envió una solicitud de anulación y en este momento el SRI no responde si el comprobante quedó anulado. '
+                            . 'Vuelva a pulsar Anular en unos minutos: el sistema se lo preguntará otra vez.'];
+                }
+                if ($vigencia === 'autorizado') {
+                    $this->cerrar((int) $viva['id'], $idEmpresa, 'rechazada_sri', ['mensaje_sistema' =>
+                        'El SRI no registró esta solicitud (el comprobante seguía AUTORIZADO al volver a pulsar Anular). Se permitió pedirla otra vez.'], $idUsuario);
+                    $viva = null;
+                } else {
+                    $this->cerrar((int) $viva['id'], $idEmpresa, 'anulada_sri', ['confirmado_at' => 'NOW()',
+                        'mensaje_sistema' => 'Confirmado por el webservice del SRI: el comprobante ya no está autorizado.'], $idUsuario);
+                    $viva = $this->repo->getPorIdEmpresa((int) $viva['id'], $idEmpresa);
+                    return ['modo' => 'completar_sistema', 'solicitud' => $this->resumen($viva),
+                        'mensaje' => 'El SRI ya anuló este comprobante; falta anularlo en el sistema.'];
                 }
             }
         }
@@ -399,7 +409,7 @@ class SriAnulacionService
      *   'sin_confirmar' no respondió, respondió un error, o RECHAZADA con error 80 (clave con
      *                   fecha fuera del rango que consulta el SRI): no prueba que esté anulado
      */
-    private function vigenciaEnSri(string $claveAcceso): string
+    public function vigenciaEnSri(string $claveAcceso): string
     {
         try {
             for ($intento = 1; $intento <= 2; $intento++) {

@@ -385,15 +385,16 @@ class FacturaVentaPdfService
         // Código de barras (barcode)
         if ($claveAcceso) {
             $barcodeH = 12;
+            // Centrado en el recuadro, con 4 mm libres a cada lado para que el lector lo reconozca.
             $pdf->write1DBarcode(
                 $claveAcceso,
                 'C128',
-                $derX + 2,
+                $derX + 4,
                 $yDer,
-                $derW - 1,
+                $derW - 8,
                 $barcodeH,
                 0.4,
-                ['position' => 'R', 'text' => false, 'stretcharray' => '', 'stretch' => true],
+                ['position' => '', 'text' => false, 'stretcharray' => '', 'stretch' => true],
                 'N'
             );
             $yDer += $barcodeH + 1;

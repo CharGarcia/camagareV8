@@ -6,7 +6,7 @@ ruta_modulo: modulos/nota_debito
 tipo: modulo
 visibilidad: todos
 etiquetas: nota de debito, notas de debito, cargo adicional, interes por mora, sri, buscar nota de debito, buscador, filtros, filtrar notas de debito, buscar por motivo, filtro de fechas, documento modificado, chips, aparecen notas que no busque, resultados que no corresponden, buscar por clave de acceso, imprimir, impresora, pdf en dos hojas, segunda hoja casi vacia, totales en otra pagina, el pdf corta la pagina, hoja de mas, numero saltado, se salto un numero, falta un numero, no sigue el secuencial, secuencial no consecutivo, error 45, secuencial registrado, no autorizada, reusar numero, estado:eliminada, ver notas eliminadas, nota de debito eliminada, nota borrada, restaurar nota de debito, recuperar nota eliminada, deshacer eliminar, nota de debito migrada, asiento migrado, corregir asiento migrado, no deja modificar el asiento, boton actualizar, guardar o actualizar, dice actualizar, motivos, tabla de motivos, numero de items, agregar motivo
-version: 1.22
+version: 1.23
 orden: 31
 estado: activo
 ---
@@ -225,6 +225,7 @@ nota de débito **no regenera** ese asiento: queda como lo deja el usuario.
 
 ## Historial de cambios
 
+- **1.23** (22-12-2026) — PDF: el código de barras de la clave de acceso queda centrado dentro de su recuadro; antes se salía por los lados.
 - **1.22** — La tabla de **motivos** tiene el mismo diseño que el detalle de Facturas de Venta: casillas sin borde que se marcan en azul al escribir, papelera para quitar un motivo y, al pie, **Agregar motivo** a la izquierda y **Items:** con el número de motivos a la derecha.
 - **1.21** — El botón del pie dice **Guardar** al abrir o recién guardar una nota de débito y cambia a **Actualizar** solo cuando modificas algo. Ver *Editar y eliminar*.
 - **1.20** — Pestaña **Asiento contable** de una **nota de débito migrada**: su asiento histórico ya se puede corregir y guardar (antes se veía como vista previa, sin poder editarlo). Período contable cerrado lo sigue bloqueando. Ver *Corregir el asiento de una nota de débito migrada*.

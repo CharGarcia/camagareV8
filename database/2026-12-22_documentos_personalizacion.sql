@@ -6,7 +6,8 @@
 --  Plantillas PDF → Personalizar.
 --
 --  Una fila por empresa y tipo de documento ('factura_venta',
---  'proforma', 'nota_credito').
+--  'proforma', 'nota_credito', 'recibo_venta',
+--  'liquidacion_compra', 'retencion_compra', 'guia_remision').
 --  `configuracion` es un JSON; sus claves están en
 --  app/helpers/PersonalizacionDocumento.php.
 --  Sin fila, el documento sale con el diseño estándar de siempre.
@@ -21,7 +22,7 @@
 CREATE TABLE IF NOT EXISTS documentos_personalizacion (
     id              SERIAL PRIMARY KEY,
     id_empresa      INT NOT NULL,
-    tipo_documento  VARCHAR(50) NOT NULL,   -- factura_venta | proforma | nota_credito
+    tipo_documento  VARCHAR(50) NOT NULL,   -- factura_venta | proforma | nota_credito | recibo_venta | liquidacion_compra | retencion_compra | guia_remision
     configuracion   TEXT NOT NULL,          -- JSON
     created_at      TIMESTAMP NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMP NULL,
