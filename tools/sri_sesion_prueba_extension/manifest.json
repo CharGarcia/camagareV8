@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "PRUEBA - Sesión SRI (CaMaGaRe)",
+  "version": "0.1.0",
+  "description": "Solo para una prueba interna: coloca en Chrome una sesión del SRI abierta en el servidor. No publicar.",
+  "permissions": ["cookies"],
+  "host_permissions": ["https://*.sri.gob.ec/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "PRUEBA - Sesión SRI" }
+}
