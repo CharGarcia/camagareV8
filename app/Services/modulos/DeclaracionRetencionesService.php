@@ -64,16 +64,57 @@ class DeclaracionRetencionesService
         $fechaDesde = "{$anio}-{$mes}-01";
         $fechaHasta = date('Y-m-t', strtotime($fechaDesde));
 
-        $this->repository->limpiarCasillerosHuerfanos($idEmpresa, $fechaDesde, $fechaHasta);
+        // En una transacción: los casilleros se borran y se recalculan, y un fallo a mitad perdería
+        // los que el usuario cambió a mano.
+        $db = \App\core\Database::getConnection();
+        $transaccionPropia = !$db->inTransaction();
+        if ($transaccionPropia) {
+            $db->beginTransaction();
+        }
+        try {
+            $this->repository->bloquearSincronizacion($idEmpresa);
+            $this->repository->limpiarCasillerosHuerfanos($idEmpresa, $fechaDesde, $fechaHasta);
 
-        $retenciones = $this->repository->getRetencionesCompraPeriodo($idEmpresa, $fechaDesde, $fechaHasta);
-        foreach ($retenciones as $r) {
-            $this->sincronizarRetencionCompra((int) $r['id'], $idEmpresa);
+            $retenciones = $this->repository->getRetencionesCompraPeriodo($idEmpresa, $fechaDesde, $fechaHasta);
+            foreach ($retenciones as $r) {
+                $this->sincronizarRetencionCompra((int) $r['id'], $idEmpresa);
+            }
+
+            $this->sincronizarEmpleadosIr($idEmpresa, $fechaDesde, $fechaHasta);
+
+            if ($transaccionPropia) {
+                $db->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($transaccionPropia && $db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $e;
         }
 
-        $this->sincronizarEmpleadosIr($idEmpresa, $fechaDesde, $fechaHasta);
-
         return ['ok' => true, 'mensaje' => 'Sincronización completa finalizada.'];
+    }
+
+    /** Cambia a mano el casillero de un valor del detalle; GENERAR conserva el cambio. */
+    public function actualizarCasillero(int $id, string $casillero, int $idEmpresa, int $idUsuario): void
+    {
+        $db = \App\core\Database::getConnection();
+        $db->beginTransaction();
+        try {
+            $antes = $this->repository->getCasillero($id, $this->idsGrupo($idEmpresa, $idUsuario));
+            if (!$antes) {
+                throw new \RuntimeException('Ese valor ya no está en el detalle. Presione GENERAR e inténtelo de nuevo.');
+            }
+            $this->repository->actualizarCasilleroManual($id, $casillero);
+            $this->logService->registrar(
+                $idUsuario, (int) $antes['id_empresa'], 'ACTUALIZAR', 'casilleros_declaracion_sri', $id,
+                $antes, ['casillero' => $casillero] + $antes
+            );
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
     }
 
     /** Igual que sincronizarPeriodo() pero para todas las empresas del grupo RUC accesible al usuario. */

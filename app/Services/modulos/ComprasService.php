@@ -2115,8 +2115,7 @@ class ComprasService
         $decIvaRepo->limpiarCasillerosDocumento($idEmpresa, 'compras', $idCompra);
 
         // Obtener configuración de casilleros de la empresa
-        $empresaConfigRepo = new \App\repositories\modulos\EmpresaRepository();
-        $configDec = $empresaConfigRepo->getIvaCasilleros($idEmpresa);
+        $configDec = $decIvaRepo->getConfigCasilleros($idEmpresa);
 
         // 'compras_cabecera' recibe los 4 tipos de documento que llegan por descarga SRI
         // (DocumentoAutomatedRegisterService::insertarCompra): 01 factura, 02 nota de venta,

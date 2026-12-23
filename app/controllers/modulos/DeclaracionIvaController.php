@@ -29,6 +29,20 @@ class DeclaracionIvaController extends BaseModuloController
     {
         $db = \App\core\Database::getConnection();
         try {
+            // Con el esquema al día basta esta consulta; las de abajo (una por columna) solo hacen
+            // falta en una base atrasada. Se ejecuta en cada petición del módulo.
+            $alDia = (int) $db->query("SELECT COUNT(*) FROM information_schema.columns
+                WHERE table_schema = current_schema() AND (
+                    (table_name = 'casilleros_declaracion_sri' AND (
+                        column_name IN ('id', 'editado_manualmente', 'concepto', 'tipo_ambiente')
+                        OR (column_name = 'id_establecimiento' AND is_nullable = 'YES')))
+                    OR (table_name = 'sri_casilleros_etiquetas' AND (
+                        column_name IN ('eliminado', 'id', 'fuente_valor')
+                        OR (column_name = 'casillero_bruto' AND is_nullable = 'YES'))))")->fetchColumn();
+            if ($alDia === 9) {
+                return;
+            }
+
             $st = $db->query("SELECT column_name FROM information_schema.columns WHERE table_name = 'casilleros_declaracion_sri' AND column_name = 'id'");
             if ($st->rowCount() === 0) {
                 $db->exec("ALTER TABLE casilleros_declaracion_sri ADD COLUMN id SERIAL PRIMARY KEY");
@@ -156,6 +170,10 @@ class DeclaracionIvaController extends BaseModuloController
         $periodo = $_GET['periodo'] ?? date('m');
         $tipo = $_GET['tipo_periodo'] ?? 'mensual';
 
+        // Lo que sigue puede tardar y ya no toca la sesión: se suelta para que el usuario pueda
+        // seguir trabajando en otras pestañas mientras se genera.
+        session_write_close();
+
         try {
             if ($tipo === 'semestral') {
                 if ($periodo == '1') {
@@ -208,13 +226,13 @@ class DeclaracionIvaController extends BaseModuloController
         $id = (int)($_POST['id'] ?? 0);
         $nuevoCasillero = trim((string)($_POST['casillero'] ?? ''));
 
-        if ($id <= 0 || empty($nuevoCasillero)) {
+        if ($id <= 0 || !preg_match('/^\d{3}$/', $nuevoCasillero)) {
             echo json_encode(['ok' => false, 'mensaje' => 'Datos inválidos']);
             exit;
         }
 
         try {
-            $this->repository->actualizarCasilleroManual($id, $nuevoCasillero);
+            $this->service->actualizarCasillero($id, $nuevoCasillero, (int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario']);
             echo json_encode(['ok' => true, 'mensaje' => 'Casillero actualizado exitosamente']);
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);

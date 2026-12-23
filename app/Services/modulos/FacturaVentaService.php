@@ -2027,8 +2027,7 @@ class FacturaVentaService
         $decIvaRepo->limpiarCasillerosDocumento($idEmpresa, 'facturas de venta', $idVenta);
 
         // Obtener configuración de casilleros de la empresa
-        $empresaConfigRepo = new \App\repositories\modulos\EmpresaRepository();
-        $configDec = $empresaConfigRepo->getIvaCasilleros($idEmpresa);
+        $configDec = $decIvaRepo->getConfigCasilleros($idEmpresa);
         if (!$configDec || !isset($configDec['factura_venta'])) return;
         $confFV = $configDec['factura_venta'];
 

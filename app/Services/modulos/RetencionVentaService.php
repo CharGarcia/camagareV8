@@ -516,19 +516,13 @@ class RetencionVentaService
         $decIvaRepo->limpiarCasillerosDocumento($idEmpresa, 'retenciones_ventas', $idRetencion);
 
         // Obtener configuración de casilleros de la empresa
-        $empresaConfigRepo = new \App\repositories\modulos\EmpresaRepository();
-        $configDec = $empresaConfigRepo->getIvaCasilleros($idEmpresa);
+        $configDec = $decIvaRepo->getConfigCasilleros($idEmpresa);
         if (!$configDec || !isset($configDec['retencion_iva'])) return;
 
         $confRet = $configDec['retencion_iva'];
 
         // Mapa de codigo_ret (ej. '9', '10') a ID interno de la base
-        $db = \App\core\Database::getConnection();
-        $st = $db->query("SELECT id, codigo_ret FROM retenciones_sri WHERE impuesto_ret = 'IVA'");
-        $sriMap = [];
-        foreach ($st->fetchAll() as $r) {
-            $sriMap[$r['codigo_ret']] = $r['id'];
-        }
+        $sriMap = $decIvaRepo->getMapaRetencionesIva();
 
         // Agrupar por codigo_retencion (solo IVA)
         $agrupacion = [];

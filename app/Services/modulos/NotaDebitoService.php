@@ -562,8 +562,7 @@ class NotaDebitoService
         $decIvaRepo = new \App\repositories\modulos\DeclaracionIvaRepository();
         $decIvaRepo->limpiarCasillerosDocumento($idEmpresa, 'notas de debito', $idND);
 
-        $empresaConfigRepo = new \App\repositories\modulos\EmpresaRepository();
-        $configDec = $empresaConfigRepo->getIvaCasilleros($idEmpresa);
+        $configDec = $decIvaRepo->getConfigCasilleros($idEmpresa);
         if (!$configDec || !isset($configDec['nota_debito'])) return;
         $confND = $configDec['nota_debito'];
 

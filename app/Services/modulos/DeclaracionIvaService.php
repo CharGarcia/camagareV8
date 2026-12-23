@@ -158,74 +158,98 @@ class DeclaracionIvaService
         ];
     }
 
+    /** Documentos que se leen y escriben juntos al sincronizar (acota la memoria). */
+    private const DOCUMENTOS_POR_LOTE = 500;
+
     /**
-     * Regenera los casilleros para las facturas que presentan inconsistencias.
+     * Reconstruye los casilleros de todos los documentos del mes.
+     *
+     * Los documentos se leen y se escriben por lotes: hacerlo uno por uno costaba unas 9 consultas
+     * por documento (más una por ítem) y un commit por cada casillero, y GENERAR tardaba minutos
+     * en una empresa con miles de facturas. Las reglas de cada tipo de documento siguen en el
+     * sincronizarCasilleros() de su servicio. Todo va en una transacción: si algo falla, los
+     * casilleros quedan como estaban.
      */
     public function sincronizarPeriodo(int $idEmpresa, string $anio, string $mes, int $idUsuario): array
     {
         $fechaDesde = "{$anio}-{$mes}-01";
         $fechaHasta = date("Y-m-t", strtotime($fechaDesde));
 
-        // Limpiar huérfanos (documentos que fueron eliminados o anulados recientemente)
-        $this->repository->limpiarCasillerosHuerfanos($idEmpresa, $fechaDesde, $fechaHasta);
+        $log = new LogSistemaService();
+        $servicios = [
+            'ventas_cabecera'           => new FacturaVentaService($this->fvRepository, new \App\Rules\modulos\FacturaVentaRules(), $log),
+            'compras_cabecera'          => new ComprasService(),
+            'liquidaciones_cabecera'    => new LiquidacionCompraService(new \App\repositories\modulos\LiquidacionCompraRepository(), new \App\Rules\modulos\LiquidacionCompraRules(), $log),
+            'notas_credito_cabecera'    => new NotaCreditoService(new \App\repositories\modulos\NotaCreditoRepository(), new \App\Rules\modulos\NotaCreditoRules(), $log),
+            'nota_debito_cabecera'      => new NotaDebitoService(new \App\repositories\modulos\NotaDebitoRepository(), new \App\Rules\modulos\NotaDebitoRules(), $log),
+            'retencion_compra_cabecera' => new RetencionCompraService(new \App\repositories\modulos\RetencionCompraRepository(), new \App\Rules\modulos\RetencionCompraRules(), $log),
+            'retencion_venta_cabecera'  => new RetencionVentaService(new \App\repositories\modulos\RetencionVentaRepository(), new \App\Rules\modulos\RetencionVentaRules(), $log),
+        ];
 
-        // 1. Facturas de Venta
-        $ventas = $this->repository->getDocumentosPeriodo($idEmpresa, 'ventas_cabecera', $fechaDesde, $fechaHasta);
-        $fvService = new FacturaVentaService($this->fvRepository, new \App\Rules\modulos\FacturaVentaRules(), new \App\services\LogSistemaService());
-        foreach ($ventas as $v) {
-            $fvService->sincronizarCasilleros((int)$v['id'], null);
+        $db = \App\core\Database::getConnection();
+        $transaccionPropia = !$db->inTransaction();
+        if ($transaccionPropia) {
+            $db->beginTransaction();
         }
+        try {
+            $this->repository->bloquearSincronizacion($idEmpresa);
+            $this->repository->iniciarLote();
 
-        // 2. Compras
-        $compras = $this->repository->getDocumentosPeriodo($idEmpresa, 'compras_cabecera', $fechaDesde, $fechaHasta);
-        $compService = new ComprasService();
-        foreach ($compras as $c) {
-            $compService->sincronizarCasilleros((int)$c['id'], null);
-        }
+            // Limpiar huérfanos (documentos que fueron eliminados o anulados recientemente)
+            $this->repository->limpiarCasillerosHuerfanos($idEmpresa, $fechaDesde, $fechaHasta);
 
-        // 3. Liquidaciones de Compra
-        $liquidaciones = $this->repository->getDocumentosPeriodo($idEmpresa, 'liquidaciones_cabecera', $fechaDesde, $fechaHasta);
-        $liqService = new LiquidacionCompraService(new \App\repositories\modulos\LiquidacionCompraRepository(), new \App\Rules\modulos\LiquidacionCompraRules(), new \App\services\LogSistemaService());
-        foreach ($liquidaciones as $l) {
-            $liqService->sincronizarCasilleros((int)$l['id'], null);
-        }
+            foreach ($servicios as $tabla => $servicio) {
+                $ids = array_column($this->repository->getDocumentosPeriodo($idEmpresa, $tabla, $fechaDesde, $fechaHasta), 'id');
+                foreach (array_chunk($ids, self::DOCUMENTOS_POR_LOTE) as $idsLote) {
+                    foreach ($this->repository->getDatosSincronizacion($tabla, $idsLote) as $id => $datos) {
+                        $servicio->sincronizarCasilleros($id, $datos);
+                    }
+                    $this->repository->volcarLote();
+                }
+            }
 
-        // 4. Notas de Crédito
-        $notasCredito = $this->repository->getDocumentosPeriodo($idEmpresa, 'notas_credito_cabecera', $fechaDesde, $fechaHasta);
-        $ncService = new NotaCreditoService(new \App\repositories\modulos\NotaCreditoRepository(), new \App\Rules\modulos\NotaCreditoRules(), new \App\services\LogSistemaService());
-        foreach ($notasCredito as $n) {
-            $ncService->sincronizarCasilleros((int)$n['id'], null);
-        }
+            // Importaciones (crédito tributario aduanero): son pocas, se leen una por una.
+            $impService = new ImportacionesService();
+            foreach ($this->repository->getDocumentosPeriodo($idEmpresa, 'importaciones_cabecera', $fechaDesde, $fechaHasta) as $imp) {
+                $impService->sincronizarCasilleros((int) $imp['id'], $idEmpresa);
+            }
+            $this->repository->volcarLote();
 
-        // 4.1 Notas de Débito (emitidas a clientes; aumentan el IVA en ventas)
-        $notasDebito = $this->repository->getDocumentosPeriodo($idEmpresa, 'nota_debito_cabecera', $fechaDesde, $fechaHasta);
-        $ndService = new NotaDebitoService(new \App\repositories\modulos\NotaDebitoRepository(), new \App\Rules\modulos\NotaDebitoRules(), new \App\services\LogSistemaService());
-        foreach ($notasDebito as $nd) {
-            $ndService->sincronizarCasilleros((int)$nd['id'], null);
-        }
-
-        // 5. Retenciones en Compras
-        $retCompras = $this->repository->getDocumentosPeriodo($idEmpresa, 'retencion_compra_cabecera', $fechaDesde, $fechaHasta);
-        $retCService = new RetencionCompraService(new \App\repositories\modulos\RetencionCompraRepository(), new \App\Rules\modulos\RetencionCompraRules(), new \App\services\LogSistemaService());
-        foreach ($retCompras as $rc) {
-            $retCService->sincronizarCasilleros((int)$rc['id'], null);
-        }
-
-        // 6. Retenciones en Ventas
-        $retVentas = $this->repository->getDocumentosPeriodo($idEmpresa, 'retencion_venta_cabecera', $fechaDesde, $fechaHasta);
-        $retVService = new RetencionVentaService(new \App\repositories\modulos\RetencionVentaRepository(), new \App\Rules\modulos\RetencionVentaRules(), new \App\services\LogSistemaService());
-        foreach ($retVentas as $rv) {
-            $retVService->sincronizarCasilleros((int)$rv['id'], null);
-        }
-
-        // 7. Importaciones (crédito tributario aduanero, solo nacionalizadas/cerradas)
-        $importaciones = $this->repository->getDocumentosPeriodo($idEmpresa, 'importaciones_cabecera', $fechaDesde, $fechaHasta);
-        $impService = new ImportacionesService();
-        foreach ($importaciones as $imp) {
-            $impService->sincronizarCasilleros((int)$imp['id'], $idEmpresa);
+            if ($transaccionPropia) {
+                $db->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($transaccionPropia && $db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $e;
+        } finally {
+            $this->repository->terminarLote();
         }
 
         return ['ok' => true, 'mensaje' => 'Sincronización completa finalizada.'];
+    }
+
+    /** Cambia a mano el casillero de un valor del detalle; GENERAR conserva el cambio. */
+    public function actualizarCasillero(int $id, string $casillero, int $idEmpresa, int $idUsuario): void
+    {
+        $db = \App\core\Database::getConnection();
+        $db->beginTransaction();
+        try {
+            $antes = $this->repository->getCasillero($id, $this->idsGrupo($idEmpresa, $idUsuario));
+            if (!$antes) {
+                throw new \RuntimeException('Ese valor ya no está en el detalle. Presione GENERAR e inténtelo de nuevo.');
+            }
+            $this->repository->actualizarCasilleroManual($id, $casillero);
+            $this->logService->registrar(
+                $idUsuario, (int) $antes['id_empresa'], 'ACTUALIZAR', 'casilleros_declaracion_sri', $id,
+                $antes, ['casillero' => $casillero] + $antes
+            );
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
     }
 
     /** Igual que sincronizarPeriodo() pero para todas las empresas del grupo RUC accesible al usuario. */

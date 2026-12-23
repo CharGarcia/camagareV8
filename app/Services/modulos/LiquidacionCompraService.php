@@ -888,8 +888,7 @@ class LiquidacionCompraService
         $decIvaRepo->limpiarCasillerosDocumento($idEmpresa, 'liquidaciones_compras', $idLiq);
 
         // Obtener configuración de casilleros de la empresa
-        $empresaConfigRepo = new \App\repositories\modulos\EmpresaRepository();
-        $configDec = $empresaConfigRepo->getIvaCasilleros($idEmpresa);
+        $configDec = $decIvaRepo->getConfigCasilleros($idEmpresa);
         if (!$configDec || !isset($configDec['liquidacion_compra'])) return;
         $confLiq = $configDec['liquidacion_compra'];
 

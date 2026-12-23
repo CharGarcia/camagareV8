@@ -871,8 +871,13 @@
             }
         });
 
+        // Documentos que se dibujan de una vez en el detalle. Dibujar todos (miles en un mes
+        // grande) congelaba el navegador; los totales y los filtros sí usan el detalle completo.
+        const DETALLE_POR_TANDA = 100;
+        const fmtValorDetalle = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2 });
+        const fmtFechaDetalle = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+
         function renderDetalle(detalle) {
-            let html = '';
             const accordionDetalle = document.getElementById('accordionDetalle');
             if (detalle.length === 0) {
                 const hayFiltro = ['detalleBuscar', 'detalleDocumento', 'detalleEntidad'].some(id => document.getElementById(id).value.trim() !== '')
@@ -914,8 +919,16 @@
                 return new Date(a.fecha) - new Date(b.fecha);
             });
 
-            let i = 0;
-            for (const g of listaGrupos) {
+            accordionDetalle.innerHTML = '';
+            pintarTandaDetalle(accordionDetalle, listaGrupos, 0);
+        }
+
+        // Dibuja los documentos desde la posición `desde` y, si quedan más, el botón para seguir.
+        function pintarTandaDetalle(accordionDetalle, listaGrupos, desde) {
+            const hasta = Math.min(desde + DETALLE_POR_TANDA, listaGrupos.length);
+            let html = '';
+            for (let i = desde; i < hasta; i++) {
+                const g = listaGrupos[i];
                 const headerId = 'heading' + i;
                 const collapseId = 'collapse' + i;
                 
@@ -948,7 +961,7 @@
                              onclick="editarCasillero(${d.id}, '${d.casillero}')" 
                              title="Clic para cambiar a qué casillero pertenece este valor">
                             <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 me-2">${d.casillero}</span>
-                            <span class="fw-bold text-dark" style="font-size: 0.85rem;">${val.toLocaleString('en-US',{minimumFractionDigits:2})}</span>
+                            <span class="fw-bold text-dark" style="font-size: 0.85rem;">${fmtValorDetalle.format(val)}</span>
                             ${modBadge}
                         </div>`;
                     });
@@ -975,7 +988,7 @@
                                     <span class="badge bg-${colorOrigen} bg-opacity-10 text-${colorOrigen} border border-${colorOrigen} border-opacity-25 px-2 py-1 text-uppercase" style="font-size: 0.7rem;">${g.origen.replace(/_/g, ' ')}</span>
                                     <span class="fw-bold text-dark font-monospace" style="font-size: 0.85rem;">#${g.docNum}</span>
                                     <span class="fw-medium text-secondary" style="font-size: 0.85rem;"><i class="bi bi-person-fill text-muted me-1"></i>${g.entidad ? g.entidad : 'Sin entidad asignada'}${g.identificacion ? ' <span class="text-muted">(' + g.identificacion + ')</span>' : ''}</span>
-                                    <span class="text-muted small"><i class="bi bi-calendar3 me-1"></i>${new Date(g.fecha).toLocaleDateString('es-ES', {day: '2-digit', month: 'short', year: 'numeric'})}</span>
+                                    <span class="text-muted small"><i class="bi bi-calendar3 me-1"></i>${fmtFechaDetalle.format(new Date(g.fecha))}</span>
                                 </div>
                                 <span class="fw-bold text-dark font-monospace" style="font-size: 0.85rem;" title="Suma de los casilleros visibles de este documento">${fmtMoneda(g.total)}</span>
                             </div>
@@ -997,9 +1010,20 @@
                         </div>
                     </div>
                 </div>`;
-                i++;
             }
-            accordionDetalle.innerHTML = html;
+            accordionDetalle.insertAdjacentHTML('beforeend', html);
+
+            if (hasta < listaGrupos.length) {
+                const btnMas = document.createElement('button');
+                btnMas.type = 'button';
+                btnMas.className = 'btn btn-sm btn-outline-primary d-block mx-auto my-3';
+                btnMas.textContent = `Mostrar más documentos (${hasta.toLocaleString('en-US')} de ${listaGrupos.length.toLocaleString('en-US')})`;
+                btnMas.addEventListener('click', () => {
+                    btnMas.remove();
+                    pintarTandaDetalle(accordionDetalle, listaGrupos, hasta);
+                });
+                accordionDetalle.appendChild(btnMas);
+            }
         }
 
         // ==========================================================================
@@ -1145,7 +1169,11 @@
         window.aplicarFiltrosDetalle = aplicarFiltrosDetalle;
 
         [filtroOrigen, filtroCasillero].forEach(el => el.addEventListener('change', aplicarFiltrosDetalle));
-        [filtroDocumento, filtroEntidad, filtroBuscar].forEach(el => el.addEventListener('input', aplicarFiltrosDetalle));
+        let esperaFiltro = null;
+        [filtroDocumento, filtroEntidad, filtroBuscar].forEach(el => el.addEventListener('input', () => {
+            clearTimeout(esperaFiltro);
+            esperaFiltro = setTimeout(aplicarFiltrosDetalle, 250);
+        }));
         document.getElementById('detalleLimpiar').addEventListener('click', () => {
             limpiarFiltrosDetalle();
             aplicarFiltrosDetalle();

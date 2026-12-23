@@ -8,6 +8,101 @@ use App\repositories\BaseRepository;
 
 class DeclaracionIvaRepository extends BaseRepository
 {
+    use \App\Traits\CasillerosEditablesTrait;
+
+    /** Formulario de sus filas en casilleros_declaracion_sri (ver CasillerosEditablesTrait). */
+    private const FORMULARIO = '104';
+
+    /**
+     * Sincronización por lote (botón GENERAR). Cada servicio crea su propio repositorio, por eso
+     * el estado es estático. Mientras está activo, limpiarCasillerosDocumento() e
+     * insertarCasilleroDeclaracion() solo acumulan y volcarLote() escribe todo en pocas
+     * sentencias, y los catálogos se leen una sola vez. null = escritura inmediata (al guardar un
+     * documento suelto).
+     *
+     * @var array{borrar: array<int, array<string, array<int, int>>>, insertar: array<int, array>, cache: array<string, array>}|null
+     */
+    private static ?array $lote = null;
+
+    /** Filas por INSERT (hasta 10 parámetros cada una; PostgreSQL admite 65.535 por sentencia). */
+    private const FILAS_POR_INSERT = 500;
+
+    /**
+     * De dónde sale lo que necesita sincronizarCasilleros() de cada tipo de documento: las mismas
+     * uniones de getPorId()/getDetalles() de su repositorio, solo con las columnas que usa.
+     */
+    private const FUENTES_SINCRONIZACION = [
+        'ventas_cabecera' => [
+            'cabecera'  => 'SELECT c.id, c.id_empresa, c.fecha_emision
+                            FROM ventas_cabecera c JOIN clientes t ON t.id = c.id_cliente',
+            'detalles'  => 'SELECT d.id, d.id_venta AS id_documento, d.descripcion,
+                                   COALESCE(p.nombre, d.descripcion) AS producto_nombre
+                            FROM ventas_detalle d LEFT JOIN productos p ON p.id = d.id_producto
+                            WHERE d.id_venta = ANY(CAST(:ids AS int[])) ORDER BY d.id',
+            'impuestos' => 'SELECT i.id_venta_detalle AS id_detalle, i.codigo_impuesto, i.codigo_porcentaje, i.base_imponible, i.valor
+                            FROM ventas_detalle d JOIN ventas_detalle_impuestos i ON i.id_venta_detalle = d.id
+                            WHERE d.id_venta = ANY(CAST(:ids AS int[])) ORDER BY i.id',
+        ],
+        'compras_cabecera' => [
+            'cabecera'  => 'SELECT c.id, c.id_empresa, c.fecha_emision, c.deducible, c.tipo_comprobante
+                            FROM compras_cabecera c JOIN proveedores t ON t.id = c.id_proveedor',
+            'detalles'  => 'SELECT d.id, d.id_compra AS id_documento, d.descripcion, d.precio_total_sin_impuesto,
+                                   COALESCE(pr.nombre, ph_pr.nombre, d.descripcion) AS producto_nombre
+                            FROM compras_detalle d
+                            JOIN compras_cabecera c ON c.id = d.id_compra
+                            LEFT JOIN productos pr ON pr.id = d.id_producto
+                            LEFT JOIN productos_homologacion ph ON ph.id_proveedor = c.id_proveedor
+                                 AND ph.id_empresa = c.id_empresa
+                                 AND ph.codigo_proveedor = d.codigo_principal
+                                 AND ph.eliminado = false
+                            LEFT JOIN productos ph_pr ON ph_pr.id = ph.id_producto
+                            WHERE d.id_compra = ANY(CAST(:ids AS int[])) ORDER BY d.id',
+            'impuestos' => 'SELECT i.id_compra_detalle AS id_detalle, i.codigo_impuesto, i.codigo_porcentaje, i.base_imponible, i.valor
+                            FROM compras_detalle d JOIN compras_detalle_impuestos i ON i.id_compra_detalle = d.id
+                            WHERE d.id_compra = ANY(CAST(:ids AS int[])) ORDER BY i.id',
+        ],
+        'liquidaciones_cabecera' => [
+            'cabecera'  => 'SELECT c.id, c.id_empresa, c.fecha_emision
+                            FROM liquidaciones_cabecera c JOIN proveedores t ON t.id = c.id_proveedor',
+            'detalles'  => 'SELECT d.id, d.id_cabecera AS id_documento, d.descripcion
+                            FROM liquidaciones_detalle d
+                            WHERE d.id_cabecera = ANY(CAST(:ids AS int[])) ORDER BY d.id',
+            'impuestos' => 'SELECT i.id_detalle, i.codigo_impuesto, i.codigo_porcentaje, i.base_imponible, i.valor
+                            FROM liquidaciones_detalle d JOIN liquidaciones_detalle_impuestos i ON i.id_detalle = d.id
+                            WHERE d.id_cabecera = ANY(CAST(:ids AS int[])) ORDER BY i.id',
+        ],
+        'notas_credito_cabecera' => [
+            'cabecera'  => 'SELECT c.id, c.id_empresa, c.fecha_emision FROM notas_credito_cabecera c',
+            'detalles'  => 'SELECT d.id, d.id_nota_credito AS id_documento, d.descripcion
+                            FROM notas_credito_detalle d
+                            WHERE d.id_nota_credito = ANY(CAST(:ids AS int[])) ORDER BY d.id',
+            'impuestos' => 'SELECT i.id_nota_credito_detalle AS id_detalle, i.codigo_impuesto, i.codigo_porcentaje, i.base_imponible, i.valor
+                            FROM notas_credito_detalle d JOIN notas_credito_detalle_impuestos i ON i.id_nota_credito_detalle = d.id
+                            WHERE d.id_nota_credito = ANY(CAST(:ids AS int[])) ORDER BY i.id',
+        ],
+        'nota_debito_cabecera' => [
+            'cabecera'  => 'SELECT c.id, c.id_empresa, c.fecha_emision FROM nota_debito_cabecera c',
+            'hijos'     => 'impuestos',
+            'detalles'  => 'SELECT i.id_nota_debito AS id_documento, i.codigo_impuesto, i.codigo_porcentaje, i.base_imponible, i.valor
+                            FROM nota_debito_impuestos i
+                            WHERE i.id_nota_debito = ANY(CAST(:ids AS int[])) ORDER BY i.id',
+        ],
+        'retencion_compra_cabecera' => [
+            'cabecera'  => 'SELECT c.id, c.id_empresa, c.fecha_emision FROM retencion_compra_cabecera c',
+            'hijos'     => 'lineas',
+            'detalles'  => 'SELECT d.id_retencion AS id_documento, d.codigo_impuesto, d.codigo_retencion, d.valor_retenido
+                            FROM retencion_compra_detalle d
+                            WHERE d.id_retencion = ANY(CAST(:ids AS int[])) ORDER BY d.codigo_impuesto, d.codigo_retencion',
+        ],
+        'retencion_venta_cabecera' => [
+            'cabecera'  => 'SELECT c.id, c.id_empresa, c.fecha_emision FROM retencion_venta_cabecera c',
+            'hijos'     => 'lineas',
+            'detalles'  => 'SELECT d.id_retencion AS id_documento, d.codigo_impuesto, d.codigo_retencion, d.valor_retenido
+                            FROM retencion_venta_detalle d
+                            WHERE d.id_retencion = ANY(CAST(:ids AS int[])) ORDER BY d.id',
+        ],
+    ];
+
     public function __construct()
     {
         parent::__construct('casilleros_declaracion_sri');
@@ -45,6 +140,110 @@ class DeclaracionIvaRepository extends BaseRepository
 
         $sql = "SELECT id FROM {$tabla} WHERE id_empresa = :emp AND {$fechaCol} BETWEEN :d AND :h {$estadoFilter} AND eliminado = false AND tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :emp)";
         return $this->query($sql, [':emp' => $idEmpresa, ':d' => $fechaDesde, ':h' => $fechaHasta])->fetchAll();
+    }
+
+    /**
+     * Datos de varios documentos a la vez, listos para pasarlos como $data a
+     * sincronizarCasilleros() de su servicio (que sin ellos los lee uno por uno).
+     *
+     * @param int[] $ids
+     * @return array<int, array> id del documento => cabecera con sus 'detalles' (cada uno con
+     *                           'impuestos'), 'impuestos' (nota de débito) o 'lineas' (retenciones)
+     */
+    public function getDatosSincronizacion(string $tabla, array $ids): array
+    {
+        $fuente = self::FUENTES_SINCRONIZACION[$tabla];
+        $params = [':ids' => self::arregloIds($ids)];
+        $hijos  = $fuente['hijos'] ?? 'detalles';
+
+        $documentos = [];
+        $sql = $fuente['cabecera'] . ' WHERE c.id = ANY(CAST(:ids AS int[])) AND c.eliminado = false ORDER BY c.id';
+        foreach ($this->query($sql, $params)->fetchAll(\PDO::FETCH_ASSOC) as $c) {
+            $documentos[(int) $c['id']] = $c + [$hijos => []];
+        }
+
+        $impuestos = [];
+        if (isset($fuente['impuestos'])) {
+            foreach ($this->query($fuente['impuestos'], $params)->fetchAll(\PDO::FETCH_ASSOC) as $i) {
+                $impuestos[(int) $i['id_detalle']][] = $i;
+            }
+        }
+        foreach ($this->query($fuente['detalles'], $params)->fetchAll(\PDO::FETCH_ASSOC) as $d) {
+            $id = (int) $d['id_documento'];
+            if (!isset($documentos[$id])) {
+                continue;
+            }
+            if (isset($fuente['impuestos'])) {
+                $d['impuestos'] = $impuestos[(int) $d['id']] ?? [];
+            }
+            $documentos[$id][$hijos][] = $d;
+        }
+        return $documentos;
+    }
+
+    /** @param int[] $ids */
+    private static function arregloIds(array $ids): string
+    {
+        return '{' . implode(',', array_map('intval', $ids)) . '}';
+    }
+
+    public function iniciarLote(): void
+    {
+        self::$lote = ['borrar' => [], 'insertar' => [], 'cache' => []];
+    }
+
+    /** Descarta lo acumulado y vuelve a la escritura inmediata. Llamar siempre en un finally. */
+    public function terminarLote(): void
+    {
+        self::$lote = null;
+    }
+
+    /**
+     * Escribe lo acumulado: primero borra los casilleros de todos los documentos del lote y
+     * después inserta los nuevos. Los catálogos leídos se conservan para el siguiente lote.
+     */
+    public function volcarLote(): void
+    {
+        if (self::$lote === null) {
+            return;
+        }
+        foreach (self::$lote['borrar'] as $idEmpresa => $origenes) {
+            foreach ($origenes as $origen => $ids) {
+                $this->borrarCasilleros((int) $idEmpresa, (string) $origen, $ids);
+            }
+        }
+        foreach (array_chunk(self::$lote['insertar'], self::FILAS_POR_INSERT) as $filas) {
+            $this->insertarFilasCasilleros($filas);
+        }
+        self::$lote['borrar'] = [];
+        self::$lote['insertar'] = [];
+    }
+
+    /** Un catálogo: una sola lectura por lote; fuera del lote se lee siempre. */
+    private function catalogoLote(string $clave, callable $leer): array
+    {
+        if (self::$lote === null) {
+            return $leer();
+        }
+        return self::$lote['cache'][$clave] ??= $leer();
+    }
+
+    /** Casilleros configurados por la empresa (ver EmpresaRepository::getIvaCasilleros()). */
+    public function getConfigCasilleros(int $idEmpresa): array
+    {
+        return $this->catalogoLote('config_' . $idEmpresa, fn(): array => (new EmpresaRepository())->getIvaCasilleros($idEmpresa));
+    }
+
+    /** codigo_ret => id de las retenciones de IVA del catálogo del SRI. */
+    public function getMapaRetencionesIva(): array
+    {
+        return $this->catalogoLote('retenciones_iva', function (): array {
+            $mapa = [];
+            foreach ($this->query("SELECT id, codigo_ret FROM retenciones_sri WHERE impuesto_ret = 'IVA'")->fetchAll(\PDO::FETCH_ASSOC) as $r) {
+                $mapa[$r['codigo_ret']] = $r['id'];
+            }
+            return $mapa;
+        });
     }
 
     /**
@@ -118,13 +317,14 @@ class DeclaracionIvaRepository extends BaseRepository
         return []; // Placeholder o refinado después
     }
     /**
-     * Obtiene el resumen consolidado por casilleros para el periodo.
+     * Obtiene el resumen consolidado por casilleros para el periodo. Solo filas del F104: la tabla
+     * también guarda las del F103, que reutiliza códigos (402-433, pagos al exterior).
      */
     public function getResumenPorCasilleros(int $idEmpresa, string $fechaDesde, string $fechaHasta): array
     {
         $sql = "SELECT casillero, SUM(valor) as total
                 FROM casilleros_declaracion_sri
-                WHERE id_empresa = ? AND fecha BETWEEN ? AND ?
+                WHERE id_empresa = ? AND formulario = '104' AND fecha BETWEEN ? AND ?
                 AND tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = ?)
                 GROUP BY casillero
                 ORDER BY casillero ASC";
@@ -247,9 +447,11 @@ class DeclaracionIvaRepository extends BaseRepository
      */
     public function limpiarCasillerosDocumento(int $idEmpresa, string $origen, int $idOrigen): void
     {
-        $sql = "DELETE FROM casilleros_declaracion_sri WHERE id_empresa = ? AND origen = ? AND id_origen = ?";
-        $st = $this->db->prepare($sql);
-        $st->execute([$idEmpresa, $origen, $idOrigen]);
+        if (self::$lote !== null) {
+            self::$lote['borrar'][$idEmpresa][$origen][$idOrigen] = $idOrigen;
+            return;
+        }
+        $this->borrarCasilleros($idEmpresa, $origen, [$idOrigen]);
     }
 
     /**
@@ -289,72 +491,106 @@ class DeclaracionIvaRepository extends BaseRepository
      */
     public function insertarCasilleroDeclaracion(array $datos): void
     {
-        $sql = "INSERT INTO casilleros_declaracion_sri (id_empresa, origen, id_origen, fecha, casillero, valor, concepto, tipo_ambiente)
-                VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = ?))";
+        if (self::$lote !== null) {
+            self::$lote['insertar'][] = $datos;
+            return;
+        }
+        $this->insertarFilasCasilleros([$datos]);
+    }
+
+    private function insertarFilasCasilleros(array $filas): void
+    {
+        $conOriginal = $this->guardaCasilleroOriginal();
+        $fila = '(?, ?, ?, ?, ?, ?, ?, (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = ?)' . ($conOriginal ? ', ?, ?' : '') . ')';
+        $sql = 'INSERT INTO casilleros_declaracion_sri (id_empresa, origen, id_origen, fecha, casillero, valor, concepto, tipo_ambiente'
+            . ($conOriginal ? ', editado_manualmente, casillero_original' : '') . ')
+                VALUES ' . implode(', ', array_fill(0, count($filas), $fila));
         // `concepto` es la descripción del ítem que originó la fila: texto libre y, desde que
         // el nombre del producto admite 300 caracteres, más largo que antes. La columna es
         // `text` en desarrollo pero varchar en bases más viejas, así que se capa al largo real
         // de cada ambiente (caparTexto no toca nada si la columna no tiene límite). `casillero`
         // NO se capa a propósito: un código recortado sería un dato mal declarado, y ahí sí
         // conviene que el error salte.
-        $st = $this->db->prepare($sql);
-        $st->execute([
-            $datos['id_empresa'],
-            $datos['origen'],
-            $datos['id_origen'],
-            $datos['fecha'],
-            $datos['casillero'],
-            $datos['valor'],
-            $this->caparTexto('concepto', $datos['concepto'] ?? null, 'casilleros_declaracion_sri'),
-            $datos['id_empresa']
-        ]);
+        $params = [];
+        foreach ($filas as $datos) {
+            $datos['concepto'] = $this->caparTexto('concepto', $datos['concepto'] ?? null, 'casilleros_declaracion_sri');
+            $elegido = $conOriginal ? self::tomarEdicion($datos) : null;
+            array_push(
+                $params,
+                $datos['id_empresa'],
+                $datos['origen'],
+                $datos['id_origen'],
+                $datos['fecha'],
+                $elegido ?? $datos['casillero'],
+                $datos['valor'],
+                $datos['concepto'],
+                $datos['id_empresa']
+            );
+            if ($conOriginal) {
+                array_push($params, $elegido !== null ? 'true' : 'false', $elegido !== null ? $datos['casillero'] : null);
+            }
+        }
+        $this->query($sql, $params);
     }
 
     /**
      * Obtiene los detalles de los documentos para la pestaña de edición de casilleros.
+     *
+     * Los datos del documento y del tercero se buscan aparte, una consulta por tipo de documento
+     * presente en el período: unir las 8 tablas de documentos y sus terceros (16 LEFT JOIN) en una
+     * sola consulta obligaba a PostgreSQL a recorrerlas completas, de todas las empresas.
      */
     public function getDetalleDocumentos(int $idEmpresa, string $fechaDesde, string $fechaHasta): array
     {
-        $sql = "SELECT c.id, c.origen, c.id_origen, c.fecha, c.casillero, c.valor, c.editado_manualmente, c.concepto,
-                       COALESCE(v.establecimiento, com.establecimiento_prov, l.establecimiento, nc.establecimiento, rc.establecimiento, rv.establecimiento, nd.establecimiento, im.establecimiento) AS establecimiento,
-                       COALESCE(v.punto_emision, com.punto_emision_prov, l.punto_emision, nc.punto_emision, rc.punto_emision, rv.punto_emision, nd.punto_emision, im.punto_emision) AS punto_emision,
-                       COALESCE(v.secuencial, com.secuencial_prov, l.secuencial, nc.secuencial, rc.secuencial, rv.secuencial, nd.secuencial, im.secuencial) AS secuencial,
-                       COALESCE(cl_v.nombre, pr_com.razon_social, pr_com.nombre_comercial, pr_l.razon_social, pr_l.nombre_comercial, cl_nc.nombre, pr_rc.razon_social, pr_rc.nombre_comercial, cl_rv.nombre, cl_nd.nombre, pr_im.razon_social, pr_im.nombre_comercial) AS entidad,
-                       COALESCE(cl_v.identificacion, pr_com.identificacion, pr_l.identificacion, cl_nc.identificacion, pr_rc.identificacion, cl_rv.identificacion, cl_nd.identificacion, pr_im.identificacion) AS identificacion
-                FROM casilleros_declaracion_sri c
-                LEFT JOIN ventas_cabecera v ON c.id_origen = v.id AND c.origen = 'facturas de venta'
-                LEFT JOIN clientes cl_v ON v.id_cliente = cl_v.id
-                LEFT JOIN compras_cabecera com ON c.id_origen = com.id AND c.origen = 'compras'
-                LEFT JOIN proveedores pr_com ON com.id_proveedor = pr_com.id
-                LEFT JOIN liquidaciones_cabecera l ON c.id_origen = l.id AND c.origen = 'liquidaciones_compras'
-                LEFT JOIN proveedores pr_l ON l.id_proveedor = pr_l.id
-                LEFT JOIN notas_credito_cabecera nc ON c.id_origen = nc.id AND c.origen = 'notas_credito'
-                LEFT JOIN clientes cl_nc ON nc.id_cliente = cl_nc.id
-                LEFT JOIN retencion_compra_cabecera rc ON c.id_origen = rc.id AND c.origen = 'retenciones_compras'
-                LEFT JOIN proveedores pr_rc ON rc.id_proveedor = pr_rc.id
-                LEFT JOIN retencion_venta_cabecera rv ON c.id_origen = rv.id AND c.origen = 'retenciones_ventas'
-                LEFT JOIN clientes cl_rv ON rv.id_cliente = cl_rv.id
-                LEFT JOIN nota_debito_cabecera nd ON c.id_origen = nd.id AND c.origen = 'notas de debito'
-                LEFT JOIN clientes cl_nd ON nd.id_cliente = cl_nd.id
-                LEFT JOIN importaciones_cabecera im ON c.id_origen = im.id AND c.origen = 'importaciones'
-                LEFT JOIN proveedores pr_im ON im.id_proveedor = pr_im.id
-                WHERE c.id_empresa = ? AND c.fecha BETWEEN ? AND ?
-                AND c.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = ?)
-                ORDER BY c.fecha ASC, c.origen ASC, c.id_origen ASC";
-                
-        $st = $this->db->prepare($sql);
-        $st->execute([$idEmpresa, $fechaDesde, $fechaHasta, $idEmpresa]);
-        return $st->fetchAll(\PDO::FETCH_ASSOC);
-    }
+        $filas = $this->query(
+            "SELECT c.id, c.origen, c.id_origen, c.fecha, c.casillero, c.valor, c.editado_manualmente, c.concepto
+             FROM casilleros_declaracion_sri c
+             WHERE c.id_empresa = ? AND c.formulario = '104' AND c.fecha BETWEEN ? AND ?
+               AND c.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = ?)
+             ORDER BY c.fecha ASC, c.origen ASC, c.id_origen ASC, c.id ASC",
+            [$idEmpresa, $fechaDesde, $fechaHasta, $idEmpresa]
+        )->fetchAll(\PDO::FETCH_ASSOC);
 
-    /**
-     * Actualiza el casillero de una fila específica.
-     */
-    public function actualizarCasilleroManual(int $id, string $nuevoCasillero): void
-    {
-        $sql = "UPDATE casilleros_declaracion_sri SET casillero = ?, editado_manualmente = TRUE WHERE id = ?";
-        $st = $this->db->prepare($sql);
-        $st->execute([$nuevoCasillero, $id]);
+        // origen => [tabla, sufijo de las columnas de la serie, tabla del tercero]
+        $fuentes = [
+            'facturas de venta'     => ['ventas_cabecera', '', 'clientes'],
+            'compras'               => ['compras_cabecera', '_prov', 'proveedores'],
+            'liquidaciones_compras' => ['liquidaciones_cabecera', '', 'proveedores'],
+            'notas_credito'         => ['notas_credito_cabecera', '', 'clientes'],
+            'retenciones_compras'   => ['retencion_compra_cabecera', '', 'proveedores'],
+            'retenciones_ventas'    => ['retencion_venta_cabecera', '', 'clientes'],
+            'notas de debito'       => ['nota_debito_cabecera', '', 'clientes'],
+            'importaciones'         => ['importaciones_cabecera', '', 'proveedores'],
+        ];
+
+        $ids = [];
+        foreach ($filas as $f) {
+            $ids[$f['origen']][(int) $f['id_origen']] = (int) $f['id_origen'];
+        }
+
+        $documentos = [];
+        foreach ($fuentes as $origen => [$tabla, $sufijo, $tablaTercero]) {
+            if (empty($ids[$origen])) {
+                continue;
+            }
+            $idTercero = $tablaTercero === 'clientes' ? 'id_cliente' : 'id_proveedor';
+            $entidad   = $tablaTercero === 'clientes' ? 't.nombre' : 'COALESCE(t.razon_social, t.nombre_comercial)';
+            $documentos[$origen] = $this->query(
+                "SELECT d.id, d.establecimiento{$sufijo} AS establecimiento, d.punto_emision{$sufijo} AS punto_emision,
+                        d.secuencial{$sufijo} AS secuencial, {$entidad} AS entidad, t.identificacion
+                 FROM {$tabla} d
+                 LEFT JOIN {$tablaTercero} t ON t.id = d.{$idTercero}
+                 WHERE d.id = ANY(CAST(:ids AS int[]))",
+                [':ids' => self::arregloIds($ids[$origen])]
+            )->fetchAll(\PDO::FETCH_UNIQUE | \PDO::FETCH_ASSOC);
+        }
+
+        $sinDocumento = ['establecimiento' => null, 'punto_emision' => null, 'secuencial' => null, 'entidad' => null, 'identificacion' => null];
+        foreach ($filas as &$f) {
+            $f += $documentos[$f['origen']][(int) $f['id_origen']] ?? $sinDocumento;
+        }
+        unset($f);
+        return $filas;
     }
 
     /**
@@ -562,14 +798,13 @@ class DeclaracionIvaRepository extends BaseRepository
 
     public function getMapaTarifasIva(): array
     {
-        $stmt = $this->db->query("SELECT id, codigo FROM tarifa_iva");
-        $mapa = [];
-        if ($stmt) {
-            foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $row) {
-                $mapa[(string)$row['codigo']] = (string)$row['id'];
+        return $this->catalogoLote('tarifas_iva', function (): array {
+            $mapa = [];
+            foreach ($this->query('SELECT id, codigo FROM tarifa_iva')->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+                $mapa[(string) $row['codigo']] = (string) $row['id'];
             }
-        }
-        return $mapa;
+            return $mapa;
+        });
     }
 
     /**

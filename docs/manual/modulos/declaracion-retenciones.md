@@ -5,8 +5,8 @@ categoria: Impuestos
 ruta_modulo: modulos/declaracion_retenciones
 tipo: modulo
 visibilidad: todos
-etiquetas: retenciones, declaracion de retenciones, formulario 103, renta, impuesto a la renta, empleados, pagar retenciones
-version: 1.2
+etiquetas: cambiar casillero, editar casillero a mano, se pierde el cambio de casillero, retenciones, declaracion de retenciones, formulario 103, renta, impuesto a la renta, empleados, pagar retenciones
+version: 1.3
 orden: 20
 estado: activo
 ---
@@ -31,6 +31,18 @@ dependencia.
 5. **Genere el asiento** contable.
 6. **Genere el egreso** del pago.
 
+## Cambiar a mano el casillero de un valor
+
+En el detalle, abra el documento y haga clic en el casillero que quiere cambiar.
+El valor queda marcado con un triángulo amarillo (*Editado manualmente*) y pasa a
+sumar en el casillero nuevo.
+
+- El cambio **se conserva** al volver a generar el periodo.
+- Para deshacerlo, escriba otra vez el casillero que tenía al inicio.
+- Se descarta, y vuelve el casillero calculado, si después cambia el importe de la
+  retención o el casillero de ese código en el catálogo. También si la retención
+  se anula o se elimina.
+
 ## Con egreso generado, se bloquea
 
 Como en la declaración de IVA: si ya existe el egreso del pago, la declaración
@@ -50,6 +62,7 @@ el periodo no arroja saldo, no hay nada que pagar.
 
 ## Historial de cambios
 
+- **1.3** (23-12-2026) — **El casillero cambiado a mano ya no se pierde.** Antes, al guardar el cambio la pantalla regeneraba el periodo y volvía el casillero calculado. El cambio queda además en el registro de auditoría.
 - **1.2** — Reabrir revisa primero que ni el egreso de pago ni el asiento estén en un período cerrado. Antes podía anular el egreso y fallar en el asiento, dejando la declaración a medio reabrir.
 - **1.1** — Si una línea de retención no está enlazada al catálogo SRI, su casillero se
   busca primero por el **código ATS** y, si no se encuentra, por el otro código del

@@ -14,6 +14,11 @@ use PDO;
  */
 class DeclaracionRetencionesRepository extends BaseRepository
 {
+    use \App\Traits\CasillerosEditablesTrait;
+
+    /** Formulario de sus filas en casilleros_declaracion_sri (ver CasillerosEditablesTrait). */
+    private const FORMULARIO = '103';
+
     public function __construct()
     {
         parent::__construct('casilleros_declaracion_sri');
@@ -47,8 +52,7 @@ class DeclaracionRetencionesRepository extends BaseRepository
     /** Limpia los casilleros F103 de un documento específico antes de resincronizar. */
     public function limpiarCasillerosDocumento(int $idEmpresa, string $origen, int $idOrigen): void
     {
-        $sql = "DELETE FROM casilleros_declaracion_sri WHERE id_empresa = ? AND formulario = '103' AND origen = ? AND id_origen = ?";
-        $this->query($sql, [$idEmpresa, $origen, $idOrigen]);
+        $this->borrarCasilleros($idEmpresa, $origen, [$idOrigen]);
     }
 
     /** Limpia casilleros F103 de documentos que ya no existen o dejaron de estar autorizados. */
@@ -73,20 +77,27 @@ class DeclaracionRetencionesRepository extends BaseRepository
     /** Inserta un movimiento de casillero para el Formulario 103. */
     public function insertarCasillero(array $d): void
     {
+        $conOriginal = $this->guardaCasilleroOriginal();
+        $elegido = $conOriginal ? self::tomarEdicion($d) : null;
         $sql = "INSERT INTO casilleros_declaracion_sri
-                    (id_empresa, origen, id_origen, fecha, casillero, valor, concepto, formulario, tipo_ambiente)
+                    (id_empresa, origen, id_origen, fecha, casillero, valor, concepto, formulario, tipo_ambiente"
+                    . ($conOriginal ? ', editado_manualmente, casillero_original' : '') . ")
                 VALUES
-                    (:ie, :or, :io, :fe, :ca, :va, :co, '103', (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :ie2))";
+                    (:ie, :or, :io, :fe, :ca, :va, :co, '103', (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :ie2)"
+                    . ($conOriginal ? ', :editado, :original' : '') . ')';
         $this->query($sql, [
             ':ie'  => $d['id_empresa'],
             ':or'  => $d['origen'],
             ':io'  => $d['id_origen'],
             ':fe'  => $d['fecha'],
-            ':ca'  => $d['casillero'],
+            ':ca'  => $elegido ?? $d['casillero'],
             ':va'  => $d['valor'],
             ':co'  => $d['concepto'] ?? null,
             ':ie2' => $d['id_empresa'],
-        ]);
+        ] + ($conOriginal ? [
+            ':editado'  => $elegido !== null ? 'true' : 'false',
+            ':original' => $elegido !== null ? $d['casillero'] : null,
+        ] : []));
     }
 
     /** Resumen de valores agrupados por casillero para el período (Formulario 103). */
@@ -159,15 +170,6 @@ class DeclaracionRetencionesRepository extends BaseRepository
             [$codigoRetencion, $codigoRetencion, $codigoRetencion]
         )->fetch(PDO::FETCH_ASSOC);
         return $row ?: ['casillero_base' => null, 'casillero_valor' => null];
-    }
-
-    /** Actualiza manualmente el casillero de un movimiento (corrección puntual). */
-    public function actualizarCasilleroManual(int $id, string $nuevoCasillero): void
-    {
-        $this->query(
-            "UPDATE casilleros_declaracion_sri SET casillero = ?, editado_manualmente = TRUE WHERE id = ? AND formulario = '103'",
-            [$nuevoCasillero, $id]
-        );
     }
 
     /** Años con retenciones de compra registradas (para el selector de período). */

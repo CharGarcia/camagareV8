@@ -363,13 +363,13 @@ class DeclaracionRetencionesController extends BaseModuloController
         $id = (int) ($_POST['id'] ?? 0);
         $nuevoCasillero = trim((string) ($_POST['casillero'] ?? ''));
 
-        if ($id <= 0 || $nuevoCasillero === '') {
+        if ($id <= 0 || !preg_match('/^\d{3}$/', $nuevoCasillero)) {
             echo json_encode(['ok' => false, 'mensaje' => 'Datos inválidos']);
             exit;
         }
 
         try {
-            $this->repository->actualizarCasilleroManual($id, $nuevoCasillero);
+            $this->service->actualizarCasillero($id, $nuevoCasillero, (int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario']);
             echo json_encode(['ok' => true, 'mensaje' => 'Casillero actualizado exitosamente']);
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);

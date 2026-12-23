@@ -857,8 +857,7 @@ class NotaCreditoService
         // Obtener configuración de casilleros de la empresa. La clave es 'nota_credito_venta'
         // (así la guarda EmpresaService en empresa_casilleros_iva_sri); con 'nota_credito' nunca
         // encontraba configuración y la NC no restaba nada en la declaración.
-        $empresaConfigRepo = new \App\repositories\modulos\EmpresaRepository();
-        $configDec = $empresaConfigRepo->getIvaCasilleros($idEmpresa);
+        $configDec = $decIvaRepo->getConfigCasilleros($idEmpresa);
         if (!$configDec || !isset($configDec['nota_credito_venta'])) return;
         $confNC = $configDec['nota_credito_venta'];
 
