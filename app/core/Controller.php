@@ -61,7 +61,7 @@ abstract class Controller
                 $perfil = $usuarioModel->getPerfil($idUsuario);
                 // getPerfil no traia id_empresa_favorita, voy a usar una consulta directa o actualizar getPerfil
                 // Para ser rápido y seguro, consulto directo el campo:
-                $resFav = $this->db->prepare("SELECT id_empresa_favorita FROM usuarios WHERE id = ?");
+                $resFav = Database::getConnection()->prepare("SELECT id_empresa_favorita FROM usuarios WHERE id = ?");
                 $resFav->execute([$idUsuario]);
                 $idEmpresaFavorita = $resFav->fetchColumn();
                 $idEmpresaFavorita = $idEmpresaFavorita ? (int) $idEmpresaFavorita : null;

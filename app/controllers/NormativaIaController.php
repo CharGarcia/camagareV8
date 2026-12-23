@@ -19,6 +19,7 @@ class NormativaIaController extends Controller
 
     public function __construct()
     {
+        parent::__construct();
         $this->svc = NormativaIaService::crear();
     }
 

@@ -51,6 +51,7 @@ class TareasObligacionesController extends Controller
 
     public function __construct()
     {
+        parent::__construct();
         $logService              = new LogSistemaService();
         $this->obligacionService = new ObligacionService(new ObligacionRepository(), new ObligacionRules(), $logService);
         $this->tareaService      = new TareaService(new TareaRepository(), new TareaRules(), $logService);

@@ -6,7 +6,7 @@ ruta_modulo: config/asistente-whatsapp
 tipo: modulo
 visibilidad: superadmin
 etiquetas: cambiar de plan, subir de plan, no se actualizan los créditos, sin saldo después de cambiar el plan, char, asistente char, asistente whatsapp, número central, numero central, modo compartido, planes de créditos, paquetes de créditos, tope de gasto, costo ia, anthropic, haiku, webhook central, clave secreta, consumo por empresa, documentos por whatsapp, lectura de fotos, notas de voz, openai, transcripción, plantilla de reportes, solicitudes de paquetes, acreditar créditos, mismo número, número compartido, paginador de empresas, ayuda de campos
-version: 1.7
+version: 1.8
 orden: 0
 estado: activo
 ---
@@ -190,3 +190,5 @@ propia pantalla; aquí solo se ve.
   «🤖 Char» (18-12-2026).
 - **1.7** — Corregido: al cambiar una empresa de plan, los créditos del mes en curso no se actualizaban
   y el aviso seguía mostrando «sin créditos» hasta el mes siguiente (23-12-2026).
+- **1.8** — Corregido: en esta pantalla el selector de empresas de la barra superior mostraba solo la
+  empresa actual (23-12-2026).

@@ -20,6 +20,7 @@ class AsistenteWhatsappGlobalController extends Controller
 
     public function __construct()
     {
+        parent::__construct();
         $this->svc = AsistenteConfigService::crear();
     }
 
