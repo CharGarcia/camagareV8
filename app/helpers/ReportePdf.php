@@ -76,6 +76,12 @@ final class ReportePdf
      */
     public static function texto(string $t, float $anchoPt, float $pts): string
     {
+        return nl2br(htmlspecialchars(self::partir($t, $anchoPt, $pts)));
+    }
+
+    /** Lo mismo que texto(), en texto plano: sin escapar y con los cortes como "\n" (para PdfFilaDirecta). */
+    public static function partir(string $t, float $anchoPt, float $pts): string
+    {
         $palabras = preg_split('/\s+/', trim($t)) ?: [];
         foreach ($palabras as $i => $p) {
             if (self::anchoEm($p) * $pts <= $anchoPt) {
@@ -94,7 +100,7 @@ final class ReportePdf
             }
             $palabras[$i] = implode("\n", $trozos);
         }
-        return nl2br(htmlspecialchars(implode(' ', $palabras)));
+        return implode(' ', $palabras);
     }
 
     /**

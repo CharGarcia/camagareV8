@@ -807,15 +807,22 @@ class EstadosFinancierosPdfService
         if ($texto === '' || $pdf->GetStringWidth($texto) <= $ancho) {
             return $texto;
         }
-        $len = mb_strlen($texto);
-        while ($len > 1) {
-            $len--;
+        // Búsqueda por mitades del recorte más largo que cabe: quitar letra por letra medía el
+        // texto decenas de veces por fila.
+        $mejor = '…';
+        $min = 1;
+        $max = mb_strlen($texto) - 1;
+        while ($min <= $max) {
+            $len = intdiv($min + $max, 2);
             $corto = rtrim(mb_substr($texto, 0, $len)) . '…';
             if ($pdf->GetStringWidth($corto) <= $ancho) {
-                return $corto;
+                $mejor = $corto;
+                $min = $len + 1;
+            } else {
+                $max = $len - 1;
             }
         }
-        return '…';
+        return $mejor;
     }
 
     /** Ruta física del logo de la empresa (mismo criterio que los demás PDF del sistema). */

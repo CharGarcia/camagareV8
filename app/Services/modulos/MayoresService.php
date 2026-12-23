@@ -773,9 +773,9 @@ class MayoresService
      * PDF del Mayor con el formato común de los reportes (App\Helpers\ReportePdf): logo del
      * establecimiento, caja "Filtros aplicados", banda de indicadores y pie "Página x/y".
      *
-     * El listado se escribe por bloques (App\Helpers\PdfPorBloques): una fila por writeHTML,
-     * con la cabecera de columnas repetida en cada hoja. En un solo writeHTML el tiempo crece
-     * al cuadrado de los movimientos. La cabecera de cada cuenta viaja con su primer
+     * El listado se escribe por bloques (App\Helpers\PdfPorBloques), con la cabecera de columnas
+     * repetida en cada hoja y las filas dibujadas directo en el PDF (App\Helpers\PdfFilaDirecta):
+     * como HTML, cada fila costaba unos 5 ms. La cabecera de cada cuenta viaja con su primer
      * movimiento, para no quedar sola al pie de una hoja.
      *
      * $columnas: las visibles en el PDF según «Personalizar» (null = todas); el ancho se
@@ -796,7 +796,7 @@ class MayoresService
         $hay    = static fn (string $k): bool => isset($cols[$k]);
         // Ancho (%) de cada columna visible, repartido según su peso en el catálogo.
         $an = ColumnasReporte::anchosPdf(array_map(static fn (array $c): float => $c['ancho'], $cols));
-        $texto = static fn (string $t, string $k): string => ReportePdf::texto($t, ReportePdf::anchoPt($an[$k], $horizontal), $pt);
+        $texto = static fn (string $t, string $k): string => ReportePdf::partir($t, ReportePdf::anchoPt($an[$k], $horizontal), $pt);
         $anTexto = array_sum(array_intersect_key($an, array_flip(self::COLUMNAS_TEXTO)));
 
         $th = '';
@@ -804,7 +804,7 @@ class MayoresService
             $th .= "<th style='width:{$an[$k]}%;'>" . $e($c['titulo']) . '</th>';
         }
 
-        // Celdas de importes (Debe, Haber, Saldo) de una fila especial, solo las visibles.
+        // Celdas de importes (Debe, Haber, Saldo) del total general, solo las visibles.
         $importes = static function (array $valores, string $estilo = '') use ($hay, $an): string {
             $html = '';
             foreach (['debe', 'haber', 'saldo'] as $k) {
@@ -815,68 +815,81 @@ class MayoresService
             }
             return $html;
         };
+        // Estilo de las filas especiales (cada fila es una lista de celdas de PdfFilaDirecta).
+        $estIni = ['pt' => $pt, 'estilo' => 'BI', 'fondo' => '#fbfbfb', 'color' => '#444444'];
+        $estSub = ['pt' => $pt, 'estilo' => 'B', 'fondo' => '#f1f4f8', 'color' => '#2c4a6b'];
+        $estGrp = ['pt' => 8.0, 'estilo' => 'B', 'fondo' => '#eaf1fb', 'color' => '#1b2a3a', 'borde' => '#9aa7b4', 'padX' => 5.0, 'padY' => 3.0];
+        $celdasImporte = static function (array $valores, array $estilo) use ($hay, $an): array {
+            $out = [];
+            foreach (['debe', 'haber', 'saldo'] as $k) {
+                if ($hay($k)) {
+                    $out[] = ['w' => $an[$k], 'txt' => $valores[$k] ?? '', 'al' => 'R'] + $estilo;
+                }
+            }
+            return $out;
+        };
         // SALDO INICIAL / FINAL: fecha en su columna (o en la etiqueta) y el saldo en la suya
         // (o junto a la etiqueta, si la columna Saldo no sale).
-        $filaSaldo = static function (string $texto, string $dia, float $valor) use ($hay, $an, $anTexto, $m, $importes): string {
-            $etq  = $texto . ($hay('fecha') ? '' : ' AL ' . $dia) . ($hay('saldo') ? '' : ': ' . $m($valor));
-            $html = "<tr class='ini'>";
-            if ($hay('fecha')) {
-                $html .= "<td class='text-center' style='width:{$an['fecha']}%;'>{$dia}</td>";
-            }
-            $html .= "<td class='text-end' style='width:" . ($anTexto - ($hay('fecha') ? $an['fecha'] : 0)) . "%;'>{$etq}</td>";
-            return $html . $importes(['saldo' => $m($valor)]) . '</tr>';
+        $filaSaldo = static function (string $etiqueta, string $dia, float $valor) use ($hay, $an, $anTexto, $m, $estIni, $celdasImporte): array {
+            $etq  = $etiqueta . ($hay('fecha') ? '' : ' AL ' . $dia) . ($hay('saldo') ? '' : ': ' . $m($valor));
+            $fila = $hay('fecha') ? [['w' => $an['fecha'], 'txt' => $dia, 'al' => 'C'] + $estIni] : [];
+            $fila[] = ['w' => $anTexto - ($hay('fecha') ? $an['fecha'] : 0), 'txt' => $etq, 'al' => 'R'] + $estIni;
+            return array_merge($fila, $celdasImporte(['saldo' => $m($valor)], $estIni));
         };
 
         // Filas para PdfPorBloques: la cabecera de cada cuenta va junto con su primer
         // movimiento (nunca sola al pie de una hoja) y, si abre hoja, sin el separador.
+        $alinear = ['fecha' => 'C', 'comprobante' => 'C', 'debe' => 'R', 'haber' => 'R', 'saldo' => 'R'];
         $filas = [];
         $nMovs = 0;
         foreach ($datos['cuentas'] as $k => $cuenta) {
-            $grp = "<tr class='grp'><td style='width:100%;'>" . $e($cuenta['codigo'] . ' - ' . $cuenta['nombre']) . '</td></tr>';
-            $sep = $k > 0 ? ["<tr class='sep'><td style='width:100%;'>&nbsp;</td></tr>"] : [];
+            $grp = [['w' => 100, 'txt' => $cuenta['codigo'] . ' - ' . $cuenta['nombre']] + $estGrp];
+            $sep = $k > 0 ? [[['w' => 100, 'pt' => 4.5, 'borde' => null, 'padX' => 0.0, 'padY' => 0.0]]] : [];
             $ini = $filaSaldo('SALDO INICIAL', $fecha($filtros['fecha_inicio']), (float) ($cuenta['saldo_inicial'] ?? 0));
             $pendiente = [$grp, $ini];
 
             $i = 0;
             foreach ($cuenta['movimientos'] as $mov) {
                 $nMovs++;
-                $z = (++$i % 2 === 0) ? 'background:#f6f8fa;' : '';
+                $estMov = ['pt' => $pt, 'fondo' => (++$i % 2 === 0) ? '#f6f8fa' : null];
                 if (!empty($mov['apertura'])) {
-                    $z = 'background:#fff8e1;font-style:italic;';
+                    $estMov = ['pt' => $pt, 'fondo' => '#fff8e1', 'estilo' => 'I'];
                 }
-                $celdas = [
-                    'fecha'       => ['text-center', $fecha($mov['fecha_asiento'])],
-                    'comprobante' => ['text-center', $texto((string) ($mov['numero_comprobante'] ?: 'S/N'), 'comprobante')],
-                    'documento'   => ['', $hay('documento') ? $texto((string) $mov['documento_referencia'], 'documento') : ''],
-                    'tercero'     => ['', $hay('tercero') ? $texto((string) $mov['tercero'], 'tercero') : ''],
-                    'glosa'       => ['', $hay('glosa') ? $texto((string) ($mov['referencia_detalle'] ?: $mov['concepto']), 'glosa') : ''],
-                    'debe'        => ['text-end', $m($mov['debe'])],
-                    'haber'       => ['text-end', $m($mov['haber'])],
-                    'saldo'       => ['text-end', $m($mov['saldo_acumulado']), 'font-weight:bold;'],
+                $valores = [
+                    'fecha'       => $fecha($mov['fecha_asiento']),
+                    'comprobante' => $texto((string) ($mov['numero_comprobante'] ?: 'S/N'), 'comprobante'),
+                    'documento'   => $hay('documento') ? $texto((string) $mov['documento_referencia'], 'documento') : '',
+                    'tercero'     => $hay('tercero') ? $texto((string) $mov['tercero'], 'tercero') : '',
+                    'glosa'       => $hay('glosa') ? $texto((string) ($mov['referencia_detalle'] ?: $mov['concepto']), 'glosa') : '',
+                    'debe'        => $m($mov['debe']),
+                    'haber'       => $m($mov['haber']),
+                    'saldo'       => $m($mov['saldo_acumulado']),
                 ];
-                $tr = '<tr>';
+                $fila = [];
                 foreach ($claves as $c) {
-                    [$cls, $val] = $celdas[$c];
-                    $tr .= '<td' . ($cls !== '' ? " class='{$cls}'" : '') . " style='width:{$an[$c]}%;{$z}" . ($celdas[$c][2] ?? '') . "'>{$val}</td>";
+                    $celda = ['w' => $an[$c], 'txt' => $valores[$c], 'al' => $alinear[$c] ?? 'L'] + $estMov;
+                    if ($c === 'saldo') {
+                        $celda['estilo'] = 'B' . ($estMov['estilo'] ?? '');
+                    }
+                    $fila[] = $celda;
                 }
-                $tr .= '</tr>';
                 if ($pendiente) {
-                    $filas[] = ['html' => array_merge($sep, $pendiente, [$tr]), 'html_salto' => array_merge($pendiente, [$tr]), 'alto' => 28.0];
+                    $filas[] = ['celdas' => array_merge($sep, $pendiente, [$fila]), 'celdas_salto' => array_merge($pendiente, [$fila]), 'alto' => 28.0];
                     $pendiente = [];
                 } else {
-                    $filas[] = $tr;
+                    $filas[] = ['celdas' => [$fila]];
                 }
             }
 
-            $sub = "<tr class='sub'>"
-                . "<td class='text-end' style='width:{$anTexto}%;'>SUBTOTAL " . $e($cuenta['codigo']) . ':</td>'
-                . $importes(['debe' => $m($cuenta['subtotal_debe']), 'haber' => $m($cuenta['subtotal_haber'])])
-                . '</tr>';
+            $sub = array_merge(
+                [['w' => $anTexto, 'txt' => 'SUBTOTAL ' . $cuenta['codigo'] . ':', 'al' => 'R'] + $estSub],
+                $celdasImporte(['debe' => $m($cuenta['subtotal_debe']), 'haber' => $m($cuenta['subtotal_haber'])], $estSub)
+            );
             $fin = $filaSaldo('SALDO FINAL', $fecha($filtros['fecha_fin']), (float) $cuenta['saldo_final']);
             // Subtotal y saldo final viajan juntos (nunca el saldo solo al inicio de una hoja).
             $filas[] = $pendiente
-                ? ['html' => array_merge($sep, $pendiente, [$sub, $fin]), 'html_salto' => array_merge($pendiente, [$sub, $fin]), 'alto' => 35.0]
-                : ['html' => [$sub, $fin], 'html_salto' => [$sub, $fin], 'alto' => 14.0];
+                ? ['celdas' => array_merge($sep, $pendiente, [$sub, $fin]), 'celdas_salto' => array_merge($pendiente, [$sub, $fin]), 'alto' => 35.0]
+                : ['celdas' => [$sub, $fin], 'alto' => 14.0];
         }
 
         if (!$filas) {
@@ -901,16 +914,10 @@ class MayoresService
         ];
 
         $subtitulo = 'Del ' . $fecha($filtros['fecha_inicio']) . ' al ' . $fecha($filtros['fecha_fin']);
-        $css = "tr.grp td { background:#eaf1fb; border:1px solid #9aa7b4; font-weight:bold; font-size:8pt; padding:3px 5px; color:#1b2a3a; }
-                tr.ini td { background:#fbfbfb; font-weight:bold; font-style:italic; color:#444; }
-                tr.sub td { background:#f1f4f8; font-weight:bold; color:#2c4a6b; }
-                tr.sep td { border:none; background:#fff; padding:0; font-size:4.5pt; }";
-
         $inicio = ReportePdf::inicio($pt,
             ReportePdf::encabezado($idEmpresa, $empresaNombre, 'MAYORES', $subtitulo)
             . ReportePdf::filtros($this->describirFiltros($idEmpresa, $datos, $filtros, $subtitulo))
-            . ReportePdf::indicadores($kpis),
-            $css);
+            . ReportePdf::indicadores($kpis));
 
         $autoload = \MVC_ROOT . '/vendor/autoload.php';
         if (file_exists($autoload)) require_once $autoload;

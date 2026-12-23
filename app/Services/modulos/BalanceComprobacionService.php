@@ -158,40 +158,71 @@ class BalanceComprobacionService
             return number_format((float) $val, 2, '.', ',');
         };
 
-        // El ancho va en cada celda: sin él, TCPDF reparte las filas en partes iguales y no calzan con los títulos.
+        // Ancho (%) de cada columna visible, según su peso en el catálogo.
         $anchos = ColumnasReporte::anchosPdf(array_column(array_map(
             static fn (string $clave, array $col): array => [$clave, $col['ancho']], array_keys($columnas), $columnas
         ), 1, 0));
-        $alinear = static fn (array $col): string => $col['suma'] !== null ? ' align="right"' : '';
+        $textos = array_filter($columnas, static fn (array $col): bool => $col['suma'] === null);
 
-        $html = '<table border="1" cellpadding="3"><thead>
-                    <tr style="background-color:#f0f0f0; font-weight:bold; font-size:9px;">';
-        foreach ($columnas as $clave => $col) {
-            $html .= '<th width="' . $anchos[$clave] . '%"' . $alinear($col) . '>' . htmlspecialchars($col['corto']) . '</th>';
-        }
-        $html .= '</tr></thead><tbody>';
+        // Las filas se dibujan directamente (sin writeHTML, que procesa la tabla entera varias
+        // veces). Medidas: relleno de 3 pt, borde de 1 pt y letra de 8 pt (títulos y totales, 9 pt).
+        $pt = 25.4 / 72;
+        $pdf->setCellPadding(3 * $pt);
+        $pdf->SetLineStyle(['width' => $pt, 'color' => [0, 0, 0]]);
+        $margenes = $pdf->getMargins();
+        $util     = $pdf->getPageWidth() - $margenes['left'] - $margenes['right'];
+        $limite   = $pdf->getPageHeight() - $pdf->getBreakMargin();
 
-        foreach ($datos['cuentas'] as $cuenta) {
-            $html .= '<tr style="font-size:8px;">';
-            foreach ($columnas as $clave => $col) {
-                $html .= '<td width="' . $anchos[$clave] . '%"' . $alinear($col) . '>'
-                    . ($col['suma'] !== null ? $formatoDinero($cuenta[$clave]) : htmlspecialchars((string) $cuenta[$clave])) . '</td>';
+        // Dibuja una fila de celdas [ancho %, texto, alineación]; si no cabe en la hoja, abre otra
+        // y llama a $alSaltar, que repite los títulos de las columnas.
+        $fila = static function (array $celdas, string $estilo, float $letra, ?array $fondo, array $color, ?callable $alSaltar = null) use ($pdf, $pt, $util, $limite): void {
+            $pdf->SetFont('helvetica', $estilo, $letra);
+            $lineas = 1;
+            foreach ($celdas as [$w, $txt]) {
+                $lineas = max($lineas, $pdf->getNumLines($txt, $w / 100 * $util));
             }
-            $html .= '</tr>';
+            $alto = ($lineas * $letra * $pdf->getCellHeightRatio() + 6) * $pt;
+            if ($alSaltar !== null && $pdf->GetY() + $alto > $limite) {
+                $pdf->AddPage();
+                $alSaltar();
+                $pdf->SetFont('helvetica', $estilo, $letra);
+            }
+            $pdf->SetTextColorArray($color);
+            if ($fondo !== null) {
+                $pdf->SetFillColorArray($fondo);
+            }
+            $x = $pdf->GetX();
+            $y = $pdf->GetY();
+            foreach ($celdas as [$w, $txt, $al]) {
+                $pdf->MultiCell($w / 100 * $util, $alto, $txt, 1, $al, $fondo !== null, 0, $x, $y);
+                $x += $w / 100 * $util;
+            }
+            $pdf->Ln($alto);
+        };
+
+        $titulos = [];
+        foreach ($columnas as $clave => $col) {
+            $titulos[] = [$anchos[$clave], $col['corto'], $col['suma'] !== null ? 'R' : 'L'];
+        }
+        $cabecera = static fn () => $fila($titulos, 'B', 9, [240, 240, 240], [0, 0, 0]);
+
+        $cabecera();
+        foreach ($datos['cuentas'] as $cuenta) {
+            $celdas = [];
+            foreach ($columnas as $clave => $col) {
+                $celdas[] = $col['suma'] !== null
+                    ? [$anchos[$clave], $formatoDinero($cuenta[$clave]), 'R']
+                    : [$anchos[$clave], trim((string) preg_replace('/\s+/u', ' ', (string) $cuenta[$clave])), 'L'];
+            }
+            $fila($celdas, '', 8, null, [0, 0, 0], $cabecera);
         }
 
         // TOTALES ocupa las columnas de texto (Código y Cuenta); luego, el total de cada valor.
-        $textos = array_filter($columnas, static fn (array $col): bool => $col['suma'] === null);
-        $html .= '<tr style="font-weight:bold; font-size:9px; background-color:#343a40; color:#ffffff;">
-                    <td width="' . array_sum(array_intersect_key($anchos, $textos)) . '%" colspan="' . count($textos) . '" align="right">TOTALES</td>';
+        $celdas = [[array_sum(array_intersect_key($anchos, $textos)), 'TOTALES', 'R']];
         foreach (array_diff_key($columnas, $textos) as $clave => $col) {
-            $html .= '<td width="' . $anchos[$clave] . '%" align="right">' . $formatoDinero($datos['totales'][$col['suma']]) . '</td>';
+            $celdas[] = [$anchos[$clave], $formatoDinero($datos['totales'][$col['suma']]), 'R'];
         }
-        $html .= '</tr>';
-
-        $html .= '</tbody></table>';
-
-        $pdf->writeHTML($html, true, false, true, false, '');
+        $fila($celdas, 'B', 9, [52, 58, 64], [255, 255, 255], $cabecera);
 
         $filename = 'Balance_Comprobacion_' . date('YmdHis') . '.pdf';
         if (ob_get_length()) ob_end_clean();

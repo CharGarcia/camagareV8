@@ -213,6 +213,7 @@ class BalanceComprobacionController extends BaseModuloController
     {
         $this->requireLeer();
         $idEmpresa = (int) $_SESSION['id_empresa'];
+        session_write_close(); // no hacer esperar a las demás peticiones del usuario
         $f = $this->getFiltrosDesdeRequest();
 
         $empresaModel = new \App\models\Empresa();
@@ -229,6 +230,7 @@ class BalanceComprobacionController extends BaseModuloController
     {
         $this->requireLeer();
         $idEmpresa = (int) $_SESSION['id_empresa'];
+        session_write_close(); // no hacer esperar a las demás peticiones del usuario
         $f = $this->getFiltrosDesdeRequest();
 
         $empresaModel = new \App\models\Empresa();

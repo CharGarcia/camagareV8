@@ -314,6 +314,7 @@ class EstadosFinancierosController extends BaseModuloController
         $this->requireLeer();
         $tipo = $_GET['tipo'] ?? 'resultados';
         $formato = $_GET['formato'] ?? 'excel';
+        session_write_close(); // no hacer esperar a las demás peticiones del usuario
         // Los archivos son de UN establecimiento (el elegido en pantalla, ya validado).
         try {
             $f = $this->filtrosReporte();

@@ -6,7 +6,7 @@ ruta_modulo: modulos/balance-comprobacion
 tipo: modulo
 visibilidad: todos
 etiquetas: personalizar, ocultar columnas, quitar codigo de cuenta, pdf horizontal, ocultar filtros, demora, lento, elegir meses, rango de meses, de enero a julio, desde mes hasta mes, balance de comprobacion, balance de sumas y saldos, cuadre contable, debe haber, saldo deudor acreedor, comprobacion de saldos, sumas y saldos, periodo cerrado, documentos sin asiento, balance incompleto, integridad del balance, asientos anulados, partida doble, asientos repetidos, saldos iniciales
-version: 1.8
+version: 1.9
 orden: 45
 estado: activo
 ---
@@ -118,6 +118,9 @@ El asiento de apertura del año siguiente cuenta solo si cae en el primer día d
 
 ## Historial de cambios
 
+- **1.9** (23-12-2026) — El **PDF** sale más rápido y ya no parte una cuenta entre dos hojas:
+  si no cabe completa, pasa a la hoja siguiente. Mientras se genera el PDF o el Excel se puede
+  seguir trabajando en el sistema.
 - **1.8** (23-12-2026) — Botón **Personalizar**: columnas en pantalla, Excel y PDF,
   orientación del PDF y filtros visibles. En el PDF, los valores ahora quedan alineados con
   sus títulos.

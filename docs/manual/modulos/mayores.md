@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/mayores
 tipo: modulo
 visibilidad: todos
-etiquetas: mayor, mayores, libro mayor, movimientos de cuenta, saldo de cuenta, auxiliar, cuadre, pdf mayor, imprimir mayor, mayor detallado, detalle del asiento, desglose, lineas agrupadas, expandir detalle, saldo inicial, saldo anterior, saldo de apertura, arrastre de saldo, cierre del ejercicio, saldo final, saldo al cierre del rango
-version: 1.11
+etiquetas: elegir meses, rango de meses, de enero a julio, desde mes hasta mes, demora, lento, mayor, mayores, libro mayor, movimientos de cuenta, saldo de cuenta, auxiliar, cuadre, pdf mayor, imprimir mayor, mayor detallado, detalle del asiento, desglose, lineas agrupadas, expandir detalle, saldo inicial, saldo anterior, saldo de apertura, arrastre de saldo, cierre del ejercicio, saldo final, saldo al cierre del rango
+version: 1.12
 orden: 40
 estado: activo
 ---
@@ -19,7 +19,7 @@ cuenta tiene este saldo?"*.
 
 Los filtros están en la tarjeta de arriba, que queda fija al bajar por el informe:
 
-1. Elija el **año** y el **mes** (o escriba el rango de **fechas**).
+1. Elija el **Año**, **Desde mes** y **Hasta mes** (o escriba el rango de **fechas**).
 2. Si quiere, elija la **cuenta** en el buscador y el **tercero** (primero su tipo:
    cliente, proveedor o empleado).
 3. Pulse **Mostrar**. **Limpiar** devuelve todos los filtros a su valor inicial.
@@ -33,6 +33,17 @@ Al pie de la tarjeta se resume el informe generado: número de **cuentas** y de
 
 En el buscador de cuenta, si ya hay una seleccionada, pulsar **Retroceso** o
 **Suprimir** limpia toda la selección de una vez.
+
+### Elegir el período por meses
+
+Al elegir **Año**, **Desde mes** y **Hasta mes**, *Fecha Inicio* y *Fecha Fin* se llenan
+solas, del primer día del primer mes al último día del último.
+
+- **De enero a julio**: basta con poner **Julio** en *Hasta mes*, porque *Desde mes* ya
+  está en Enero.
+- **Un solo mes**: ponga el mismo mes en los dos.
+- **Otras fechas**: escríbalas a mano; si no son meses completos de un mismo año, los
+  meses muestran «—».
 
 ## Saldo inicial de cada cuenta
 
@@ -185,6 +196,10 @@ exportaciones quedan bloqueados.
 
 ## Historial de cambios
 
+- **1.12** (23-12-2026) — **Selector de meses y más rápido.** El filtro *Mes* se reemplaza por
+  **Desde mes** y **Hasta mes**. La tabla se arma en menos tiempo, el buscador ya no se traba en
+  mayores grandes y se puede seguir trabajando en el sistema mientras se genera el PDF o el Excel.
+  El **PDF** de un mayor con miles de movimientos sale en pocos segundos, con el mismo formato.
 - **1.11** (12-12-2026) — El botón **Personalizar** lo tiene ahora todo usuario: con *Solo para mí* oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó); los administradores eligen además *Toda la empresa*. También se pueden **ocultar filtros** de la tarjeta (un filtro oculto deja de filtrar); ver la guía *Personalizar un reporte*.
 - **1.10** — Botón **Personalizar** (administradores): la empresa elige qué columnas salen en pantalla, Excel y PDF, y la orientación del PDF. Las filas de saldo, subtotal y total se acomodan a las columnas visibles.
 - **1.9** — Cada cuenta cierra con una fila **SALDO FINAL** (saldo a la fecha final), en pantalla, PDF y Excel; el subtotal queda solo con Debe y Haber.

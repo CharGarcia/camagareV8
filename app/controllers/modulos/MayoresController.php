@@ -77,6 +77,7 @@ class MayoresController extends BaseModuloController
     {
         $this->requireLeer();
         try {
+            session_write_close(); // no hacer esperar a las demás peticiones del usuario
             $idEmpresa = (int) $_SESSION['id_empresa'];
             $datos = $this->service->generarMayor($idEmpresa, $this->getFiltrosDesdeRequest());
             $this->json(['success' => true, 'data' => $datos]);
@@ -312,6 +313,7 @@ class MayoresController extends BaseModuloController
     public function exportExcel(): void
     {
         $this->requireLeer();
+        session_write_close(); // puede tardar: el usuario sigue trabajando mientras se arma
         $idEmpresa = (int) $_SESSION['id_empresa'];
         $filtros = $this->getFiltrosDesdeRequest();
 
@@ -331,6 +333,7 @@ class MayoresController extends BaseModuloController
     public function exportPdf(): void
     {
         $this->requireLeer();
+        session_write_close(); // puede tardar: el usuario sigue trabajando mientras se arma
         $idEmpresa = (int) $_SESSION['id_empresa'];
         $filtros = $this->getFiltrosDesdeRequest();
 

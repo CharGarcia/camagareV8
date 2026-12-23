@@ -60,32 +60,19 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
                 <!-- Año -->
                 <div>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Año</label>
-                    <select class="form-select form-select-sm shadow-none border" id="filtro_anio" style="width:85px;" onchange="actualizarFechas()">
+                    <select class="form-select form-select-sm shadow-none border" id="filtro_anio" style="width:85px;" onchange="CMG_fechasDesdeMeses()">
                         <?php foreach ($aniosDisponibles as $anio): ?>
                             <option value="<?= $anio ?>"><?= $anio ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
 
-                <!-- Mes -->
-                <div>
-                    <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Mes</label>
-                    <select class="form-select form-select-sm shadow-none border" id="filtro_mes" style="width:115px;" onchange="actualizarFechas()">
-                        <option value="0">Todos</option>
-                        <option value="1">Enero</option>
-                        <option value="2">Febrero</option>
-                        <option value="3">Marzo</option>
-                        <option value="4">Abril</option>
-                        <option value="5">Mayo</option>
-                        <option value="6">Junio</option>
-                        <option value="7">Julio</option>
-                        <option value="8">Agosto</option>
-                        <option value="9">Septiembre</option>
-                        <option value="10">Octubre</option>
-                        <option value="11">Noviembre</option>
-                        <option value="12">Diciembre</option>
-                    </select>
-                </div>
+                <!-- Desde mes / Hasta mes: llenan las dos fechas -->
+                <?php
+                $mesesDiv = 'style="width:115px;"';
+                $mesesLabel = 'class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;"';
+                require MVC_APP . '/views/partials/periodo_meses.php';
+                ?>
 
                 <!-- Fecha Inicio -->
                 <div>
@@ -216,7 +203,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
     </div>
 
     <!-- ── Reporte ── -->
-    <div class="card border-0 shadow-sm rounded-3">
+    <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
         <!-- Buscador en pantalla + Exportación -->
         <div class="card-header bg-white py-2 px-3 border-bottom">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -234,7 +221,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
                 </button>
                 <input type="search" class="form-control form-control-sm shadow-none border" style="max-width:320px;"
                        id="buscadorMayorTexto" placeholder="Buscar en el reporte (cuenta, tercero, comprobante, glosa...)"
-                       autocomplete="off" oninput="filtrarMayorEnPantalla()">
+                       autocomplete="off" oninput="buscarMayor()">
             </div>
         </div>
 
@@ -311,32 +298,14 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
         if (ultimoMayor) renderMayor(ultimoMayor);
     });
 
-    function actualizarFechas() {
-        const anio = document.getElementById('filtro_anio').value;
-        const mes = parseInt(document.getElementById('filtro_mes').value);
-
-        let fInicio, fFin;
-
-        if (mes === 0) {
-            fInicio = `${anio}-01-01`;
-            fFin = `${anio}-12-31`;
-        } else {
-            const mesStr = mes.toString().padStart(2, '0');
-            fInicio = `${anio}-${mesStr}-01`;
-            const ultimoDia = new Date(anio, mes, 0).getDate();
-            const ultimoDiaStr = ultimoDia.toString().padStart(2, '0');
-            fFin = `${anio}-${mesStr}-${ultimoDiaStr}`;
-        }
-
-        document.getElementById('fecha_inicio').value = fInicio;
-        document.getElementById('fecha_fin').value = fFin;
-    }
-
+    // Un solo formateador para todo el reporte: toLocaleString() crea uno por importe y, con miles de
+    // movimientos, eso era lo más lento de armar la tabla.
+    const FORMATO_MONTO = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const formatMoney = (amount) => {
         // Redondear a centavos antes de mirar el signo: un residuo de coma flotante
         // (-0.0000001) o un -0 se mostraban como "-0.00" en rojo. "+ 0" convierte -0 en 0.
         const num = CMG_r2(amount) + 0;
-        const formatted = num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const formatted = FORMATO_MONTO.format(num);
         return num < 0 ? `<span class="monto-negativo">${formatted}</span>` : formatted;
     };
 
@@ -496,7 +465,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
     // La columna Documento Ref. es un enlace al documento (factura, compra, egreso…) cuando el
     // asiento tiene uno identificado; si no, queda como texto.
     function docRefHtml(mov) {
-        const texto = mov.documento_referencia || '';
+        const texto = escDesglose(mov.documento_referencia);
         if (!mov.modulo_documento || !mov.id_documento) return texto;
         return `<a href="#" onclick="event.preventDefault(); DOCORIGEN_abrirModal('${mov.modulo_documento}', ${mov.id_documento});"
                    class="text-decoration-none" title="Ver el documento">${texto}</a>`;
@@ -506,7 +475,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
     function actualizarStats(data) {
         const cuentas = (data && data.cuentas) || [];
         const movs = cuentas.reduce((n, c) => n + (c.movimientos ? c.movimientos.length : 0), 0);
-        const fmt = (v) => (parseFloat(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const fmt = (v) => FORMATO_MONTO.format(parseFloat(v) || 0);
         document.getElementById('mayor-stat-cuentas').textContent = cuentas.length;
         document.getElementById('mayor-stat-movimientos').textContent = movs;
         document.getElementById('mayor-stat-debe').textContent = fmt(data && data.totales ? data.totales.debe : 0);
@@ -551,14 +520,14 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
             // Un <tbody> por cuenta (HTML permite varios) para poder mostrar/ocultar el
             // grupo completo al filtrar con el buscador, sin tocar el <thead>.
             html += `<tbody class="grupo-cuenta">`;
-            html += `<tr class="tr-grupo"><td colspan="${n}"><i class="bi bi-journal-text me-2"></i> ${cuenta.codigo} - ${cuenta.nombre}</td></tr>`;
+            html += `<tr class="tr-grupo"><td colspan="${n}"><i class="bi bi-journal-text me-2"></i> ${escDesglose(cuenta.codigo + ' - ' + cuenta.nombre)}</td></tr>`;
             // Saldo de la cuenta al día anterior a la fecha inicial (parte de la última apertura).
             html += mayorFilaSaldo(vis, data.fecha_saldo_inicial, 'SALDO INICIAL', 'Saldo de la cuenta al día anterior a la fecha inicial', cuenta.saldo_inicial || 0);
 
             cuenta.movimientos.forEach(mov => {
                 const de = parseFloat(mov.debe) || 0;
                 const ha = parseFloat(mov.haber) || 0;
-                const glosa = mov.referencia_detalle || mov.concepto || '';
+                const glosa = escDesglose(mov.referencia_detalle || mov.concepto);
                 // Flecha ▸: el asiento sumó en esta cuenta varias líneas del ingreso/egreso.
                 // Va con la fecha o, si esa columna no se muestra, con el comprobante.
                 const flecha = mov.desglosable
@@ -568,9 +537,9 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
                 html += `<tr class="fila-mov${mov.apertura ? ' fila-apertura' : ''}" ${mov.desglosable ? `data-linea="${mov.id_linea}" data-lado="${de > 0 ? 'debe' : 'haber'}"` : ''}>`
                     + mayorCeldas({
                         fecha:       `<td class="text-center text-nowrap">${flecha}${mov.fecha_asiento}</td>`,
-                        comprobante: `<td class="text-center${conFecha ? '' : ' text-nowrap'}">${conFecha ? '' : flecha}<a href="#" onclick="event.preventDefault(); ASIENTO_abrirModal(${mov.id_asiento});" class="text-decoration-none fw-bold" title="Ver asiento contable">${mov.numero_comprobante || 'S/N'}</a></td>`,
+                        comprobante: `<td class="text-center${conFecha ? '' : ' text-nowrap'}">${conFecha ? '' : flecha}<a href="#" onclick="event.preventDefault(); ASIENTO_abrirModal(${mov.id_asiento});" class="text-decoration-none fw-bold" title="Ver asiento contable">${escDesglose(mov.numero_comprobante || 'S/N')}</a></td>`,
                         documento:   `<td>${docRefHtml(mov)}</td>`,
-                        tercero:     `<td>${mov.tercero || ''}</td>`,
+                        tercero:     `<td>${escDesglose(mov.tercero)}</td>`,
                         glosa:       `<td><small>${glosa}</small></td>`,
                         debe:        `<td class="text-end ${de > 0 ? 'text-dark' : 'text-muted'}">${formatMoney(de)}</td>`,
                         haber:       `<td class="text-end ${ha > 0 ? 'text-dark' : 'text-muted'}">${formatMoney(ha)}</td>`,
@@ -600,10 +569,16 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
 
         // Si ya había texto escrito en el buscador (ej. el usuario generó otro reporte
         // sin borrar la búsqueda), reaplica el filtro sobre el nuevo contenido.
-        filtrarMayorEnPantalla();
+        if (document.getElementById('buscadorMayorTexto').value.trim()) filtrarMayorEnPantalla();
     }
 
     // ── Buscador en pantalla: filtra sobre el reporte ya renderizado, sin ir al servidor ──
+    // Espera a que se deje de escribir: recorrer un mayor grande en cada letra trababa el teclado.
+    let esperaBuscador;
+    function buscarMayor() {
+        clearTimeout(esperaBuscador);
+        esperaBuscador = setTimeout(filtrarMayorEnPantalla, 250);
+    }
     function filtrarMayorEnPantalla() {
         const inputEl = document.getElementById('buscadorMayorTexto');
         if (!inputEl) return;
@@ -813,7 +788,7 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
             bloquear: ['#btnGenerar'],
             onGenerado: () => {
                 const cont = document.getElementById('content-reporte');
-                if (cont && cont.innerHTML.trim() && typeof generarReporte === 'function') generarReporte();
+                if (cont && cont.querySelector('table') && typeof generarReporte === 'function') generarReporte();
             }
         });
     });
