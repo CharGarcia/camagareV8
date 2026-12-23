@@ -693,7 +693,7 @@ class AjustesEeffRepository extends BaseRepository
     public function configGlobal(): array
     {
         $def = ['activo' => true, 'mensaje_inactivo' => null, 'modelo' => null, 'creditos_consulta' => 1, 'creditos_propuesta' => 2,
-            'max_turnos_dia' => 60, 'max_vueltas' => 8, 'updated_at' => null, 'updated_by' => null];
+            'max_turnos_dia' => 60, 'max_vueltas' => 8, 'tope_usd_mes' => null, 'updated_at' => null, 'updated_by' => null];
         if (!$this->fase5Disponible()) {
             return $def;
         }
@@ -721,6 +721,9 @@ class AjustesEeffRepository extends BaseRepository
                     max_turnos_dia = EXCLUDED.max_turnos_dia, max_vueltas = EXCLUDED.max_vueltas, updated_at = NOW(), updated_by = EXCLUDED.updated_by'
         )->execute([':a' => $d['activo'] ? 'true' : 'false', ':mi' => $d['mensaje_inactivo'], ':m' => $d['modelo'],
             ':cc' => $d['creditos_consulta'], ':cp' => $d['creditos_propuesta'], ':t' => $d['max_turnos_dia'], ':v' => $d['max_vueltas'], ':u' => $idUsuario]);
+        if ($this->columnaExiste('eeff_asistente_config_global', 'tope_usd_mes')) {
+            $this->db->prepare('UPDATE eeff_asistente_config_global SET tope_usd_mes = :t WHERE id = 1')->execute([':t' => $d['tope_usd_mes'] ?? null]);
+        }
         return $antes;
     }
 

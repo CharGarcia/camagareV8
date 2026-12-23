@@ -22,6 +22,8 @@ use App\repositories\modulos\AsistenteWhatsappRepository;
  *  - Paquete: vence al cerrar el mes siguiente a la compra (decisión 8).
  *  - Ajuste: bolsa de cortesía/corrección del superadmin, vence este mes.
  *  - Modo propio: solo controla si la empresa fijó un límite; sin límite no hay saldo.
+ *  - Ámbito: Estados Financieros puede llevar su propio saldo ('eeff'), separado del de
+ *    WhatsApp ('asistente'); cuál se usa lo decide AjustesEeffIaEmpresaService::fuente().
  */
 class AsistenteCreditosService
 {
@@ -31,7 +33,21 @@ class AsistenteCreditosService
     public const DOCUMENTO = 3;
     public const ADJUNTO = 2;
 
-    public function __construct(private AsistenteWhatsappRepository $repo) {}
+    /** Saldos separados de una empresa: el del Asistente WhatsApp y el propio de Estados Financieros. */
+    public const AMBITO_ASISTENTE = 'asistente';
+    public const AMBITO_EEFF = 'eeff';
+
+    public function __construct(private AsistenteWhatsappRepository $repo, private string $ambito = self::AMBITO_ASISTENTE) {}
+
+    /** Modo y plan que rigen este saldo, según el ámbito. */
+    private function config(int $idEmpresa): ?array
+    {
+        if ($this->ambito !== self::AMBITO_EEFF) {
+            return $this->repo->configEmpresa($idEmpresa);
+        }
+        $c = $this->repo->configEeffEmpresa($idEmpresa);
+        return $c === null ? null : ['modo' => $c['ia_origen'] === 'compartido' ? 'compartido' : 'propio'] + $c;
+    }
 
     public static function crear(): self
     {
@@ -73,7 +89,7 @@ class AsistenteCreditosService
      */
     public function saldo(int $idEmpresa): array
     {
-        $config = $this->repo->configEmpresa($idEmpresa);
+        $config = $this->config($idEmpresa);
         if (!self::controlado($config)) {
             return ['controlado' => false, 'saldo' => null, 'total' => null, 'usado_pct' => null, 'bolsas' => []];
         }
@@ -81,7 +97,7 @@ class AsistenteCreditosService
         $bolsas = $this->enTransaccion(function () use ($idEmpresa, $config, $periodo) {
             $this->repo->bloquearCreditos($idEmpresa);
             $this->asegurarPlan($idEmpresa, $config, $periodo);
-            return $this->repo->bolsasVigentes($idEmpresa, $periodo);
+            return $this->repo->bolsasVigentes($idEmpresa, $periodo, $this->ambito);
         });
         $saldo = (int) array_sum(array_map(fn($b) => max(0, (int) $b['saldo']), $bolsas));
         $total = (int) array_sum(array_map(fn($b) => (int) $b['creditos'], $bolsas));
@@ -100,7 +116,7 @@ class AsistenteCreditosService
      */
     public function reservar(int $idEmpresa, int $creditos, int $idAccion): bool
     {
-        $config = $this->repo->configEmpresa($idEmpresa);
+        $config = $this->config($idEmpresa);
         if ($creditos <= 0 || !self::controlado($config)) {
             return true;
         }
@@ -108,14 +124,14 @@ class AsistenteCreditosService
         return $this->enTransaccion(function () use ($idEmpresa, $config, $periodo, $creditos, $idAccion) {
             $this->repo->bloquearCreditos($idEmpresa);
             $this->asegurarPlan($idEmpresa, $config, $periodo);
-            $bolsas = array_values(array_filter($this->repo->bolsasVigentes($idEmpresa, $periodo), fn($b) => (int) $b['saldo'] > 0));
+            $bolsas = array_values(array_filter($this->repo->bolsasVigentes($idEmpresa, $periodo, $this->ambito), fn($b) => (int) $b['saldo'] > 0));
             if (array_sum(array_map(fn($b) => (int) $b['saldo'], $bolsas)) < $creditos) {
                 return false;
             }
             $falta = $creditos;
             foreach ($bolsas as $b) {
                 $toma = min($falta, (int) $b['saldo']);
-                $this->repo->movimiento($idEmpresa, 'consumo', -$toma, $periodo, null, (int) $b['id'], $idAccion, null, null);
+                $this->repo->movimiento($idEmpresa, 'consumo', -$toma, $periodo, null, (int) $b['id'], $idAccion, null, null, $this->ambito);
                 $falta -= $toma;
                 if ($falta === 0) {
                     break;
@@ -145,7 +161,7 @@ class AsistenteCreditosService
                 if ($monto <= 0) {
                     break;
                 }
-                $this->repo->movimiento($idEmpresa, 'devolucion', $monto, $periodo, null, (int) $c['id_bolsa'], $idAccion, null, null);
+                $this->repo->movimiento($idEmpresa, 'devolucion', $monto, $periodo, null, (int) $c['id_bolsa'], $idAccion, null, null, $this->ambito);
                 $devuelto += $monto;
             }
             return $devuelto;
@@ -159,7 +175,7 @@ class AsistenteCreditosService
         $periodo = self::periodo();
         return $this->enTransaccion(function () use ($idEmpresa, $creditos, $nota, $idUsuario, $periodo) {
             $this->repo->bloquearCreditos($idEmpresa);
-            return $this->repo->movimiento($idEmpresa, 'paquete', $creditos, $periodo, self::periodoSiguiente($periodo), null, null, $nota, $idUsuario);
+            return $this->repo->movimiento($idEmpresa, 'paquete', $creditos, $periodo, self::periodoSiguiente($periodo), null, null, $nota, $idUsuario, $this->ambito);
         });
     }
 
@@ -170,7 +186,7 @@ class AsistenteCreditosService
         $periodo = self::periodo();
         return $this->enTransaccion(function () use ($idEmpresa, $creditos, $nota, $idUsuario, $periodo) {
             $this->repo->bloquearCreditos($idEmpresa);
-            return $this->repo->movimiento($idEmpresa, 'ajuste', $creditos, $periodo, $periodo, null, null, $nota, $idUsuario);
+            return $this->repo->movimiento($idEmpresa, 'ajuste', $creditos, $periodo, $periodo, null, null, $nota, $idUsuario, $this->ambito);
         });
     }
 
@@ -180,13 +196,13 @@ class AsistenteCreditosService
         if (!self::controlado($config)) {
             return;
         }
-        $bolsa = $this->repo->bolsaPlan($idEmpresa, $periodo);
+        $bolsa = $this->repo->bolsaPlan($idEmpresa, $periodo, $this->ambito);
         if ($bolsa && (int) $bolsa['creditos'] === self::creditosDelMes($config)) {
             return;
         }
         if ($bolsa) {
             // Se relee ya con el candado: la configuración recibida pudo leerse antes del cambio.
-            $config = $this->repo->configEmpresa($idEmpresa);
+            $config = $this->config($idEmpresa);
             $sinPlan = ($config['modo'] ?? '') === 'compartido' && ($config['plan_creditos'] ?? null) === null;
             if (!self::controlado($config) || $sinPlan || (int) $bolsa['creditos'] === self::creditosDelMes($config)) {
                 return;
@@ -197,7 +213,7 @@ class AsistenteCreditosService
         if ($bolsa) {
             $this->repo->actualizarBolsaPlan((int) $bolsa['id'], $idEmpresa, $creditos, $nota . ' (antes ' . (int) $bolsa['creditos'] . ' créditos)');
         } else {
-            $this->repo->movimiento($idEmpresa, 'plan', $creditos, $periodo, $periodo, null, null, $nota, null);
+            $this->repo->movimiento($idEmpresa, 'plan', $creditos, $periodo, $periodo, null, null, $nota, null, $this->ambito);
         }
         self::olvidarAviso($idEmpresa);
     }

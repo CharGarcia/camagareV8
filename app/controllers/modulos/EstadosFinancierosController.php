@@ -927,7 +927,7 @@ class EstadosFinancierosController extends BaseModuloController
     {
         $this->requireLeer();
         if (!\App\Rules\modulos\AjustesEeffRules::puedeUsar((int) ($_SESSION['nivel'] ?? 1), \App\Helpers\Permisos::porRuta('modulos/asientos_contables'))) {
-            $this->json(['success' => false, 'error' => 'No tiene acceso al asistente de ajustes: lo usan los administradores y quienes pueden crear asientos contables.'], 403);
+            $this->json(['success' => false, 'error' => 'No tiene acceso al Asistente IA de Estados Financieros: lo usan los administradores y quienes pueden crear asientos contables.'], 403);
         }
         return [(int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario']];
     }

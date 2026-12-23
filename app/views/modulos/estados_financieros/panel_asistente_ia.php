@@ -32,7 +32,7 @@
 </style>
 <div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasAsistenteIa" data-bs-scroll="true" data-bs-backdrop="false" aria-labelledby="offcanvasAsistenteIaLabel">
     <div class="offcanvas-header border-bottom py-2 px-3">
-        <h6 class="offcanvas-title fw-bold mb-0" id="offcanvasAsistenteIaLabel"><i class="bi bi-stars me-2 text-primary"></i>Asistente de ajustes (IA)</h6>
+        <h6 class="offcanvas-title fw-bold mb-0" id="offcanvasAsistenteIaLabel"><i class="bi bi-stars me-2 text-primary"></i>Asistente IA de Estados Financieros</h6>
         <div class="d-flex align-items-center gap-1">
             <div class="dropdown">
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" title="Conversaciones anteriores"><i class="bi bi-clock-history"></i></button>

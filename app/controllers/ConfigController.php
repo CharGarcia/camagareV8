@@ -952,7 +952,14 @@ class ConfigController extends Controller
     {
         $sub = $_GET['action'] ?? $_POST['action'] ?? 'index';
         $c = new \App\controllers\AsistenteAjustesEeffGlobalController();
-        $sub === 'guardar' ? $c->guardarAjax() : $c->index();
+        $metodo = match ($sub) {
+            'guardar'         => 'guardarAjax',
+            'empresas'        => 'empresasAjax',
+            'asignarEmpresa'  => 'asignarEmpresaAjax',
+            'agregarCreditos' => 'agregarCreditosAjax',
+            default           => 'index',
+        };
+        $c->$metodo();
     }
     public function normativaIa(): void
     {

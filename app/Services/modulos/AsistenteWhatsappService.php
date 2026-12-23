@@ -682,22 +682,27 @@ class AsistenteWhatsappService
     /**
      * IA del turno según el modo de la empresa: compartido = la central de CaMaGaRe con sus
      * frenos; propio (o apagado) = la de IA Soporte de la empresa. También la usa el asistente de
-     * ajustes de Estados Financieros (AjustesEeffService).
+     * ajustes de Estados Financieros (AjustesEeffService, con $eeff = true): si ese asistente
+     * tiene su propio tope mensual en USD, rige ese y no el del Asistente WhatsApp.
      *
      * @return array{proveedor:IaProviderHerramientasInterface, modelo:string, api_key:string}|array{error:string}
      */
-    public function proveedorIa(string $modo, int $idEmpresa): array
+    public function proveedorIa(string $modo, int $idEmpresa, bool $eeff = false): array
     {
         if ($modo === 'compartido') {
             $g = $this->repo->configGlobal() ?? [];
             if (in_array($g['pausado'] ?? false, [true, 't', 'true', 1, '1'], true)) {
                 return ['error' => 'El asistente está en pausa por mantenimiento. Intenta más tarde.'];
             }
-            if (($g['tope_usd_mes'] ?? null) === null) {
+            $topeEeff = $eeff ? $this->repo->topeEeff() : null;
+            $tope = $topeEeff ?? ($g['tope_usd_mes'] ?? null);
+            if ($tope === null) {
                 return ['error' => AsistenteWhatsappRules::NOMBRE . ', el asistente de CaMaGaRe, todavía no está activo. Intenta más tarde.'];
             }
-            if ($this->repo->costoCompartidoMes(AsistenteCreditosService::periodo()) >= (float) $g['tope_usd_mes']) {
-                \App\Services\ErrorLogService::registrarManual('Asistente WhatsApp: se alcanzó el tope mensual en USD del modo compartido.',
+            $periodo = AsistenteCreditosService::periodo();
+            $costo = $topeEeff !== null ? $this->repo->costoEeffMes($periodo) : $this->repo->costoCompartidoMes($periodo);
+            if ($costo >= (float) $tope) {
+                \App\Services\ErrorLogService::registrarManual(($topeEeff !== null ? 'Asistente IA de Estados Financieros' : 'Asistente WhatsApp') . ': se alcanzó el tope mensual en USD del modo compartido.',
                     ['ruta' => static::class, 'accion' => 'tope_global', 'tipo' => 'aviso']);
                 return ['error' => 'El asistente está en pausa temporal. Intenta más tarde.'];
             }

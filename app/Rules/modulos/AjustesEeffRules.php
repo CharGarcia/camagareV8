@@ -306,6 +306,10 @@ class AjustesEeffRules
         if ($modelo !== '' && !isset(self::MODELOS_GLOBAL[$modelo])) {
             throw new \InvalidArgumentException('El modelo no está en la lista.');
         }
+        $tope = str_replace(',', '.', trim((string) ($in['tope_usd_mes'] ?? '')));
+        if ($tope !== '' && (!preg_match('/^\d{1,7}(\.\d{1,2})?$/', $tope) || (float) $tope <= 0)) {
+            throw new \InvalidArgumentException('Tope de gasto por mes: un valor en dólares mayor que cero (p. ej. 50 o 50,00), o vacío.');
+        }
         $msg = trim(preg_replace('/\s+/u', ' ', (string) ($in['mensaje_inactivo'] ?? '')) ?? '');
         return [
             'activo' => in_array($in['activo'] ?? '', ['1', 'true', 'on', true, 1], true),
@@ -315,7 +319,31 @@ class AjustesEeffRules
             'creditos_propuesta' => $ent('creditos_propuesta', 0, 20, 'Créditos por propuesta'),
             'max_turnos_dia' => $ent('max_turnos_dia', 1, 500, 'Consultas por usuario y día'),
             'max_vueltas' => $ent('max_vueltas', 2, 15, 'Consultas a herramientas por pregunta'),
+            'tope_usd_mes' => $tope !== '' ? round((float) $tope, 2) : null,
         ];
+    }
+
+    /** De dónde sale la IA de una empresa en Estados Financieros (la asigna el nivel 3). */
+    public const ORIGENES_IA = ['asistente', 'compartido', 'propio'];
+
+    /**
+     * Asignación de la IA a una empresa. $whatsappCompartido: su Asistente WhatsApp ya usa los
+     * créditos de CaMaGaRe, así que comparte ese saldo y ese plan y no necesita uno aparte.
+     *
+     * @return array{ia_origen:string, id_plan:?int}
+     */
+    public static function asignacionIa(string $origen, ?array $plan, bool $whatsappCompartido): array
+    {
+        if (!in_array($origen, self::ORIGENES_IA, true)) {
+            throw new \InvalidArgumentException('Elija qué IA usa la empresa.');
+        }
+        if ($origen !== 'compartido' || $whatsappCompartido) {
+            return ['ia_origen' => $origen, 'id_plan' => null];
+        }
+        if (!$plan || !in_array($plan['activo'], [true, 't', 'true', 1, '1'], true)) {
+            throw new \InvalidArgumentException('Para usar los créditos de CaMaGaRe elija un plan activo.');
+        }
+        return ['ia_origen' => $origen, 'id_plan' => (int) $plan['id']];
     }
 
     /** Lo que escribe la persona al crear una propuesta amarilla: el documento de soporte. */

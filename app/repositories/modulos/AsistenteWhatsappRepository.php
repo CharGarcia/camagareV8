@@ -59,15 +59,98 @@ class AsistenteWhatsappRepository extends BaseRepository
         )->execute($p);
     }
 
-    /** Costo en USD del modo compartido en un mes (freno global). */
+    /**
+     * Costo en USD del modo compartido en un mes (freno global). Si Estados Financieros tiene
+     * su propio tope, su gasto se cuenta aparte (costoEeffMes) y no suma aquí.
+     */
     public function costoCompartidoMes(string $periodo): float
+    {
+        return $this->costoMes($periodo, $this->topeEeff() !== null ? "AND COALESCE(detalle, '') NOT LIKE 'eeff:%'" : '');
+    }
+
+    /** Costo en USD del Asistente IA de Estados Financieros con la IA de CaMaGaRe en un mes. */
+    public function costoEeffMes(string $periodo): float
+    {
+        return $this->costoMes($periodo, "AND detalle LIKE 'eeff:%'");
+    }
+
+    private function costoMes(string $periodo, string $filtro): float
     {
         $st = $this->db->prepare(
             "SELECT COALESCE(SUM(costo_usd), 0) FROM asistente_acciones
-              WHERE modo = 'compartido' AND to_char(created_at, 'YYYY-MM') = :p"
+              WHERE modo = 'compartido' AND to_char(created_at, 'YYYY-MM') = :p {$filtro}"
         );
         $st->execute([':p' => $periodo]);
         return (float) $st->fetchColumn();
+    }
+
+    // ── IA por empresa en Estados Financieros (/config/asistente-ajustes-eeff) ──
+
+    /** ¿Ya se aplicó database/2026-12-23_asistente_ajustes_eeff_ia_empresas.sql? */
+    public function eeffEmpresasDisponible(): bool
+    {
+        return $this->tablaExiste('eeff_asistente_config_empresa')
+            && $this->columnaExiste('asistente_creditos_movimientos', 'ambito')
+            && $this->columnaExiste('eeff_asistente_config_global', 'tope_usd_mes');
+    }
+
+    /** Tope mensual en USD solo de Estados Financieros; null = comparte el del Asistente WhatsApp. */
+    public function topeEeff(): ?float
+    {
+        if (!$this->eeffEmpresasDisponible()) {
+            return null;
+        }
+        $t = $this->db->query('SELECT tope_usd_mes FROM eeff_asistente_config_global WHERE id = 1')->fetchColumn();
+        return $t === false || $t === null ? null : (float) $t;
+    }
+
+    /** Qué IA usa la empresa en Estados Financieros (ia_origen) y su plan; null = nunca se asignó. */
+    public function configEeffEmpresa(int $idEmpresa): ?array
+    {
+        if (!$this->eeffEmpresasDisponible()) {
+            return null;
+        }
+        $st = $this->db->prepare(
+            'SELECT c.id, c.id_empresa, c.ia_origen, c.id_plan, p.nombre AS plan_nombre, p.creditos_mes AS plan_creditos
+               FROM eeff_asistente_config_empresa c
+               LEFT JOIN asistente_planes p ON p.id = c.id_plan AND p.eliminado = false
+              WHERE c.id_empresa = :e AND c.eliminado = false'
+        );
+        $st->execute([':e' => $idEmpresa]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    public function guardarConfigEeffEmpresa(int $idEmpresa, string $origen, ?int $idPlan, int $idUsuario): void
+    {
+        $this->db->prepare(
+            'INSERT INTO eeff_asistente_config_empresa (id_empresa, ia_origen, id_plan, created_by, updated_by)
+             VALUES (:e, :o, :p, :u, :u2)
+             ON CONFLICT (id_empresa) WHERE eliminado = false
+             DO UPDATE SET ia_origen = EXCLUDED.ia_origen, id_plan = EXCLUDED.id_plan,
+                           updated_by = EXCLUDED.updated_by, updated_at = NOW()'
+        )->execute([':e' => $idEmpresa, ':o' => $origen, ':p' => $idPlan, ':u' => $idUsuario, ':u2' => $idUsuario]);
+    }
+
+    /** Empresas activas con la IA que usan en Estados Financieros (pantalla del superadmin). */
+    public function empresasEeff(string $buscar = '', int $limite = 25, int $desde = 0): array
+    {
+        $p = [];
+        $cond = FiltrosBusqueda::condicionTexto(['e.nombre', 'e.nombre_comercial', 'e.ruc'], $buscar, $p, 'bq');
+        $st = $this->db->prepare(
+            "SELECT e.id AS id_empresa, e.ruc, e.nombre, e.nombre_comercial, e.establecimiento,
+                    COALESCE(x.ia_origen, 'asistente') AS ia_origen, x.id_plan,
+                    COALESCE(c.modo, 'apagado') AS modo_whatsapp, pw.nombre AS plan_whatsapp
+               FROM empresas e
+               LEFT JOIN eeff_asistente_config_empresa x ON x.id_empresa = e.id AND x.eliminado = false
+               LEFT JOIN asistente_config_empresa c ON c.id_empresa = e.id AND c.eliminado = false
+               LEFT JOIN asistente_planes pw ON pw.id = c.id_plan AND pw.eliminado = false
+              WHERE e.estado = '1' AND e.eliminado = false" . ($cond !== '' ? " AND {$cond}" : '') . "
+              ORDER BY (COALESCE(x.ia_origen, 'asistente') = 'asistente'), (COALESCE(c.modo, 'apagado') <> 'compartido'),
+                       e.nombre_comercial, e.nombre, e.id
+              LIMIT " . max(1, min(200, $limite)) . ' OFFSET ' . max(0, $desde)
+        );
+        $st->execute($p);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 
     // ── Planes (catálogo global) ────────────────────────────────────────────
@@ -115,7 +198,13 @@ class AsistenteWhatsappRepository extends BaseRepository
     {
         $st = $this->db->prepare('SELECT COUNT(*) FROM asistente_config_empresa WHERE id_plan = :p AND eliminado = false');
         $st->execute([':p' => $idPlan]);
-        return (int) $st->fetchColumn();
+        $n = (int) $st->fetchColumn();
+        if ($this->eeffEmpresasDisponible()) {
+            $st = $this->db->prepare('SELECT COUNT(*) FROM eeff_asistente_config_empresa WHERE id_plan = :p AND eliminado = false');
+            $st->execute([':p' => $idPlan]);
+            $n += (int) $st->fetchColumn();
+        }
+        return $n;
     }
 
     // ── Configuración por empresa ───────────────────────────────────────────
@@ -765,11 +854,24 @@ class AsistenteWhatsappRepository extends BaseRepository
         $this->db->prepare('SELECT pg_advisory_xact_lock(hashtext(:k))')->execute([':k' => 'asistente_creditos:' . $idEmpresa]);
     }
 
-    /** Bolsa del plan del mes (única por empresa y periodo) o null si aún no se crea. */
-    public function bolsaPlan(int $idEmpresa, string $periodo): ?array
+    /**
+     * Filtro del saldo: 'asistente' (Asistente WhatsApp) o 'eeff' (saldo propio de Estados
+     * Financieros). Sin el SQL que agrega la columna solo existe el del asistente.
+     */
+    private function filtroAmbito(string $alias, string $ambito): string
+    {
+        if (!$this->columnaExiste('asistente_creditos_movimientos', 'ambito')) {
+            return '';
+        }
+        return ' AND ' . $alias . ".ambito = '" . ($ambito === 'eeff' ? 'eeff' : 'asistente') . "'";
+    }
+
+    /** Bolsa del plan del mes (única por empresa, periodo y ámbito) o null si aún no se crea. */
+    public function bolsaPlan(int $idEmpresa, string $periodo, string $ambito = 'asistente'): ?array
     {
         $st = $this->db->prepare(
-            "SELECT id, creditos FROM asistente_creditos_movimientos WHERE id_empresa = :e AND periodo = :p AND tipo = 'plan' LIMIT 1"
+            "SELECT m.id, m.creditos FROM asistente_creditos_movimientos m
+              WHERE m.id_empresa = :e AND m.periodo = :p AND m.tipo = 'plan'" . $this->filtroAmbito('m', $ambito) . ' LIMIT 1'
         );
         $st->execute([':e' => $idEmpresa, ':p' => $periodo]);
         return $st->fetch(PDO::FETCH_ASSOC) ?: null;
@@ -785,12 +887,14 @@ class AsistenteWhatsappRepository extends BaseRepository
     }
 
     public function movimiento(int $idEmpresa, string $tipo, int $creditos, string $periodo, ?string $vence,
-                               ?int $idBolsa, ?int $idAccion, ?string $nota, ?int $idUsuario): int
+                               ?int $idBolsa, ?int $idAccion, ?string $nota, ?int $idUsuario, string $ambito = 'asistente'): int
     {
+        // Sin la columna solo existe el saldo del asistente; el otro valor sale de una lista fija.
+        $eeff = $ambito === 'eeff';
         $st = $this->db->prepare(
             'INSERT INTO asistente_creditos_movimientos
-                (id_empresa, tipo, creditos, periodo, vence_periodo, id_bolsa, id_accion, nota, created_by)
-             VALUES (:e, :t, :c, :p, :v, :b, :a, :n, :u) RETURNING id'
+                (id_empresa, tipo, creditos, periodo, vence_periodo, id_bolsa, id_accion, nota, created_by' . ($eeff ? ', ambito' : '') . ')
+             VALUES (:e, :t, :c, :p, :v, :b, :a, :n, :u' . ($eeff ? ", 'eeff'" : '') . ') RETURNING id'
         );
         $st->execute([
             ':e' => $idEmpresa, ':t' => $tipo, ':c' => $creditos, ':p' => $periodo, ':v' => $vence,
@@ -800,7 +904,7 @@ class AsistenteWhatsappRepository extends BaseRepository
     }
 
     /** Bolsas vigentes en el periodo con su saldo, la que vence antes primero. */
-    public function bolsasVigentes(int $idEmpresa, string $periodo): array
+    public function bolsasVigentes(int $idEmpresa, string $periodo, string $ambito = 'asistente'): array
     {
         $st = $this->db->prepare(
             "SELECT b.id, b.tipo, b.creditos, b.vence_periodo,
@@ -808,7 +912,7 @@ class AsistenteWhatsappRepository extends BaseRepository
                                             WHERE m.id_bolsa = b.id), 0) AS saldo
                FROM asistente_creditos_movimientos b
               WHERE b.id_empresa = :e AND b.id_bolsa IS NULL AND b.tipo IN ('plan', 'paquete', 'ajuste')
-                AND b.periodo <= :p AND b.vence_periodo >= :p2
+                AND b.periodo <= :p AND b.vence_periodo >= :p2" . $this->filtroAmbito('b', $ambito) . "
               ORDER BY b.vence_periodo, b.id"
         );
         $st->execute([':e' => $idEmpresa, ':p' => $periodo, ':p2' => $periodo]);
@@ -831,7 +935,7 @@ class AsistenteWhatsappRepository extends BaseRepository
         $st = $this->db->prepare(
             'SELECT m.created_at, m.tipo, m.creditos, m.periodo, m.vence_periodo, m.nota, u.nombre AS usuario
                FROM asistente_creditos_movimientos m LEFT JOIN usuarios u ON u.id = m.created_by
-              WHERE m.id_empresa = :e ORDER BY m.id DESC LIMIT ' . max(1, min(500, $limite))
+              WHERE m.id_empresa = :e' . $this->filtroAmbito('m', 'asistente') . ' ORDER BY m.id DESC LIMIT ' . max(1, min(500, $limite))
         );
         $st->execute([':e' => $idEmpresa]);
         return $st->fetchAll(PDO::FETCH_ASSOC);

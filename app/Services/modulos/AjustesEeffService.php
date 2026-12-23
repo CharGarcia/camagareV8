@@ -29,6 +29,8 @@ class AjustesEeffService
     private AjustesEeffHerramientasService $herramientas;
     private AsistenteWhatsappRepository $asistenteRepo;
     private AsistenteCreditosService $creditos;
+    /** @var array{modo:string, ambito:string} */
+    private array $fuente = ['modo' => 'propio', 'ambito' => AsistenteCreditosService::AMBITO_ASISTENTE];
     /** Herramientas usadas en el turno en curso. */
     private array $usadas = [];
     /** Propuestas guardadas en el turno en curso (ids). */
@@ -54,11 +56,16 @@ class AjustesEeffService
         return new self(new AjustesEeffRepository(), new LogSistemaService(), $proveedor);
     }
 
-    /** Modo de cobro de la empresa: el del asistente (compartido/propio); apagado = IA propia sin control. */
-    private function modo(int $idEmpresa): string
+    /**
+     * Fija de qué IA y de qué saldo sale este turno (AjustesEeffIaEmpresaService::fuente) y
+     * devuelve el modo. Se llama una vez al empezar, para que un cambio a mitad del turno no
+     * reserve en un saldo y devuelva en otro.
+     */
+    private function usarFuente(int $idEmpresa): string
     {
-        $modo = (string) ($this->asistenteRepo->configEmpresa($idEmpresa)['modo'] ?? 'apagado');
-        return $modo === 'compartido' ? 'compartido' : 'propio';
+        $this->fuente = (new AjustesEeffIaEmpresaService($this->asistenteRepo, $this->log))->fuente($idEmpresa);
+        $this->creditos = new AsistenteCreditosService($this->asistenteRepo, $this->fuente['ambito']);
+        return $this->fuente['modo'];
     }
 
     /**
@@ -73,7 +80,7 @@ class AjustesEeffService
         if ($apagado = $this->motivoApagado()) {
             return ['disponible' => false, 'motivo' => $apagado, 'conversaciones' => $this->repo->listarConversaciones($idEmpresa, $idUsuario)];
         }
-        $ia = $this->proveedor($idEmpresa);
+        $ia = $this->proveedor($idEmpresa, $this->usarFuente($idEmpresa));
         $saldo = $this->creditos->saldo($idEmpresa);
         return [
             'disponible' => !isset($ia['error']),
@@ -232,11 +239,11 @@ class AjustesEeffService
     {
         $idUsuario = (int) $usuario['id'];
         $nivel = (int) $usuario['nivel'];
-        $modo = $this->modo($idEmpresa);
+        $modo = $this->usarFuente($idEmpresa);
         $detalle = AjustesEeffRepository::PREFIJO_ACCION . $idConversacion;
         $sin = fn (string $estado, string $msg, int $idAccion = 0) => ['estado' => $estado, 'respuesta' => $msg, 'creditos' => 0, 'id_accion' => $idAccion, 'herramientas' => [], 'propuestas' => []];
 
-        $ia = $this->proveedor($idEmpresa);
+        $ia = $this->proveedor($idEmpresa, $modo);
         if (isset($ia['error'])) {
             return $sin('sin_ia', $ia['error']);
         }
@@ -247,7 +254,9 @@ class AjustesEeffService
         if (!$this->creditos->reservar($idEmpresa, $cConsulta, $idAccion)) {
             $this->asistenteRepo->actualizarAccion($idAccion, ['resultado' => 'sin_creditos']);
             return $sin('sin_creditos', 'La empresa no tiene créditos disponibles para el asistente este mes. '
-                . 'El administrador puede solicitar un paquete en Configuración → Asistente WhatsApp.', $idAccion);
+                . ($this->fuente['ambito'] === AsistenteCreditosService::AMBITO_EEFF
+                    ? 'Pida a CaMaGaRe más créditos para el Asistente IA de Estados Financieros.'
+                    : 'El administrador puede solicitar un paquete en Configuración → Asistente WhatsApp.'), $idAccion);
         }
 
         $this->usadas = [];
@@ -455,13 +464,13 @@ class AjustesEeffService
     private function motivoApagado(): ?string
     {
         $c = $this->cfg();
-        return $c['activo'] ? null : ($c['mensaje_inactivo'] ?: 'El asistente de ajustes está desactivado temporalmente. Intente más tarde.');
+        return $c['activo'] ? null : ($c['mensaje_inactivo'] ?: 'El Asistente IA de Estados Financieros está desactivado temporalmente. Intente más tarde.');
     }
 
-    /** Proveedor y modelo: el de la empresa según su modo, con el modelo más capaz (decisión 6) o el que fije el nivel 3. */
-    private function proveedor(int $idEmpresa): array
+    /** Proveedor y modelo: el de la empresa según la IA que tiene asignada, con el modelo más capaz (decisión 6) o el que fije el nivel 3. */
+    private function proveedor(int $idEmpresa, string $modo): array
     {
-        $ia = AsistenteWhatsappService::crear($this->proveedorFijo)->proveedorIa($this->modo($idEmpresa), $idEmpresa);
+        $ia = AsistenteWhatsappService::crear($this->proveedorFijo)->proveedorIa($modo, $idEmpresa, true);
         if (!isset($ia['error']) && $this->proveedorFijo === null) {
             $ia['modelo'] = $this->cfg()['modelo'] ?: AnthropicProvider::MODELO_DEFECTO;
         }

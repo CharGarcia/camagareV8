@@ -85,7 +85,7 @@ DO $$
 DECLARE
     v_id INTEGER;
 BEGIN
-    SELECT id INTO v_id FROM configuracion_opciones WHERE nombre = 'Asistente de ajustes (EEFF)' LIMIT 1;
+    SELECT id INTO v_id FROM configuracion_opciones WHERE nombre IN ('Asistente de ajustes (EEFF)', 'Asistente IA de Estados Financieros') LIMIT 1;
     IF v_id IS NULL THEN
         INSERT INTO configuracion_opciones
             (nombre, descripcion, icono, clase_color, nivel_minimo, orden, activo)
