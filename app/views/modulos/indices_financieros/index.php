@@ -119,7 +119,7 @@ $attrLabel = 'class="form-label small fw-bold mb-1 d-block text-muted text-upper
 <!-- ═══════════════ TABLERO ═══════════════ -->
 <div class="tab-pane fade show active" id="if-tab-tablero">
     <!-- Lo llena renderTablero() (indices_financieros.js) -->
-    <div id="if-tablero-contenido"></div>
+    <div id="if-tablero-contenido"><p class="text-muted text-center py-5 small"><i class="bi bi-info-circle me-1"></i>Seleccione el período y presione Mostrar.</p></div>
 </div>
 
 <!-- ═══════════════ CLASIFICACIÓN DE CUENTAS ═══════════════ -->

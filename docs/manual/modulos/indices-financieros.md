@@ -6,7 +6,7 @@ ruta_modulo: modulos/indices-financieros
 tipo: modulo
 visibilidad: todos
 etiquetas: indices financieros, indicadores, ratios, razones financieras, liquidez, razon corriente, prueba acida, capital de trabajo, solvencia, endeudamiento, apalancamiento, rentabilidad, margen, roa, roe, dias de cobro, dias de pago, rotacion de inventario, analisis financiero, comparar periodos, excel, pdf
-version: 2.0
+version: 2.1
 orden: 90
 estado: activo
 ---
@@ -26,7 +26,7 @@ significa.
 
 1. Elija el **Año** y los meses (**Desde mes** y **Hasta mes**), o escriba las fechas.
 2. En **Comparar con**, elija el mismo período del año anterior, el período anterior o no comparar.
-3. Pulse **Mostrar**.
+3. Pulse **Mostrar**. Al entrar al módulo no se calcula nada hasta que lo pulse.
 
 La parte inferior de la tarjeta dice cuántos índices están **bien**, **por vigilar** o **en alerta**.
 
@@ -106,6 +106,7 @@ con la explicación y la fórmula de cada índice. El PDF incluye los espacios p
 
 ## Historial de cambios
 
+- **2.1** (23-12-2026) — Los índices se calculan solo al pulsar **Mostrar**, no al entrar al módulo.
 - **2.0** (23-12-2026) — Nueva pantalla con filtro por meses, comparación, estados, explicación y
   fórmula de cada índice, y descarga en Excel. **Cambian algunos valores**: los saldos de balance ya
   no se limitan al rango de fechas, los días usan el período real, el inventario se toma a la fecha

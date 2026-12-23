@@ -30,6 +30,7 @@
     const COLOR_TENDENCIA = { mejora: 'text-success', empeora: 'text-danger' };
 
     let turnoCalculo = 0;           // descarta la respuesta de una consulta que ya no es la última
+    let tableroMostrado = false;    // ya se presionó Mostrar
     let tableroDesactualizado = false; // cambió la clasificación o los índices activos
 
     const contenedor = () => document.getElementById('if-tablero-contenido');
@@ -56,6 +57,7 @@
         const turno = ++turnoCalculo;
         const boton = document.getElementById('if-btn-mostrar');
         boton.disabled = true;
+        tableroMostrado = true;
         tableroDesactualizado = false;
         pintarResumen(null);
         mensajeTablero('bi-hourglass-split', 'Calculando los índices…');
@@ -75,8 +77,12 @@
     };
 
     window.IF_limpiar = function () {
+        turnoCalculo++; // si había un cálculo en curso, ya no se pinta
+        tableroMostrado = false;
         document.getElementById('formFiltrosIF').reset();
-        window.IF_mostrar();
+        document.getElementById('if-btn-mostrar').disabled = false;
+        pintarResumen(null);
+        mensajeTablero('bi-info-circle', 'Seleccione el período y presione Mostrar.');
     };
 
     window.IF_exportar = function (tipo) {
@@ -152,7 +158,7 @@
     }
 
     document.addEventListener('shown.bs.tab', (e) => {
-        if (e.target.dataset.bsTarget === '#if-tab-tablero' && tableroDesactualizado) window.IF_mostrar();
+        if (e.target.dataset.bsTarget === '#if-tab-tablero' && tableroMostrado && tableroDesactualizado) window.IF_mostrar();
     });
 
     function escapeHtml(str) {
@@ -560,6 +566,4 @@
             tableroDesactualizado = true;
         }).catch(() => mostrarError('Error de conexión al cambiar el estado.'));
     };
-
-    window.IF_mostrar();
 })();
