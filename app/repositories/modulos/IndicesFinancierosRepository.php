@@ -183,14 +183,14 @@ class IndicesFinancierosRepository extends BaseRepository
         );
     }
 
-    public function getCuentasDeGrupo(int $idGrupo): array
+    public function getCuentasDeGrupo(int $idGrupo, int $idEmpresa): array
     {
         $sql = "SELECT d.id, pc.id AS id_cuenta, pc.codigo, pc.nombre
                 FROM indices_financieros_grupo_detalle d
                 JOIN plan_cuentas pc ON pc.id = d.id_cuenta
-                WHERE d.id_grupo = :id_grupo AND d.eliminado = false
+                WHERE d.id_grupo = :id_grupo AND d.id_empresa = :id_empresa AND d.eliminado = false
                 ORDER BY pc.codigo ASC";
-        return $this->query($sql, [':id_grupo' => $idGrupo])->fetchAll();
+        return $this->query($sql, [':id_grupo' => $idGrupo, ':id_empresa' => $idEmpresa])->fetchAll();
     }
 
     /** Reemplaza el conjunto de cuentas de un grupo (borra las que ya no estén, agrega las nuevas). */

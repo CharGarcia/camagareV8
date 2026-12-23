@@ -54,16 +54,13 @@ class IndicesFinancierosController extends BaseModuloController
         // Siembra idempotente: no duplica si ya existen los códigos estándar.
         $this->service->inicializarIndicesEstandar($idEmpresa, $idUsuario);
 
-        $fechaInicio = $_GET['fecha_inicio'] ?? date('Y-01-01');
-        $fechaFin = $_GET['fecha_fin'] ?? date('Y-m-d');
-
         $this->viewWithLayout('layouts.main', 'modulos/indices_financieros/index', [
             'titulo' => 'Índices Financieros',
             'perm' => $this->getPermisos(),
             'rutaModulo' => $this->getRutaModulo(),
-            'fechaInicio' => $fechaInicio,
-            'fechaFin' => $fechaFin,
-            'indices' => $this->service->calcularTodos($idEmpresa, $fechaInicio, $fechaFin),
+            'fechaInicio' => date('Y-01-01'),
+            'fechaFin' => date('Y-12-31'),
+            'aniosDisponibles' => $this->service->getAniosDisponibles($idEmpresa) ?: [(int) date('Y')],
             'cuentasSinClasificar' => $this->service->getCuentasSinClasificar($idEmpresa),
             'clasificacion' => $this->service->getClasificacion($idEmpresa),
             'grupos' => $this->service->getGrupos($idEmpresa),
@@ -71,19 +68,49 @@ class IndicesFinancierosController extends BaseModuloController
         ]);
     }
 
+    /** Índices del período pedido, con su comparación. */
+    private function calcularDesdeRequest(): array
+    {
+        $leer = fn (string $campo, string $defecto): string => is_string($_GET[$campo] ?? null) ? $_GET[$campo] : $defecto;
+        return $this->service->calcularTablero(
+            (int) $_SESSION['id_empresa'],
+            $leer('fecha_inicio', date('Y-01-01')),
+            $leer('fecha_fin', date('Y-12-31')),
+            $leer('comparar', 'anio_anterior')
+        );
+    }
+
     /** Descarga el PDF con datos de la empresa (logo/RUC) y 3 firmas de responsabilidad. */
     public function pdf(): void
     {
+        $this->exportar(fn (array $tablero, array $empresa) => $this->service->exportarPdf($tablero, $empresa, (string) ($_SESSION['nombre'] ?? '')));
+    }
+
+    public function excel(): void
+    {
+        $this->exportar(fn (array $tablero, array $empresa) => $this->service->exportarExcel($tablero, $empresa));
+    }
+
+    private function exportar(\Closure $generar): void
+    {
         $this->requireLeer();
-        $idEmpresa = (int) $_SESSION['id_empresa'];
-        $fechaInicio = $_GET['fecha_inicio'] ?? date('Y-01-01');
-        $fechaFin = $_GET['fecha_fin'] ?? date('Y-m-d');
+        try {
+            session_write_close(); // no hacer esperar a las demás peticiones del usuario
+            $generar($this->calcularDesdeRequest(), $this->cargarEmpresaParaPdf((int) $_SESSION['id_empresa']));
+        } catch (\Throwable $e) {
+            $this->responderError($e, __FUNCTION__, 'No se pudo generar el archivo.');
+        }
+    }
 
-        $indices = $this->service->calcularTodos($idEmpresa, $fechaInicio, $fechaFin);
-        $empresa = $this->cargarEmpresaParaPdf($idEmpresa);
-        $nombreUsuario = (string) ($_SESSION['nombre'] ?? '');
-
-        $this->service->exportarPdf($indices, $empresa, $fechaInicio, $fechaFin, $nombreUsuario);
+    /** Un dato mal ingresado se explica al usuario; cualquier otra falla se registra y va con un mensaje general. */
+    private function responderError(\Throwable $e, string $accion, string $mensaje): void
+    {
+        if ($e instanceof \InvalidArgumentException) {
+            $mensaje = $e->getMessage();
+        } else {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => $accion]);
+        }
+        $this->json(['ok' => false, 'mensaje' => $mensaje, 'error' => $mensaje]);
     }
 
     /** Mismo patrón que IngresosController::cargarEmpresaParaPdf(): nombre/RUC de empresas + logo del primer establecimiento. */
@@ -101,14 +128,12 @@ class IndicesFinancierosController extends BaseModuloController
     public function calcularAjax(): void
     {
         $this->requireLeer();
-        header('Content-Type: application/json');
-
-        $idEmpresa = (int) $_SESSION['id_empresa'];
-        $fechaInicio = $_GET['fecha_inicio'] ?? date('Y-01-01');
-        $fechaFin = $_GET['fecha_fin'] ?? date('Y-m-d');
-
-        echo json_encode(['ok' => true, 'data' => $this->service->calcularTodos($idEmpresa, $fechaInicio, $fechaFin)]);
-        exit;
+        try {
+            session_write_close();
+            $this->json(['ok' => true, 'data' => $this->calcularDesdeRequest()]);
+        } catch (\Throwable $e) {
+            $this->responderError($e, __FUNCTION__, 'No se pudieron calcular los índices.');
+        }
     }
 
     // ── Nivel 1: clasificación de cuentas ──────────────────────────────
@@ -159,7 +184,7 @@ class IndicesFinancierosController extends BaseModuloController
         $this->requireLeer();
         header('Content-Type: application/json');
         $idGrupo = (int) ($_GET['id'] ?? 0);
-        echo json_encode(['ok' => true, 'data' => $this->service->getCuentasDeGrupo($idGrupo)]);
+        echo json_encode(['ok' => true, 'data' => $this->service->getCuentasDeGrupo($idGrupo, (int) $_SESSION['id_empresa'])]);
         exit;
     }
 

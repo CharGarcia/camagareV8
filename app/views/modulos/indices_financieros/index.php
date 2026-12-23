@@ -5,7 +5,7 @@
 /** @var string $rutaModulo */
 /** @var string $fechaInicio */
 /** @var string $fechaFin */
-/** @var array $indices */
+/** @var array $aniosDisponibles */
 /** @var array $cuentasSinClasificar */
 /** @var array $clasificacion */
 /** @var array $grupos */
@@ -13,38 +13,95 @@
 
 $base = BASE_URL;
 $urlBase = $base . '/' . $rutaModulo;
-
-$categorias = [
-    'liquidez'      => ['titulo' => 'Liquidez', 'icono' => 'bi-droplet-half', 'color' => 'primary'],
-    'endeudamiento' => ['titulo' => 'Endeudamiento', 'icono' => 'bi-bar-chart-steps', 'color' => 'warning'],
-    'rentabilidad'  => ['titulo' => 'Rentabilidad', 'icono' => 'bi-graph-up-arrow', 'color' => 'success'],
-    'actividad'     => ['titulo' => 'Actividad', 'icono' => 'bi-arrow-repeat', 'color' => 'info'],
-];
-
-$ifinFormatoValor = function (?float $valor, string $unidad): string {
-    if ($valor === null) {
-        return 'N/D';
-    }
-    return match ($unidad) {
-        'porcentaje' => number_format($valor * 100, 2) . '%',
-        'dias'       => number_format($valor, 1) . ' días',
-        'monto'      => '$' . number_format($valor, 2),
-        default      => number_format($valor, 2),
-    };
-};
+$attrLabel = 'class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;"';
 ?>
 <script>document.body.classList.add('cmg-no-app-shell');</script>
+<style>
+    #formFiltrosIF .form-select,
+    #formFiltrosIF .form-control { height: 28px; font-size: .75rem; }
+    .if-tablero-scroll { overflow-x: auto; }
+    .if-tabla { font-size: .82rem; min-width: 760px; }
+    .if-tabla th { font-size: .68rem; text-transform: uppercase; color: #6c757d; background: #f8f9fa; white-space: nowrap; }
+    .if-tabla td { vertical-align: top; }
+    .if-tabla .if-num { text-align: right; white-space: nowrap; }
+    .if-indice { cursor: pointer; }
+    .if-formula td { background: #f8f9fa; }
+    @media (max-width: 767.98px) {
+        #modulo-indices-financieros .if-tablero-scroll { max-height: none !important; height: auto !important; overflow-y: visible !important; }
+    }
+</style>
+<div class="container-fluid pt-0 pb-3 px-0 px-md-3" id="modulo-indices-financieros">
 
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <h5 class="mb-0 fw-bold"><i class="bi bi-clipboard-data me-1 text-primary"></i> <?= htmlspecialchars($titulo) ?></h5>
-    <form id="frmPeriodoIF" class="d-flex align-items-center gap-2" onsubmit="return false;">
-        <label class="small text-muted mb-0">Desde</label>
-        <input type="date" id="if-fecha-inicio" class="form-control form-control-sm" style="width:150px" value="<?= htmlspecialchars($fechaInicio) ?>">
-        <label class="small text-muted mb-0">Hasta</label>
-        <input type="date" id="if-fecha-fin" class="form-control form-control-sm" style="width:150px" value="<?= htmlspecialchars($fechaFin) ?>">
-        <button type="button" class="btn btn-primary btn-sm" onclick="window.IF_recalcular()"><i class="bi bi-arrow-clockwise me-1"></i>Calcular</button>
-        <button type="button" class="btn btn-outline-danger btn-sm" onclick="window.IF_imprimirPdf()" title="Imprimir PDF"><i class="bi bi-file-earmark-pdf"></i></button>
-    </form>
+<!-- ── Tarjeta de control fija (título + filtros + resumen) ── -->
+<div class="card cmg-control-card border-0 shadow-sm rounded-3 mb-3">
+    <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center gap-2">
+        <h5 class="mb-0 fw-bold"><i class="bi bi-clipboard-data me-2 text-primary"></i><?= htmlspecialchars($titulo) ?></h5>
+        <div class="d-flex gap-1">
+            <button type="button" class="btn btn-outline-danger btn-sm" onclick="window.IF_exportar('pdf')" title="Descargar en PDF"><i class="bi bi-file-earmark-pdf"></i></button>
+            <button type="button" class="btn btn-outline-success btn-sm" onclick="window.IF_exportar('excel')" title="Descargar en Excel"><i class="bi bi-file-earmark-excel"></i></button>
+        </div>
+    </div>
+    <div class="card-body p-3">
+        <form id="formFiltrosIF" class="d-flex flex-wrap align-items-start gap-2" onsubmit="event.preventDefault(); window.IF_mostrar();">
+            <div style="width:90px;">
+                <label <?= $attrLabel ?> for="filtro_anio">Año</label>
+                <select class="form-select form-select-sm shadow-none border" id="filtro_anio" onchange="CMG_fechasDesdeMeses()">
+                    <?php $anioActual = (int) date('Y');
+                    $anios = array_unique(array_merge([$anioActual], $aniosDisponibles));
+                    rsort($anios);
+                    foreach ($anios as $anio): ?>
+                        <option value="<?= (int) $anio ?>" <?= (int) $anio === $anioActual ? 'selected' : '' ?>><?= (int) $anio ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <?php
+            $mesesDiv = 'style="width:115px;"';
+            $mesesLabel = $attrLabel;
+            require MVC_APP . '/views/partials/periodo_meses.php';
+            ?>
+            <div class="d-flex flex-wrap align-items-start gap-2">
+                <div style="width:120px;">
+                    <label <?= $attrLabel ?> for="fecha_inicio">Fecha Inicio</label>
+                    <input type="date" class="form-control form-control-sm shadow-none border" id="fecha_inicio" value="<?= htmlspecialchars($fechaInicio) ?>" required>
+                </div>
+                <div style="width:120px;">
+                    <label <?= $attrLabel ?> for="fecha_fin">Fecha Fin</label>
+                    <input type="date" class="form-control form-control-sm shadow-none border" id="fecha_fin" value="<?= htmlspecialchars($fechaFin) ?>" required>
+                </div>
+            </div>
+            <div style="width:230px;">
+                <label <?= $attrLabel ?> for="if-comparar">Comparar con</label>
+                <select class="form-select form-select-sm shadow-none border" id="if-comparar">
+                    <option value="anio_anterior" selected>Mismo período del año anterior</option>
+                    <option value="periodo_anterior">Período anterior</option>
+                    <option value="ninguna">No comparar</option>
+                </select>
+            </div>
+        </form>
+    </div>
+    <div class="card-footer bg-white border-top py-2 px-3">
+        <div class="cmg-control-card__pie">
+            <div class="cmg-control-card__stats">
+                <?php foreach ([
+                    'bien'    => ['bi-check-circle', 'success', 'Bien'],
+                    'vigilar' => ['bi-eye', 'warning', 'Por vigilar'],
+                    'alerta'  => ['bi-exclamation-triangle', 'danger', 'En alerta'],
+                ] as $clave => [$icono, $color, $rotulo]): ?>
+                <div class="cmg-control-card__stat">
+                    <i class="bi <?= $icono ?> bg-<?= $color ?> bg-opacity-10 text-<?= $color ?>"></i>
+                    <div>
+                        <div class="cmg-control-card__stat-value" id="if-n-<?= $clave ?>">—</div>
+                        <div class="cmg-control-card__stat-label"><?= $rotulo ?></div>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="window.IF_limpiar()"><i class="bi bi-eraser me-1"></i>Limpiar</button>
+                <button type="submit" form="formFiltrosIF" class="btn btn-primary btn-sm px-3 shadow-sm" id="if-btn-mostrar"><i class="bi bi-search me-1"></i>Mostrar</button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <ul class="nav nav-tabs mb-3" id="ifTabs">
@@ -61,31 +118,8 @@ $ifinFormatoValor = function (?float $valor, string $unidad): string {
 
 <!-- ═══════════════ TABLERO ═══════════════ -->
 <div class="tab-pane fade show active" id="if-tab-tablero">
-    <div id="if-tablero-contenido" class="row g-3">
-        <?php foreach ($categorias as $catKey => $catInfo): ?>
-            <div class="col-12">
-                <h6 class="fw-bold text-<?= $catInfo['color'] ?>"><i class="bi <?= $catInfo['icono'] ?> me-1"></i><?= $catInfo['titulo'] ?></h6>
-                <div class="row g-3 mb-2">
-                    <?php if (empty($indices[$catKey])): ?>
-                        <div class="col-12 text-muted small">Sin índices en esta categoría.</div>
-                    <?php endif; ?>
-                    <?php foreach (($indices[$catKey] ?? []) as $ind): ?>
-                        <div class="col-md-3 col-sm-6">
-                            <div class="card border-0 shadow-sm h-100">
-                                <div class="card-body p-3">
-                                    <div class="small text-muted text-truncate" title="<?= htmlspecialchars($ind['descripcion'] ?? '') ?>"><?= htmlspecialchars($ind['nombre']) ?></div>
-                                    <div class="fs-4 fw-bold text-<?= $catInfo['color'] ?>"><?= $ifinFormatoValor($ind['valor'], $ind['unidad']) ?></div>
-                                    <?php if (!empty($ind['interpretacion'])): ?>
-                                        <div class="small text-muted"><?= htmlspecialchars($ind['interpretacion']) ?></div>
-                                    <?php endif; ?>
-                                </div>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-        <?php endforeach; ?>
-    </div>
+    <!-- Lo llena renderTablero() (indices_financieros.js) -->
+    <div id="if-tablero-contenido"></div>
 </div>
 
 <!-- ═══════════════ CLASIFICACIÓN DE CUENTAS ═══════════════ -->
@@ -251,6 +285,8 @@ $ifinFormatoValor = function (?float $valor, string $unidad): string {
 
 </div>
 
+</div><!-- /#modulo-indices-financieros -->
+
 <!-- Modal Grupo Personalizado -->
 <div class="modal fade" id="modalIFGrupo" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
@@ -393,6 +429,7 @@ $ifinFormatoValor = function (?float $valor, string $unidad): string {
         { codigo: 'ACTIVO_FIJO_NETO', nombre: 'Activo Fijo Neto' },
         { codigo: 'VENTAS', nombre: 'Ventas del Período' },
         { codigo: 'COMPRAS', nombre: 'Compras del Período' },
+        { codigo: 'DIAS_PERIODO', nombre: 'Días del Período' },
     ];
     window.IF_INDICES_DATA = <?= json_encode(array_map(fn ($i) => ['id' => (int) $i['id'], 'codigo' => $i['codigo'], 'nombre' => $i['nombre'], 'categoria' => $i['categoria'], 'unidad' => $i['unidad'], 'descripcion' => $i['descripcion'], 'tipo' => $i['tipo'], 'formula' => $i['formula']], $catalogoIndices)) ?>;
 </script>

@@ -13,8 +13,27 @@ class IndicesFinancierosRules
     /** Fuentes reconocidas por el evaluador (ver IndicesFinancierosService::resolverFuente). */
     public const FUENTES_VALIDAS = [
         'ACTIVO_TOTAL', 'PASIVO_TOTAL', 'PATRIMONIO', 'INGRESOS', 'COSTOS', 'GASTOS', 'UTILIDAD_BRUTA', 'UTILIDAD_NETA',
-        'CXC_SALDO', 'CXP_SALDO', 'INVENTARIO_VALOR', 'ACTIVO_FIJO_NETO', 'VENTAS', 'COMPRAS',
+        'CXC_SALDO', 'CXP_SALDO', 'INVENTARIO_VALOR', 'ACTIVO_FIJO_NETO', 'VENTAS', 'COMPRAS', 'DIAS_PERIODO',
     ];
+
+    public const COMPARACIONES = ['anio_anterior', 'periodo_anterior', 'ninguna'];
+
+    /** Fechas (AAAA-MM-DD) y comparación del tablero. */
+    public function validarPeriodo(string $fechaInicio, string $fechaFin, string $comparar): void
+    {
+        foreach ([$fechaInicio, $fechaFin] as $f) {
+            $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $f);
+            if (!$d || $d->format('Y-m-d') !== $f) {
+                throw new \InvalidArgumentException('Ingrese una fecha de inicio y una de fin válidas.');
+            }
+        }
+        if ($fechaInicio > $fechaFin) {
+            throw new \InvalidArgumentException('La fecha de inicio no puede ser mayor que la fecha de fin.');
+        }
+        if (!in_array($comparar, self::COMPARACIONES, true)) {
+            throw new \InvalidArgumentException('La comparación elegida no es válida.');
+        }
+    }
 
     private const CATEGORIAS_VALIDAS = ['liquidez', 'endeudamiento', 'rentabilidad', 'actividad'];
     private const UNIDADES_VALIDAS = ['razon', 'porcentaje', 'dias', 'monto'];

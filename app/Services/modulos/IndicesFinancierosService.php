@@ -46,6 +46,11 @@ class IndicesFinancierosService
     // NIVEL 1 — Clasificación de cuentas
     // ════════════════════════════════════════════════════════════════════
 
+    public function getAniosDisponibles(int $idEmpresa): array
+    {
+        return $this->estadosFinancierosRepository->getAniosDisponibles($idEmpresa);
+    }
+
     public function getCuentasSinClasificar(int $idEmpresa): array
     {
         $cuentas = $this->repository->getCuentasSinClasificar($idEmpresa);
@@ -91,9 +96,9 @@ class IndicesFinancierosService
         return $this->repository->getGrupos($idEmpresa);
     }
 
-    public function getCuentasDeGrupo(int $idGrupo): array
+    public function getCuentasDeGrupo(int $idGrupo, int $idEmpresa): array
     {
-        return $this->repository->getCuentasDeGrupo($idGrupo);
+        return $this->repository->getCuentasDeGrupo($idGrupo, $idEmpresa);
     }
 
     public function getCuentasParaSelector(int $idEmpresa, string $buscar = ''): array
@@ -259,7 +264,6 @@ class IndicesFinancierosService
     {
         $g = fn (string $grupo) => ['grupo' => $grupo];
         $f = fn (string $fuente) => ['fuente' => $fuente];
-        $c = fn ($n) => ['const' => $n];
         $op = fn (string $op, $l, $r) => ['op' => $op, 'left' => $l, 'right' => $r];
 
         return [
@@ -298,24 +302,24 @@ class IndicesFinancierosService
                 'formula' => $op('/', $f('COSTOS'), $f('INVENTARIO_VALOR')),
                 'descripcion' => 'Costos / Valor de Inventario'],
             ['codigo' => 'DIAS_INVENTARIO', 'nombre' => 'Días de Inventario', 'categoria' => 'actividad', 'unidad' => 'dias', 'orden' => 2,
-                'formula' => $op('/', $op('*', $f('INVENTARIO_VALOR'), $c(365)), $f('COSTOS')),
-                'descripcion' => '(Valor de Inventario x 365) / Costos'],
+                'formula' => $op('/', $op('*', $f('INVENTARIO_VALOR'), $f('DIAS_PERIODO')), $f('COSTOS')),
+                'descripcion' => '(Valor de Inventario x Días del período) / Costos'],
             ['codigo' => 'ROTACION_CARTERA', 'nombre' => 'Rotación de Cartera', 'categoria' => 'actividad', 'unidad' => 'razon', 'orden' => 3,
                 'formula' => $op('/', $f('VENTAS'), $f('CXC_SALDO')),
                 'descripcion' => 'Ventas / Saldo por Cobrar'],
             ['codigo' => 'DIAS_COBRO', 'nombre' => 'Días de Cobro (DSO)', 'categoria' => 'actividad', 'unidad' => 'dias', 'orden' => 4,
-                'formula' => $op('/', $op('*', $f('CXC_SALDO'), $c(365)), $f('VENTAS')),
-                'descripcion' => '(Saldo por Cobrar x 365) / Ventas'],
+                'formula' => $op('/', $op('*', $f('CXC_SALDO'), $f('DIAS_PERIODO')), $f('VENTAS')),
+                'descripcion' => '(Saldo por Cobrar x Días del período) / Ventas'],
             ['codigo' => 'ROTACION_CXP', 'nombre' => 'Rotación de Cuentas por Pagar', 'categoria' => 'actividad', 'unidad' => 'razon', 'orden' => 5,
                 'formula' => $op('/', $f('COMPRAS'), $f('CXP_SALDO')),
                 'descripcion' => 'Compras / Saldo por Pagar'],
             ['codigo' => 'DIAS_PAGO', 'nombre' => 'Días de Pago (DPO)', 'categoria' => 'actividad', 'unidad' => 'dias', 'orden' => 6,
-                'formula' => $op('/', $op('*', $f('CXP_SALDO'), $c(365)), $f('COMPRAS')),
-                'descripcion' => '(Saldo por Pagar x 365) / Compras'],
+                'formula' => $op('/', $op('*', $f('CXP_SALDO'), $f('DIAS_PERIODO')), $f('COMPRAS')),
+                'descripcion' => '(Saldo por Pagar x Días del período) / Compras'],
             ['codigo' => 'CICLO_CONVERSION_EFECTIVO', 'nombre' => 'Ciclo de Conversión de Efectivo', 'categoria' => 'actividad', 'unidad' => 'dias', 'orden' => 7,
                 'formula' => $op('-',
-                    $op('+', $op('/', $op('*', $f('INVENTARIO_VALOR'), $c(365)), $f('COSTOS')), $op('/', $op('*', $f('CXC_SALDO'), $c(365)), $f('VENTAS'))),
-                    $op('/', $op('*', $f('CXP_SALDO'), $c(365)), $f('COMPRAS'))
+                    $op('+', $op('/', $op('*', $f('INVENTARIO_VALOR'), $f('DIAS_PERIODO')), $f('COSTOS')), $op('/', $op('*', $f('CXC_SALDO'), $f('DIAS_PERIODO')), $f('VENTAS'))),
+                    $op('/', $op('*', $f('CXP_SALDO'), $f('DIAS_PERIODO')), $f('COMPRAS'))
                 ),
                 'descripcion' => 'Días Inventario + Días Cobro - Días Pago'],
         ];
@@ -325,56 +329,222 @@ class IndicesFinancierosService
     // CÁLCULO
     // ════════════════════════════════════════════════════════════════════
 
-    public function calcularTodos(int $idEmpresa, string $fechaInicio, string $fechaFin): array
+    /**
+     * Tablero completo: los índices activos del período con su estado, explicación y fórmula, y su
+     * comparación con otro período. Lo usan la pantalla, el PDF y el Excel.
+     */
+    public function calcularTablero(int $idEmpresa, string $fechaInicio, string $fechaFin, string $comparar = 'anio_anterior'): array
     {
-        $valoresGrupo = $this->resolverValoresGrupo($idEmpresa, $fechaInicio, $fechaFin);
-        $valoresFuente = $this->resolverValoresFuente($idEmpresa, $fechaInicio, $fechaFin);
+        $this->rules->validarPeriodo($fechaInicio, $fechaFin, $comparar);
 
-        $indices = $this->repository->getIndices($idEmpresa, null, true);
-        $resultado = ['liquidez' => [], 'endeudamiento' => [], 'rentabilidad' => [], 'actividad' => []];
+        // Un período que aún no termina se mide y se compara hasta hoy: con el año entero, los días
+        // de cobro saldrían inflados y se compararía un año a medias con uno completo.
+        $hoy = date('Y-m-d');
+        $finMedido = ($fechaFin > $hoy && $fechaInicio <= $hoy) ? $hoy : $fechaFin;
 
-        foreach ($indices as $indice) {
-            $formula = json_decode($indice['formula'], true) ?: [];
-            $valor = $this->evaluarFormula($formula, $valoresGrupo, $valoresFuente);
+        $valores = $this->resolverValores($idEmpresa, $fechaInicio, $fechaFin, $this->contarDias($fechaInicio, $finMedido));
+        $rango = $this->rangoComparado($fechaInicio, $finMedido, $comparar);
+        $anteriores = $rango ? $this->resolverValores($idEmpresa, $rango[0], $rango[1], $this->contarDias($rango[0], $rango[1])) : null;
+        $hayAnterior = $anteriores !== null
+            && array_filter($anteriores, fn ($v, $k) => !in_array($k, self::VALORES_SIN_PERIODO, true) && round($v, 2) != 0, ARRAY_FILTER_USE_BOTH) !== [];
 
-            $resultado[$indice['categoria']][] = [
-                'codigo' => $indice['codigo'],
-                'nombre' => $indice['nombre'],
-                'unidad' => $indice['unidad'],
-                'descripcion' => $indice['descripcion'],
-                'valor' => $valor,
-                'interpretacion' => $valor !== null ? $this->interpretar($indice['codigo'], $valor) : null,
+        $formulasEstandar = array_column($this->catalogoEstandar(), null, 'codigo');
+        $nombresGrupo = array_column($this->repository->getGrupos($idEmpresa), 'nombre', 'codigo');
+        $sinClasificar = $this->contarSinClasificarConSaldo($idEmpresa, $fechaFin);
+
+        $categorias = array_fill_keys(array_keys(IndicesFinancierosLectura::CATEGORIAS), []);
+        $resumen = ['bien' => 0, 'vigilar' => 0, 'alerta' => 0];
+
+        foreach ($this->repository->getIndices($idEmpresa, null, true) as $indice) {
+            $codigo = (string) $indice['codigo'];
+            $unidad = (string) $indice['unidad'];
+            // La fórmula de un índice estándar es la del sistema (no se edita): la copia que se sembró
+            // en la empresa puede ser de una versión anterior.
+            $def = $indice['tipo'] === 'estandar' ? ($formulasEstandar[$codigo] ?? null) : null;
+            $formula = $def['formula'] ?? (json_decode((string) $indice['formula'], true) ?: []);
+            $descripcion = $def['descripcion'] ?? $indice['descripcion'];
+
+            $valor = $this->valorIndice($codigo, $formula, $valores);
+            $anterior = $hayAnterior ? $this->valorIndice($codigo, $formula, $anteriores) : null;
+            $cambio = $valor !== null && $anterior !== null ? $valor - $anterior : null;
+            $estado = IndicesFinancierosLectura::estado($codigo, $valor, $valores);
+            if ($estado !== null) {
+                $resumen[$estado]++;
+            }
+
+            $explicacion = IndicesFinancierosLectura::explicacion($codigo, $valor, $valores, $descripcion);
+            if ($valor === null && $explicacion === '') {
+                $divisor = IndicesFinancierosLectura::divisorEnCero($formula, fn (array $n) => $this->evaluarFormula($n, $valores), $nombresGrupo);
+                $explicacion = $divisor !== null ? "No se puede calcular: $divisor es 0." : 'No se puede calcular.';
+            }
+
+            $categorias[$indice['categoria']][] = [
+                'codigo'          => $codigo,
+                'nombre'          => $indice['nombre'],
+                'unidad'          => $unidad,
+                'descripcion'     => $descripcion,
+                'valor'           => $valor,
+                'valor_texto'     => IndicesFinancierosLectura::formato($valor, $unidad),
+                'anterior'        => $anterior,
+                'anterior_texto'  => $hayAnterior ? IndicesFinancierosLectura::formato($anterior, $unidad) : '—',
+                'cambio'          => $cambio,
+                'cambio_texto'    => IndicesFinancierosLectura::formatoCambio($cambio, $unidad),
+                'tendencia'       => IndicesFinancierosLectura::tendencia($codigo, $cambio, $unidad),
+                'estado'          => $estado,
+                'estado_texto'    => $estado !== null ? IndicesFinancierosLectura::ESTADOS[$estado] : 'Sin referencia',
+                'explicacion'     => $explicacion,
+                'desarrollo'      => IndicesFinancierosLectura::desarrollo($formula, $valores, $nombresGrupo)
+                    . ' = ' . IndicesFinancierosLectura::formato($valor, $unidad),
             ];
         }
 
-        return $resultado;
+        return [
+            'periodo'        => ['inicio' => $fechaInicio, 'fin' => $fechaFin, 'dias' => (int) $valores['DIAS_PERIODO']],
+            'comparacion'    => $rango ? ['inicio' => $rango[0], 'fin' => $rango[1], 'hay_datos' => $hayAnterior] : null,
+            'resumen'        => $resumen,
+            'categorias'     => $categorias,
+            'sin_clasificar' => $sinClasificar,
+        ];
     }
 
-    private function resolverValoresGrupo(int $idEmpresa, string $fechaInicio, string $fechaFin): array
-    {
-        $saldos = $this->estadosFinancierosRepository->getSaldos($idEmpresa, $fechaInicio, $fechaFin);
+    /** Valores que no prueban que el período comparado tuvo movimiento. */
+    private const VALORES_SIN_PERIODO = ['DIAS_PERIODO', 'ACTIVO_FIJO_NETO', 'INVENTARIO_VALOR'];
 
-        $saldoDirectoPorCuenta = [];
-        foreach ($saldos as $s) {
-            $saldoDirectoPorCuenta[(int) $s['id_cuenta']] = $this->saldoDirectoConSigno(
-                (string) $s['codigo'],
-                (float) $s['total_debe'],
-                (float) $s['total_haber']
-            );
+    private function valorIndice(string $codigo, array $formula, array $valores): ?float
+    {
+        if (in_array($codigo, ['APALANCAMIENTO', 'ROE'], true) && IndicesFinancierosLectura::sinPatrimonio($valores)) {
+            return null;
+        }
+        return $this->evaluarFormula($formula, $valores);
+    }
+
+    private function contarDias(string $inicio, string $fin): int
+    {
+        return (int) (new \DateTimeImmutable($inicio))->diff(new \DateTimeImmutable($fin))->days + 1;
+    }
+
+    /** Fechas del período con el que se compara, o null si no se compara. */
+    private function rangoComparado(string $inicio, string $fin, string $comparar): ?array
+    {
+        if ($comparar === 'ninguna') {
+            return null;
+        }
+        $ini = new \DateTimeImmutable($inicio);
+        $ult = new \DateTimeImmutable($fin);
+        $esFinDeMes = $ult->format('j') === $ult->format('t');
+
+        if ($comparar === 'periodo_anterior') {
+            // Meses completos: los mismos meses hacia atrás. Fechas sueltas: los mismos días hacia atrás.
+            if ($ini->format('j') === '1' && $esFinDeMes) {
+                $meses = ((int) $ult->format('Y') - (int) $ini->format('Y')) * 12 + (int) $ult->format('n') - (int) $ini->format('n') + 1;
+                $desde = $ini->modify("-$meses months");
+            } else {
+                $desde = $ini->modify('-' . $this->contarDias($inicio, $fin) . ' days');
+            }
+            return [$desde->format('Y-m-d'), $ini->modify('-1 day')->format('Y-m-d')];
         }
 
-        $valores = ['ACTIVO_CORRIENTE' => 0.0, 'ACTIVO_NO_CORRIENTE' => 0.0, 'PASIVO_CORRIENTE' => 0.0, 'PASIVO_NO_CORRIENTE' => 0.0];
+        // Mismo período del año anterior, cuidando el 29 de febrero y los fines de mes.
+        $unAnioAntes = function (\DateTimeImmutable $f, bool $finDeMes): string {
+            $mes = $f->modify('first day of this month')->modify('-1 year');
+            $dia = $finDeMes ? (int) $mes->format('t') : min((int) $f->format('j'), (int) $mes->format('t'));
+            return $mes->format('Y-m-') . sprintf('%02d', $dia);
+        };
+        return [$unAnioAntes($ini, false), $unAnioAntes($ult, $esFinDeMes)];
+    }
+
+    /**
+     * Desde cuándo se suman las cuentas de balance para tener su saldo a una fecha: el 1 de enero de
+     * ese año, porque cada año empieza con su asiento de apertura (misma regla que Estados Financieros).
+     */
+    private function inicioDeSaldos(string $fechaCorte): string
+    {
+        return substr($fechaCorte, 0, 4) . '-01-01';
+    }
+
+    /**
+     * Valor de cada término que puede usar una fórmula (grupos de cuentas y datos del sistema).
+     * Balance, cartera e inventario: saldo a la fecha final. Resultados, ventas y compras: lo del período.
+     */
+    private function resolverValores(int $idEmpresa, string $fechaInicio, string $fechaFin, int $dias): array
+    {
+        $inicioSaldos = $this->inicioDeSaldos($fechaFin);
+        $situacion = $this->estadosFinancierosService->getEstadoSituacionFinanciera($idEmpresa, $inicioSaldos, $fechaFin);
+        $resultados = $this->estadosFinancierosService->getEstadoResultados($idEmpresa, $fechaInicio, $fechaFin);
+
+        $filtrosPeriodo = ['fecha_desde' => $fechaInicio, 'fecha_hasta' => $fechaFin];
+        $filtrosCorte = ['fecha_hasta' => $fechaFin];
+
+        return $this->resolverValoresGrupo($idEmpresa, $inicioSaldos, $fechaInicio, $fechaFin) + [
+            'ACTIVO_TOTAL' => (float) $situacion['totales']['activos'],
+            'PASIVO_TOTAL' => (float) $situacion['totales']['pasivos'],
+            'PATRIMONIO' => (float) $situacion['totales']['patrimonio'],
+            'INGRESOS' => (float) $resultados['totales']['ingresos'],
+            'COSTOS' => (float) $resultados['totales']['costos'],
+            'GASTOS' => (float) $resultados['totales']['gastos'],
+            'UTILIDAD_BRUTA' => (float) $resultados['totales']['utilidad_bruta'],
+            'UTILIDAD_NETA' => (float) $resultados['totales']['utilidad_neta'],
+            'CXC_SALDO' => (float) ($this->cxcRepository->getEstadisticas($idEmpresa, $filtrosCorte)['total_saldo'] ?? 0),
+            'CXP_SALDO' => (float) ($this->cxpRepository->getEstadisticas($idEmpresa, $filtrosCorte)['total_saldo'] ?? 0),
+            'INVENTARIO_VALOR' => (float) ($this->inventarioRepository->getExistenciasKpis($idEmpresa, ['fecha_corte' => $fechaFin])['valor_total'] ?? 0),
+            'ACTIVO_FIJO_NETO' => $this->activoFijoRepository->getValorNetoAgregado($idEmpresa),
+            // TODOS: facturas y recibos menos notas de crédito, lo mismo que suma la cartera por cobrar.
+            'VENTAS' => (float) ($this->ventasRepository->getEstadisticas($idEmpresa, $filtrosPeriodo + ['tipo_documento' => 'TODOS'])['gran_total'] ?? 0),
+            'COMPRAS' => (float) ($this->comprasRepository->getEstadisticas($idEmpresa, $filtrosPeriodo)['gran_total'] ?? 0),
+            'DIAS_PERIODO' => (float) $dias,
+        ];
+    }
+
+    /** Saldos por cuenta del rango, leídos una sola vez por petición. */
+    private function saldos(int $idEmpresa, string $desde, string $hasta): array
+    {
+        return $this->saldosLeidos["$idEmpresa|$desde|$hasta"] ??= $this->estadosFinancierosRepository->getSaldos($idEmpresa, $desde, $hasta);
+    }
+
+    private array $saldosLeidos = [];
+
+    /** Cuentas de activo y pasivo con saldo a la fecha que aún no son Corriente ni No corriente: faltan en la liquidez. */
+    private function contarSinClasificarConSaldo(int $idEmpresa, string $fechaFin): int
+    {
+        $mapa = $this->repository->getMapaGrupoCuentas($idEmpresa);
+        $n = 0;
+        foreach ($this->saldos($idEmpresa, $this->inicioDeSaldos($fechaFin), $fechaFin) as $s) {
+            if (in_array(substr((string) $s['codigo'], 0, 1), ['1', '2'], true) && !isset($mapa[(int) $s['id_cuenta']])
+                && round((float) $s['total_debe'] - (float) $s['total_haber'], 2) != 0) {
+                $n++;
+            }
+        }
+        return $n;
+    }
+
+    private function resolverValoresGrupo(int $idEmpresa, string $inicioSaldos, string $fechaInicio, string $fechaFin): array
+    {
+        // Cuentas de balance (1, 2, 3): saldo a la fecha final. Las demás: movimiento del período.
+        $saldoPorCuenta = [];
+        $leer = function (string $desde, bool $deBalance) use ($idEmpresa, $fechaFin, &$saldoPorCuenta): void {
+            foreach ($this->saldos($idEmpresa, $desde, $fechaFin) as $s) {
+                $codigo = (string) $s['codigo'];
+                if (in_array(substr($codigo, 0, 1), ['1', '2', '3'], true) === $deBalance) {
+                    $saldoPorCuenta[(int) $s['id_cuenta']] = $this->saldoDirectoConSigno($codigo, (float) $s['total_debe'], (float) $s['total_haber']);
+                }
+            }
+        };
+        $leer($inicioSaldos, true);
+        $leer($fechaInicio, false);
+
+        $g = IndicesFinancierosLectura::GRUPO;
+        $valores = ["{$g}ACTIVO_CORRIENTE" => 0.0, "{$g}ACTIVO_NO_CORRIENTE" => 0.0, "{$g}PASIVO_CORRIENTE" => 0.0, "{$g}PASIVO_NO_CORRIENTE" => 0.0];
 
         foreach ($this->repository->getMapaGrupoCuentas($idEmpresa) as $idCuenta => $grupo) {
-            $valores[$grupo] = ($valores[$grupo] ?? 0.0) + ($saldoDirectoPorCuenta[$idCuenta] ?? 0.0);
+            $valores[$g . $grupo] = ($valores[$g . $grupo] ?? 0.0) + ($saldoPorCuenta[$idCuenta] ?? 0.0);
         }
 
         foreach ($this->repository->getMapaCuentasGrupoPersonalizado($idEmpresa) as $codigoGrupo => $idCuentas) {
             $suma = 0.0;
             foreach ($idCuentas as $idCuenta) {
-                $suma += $saldoDirectoPorCuenta[$idCuenta] ?? 0.0;
+                $suma += $saldoPorCuenta[$idCuenta] ?? 0.0;
             }
-            $valores[$codigoGrupo] = $suma;
+            $valores[$g . $codigoGrupo] = $suma;
         }
 
         return $valores;
@@ -387,47 +557,19 @@ class IndicesFinancierosService
         return in_array($prefijo, ['1', '5', '6'], true) ? ($debe - $haber) : ($haber - $debe);
     }
 
-    private function resolverValoresFuente(int $idEmpresa, string $fechaInicio, string $fechaFin): array
-    {
-        $situacion = $this->estadosFinancierosService->getEstadoSituacionFinanciera($idEmpresa, $fechaInicio, $fechaFin);
-        $resultados = $this->estadosFinancierosService->getEstadoResultados($idEmpresa, $fechaInicio, $fechaFin);
-
-        $filtrosPeriodo = ['fecha_desde' => $fechaInicio, 'fecha_hasta' => $fechaFin];
-        $filtrosCorte = ['fecha_hasta' => $fechaFin];
-
-        return [
-            'ACTIVO_TOTAL' => (float) $situacion['totales']['activos'],
-            'PASIVO_TOTAL' => (float) $situacion['totales']['pasivos'],
-            'PATRIMONIO' => (float) $situacion['totales']['patrimonio'],
-            'INGRESOS' => (float) $resultados['totales']['ingresos'],
-            'COSTOS' => (float) $resultados['totales']['costos'],
-            'GASTOS' => (float) $resultados['totales']['gastos'],
-            'UTILIDAD_BRUTA' => (float) $resultados['totales']['utilidad_bruta'],
-            'UTILIDAD_NETA' => (float) $resultados['totales']['utilidad_neta'],
-            'CXC_SALDO' => (float) ($this->cxcRepository->getEstadisticas($idEmpresa, $filtrosCorte)['total_saldo'] ?? 0),
-            'CXP_SALDO' => (float) ($this->cxpRepository->getEstadisticas($idEmpresa, $filtrosCorte)['total_saldo'] ?? 0),
-            'INVENTARIO_VALOR' => (float) ($this->inventarioRepository->getExistenciasKpis($idEmpresa, [])['valor_total'] ?? 0),
-            'ACTIVO_FIJO_NETO' => $this->activoFijoRepository->getValorNetoAgregado($idEmpresa),
-            'VENTAS' => (float) ($this->ventasRepository->getEstadisticas($idEmpresa, $filtrosPeriodo)['gran_total'] ?? 0),
-            'COMPRAS' => (float) ($this->comprasRepository->getEstadisticas($idEmpresa, $filtrosPeriodo)['gran_total'] ?? 0),
-        ];
-    }
-
     /** Evaluador propio del árbol de fórmula — nunca eval(). Null ante división por cero o término faltante. */
-    private function evaluarFormula(array $nodo, array $valoresGrupo, array $valoresFuente): ?float
+    private function evaluarFormula(array $nodo, array $valores): ?float
     {
         if (array_key_exists('const', $nodo)) {
             return (float) $nodo['const'];
         }
-        if (array_key_exists('grupo', $nodo)) {
-            return isset($valoresGrupo[$nodo['grupo']]) ? (float) $valoresGrupo[$nodo['grupo']] : 0.0;
-        }
-        if (array_key_exists('fuente', $nodo)) {
-            return isset($valoresFuente[$nodo['fuente']]) ? (float) $valoresFuente[$nodo['fuente']] : 0.0;
+        $clave = IndicesFinancierosLectura::clave($nodo);
+        if ($clave !== null) {
+            return (float) ($valores[$clave] ?? 0.0);
         }
         if (array_key_exists('op', $nodo)) {
-            $izq = $this->evaluarFormula($nodo['left'], $valoresGrupo, $valoresFuente);
-            $der = $this->evaluarFormula($nodo['right'], $valoresGrupo, $valoresFuente);
+            $izq = $this->evaluarFormula($nodo['left'], $valores);
+            $der = $this->evaluarFormula($nodo['right'], $valores);
             if ($izq === null || $der === null) {
                 return null;
             }
@@ -442,24 +584,6 @@ class IndicesFinancierosService
         return null;
     }
 
-    private function interpretar(string $codigo, float $valor): ?string
-    {
-        return match ($codigo) {
-            'RAZON_CORRIENTE' => match (true) {
-                $valor < 1 => 'Alerta: posible dificultad para cubrir obligaciones de corto plazo',
-                $valor <= 2 => 'Normal',
-                default => 'Alto: revisar si hay activos corrientes ociosos',
-            },
-            'PRUEBA_ACIDA' => $valor < 1 ? 'Alerta: liquidez inmediata ajustada' : 'Normal',
-            'ENDEUDAMIENTO_TOTAL' => match (true) {
-                $valor > 0.6 => 'Alto: empresa muy apalancada',
-                $valor > 0.4 => 'Moderado',
-                default => 'Bajo',
-            },
-            default => null,
-        };
-    }
-
     // ════════════════════════════════════════════════════════════════════
     // PDF — datos de empresa + firmas de responsabilidad
     // ════════════════════════════════════════════════════════════════════
@@ -470,7 +594,7 @@ class IndicesFinancierosService
      * Sigue el mismo estilo TCPDF que EstadosFinancierosService::exportarPdf y
      * ComprobanteCajaPdfService::dibujarEncabezado/dibujarFirmas/resolverLogo.
      */
-    public function exportarPdf(array $indicesPorCategoria, array $empresa, string $fechaInicio, string $fechaFin, string $nombreUsuario): void
+    public function exportarPdf(array $tablero, array $empresa, string $nombreUsuario): void
     {
         $pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
         $pdf->SetCreator('Sistema Contable');
@@ -508,27 +632,46 @@ class IndicesFinancierosService
         $pdf->SetFont('helvetica', 'B', 13);
         $pdf->Cell(0, 7, 'ÍNDICES FINANCIEROS', 0, 1, 'C');
         $pdf->SetFont('helvetica', '', 9);
-        $pdf->Cell(0, 5, 'Período: ' . date('d-m-Y', strtotime($fechaInicio)) . ' al ' . date('d-m-Y', strtotime($fechaFin)), 0, 1, 'C');
+        $pdf->Cell(0, 5, 'Período: ' . $this->rangoTexto($tablero['periodo']), 0, 1, 'C');
+        if ($tablero['comparacion']) {
+            $pdf->Cell(0, 5, 'Comparado con: ' . $this->rangoTexto($tablero['comparacion']) . ($tablero['comparacion']['hay_datos'] ? '' : ' (sin datos)'), 0, 1, 'C');
+        }
         $pdf->Ln(3);
 
-        $categorias = ['liquidez' => 'LIQUIDEZ', 'endeudamiento' => 'ENDEUDAMIENTO', 'rentabilidad' => 'RENTABILIDAD', 'actividad' => 'ACTIVIDAD'];
-        foreach ($categorias as $clave => $titulo) {
-            $items = $indicesPorCategoria[$clave] ?? [];
-            if (empty($items)) {
+        // Una tabla por categoría; en la misma celda de la explicación va la fórmula, para que no se separen al cambiar de página.
+        $colores = ['bien' => '#146c43', 'vigilar' => '#997404', 'alerta' => '#b02a37'];
+        $tendencias = ['mejora' => '#146c43', 'empeora' => '#b02a37'];
+        $h = fn ($t) => htmlspecialchars((string) $t);
+        $w = $tablero['comparacion'] ? [21, 12, 12, 13, 11, 31] : [26, 14, 0, 0, 12, 48];
+        foreach (IndicesFinancierosLectura::CATEGORIAS as $clave => $cat) {
+            $items = $tablero['categorias'][$clave] ?? [];
+            if (!$items) {
                 continue;
             }
-            $html = '<table cellpadding="3" border="1">
-                        <thead><tr style="background-color:#f0f0f0; font-weight:bold;">
-                            <th width="35%">' . $titulo . '</th><th width="20%" align="right">Valor</th><th width="45%">Interpretación</th>
-                        </tr></thead><tbody>';
-            foreach ($items as $ind) {
-                $html .= '<tr><td>' . htmlspecialchars($ind['nombre']) . '</td>'
-                    . '<td align="right">' . $this->formatoValorPdf($ind['valor'], $ind['unidad']) . '</td>'
-                    . '<td>' . htmlspecialchars((string) ($ind['interpretacion'] ?? '')) . '</td></tr>';
+            $comparado = fn (string $anterior, string $cambio) => $w[2] ? $anterior . $cambio : '';
+            $html = '<table cellpadding="3" border="0.5"><thead><tr style="background-color:#e2e8f2;font-weight:bold;">'
+                . '<th width="' . $w[0] . '%">' . $h($cat['titulo']) . '</th><th width="' . $w[1] . '%" align="right">Actual</th>'
+                . $comparado('<th width="' . $w[2] . '%" align="right">Anterior</th>', '<th width="' . $w[3] . '%" align="right">Cambio</th>')
+                . '<th width="' . $w[4] . '%" align="center">Estado</th><th width="' . $w[5] . '%">Qué significa</th></tr></thead><tbody>';
+            foreach ($items as $i) {
+                $html .= '<tr nobr="true"><td width="' . $w[0] . '%"><b>' . $h($i['nombre']) . '</b></td><td width="' . $w[1] . '%" align="right"><b>' . $h($i['valor_texto']) . '</b></td>'
+                    . $comparado(
+                        '<td width="' . $w[2] . '%" align="right">' . $h($i['anterior_texto']) . '</td>',
+                        '<td width="' . $w[3] . '%" align="right" style="color:' . ($tendencias[$i['tendencia']] ?? '#444444') . ';">'
+                            . str_replace(['▲ ', '▼ '], ['+', '-'], $h($i['cambio_texto'])) . '</td>'
+                    )
+                    . '<td width="' . $w[4] . '%" align="center" style="color:' . ($colores[$i['estado']] ?? '#777777') . ';">' . $h($i['estado_texto']) . '</td>'
+                    . '<td width="' . $w[5] . '%">' . $h($i['explicacion']) . ($i['explicacion'] !== '' ? '<br>' : '')
+                    . '<span style="color:#666666;font-size:6.5pt;">' . $h(str_replace('−', '-', $i['desarrollo'])) . '</span></td></tr>';
             }
-            $html .= '</tbody></table>';
-            $pdf->writeHTML($html, true, false, true, false, '');
-            $pdf->Ln(3);
+            $pdf->SetFont('helvetica', '', 8);
+            $pdf->writeHTML($html . '</tbody></table>', true, false, true, false, '');
+            $pdf->Ln(1);
+        }
+
+        if ($tablero['sin_clasificar'] > 0) {
+            $pdf->SetFont('helvetica', 'I', 8);
+            $pdf->MultiCell(0, 4, $this->avisoSinClasificar($tablero['sin_clasificar']), 0, 'L', false, 1);
         }
 
         $this->dibujarFirmasResponsabilidad($pdf, $mL, $contentW, $nombreUsuario);
@@ -538,6 +681,67 @@ class IndicesFinancierosService
         }
         $pdf->Output('indices_financieros_' . date('YmdHis') . '.pdf', 'D');
         exit;
+    }
+
+    /** Excel con las mismas columnas del tablero; los valores van como números, con el formato de su unidad. */
+    public function exportarExcel(array $tablero, array $empresa): void
+    {
+        $reportes = new ReportService();
+        $reportes->descargarSpreadsheet($this->construirExcel($tablero, $empresa, $reportes), 'indices_financieros');
+    }
+
+    public function construirExcel(array $tablero, array $empresa, ReportService $reportes): \PhpOffice\PhpSpreadsheet\Spreadsheet
+    {
+        $comparado = $tablero['comparacion'] !== null;
+        $info = ['Empresa' => (string) ($empresa['nombre'] ?? ''), 'RUC' => (string) ($empresa['ruc'] ?? ''), 'Período' => $this->rangoTexto($tablero['periodo'])];
+        if ($comparado) {
+            $info['Comparado con'] = $this->rangoTexto($tablero['comparacion']) . ($tablero['comparacion']['hay_datos'] ? '' : ' (sin datos)');
+        }
+        if ($tablero['sin_clasificar'] > 0) {
+            $info['Aviso'] = $this->avisoSinClasificar($tablero['sin_clasificar']);
+        }
+
+        $filas = [];
+        $unidades = [];
+        foreach (IndicesFinancierosLectura::CATEGORIAS as $clave => $cat) {
+            foreach ($tablero['categorias'][$clave] ?? [] as $i) {
+                $filas[] = array_merge(
+                    [$cat['titulo'], $this->textoExcel($i['nombre']), $i['valor'] ?? 'N/D'],
+                    $comparado ? [$i['anterior'] ?? $i['anterior_texto'], $i['cambio'] ?? '—'] : [],
+                    [$i['estado_texto'], $this->textoExcel($i['explicacion']), $this->textoExcel($i['desarrollo'])]
+                );
+                $unidades[] = $i['unidad'];
+            }
+        }
+        $titulos = array_merge(['Categoría', 'Índice', 'Actual'], $comparado ? ['Anterior', 'Cambio'] : [], ['Estado', 'Qué significa', 'De dónde sale']);
+        $libro = $reportes->construirSpreadsheet($titulos, $filas, 'Índices financieros', 'Índices Financieros', $info);
+
+        $hoja = $libro->getActiveSheet();
+        $primera = 2 + count($info) + 2; // título, líneas de información, fila en blanco y encabezados
+        $formatos = ['porcentaje' => '#,##0.00%', 'dias' => '#,##0.0" días"', 'monto' => '"$"#,##0.00'];
+        foreach ($unidades as $n => $unidad) {
+            $rango = 'C' . ($primera + $n) . ':' . ($comparado ? 'E' : 'C') . ($primera + $n);
+            $hoja->getStyle($rango)->getNumberFormat()->setFormatCode($formatos[$unidad] ?? '#,##0.00');
+            $hoja->getStyle($rango)->getAlignment()->setHorizontal('right');
+        }
+        return $libro;
+    }
+
+    /** Un texto escrito por el usuario que empieza con «=» no debe entrar al Excel como fórmula. */
+    private function textoExcel(?string $texto): string
+    {
+        return preg_match('/^[=+\-@]/', (string) $texto) ? "'" . $texto : (string) $texto;
+    }
+
+    private function rangoTexto(array $rango): string
+    {
+        return date('d-m-Y', strtotime($rango['inicio'])) . ' al ' . date('d-m-Y', strtotime($rango['fin']));
+    }
+
+    private function avisoSinClasificar(int $cuentas): string
+    {
+        return ($cuentas === 1 ? 'Hay 1 cuenta de activo o pasivo con saldo sin clasificar' : "Hay $cuentas cuentas de activo y pasivo con saldo sin clasificar")
+            . ' como corriente o no corriente: los índices de liquidez no la' . ($cuentas === 1 ? '' : 's') . ' incluyen.';
     }
 
     /** 3 firmas: Elaborado por (usuario actual) / Revisado por / Aprobado por. */
@@ -571,19 +775,6 @@ class IndicesFinancierosService
             $pdf->SetXY($x + 3, $yLinea + 5);
             $pdf->MultiCell($colW - 6, 3.4, $f[1] !== '' ? $f[1] : ' ', 0, 'C', false, 0, '', '', true, 0, false, true, 0, 'T');
         }
-    }
-
-    private function formatoValorPdf(?float $valor, string $unidad): string
-    {
-        if ($valor === null) {
-            return 'N/D';
-        }
-        return match ($unidad) {
-            'porcentaje' => number_format($valor * 100, 2) . '%',
-            'dias'       => number_format($valor, 1) . ' días',
-            'monto'      => '$' . number_format($valor, 2),
-            default      => number_format($valor, 2),
-        };
     }
 
     /** Ruta en disco del logo de la empresa (maneja el prefijo web /sistema/public), igual que ComprobanteCajaPdfService::resolverLogo. */

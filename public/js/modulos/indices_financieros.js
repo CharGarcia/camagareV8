@@ -13,75 +13,152 @@
     }
 
     function mostrarError(mensaje) {
-        alert(mensaje || 'Ocurrió un error.');
+        Swal.fire({ icon: 'error', title: 'Atención', text: mensaje || 'Ocurrió un error.' });
     }
 
     // ════════════════════════════════════════════════════════════════
     // TABLERO
     // ════════════════════════════════════════════════════════════════
 
-    function formatoValor(valor, unidad) {
-        if (valor === null || valor === undefined) return 'N/D';
-        if (unidad === 'porcentaje') return (valor * 100).toFixed(2) + '%';
-        if (unidad === 'dias') return valor.toFixed(1) + ' días';
-        if (unidad === 'monto') return '$' + valor.toFixed(2);
-        return valor.toFixed(2);
+    const CATEGORIAS = {
+        liquidez: { titulo: 'Liquidez', pregunta: '¿Puede pagar lo que debe a corto plazo?', icono: 'bi-droplet-half', color: 'primary' },
+        endeudamiento: { titulo: 'Endeudamiento', pregunta: '¿Cuánto de lo que tiene es deuda?', icono: 'bi-bar-chart-steps', color: 'warning' },
+        rentabilidad: { titulo: 'Rentabilidad', pregunta: '¿Cuánto gana?', icono: 'bi-graph-up-arrow', color: 'success' },
+        actividad: { titulo: 'Actividad', pregunta: '¿Qué tan rápido vende, cobra y paga?', icono: 'bi-arrow-repeat', color: 'info' },
+    };
+    const COLOR_ESTADO = { bien: 'success', vigilar: 'warning', alerta: 'danger' };
+    const COLOR_TENDENCIA = { mejora: 'text-success', empeora: 'text-danger' };
+
+    let turnoCalculo = 0;           // descarta la respuesta de una consulta que ya no es la última
+    let tableroDesactualizado = false; // cambió la clasificación o los índices activos
+
+    const contenedor = () => document.getElementById('if-tablero-contenido');
+
+    function parametros() {
+        return new URLSearchParams({
+            fecha_inicio: document.getElementById('fecha_inicio').value,
+            fecha_fin: document.getElementById('fecha_fin').value,
+            comparar: document.getElementById('if-comparar').value,
+        }).toString();
     }
 
-    const CATEGORIAS = {
-        liquidez: { titulo: 'Liquidez', icono: 'bi-droplet-half', color: 'primary' },
-        endeudamiento: { titulo: 'Endeudamiento', icono: 'bi-bar-chart-steps', color: 'warning' },
-        rentabilidad: { titulo: 'Rentabilidad', icono: 'bi-graph-up-arrow', color: 'success' },
-        actividad: { titulo: 'Actividad', icono: 'bi-arrow-repeat', color: 'info' },
-    };
+    function mensajeTablero(icono, texto) {
+        contenedor().innerHTML = '<p class="text-muted text-center py-5 small"><i class="bi ' + icono + ' me-1"></i>' + escapeHtml(texto) + '</p>';
+    }
 
-    window.IF_recalcular = function () {
-        const fi = document.getElementById('if-fecha-inicio').value;
-        const ff = document.getElementById('if-fecha-fin').value;
-        const params = new URLSearchParams({ fecha_inicio: fi, fecha_fin: ff });
+    function pintarResumen(resumen) {
+        ['bien', 'vigilar', 'alerta'].forEach((k) => {
+            document.getElementById('if-n-' + k).textContent = resumen ? resumen[k] : '—';
+        });
+    }
 
-        fetch(URL_BASE + '/calcularAjax?' + params.toString())
+    window.IF_mostrar = function () {
+        const turno = ++turnoCalculo;
+        const boton = document.getElementById('if-btn-mostrar');
+        boton.disabled = true;
+        tableroDesactualizado = false;
+        pintarResumen(null);
+        mensajeTablero('bi-hourglass-split', 'Calculando los índices…');
+
+        return fetch(URL_BASE + '/calcularAjax?' + parametros())
             .then((r) => r.json())
             .then((res) => {
-                if (!res.ok) { mostrarError('No se pudieron calcular los índices.'); return; }
+                if (turno !== turnoCalculo) return;
+                if (!res.ok) { mensajeTablero('bi-exclamation-circle', res.mensaje || 'No se pudieron calcular los índices.'); return; }
+                pintarResumen(res.data.resumen);
                 renderTablero(res.data);
             })
-            .catch(() => mostrarError('Error de conexión al calcular los índices.'));
+            .catch(() => {
+                if (turno === turnoCalculo) mensajeTablero('bi-wifi-off', 'Error de conexión. Presione Mostrar para intentar de nuevo.');
+            })
+            .finally(() => { if (turno === turnoCalculo) boton.disabled = false; });
     };
 
-    window.IF_imprimirPdf = function () {
-        const fi = document.getElementById('if-fecha-inicio').value;
-        const ff = document.getElementById('if-fecha-fin').value;
-        const params = new URLSearchParams({ fecha_inicio: fi, fecha_fin: ff });
-        CMG_descargar(URL_BASE + '/pdf?' + params.toString());
+    window.IF_limpiar = function () {
+        document.getElementById('formFiltrosIF').reset();
+        window.IF_mostrar();
     };
+
+    window.IF_exportar = function (tipo) {
+        if (!document.getElementById('formFiltrosIF').reportValidity()) return;
+        CMG_descargar(URL_BASE + '/' + tipo + '?' + parametros());
+    };
+
+    window.IF_verFormula = function (fila) {
+        const detalle = fila.nextElementSibling;
+        const oculto = detalle.classList.toggle('d-none');
+        fila.setAttribute('aria-expanded', oculto ? 'false' : 'true');
+        fila.querySelector('.if-flecha').className = 'bi if-flecha text-muted small me-1 ' + (oculto ? 'bi-chevron-right' : 'bi-chevron-down');
+    };
+
+    window.IF_irAClasificar = function () {
+        bootstrap.Tab.getOrCreateInstance(document.querySelector('[data-bs-target="#if-tab-clasificacion"]')).show();
+    };
+
+    const fechaCorta = (f) => f.split('-').reverse().join('-');
+    const rangoTexto = (r) => fechaCorta(r.inicio) + ' al ' + fechaCorta(r.fin);
+
+    function filaIndice(i, comparado) {
+        const color = COLOR_ESTADO[i.estado];
+        const estado = color
+            ? '<span class="badge bg-' + color + ' bg-opacity-10 text-' + (color === 'warning' ? 'warning-emphasis' : color) + ' border border-' + color + ' border-opacity-25">' + escapeHtml(i.estado_texto) + '</span>'
+            : '<span class="text-muted small">' + escapeHtml(i.estado_texto) + '</span>';
+        return '<tr class="if-indice" role="button" tabindex="0" aria-expanded="false" title="Ver de dónde sale" onclick="window.IF_verFormula(this)"'
+            + ' onkeydown="if (event.key === \'Enter\' || event.key === \' \') { event.preventDefault(); window.IF_verFormula(this); }">'
+            + '<td class="ps-3"><i class="bi bi-chevron-right if-flecha text-muted small me-1"></i><span class="fw-semibold">' + escapeHtml(i.nombre) + '</span>'
+            + (i.explicacion ? '<div class="text-muted small ps-3">' + escapeHtml(i.explicacion) + '</div>' : '') + '</td>'
+            + '<td class="if-num fw-bold">' + escapeHtml(i.valor_texto) + '</td>'
+            + (comparado
+                ? '<td class="if-num text-muted">' + escapeHtml(i.anterior_texto) + '</td>'
+                  + '<td class="if-num ' + (COLOR_TENDENCIA[i.tendencia] || 'text-muted') + '">' + escapeHtml(i.cambio_texto) + '</td>'
+                : '')
+            + '<td>' + estado + '</td></tr>'
+            + '<tr class="if-formula d-none"><td class="ps-4 small" colspan="' + (comparado ? 5 : 3) + '"><strong>¿De dónde sale?</strong> '
+            + escapeHtml(i.desarrollo)
+            + (i.descripcion ? '<div class="text-muted">' + escapeHtml(i.descripcion) + '</div>' : '') + '</td></tr>';
+    }
 
     function renderTablero(data) {
-        const cont = document.getElementById('if-tablero-contenido');
-        let html = '';
-        Object.keys(CATEGORIAS).forEach((catKey) => {
-            const cat = CATEGORIAS[catKey];
-            const items = data[catKey] || [];
-            html += '<div class="col-12"><h6 class="fw-bold text-' + cat.color + '"><i class="bi ' + cat.icono + ' me-1"></i>' + cat.titulo + '</h6><div class="row g-3 mb-2">';
-            if (items.length === 0) {
-                html += '<div class="col-12 text-muted small">Sin índices en esta categoría.</div>';
+        const comp = data.comparacion;
+        let html = '<div class="text-muted small mb-2">Período: <strong>' + rangoTexto(data.periodo) + '</strong> (' + data.periodo.dias + ' días)'
+            + (comp ? ' · Comparado con: <strong>' + rangoTexto(comp) + '</strong>' + (comp.hay_datos ? '' : ' (sin datos)') : '')
+            + ' · Haga clic en un índice para ver de dónde sale.</div>';
+
+        const n = data.sin_clasificar;
+        if (n > 0) {
+            html += '<div class="alert alert-warning py-2 px-3 small d-flex flex-wrap align-items-center gap-2"><i class="bi bi-exclamation-triangle"></i><span>'
+                + (n === 1 ? 'Hay <strong>1 cuenta</strong> de activo o pasivo con saldo sin clasificar.' : 'Hay <strong>' + n + ' cuentas</strong> de activo y pasivo con saldo sin clasificar.')
+                + ' Los índices de liquidez no ' + (n === 1 ? 'la' : 'las') + ' incluyen.</span>'
+                + '<button type="button" class="btn btn-sm btn-outline-dark ms-auto py-0" onclick="window.IF_irAClasificar()">Clasificar</button></div>';
+        }
+
+        Object.keys(CATEGORIAS).forEach((clave) => {
+            const cat = CATEGORIAS[clave];
+            const items = data.categorias[clave] || [];
+            html += '<div class="card border-0 shadow-sm rounded-3 mb-3"><div class="card-header bg-white py-2 px-3 border-bottom">'
+                + '<strong><i class="bi ' + cat.icono + ' me-1 text-' + cat.color + '"></i>' + cat.titulo + '</strong>'
+                + '<span class="text-muted small ms-2">' + cat.pregunta + '</span></div>';
+            if (!items.length) {
+                html += '<div class="card-body text-muted small py-3">No hay índices activos en esta categoría.</div></div>';
+                return;
             }
-            items.forEach((ind) => {
-                html += '<div class="col-md-3 col-sm-6"><div class="card border-0 shadow-sm h-100"><div class="card-body p-3">'
-                    + '<div class="small text-muted text-truncate" title="' + escapeHtml(ind.descripcion || '') + '">' + escapeHtml(ind.nombre) + '</div>'
-                    + '<div class="fs-4 fw-bold text-' + cat.color + '">' + formatoValor(ind.valor, ind.unidad) + '</div>'
-                    + (ind.interpretacion ? '<div class="small text-muted">' + escapeHtml(ind.interpretacion) + '</div>' : '')
-                    + '</div></div></div>';
-            });
-            html += '</div></div>';
+            html += '<div class="if-tablero-scroll"><table class="table table-sm table-hover mb-0 if-tabla" data-sin-cabecera-fija><thead><tr>'
+                + '<th class="ps-3">Índice</th><th class="if-num" style="width:14%">Actual</th>'
+                + (comp ? '<th class="if-num" style="width:14%">Anterior</th><th class="if-num" style="width:14%">Cambio</th>' : '')
+                + '<th style="width:13%">Estado</th></tr></thead><tbody>'
+                + items.map((i) => filaIndice(i, !!comp)).join('') + '</tbody></table></div></div>';
         });
-        cont.innerHTML = html;
+        contenedor().innerHTML = html;
     }
+
+    document.addEventListener('shown.bs.tab', (e) => {
+        if (e.target.dataset.bsTarget === '#if-tab-tablero' && tableroDesactualizado) window.IF_mostrar();
+    });
 
     function escapeHtml(str) {
         const d = document.createElement('div');
-        d.innerText = str;
-        return d.innerHTML;
+        d.textContent = str;
+        return d.innerHTML.replace(/"/g, '&quot;');
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -114,6 +191,7 @@
         postForm(URL_BASE + '/guardarClasificacionAjax', { id_cuenta: idCuenta, grupo: grupo })
             .then((res) => {
                 if (!res.ok) { mostrarError(res.mensaje); return; }
+                tableroDesactualizado = true;
                 if (vieneDeSinClasificar) {
                     moverFilaAClasificadas(fila, idCuenta, grupo);
                 }
@@ -478,7 +556,10 @@
 
     window.IF_cambiarActivoIndice = function (id, activo) {
         postForm(URL_BASE + '/cambiarActivoIndiceAjax', { id: id, activo: activo ? 'true' : 'false' }).then((res) => {
-            if (!res.ok) mostrarError(res.mensaje);
+            if (!res.ok) { mostrarError(res.mensaje); return; }
+            tableroDesactualizado = true;
         }).catch(() => mostrarError('Error de conexión al cambiar el estado.'));
     };
+
+    window.IF_mostrar();
 })();
