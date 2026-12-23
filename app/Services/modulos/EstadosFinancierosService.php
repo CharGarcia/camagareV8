@@ -1553,11 +1553,12 @@ class EstadosFinancierosService
      *
      * @param array $empresa Fila completa de `empresas` (logo, RUC, representante legal, contador)
      */
-    public function exportarPdfPorPeriodos(string $tipo, array $datos, array $empresa, string $fechaInicio, string $fechaFin, ?int $idCentroCosto = null, ?int $idProyecto = null, int $nivel = 5, array $presentacion = []): void
+    public function exportarPdfPorPeriodos(string $tipo, array $datos, array $empresa, string $fechaInicio, string $fechaFin, ?int $idCentroCosto = null, ?int $idProyecto = null, int $nivel = 5, array $presentacion = [], ?\Closure $firmar = null): void
     {
-        // $presentacion: lo elegido con «Personalizar» (con_codigo, horizontal). Ver EstadosFinancierosPdfService.
+        // $presentacion: lo elegido con «Personalizar» (con_codigo, horizontal). $firmar: firma
+        // electrónica del PDF. Ver EstadosFinancierosPdfService.
         $filtros = $this->filtrosParaPdf((int)($empresa['id'] ?? 0), $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel) + $presentacion;
-        (new EstadosFinancierosPdfService())->exportar($tipo, $datos, $empresa, $filtros);
+        (new EstadosFinancierosPdfService($firmar))->exportar($tipo, $datos, $empresa, $filtros);
     }
 
     /**
@@ -1565,10 +1566,10 @@ class EstadosFinancierosService
      *
      * @param array $empresa Fila completa de `empresas` (logo, RUC, representante legal, contador)
      */
-    public function exportarPdf(string $tipo, array $datos, array $empresa, string $fechaInicio, string $fechaFin, ?int $idCentroCosto = null, ?int $idProyecto = null, int $nivel = 5, array $presentacion = []): void
+    public function exportarPdf(string $tipo, array $datos, array $empresa, string $fechaInicio, string $fechaFin, ?int $idCentroCosto = null, ?int $idProyecto = null, int $nivel = 5, array $presentacion = [], ?\Closure $firmar = null): void
     {
         $filtros = $this->filtrosParaPdf((int)($empresa['id'] ?? 0), $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel) + $presentacion;
-        (new EstadosFinancierosPdfService())->exportar($tipo, $datos, $empresa, $filtros);
+        (new EstadosFinancierosPdfService($firmar))->exportar($tipo, $datos, $empresa, $filtros);
     }
 
     /**

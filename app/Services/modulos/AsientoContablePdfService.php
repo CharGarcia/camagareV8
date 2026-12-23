@@ -167,12 +167,10 @@ class AsientoContablePdfService
         return $cols;
     }
 
-    private function dibujarTablaDetalle(array $detalles, float $y, array $cols): float
+    /** Títulos de las columnas, en la posición actual; deja la letra lista para las filas. */
+    private function dibujarTitulosColumnas(array $cols): void
     {
         $pdf = $this->pdf;
-        $mL  = $this->marginL;
-
-        $pdf->SetXY($mL, $y);
         $pdf->SetFont('helvetica', 'B', 7.5);
         $pdf->SetFillColor(60, 70, 90);
         $pdf->SetTextColor(255, 255, 255);
@@ -185,6 +183,16 @@ class AsientoContablePdfService
 
         $pdf->SetFont('helvetica', '', 7.5);
         $pdf->SetTextColor(0, 0, 0);
+    }
+
+    private function dibujarTablaDetalle(array $detalles, float $y, array $cols): float
+    {
+        $pdf = $this->pdf;
+        $mL  = $this->marginL;
+
+        $pdf->SetXY($mL, $y);
+        $this->dibujarTitulosColumnas($cols);
+        $limite = $pdf->getPageHeight() - $pdf->getBreakMargin();
         $alt = false;
         if (empty($detalles)) {
             $pdf->SetX($mL);
@@ -193,7 +201,6 @@ class AsientoContablePdfService
         foreach ($detalles as $d) {
             $bg = $alt ? [245, 247, 250] : [255, 255, 255];
             $alt = !$alt;
-            $pdf->SetFillColor(...$bg);
 
             $todos = [
                 'cuenta'   => trim((string)($d['codigo_cuenta'] ?? '') . ' - ' . (string)($d['nombre_cuenta'] ?? ''), ' -'),
@@ -214,6 +221,14 @@ class AsientoContablePdfService
                 $nLinMax = max($nLinMax, $pdf->getNumLines($vals[$i] !== '' ? $vals[$i] : ' ', $c['w']));
             }
             $h = max(5.0, $nLinMax * 4.2);
+
+            // La hoja nueva se abre aquí, antes de la fila: si se deja al salto automático de
+            // MultiCell, cada fila vuelve a la hoja anterior y todas quedan encimadas.
+            if ($pdf->GetY() + $h > $limite) {
+                $pdf->AddPage();
+                $this->dibujarTitulosColumnas($cols);
+            }
+            $pdf->SetFillColor(...$bg);
 
             $x = $mL;
             $yRow = $pdf->GetY();

@@ -381,16 +381,27 @@ class PresentacionFirmasService
         foreach ($pos as $p) {
             if (isset($p['pagina'], $p['rect']) && count($p['rect']) === 4
                 && $this->rules->normalizarIdentificacion((string) ($p['id'] ?? '')) === $id) {
-                preg_match('/CN=([^,]+)/', (string) $cert['emisor'], $cn);
-                return ['pagina' => (int) $p['pagina'], 'rect' => array_map('floatval', $p['rect']), 'lineas' => array_values(array_filter([
-                    ['Firmado electrónicamente por:', false],
-                    [mb_strtoupper((string) $firmante['nombre']), true],
-                    ['Fecha: ' . date('d-m-Y H:i:s'), false],
-                    isset($cn[1]) ? ['Emisor: ' . trim($cn[1]), false] : null,
-                ]))];
+                return ['pagina' => (int) $p['pagina'], 'rect' => array_map('floatval', $p['rect']),
+                    'lineas' => self::lineasSello((string) $firmante['nombre'], $cert)];
             }
         }
         return null;
+    }
+
+    /**
+     * Texto del sello visible (también lo usa el «PDF firmado» de los reportes).
+     *
+     * @return list<array{0:string,1:bool}> [texto, negrita]
+     */
+    public static function lineasSello(string $nombre, array $cert): array
+    {
+        preg_match('/CN=([^,]+)/', (string) $cert['emisor'], $cn);
+        return array_values(array_filter([
+            ['Firmado electrónicamente por:', false],
+            [mb_strtoupper($nombre), true],
+            ['Fecha: ' . date('d-m-Y H:i:s'), false],
+            isset($cn[1]) ? ['Emisor: ' . trim($cn[1]), false] : null,
+        ]));
     }
 
     private function firmar(array $f, int $idEmpresa, array $certs, string $metodo, string $ip, ?int $idUsuario): void

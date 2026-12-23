@@ -501,11 +501,13 @@ window.CMG_Identificacion = (function () {
         // arman con datos que solo tiene la pantalla (p. ej. el aviso de asientos pendientes).
         var peticion = { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' };
         if (control) peticion.signal = control.signal;
+        // Un FormData se envía tal cual (p. ej. con un archivo adjunto).
         if (opciones.cuerpo) {
+            var esForm = typeof FormData !== 'undefined' && opciones.cuerpo instanceof FormData;
             peticion.method = 'POST';
-            peticion.headers['Content-Type'] = 'application/json';
+            if (!esForm) peticion.headers['Content-Type'] = 'application/json';
             peticion.headers['X-Permitir-Repetido'] = '1'; // descargar dos veces el mismo PDF es válido
-            peticion.body = JSON.stringify(opciones.cuerpo);
+            peticion.body = esForm ? opciones.cuerpo : JSON.stringify(opciones.cuerpo);
         }
 
         return fetch(url, peticion)
@@ -553,9 +555,10 @@ window.CMG_Identificacion = (function () {
 
     window.CMG_descargar = function (url, opciones) {
         return obtenerArchivo(url, opciones).then(function (r) {
-            if (!r) return;
+            if (!r) return false;
             guardarBlob(r.blob, r.archivo);
             if (typeof Swal !== 'undefined') Swal.close();
+            return true;
         });
     };
 

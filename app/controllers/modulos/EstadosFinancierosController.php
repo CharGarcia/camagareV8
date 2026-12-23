@@ -312,8 +312,68 @@ class EstadosFinancierosController extends BaseModuloController
     public function exportar(): void
     {
         $this->requireLeer();
-        $tipo = $_GET['tipo'] ?? 'resultados';
-        $formato = $_GET['formato'] ?? 'excel';
+        $this->generarArchivo((string) ($_GET['tipo'] ?? 'resultados'), (string) ($_GET['formato'] ?? 'excel'));
+    }
+
+    /** Ventana «PDF firmado»: quién firma el reporte de esa empresa y qué le falta a cada uno. */
+    public function estadoFirmaPdfAjax(): void
+    {
+        $this->requireActualizar();
+        $this->responderAccion(false, function (int $idEmpresa): array {
+            $empresa = (new \App\models\Empresa())->getPorId($this->empresaReporteFirma()) ?? [];
+            return ['success' => true, 'data' => (new \App\Services\modulos\EstadosFinancierosFirmaService())->estado($idEmpresa, $empresa)];
+        }, true);
+    }
+
+    /**
+     * El mismo PDF de exportar() (filtros por GET), firmado electrónicamente. Por POST llegan
+     * quién firma y el .p12 del contador con su clave: se usan solo aquí y no se guardan (PHP
+     * borra el archivo temporal al terminar la petición).
+     */
+    public function exportarPdfFirmado(): void
+    {
+        $this->requireActualizar();
+        $archivo = $_FILES['firma_contador'] ?? null;
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->json(['error' => 'Método no permitido.'], 405);
+        }
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        session_write_close();
+        try {
+            $svc = new \App\Services\modulos\EstadosFinancierosFirmaService();
+            $idReporte = $this->empresaReporteFirma();
+            $firmas = $svc->preparar($idEmpresa, (new \App\models\Empresa())->getPorId($idReporte) ?? [], [
+                'representante' => !empty($_POST['firma_representante']),
+                'contador'      => !empty($_POST['firma_contador_si']),
+            ], is_array($archivo) ? $archivo : null, (string) ($_POST['clave_contador'] ?? ''));
+            $tipo = (string) ($_GET['tipo'] ?? 'resultados');
+            $detalle = ['tipo' => $tipo, 'fecha_inicio' => $_GET['fecha_inicio'] ?? null, 'fecha_fin' => $_GET['fecha_fin'] ?? null, 'id_empresa_reporte' => $idReporte];
+            $this->generarArchivo($tipo, 'pdf', static fn (string $pdf, array $posiciones, string $documento): string =>
+                $svc->firmar($pdf, $firmas, $posiciones, $documento, $idEmpresa, $idUsuario, $detalle));
+        } catch (\Throwable $th) {
+            $this->responderErrorPdf($th);
+        }
+    }
+
+    /** Empresa del reporte que se firma; los errores del selector se muestran tal cual. */
+    private function empresaReporteFirma(): int
+    {
+        try {
+            return $this->empresaReporte();
+        } catch (\PDOException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            throw new \InvalidArgumentException($e->getMessage());
+        }
+    }
+
+    /**
+     * Arma y descarga el archivo del reporte con los filtros de la petición.
+     * $firmar: firma electrónica del PDF (ver EstadosFinancierosPdfService).
+     */
+    private function generarArchivo(string $tipo, string $formato, ?\Closure $firmar = null): void
+    {
         session_write_close(); // no hacer esperar a las demás peticiones del usuario
         // Los archivos son de UN establecimiento (el elegido en pantalla, ya validado).
         try {
@@ -353,7 +413,7 @@ class EstadosFinancierosController extends BaseModuloController
             $calc = (new \App\Services\modulos\PatenteMunicipalService())
                 ->calcular($idEmpresa, (string) $fechaInicio, (string) $fechaFin, $this->contingentes());
             if ($formato === 'pdf') {
-                (new \App\Services\modulos\EstadosFinancierosPdfService())->exportarPatente($calc, $empresa);
+                (new \App\Services\modulos\EstadosFinancierosPdfService($firmar))->exportarPatente($calc, $empresa);
             } else {
                 (new \App\Services\modulos\EstadosFinancierosExcelService())->exportarPatente($calc, $empresa);
             }
@@ -366,7 +426,7 @@ class EstadosFinancierosController extends BaseModuloController
                 : $this->service->getEstadoSituacionFinancieraPorPeriodos($idEmpresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel);
 
             if ($formato === 'pdf') {
-                $this->service->exportarPdfPorPeriodos($tipo, $datos, $empresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel, $presentacionPdf);
+                $this->service->exportarPdfPorPeriodos($tipo, $datos, $empresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel, $presentacionPdf, $firmar);
             } else {
                 $this->service->exportarExcelPorPeriodos($tipo, $datos, $empresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel);
             }
@@ -393,7 +453,7 @@ class EstadosFinancierosController extends BaseModuloController
         }
 
         if ($formato === 'pdf') {
-            $this->service->exportarPdf($tipo, $datos, $empresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel, $presentacionPdf);
+            $this->service->exportarPdf($tipo, $datos, $empresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivel, $presentacionPdf, $firmar);
         } else if ($formato === 'sri') {
             $ruc = $empresa['ruc'] ?? '';
             $this->service->exportarSri($tipo, $datos, $empresaNombre, $rangoFechas, $ruc);

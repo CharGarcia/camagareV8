@@ -25,6 +25,18 @@ class EstadosFinancierosPdfService
     private const ROJO       = [176, 35, 35];
     private const VERDE      = [22, 110, 60];
 
+    /** Espacio de cada firma: rol => {pagina, rect en puntos PDF}, para el sello de la firma electrónica. */
+    private array $posicionesFirma = [];
+
+    /**
+     * @param ?\Closure $firmar Recibe (string $pdf, array $posiciones, string $titulo) y devuelve el
+     *                          PDF firmado electrónicamente (EstadosFinancierosFirmaService). Sin
+     *                          ella, el PDF se descarga con las líneas para firmar a mano.
+     */
+    public function __construct(private ?\Closure $firmar = null)
+    {
+    }
+
     private TCPDF $pdf;
     private array $empresa = [];
     private string $titulo = '';
@@ -105,10 +117,29 @@ class EstadosFinancierosPdfService
         // Nombre con el período mostrado: Estado_De_Resultados_20250101_20251231.pdf
         $periodo = str_replace('-', '', (string)($filtros['fecha_inicio'] ?? '')) . '_' . str_replace('-', '', (string)($filtros['fecha_fin'] ?? ''));
         $nombreArchivo = str_replace(' ', '_', ucwords(mb_strtolower($this->titulo))) . '_' . trim($periodo, '_') . '.pdf';
+        $this->descargar($nombreArchivo);
+    }
+
+    /** Entrega el PDF al navegador, firmado electrónicamente si se pidió, y termina. */
+    private function descargar(string $nombreArchivo): never
+    {
+        $firmado = null;
+        if ($this->firmar !== null) {
+            $firmado = ($this->firmar)($this->pdf->Output($nombreArchivo, 'S'), $this->posicionesFirma, $this->titulo . ' — ' . $this->subtitulo);
+        }
         if (ob_get_length()) {
             ob_end_clean();
         }
-        $this->pdf->Output($nombreArchivo, 'D');
+        if ($firmado === null) {
+            $this->pdf->Output($nombreArchivo, 'D');
+            exit;
+        }
+        $nombre = rawurlencode((string) preg_replace('/\.pdf$/', '_Firmado.pdf', $nombreArchivo));
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: attachment; filename="' . $nombre . '"; filename*=UTF-8\'\'' . $nombre);
+        header('Content-Length: ' . strlen($firmado));
+        header('Cache-Control: private, no-store');
+        echo $firmado;
         exit;
     }
 
@@ -179,11 +210,7 @@ class EstadosFinancierosPdfService
         $this->dibujarFirmas();
 
         $nombreArchivo = 'Patente_Municipal_1.5_por_mil_' . (int) $c['anio_declaracion'] . '.pdf';
-        if (ob_get_length()) {
-            ob_end_clean();
-        }
-        $this->pdf->Output($nombreArchivo, 'D');
-        exit;
+        $this->descargar($nombreArchivo);
     }
 
     // ───────────────────────────── Documento, cabecera y pie ─────────────────────────────
@@ -736,7 +763,8 @@ class EstadosFinancierosPdfService
             'REPRESENTANTE LEGAL',
             (string)($this->empresa['nom_rep_legal'] ?? ''),
             (string)($this->empresa['ced_rep_legal'] ?? ''),
-            'C.I. / RUC'
+            'C.I. / RUC',
+            EstadosFinancierosFirmaService::REPRESENTANTE
         );
         $this->bloqueFirma(
             $xCont,
@@ -745,14 +773,22 @@ class EstadosFinancierosPdfService
             'CONTADOR',
             (string)($this->empresa['nombre_contador'] ?? ''),
             (string)($this->empresa['ruc_contador'] ?? ''),
-            'RUC'
+            'RUC',
+            EstadosFinancierosFirmaService::CONTADOR
         );
         $pdf->SetY($y + $altoBloque);
     }
 
-    private function bloqueFirma(float $x, float $y, float $w, string $cargo, string $nombre, string $identificacion, string $etiquetaId): void
+    private function bloqueFirma(float $x, float $y, float $w, string $cargo, string $nombre, string $identificacion, string $etiquetaId, string $rol): void
     {
         $pdf = $this->pdf;
+        // Recuadro sobre la línea (donde iría la firma a mano), en puntos PDF.
+        $k = $pdf->getScaleFactor();
+        $altoPag = $pdf->getPageHeight();
+        $this->posicionesFirma[$rol] = ['pagina' => (int) $pdf->getPage(), 'rect' => [
+            round($x * $k, 2), round(($altoPag - ($y + 13.5)) * $k, 2),
+            round(($x + $w) * $k, 2), round(($altoPag - ($y + 0.5)) * $k, 2),
+        ]];
         $nombre = trim($nombre);
         $identificacion = trim($identificacion);
 

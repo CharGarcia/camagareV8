@@ -180,6 +180,11 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                     <button type="button" class="btn btn-outline-danger" title="Descargar PDF" onclick="exportar('pdf')">
                         <i class="bi bi-file-earmark-pdf"></i><span class="d-none d-md-inline"> PDF</span>
                     </button>
+                    <?php if (!empty($perm['actualizar'])): // Usa la firma electrónica de la empresa ?>
+                    <button type="button" class="btn btn-outline-danger" title="Descargar PDF con firma electrónica" onclick="EF_pdfFirmado()">
+                        <i class="bi bi-pen"></i><span class="d-none d-md-inline"> PDF firmado</span>
+                    </button>
+                    <?php endif; ?>
                     <button type="button" class="btn btn-outline-success" title="Descargar Excel" onclick="exportar('excel')">
                         <i class="bi bi-file-earmark-spreadsheet"></i><span class="d-none d-md-inline"> Excel</span>
                     </button>
@@ -1616,8 +1621,8 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         setTimeout(() => revisarSupercias(diagFormatoPendiente), 1900);
     }
 
-    async function exportar(formato, omitirRevision = false) {
-        if (window.CMG_asientosPendientesBloqueado && window.CMG_asientosPendientesBloqueado()) return;
+    // URL del archivo con los filtros de pantalla; null (con aviso) si faltan las fechas.
+    window.EF_urlExportar = function (formato) {
         const fInicio = document.getElementById('fecha_inicio').value;
         const fFin = document.getElementById('fecha_fin').value;
         const nivel = document.getElementById('filtro_nivel').value;
@@ -1625,8 +1630,19 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         const proyecto = document.getElementById('filtro_proyecto').value;
         if (!fInicio || !fFin) {
             Swal.fire({ icon: 'warning', title: 'Atención', text: 'Por favor seleccione un rango de fechas válido.' });
-            return;
+            return null;
         }
+        let url = `${urlBase}/exportar?tipo=${tipoReporteActivo}&formato=${formato}&fecha_inicio=${fInicio}&fecha_fin=${fFin}&nivel=${nivel}&centro_costo=${centro}&proyecto=${proyecto}&id_establecimiento=${encodeURIComponent(EF_establecimiento())}`;
+        if (tipoReporteActivo === 'patente') {
+            url += `&contingentes=${encodeURIComponent(document.getElementById('ef-patente-contingentes').value || '0')}`;
+        }
+        return url;
+    };
+
+    async function exportar(formato, omitirRevision = false) {
+        if (window.CMG_asientosPendientesBloqueado && window.CMG_asientosPendientesBloqueado()) return;
+        const url = EF_urlExportar(formato);
+        if (!url) return;
         // Antes de descargar un archivo Supercias se revisa la empresa en silencio: si todo está en
         // orden la descarga sigue sin interrupción; si hay algo que corregir se muestra la revisión
         // y el usuario decide (botón "Descargar de todos modos").
@@ -1636,10 +1652,6 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
             diagFormatoPendiente = null;
         }
 
-        let url = `${urlBase}/exportar?tipo=${tipoReporteActivo}&formato=${formato}&fecha_inicio=${fInicio}&fecha_fin=${fFin}&nivel=${nivel}&centro_costo=${centro}&proyecto=${proyecto}&id_establecimiento=${encodeURIComponent(EF_establecimiento())}`;
-        if (tipoReporteActivo === 'patente') {
-            url += `&contingentes=${encodeURIComponent(document.getElementById('ef-patente-contingentes').value || '0')}`;
-        }
         CMG_descargar(url);
     }
 
@@ -1800,6 +1812,12 @@ require MVC_APP . '/views/partials/comprobacion_contable_modal.php';
 <?php include __DIR__ . '/../documento_origen/modal_documento.php'; ?>
 <script>window.DOCORIGEN_URL = '<?= $urlBaseReporte ?>/getDocumentoOrigenAjax';</script>
 <script src="<?= $base ?>/js/modulos/documento_origen_modal.js?v=<?= asset_ver('/js/modulos/documento_origen_modal.js') ?>"></script>
+
+<?php // «PDF firmado»: firma electrónica del PDF del reporte. ?>
+<?php if (!empty($perm['actualizar'])): ?>
+<?php include __DIR__ . '/modal_pdf_firmado.php'; ?>
+<script src="<?= $base ?>/js/modulos/estados_financieros_pdf_firmado.js?v=<?= asset_ver('/js/modulos/estados_financieros_pdf_firmado.js') ?>"></script>
+<?php endif; ?>
 
 <?php // Datos societarios (Presentación Supercias): compañía, socios y administradores. ?>
 <?php if (!empty($esSociedad)): ?>
