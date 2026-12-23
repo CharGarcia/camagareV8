@@ -11,148 +11,195 @@
 $base = BASE_URL;
 $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
 ?>
-<div class="card border-0 shadow-sm rounded-4 mb-4">
-    <div class="card-header bg-white border-bottom-0 pt-4 pb-2 px-4 d-flex justify-content-between align-items-center">
-        <h5 class="mb-0 fw-bold" style="font-family: 'Inter', sans-serif;"><i class="bi bi-calculator text-primary me-2"></i><?= htmlspecialchars($titulo) ?></h5>
+<script>document.body.classList.add('cmg-no-app-shell');</script>
+<style>
+    /* Tarjeta de control fija arriba (app.css) y el reporte debajo, libre hacia abajo: hace scroll la
+       página. El .balance-scroll solo da el scroll horizontal si la tabla no cabe. */
+    .balance-scroll { overflow-x: auto; }
+    #formFiltros .form-select,
+    #formFiltros .form-control { height: 28px; font-size: .75rem; }
+    @media (max-width: 767.98px) {
+        #modulo-balance-comprobacion .balance-scroll { max-height: none !important; height: auto !important; overflow-y: visible !important; }
+    }
+    .tabla-reporte { width: 100%; border-collapse: collapse; font-family: 'Inter', sans-serif; font-size: 0.85rem; }
+    .tabla-reporte th { padding: 8px 10px; background-color: #f8f9fa; border-bottom: 2px solid #dee2e6; color: #495057; font-weight: 600; text-transform: uppercase; font-size: 0.72rem; }
+    .tabla-reporte td { padding: 5px 10px; border-bottom: 1px solid #e9ecef; color: #212529; }
+    .tabla-reporte td.text-end { white-space: nowrap; }
+    .tabla-reporte tr:hover td { background-color: #f8f9fa; }
+    .tr-total-general td { font-weight: 800; background-color: #f8f9fa; border-top: 2px solid #343a40; font-size: 0.95rem; }
+</style>
+<?php $attrLabel = 'class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;"'; ?>
+<div class="container-fluid pt-0 pb-3 px-0 px-md-3" id="modulo-balance-comprobacion">
+
+    <!-- ── Tarjeta de control fija (título + filtros + indicadores) ── -->
+    <div class="card cmg-control-card border-0 shadow-sm rounded-3 mb-3">
+        <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center gap-2">
+            <h5 class="mb-0 fw-bold"><i class="bi bi-calculator me-2 text-primary"></i><?= htmlspecialchars($titulo) ?></h5>
+            <?= \App\Helpers\ColumnasReporte::boton($rutaModulo) ?>
+        </div>
+        <div class="card-body p-3">
+            <form id="formFiltros" class="d-flex flex-wrap align-items-start gap-2" onsubmit="event.preventDefault(); generarReporte();">
+                <div style="width:130px;"<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'nivel') ?>>
+                    <label <?= $attrLabel ?> for="filtro_nivel">Nivel</label>
+                    <select class="form-select form-select-sm shadow-none border" id="filtro_nivel">
+                        <option value="5" selected>5 - Detalle</option>
+                        <option value="4">4</option>
+                        <option value="3">3</option>
+                        <option value="2">2</option>
+                        <option value="1">1 - Mayor</option>
+                    </select>
+                </div>
+                <div style="width:90px;">
+                    <label <?= $attrLabel ?> for="filtro_anio">Año</label>
+                    <select class="form-select form-select-sm shadow-none border" id="filtro_anio" onchange="CMG_fechasDesdeMeses()">
+                        <?php foreach ($aniosDisponibles as $anio): ?>
+                            <option value="<?= $anio ?>"><?= $anio ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php
+                $mesesDiv = 'style="width:115px;"';
+                $mesesLabel = $attrLabel;
+                require MVC_APP . '/views/partials/periodo_meses.php';
+                ?>
+                <!-- Fechas juntas: si no caben en la fila, saltan juntas a la siguiente. -->
+                <div class="d-flex flex-wrap align-items-start gap-2">
+                    <div style="width:120px;">
+                        <label <?= $attrLabel ?> for="fecha_inicio">Fecha Inicio</label>
+                        <input type="date" class="form-control form-control-sm shadow-none border" id="fecha_inicio" name="fecha_inicio" value="<?= htmlspecialchars($fechaInicio) ?>" required>
+                    </div>
+                    <div style="width:120px;">
+                        <label <?= $attrLabel ?> for="fecha_fin">Fecha Fin</label>
+                        <input type="date" class="form-control form-control-sm shadow-none border" id="fecha_fin" name="fecha_fin" value="<?= htmlspecialchars($fechaFin) ?>" required>
+                    </div>
+                </div>
+                <div style="width:160px;"<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'centro_costo') ?>>
+                    <label <?= $attrLabel ?> for="filtro_centro_costo">C. Costo</label>
+                    <select class="form-select form-select-sm shadow-none border" id="filtro_centro_costo">
+                        <option value="">Todos</option>
+                        <?php foreach ($centrosCosto ?? [] as $cc): ?>
+                            <option value="<?= $cc['id'] ?>"><?= htmlspecialchars($cc['codigo'] . ' - ' . $cc['nombre']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div style="width:160px;"<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'proyecto') ?>>
+                    <label <?= $attrLabel ?> for="filtro_proyecto">Proyecto</label>
+                    <select class="form-select form-select-sm shadow-none border" id="filtro_proyecto">
+                        <option value="">Todos</option>
+                        <?php foreach ($proyectos ?? [] as $py): ?>
+                            <option value="<?= $py['id'] ?>"><?= htmlspecialchars($py['codigo'] . ' - ' . $py['nombre']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </form>
+        </div>
+        <!-- Pie: indicadores del balance mostrado (los llena pintarIndicadores) y los botones. -->
+        <div class="card-footer bg-white border-top py-2 px-3">
+            <div class="cmg-control-card__pie">
+                <div class="cmg-control-card__stats">
+                    <?php foreach ([
+                        'cuentas' => ['bi-list-ol', 'secondary', 'Cuentas'],
+                        'debe'    => ['bi-arrow-down-left', 'primary', 'Total Debe'],
+                        'haber'   => ['bi-arrow-up-right', 'info', 'Total Haber'],
+                        'cuadre'  => ['bi-check2-circle', 'success', 'Cuadre'],
+                    ] as $claveInd => [$icono, $color, $rotulo]): ?>
+                    <div class="cmg-control-card__stat">
+                        <i class="bi <?= $icono ?> bg-<?= $color ?> bg-opacity-10 text-<?= $color ?>" id="ind-icono-<?= $claveInd ?>"></i>
+                        <div>
+                            <div class="cmg-control-card__stat-value" id="ind-<?= $claveInd ?>">—</div>
+                            <div class="cmg-control-card__stat-label" id="ind-rotulo-<?= $claveInd ?>"><?= $rotulo ?></div>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+                <div class="cmg-control-card__acciones">
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="limpiarFiltros()">
+                        <i class="bi bi-eraser me-1"></i>Limpiar
+                    </button>
+                    <button type="submit" form="formFiltros" class="btn btn-primary btn-sm px-3 shadow-sm" id="btnGenerar">
+                        <i class="bi bi-search me-1"></i>Mostrar
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <!-- Filtros -->
-    <div class="px-4 pb-3 pt-2 bg-light bg-opacity-50 border-bottom border-top">
-        <form id="formFiltros" class="row g-2 align-items-end" onsubmit="event.preventDefault(); generarReporte();">
-            <div class="col">
-                <label class="form-label small fw-bold text-muted mb-1">Año</label>
-                <select class="form-select form-select-sm shadow-none" id="filtro_anio" onchange="actualizarFechas()">
-                    <?php foreach ($aniosDisponibles as $anio): ?>
-                        <option value="<?= $anio ?>"><?= $anio ?></option>
-                    <?php endforeach; ?>
-                </select>
+    <!-- ── Reporte ── -->
+    <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
+        <div class="card-header bg-white py-2 px-3 border-bottom">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-danger" title="Descargar PDF" onclick="exportar('pdf')">
+                        <i class="bi bi-file-earmark-pdf"></i><span class="d-none d-md-inline"> PDF</span>
+                    </button>
+                    <button type="button" class="btn btn-outline-success" title="Descargar Excel" onclick="exportar('excel')">
+                        <i class="bi bi-file-earmark-spreadsheet"></i><span class="d-none d-md-inline"> Excel</span>
+                    </button>
+                </div>
+                <div class="position-relative" style="max-width: 320px; width: 100%;">
+                    <i class="bi bi-search position-absolute text-muted" style="left: 10px; top: 50%; transform: translateY(-50%); font-size: 0.8rem; pointer-events: none;"></i>
+                    <input type="text" class="form-control form-control-sm shadow-none ps-4" id="buscadorTexto"
+                           placeholder="Buscar en el reporte (código o nombre de cuenta...)"
+                           autocomplete="off" oninput="filtrarEnPantalla()">
+                </div>
             </div>
-            <div class="col">
-                <label class="form-label small fw-bold text-muted mb-1">Mes</label>
-                <select class="form-select form-select-sm shadow-none" id="filtro_mes" onchange="actualizarFechas()">
-                    <option value="0">Todos</option>
-                    <option value="1">Enero</option>
-                    <option value="2">Febrero</option>
-                    <option value="3">Marzo</option>
-                    <option value="4">Abril</option>
-                    <option value="5">Mayo</option>
-                    <option value="6">Junio</option>
-                    <option value="7">Julio</option>
-                    <option value="8">Agosto</option>
-                    <option value="9">Septiembre</option>
-                    <option value="10">Octubre</option>
-                    <option value="11">Noviembre</option>
-                    <option value="12">Diciembre</option>
-                </select>
-            </div>
-            <div class="col">
-                <label class="form-label small fw-bold text-muted mb-1">Fecha Inicio</label>
-                <input type="date" class="form-control form-control-sm shadow-none" id="fecha_inicio" name="fecha_inicio" value="<?= htmlspecialchars($fechaInicio) ?>" required>
-            </div>
-            <div class="col">
-                <label class="form-label small fw-bold text-muted mb-1">Fecha Fin</label>
-                <input type="date" class="form-control form-control-sm shadow-none" id="fecha_fin" name="fecha_fin" value="<?= htmlspecialchars($fechaFin) ?>" required>
-            </div>
-            <div class="col">
-                <label class="form-label small fw-bold text-muted mb-1">Nivel</label>
-                <select class="form-select form-select-sm shadow-none" id="filtro_nivel">
-                    <option value="1">1 - Mayor</option>
-                    <option value="2">2</option>
-                    <option value="3">3</option>
-                    <option value="4">4</option>
-                    <option value="5" selected>5 - Detalle</option>
-                </select>
-            </div>
-            <div class="col">
-                <label class="form-label small fw-bold text-muted mb-1">C. Costo</label>
-                <select class="form-select form-select-sm shadow-none" id="filtro_centro_costo">
-                    <option value="">Todos</option>
-                    <?php foreach ($centrosCosto ?? [] as $cc): ?>
-                        <option value="<?= $cc['id'] ?>"><?= htmlspecialchars($cc['codigo'] . ' - ' . $cc['nombre']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="col">
-                <label class="form-label small fw-bold text-muted mb-1">Proyecto</label>
-                <select class="form-select form-select-sm shadow-none" id="filtro_proyecto">
-                    <option value="">Todos</option>
-                    <?php foreach ($proyectos ?? [] as $py): ?>
-                        <option value="<?= $py['id'] ?>"><?= htmlspecialchars($py['codigo'] . ' - ' . $py['nombre']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="col">
-                <button type="submit" class="btn btn-primary btn-sm px-3 shadow-sm w-100" id="btnGenerar">
-                    <i class="bi bi-search me-1"></i> Generar
-                </button>
-            </div>
-        </form>
-    </div>
-
-    <!-- Buscador en pantalla + Exportación -->
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 bg-light px-3 py-2 border-bottom">
-        <div class="position-relative" style="max-width: 320px; width: 100%;">
-            <i class="bi bi-search position-absolute text-muted" style="left: 10px; top: 50%; transform: translateY(-50%); font-size: 0.8rem; pointer-events: none;"></i>
-            <input type="text" class="form-control form-control-sm shadow-none ps-4" id="buscadorTexto"
-                   placeholder="Buscar en el reporte (código o nombre de cuenta...)"
-                   autocomplete="off" oninput="filtrarEnPantalla()">
         </div>
-        <div class="btn-group btn-group-sm shadow-sm">
-            <button type="button" class="btn btn-white border px-3" title="Descargar PDF" onclick="exportar('pdf')">
-                <i class="bi bi-file-earmark-pdf text-danger"></i> PDF
-            </button>
-            <button type="button" class="btn btn-white border px-3" title="Descargar Excel" onclick="exportar('excel')">
-                <i class="bi bi-file-earmark-excel text-success"></i> Excel
-            </button>
-        </div>
-    </div>
-
-    <!-- Contenido del reporte -->
-    <div class="px-3 py-3" style="min-height: 400px;">
-        <div id="loader-reporte" class="text-center py-5 d-none">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando...</span>
+        <div class="card-body p-0">
+            <div class="balance-scroll w-100 p-3" style="min-height: 400px;">
+                <div id="loader-reporte" class="text-center py-5 d-none">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                    <p class="text-muted mt-2 small">Generando reporte...</p>
+                </div>
+                <div id="alerta-cuadre" class="alert alert-warning py-2 px-3 small mb-3 d-none"><i class="bi bi-exclamation-triangle me-1"></i> El balance no cuadra (Debe ≠ Haber). Revise si hay asientos pendientes de generar, el rango de fechas o asientos descuadrados.</div>
+                <div id="alerta-periodos-cerrados" class="alert alert-warning py-2 px-3 small mb-3 d-none"></div>
+                <div id="content-reporte">
+                    <p class="text-muted text-center py-5 small"><i class="bi bi-info-circle me-1"></i> Seleccione el rango de fechas y presione Mostrar.</p>
+                </div>
             </div>
-            <p class="text-muted mt-2 small">Generando reporte...</p>
-        </div>
-        <div id="alerta-cuadre" class="d-none"></div>
-        <div id="alerta-periodos-cerrados" class="alert alert-warning py-2 px-3 small mb-3 d-none"></div>
-        <div id="content-reporte" class="table-responsive">
-            <p class="text-muted text-center py-5 small"><i class="bi bi-info-circle me-1"></i> Seleccione el rango de fechas y presione Generar.</p>
         </div>
     </div>
 </div>
 
-<style>
-    .tabla-reporte { width: 100%; border-collapse: collapse; font-family: 'Inter', sans-serif; font-size: 0.85rem; }
-    .tabla-reporte th { padding: 8px 10px; background-color: #f8f9fa; border-bottom: 2px solid #dee2e6; color: #495057; font-weight: 600; text-transform: uppercase; font-size: 0.72rem; }
-    .tabla-reporte td { padding: 5px 10px; border-bottom: 1px solid #e9ecef; color: #212529; }
-    .tabla-reporte tr:hover td { background-color: #f8f9fa; }
-    .tr-total-general td { font-weight: 800; background-color: #f8f9fa; border-top: 2px solid #343a40; font-size: 0.95rem; }
-</style>
-
 <script>
     const urlBase = '<?= $urlBaseReporte ?>';
 
-    function actualizarFechas() {
-        const anio = document.getElementById('filtro_anio').value;
-        const mes = parseInt(document.getElementById('filtro_mes').value);
+    // Columnas del balance (catálogo ColumnasReporte); `visible` según «Personalizar».
+    const columnasBalance = <?= json_encode($columnasBalance, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE) ?>;
+    let balanceMostrado = null; // último balance en pantalla, para repintarlo sin volver a calcularlo
 
-        let fInicio, fFin;
+    document.addEventListener('reportePersonalizado', e => {
+        const vista = ((e.detail && e.detail.vistas) || []).find(v => v.vista === 'BALANCE');
+        if (!vista) return;
+        vista.columnas.forEach(c => {
+            const col = columnasBalance.find(x => x.clave === c.clave);
+            if (col) col.visible = !!c.pantalla;
+        });
+        if (balanceMostrado) renderBalance(balanceMostrado);
+    });
 
-        if (mes === 0) {
-            fInicio = `${anio}-01-01`;
-            fFin = `${anio}-12-31`;
-        } else {
-            const mesStr = mes.toString().padStart(2, '0');
-            fInicio = `${anio}-${mesStr}-01`;
-            const ultimoDia = new Date(anio, mes, 0).getDate();
-            const ultimoDiaStr = ultimoDia.toString().padStart(2, '0');
-            fFin = `${anio}-${mesStr}-${ultimoDiaStr}`;
+    const escHtml = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    // Los controles del rango se piden cuando el balance ya está en pantalla, para no demorarlo.
+    let turnoAviso = 0;
+    async function cargarAvisoPeriodos(params) {
+        const turno = ++turnoAviso;
+        const caja = document.getElementById('alerta-periodos-cerrados');
+        let texto;
+        try {
+            const json = await fetchJson(`${urlBase}/avisoPeriodosAjax?${params}`);
+            if (!json.success) throw new Error(json.error);
+            texto = json.avisoPeriodosCerrados;
+        } catch (e) {
+            // Sin revisar no es lo mismo que sin problemas: se dice.
+            texto = 'No se pudo revisar si faltan asientos o hay descuadres en estas fechas. Presione Mostrar para intentar de nuevo.';
         }
-
-        document.getElementById('fecha_inicio').value = fInicio;
-        document.getElementById('fecha_fin').value = fFin;
+        if (turno !== turnoAviso || !texto) return;
+        caja.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>';
+        caja.style.whiteSpace = 'pre-line'; // una línea por problema
+        caja.append(texto);
+        caja.classList.remove('d-none');
     }
 
     const formatMoney = (amount) => {
@@ -197,21 +244,17 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
         try {
             document.getElementById('loader-reporte').classList.remove('d-none');
             document.getElementById('content-reporte').innerHTML = '';
+            balanceMostrado = null;
+            pintarIndicadores(null);
             document.getElementById('alerta-cuadre').classList.add('d-none');
-            const alertaPeriodos = document.getElementById('alerta-periodos-cerrados');
-            alertaPeriodos.classList.add('d-none');
+            turnoAviso++; // descarta el aviso pendiente del balance anterior
+            document.getElementById('alerta-periodos-cerrados').classList.add('d-none');
 
             const params = new URLSearchParams(getFiltrosActuales());
             const json = await fetchJson(`${urlBase}/generarAjax?${params.toString()}`);
             if (json.success) {
                 renderBalance(json.data);
-                // Documentos sin asiento de períodos cerrados dentro de las fechas: el balance no los refleja.
-                if (json.avisoPeriodosCerrados) {
-                    alertaPeriodos.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>';
-                    alertaPeriodos.style.whiteSpace = 'pre-line'; // una línea por problema
-                    alertaPeriodos.append(json.avisoPeriodosCerrados);
-                    alertaPeriodos.classList.remove('d-none');
-                }
+                cargarAvisoPeriodos(params.toString());
             } else {
                 Swal.fire({ icon: 'error', title: 'Error', text: json.error || 'Error al generar el reporte' });
             }
@@ -221,20 +264,40 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
         } finally {
             document.getElementById('loader-reporte').classList.add('d-none');
             btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-search me-1"></i> Generar';
+            btn.innerHTML = '<i class="bi bi-search me-1"></i>Mostrar';
         }
     }
 
+    // Indicadores del pie de la tarjeta de control. Sin datos (null) quedan en blanco.
+    function pintarIndicadores(data) {
+        const poner = (clave, texto) => { document.getElementById('ind-' + clave).textContent = texto; };
+        const cuadra = !data || data.cuadrado;
+        poner('cuentas', data ? (data.cuentas || []).length : '—');
+        poner('debe', data ? formatMoney(data.totales.debe) : '—');
+        poner('haber', data ? formatMoney(data.totales.haber) : '—');
+        poner('cuadre', data ? formatMoney(data.totales.debe - data.totales.haber) : '—');
+        document.getElementById('ind-rotulo-cuadre').textContent = !data ? 'Cuadre' : (cuadra ? 'Cuadra' : 'Diferencia Debe − Haber');
+        const color = cuadra ? 'success' : 'danger';
+        document.getElementById('ind-icono-cuadre').className = `bi ${cuadra ? 'bi-check2-circle' : 'bi-exclamation-triangle'} bg-${color} bg-opacity-10 text-${color}`;
+    }
+
+    // Filtros como al abrir la pantalla; el balance mostrado se quita porque ya no les corresponde.
+    function limpiarFiltros() {
+        turnoAviso++;
+        document.getElementById('formFiltros').reset();
+        document.getElementById('buscadorTexto').value = '';
+        document.getElementById('alerta-cuadre').classList.add('d-none');
+        document.getElementById('alerta-periodos-cerrados').classList.add('d-none');
+        document.getElementById('content-reporte').innerHTML =
+            '<p class="text-muted text-center py-5 small"><i class="bi bi-info-circle me-1"></i> Seleccione el rango de fechas y presione Mostrar.</p>';
+        balanceMostrado = null;
+        pintarIndicadores(null);
+    }
+
     function renderBalance(data) {
-        const alerta = document.getElementById('alerta-cuadre');
-        if (!data.cuadrado) {
-            alerta.className = 'alert alert-warning py-2 px-3 small mb-3';
-            alerta.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i> El balance no cuadra (Debe ≠ Haber). Revise si hay asientos pendientes de generar, el rango de fechas o asientos descuadrados.';
-        } else {
-            alerta.className = 'alert alert-success py-2 px-3 small mb-3';
-            alerta.innerHTML = '<i class="bi bi-check-circle me-1"></i> El balance cuadra.';
-        }
-        alerta.classList.remove('d-none');
+        document.getElementById('alerta-cuadre').classList.toggle('d-none', data.cuadrado);
+        balanceMostrado = data;
+        pintarIndicadores(data);
 
         if (!data.cuentas || !data.cuentas.length) {
             document.getElementById('content-reporte').innerHTML =
@@ -242,36 +305,25 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
             return;
         }
 
-        let html = '<table class="tabla-reporte">';
-        html += `<thead><tr>
-                    <th width="12%">Código</th>
-                    <th width="38%">Cuenta</th>
-                    <th width="12%" class="text-end">Debe</th>
-                    <th width="12%" class="text-end">Haber</th>
-                    <th width="13%" class="text-end">Saldo Deudor</th>
-                    <th width="13%" class="text-end">Saldo Acreedor</th>
-                </tr></thead><tbody id="filas-balance">`;
+        const columnas = columnasBalance.filter(c => c.visible);
+        const textos = columnas.filter(c => !c.valor).length;
+        const peso = columnas.reduce((suma, c) => suma + c.ancho, 0);
+
+        let html = '<table class="tabla-reporte"><thead><tr>'
+            + columnas.map(c => `<th width="${(c.ancho / peso * 100).toFixed(2)}%"${c.valor ? ' class="text-end"' : ''}>${escHtml(c.titulo)}</th>`).join('')
+            + '</tr></thead><tbody id="filas-balance">';
 
         data.cuentas.forEach(cuenta => {
-            html += `<tr class="fila-cuenta" data-texto="${(cuenta.codigo + ' ' + cuenta.nombre).toLowerCase()}">
-                <td>${cuenta.codigo}</td>
-                <td>${cuenta.nombre}</td>
-                <td class="text-end">${formatMoney(cuenta.debe)}</td>
-                <td class="text-end">${formatMoney(cuenta.haber)}</td>
-                <td class="text-end">${formatMoney(cuenta.saldo_deudor)}</td>
-                <td class="text-end">${formatMoney(cuenta.saldo_acreedor)}</td>
-            </tr>`;
+            html += `<tr class="fila-cuenta" data-texto="${escHtml((cuenta.codigo + ' ' + cuenta.nombre).toLowerCase())}">`
+                + columnas.map(c => c.valor
+                    ? `<td class="text-end">${formatMoney(cuenta[c.clave])}</td>`
+                    : `<td>${escHtml(cuenta[c.clave])}</td>`).join('')
+                + '</tr>';
         });
 
-        html += `</tbody><tbody><tr class="tr-total-general">
-                    <td colspan="2" class="text-end">TOTALES</td>
-                    <td class="text-end">${formatMoney(data.totales.debe)}</td>
-                    <td class="text-end">${formatMoney(data.totales.haber)}</td>
-                    <td class="text-end">${formatMoney(data.totales.saldo_deudor)}</td>
-                    <td class="text-end">${formatMoney(data.totales.saldo_acreedor)}</td>
-                </tr></tbody>`;
-
-        html += '</table>';
+        html += `</tbody><tfoot><tr class="tr-total-general"><td colspan="${textos}" class="text-end">TOTALES</td>`
+            + columnas.filter(c => c.valor).map(c => `<td class="text-end">${formatMoney(data.totales[c.clave])}</td>`).join('')
+            + '</tr></tfoot></table>';
         document.getElementById('content-reporte').innerHTML = html;
 
         // Si ya había texto escrito en el buscador (ej. el usuario generó otro reporte
@@ -331,11 +383,14 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
             bloquear: ['#btnGenerar'],
             onGenerado: () => {
                 const cont = document.getElementById('content-reporte');
-                if (cont && cont.innerHTML.trim() && typeof generarReporte === 'function') generarReporte();
+                if (cont && cont.querySelector('table') && typeof generarReporte === 'function') generarReporte();
             }
         });
     });
 </script>
+
+<?php // Ventana «Personalizar» (columnas, orientación del PDF y filtros). ?>
+<?php echo \App\Helpers\ColumnasReporte::modal($rutaModulo); ?>
 
 <script>window.BASE_URL = '<?= $base ?>';</script>
 <script src="<?= $base ?>/js/modulos/asientos_pendientes.js?v=<?= asset_ver('/js/modulos/asientos_pendientes.js') ?>"></script>

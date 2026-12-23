@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\modulos;
 
+use App\Helpers\ColumnasReporte;
 use App\repositories\modulos\BalanceComprobacionRepository;
 use App\Services\ReportService;
 use TCPDF;
@@ -59,14 +60,17 @@ class BalanceComprobacionService
         }
         unset($cuenta);
 
-        foreach ($saldos as &$padre) {
-            $prefijo = $padre['codigo'] . '.';
-            foreach ($saldos as $hijo) {
-                if (str_starts_with((string) $hijo['codigo'], $prefijo)) {
-                    $padre['debe_rollup'] += (float) $hijo['total_debe'];
-                    $padre['haber_rollup'] += (float) $hijo['total_haber'];
-                }
+        $debeHijos = [];
+        $haberHijos = [];
+        foreach ($saldos as $hijo) {
+            foreach (EstadosFinancierosService::codigosPadre((string) $hijo['codigo']) as $codigoPadre) {
+                $debeHijos[$codigoPadre] = ($debeHijos[$codigoPadre] ?? 0.0) + (float) $hijo['total_debe'];
+                $haberHijos[$codigoPadre] = ($haberHijos[$codigoPadre] ?? 0.0) + (float) $hijo['total_haber'];
             }
+        }
+        foreach ($saldos as &$padre) {
+            $padre['debe_rollup'] += $debeHijos[$padre['codigo']] ?? 0.0;
+            $padre['haber_rollup'] += $haberHijos[$padre['codigo']] ?? 0.0;
         }
         unset($padre);
 
@@ -110,30 +114,29 @@ class BalanceComprobacionService
         ];
     }
 
-    public function exportarExcel(array $datos, string $empresaNombre, string $rangoFechas): void
+    /** @param array $columnas columnas visibles en el Excel (ReportePersonalizacionService::resolver()) */
+    public function exportarExcel(array $datos, string $empresaNombre, string $rangoFechas, array $columnas): void
     {
-        $headers = ['Código', 'Cuenta', 'Debe', 'Haber', 'Saldo Deudor', 'Saldo Acreedor'];
-        $filas = [];
-
-        foreach ($datos['cuentas'] as $cuenta) {
-            $filas[] = [
-                $cuenta['codigo'],
-                $cuenta['nombre'],
-                $cuenta['debe'],
-                $cuenta['haber'],
-                $cuenta['saldo_deudor'],
-                $cuenta['saldo_acreedor'],
-            ];
+        $headers = [];
+        $filaTotal = [];
+        foreach ($columnas as $clave => $col) {
+            $headers[] = $col['excel'][0];
+            $filaTotal[] = $col['suma'] !== null ? $datos['totales'][$col['suma']] : ($clave === 'nombre' ? 'TOTALES' : '');
         }
 
-        $filas[] = ['', 'TOTALES', $datos['totales']['debe'], $datos['totales']['haber'], $datos['totales']['saldo_deudor'], $datos['totales']['saldo_acreedor']];
+        $filas = [];
+        foreach ($datos['cuentas'] as $cuenta) {
+            $filas[] = array_map(static fn (string $clave) => $cuenta[$clave], array_keys($columnas));
+        }
+        $filas[] = $filaTotal;
 
         $this->reportService->exportToExcel('Balance_Comprobacion', $headers, $filas, 'Balance Comprobación', "{$empresaNombre} - Balance de Comprobación ({$rangoFechas})");
     }
 
-    public function exportarPdf(array $datos, string $empresaNombre, string $rangoFechas): void
+    /** @param array $columnas columnas visibles en el PDF (ReportePersonalizacionService::resolver()) */
+    public function exportarPdf(array $datos, string $empresaNombre, string $rangoFechas, array $columnas, bool $horizontal = false): void
     {
-        $pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+        $pdf = new TCPDF($horizontal ? 'L' : 'P', 'mm', 'A4', true, 'UTF-8', false);
         $pdf->SetCreator('Sistema Contable');
         $pdf->SetAuthor($empresaNombre);
         $pdf->SetTitle('Balance de Comprobación');
@@ -155,37 +158,36 @@ class BalanceComprobacionService
             return number_format((float) $val, 2, '.', ',');
         };
 
-        $html = '<table border="1" cellpadding="3">
-                    <thead>
-                        <tr style="background-color:#f0f0f0; font-weight:bold; font-size:9px;">
-                            <th width="12%">Código</th>
-                            <th width="38%">Cuenta</th>
-                            <th width="12%" align="right">Debe</th>
-                            <th width="12%" align="right">Haber</th>
-                            <th width="13%" align="right">Saldo Deudor</th>
-                            <th width="13%" align="right">Saldo Acreedor</th>
-                        </tr>
-                    </thead>
-                    <tbody>';
+        // El ancho va en cada celda: sin él, TCPDF reparte las filas en partes iguales y no calzan con los títulos.
+        $anchos = ColumnasReporte::anchosPdf(array_column(array_map(
+            static fn (string $clave, array $col): array => [$clave, $col['ancho']], array_keys($columnas), $columnas
+        ), 1, 0));
+        $alinear = static fn (array $col): string => $col['suma'] !== null ? ' align="right"' : '';
+
+        $html = '<table border="1" cellpadding="3"><thead>
+                    <tr style="background-color:#f0f0f0; font-weight:bold; font-size:9px;">';
+        foreach ($columnas as $clave => $col) {
+            $html .= '<th width="' . $anchos[$clave] . '%"' . $alinear($col) . '>' . htmlspecialchars($col['corto']) . '</th>';
+        }
+        $html .= '</tr></thead><tbody>';
 
         foreach ($datos['cuentas'] as $cuenta) {
-            $html .= '<tr style="font-size:8px;">
-                        <td>' . htmlspecialchars($cuenta['codigo']) . '</td>
-                        <td>' . htmlspecialchars($cuenta['nombre']) . '</td>
-                        <td align="right">' . $formatoDinero($cuenta['debe']) . '</td>
-                        <td align="right">' . $formatoDinero($cuenta['haber']) . '</td>
-                        <td align="right">' . $formatoDinero($cuenta['saldo_deudor']) . '</td>
-                        <td align="right">' . $formatoDinero($cuenta['saldo_acreedor']) . '</td>
-                    </tr>';
+            $html .= '<tr style="font-size:8px;">';
+            foreach ($columnas as $clave => $col) {
+                $html .= '<td width="' . $anchos[$clave] . '%"' . $alinear($col) . '>'
+                    . ($col['suma'] !== null ? $formatoDinero($cuenta[$clave]) : htmlspecialchars((string) $cuenta[$clave])) . '</td>';
+            }
+            $html .= '</tr>';
         }
 
+        // TOTALES ocupa las columnas de texto (Código y Cuenta); luego, el total de cada valor.
+        $textos = array_filter($columnas, static fn (array $col): bool => $col['suma'] === null);
         $html .= '<tr style="font-weight:bold; font-size:9px; background-color:#343a40; color:#ffffff;">
-                    <td colspan="2" align="right">TOTALES</td>
-                    <td align="right">' . $formatoDinero($datos['totales']['debe']) . '</td>
-                    <td align="right">' . $formatoDinero($datos['totales']['haber']) . '</td>
-                    <td align="right">' . $formatoDinero($datos['totales']['saldo_deudor']) . '</td>
-                    <td align="right">' . $formatoDinero($datos['totales']['saldo_acreedor']) . '</td>
-                </tr>';
+                    <td width="' . array_sum(array_intersect_key($anchos, $textos)) . '%" colspan="' . count($textos) . '" align="right">TOTALES</td>';
+        foreach (array_diff_key($columnas, $textos) as $clave => $col) {
+            $html .= '<td width="' . $anchos[$clave] . '%" align="right">' . $formatoDinero($datos['totales'][$col['suma']]) . '</td>';
+        }
+        $html .= '</tr>';
 
         $html .= '</tbody></table>';
 

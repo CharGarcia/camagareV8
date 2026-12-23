@@ -230,6 +230,32 @@ final class ColumnasReporte
                 ],
             ],
         ],
+        // Balance de Comprobación: tres medios independientes. Las claves de las columnas son las
+        // del dato de cada cuenta (BalanceComprobacionService::generar()); `suma` = su total.
+        'modulos/balance-comprobacion' => [
+            'titulo' => 'Balance de Comprobación',
+            'icono'  => 'bi-calculator',
+            'filtros' => [
+                'nivel'        => ['titulo' => 'Nivel', 'nombre' => 'Nivel de detalle', 'param' => ['nivel' => 5]],
+                'centro_costo' => ['titulo' => 'C. Costo', 'nombre' => 'Centro de costo', 'param' => ['id_centro_costo' => null]],
+                'proyecto'     => ['titulo' => 'Proyecto', 'param' => ['id_proyecto' => null]],
+            ],
+            'vistas' => [
+                'BALANCE' => [
+                    'titulo'       => 'Balance de comprobación',
+                    'auto'         => 'P',
+                    'excel_propio' => true,
+                    'columnas'     => [
+                        'codigo'         => ['titulo' => 'Código', 'ancho' => 12],
+                        'nombre'         => ['titulo' => 'Cuenta', 'ancho' => 38, 'fija' => true],
+                        'debe'           => ['titulo' => 'Debe', 'alinear' => 'der', 'ancho' => 12, 'suma' => 'debe'],
+                        'haber'          => ['titulo' => 'Haber', 'alinear' => 'der', 'ancho' => 12, 'suma' => 'haber'],
+                        'saldo_deudor'   => ['titulo' => 'Saldo Deudor', 'alinear' => 'der', 'ancho' => 13, 'suma' => 'saldo_deudor'],
+                        'saldo_acreedor' => ['titulo' => 'Saldo Acreedor', 'alinear' => 'der', 'ancho' => 13, 'suma' => 'saldo_acreedor'],
+                    ],
+                ],
+            ],
+        ],
         'modulos/reporte_compras' => [
             'titulo' => 'Reporte de Compras',
             'icono'  => 'bi-file-earmark-bar-graph',

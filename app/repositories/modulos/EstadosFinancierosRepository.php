@@ -44,8 +44,23 @@ class EstadosFinancierosRepository
             $params['id_proyecto'] = $idProyecto;
         }
 
-        // Asumimos que el estado de un asiento válido es 'APROBADO'
+        // Primero se suman los movimientos partiendo de los asientos de la empresa en el rango (así usa
+        // los índices) y después se cruzan con el plan: al revés leía el detalle de todas las empresas.
         $sql = "
+            WITH mov AS (
+                SELECT ad.id_cuenta_contable, SUM(ad.debe) AS debe, SUM(ad.haber) AS haber
+                FROM asientos_contables_cabecera ac
+                JOIN asientos_contables_detalle ad ON ad.id_asiento = ac.id AND ad.eliminado = false
+                    $centroCostoFilter
+                    $proyectoFilter
+                WHERE ac.id_empresa = :id_empresa
+                  AND ac.eliminado = false
+                  AND ac.estado = 'contabilizado'
+                  AND ac.tipo_ambiente = '2'
+                  AND ac.fecha_asiento BETWEEN :fecha_inicio AND :fecha_fin
+                  AND " . CierreEjercicioSql::rango('ac', ':fecha_inicio') . "
+                GROUP BY ad.id_cuenta_contable
+            )
             SELECT 
                 pc.id AS id_cuenta,
                 pc.codigo,
@@ -56,17 +71,13 @@ class EstadosFinancierosRepository
                 pc.supercias_eri,
                 pc.supercias_ecp_codigo,
                 pc.supercias_ecp_subcodigo,
-                COALESCE(SUM(CASE WHEN ac.estado = 'contabilizado' AND ac.fecha_asiento BETWEEN :fecha_inicio AND :fecha_fin THEN ad.debe ELSE 0 END), 0) AS total_debe,
-                COALESCE(SUM(CASE WHEN ac.estado = 'contabilizado' AND ac.fecha_asiento BETWEEN :fecha_inicio AND :fecha_fin THEN ad.haber ELSE 0 END), 0) AS total_haber
+                COALESCE(mov.debe, 0) AS total_debe,
+                COALESCE(mov.haber, 0) AS total_haber
             FROM plan_cuentas pc
-            LEFT JOIN asientos_contables_detalle ad ON pc.id = ad.id_cuenta_contable AND ad.eliminado = false
-                $centroCostoFilter
-                $proyectoFilter
-            LEFT JOIN asientos_contables_cabecera ac ON ad.id_asiento = ac.id AND ac.eliminado = false AND ac.id_empresa = pc.id_empresa AND ac.tipo_ambiente = '2' AND " . CierreEjercicioSql::rango('ac', ':fecha_inicio') . "
-            WHERE pc.id_empresa = :id_empresa 
+            LEFT JOIN mov ON mov.id_cuenta_contable = pc.id
+            WHERE pc.id_empresa = :id_empresa
               AND pc.eliminado = false
-            GROUP BY pc.id, pc.codigo, pc.nombre, pc.nivel, pc.codigo_sri, pc.supercias_esf, pc.supercias_eri, pc.supercias_ecp_codigo, pc.supercias_ecp_subcodigo
-            ORDER BY pc.codigo ASC
+            ORDER BY pc.codigo ASC, pc.id ASC
         ";
 
         $stmt = $this->db->prepare($sql);

@@ -7,6 +7,7 @@ namespace App\controllers\modulos;
 use App\Services\modulos\BalanceComprobacionService;
 use App\repositories\modulos\BalanceComprobacionRepository;
 use App\Services\ReportService;
+use App\Services\modulos\ReportePersonalizacionService;
 
 class BalanceComprobacionController extends BaseModuloController
 {
@@ -42,37 +43,77 @@ class BalanceComprobacionController extends BaseModuloController
             'aniosDisponibles' => $aniosDisponibles,
             'centrosCosto' => $this->service->getCentrosCostoActivos($idEmpresa),
             'proyectos' => $this->service->getProyectosActivos($idEmpresa),
+            'columnasBalance' => $this->columnasPantalla($idEmpresa),
             'rutaModulo' => $this->getRutaModulo(),
             'perm' => $this->getPermisos(),
             'fullWidth' => true,
         ]);
     }
 
+    /** Vista del reporte en el catálogo de «Personalizar» (App\Helpers\ColumnasReporte). */
+    private const VISTA = 'BALANCE';
+
+    /** Columnas del balance para la tabla en pantalla, con `visible` según empresa y usuario. */
+    private function columnasPantalla(int $idEmpresa): array
+    {
+        $visibles = ReportePersonalizacionService::crear()->resolver($idEmpresa, $this->getRutaModulo(), self::VISTA)['pantalla'];
+        $out = [];
+        foreach (\App\Helpers\ColumnasReporte::columnas($this->getRutaModulo(), self::VISTA) as $clave => $col) {
+            $out[] = [
+                'clave'   => $clave,
+                'titulo'  => $col['titulo'],
+                'ancho'   => $col['ancho'],
+                'valor'   => $col['suma'] !== null,
+                'visible' => isset($visibles[$clave]),
+            ];
+        }
+        return $out;
+    }
+
     private function getFiltrosDesdeRequest(): array
     {
-        return [
+        // Un filtro oculto con «Personalizar» no filtra, aunque la petición lo traiga.
+        return ReportePersonalizacionService::crear()->aplicarFiltrosOcultos((int) $_SESSION['id_empresa'], $this->getRutaModulo(), [
             'fecha_inicio' => $_GET['fecha_inicio'] ?? date('Y-01-01'),
             'fecha_fin' => $_GET['fecha_fin'] ?? date('Y-12-31'),
             'id_centro_costo' => !empty($_GET['centro_costo']) ? (int) $_GET['centro_costo'] : null,
             'id_proyecto' => !empty($_GET['proyecto']) ? (int) $_GET['proyecto'] : null,
             'nivel' => !empty($_GET['nivel']) ? (int) $_GET['nivel'] : 5,
-        ];
+        ]);
     }
 
     public function generarAjax(): void
     {
         $this->requireLeer();
         try {
+            session_write_close(); // no hacer esperar a las demás peticiones del usuario
             $idEmpresa = (int) $_SESSION['id_empresa'];
             $f = $this->getFiltrosDesdeRequest();
             $datos = $this->service->generar($idEmpresa, $f['fecha_inicio'], $f['fecha_fin'], $f['id_centro_costo'], $f['id_proyecto'], $f['nivel']);
-            // Documentos sin asiento de períodos cerrados dentro de las fechas: el balance no los refleja.
-            $aviso = (new \App\Services\modulos\SincronizadorAsientosService())
-                ->avisoPeriodosCerrados([$idEmpresa => null], (string) $f['fecha_inicio'], (string) $f['fecha_fin']);
-            $this->json(['success' => true, 'data' => $datos, 'avisoPeriodosCerrados' => $aviso]);
+            $this->json(['success' => true, 'data' => $datos]);
         } catch (\Throwable $th) {
             \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['success' => false, 'error' => $th->getMessage()]);
+        }
+    }
+
+    /**
+     * Controles de las fechas del balance (documentos sin asiento, asientos descuadrados, etc.). La
+     * vista los pide después de mostrar el balance, para no demorarlo.
+     */
+    public function avisoPeriodosAjax(): void
+    {
+        $this->requireLeer();
+        try {
+            session_write_close();
+            @set_time_limit(120);
+            $f = $this->getFiltrosDesdeRequest();
+            $aviso = (new \App\Services\modulos\SincronizadorAsientosService())
+                ->avisoPeriodosCerrados([(int) $_SESSION['id_empresa'] => null], (string) $f['fecha_inicio'], (string) $f['fecha_fin']);
+            $this->json(['success' => true, 'avisoPeriodosCerrados' => $aviso]);
+        } catch (\Throwable $th) {
+            \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['success' => false, 'error' => 'No se pudieron revisar los controles.']);
         }
     }
 
@@ -180,7 +221,8 @@ class BalanceComprobacionController extends BaseModuloController
         $rangoFechas = $f['fecha_inicio'] . ' al ' . $f['fecha_fin'];
 
         $datos = $this->service->generar($idEmpresa, $f['fecha_inicio'], $f['fecha_fin'], $f['id_centro_costo'], $f['id_proyecto'], $f['nivel']);
-        $this->service->exportarExcel($datos, $empresaNombre, $rangoFechas);
+        $pers = ReportePersonalizacionService::crear()->resolver($idEmpresa, $this->getRutaModulo(), self::VISTA);
+        $this->service->exportarExcel($datos, $empresaNombre, $rangoFechas, $pers['excel']);
     }
 
     public function exportPdf(): void
@@ -195,6 +237,7 @@ class BalanceComprobacionController extends BaseModuloController
         $rangoFechas = $f['fecha_inicio'] . ' al ' . $f['fecha_fin'];
 
         $datos = $this->service->generar($idEmpresa, $f['fecha_inicio'], $f['fecha_fin'], $f['id_centro_costo'], $f['id_proyecto'], $f['nivel']);
-        $this->service->exportarPdf($datos, $empresaNombre, $rangoFechas);
+        $pers = ReportePersonalizacionService::crear()->resolver($idEmpresa, $this->getRutaModulo(), self::VISTA);
+        $this->service->exportarPdf($datos, $empresaNombre, $rangoFechas, $pers['pdf'], $pers['horizontal']);
     }
 }

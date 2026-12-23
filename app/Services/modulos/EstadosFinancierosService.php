@@ -44,14 +44,28 @@ class EstadosFinancierosService
     }
 
     /**
+     * Códigos de todas las cuentas que contienen a esta: '1.01.05' => ['1', '1.01']. Permite sumar
+     * cada saldo a sus cuentas padre en una sola pasada, en lugar de comparar todas contra todas.
+     *
+     * @return string[]
+     */
+    public static function codigosPadre(string $codigo): array
+    {
+        $padres = [];
+        for ($p = strpos($codigo, '.'); $p !== false; $p = strpos($codigo, '.', $p + 1)) {
+            $padres[] = substr($codigo, 0, $p);
+        }
+        return $padres;
+    }
+
+    /**
      * Utilidad/Pérdida del Ejercicio de una empresa (cuentas 4/5/6 + pivote de migrados clase 7).
      * Extraído de getEstadoSituacionFinanciera() para reutilizarlo también en el Total General
      * Consolidado (getConsolidadoRuc()), sin duplicar la lógica del cierre virtual.
      */
-    private function calcularResultadoEjercicio(int $idEmpresa, array $saldos, string $fechaInicio, string $fechaFin, ?int $idCentroCosto, ?int $idProyecto): float
+    private function calcularResultadoEjercicio(array $saldos): float
     {
-        $resultados = $this->getEstadoResultados($idEmpresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto);
-        $utilidadNeta = $resultados['totales']['utilidad_neta'];
+        $utilidadNeta = $this->armarEstadoResultados($saldos, 5)['totales']['utilidad_neta'];
 
         // CIERRE VIRTUAL: los datos migrados dejaron el resultado en la cuenta PIVOT (clase 7 =
         // "Resumen de Resultados", que ningún reporte muestra). Se suma su saldo (haber - debe) al
@@ -160,15 +174,15 @@ class EstadosFinancierosService
                 $totalesTG[$tipoInferido] += $valor;
             }
 
-            $resultadoAcumuladoRuc += $this->calcularResultadoEjercicio($idEmp, $saldos, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto);
+            $resultadoAcumuladoRuc += $this->calcularResultadoEjercicio($saldos);
 
             // Reporte completo de este establecimiento, tal cual existe hoy — no se toca ni se
             // excluyen las cuentas ya mapeadas, para no arriesgar el cuadre de cada reporte individual.
             $porEstablecimiento[] = [
                 'id_empresa' => $idEmp,
                 'etiqueta'   => $etiquetas[$idEmp] ?? ('Empresa ' . $idEmp),
-                'situacion'  => $this->getEstadoSituacionFinanciera($idEmp, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivelReporte),
-                'resultados' => $this->getEstadoResultados($idEmp, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto, $nivelReporte),
+                'situacion'  => $this->armarEstadoSituacionFinanciera($idEmp, $saldos, $nivelReporte),
+                'resultados' => $this->armarEstadoResultados($saldos, $nivelReporte),
             ];
         }
 
@@ -284,8 +298,12 @@ class EstadosFinancierosService
      */
     public function getEstadoResultados(int $idEmpresa, string $fechaInicio, string $fechaFin, ?int $idCentroCosto = null, ?int $idProyecto = null, int $nivelReporte = 5): array
     {
-        $saldos = $this->repository->getSaldos($idEmpresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto);
+        return $this->armarEstadoResultados($this->repository->getSaldos($idEmpresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto), $nivelReporte);
+    }
 
+    /** Estado de Resultados a partir de los saldos ya leídos (getSaldos). */
+    private function armarEstadoResultados(array $saldos, int $nivelReporte): array
+    {
         $ingresos = [];
         $costos = [];
         $gastos = [];
@@ -316,15 +334,14 @@ class EstadosFinancierosService
         unset($saldo);
 
         // 2. Acumular saldos de hijos a padres (Rollup)
-        foreach ($saldos as &$padre) {
-            $suma = 0;
-            $prefijo = $padre['codigo'] . '.';
-            foreach ($saldos as $hijo) {
-                if (str_starts_with((string)$hijo['codigo'], $prefijo)) {
-                    $suma += $hijo['saldo_directo'];
-                }
+        $sumaHijos = [];
+        foreach ($saldos as $hijo) {
+            foreach (self::codigosPadre((string)$hijo['codigo']) as $codigoPadre) {
+                $sumaHijos[$codigoPadre] = ($sumaHijos[$codigoPadre] ?? 0) + $hijo['saldo_directo'];
             }
-            $padre['saldo_final'] = $padre['saldo_directo'] + $suma;
+        }
+        foreach ($saldos as &$padre) {
+            $padre['saldo_final'] = $padre['saldo_directo'] + ($sumaHijos[$padre['codigo']] ?? 0);
         }
         unset($padre);
 
@@ -372,8 +389,12 @@ class EstadosFinancierosService
         // El saldo inicial de cada período se registra manualmente como un asiento de apertura
         // (no se arrastra automáticamente del histórico anterior a fecha_inicio); por eso solo
         // se usa el movimiento dentro del rango filtrado, igual que el Estado de Resultados.
-        $saldos = $this->repository->getSaldos($idEmpresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto);
+        return $this->armarEstadoSituacionFinanciera($idEmpresa, $this->repository->getSaldos($idEmpresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto), $nivelReporte);
+    }
 
+    /** Estado de Situación Financiera a partir de los saldos ya leídos (getSaldos). */
+    private function armarEstadoSituacionFinanciera(int $idEmpresa, array $saldos, int $nivelReporte): array
+    {
         $activos = [];
         $pasivos = [];
         $patrimonio = [];
@@ -404,15 +425,14 @@ class EstadosFinancierosService
         unset($saldo);
 
         // 2. Acumular saldos de hijos a padres (Rollup)
-        foreach ($saldos as &$padre) {
-            $suma = 0;
-            $prefijo = $padre['codigo'] . '.';
-            foreach ($saldos as $hijo) {
-                if (str_starts_with((string)$hijo['codigo'], $prefijo)) {
-                    $suma += $hijo['saldo_directo'];
-                }
+        $sumaHijos = [];
+        foreach ($saldos as $hijo) {
+            foreach (self::codigosPadre((string)$hijo['codigo']) as $codigoPadre) {
+                $sumaHijos[$codigoPadre] = ($sumaHijos[$codigoPadre] ?? 0) + $hijo['saldo_directo'];
             }
-            $padre['saldo_final'] = $padre['saldo_directo'] + $suma;
+        }
+        foreach ($saldos as &$padre) {
+            $padre['saldo_final'] = $padre['saldo_directo'] + ($sumaHijos[$padre['codigo']] ?? 0);
         }
         unset($padre);
 
@@ -436,7 +456,7 @@ class EstadosFinancierosService
         }
 
         // Obtener la Utilidad/Pérdida del Ejercicio (cuentas 4/5/6 + pivote de migrados clase 7)
-        $resultado = $this->calcularResultadoEjercicio($idEmpresa, $saldos, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto);
+        $resultado = $this->calcularResultadoEjercicio($saldos);
 
         // Cuenta de patrimonio configurada según el signo (Cierre del Ejercicio en Config. Contable)
         $ctasCierre = $this->repository->getCuentasCierreEjercicio($idEmpresa);
@@ -761,6 +781,19 @@ class EstadosFinancierosService
             }
         }
 
+        // Suma de las subcuentas de cada código, por periodo (solo las que tienen movimiento).
+        $sumaHijos = [];
+        foreach (array_intersect_key($catalogo, $movPorPeriodo) as $idHijo => $ctaHijo) {
+            if (!isset($directo[$idHijo])) {
+                continue;
+            }
+            foreach (self::codigosPadre((string)$ctaHijo['codigo']) as $codigoPadre) {
+                foreach ($claves as $p) {
+                    $sumaHijos[$codigoPadre][$p] = ($sumaHijos[$codigoPadre][$p] ?? 0.0) + $directo[$idHijo][$p];
+                }
+            }
+        }
+
         $final = [];
         foreach ($catalogo as $idCuenta => $cta) {
             $codigo = (string)$cta['codigo'];
@@ -768,15 +801,8 @@ class EstadosFinancierosService
             if (!isset($prefijosSigno[$prefijoCuenta])) {
                 continue;
             }
-            $prefijoHijos = $codigo . '.';
             foreach ($claves as $p) {
-                $suma = $directo[$idCuenta][$p] ?? 0.0;
-                foreach ($catalogo as $idHijo => $ctaHijo) {
-                    if (str_starts_with((string)$ctaHijo['codigo'], $prefijoHijos)) {
-                        $suma += $directo[$idHijo][$p] ?? 0.0;
-                    }
-                }
-                $final[$idCuenta][$p] = $suma;
+                $final[$idCuenta][$p] = ($directo[$idCuenta][$p] ?? 0.0) + ($sumaHijos[$codigo][$p] ?? 0.0);
             }
         }
 

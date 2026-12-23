@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\repositories\modulos;
 
 use App\core\Database;
-use App\Helpers\CierreEjercicioSql;
 use PDO;
 
 class BalanceComprobacionRepository
@@ -20,52 +19,12 @@ class BalanceComprobacionRepository
     /**
      * Suma de debe/haber por cuenta dentro del rango de fechas. Incluye cuentas de todos los
      * niveles (el rollup a cuentas agrupadoras lo hace el Service); las cuentas sin movimiento
-     * en el rango salen con total_debe/total_haber = 0 por el LEFT JOIN.
+     * en el rango salen con total_debe/total_haber = 0. Es la misma consulta de Estados Financieros:
+     * los dos reportes deben sumar siempre los mismos asientos.
      */
     public function getSaldos(int $idEmpresa, string $fechaInicio, string $fechaFin, ?int $idCentroCosto = null, ?int $idProyecto = null): array
     {
-        $params = [
-            'id_empresa' => $idEmpresa,
-            'fecha_inicio' => $fechaInicio . ' 00:00:00',
-            'fecha_fin' => $fechaFin . ' 23:59:59'
-        ];
-
-        $centroCostoFilter = '';
-        if ($idCentroCosto !== null) {
-            $centroCostoFilter = " AND ad.id_centro_costo = :id_centro_costo";
-            $params['id_centro_costo'] = $idCentroCosto;
-        }
-
-        $proyectoFilter = '';
-        if ($idProyecto !== null) {
-            $proyectoFilter = " AND ad.id_proyecto = :id_proyecto";
-            $params['id_proyecto'] = $idProyecto;
-        }
-
-        $sql = "
-            SELECT
-                pc.id AS id_cuenta,
-                pc.codigo,
-                pc.nombre,
-                pc.nivel,
-                COALESCE(SUM(CASE WHEN ac.estado = 'contabilizado' AND ac.fecha_asiento BETWEEN :fecha_inicio AND :fecha_fin THEN ad.debe ELSE 0 END), 0) AS total_debe,
-                COALESCE(SUM(CASE WHEN ac.estado = 'contabilizado' AND ac.fecha_asiento BETWEEN :fecha_inicio AND :fecha_fin THEN ad.haber ELSE 0 END), 0) AS total_haber
-            FROM plan_cuentas pc
-            LEFT JOIN asientos_contables_detalle ad ON pc.id = ad.id_cuenta_contable AND ad.eliminado = false
-                $centroCostoFilter
-                $proyectoFilter
-            LEFT JOIN asientos_contables_cabecera ac ON ad.id_asiento = ac.id AND ac.eliminado = false AND ac.id_empresa = pc.id_empresa
-                AND ac.tipo_ambiente = '2' AND " . CierreEjercicioSql::rango('ac', ':fecha_inicio') . "
-            WHERE pc.id_empresa = :id_empresa
-              AND pc.eliminado = false
-            GROUP BY pc.id, pc.codigo, pc.nombre, pc.nivel
-            ORDER BY pc.codigo ASC
-        ";
-
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute($params);
-
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return (new EstadosFinancierosRepository())->getSaldos($idEmpresa, $fechaInicio, $fechaFin, $idCentroCosto, $idProyecto);
     }
 
     public function getAniosDisponibles(int $idEmpresa): array

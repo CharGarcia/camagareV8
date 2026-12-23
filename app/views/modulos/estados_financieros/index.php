@@ -95,30 +95,17 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                 </div>
                 <div style="width:90px;">
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Año</label>
-                    <select class="form-select form-select-sm shadow-none border" id="filtro_anio" onchange="actualizarFechas()">
+                    <select class="form-select form-select-sm shadow-none border" id="filtro_anio" onchange="CMG_fechasDesdeMeses()">
                         <?php foreach ($aniosDisponibles as $anio): ?>
                             <option value="<?= $anio ?>"><?= $anio ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div style="width:120px;">
-                    <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Mes</label>
-                    <select class="form-select form-select-sm shadow-none border" id="filtro_mes" onchange="actualizarFechas()">
-                        <option value="0">Todos</option>
-                        <option value="1">Enero</option>
-                        <option value="2">Febrero</option>
-                        <option value="3">Marzo</option>
-                        <option value="4">Abril</option>
-                        <option value="5">Mayo</option>
-                        <option value="6">Junio</option>
-                        <option value="7">Julio</option>
-                        <option value="8">Agosto</option>
-                        <option value="9">Septiembre</option>
-                        <option value="10">Octubre</option>
-                        <option value="11">Noviembre</option>
-                        <option value="12">Diciembre</option>
-                    </select>
-                </div>
+                <?php
+                $mesesDiv = 'style="width:115px;"';
+                $mesesLabel = 'class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;"';
+                require MVC_APP . '/views/partials/periodo_meses.php';
+                ?>
                 <div style="width:160px;"<?= \App\Helpers\ColumnasReporte::filtro($rutaModulo, 'centro_costo') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">C. Costo</label>
                     <select class="form-select form-select-sm shadow-none border" id="filtro_centro_costo">
@@ -603,7 +590,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
     });
 
     // ── Aviso de depreciación de activos fijos pendiente ─────────────────────────
-    // Solo informativo (sin botón de acceso directo): revisa el año/mes que el usuario
+    // Solo informativo (sin botón de acceso directo): revisa el año que el usuario
     // tiene seleccionado en el reporte y, si hay activos sin depreciar ese período,
     // lo muestra en #ef-depreciacion-warning. No dispara ninguna generación.
     (function verificarDepreciacionPendiente() {
@@ -611,10 +598,9 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         if (!box) return;
 
         const anio = document.getElementById('filtro_anio')?.value;
-        const mes = document.getElementById('filtro_mes')?.value;
         if (!anio) return;
 
-        const qs = mes && mes !== '0' ? `anio=${anio}&mes=${mes}` : `anio=${anio}`;
+        const qs = `anio=${anio}`;
 
         fetch(`${urlBaseActivosFijos}/periodosPendientesAjax?${qs}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .then(r => r.json())
@@ -654,28 +640,6 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         if (typeof EF_patenteTipo === 'function') EF_patenteTipo(tipo === 'patente');
     }
 
-    function actualizarFechas() {
-        const anio = document.getElementById('filtro_anio').value;
-        const mes = parseInt(document.getElementById('filtro_mes').value);
-        
-        let fInicio, fFin;
-        
-        if (mes === 0) {
-            fInicio = `${anio}-01-01`;
-            fFin = `${anio}-12-31`;
-        } else {
-            const mesStr = mes.toString().padStart(2, '0');
-            fInicio = `${anio}-${mesStr}-01`;
-            // Calcular el último día del mes (el día 0 del mes siguiente)
-            const ultimoDia = new Date(anio, mes, 0).getDate();
-            const ultimoDiaStr = ultimoDia.toString().padStart(2, '0');
-            fFin = `${anio}-${mesStr}-${ultimoDiaStr}`;
-        }
-        
-        document.getElementById('fecha_inicio').value = fInicio;
-        document.getElementById('fecha_fin').value = fFin;
-    }
-
     const EF_esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     // Aviso de integridad del rango (SincronizadorAsientosService::avisoPeriodosCerrados): documentos
@@ -684,6 +648,24 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
     const EF_avisoPeriodosCerrados = (texto) => texto
         ? `<div class="alert alert-warning small py-2 mb-3" style="white-space:pre-line"><i class="bi bi-exclamation-triangle me-1"></i>${EF_esc(texto)}</div>`
         : '';
+
+    // Los controles del rango se piden cuando el reporte ya está en pantalla, para no demorarlo.
+    let EF_turnoAviso = 0;
+    async function EF_cargarAvisoPeriodos(params) {
+        const turno = ++EF_turnoAviso;
+        const caja = document.getElementById('ef-aviso-periodos');
+        if (!caja) return;
+        let html;
+        try {
+            const json = await fetch(`${urlBase}/avisoPeriodosAjax?${params}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(r => r.json());
+            if (!json.success) throw new Error(json.error);
+            html = EF_avisoPeriodosCerrados(json.avisoPeriodosCerrados);
+        } catch (e) {
+            // Sin revisar no es lo mismo que sin problemas: se dice.
+            html = EF_avisoPeriodosCerrados('No se pudo revisar si faltan asientos o hay descuadres en estas fechas. Presione Mostrar para intentar de nuevo.');
+        }
+        if (turno === EF_turnoAviso && caja.isConnected) caja.innerHTML = html;
+    }
 
     const formatMoney = (amount) => {
         // Redondear a centavos antes de mirar el signo: un residuo de coma flotante
@@ -826,7 +808,8 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
             const ep = endpoints[tipoReporteActivo] || endpoints.situacion;
 
             const est = EF_establecimiento();
-            const resp = await fetch(`${urlBase}/${ep.url}?fecha_inicio=${fInicio}&fecha_fin=${fFin}&nivel=${nivel}&centro_costo=${centro}&proyecto=${proyecto}&id_establecimiento=${encodeURIComponent(est)}`);
+            const params = `fecha_inicio=${fInicio}&fecha_fin=${fFin}&nivel=${nivel}&centro_costo=${centro}&proyecto=${proyecto}&id_establecimiento=${encodeURIComponent(est)}`;
+            const resp = await fetch(`${urlBase}/${ep.url}?${params}`);
             const json = await resp.json();
             if (json.success) {
                 let html;
@@ -849,7 +832,8 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
                     html = ep.render(json.data, nivel);
                 }
                 EF_empRender = EF_EMPRESA_ACTUAL;
-                document.getElementById('content-reporte').innerHTML = EF_avisoPeriodosCerrados(json.avisoPeriodosCerrados) + html;
+                document.getElementById('content-reporte').innerHTML = '<div id="ef-aviso-periodos"></div>' + html;
+                EF_cargarAvisoPeriodos(params);
                 EF_actualizarStats(tipoReporteActivo, json.data.totales || {});
                 // Cuadre con módulos: botón en cada cuenta que no cuadra con su módulo (balance:
                 // bancos, cartera, inventario…; resultados: ventas y costo de ventas del período).

@@ -205,13 +205,32 @@ class EstadosFinancierosController extends BaseModuloController
         }
     }
 
+    /**
+     * Controles de las fechas del reporte (documentos sin asiento, asientos descuadrados, etc.). La
+     * vista los pide después de mostrar el reporte, para no demorarlo.
+     */
+    public function avisoPeriodosAjax(): void
+    {
+        try {
+            $this->requireLeer();
+            session_write_close();
+            @set_time_limit(120);
+
+            $this->json(['success' => true, 'avisoPeriodosCerrados' => $this->avisoPeriodosCerrados()]);
+        } catch (\Throwable $th) {
+            \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['success' => false, 'error' => 'No se pudieron revisar los controles.']);
+        }
+    }
+
     public function generarEstadoResultados(): void
     {
         try {
             $this->requireLeer();
+            session_write_close(); // no hacer esperar a las demás peticiones del usuario
             $datos = $this->reporteSegunEstablecimiento('resultados');
 
-            $this->json(['success' => true, 'data' => $datos, 'avisoPeriodosCerrados' => $this->avisoPeriodosCerrados()]);
+            $this->json(['success' => true, 'data' => $datos]);
         } catch (\Throwable $th) {
             \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['success' => false, 'error' => $th->getMessage() . ' en ' . $th->getFile() . ':' . $th->getLine()]);
@@ -222,9 +241,10 @@ class EstadosFinancierosController extends BaseModuloController
     {
         try {
             $this->requireLeer();
+            session_write_close(); // no hacer esperar a las demás peticiones del usuario
             $datos = $this->reporteSegunEstablecimiento('situacion');
 
-            $this->json(['success' => true, 'data' => $datos, 'avisoPeriodosCerrados' => $this->avisoPeriodosCerrados()]);
+            $this->json(['success' => true, 'data' => $datos]);
         } catch (\Throwable $th) {
             \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['success' => false, 'error' => $th->getMessage() . ' en ' . $th->getFile() . ':' . $th->getLine()]);
@@ -240,6 +260,7 @@ class EstadosFinancierosController extends BaseModuloController
     {
         try {
             $this->requireLeer();
+            session_write_close(); // no hacer esperar a las demás peticiones del usuario
             $idEmpresa = (int) $_SESSION['id_empresa'];
             $idUsuario = (int) $_SESSION['id_usuario'];
             $fechaInicio = $_GET['fecha_inicio'] ?? date('Y-01-01');
@@ -264,9 +285,10 @@ class EstadosFinancierosController extends BaseModuloController
     {
         try {
             $this->requireLeer();
+            session_write_close(); // no hacer esperar a las demás peticiones del usuario
             $datos = $this->reporteSegunEstablecimiento('resultados_periodos');
 
-            $this->json(['success' => true, 'data' => $datos, 'avisoPeriodosCerrados' => $this->avisoPeriodosCerrados()]);
+            $this->json(['success' => true, 'data' => $datos]);
         } catch (\Throwable $th) {
             \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['success' => false, 'error' => $th->getMessage()]);
@@ -277,9 +299,10 @@ class EstadosFinancierosController extends BaseModuloController
     {
         try {
             $this->requireLeer();
+            session_write_close(); // no hacer esperar a las demás peticiones del usuario
             $datos = $this->reporteSegunEstablecimiento('situacion_periodos');
 
-            $this->json(['success' => true, 'data' => $datos, 'avisoPeriodosCerrados' => $this->avisoPeriodosCerrados()]);
+            $this->json(['success' => true, 'data' => $datos]);
         } catch (\Throwable $th) {
             \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['success' => false, 'error' => $th->getMessage()]);

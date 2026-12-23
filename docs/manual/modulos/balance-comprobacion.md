@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/balance-comprobacion
 tipo: modulo
 visibilidad: todos
-etiquetas: balance de comprobacion, balance de sumas y saldos, cuadre contable, debe haber, saldo deudor acreedor, comprobacion de saldos, sumas y saldos, periodo cerrado, documentos sin asiento, balance incompleto, integridad del balance, asientos anulados, partida doble, asientos repetidos, saldos iniciales
-version: 1.6
+etiquetas: personalizar, ocultar columnas, quitar codigo de cuenta, pdf horizontal, ocultar filtros, demora, lento, elegir meses, rango de meses, de enero a julio, desde mes hasta mes, balance de comprobacion, balance de sumas y saldos, cuadre contable, debe haber, saldo deudor acreedor, comprobacion de saldos, sumas y saldos, periodo cerrado, documentos sin asiento, balance incompleto, integridad del balance, asientos anulados, partida doble, asientos repetidos, saldos iniciales
+version: 1.8
 orden: 45
 estado: activo
 ---
@@ -21,23 +21,36 @@ fila **es una cuenta** con sus totales ya sumados.
 
 ## Cómo se genera
 
-1. Indique el **rango de fechas** (año/mes, o fecha desde-hasta libre).
+1. Indique el período: **Año**, **Desde mes** y **Hasta mes**, o escriba las fechas.
 2. Elija el **nivel** de agrupación: nivel 5 muestra cada cuenta de detalle;
    niveles 1 a 4 agrupan por cuenta mayor, sumando el movimiento de todas sus
    cuentas hijas.
-3. Genere el informe.
+3. Presione **Mostrar**. **Limpiar** devuelve los filtros a como estaban al abrir.
 
 Los valores mostrados corresponden **solo al movimiento dentro del rango
 filtrado**: el reporte no calcula ni arrastra un saldo inicial de periodos
 anteriores (igual criterio que Mayores y Estados Financieros).
 
+### Elegir el período por meses
+
+Al elegir **Año**, **Desde mes** y **Hasta mes**, *Fecha Inicio* y *Fecha Fin* se llenan
+solas, del primer día del primer mes al último día del último.
+
+- **De enero a julio**: basta con poner **Julio** en *Hasta mes*, porque *Desde mes* ya
+  está en Enero.
+- **Un solo mes**: elija el mismo mes en los dos.
+- Si elige los meses al revés, el otro se iguala al que acaba de poner.
+- Para un corte a mitad de mes o un rango de varios años, escriba las fechas: los
+  meses muestran «—» cuando las fechas no son meses completos de un mismo año.
+
 ## El cuadre
 
 El sistema valida que la suma de **debe** sea igual a la suma de **haber** de
-todas las cuentas y muestra un aviso:
+todas las cuentas. El resultado sale en el pie de la tarjeta de filtros, junto al número
+de cuentas y los totales de Debe y Haber:
 
-- ✅ **El balance cuadra.**
-- ⚠️ **El balance no cuadra**: revise si hay asientos pendientes de generar, si
+- ✅ **Cuadra**, con 0,00.
+- ⚠️ **Diferencia Debe − Haber**, con el valor, y un aviso amarillo sobre el balance: revise si hay asientos pendientes de generar, si
   el rango de fechas es el correcto, o si existe un asiento descuadrado.
 
 ## Asientos pendientes
@@ -47,7 +60,7 @@ sistema **pregunta** si desea generarlos antes de continuar. Conviene aceptar:
 un balance calculado con asientos pendientes queda incompleto.
 
 Mientras el sistema verifica si hay asientos pendientes, y hasta que usted
-responda el aviso (o termine la generación), el botón **Generar** y las
+responda el aviso (o termine la generación), el botón **Mostrar** y las
 exportaciones quedan bloqueados: así el balance nunca se calcula con asientos
 que faltan sin que usted lo haya decidido.
 
@@ -71,6 +84,9 @@ asientos repetidos, asientos en borrador y falta de asiento de apertura. El deta
 cada línea y cómo corregirla está en [Estados Financieros](modulos/estados-financieros),
 sección *Controles de integridad*.
 
+El balance sale primero y estos avisos aparecen unos instantes después. Si no se pudieron
+revisar, la pantalla lo dice.
+
 ## Errores frecuentes
 
 - **El balance no cuadra**: casi siempre son asientos pendientes de generar;
@@ -80,6 +96,20 @@ sección *Controles de integridad*.
   seleccionó un nivel agrupador (1-4) y la cuenta no tiene movimiento propio
   directo, solo se ve reflejada dentro del saldo de su cuenta padre.
 
+## Personalizar columnas, filtros y PDF
+
+El botón **Personalizar**, arriba a la derecha, permite elegir por separado para la
+**pantalla**, el **Excel** y el **PDF** qué columnas se ven: *Código*, *Debe*, *Haber*,
+*Saldo Deudor* y *Saldo Acreedor*. La columna *Cuenta* siempre se muestra.
+
+También permite escoger si el PDF sale vertical u horizontal y ocultar los filtros
+*Nivel*, *C. Costo* y *Proyecto*. Un filtro oculto deja de filtrar: el nivel queda en 5 y
+se incluyen todos los centros de costo y proyectos.
+
+Cada usuario lo ajusta para sí mismo; los administradores (nivel 2 y 3) también para toda
+la empresa. Los totales y el control de cuadre no cambian. Detalle completo en el artículo
+*Personalizar un reporte*.
+
 ## Años cerrados
 
 El balance de comprobación ignora el asiento de cierre que genera el módulo **Cierre del
@@ -88,6 +118,14 @@ El asiento de apertura del año siguiente cuenta solo si cae en el primer día d
 
 ## Historial de cambios
 
+- **1.8** (23-12-2026) — Botón **Personalizar**: columnas en pantalla, Excel y PDF,
+  orientación del PDF y filtros visibles. En el PDF, los valores ahora quedan alineados con
+  sus títulos.
+- **1.7** (23-12-2026) — **Más rápido y con selector de meses.** El balance ya no espera a
+  los avisos de control y se calcula en menos tiempo. El filtro *Mes* se reemplaza por
+  **Desde mes** y **Hasta mes**. Nuevo diseño en tarjetas, como los demás reportes: los
+  filtros y los totales quedan fijos arriba, el botón **Generar** ahora es **Mostrar** y se
+  agrega **Limpiar**.
 - **1.6** (17-12-2026) — Controles de integridad al generar: documentos sin asiento,
   asientos descuadrados, de documentos anulados o de pruebas, repetidos, en borrador y
   falta de asiento de apertura.

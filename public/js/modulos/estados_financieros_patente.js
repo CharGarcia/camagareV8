@@ -6,7 +6,7 @@
  * Servidor: EstadosFinancierosController::patenteAjax / getPatenteTramosAjax /
  * guardarPatenteTramosAjax → App\Services\modulos\PatenteMunicipalService.
  *
- * Usa de la vista: urlBase, EF_establecimiento(), EF_avisoPeriodosCerrados(), actualizarFechas().
+ * Usa de la vista: urlBase, EF_establecimiento(), EF_avisoPeriodosCerrados(), CMG_fechasDesdeMeses().
  */
 (function () {
     'use strict';
@@ -33,11 +33,12 @@
         const anterior = String(new Date().getFullYear() - 1);
         if (selAnio && [...selAnio.options].some(o => o.value === anterior)) {
             selAnio.value = anterior;
-            if ($('filtro_mes')) $('filtro_mes').value = '0';
-            if (typeof actualizarFechas === 'function') actualizarFechas();
+            if ($('filtro_mes_desde')) { $('filtro_mes_desde').value = '1'; $('filtro_mes_hasta').value = '12'; }
+            if (typeof CMG_fechasDesdeMeses === 'function') CMG_fechasDesdeMeses();
         } else {
             $('fecha_inicio').value = `${anterior}-01-01`;
             $('fecha_fin').value = `${anterior}-12-31`;
+            if (typeof CMG_mesesDesdeFechas === 'function') CMG_mesesDesdeFechas();
         }
     };
 

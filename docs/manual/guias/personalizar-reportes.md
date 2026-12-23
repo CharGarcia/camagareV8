@@ -1,11 +1,11 @@
 ---
 titulo: Personalizar un reporte (para ti o para toda la empresa)
-resumen: Cada usuario elige, para sí mismo, qué columnas y filtros ve en un reporte (pantalla, Excel y PDF) y si el PDF sale vertical u horizontal; el administrador puede fijarlo además para toda la empresa. Disponible en Reporte de Ventas, Reporte de Compras, Cuentas por Cobrar, Cuentas por Pagar, Reporte de Cartera, Reporte Consolidado, Reportes de producción, Flujo de Caja, Reporte de Ingresos y Egresos, Mayores, Conciliación Bancaria y Estados Financieros.
+resumen: Cada usuario elige, para sí mismo, qué columnas y filtros ve en un reporte (pantalla, Excel y PDF) y si el PDF sale vertical u horizontal; el administrador puede fijarlo además para toda la empresa. Disponible en Reporte de Ventas, Reporte de Compras, Cuentas por Cobrar, Cuentas por Pagar, Reporte de Cartera, Reporte Consolidado, Reportes de producción, Flujo de Caja, Reporte de Ingresos y Egresos, Mayores, Conciliación Bancaria, Estados Financieros y Balance de Comprobación.
 categoria: Reportes
 tipo: guia
 visibilidad: todos
-etiquetas: personalizar reporte, solo para mí, para mí, mis columnas, personalizar para mi usuario, por usuario, toda la empresa, ocultar filtros, filtros visibles, quitar filtro, no quiero ver un filtro, filtros del reporte, candado de empresa, reportes de produccion, personalizar, columnas del reporte, ocultar columnas, mostrar columnas, quitar columna, no quiero ver una columna, columnas del pdf, columnas del excel, orientación del pdf, pdf horizontal, pdf vertical, hoja horizontal, hoja vertical, apaisado, retrato, configurar reporte, reporte por empresa, botón personalizar, no veo el botón personalizar, restablecer reporte, solo administradores, nivel 2, nivel 3, reporte de compras, reporte de ventas, cuentas por cobrar, cuentas por pagar, cartera, agregar columna, columna ruc, columna vendedor, raya, columna no disponible, reporte de cartera, estado de cuenta, reporte consolidado, flujo de caja, saldo acumulado, sin saldo, conciliacion bancaria, control bancario, movimientos del banco, estados financieros, balance, quitar codigo de cuenta, ent. control, reporte de inventarios, consignaciones
-version: 2.5
+etiquetas: personalizar reporte, solo para mí, para mí, mis columnas, personalizar para mi usuario, por usuario, toda la empresa, ocultar filtros, filtros visibles, quitar filtro, no quiero ver un filtro, filtros del reporte, candado de empresa, reportes de produccion, personalizar, columnas del reporte, ocultar columnas, mostrar columnas, quitar columna, no quiero ver una columna, columnas del pdf, columnas del excel, orientación del pdf, pdf horizontal, pdf vertical, hoja horizontal, hoja vertical, apaisado, retrato, configurar reporte, reporte por empresa, botón personalizar, no veo el botón personalizar, restablecer reporte, solo administradores, nivel 2, nivel 3, reporte de compras, reporte de ventas, cuentas por cobrar, cuentas por pagar, cartera, agregar columna, columna ruc, columna vendedor, raya, columna no disponible, reporte de cartera, estado de cuenta, reporte consolidado, flujo de caja, saldo acumulado, sin saldo, conciliacion bancaria, control bancario, movimientos del banco, estados financieros, balance, balance de comprobacion, quitar codigo de cuenta, ent. control, reporte de inventarios, consignaciones
+version: 2.6
 orden: 37
 estado: activo
 ---
@@ -57,6 +57,7 @@ orientación del PDF.
 | Reporte de Inventarios | Sí, un botón en la tarjeta de **cada pestaña** (Existencias, Movimientos, Valorización, Consignaciones y Auditoría); abre en la vista de la pestaña que se está viendo | Una vista por cada Detalle / Agrupar por de la pestaña: pantalla, Excel y PDF. En Consignaciones · Detallado el Excel y el PDF van por línea y se eligen aparte, y se puede agregar *Valor saldo*. Auditoría solo tiene pantalla |
 | Declaración de IVA | Sí | Solo las columnas de la hoja *Detalle Casilleros* del Excel. El Resumen 104 es el formulario oficial del SRI y no cambia |
 | Estados Financieros | Sí | Situación financiera y resultados, de un periodo y por periodos: quitar la columna **Código** (pantalla y PDF) y **Ent. control** (pantalla), la columna **Cuadre** (pantalla, solo de un periodo), y la orientación del PDF. Las columnas de valores (niveles o meses) siempre se muestran. El Excel conserva su diseño |
+| Balance de Comprobación | Sí | Las columnas Código, Debe, Haber, Saldo Deudor y Saldo Acreedor (pantalla, Excel y PDF por separado) y la orientación del PDF |
 
 En Cuentas por Cobrar y Cuentas por Pagar las vistas *Por cliente / Por
 proveedor*, *Por producto* y *Por antigüedad* tienen una estructura propia y no
@@ -162,6 +163,7 @@ en Cartera) no se pueden ocultar: sin ellos el reporte no tendría sentido.
 | Reportes de producción | Fórmula, Bodega de destino, Usuario, Responsable, Producto fabricado, Insumo |
 | Recorrido de usuarios | Tipo de acción |
 | Estados Financieros | Nivel, C. Costo, Proyecto |
+| Balance de Comprobación | Nivel, C. Costo, Proyecto |
 | Reporte de Inventarios (Consignaciones) | N° Consignación, Cliente, Producto, Bodega, Marca, Asesor, Responsable traslado, Caducidad, Lote, NUP, Estado, Saldo |
 
 *Establecimientos* solo aparece en la empresa matriz que puede consolidar.
@@ -200,6 +202,7 @@ opción elegida arriba. Pide confirmación antes de hacerlo.
 
 ## Historial de cambios
 
+- **2.6** (23-12-2026) — Disponible en **Balance de Comprobación**.
 - **2.5** (22-12-2026) — **Estados Financieros**: también se puede ocultar la columna **Cuadre**.
 - **2.4** (16-12-2026) — **Reporte de Inventarios**: el botón Personalizar llega a todas las pestañas (Existencias, Movimientos, Valorización y Auditoría, además de Consignaciones); cada una abre en la vista que se está viendo.
 - **2.3** (15-12-2026) — Disponible en **Estados Financieros**: quitar las columnas Código y Ent. control, orientación del PDF y ocultar los filtros Nivel, C. Costo y Proyecto.
