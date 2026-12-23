@@ -841,6 +841,44 @@ class AsientosContablesController extends BaseModuloController
         return true;
     }
 
+    // ── Cargar balances de otro sistema desde Excel (CargaBalancesService) ──────────
+
+    public function plantillaBalances(): void
+    {
+        $this->requireCrear();
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $this->liberarSesion();
+        $libro = (new \App\Services\modulos\CargaBalancesService())->plantilla($idEmpresa);
+        (new \App\Services\ReportService())->descargarSpreadsheet($libro, 'Plantilla_Balances');
+    }
+
+    /** POST con el Excel. accion=revisar muestra lo que se crearía; accion=crear lo graba. */
+    public function cargarBalancesAjax(): void
+    {
+        $this->requireCrear();
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->json(['ok' => false, 'error' => 'Método no permitido.'], 405);
+        }
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $idUsuario = (int) $_SESSION['id_usuario'];
+        $this->liberarSesion();
+        $archivo = is_array($_FILES['archivo'] ?? null) ? $_FILES['archivo'] : null;
+        $corte = (string) ($_POST['fecha_corte'] ?? '');
+        $conApertura = !empty($_POST['con_apertura']);
+        try {
+            $svc = new \App\Services\modulos\CargaBalancesService();
+            $data = ($_POST['accion'] ?? '') === 'crear'
+                ? $svc->crear($archivo, $corte, $conApertura, $idEmpresa, $idUsuario, (string) ($_POST['token_guardado'] ?? ''))
+                : $svc->revisar($archivo, $corte, $conApertura, $idEmpresa);
+            $this->json(['ok' => true, 'data' => $data]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'error' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            $this->json(['ok' => false, 'error' => 'No se pudo procesar el archivo. Intente de nuevo.']);
+        }
+    }
+
     /** Libera el candado de la sesión PHP (lectura de $_SESSION sigue disponible). */
     private function liberarSesion(): void
     {

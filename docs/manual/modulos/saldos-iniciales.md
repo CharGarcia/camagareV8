@@ -6,7 +6,7 @@ ruta_modulo: modulos/saldos-iniciales
 tipo: modulo
 visibilidad: admin
 etiquetas: saldos iniciales, apertura, arranque, migracion, cartera inicial, stock inicial, empezar a usar el sistema, numero del cobro, numero del pago, vista previa del numero, secuencial del egreso, secuencial del ingreso, pago duplicado, cobro duplicado, doble clic, no deja pagar saldo inicial, disponible 0, saldo inicial duplicado, cargado dos veces, importar dos veces, documento repetido, ya esta registrado como saldo inicial, ya existe en el sistema
-version: 1.10
+version: 1.11
 orden: 10
 estado: activo
 ---
@@ -25,6 +25,9 @@ Se cargan una sola vez, al empezar.
 | Efectivo | Saldo de caja |
 | Inventario | Existencias iniciales, como kardex de apertura |
 | Consignaciones | Mercadería en consignación (solo registro) |
+
+Los **balances contables** (apertura y movimiento del año) no se cargan aquí, sino en
+*Asientos Contables → Cargar balances*.
 
 ## Cartera: el cliente o proveedor es obligatorio
 
@@ -141,6 +144,7 @@ nada, no se duplica el stock.
 
 ## Historial de cambios
 
+- **1.11** (23-12-2026) — Se indica dónde cargar los balances contables de otro sistema (*Asientos Contables → Cargar balances*).
 - **1.10** — Un saldo inicial por cobrar cuya **factura real** (de producción, del mismo cliente y número) entró después al sistema deja de contar como pendiente en Cuentas por Cobrar, Reporte de Cartera, Ingresos y WhatsApp: manda la factura. Antes la deuda quedaba dos veces y se podía cobrar dos veces. Nueva sección *Si la factura real entra después del saldo inicial* (21-12-2026).
 - **1.9** — La importación del **stock inicial** desde Excel es **todo o nada**: si alguna fila tiene error, no se graba ninguna y se listan los errores; antes entraban las filas buenas y, al corregir y volver a cargar el archivo, se duplicaban.
 - **1.8** — Eliminar un saldo inicial de inventario solo acepta **movimientos de apertura** (saldo inicial). Antes el servidor aceptaba el número de cualquier movimiento del Kardex (de una factura, compra o transferencia) y lo anulaba dejando ese documento sin su movimiento.

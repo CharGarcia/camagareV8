@@ -47,9 +47,14 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <h5 class="mb-0 fw-bold"><i class="bi bi-journal-text me-2 text-primary"></i> <?= htmlspecialchars($titulo) ?></h5>
     <?php if ($perm['crear']): ?>
-        <button type="button" class="btn btn-primary btn-sm px-3 shadow-sm" onclick="ASIENTO_abrirModal()">
-            <i class="bi bi-plus-lg me-1"></i> Nuevo
-        </button>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm px-3" onclick="ASIENTO_cargarBalances()" title="Saldos iniciales y movimiento del año de otro sistema, desde Excel">
+                <i class="bi bi-file-earmark-arrow-up me-1"></i> Cargar balances
+            </button>
+            <button type="button" class="btn btn-primary btn-sm px-3 shadow-sm" onclick="ASIENTO_abrirModal()">
+                <i class="bi bi-plus-lg me-1"></i> Nuevo
+            </button>
+        </div>
     <?php endif; ?>
 </div>
 
@@ -236,6 +241,10 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
 <script>window.DOCORIGEN_URL = '<?= $urlBaseModulo ?>/getDocumentoOrigenAjax';</script>
 <script src="<?= $base ?>/js/modulos/documento_origen_modal.js?v=<?= asset_ver('/js/modulos/documento_origen_modal.js') ?>"></script>
 <script src="<?= $base ?>/js/modulos/asientos_contables_modal.js?v=<?= asset_ver('/js/modulos/asientos_contables_modal.js') ?>"></script>
+<?php if ($perm['crear']): ?>
+<?php include __DIR__ . '/modal_cargar_balances.php'; ?>
+<script src="<?= $base ?>/js/modulos/asientos_carga_balances.js?v=<?= asset_ver('/js/modulos/asientos_carga_balances.js') ?>"></script>
+<?php endif; ?>
 <script src="<?= $base ?>/js/modulos/asientos_pendientes.js?v=<?= asset_ver('/js/modulos/asientos_pendientes.js') ?>"></script>
 
 <script>

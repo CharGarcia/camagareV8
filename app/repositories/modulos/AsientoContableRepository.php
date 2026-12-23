@@ -722,6 +722,47 @@ class AsientoContableRepository
         return $prefijo . '-' . str_pad((string)$siguiente, 6, '0', STR_PAD_LEFT);
     }
 
+    /**
+     * Asientos vivos (contabilizados o en borrador) del rango que la carga de balances podría
+     * duplicar: los de tipo apertura y los manuales que solo tienen cuentas de balance (clases
+     * 1 a 3) con cuatro líneas o más, el mismo criterio de los avisos de Estados Financieros.
+     */
+    public function getPreviosCargaBalances(int $idEmpresa, string $desde, string $hasta): array
+    {
+        $st = \App\core\Database::getConnection()->prepare("
+            SELECT ac.id, ac.numero_comprobante, ac.fecha_asiento,
+                   (COALESCE(ac.tipo_comprobante, '') = 'apertura') AS es_apertura
+            FROM asientos_contables_cabecera ac
+            JOIN asientos_contables_detalle ad ON ad.id_asiento = ac.id AND ad.eliminado = false
+            JOIN plan_cuentas pc ON pc.id = ad.id_cuenta_contable
+            WHERE ac.id_empresa = :id_empresa
+              AND ac.eliminado = false
+              AND ac.estado IN ('contabilizado', 'borrador')
+              AND ac.fecha_asiento BETWEEN :desde AND :hasta
+              AND ac.tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :id_empresa)
+              AND (COALESCE(ac.tipo_comprobante, '') = 'apertura' OR COALESCE(ac.modulo_origen, 'manual') = 'manual')
+            GROUP BY ac.id, ac.numero_comprobante, ac.fecha_asiento, ac.tipo_comprobante
+            HAVING COALESCE(ac.tipo_comprobante, '') = 'apertura'
+                OR (COUNT(*) >= 4 AND BOOL_AND(LEFT(pc.codigo, 1) IN ('1', '2', '3')))
+            ORDER BY ac.fecha_asiento, ac.id");
+        $st->execute([':id_empresa' => $idEmpresa, ':desde' => $desde . ' 00:00:00', ':hasta' => $hasta . ' 23:59:59']);
+        return $st->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    /** Asientos vivos del rango, sin contar los de apertura. */
+    public function contarAsientosRango(int $idEmpresa, string $desde, string $hasta): int
+    {
+        $st = \App\core\Database::getConnection()->prepare("
+            SELECT COUNT(*) FROM asientos_contables_cabecera
+            WHERE id_empresa = :id_empresa AND eliminado = false
+              AND estado IN ('contabilizado', 'borrador')
+              AND COALESCE(tipo_comprobante, '') <> 'apertura'
+              AND tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :id_empresa)
+              AND fecha_asiento BETWEEN :desde AND :hasta");
+        $st->execute([':id_empresa' => $idEmpresa, ':desde' => $desde . ' 00:00:00', ':hasta' => $hasta . ' 23:59:59']);
+        return (int) $st->fetchColumn();
+    }
+
     public function insertCabecera(array $data): int
     {
         $sql = "INSERT INTO asientos_contables_cabecera (

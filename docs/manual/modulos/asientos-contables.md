@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/asientos_contables
 tipo: modulo
 visibilidad: todos
-etiquetas: asientos, por palabra clave, crear regla desde el aviso, muchos items sin cuenta, items parecidos, cuenta eliminada, cuenta configurada no funciona, asiento contable, diario, debe, haber, partida doble, cuadrado, comprobante, contabilidad, imprimir, pdf, excel, documento origen, cuadre con el documento, total de la factura, cuenta por cobrar, cartera, editar asiento desde el documento, pestaña asiento contable, editado a mano, restaurar asiento automático, permisos de contabilidad, documentos migrados, migración, sistema anterior, buscar asiento, buscador, filtros, filtrar asientos, buscar por cuenta, buscar por referencia, libro diario, chips, asiento descuadrado, búsqueda lenta, se queda buscando, filtrar por origen, origen del asiento, módulo de origen, vista previa, costo de ventas, asiento sin costo, duplicar asiento, copiar asiento, clonar asiento, repetir asiento, centro de costo sugerido, proyecto sugerido, cambiar centro de costo desde el documento, cambiar proyecto desde la compra, período cerrado, no generar asientos de años anteriores, excluir año, ingreso sin valor, egreso sin valor, cheques anulados, siempre salen pendientes, vuelve a pedir generar, dice que se generaron y siguen pendientes, no puedo editar el asiento, no aparecen las cuentas, buscador de cuentas vacío, de qué documento es el asiento, nota de crédito en compras, factura de compra, asiento de apertura, cambiar cuenta de la apertura, editar apertura del ejercicio, asignar cuenta desde el aviso, configurar cuenta de gasto, cuenta de costo del proveedor, falta subtotal factura de compras, asignar cuenta al proveedor, asignar cuenta al cliente, cuenta por cobrar del cliente, cuenta de ingreso, forma de pago sin cuenta, concepto sin cuenta, cuenta por ítem, muchos pendientes, asignar a todos, pestañas del aviso, ver por categoría, cuenta por categoría, cuenta por marca, cuenta por producto, volver a generar, que compró el proveedor, items comprados, que cuenta asignar, propina en venta, factura en cero, factura con total cero, pide cuenta de propina, saldo inicial, saldo anterior, botón saldos, ver saldos de la cuenta, saldo de la cuenta antes del asiento, saldo final, saldo después del asiento, lista de cuentas recortada, no se ve la lista de cuentas, lista de cuentas dentro de la tarjeta, borrador sin asiento, factura en borrador, documento migrado sin enlazar, asiento histórico sin enlazar, documento sin asiento, asiento descuadrado, debe no cuadra con haber, egreso con nota de crédito no cuadra, ajuste asistido, asistente ia, ajuste ia
-version: 1.71
+etiquetas: cargar balances, importar balance desde excel, balance inicial, asiento de apertura, vengo de otro sistema, empezar a mitad de año, saldos de otro sistema, asientos, por palabra clave, crear regla desde el aviso, muchos items sin cuenta, items parecidos, cuenta eliminada, cuenta configurada no funciona, asiento contable, diario, debe, haber, partida doble, cuadrado, comprobante, contabilidad, imprimir, pdf, excel, documento origen, cuadre con el documento, total de la factura, cuenta por cobrar, cartera, editar asiento desde el documento, pestaña asiento contable, editado a mano, restaurar asiento automático, permisos de contabilidad, documentos migrados, migración, sistema anterior, buscar asiento, buscador, filtros, filtrar asientos, buscar por cuenta, buscar por referencia, libro diario, chips, asiento descuadrado, búsqueda lenta, se queda buscando, filtrar por origen, origen del asiento, módulo de origen, vista previa, costo de ventas, asiento sin costo, duplicar asiento, copiar asiento, clonar asiento, repetir asiento, centro de costo sugerido, proyecto sugerido, cambiar centro de costo desde el documento, cambiar proyecto desde la compra, período cerrado, no generar asientos de años anteriores, excluir año, ingreso sin valor, egreso sin valor, cheques anulados, siempre salen pendientes, vuelve a pedir generar, dice que se generaron y siguen pendientes, no puedo editar el asiento, no aparecen las cuentas, buscador de cuentas vacío, de qué documento es el asiento, nota de crédito en compras, factura de compra, asiento de apertura, cambiar cuenta de la apertura, editar apertura del ejercicio, asignar cuenta desde el aviso, configurar cuenta de gasto, cuenta de costo del proveedor, falta subtotal factura de compras, asignar cuenta al proveedor, asignar cuenta al cliente, cuenta por cobrar del cliente, cuenta de ingreso, forma de pago sin cuenta, concepto sin cuenta, cuenta por ítem, muchos pendientes, asignar a todos, pestañas del aviso, ver por categoría, cuenta por categoría, cuenta por marca, cuenta por producto, volver a generar, que compró el proveedor, items comprados, que cuenta asignar, propina en venta, factura en cero, factura con total cero, pide cuenta de propina, saldo inicial, saldo anterior, botón saldos, ver saldos de la cuenta, saldo de la cuenta antes del asiento, saldo final, saldo después del asiento, lista de cuentas recortada, no se ve la lista de cuentas, lista de cuentas dentro de la tarjeta, borrador sin asiento, factura en borrador, documento migrado sin enlazar, asiento histórico sin enlazar, documento sin asiento, asiento descuadrado, debe no cuadra con haber, egreso con nota de crédito no cuadra, ajuste asistido, asistente ia, ajuste ia
+version: 1.72
 orden: 20
 estado: activo
 ---
@@ -785,6 +785,51 @@ arriba, pulse **Duplicar**.
 - La copia queda registrada en la auditoría del sistema indicando de qué
   asiento proviene.
 
+## Cargar los balances de otro sistema desde Excel
+
+Si la empresa llega de otro sistema con el año empezado, no basta con registrar los
+saldos de hoy: faltarían los ingresos, costos y gastos de los meses anteriores, y los
+balances de la Superintendencia de Compañías y del SRI saldrían incompletos. El botón
+**Cargar balances** (junto a **Nuevo**, con permiso de *Crear*) lo resuelve con dos
+asientos:
+
+| Asiento | Fecha | Qué lleva |
+|---------|-------|-----------|
+| **Apertura** | 1 de enero del año | El saldo inicial de activo, pasivo y patrimonio |
+| **Diario** | Fecha del saldo final | El movimiento: saldo final menos saldo inicial de cada cuenta |
+
+### Pasos
+
+1. Pulse **Cargar balances** y **descargue la plantilla**: trae todas las cuentas de
+   último nivel de su Plan de Cuentas.
+2. Llene, en Debe o en Haber:
+   - **Inicial**: los saldos al 31 de diciembre del año anterior. La utilidad de ese
+     año va en una cuenta de patrimonio.
+   - **Final**: el balance de comprobación a la fecha de corte (por ejemplo, 30 de
+     septiembre si empieza en octubre), **antes del cierre**, con los ingresos,
+     costos y gastos acumulados del año. No ponga la utilidad del período en el
+     patrimonio: el sistema la calcula.
+3. Suba el archivo, indique la **fecha del saldo final** y pulse **Revisar**. Se ven los
+   asientos que se crearán, cada cuenta con su movimiento y la utilidad, para
+   compararla con la del sistema anterior. Todavía no se graba nada.
+4. Pulse **Crear asientos en borrador**.
+5. Abra cada asiento, revíselo y pulse **Guardar Asiento**: ahí queda contabilizado.
+   Mientras esté en borrador no sale en los balances.
+
+### Tenga en cuenta
+
+- Los dos balances deben **cuadrar**; si no, se muestra la diferencia y no se crea nada.
+- Las cuentas van con el **código de este sistema**. Si a una cuenta le corresponden
+  varias del otro sistema, repita la fila: se suman. Las cuentas de grupo no se toman.
+- Si ya registró los saldos con un asiento (por ejemplo, en octubre), **anúlelo**: si no,
+  se contarían dos veces. La revisión avisa cuando encuentra uno.
+- **Mes a mes**: para que los reportes salgan por mes, repita la carga con el balance de
+  cada mes. En el saldo inicial va el final del mes anterior y, desde el segundo mes, se
+  desmarca **Crear el asiento de apertura**.
+- El detalle de cada factura o gasto de esos meses no se carga: se entrega desde el
+  sistema anterior. La cartera, los bancos y el inventario pendientes se cargan en
+  *Saldos iniciales*.
+
 ## Ver el documento que originó el asiento
 
 En la cabecera del asiento, junto al concepto, el campo **Documento origen**
@@ -876,8 +921,14 @@ genera el módulo **Cierre del Ejercicio**.
 - **"Aún no se ha generado el asiento contable"**: el documento todavía no está
   contabilizado. Guárdelo (o genere la contabilidad) y vuelva a la pestaña.
 
+- **"El saldo inicial / final no cuadra"** (al cargar balances): en la plantilla, las
+  diferencias de las columnas H e I deben quedar en cero.
+- **"Ya hay un asiento de apertura en el año"** (al cargar balances): anúlelo o, si es
+  correcto, desmarque *Crear el asiento de apertura*.
+
 ## Historial de cambios
 
+- **1.72** (23-12-2026) — Nuevo botón **Cargar balances**: con un Excel de saldos iniciales y finales crea en borrador el asiento de apertura y el del movimiento del año, para empresas que llegan de otro sistema con el año empezado.
 - **1.71** (23-12-2026) — Corregido el **PDF** de los asientos con muchas líneas: desde la segunda hoja las filas salían unas encima de otras. Ahora continúa en las hojas que hagan falta, con los títulos de las columnas en cada una, y sale más rápido.
 - **1.70** (20-12-2026) — Las líneas pueden cambiar de cuenta con **Reemplazar cuenta** desde el Mayor de Estados Financieros (con deshacer); los asientos de documentos quedan editados a mano.
 - **1.69** (20-12-2026) — Nuevo origen **Ajuste desde Estados Financieros** para los asientos registrados a mano desde el reporte de Estados Financieros.
