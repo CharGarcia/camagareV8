@@ -749,6 +749,39 @@ class AsientoContableRepository
         return $st->fetchAll(\PDO::FETCH_ASSOC);
     }
 
+    /** Códigos de las cuentas indicadas que no son de activo, pasivo ni patrimonio (clases 1 a 3). */
+    public function getCodigosFueraDeBalance(array $idsCuenta, int $idEmpresa): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $idsCuenta))));
+        if (!$ids) {
+            return [];
+        }
+        $st = \App\core\Database::getConnection()->prepare(
+            'SELECT codigo FROM plan_cuentas WHERE id_empresa = ? AND eliminado = false
+                AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ")
+                AND LEFT(codigo, 1) NOT IN ('1', '2', '3') ORDER BY codigo"
+        );
+        $st->execute([$idEmpresa, ...$ids]);
+        return $st->fetchAll(\PDO::FETCH_COLUMN);
+    }
+
+    /** Asientos de apertura vivos de un año en el ambiente de la empresa, menos el indicado. */
+    public function getAperturasDelAnio(int $idEmpresa, int $anio, int $exceptoId = 0): array
+    {
+        $st = \App\core\Database::getConnection()->prepare("
+            SELECT id, numero_comprobante, fecha_asiento, modulo_origen
+            FROM asientos_contables_cabecera
+            WHERE id_empresa = :id_empresa AND eliminado = false
+              AND estado IN ('contabilizado', 'borrador')
+              AND LOWER(COALESCE(tipo_comprobante, '')) = 'apertura'
+              AND tipo_ambiente = (SELECT CAST(tipo_ambiente AS VARCHAR(1)) FROM empresas WHERE id = :id_empresa)
+              AND fecha_asiento >= :desde AND fecha_asiento < :hasta
+              AND id <> :excepto
+            ORDER BY fecha_asiento, id");
+        $st->execute([':id_empresa' => $idEmpresa, ':desde' => $anio . '-01-01', ':hasta' => ($anio + 1) . '-01-01', ':excepto' => $exceptoId]);
+        return $st->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
     /** Asientos vivos del rango, sin contar los de apertura. */
     public function contarAsientosRango(int $idEmpresa, string $desde, string $hasta): int
     {

@@ -347,6 +347,32 @@
         input.title = texto;
     }
 
+    /**
+     * Tipo del asiento: en los manuales se elige Diario o Apertura (saldos iniciales); en los demás
+     * (documentos, cierre, migrados) y en los anulados solo se muestra. El valor que se envía es
+     * siempre el del campo oculto `asiento_tipo`. Mismo criterio que
+     * AsientoContableService::validarTipoManual().
+     */
+    function pintarTipo() {
+        const select = document.getElementById('asiento_tipo_select');
+        const label = document.getElementById('asiento_tipo_label');
+        if (!select || !label) return;
+        const tipo = document.getElementById('asiento_tipo').value;
+        const elegible = document.getElementById('asiento_modulo_origen').value === 'manual'
+            && document.getElementById('asiento_estado').value !== 'anulado'
+            && ['diario', 'apertura'].includes(tipo);
+        if (elegible) select.value = tipo;
+        select.classList.toggle('d-none', !elegible);
+        label.classList.toggle('d-none', elegible);
+        document.getElementById('asiento_tipo_ayuda').classList.toggle('d-none', !(elegible && tipo === 'apertura'));
+    }
+
+    window.ASIENTO_cambiarTipo = function (tipo) {
+        document.getElementById('asiento_tipo').value = tipo;
+        document.getElementById('asiento_tipo_label').value = tipo;
+        pintarTipo();
+    };
+
     function reiniciarDuplicado() {
         asientoCargado = null;
         duplicadoDe = null;
@@ -796,6 +822,7 @@
             if (estadoLabel) estadoLabel.value = cuadrado ? 'Contabilizado' : 'Borrador (temporal)';
         }
 
+        pintarTipo(); // todas las formas de abrir el asiento terminan aquí
         renderCuadreDocumento();
         cerrarPopoverSaldos(); // si cambian los montos, el saldo final mostrado ya no vale
     }
@@ -939,11 +966,12 @@
 
             // El asiento no refleja el importe del documento origen (factura, compra, …). No se
             // impide guardarlo —puede haber un ajuste legítimo—, pero se avisa y la confirmación
-            // queda registrada en la auditoría del sistema.
+            // queda registrada en la auditoría del sistema. También pide confirmar una segunda
+            // apertura en el mismo año: el servidor manda entonces su propio título y campo.
             if (!res.ok && res.requiere_confirmacion) {
                 const confirmar = await Swal.fire({
                     icon: 'warning',
-                    title: 'El asiento no cuadra con el documento',
+                    title: res.titulo || 'El asiento no cuadra con el documento',
                     text: res.mensaje,
                     showCancelButton: true,
                     confirmButtonText: 'Guardar de todos modos',
@@ -954,7 +982,7 @@
                 if (!confirmar.isConfirmed) {
                     return;
                 }
-                fd.append('confirmar_descuadre', '1');
+                fd.append(res.campo_confirmar || 'confirmar_descuadre', '1');
                 resp = await fetch(url, { method: 'POST', body: fd });
                 res = await resp.json();
             }

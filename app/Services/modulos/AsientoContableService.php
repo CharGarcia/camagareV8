@@ -784,6 +784,46 @@ class AsientoContableService
         return true;
     }
 
+    /**
+     * Tipo Diario / Apertura de un asiento que guarda una persona desde el modal. Lanza una
+     * excepción si el tipo no corresponde. Devuelve un aviso para confirmar cuando el año ya tiene
+     * otra apertura (se permiten varias: bancos en una, cartera en otra), o null si no hay nada
+     * que confirmar. La que generó el Cierre del Ejercicio ya trae todos los saldos: se rechaza.
+     */
+    public function validarTipoManual(array $cabecera, array $detalles, int $idEmpresa): ?string
+    {
+        $id = (int) ($cabecera['id'] ?? 0);
+        $previo = $id > 0 ? $this->repository->getDetalleAsiento($id, $idEmpresa) : null;
+        if ($previo === []) {
+            throw new \Exception('Asiento no encontrado.'); // no existe o es de otra empresa
+        }
+        $origen = (string) (($previo ?? $cabecera)['modulo_origen'] ?? '') ?: 'manual';
+        $tipo = strtolower(trim((string) ($cabecera['tipo_comprobante'] ?? '')));
+        $esApertura = $origen === 'manual' && $tipo === 'apertura';
+
+        $this->rules->validarTipoManual($previo, $origen, $tipo, $esApertura
+            ? $this->repository->getCodigosFueraDeBalance(array_column($detalles, 'id_cuenta_contable'), $idEmpresa)
+            : []);
+
+        $anio = (int) substr((string) ($cabecera['fecha_asiento'] ?? ''), 0, 4);
+        $yaEra = $previo !== null
+            && strtolower(trim((string) ($previo['tipo_comprobante'] ?? ''))) === 'apertura'
+            && (int) substr((string) ($previo['fecha_asiento'] ?? ''), 0, 4) === $anio;
+        if (!$esApertura || $yaEra || $anio === 0) {
+            return null;
+        }
+        $otras = $this->repository->getAperturasDelAnio($idEmpresa, $anio, $id);
+        if (!$otras) {
+            return null;
+        }
+        $lista = implode(', ', array_map(static fn (array $a): string => $a['numero_comprobante'] . ' del '
+            . date('d-m-Y', (int) strtotime((string) $a['fecha_asiento'])), array_slice($otras, 0, 5)));
+        if (in_array(\App\Helpers\CierreEjercicioSql::ORIGEN_APERTURA, array_column($otras, 'modulo_origen'), true)) {
+            throw new \Exception("El Cierre del Ejercicio ya generó la apertura de {$anio} ({$lista}): otra duplicaría los saldos.");
+        }
+        return "Ya hay un asiento de apertura en {$anio}: {$lista}. Si registra los mismos saldos, se sumarán dos veces.";
+    }
+
     public function anular(int $idAsiento, int $idEmpresa, int $idUsuario): void
     {
         $asiento = $this->repository->getDetalleAsiento($idAsiento, $idEmpresa);

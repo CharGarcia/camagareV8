@@ -31,8 +31,14 @@
                         </div>
                         <div class="col-md-3">
                             <label class="form-label small fw-medium mb-1">Tipo Comprobante</label>
+                            <!-- Solo en asientos manuales; en los demás se ve el tipo, sin poder cambiarlo. -->
+                            <select class="form-select form-select-sm d-none" id="asiento_tipo_select" onchange="window.ASIENTO_cambiarTipo(this.value)">
+                                <option value="diario">Diario</option>
+                                <option value="apertura">Apertura (saldos iniciales)</option>
+                            </select>
                             <input type="text" class="form-control form-control-sm bg-light text-capitalize" id="asiento_tipo_label" readonly tabindex="-1">
                             <input type="hidden" id="asiento_tipo" name="tipo_comprobante">
+                            <div class="form-text small mt-1 d-none" id="asiento_tipo_ayuda">Solo cuentas de activo, pasivo y patrimonio. Use la fecha en que empieza, normalmente el 01-01.</div>
                         </div>
                         <div class="col-md-3">
                             <label class="form-label small fw-medium mb-1">Nro. Comprobante</label>

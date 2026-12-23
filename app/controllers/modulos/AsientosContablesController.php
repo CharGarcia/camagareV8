@@ -572,6 +572,7 @@ class AsientosContablesController extends BaseModuloController
                 exit;
             }
 
+            $this->cortarPorTipoManual($data, $idEmpresa);
             $id = $this->service->guardarAsiento($data['cabecera'], $data['detalles'], $idEmpresa, $idUsuario, true);
             if ($this->hayDescuadreDocumento($cuadre)) {
                 $this->service->registrarDescuadreConfirmado($id, $cuadre, $idEmpresa, $idUsuario);
@@ -615,6 +616,7 @@ class AsientosContablesController extends BaseModuloController
             // edicionManual = true: lo guarda una persona, así que queda marcado y el módulo
             // dueño del documento ya no lo regenera desde el builder al reguardar el documento
             // (se revierte con restaurarAutomaticoAjax).
+            $this->cortarPorTipoManual($data, $idEmpresa);
             $id = $this->service->guardarAsiento($data['cabecera'], $data['detalles'], $idEmpresa, $idUsuario, true);
             if ($this->hayDescuadreDocumento($cuadre)) {
                 $this->service->registrarDescuadreConfirmado($id, $cuadre, $idEmpresa, $idUsuario);
@@ -625,6 +627,19 @@ class AsientosContablesController extends BaseModuloController
             echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
         }
         exit;
+    }
+
+    /** Valida el tipo Diario / Apertura; si hay algo que confirmar y no se confirmó, responde y termina. */
+    private function cortarPorTipoManual(array $data, int $idEmpresa): void
+    {
+        $aviso = $this->service->validarTipoManual($data['cabecera'], $data['detalles'], $idEmpresa);
+        if ($aviso !== null && empty($_POST['confirmar_apertura'])) {
+            echo json_encode([
+                'ok' => false, 'requiere_confirmacion' => true, 'campo_confirmar' => 'confirmar_apertura',
+                'titulo' => 'Ya hay una apertura en ese año', 'mensaje' => $aviso,
+            ]);
+            exit;
+        }
     }
 
     public function restablecer(): void

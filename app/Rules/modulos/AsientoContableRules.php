@@ -125,6 +125,38 @@ class AsientoContableRules
         }
     }
 
+    /**
+     * Tipo de un asiento que guarda una persona: en los manuales se elige Diario o Apertura; en
+     * los que vienen de un documento, del cierre o de la migración no se puede cambiar.
+     *
+     * @param array|null $previo         Cabecera guardada (null = asiento nuevo).
+     * @param string[]   $fueraDeBalance Códigos usados que no son de activo, pasivo ni patrimonio.
+     */
+    public function validarTipoManual(?array $previo, string $origen, string $tipo, array $fueraDeBalance): void
+    {
+        $tipoPrevio = $previo === null ? null : strtolower(trim((string) ($previo['tipo_comprobante'] ?? '')));
+        if ($origen !== 'manual') {
+            if ($tipoPrevio === null ? $tipo === 'apertura' : $tipo !== $tipoPrevio) {
+                throw new \Exception('El tipo de comprobante solo se puede elegir en los asientos manuales.');
+            }
+            return;
+        }
+        if ($tipo !== $tipoPrevio) {
+            if (!in_array($tipo, ['diario', 'apertura'], true)
+                || ($tipoPrevio !== null && !in_array($tipoPrevio, ['diario', 'apertura'], true))) {
+                throw new \Exception('Un asiento manual solo puede ser de tipo Diario o Apertura.');
+            }
+            if (($previo['estado'] ?? '') === 'anulado') {
+                throw new \Exception('No se puede cambiar el tipo de un asiento anulado.');
+            }
+        }
+        if ($tipo === 'apertura' && $fueraDeBalance) {
+            throw new \Exception('Un asiento de apertura solo lleva cuentas de activo, pasivo y patrimonio. Quite: '
+                . implode(', ', array_slice($fueraDeBalance, 0, 8)) . (count($fueraDeBalance) > 8 ? '…' : '')
+                . '. Los ingresos, costos y gastos van en un asiento de tipo Diario.');
+        }
+    }
+
     /** Mayúsculas y espacios no cuentan como cambio: «Pago  luz» y «pago luz» son el mismo concepto. */
     private function normalizarConcepto(string $concepto): string
     {
