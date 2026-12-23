@@ -6,7 +6,7 @@ ruta_modulo: modulos/asistente-whatsapp-config
 tipo: modulo
 visibilidad: todos
 etiquetas: char, asistente char, asistente whatsapp, bot whatsapp, inteligencia artificial, ia, chatbot, consultar por whatsapp, stock por whatsapp, saldo de clientes por whatsapp, ventas por whatsapp, créditos, creditos del asistente, modo propio, modo compartido, aviso de privacidad, habilitar usuarios, reportes por whatsapp, probar asistente, aviso de créditos, facturar por whatsapp, pedidos por whatsapp, proformas por whatsapp, confirmar con sí, monto máximo, serie por whatsapp, foto de pedido, notas de voz, clave de openai, audio, paquete de créditos, comprar créditos, solicitar créditos, más créditos, reportes programados, cobro por whatsapp, cobrar facturas por whatsapp, ingreso por whatsapp, enviar al sri por whatsapp, factura en borrador
-version: 1.8
+version: 1.9
 orden: 12
 estado: activo
 ---
@@ -209,6 +209,8 @@ enviarlo, *Foto* cuando leyó una foto, *Nota de voz* cuando escuchó un audio y
   hasta un año. Salen solo documentos de producción.
 - Los créditos del plan se renuevan el 1.º de cada mes y **no se acumulan**. Un paquete extra
   vence al cerrar el mes siguiente a la compra. Se gasta primero lo que vence antes.
+- Si CaMaGaRe le cambia el plan (o, en modo propio, usted cambia el límite del mes), el valor nuevo
+  rige **desde ese momento**, menos lo que ya se consumió en el mes.
 - Al quedar menos del 20 %, el asistente lo avisa al final de cada respuesta. Sin créditos,
   responde que se llegó al límite.
 - Un usuario puede enviar hasta 10 mensajes por minuto y 40 mensajes de conversación (sin
@@ -270,3 +272,4 @@ enviarlo, *Foto* cuando leyó una foto, *Nota de voz* cuando escuchó un audio y
 - **1.7** — El asistente se llama **Char**: se presenta así y cada respuesta por WhatsApp empieza con
   «🤖 Char» (18-12-2026).
 - **1.8** — Los cobros por WhatsApp incluyen los **saldos iniciales** de cartera (21-12-2026).
+- **1.9** — El cambio de plan o de límite se refleja de inmediato en los créditos del mes (23-12-2026).

@@ -201,6 +201,9 @@ class AsistenteConfigService
             $this->log->registrar($idUsuario, $idEmpresa, 'ACTUALIZAR', 'asistente_config_empresa', null, $antes,
                 $this->repo->configEmpresa($idEmpresa));
         });
+        // El plan nuevo rige desde ya: iguala la bolsa del mes y refresca el aviso del navbar.
+        $this->creditos->saldo($idEmpresa);
+        AsistenteCreditosService::olvidarAviso($idEmpresa);
     }
 
     public function agregarCreditos(int $idEmpresa, string $tipo, mixed $creditos, string $nota, int $idUsuario): void

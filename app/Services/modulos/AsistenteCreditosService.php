@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\modulos;
 
 use App\core\Database;
+use App\Helpers\Cache;
 use App\repositories\modulos\AsistenteWhatsappRepository;
 
 /**
@@ -16,7 +17,8 @@ use App\repositories\modulos\AsistenteWhatsappRepository;
  * empresa (§8 de CLAUDE.md), en su propia transacción.
  *
  *  - Plan: se crea la bolsa del mes la primera vez que se usa en ese mes y vence
- *    ese mismo mes (no se acumula).
+ *    ese mismo mes (no se acumula). Si cambia el plan (o sus créditos, o el límite propio),
+ *    la bolsa del mes toma el valor nuevo y conserva lo ya consumido.
  *  - Paquete: vence al cerrar el mes siguiente a la compra (decisión 8).
  *  - Ajuste: bolsa de cortesía/corrección del superadmin, vence este mes.
  *  - Modo propio: solo controla si la empresa fijó un límite; sin límite no hay saldo.
@@ -153,6 +155,7 @@ class AsistenteCreditosService
     /** Paquete extra: vence al cerrar el mes siguiente a la compra. */
     public function agregarPaquete(int $idEmpresa, int $creditos, string $nota, int $idUsuario): int
     {
+        self::olvidarAviso($idEmpresa);
         $periodo = self::periodo();
         return $this->enTransaccion(function () use ($idEmpresa, $creditos, $nota, $idUsuario, $periodo) {
             $this->repo->bloquearCreditos($idEmpresa);
@@ -163,6 +166,7 @@ class AsistenteCreditosService
     /** Ajuste del superadmin (cortesía o corrección): vence este mes. */
     public function agregarAjuste(int $idEmpresa, int $creditos, string $nota, int $idUsuario): int
     {
+        self::olvidarAviso($idEmpresa);
         $periodo = self::periodo();
         return $this->enTransaccion(function () use ($idEmpresa, $creditos, $nota, $idUsuario, $periodo) {
             $this->repo->bloquearCreditos($idEmpresa);
@@ -170,13 +174,38 @@ class AsistenteCreditosService
         });
     }
 
+    /** Crea la bolsa del plan del mes o la iguala al plan vigente. Llamar con el candado tomado. */
     private function asegurarPlan(int $idEmpresa, ?array $config, string $periodo): void
     {
-        if (!self::controlado($config) || $this->repo->existeBolsaPlan($idEmpresa, $periodo)) {
+        if (!self::controlado($config)) {
             return;
         }
-        $this->repo->movimiento($idEmpresa, 'plan', self::creditosDelMes($config), $periodo, $periodo, null, null,
-            ($config['modo'] ?? '') === 'compartido' ? 'Plan ' . ($config['plan_nombre'] ?? '') : 'Límite propio', null);
+        $bolsa = $this->repo->bolsaPlan($idEmpresa, $periodo);
+        if ($bolsa && (int) $bolsa['creditos'] === self::creditosDelMes($config)) {
+            return;
+        }
+        if ($bolsa) {
+            // Se relee ya con el candado: la configuración recibida pudo leerse antes del cambio.
+            $config = $this->repo->configEmpresa($idEmpresa);
+            $sinPlan = ($config['modo'] ?? '') === 'compartido' && ($config['plan_creditos'] ?? null) === null;
+            if (!self::controlado($config) || $sinPlan || (int) $bolsa['creditos'] === self::creditosDelMes($config)) {
+                return;
+            }
+        }
+        $creditos = self::creditosDelMes($config);
+        $nota = ($config['modo'] ?? '') === 'compartido' ? 'Plan ' . ($config['plan_nombre'] ?? '') : 'Límite propio';
+        if ($bolsa) {
+            $this->repo->actualizarBolsaPlan((int) $bolsa['id'], $idEmpresa, $creditos, $nota . ' (antes ' . (int) $bolsa['creditos'] . ' créditos)');
+        } else {
+            $this->repo->movimiento($idEmpresa, 'plan', $creditos, $periodo, $periodo, null, null, $nota, null);
+        }
+        self::olvidarAviso($idEmpresa);
+    }
+
+    /** El aviso del navbar guarda el saldo 60 s: se descarta cuando cambian los créditos asignados. */
+    public static function olvidarAviso(int $idEmpresa): void
+    {
+        Cache::delete('cmg_asistente_saldo_' . $idEmpresa);
     }
 
     private function enTransaccion(callable $fn): mixed

@@ -5,8 +5,8 @@ categoria: Configuración
 ruta_modulo: config/asistente-whatsapp
 tipo: modulo
 visibilidad: superadmin
-etiquetas: char, asistente char, asistente whatsapp, número central, numero central, modo compartido, planes de créditos, paquetes de créditos, tope de gasto, costo ia, anthropic, haiku, webhook central, clave secreta, consumo por empresa, documentos por whatsapp, lectura de fotos, notas de voz, openai, transcripción, plantilla de reportes, solicitudes de paquetes, acreditar créditos, mismo número, número compartido, paginador de empresas, ayuda de campos
-version: 1.6
+etiquetas: cambiar de plan, subir de plan, no se actualizan los créditos, sin saldo después de cambiar el plan, char, asistente char, asistente whatsapp, número central, numero central, modo compartido, planes de créditos, paquetes de créditos, tope de gasto, costo ia, anthropic, haiku, webhook central, clave secreta, consumo por empresa, documentos por whatsapp, lectura de fotos, notas de voz, openai, transcripción, plantilla de reportes, solicitudes de paquetes, acreditar créditos, mismo número, número compartido, paginador de empresas, ayuda de campos
+version: 1.7
 orden: 0
 estado: activo
 ---
@@ -117,6 +117,12 @@ propia pantalla; aquí solo se ve.
 - En el número central la **firma de Meta es siempre obligatoria**: un mensaje sin firma válida
   se rechaza.
 - Un plan con empresas asignadas no se puede eliminar; desactívelo.
+- **Cambiar de plan rige desde ese momento**, también para el mes en curso: la empresa pasa a tener
+  los créditos del plan nuevo **menos lo que ya consumió**. Ejemplo: usó los 30 del Básico y pasa a
+  Plus (150): le quedan 120. Si baja a un plan menor que lo ya usado, el plan queda en 0 hasta el mes
+  siguiente. Los paquetes y ajustes no se tocan.
+- Lo mismo ocurre al **editar los créditos de un plan**: cambia el mes en curso de **todas** las
+  empresas que lo tienen.
 - **Consumo y costos** muestra, por empresa, los mensajes, créditos y el costo de IA del mes. En
   modo propio el costo lo paga la empresa y no se muestra.
 - Cada cambio queda en el Log del sistema (sin los secretos).
@@ -182,3 +188,5 @@ propia pantalla; aquí solo se ve.
   mayúsculas, espacios ni signos (17-12-2026).
 - **1.6** — El asistente se llama **Char**: se presenta así y cada respuesta por WhatsApp empieza con
   «🤖 Char» (18-12-2026).
+- **1.7** — Corregido: al cambiar una empresa de plan, los créditos del mes en curso no se actualizaban
+  y el aviso seguía mostrando «sin créditos» hasta el mes siguiente (23-12-2026).

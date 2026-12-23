@@ -765,13 +765,23 @@ class AsistenteWhatsappRepository extends BaseRepository
         $this->db->prepare('SELECT pg_advisory_xact_lock(hashtext(:k))')->execute([':k' => 'asistente_creditos:' . $idEmpresa]);
     }
 
-    public function existeBolsaPlan(int $idEmpresa, string $periodo): bool
+    /** Bolsa del plan del mes (única por empresa y periodo) o null si aún no se crea. */
+    public function bolsaPlan(int $idEmpresa, string $periodo): ?array
     {
         $st = $this->db->prepare(
-            "SELECT 1 FROM asistente_creditos_movimientos WHERE id_empresa = :e AND periodo = :p AND tipo = 'plan' LIMIT 1"
+            "SELECT id, creditos FROM asistente_creditos_movimientos WHERE id_empresa = :e AND periodo = :p AND tipo = 'plan' LIMIT 1"
         );
         $st->execute([':e' => $idEmpresa, ':p' => $periodo]);
-        return (bool) $st->fetchColumn();
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /** Cambia los créditos que da la bolsa del plan; sus consumos no se tocan. */
+    public function actualizarBolsaPlan(int $idBolsa, int $idEmpresa, int $creditos, string $nota): void
+    {
+        $this->db->prepare(
+            "UPDATE asistente_creditos_movimientos SET creditos = :c, nota = :n
+              WHERE id = :id AND id_empresa = :e AND tipo = 'plan'"
+        )->execute([':c' => $creditos, ':n' => mb_substr($nota, 0, 250), ':id' => $idBolsa, ':e' => $idEmpresa]);
     }
 
     public function movimiento(int $idEmpresa, string $tipo, int $creditos, string $periodo, ?string $vence,
