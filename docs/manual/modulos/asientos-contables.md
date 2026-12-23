@@ -6,7 +6,7 @@ ruta_modulo: modulos/asientos_contables
 tipo: modulo
 visibilidad: todos
 etiquetas: cargar balances, importar balance desde excel, balance inicial, asiento de apertura, vengo de otro sistema, empezar a mitad de año, saldos de otro sistema, asientos, por palabra clave, crear regla desde el aviso, muchos items sin cuenta, items parecidos, cuenta eliminada, cuenta configurada no funciona, asiento contable, diario, debe, haber, partida doble, cuadrado, comprobante, contabilidad, imprimir, pdf, excel, documento origen, cuadre con el documento, total de la factura, cuenta por cobrar, cartera, editar asiento desde el documento, pestaña asiento contable, editado a mano, restaurar asiento automático, permisos de contabilidad, documentos migrados, migración, sistema anterior, buscar asiento, buscador, filtros, filtrar asientos, buscar por cuenta, buscar por referencia, libro diario, chips, asiento descuadrado, búsqueda lenta, se queda buscando, filtrar por origen, origen del asiento, módulo de origen, vista previa, costo de ventas, asiento sin costo, duplicar asiento, copiar asiento, clonar asiento, repetir asiento, centro de costo sugerido, proyecto sugerido, cambiar centro de costo desde el documento, cambiar proyecto desde la compra, período cerrado, no generar asientos de años anteriores, excluir año, ingreso sin valor, egreso sin valor, cheques anulados, siempre salen pendientes, vuelve a pedir generar, dice que se generaron y siguen pendientes, no puedo editar el asiento, no aparecen las cuentas, buscador de cuentas vacío, de qué documento es el asiento, nota de crédito en compras, factura de compra, asiento de apertura, cambiar cuenta de la apertura, editar apertura del ejercicio, asignar cuenta desde el aviso, configurar cuenta de gasto, cuenta de costo del proveedor, falta subtotal factura de compras, asignar cuenta al proveedor, asignar cuenta al cliente, cuenta por cobrar del cliente, cuenta de ingreso, forma de pago sin cuenta, concepto sin cuenta, cuenta por ítem, muchos pendientes, asignar a todos, pestañas del aviso, ver por categoría, cuenta por categoría, cuenta por marca, cuenta por producto, volver a generar, que compró el proveedor, items comprados, que cuenta asignar, propina en venta, factura en cero, factura con total cero, pide cuenta de propina, saldo inicial, saldo anterior, botón saldos, ver saldos de la cuenta, saldo de la cuenta antes del asiento, saldo final, saldo después del asiento, lista de cuentas recortada, no se ve la lista de cuentas, lista de cuentas dentro de la tarjeta, borrador sin asiento, factura en borrador, documento migrado sin enlazar, asiento histórico sin enlazar, documento sin asiento, asiento descuadrado, debe no cuadra con haber, egreso con nota de crédito no cuadra, ajuste asistido, asistente ia, ajuste ia
-version: 1.73
+version: 1.74
 orden: 20
 estado: activo
 ---
@@ -812,9 +812,13 @@ asientos:
 3. Suba el archivo, indique la **fecha del saldo final** y pulse **Revisar**. Se ven los
    asientos que se crearán, cada cuenta con su movimiento y la utilidad, para
    compararla con la del sistema anterior. Todavía no se graba nada.
-4. Pulse **Crear asientos en borrador**.
-5. Abra cada asiento, revíselo y pulse **Guardar Asiento**: ahí queda contabilizado.
-   Mientras esté en borrador no sale en los balances.
+4. Pulse **Crear asientos** y elija cómo quedan:
+   - **Contabilizar ahora**: los saldos salen de inmediato en los balances.
+   - **Dejar en borrador**: para revisarlos antes. Abra cada asiento y pulse **Guardar
+     Asiento**: ahí queda contabilizado. Mientras esté en borrador no sale en los balances.
+
+   Si la revisión mostró avisos (por ejemplo, que ya hay asientos en el año), la pregunta
+   los repite: compruébelos antes de contabilizar.
 
 ### Tenga en cuenta
 
@@ -928,6 +932,7 @@ genera el módulo **Cierre del Ejercicio**.
 
 ## Historial de cambios
 
+- **1.74** (23-12-2026) — **Cargar balances** pregunta al crear si los asientos se contabilizan de una vez o quedan en borrador.
 - **1.73** (23-12-2026) — El botón **Cargar balances** pasa junto al buscador, al lado del botón de columnas.
 - **1.72** (23-12-2026) — Nuevo botón **Cargar balances**: con un Excel de saldos iniciales y finales crea en borrador el asiento de apertura y el del movimiento del año, para empresas que llegan de otro sistema con el año empezado.
 - **1.71** (23-12-2026) — Corregido el **PDF** de los asientos con muchas líneas: desde la segunda hoja las filas salían unas encima de otras. Ahora continúa en las hojas que hagan falta, con los títulos de las columnas en cada una, y sale más rápido.

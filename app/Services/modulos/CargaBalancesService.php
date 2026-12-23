@@ -20,7 +20,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 /**
  * Carga de balances desde Excel (Asientos Contables → Cargar balances), para empresas que
  * llegan de otro sistema con el año empezado. Del saldo inicial y final de cada cuenta crea dos
- * asientos en borrador: la apertura al 01-01 y el movimiento hasta la fecha de corte, con los
+ * asientos, en borrador o contabilizados según se elija: la apertura al 01-01 y el movimiento hasta la fecha de corte, con los
  * ingresos y gastos acumulados. Sin la apertura sirve para cargar el año mes a mes.
  */
 class CargaBalancesService
@@ -97,12 +97,14 @@ class CargaBalancesService
     }
 
     /**
-     * Crea los asientos en borrador. Vuelve a leer y validar el archivo: no confía en la revisión.
+     * Crea los asientos, contabilizados o en borrador. Vuelve a leer y validar el archivo: no confía
+     * en la revisión. Si la carga ya se hizo, devuelve los asientos con el estado con que se crearon.
      *
-     * @return array{asientos:list<array{id:int, numero:string, tipo:string, fecha:string}>, repetido:bool}
+     * @return array{asientos:list<array{id:int, numero:string, tipo:string, fecha:string, estado:string}>, repetido:bool}
      */
-    public function crear(?array $archivo, string $fechaCorte, bool $conApertura, int $idEmpresa, int $idUsuario, string $token): array
+    public function crear(?array $archivo, string $fechaCorte, bool $conApertura, int $idEmpresa, int $idUsuario, string $token, bool $contabilizar = false): array
     {
+        $estado = $contabilizar ? 'contabilizado' : 'borrador';
         $corte = $this->rules->validarFechaCorte($fechaCorte);
         $ruta = $this->rules->validarArchivo($archivo);
         $leido = $this->leer($ruta, $idEmpresa);
@@ -134,10 +136,10 @@ class CargaBalancesService
                 }
                 $id = $svc->guardarAsiento([
                     'fecha_asiento' => $a['fecha'], 'tipo_comprobante' => $a['tipo'], 'concepto' => $a['concepto'],
-                    'estado' => 'borrador', 'modulo_origen' => 'manual', 'observaciones' => 'Cargado desde Excel: ' . $nombre,
+                    'estado' => $estado, 'modulo_origen' => 'manual', 'observaciones' => 'Cargado desde Excel: ' . $nombre,
                 ], $lineas, $idEmpresa, $idUsuario, true);
                 $asientos[] = ['id' => $id, 'numero' => (string) ($svc->getDetalleAsiento($id, $idEmpresa)['numero_comprobante'] ?? ''),
-                    'tipo' => $a['tipo'], 'fecha' => $a['fecha']];
+                    'tipo' => $a['tipo'], 'fecha' => $a['fecha'], 'estado' => $estado];
             }
             $this->log->registrar($idUsuario, $idEmpresa, 'cargar_balances', 'asientos_contables_cabecera', $asientos[0]['id'], null, [
                 'archivo' => $nombre, 'sha256' => hash_file('sha256', $ruta), 'fecha_corte' => $corte, 'asientos' => $asientos,

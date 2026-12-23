@@ -1,7 +1,7 @@
 <?php
 /**
  * Ventana «Cargar balances»: saldos de otro sistema desde Excel → asiento de apertura y asiento
- * de movimiento, en borrador. JS: public/js/modulos/asientos_carga_balances.js.
+ * de movimiento; al crear pregunta si se contabilizan o quedan en borrador. JS: public/js/modulos/asientos_carga_balances.js.
  *
  * @var string $urlBaseModulo
  */
@@ -19,8 +19,9 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body small">
-                <p class="text-muted mb-2">Con el saldo inicial y el saldo final de cada cuenta se crean, en borrador, el asiento de
-                    apertura y el de movimiento, que incluye los ingresos, costos y gastos acumulados.</p>
+                <p class="text-muted mb-2">Con el saldo inicial y el saldo final de cada cuenta se crean el asiento de
+                    apertura y el de movimiento, que incluye los ingresos, costos y gastos acumulados. Al crearlos puede
+                    contabilizarlos de una vez o dejarlos en borrador.</p>
                 <form id="formCargarBalances" class="d-flex flex-wrap align-items-start gap-3 border rounded-3 p-2 mb-2">
                     <div>
                         <label class="form-label small fw-bold mb-1 d-block">1. Plantilla</label>
@@ -50,7 +51,7 @@
             </div>
             <div class="modal-footer py-2">
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
-                <button type="button" class="btn btn-sm btn-success" id="cb-crear" disabled><i class="bi bi-check-lg me-1"></i>Crear asientos en borrador</button>
+                <button type="button" class="btn btn-sm btn-success" id="cb-crear" disabled><i class="bi bi-check-lg me-1"></i>Crear asientos</button>
             </div>
         </div>
     </div>

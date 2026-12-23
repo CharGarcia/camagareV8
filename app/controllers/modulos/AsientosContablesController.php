@@ -868,7 +868,7 @@ class AsientosContablesController extends BaseModuloController
         try {
             $svc = new \App\Services\modulos\CargaBalancesService();
             $data = ($_POST['accion'] ?? '') === 'crear'
-                ? $svc->crear($archivo, $corte, $conApertura, $idEmpresa, $idUsuario, (string) ($_POST['token_guardado'] ?? ''))
+                ? $svc->crear($archivo, $corte, $conApertura, $idEmpresa, $idUsuario, (string) ($_POST['token_guardado'] ?? ''), ($_POST['contabilizar'] ?? '') === '1')
                 : $svc->revisar($archivo, $corte, $conApertura, $idEmpresa);
             $this->json(['ok' => true, 'data' => $data]);
         } catch (\InvalidArgumentException $e) {
