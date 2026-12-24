@@ -12,8 +12,8 @@ class PronosticosRules
 {
     /** Documentos que se pueden pronosticar (tipos del Reporte de Ventas que son venta neta). */
     public const DOCUMENTOS = [
-        'TODOS'            => 'Facturas + Recibos − Notas de crédito',
-        'FACTURA_MENOS_NC' => 'Facturas − Notas de crédito',
+        'TODOS'            => 'Facturas + Recibos - Notas de crédito',
+        'FACTURA_MENOS_NC' => 'Facturas - Notas de crédito',
         'RECIBO'           => 'Solo recibos de venta',
     ];
 

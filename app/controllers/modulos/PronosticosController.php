@@ -253,7 +253,9 @@ class PronosticosController extends BaseModuloController
 
     /**
      * Listados que lleva la exportación de una pestaña, iguales a los de la pantalla. Cada uno:
-     * vista, título, cfg (columnas por medio) y filas (valores por clave de columna).
+     * título, cfg (columnas por medio), filas (valores por clave) y suma (columnas que totalizan).
+     *
+     * @return array{0: list<array>, 1: list<array>, 2: string} [listados, indicadores del PDF, nota al pie]
      */
     private function listados(string $pestana, array $ids, array $f): array
     {
@@ -375,7 +377,7 @@ class PronosticosController extends BaseModuloController
                 }
                 if ($libro === null) {
                     $libro = $svc->construirSpreadsheet($headers, $filas, $l['titulo'], ($empresa['nombre'] ?? '') . ' - Pronósticos',
-                        $this->describirFiltros($f) + ['Nota' => $nota], $formatos);
+                        $this->describirFiltros($f) + ($nota !== '' ? ['Nota' => $nota] : []), $formatos);
                 } else {
                     $svc->agregarHoja($libro, $headers, $filas, $l['titulo'], $formatos);
                 }

@@ -718,6 +718,55 @@ final class ColumnasReporte
                 ],
             ],
         ],
+        // Pronósticos: tablas de la pestaña Ventas (pronóstico y su precisión con meses ya
+        // cerrados) y mapa de temporadas. Las columnas de cada año dependen de los datos: no
+        // están aquí y siempre se muestran. «Ganancia» solo la ve quien puede ver el costo.
+        'modulos/pronosticos' => [
+            'titulo' => 'Pronósticos',
+            'icono'  => 'bi-graph-up',
+            'filtros' => [
+                'documento' => ['titulo' => 'Documentos', 'param' => ['tipo_documento' => 'TODOS']],
+                'alcance'   => ['titulo' => 'Establecimientos', 'nombre' => 'Establecimientos (solo en la matriz)', 'param' => ['alcance' => '']],
+                'vendedor'  => ['titulo' => 'Vendedor', 'param' => ['id_vendedor' => 0]],
+                'categoria' => ['titulo' => 'Categoría', 'param' => ['id_categoria' => 0]],
+            ],
+            'vistas' => [
+                'PRONOSTICO' => [
+                    'titulo' => 'Ventas: pronóstico', 'auto' => 'P', 'excel_propio' => true,
+                    'columnas' => [
+                        'mes'        => ['titulo' => 'Mes', 'ancho' => 16, 'fija' => true],
+                        'tipo'       => ['titulo' => 'Tipo', 'nombre' => 'Tipo (en curso / pronóstico)', 'alinear' => 'centro', 'ancho' => 11],
+                        'vendido'    => ['titulo' => 'Vendido', 'nombre' => 'Vendido hasta hoy', 'alinear' => 'der', 'ancho' => 13],
+                        'pronostico' => ['titulo' => 'Pronóstico', 'alinear' => 'der', 'ancho' => 14, 'fija' => true],
+                        'minimo'     => ['titulo' => 'Mínimo', 'alinear' => 'der', 'ancho' => 13, 'tip' => 'Parte baja del rango probable (8 de cada 10 casos caen dentro)'],
+                        'maximo'     => ['titulo' => 'Máximo', 'alinear' => 'der', 'ancho' => 13, 'tip' => 'Parte alta del rango probable (8 de cada 10 casos caen dentro)'],
+                        'anterior'   => ['titulo' => 'Mismo mes año anterior', 'corto' => 'Año anterior', 'alinear' => 'der', 'ancho' => 14],
+                        'variacion'  => ['titulo' => 'Variación', 'nombre' => 'Variación contra el año anterior (%)', 'alinear' => 'der', 'ancho' => 10],
+                        'ganancia'   => ['titulo' => 'Ganancia estimada', 'corto' => 'Ganancia', 'nombre' => 'Ganancia estimada (solo si el usuario puede verla)', 'alinear' => 'der', 'ancho' => 13],
+                    ],
+                ],
+                'PRECISION' => [
+                    'titulo' => 'Ventas: precisión con meses pasados', 'auto' => 'P', 'excel_propio' => true,
+                    'columnas' => [
+                        'mes'        => ['titulo' => 'Mes', 'ancho' => 20, 'fija' => true],
+                        'real'       => ['titulo' => 'Venta real', 'alinear' => 'der', 'ancho' => 18, 'fija' => true],
+                        'pronostico' => ['titulo' => 'Habría pronosticado', 'alinear' => 'der', 'ancho' => 20, 'fija' => true],
+                        'diferencia' => ['titulo' => 'Diferencia', 'alinear' => 'der', 'ancho' => 16],
+                        'desvio'     => ['titulo' => 'Desvío', 'nombre' => 'Desvío (%)', 'alinear' => 'der', 'ancho' => 12],
+                    ],
+                ],
+                'TEMPORADAS' => [
+                    'titulo' => 'Temporadas', 'auto' => 'L', 'excel_propio' => true,
+                    'columnas' => [
+                        'mes'      => ['titulo' => 'Mes', 'ancho' => 13, 'fija' => true],
+                        'promedio' => ['titulo' => 'Venta promedio', 'corto' => 'Promedio', 'alinear' => 'der', 'ancho' => 13],
+                        'indice'   => ['titulo' => 'Contra un mes normal', 'nombre' => 'Contra un mes normal (%)', 'alinear' => 'der', 'ancho' => 12, 'tip' => 'Cuánto más o menos se vende en ese mes, ya descontado el crecimiento del negocio'],
+                        'repite'   => ['titulo' => 'Se repite', 'nombre' => 'Se repite (años en que ocurrió)', 'alinear' => 'centro', 'ancho' => 10],
+                        'lectura'  => ['titulo' => 'Lectura', 'nombre' => 'Lectura (fuerte / débil / normal)', 'ancho' => 13],
+                    ],
+                ],
+            ],
+        ],
         // Reporte de Ingresos y Egresos: una vista por «Ver por» (más los movimientos de
         // anticipo de un cliente/proveedor). Cada medio conserva sus columnas de siempre y la
         // empresa solo decide cuáles ocultar (`no` = la columna no existe en ese medio). El

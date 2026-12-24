@@ -34,6 +34,10 @@ final class VendedoresModulo
             'titulo' => 'Cuentas por Cobrar',
             'icono'  => 'bi-wallet2',
         ],
+        'modulos/pronosticos' => [
+            'titulo' => 'Pronósticos',
+            'icono'  => 'bi-graph-up',
+        ],
     ];
 
     public static function catalogo(): array

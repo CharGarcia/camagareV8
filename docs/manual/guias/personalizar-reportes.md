@@ -5,7 +5,7 @@ categoria: Reportes
 tipo: guia
 visibilidad: todos
 etiquetas: personalizar reporte, solo para mí, para mí, mis columnas, personalizar para mi usuario, por usuario, toda la empresa, ocultar filtros, filtros visibles, quitar filtro, no quiero ver un filtro, filtros del reporte, candado de empresa, reportes de produccion, personalizar, columnas del reporte, ocultar columnas, mostrar columnas, quitar columna, no quiero ver una columna, columnas del pdf, columnas del excel, orientación del pdf, pdf horizontal, pdf vertical, hoja horizontal, hoja vertical, apaisado, retrato, configurar reporte, reporte por empresa, botón personalizar, no veo el botón personalizar, restablecer reporte, solo administradores, nivel 2, nivel 3, reporte de compras, reporte de ventas, cuentas por cobrar, cuentas por pagar, cartera, agregar columna, columna ruc, columna vendedor, raya, columna no disponible, reporte de cartera, estado de cuenta, reporte consolidado, flujo de caja, saldo acumulado, sin saldo, conciliacion bancaria, control bancario, movimientos del banco, estados financieros, balance, balance de comprobacion, quitar codigo de cuenta, ent. control, reporte de inventarios, consignaciones
-version: 2.6
+version: 2.7
 orden: 37
 estado: activo
 ---
@@ -58,6 +58,7 @@ orientación del PDF.
 | Declaración de IVA | Sí | Solo las columnas de la hoja *Detalle Casilleros* del Excel. El Resumen 104 es el formulario oficial del SRI y no cambia |
 | Estados Financieros | Sí | Situación financiera y resultados, de un periodo y por periodos: quitar la columna **Código** (pantalla y PDF) y **Ent. control** (pantalla), la columna **Cuadre** (pantalla, solo de un periodo), y la orientación del PDF. Las columnas de valores (niveles o meses) siempre se muestran. El Excel conserva su diseño |
 | Balance de Comprobación | Sí | Las columnas Código, Debe, Haber, Saldo Deudor y Saldo Acreedor (pantalla, Excel y PDF por separado) y la orientación del PDF |
+| Pronósticos | Sí | El pronóstico, la precisión con meses pasados y las temporadas (pantalla, Excel y PDF por separado) y la orientación del PDF. Las columnas de cada año siempre se muestran |
 
 En Cuentas por Cobrar y Cuentas por Pagar las vistas *Por cliente / Por
 proveedor*, *Por producto* y *Por antigüedad* tienen una estructura propia y no
@@ -161,6 +162,7 @@ en Cartera) no se pueden ocultar: sin ellos el reporte no tendría sentido.
 | Conciliación Bancaria | Flujo, Tipo, Cheques |
 | Flujo de Caja | Movimiento (real / proyectado) |
 | Reportes de producción | Fórmula, Bodega de destino, Usuario, Responsable, Producto fabricado, Insumo |
+| Pronósticos | Documentos, Establecimientos, Vendedor, Categoría |
 | Recorrido de usuarios | Tipo de acción |
 | Estados Financieros | Nivel, C. Costo, Proyecto |
 | Balance de Comprobación | Nivel, C. Costo, Proyecto |
@@ -202,6 +204,7 @@ opción elegida arriba. Pide confirmación antes de hacerlo.
 
 ## Historial de cambios
 
+- **2.7** (24-12-2026) — Disponible en **Pronósticos**.
 - **2.6** (23-12-2026) — Disponible en **Balance de Comprobación**.
 - **2.5** (22-12-2026) — **Estados Financieros**: también se puede ocultar la columna **Cuadre**.
 - **2.4** (16-12-2026) — **Reporte de Inventarios**: el botón Personalizar llega a todas las pestañas (Existencias, Movimientos, Valorización y Auditoría, además de Consignaciones); cada una abre en la vista que se está viendo.

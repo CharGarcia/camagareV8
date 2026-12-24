@@ -770,6 +770,14 @@ return [
         'id_submodulo' => 0,
         'legacy_rutas' => [],
     ],
+    'modulos/pronosticos' => [
+        // Pronóstico de ventas y mapa de temporadas (solo lectura; sin tablas propias, usa
+        // las consultas del Reporte de Ventas). Registrar el submódulo en submodulos_menu
+        // (id_modulo = 9, Reportes) con ruta = 'modulos/pronosticos', y actualizar este
+        // id_submodulo con el id real. Asignar permisos en /config/permisos-modulos.
+        'id_submodulo' => 0,
+        'legacy_rutas' => [],
+    ],
     'modulos/reporte_cartera' => [
         // Estado de cuenta cronológico (kardex) de un cliente o proveedor:
         // facturación/compras, cobros/pagos, retenciones y NC/ND, con saldo

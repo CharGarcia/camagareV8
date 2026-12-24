@@ -49,6 +49,17 @@ final class PestanasModulo
                 'rentabilidad' => ['icono' => 'bi-graph-up-arrow', 'titulo' => 'Rentabilidad (costo y utilidad)'],
             ],
         ],
+        // Pronósticos: «ganancia» no es una pestaña sino la parte de Ventas que revela el
+        // costo (margen y productos sin costo). Ver PronosticosController::puedeVerGanancia().
+        'modulos/pronosticos' => [
+            'titulo'   => 'Pronósticos',
+            'icono'    => 'bi-graph-up',
+            'pestanas' => [
+                'ventas'     => ['icono' => 'bi-graph-up',  'titulo' => 'Ventas'],
+                'temporadas' => ['icono' => 'bi-calendar3', 'titulo' => 'Temporadas'],
+                'ganancia'   => ['icono' => 'bi-cash-coin', 'titulo' => 'Ganancia estimada (costo y margen)'],
+            ],
+        ],
         // Pestañas del modal (General siempre se ve). Ver App\Traits\DimensionReporteTrait.
         'modulos/proyectos' => [
             'titulo'   => 'Proyectos',

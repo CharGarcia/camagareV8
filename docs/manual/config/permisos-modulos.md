@@ -7,7 +7,7 @@ tipo: modulo
 visibilidad: superadmin
 requiere_permiso_modulo: no
 etiquetas: permisos, accesos, roles, niveles, usuarios, modulos asignados, acceso total, buscar usuario, buscar por correo, buscar por cedula, identificacion, email, buscador, buscar empresa, ruc, razon social, nombre comercial, asignar empresa, empresa no asignada, crear usuario, invitacion, correo existente, pdf, imprimir, imprimir permisos, reporte de permisos, descargar permisos, acta de permisos, vendedores que puede ver, reporte de ventas por vendedor, supervisor de ventas, ver ventas de otros vendedores, jefe de ventas, pestañas que puede ver, ocultar pestañas, pestañas por usuario, pestañas del reporte de inventarios, no ve la pestaña, quitar pestaña a un usuario, vendedores que puede ver por reporte, ocultar vendedores a un usuario, limitar vendedores, coordinador de zona, ver solo algunos vendedores, acciones especiales, anular en el sri, permiso anular sri, casilla anular en el sri
-version: 1.19
+version: 1.20
 orden: 10
 estado: activo
 ---
@@ -106,7 +106,8 @@ configuración: **Reporte de Inventarios** (Existencias, Movimientos,
 Valorización, Consignaciones y Auditoría), **Proyectos** (Documentos y Avance) y
 **Centros de costo** (Documentos y Resumen) y **Reporte de Ventas** (Rentabilidad
 (costo y utilidad): las vistas de rentabilidad de *Agrupar por*, que muestran el
-costo de los productos). Sirve para que un usuario entre al
+costo de los productos) y **Pronósticos** (Ventas, Temporadas y *Ganancia
+estimada*, que muestra el margen y los productos sin costo). Sirve para que un usuario entre al
 reporte pero vea solo las pestañas que le corresponden: por ejemplo, un bodeguero
 con Existencias y Movimientos, sin Valorización ni Auditoría.
 
@@ -156,8 +157,8 @@ para anular documentos autorizados **en el SRI y en el sistema**
 ## Vendedores que puede ver por módulo (Reporte de Ventas)
 
 También solo para usuarios de **nivel 1**, aparece una tarjeta **Vendedores que
-puede ver** por cada módulo que admite limitar los vendedores. Hoy son dos:
-**Reporte de Ventas** y **Cuentas por Cobrar**, cada uno con su propia lista.
+puede ver** por cada módulo que admite limitar los vendedores. Hoy son tres:
+**Reporte de Ventas**, **Cuentas por Cobrar** y **Pronósticos**, cada uno con su propia lista.
 Sirve para que un usuario que ve toda la empresa en ese módulo vea únicamente
 los documentos de ciertos vendedores: por ejemplo, un coordinador de zona con
 los asesores de su zona.
@@ -289,6 +290,7 @@ cambio se aplica en la siguiente página que abra.
 
 ## Historial de cambios
 
+- **1.20** (24-12-2026) — **Pronósticos** se suma a las tarjetas **Pestañas que puede ver** (Ventas, Temporadas y Ganancia estimada) y **Vendedores que puede ver**.
 - **1.19** (24-12-2026) — En *Copiar permisos a otro usuario* y *Copiar desde otra empresa* vuelve a funcionar el buscador, y la confirmación muestra el nombre del usuario o de la empresa en lugar de su número interno.
 - **1.18** (22-12-2026) — **Modificar** y **Eliminar** de un administrador solo los cambia un superadministrador; tampoco se pueden copiar permisos hacia un administrador si quien copia no lo es.
 - **1.17** (22-12-2026) — Un superadministrador puede quitarle a un administrador (nivel 2) la acción especial **Anular en el SRI**, por empresa y módulo. Entre administradores no se puede cambiar, y quien no la tiene no puede dársela a otros.
