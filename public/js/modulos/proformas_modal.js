@@ -520,15 +520,21 @@
         }).join('');
     }
 
+    // Precio unitario con IVA que se muestra en la línea, con los decimales de la empresa y medio
+    // hacia arriba (8,50 × 15% = 9,78, no 9,77). Solo informativo: los totales salen del precio sin IVA.
+    function _precioConIva(precio, tasa) {
+        const f = Math.pow(10, decPrecio());
+        return (Math.round(parseFloat((precio * (1 + tasa / 100) * f).toPrecision(12))) / f).toFixed(decPrecio());
+    }
+
     function _crearFila(data = {}) {
         const idTarIva     = parseInt(data.id_tarifa_iva || 0);
         const tiva         = tivas().find(t => parseInt(t.id) === idTarIva);
-        const tasa         = parseFloat(tiva?.porcentaje || 0);
+        const tasa         = parseFloat(tiva?.porcentaje_iva || 0);
         const precioSinImp = parseFloat(data.precio_unitario || 0);
         const cant         = parseFloat(data.cantidad || 1);
         const desc         = parseFloat(data.descuento || 0);
         const base         = Math.max(0, r2(r2(cant * precioSinImp) - desc));
-        const precioConImp = precioSinImp * (1 + tasa / 100);
 
         const tr = document.createElement('tr');
         tr.className  = 'row-detalle';
@@ -565,7 +571,7 @@
         </td>
         <td>
             <input type="number" class="form-control form-control-sm input-detalle text-end input-precio-iva"
-                value="${precioConImp.toFixed(decPrecio())}" step="any" min="0">
+                value="${_precioConIva(precioSinImp, tasa)}" step="any" min="0">
         </td>
         <td>
             <div class="d-flex align-items-center">
@@ -746,7 +752,7 @@
 
         inpPrecio.addEventListener('input', () => {
             const t = parseFloat(selIva.value || 0);
-            inpPrecIva.value = (leerPrecio(inpPrecio) * (1 + t / 100)).toFixed(decPrecio());
+            inpPrecIva.value = _precioConIva(leerPrecio(inpPrecio), t);
             _recalcFila(tr);
         });
         inpPrecIva.addEventListener('input', () => {
@@ -757,7 +763,7 @@
         });
         selIva.addEventListener('change', () => {
             const t = parseFloat(selIva.value || 0);
-            inpPrecIva.value = (leerPrecio(inpPrecio) * (1 + t / 100)).toFixed(decPrecio());
+            inpPrecIva.value = _precioConIva(leerPrecio(inpPrecio), t);
             _recalcFila(tr);
         });
         tr.querySelector('.input-cantidad').addEventListener('input', () => _recalcFila(tr));
@@ -774,7 +780,7 @@
             const precioSel = parseFloat(selLista.selectedOptions[0]?.dataset.precio || 0);
             const t = parseFloat(selIva.value || 0);
             inpPrecio.value  = precioSel.toFixed(decPrecio());
-            inpPrecIva.value = (precioSel * (1 + t / 100)).toFixed(decPrecio());
+            inpPrecIva.value = _precioConIva(precioSel, t);
             _recalcFila(tr);
         });
 
