@@ -258,6 +258,17 @@ class VideoAyudaService
         }
     }
 
+    /** ¿Mostrar a este usuario el ícono de video en los módulos? Ante un fallo, se muestra. */
+    public static function iconoVisible(int $idUsuario): bool
+    {
+        try {
+            return !(new UsuarioPreferenciaService(new \App\repositories\UsuarioPreferenciaRepository()))->ocultaIconoVideo($idUsuario);
+        } catch (\Throwable $e) {
+            error_log('VideoAyudaService::iconoVisible: ' . $e->getMessage());
+            return true;
+        }
+    }
+
     /** Video compartido (activo y marcado «Se puede compartir») o null. */
     public function porTokenPublico(string $token): ?array
     {

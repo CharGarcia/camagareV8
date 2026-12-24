@@ -5,7 +5,7 @@ categoria: Configuración
 tipo: modulo
 visibilidad: superadmin
 etiquetas: videos de ayuda, gestion de videos, subir video, asociar video a modulo, ver video, compartir video, enlace publico, whatsapp, vistas
-version: 1.0
+version: 1.1
 orden: 0
 estado: activo
 ---
@@ -33,13 +33,13 @@ superadministrador puede hacerlo.
 | Orden | No | El número menor sale primero |
 | Estado | Sí | Un video inactivo no se ve en ningún sitio |
 | Archivo de video | Sí, al subir | Al editar, solo si quiere reemplazarlo |
-| Módulos donde se muestra | No | En esos módulos aparece el botón **Ver video** |
+| Módulos donde se muestra | No | En esos módulos aparece el ícono de video |
 | Se puede compartir | No | Permite enviar el video con un enlace público |
 
 ## Módulos donde se muestra
 
-Un video puede ir en varios módulos y un módulo puede tener varios videos. El botón
-aparece solo, junto al título del módulo. No sale en las pantallas que no usan la
+Un video puede ir en varios módulos y un módulo puede tener varios videos. El ícono
+aparece solo, junto al título del módulo, y cada usuario puede ocultarlo. No sale en las pantallas que no usan la
 barra superior del sistema: punto de venta, mesas y cocina.
 
 ## Compartir con un enlace
@@ -60,11 +60,13 @@ que son anónimas. Recargar la página no suma otra vista.
 
 ## Errores frecuentes
 
-- **No aparece «Ver video» en un módulo**: revise que el video esté activo y que ese
-  módulo esté marcado.
+- **No aparece el ícono de video en un módulo**: revise que el video esté activo, que ese
+  módulo esté marcado y que el usuario no lo haya ocultado (se reactiva en el visor, con
+  **Mostrar ícono en los módulos**).
 - **No aparecen los botones de WhatsApp y copiar**: falta activar **Se puede compartir**
   o el video está inactivo.
 
 ## Historial de cambios
 
+- **1.1** — En los módulos se muestra solo el ícono, y cada usuario puede ocultarlo.
 - **1.0** — Módulos donde se muestra cada video, enlace público para compartir y conteo de vistas del enlace.

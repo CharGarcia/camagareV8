@@ -4,23 +4,32 @@ resumen: Ver el video del módulo en el que está, buscar los demás y enviarlos
 categoria: Primeros pasos
 tipo: guia
 visibilidad: todos
-etiquetas: video, videos, ver video, tutorial, ayuda, aprender, como se hace, compartir video, enviar video, whatsapp, enlace, link, copiar enlace
-version: 1.0
+etiquetas: video, videos, ver video, tutorial, ayuda, aprender, como se hace, compartir video, enviar video, whatsapp, enlace, link, copiar enlace, icono de video, ocultar icono, quitar icono
+version: 1.1
 orden: 2
 estado: activo
 ---
 
 El sistema tiene videos cortos que muestran paso a paso cómo se hace cada tarea.
 
-## El botón «Ver video» de cada módulo
+## El ícono de video de cada módulo
 
-Cuando un módulo tiene un video de ayuda, junto a su título aparece el botón rojo
-**Ver video** (en el celular, solo el ícono). El video se abre en una ventana sobre
-la misma pantalla, sin perder lo que está haciendo.
+Cuando un módulo tiene un video de ayuda, junto a su título aparece un ícono rojo
+de reproducción. Al pulsarlo, el video se abre en una ventana sobre la misma pantalla,
+sin perder lo que está haciendo.
 
 Si el módulo tiene varios videos, la ventana muestra la lista para elegir.
 
-Si no ve el botón, ese módulo todavía no tiene video.
+Si no ve el ícono, ese módulo todavía no tiene video o usted lo ocultó.
+
+## Ocultar el ícono o volver a mostrarlo
+
+- **Ocultarlo**: abra el video desde el ícono y pulse **No mostrar este ícono**.
+- **Volver a mostrarlo**: abra **Videos de ayuda** en la barra superior y active
+  **Mostrar ícono en los módulos**.
+
+El cambio vale para todos los módulos y todas sus empresas, y solo para usted. Los
+videos siguen disponibles en la barra superior.
 
 ## Ver todos los videos
 
@@ -46,4 +55,5 @@ Si no aparecen esos botones, ese video no está autorizado para compartirse.
 
 ## Historial de cambios
 
+- **1.1** — En los módulos se muestra solo el ícono, y cada usuario puede ocultarlo.
 - **1.0** — Versión inicial: botón «Ver video» en los módulos y envío por WhatsApp.

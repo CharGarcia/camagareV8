@@ -8,6 +8,7 @@
  */
 $base = rtrim(BASE_URL ?? '', '/');
 $esSuperadmin = !empty($esSuperadmin);
+$iconoVisible = $iconoVisible ?? true;
 ?><!DOCTYPE html>
 <html lang="es">
 <head>
@@ -54,7 +55,11 @@ $esSuperadmin = !empty($esSuperadmin);
                 <small class="text-white-50">Videos de ayuda del sistema</small>
             </div>
         </div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-3">
+            <div class="form-check form-switch mb-0 small" title="Ícono de video junto al título de los módulos que tienen video">
+                <input class="form-check-input" type="checkbox" role="switch" id="va-icono-modulos"<?= $iconoVisible ? ' checked' : '' ?>>
+                <label class="form-check-label" for="va-icono-modulos">Mostrar ícono en los módulos</label>
+            </div>
             <?php if ($esSuperadmin): ?>
             <a href="<?= $base ?>/videos-ayuda/gestion" class="btn btn-light btn-sm">
                 <i class="bi bi-gear-fill me-1"></i>Administrar
@@ -232,6 +237,25 @@ $esSuperadmin = !empty($esSuperadmin);
               likeBtn.disabled = false;
               likeBtn.style.opacity = '1';
           });
+    });
+
+    var iconoChk = document.getElementById('va-icono-modulos');
+    iconoChk.addEventListener('change', function () {
+        var fd = new FormData();
+        fd.append('mostrar', iconoChk.checked ? '1' : '0');
+        iconoChk.disabled = true;
+        fetch(base + '/videos-ayuda/icono-modulos', {
+            method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(function (r) { return r.json(); })
+          .then(function (res) {
+              if (!res || !res.ok) throw new Error();
+              showToast(iconoChk.checked ? 'El ícono se verá en los módulos con video.' : 'Ícono oculto en los módulos.', 'ok');
+          })
+          .catch(function () {
+              iconoChk.checked = !iconoChk.checked;
+              showToast('No se pudo guardar. Intenta de nuevo.', 'error');
+          })
+          .then(function () { iconoChk.disabled = false; });
     });
 
     // Registrar la vista al iniciar la reproducción (una vez por video por sesión de página).

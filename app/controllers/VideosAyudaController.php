@@ -47,7 +47,25 @@ class VideosAyudaController extends Controller
         $this->view('videosAyuda.visor', [
             'titulo'      => 'Videos de ayuda',
             'esSuperadmin' => $this->esSuperadmin(),
+            'iconoVisible' => VideoAyudaService::iconoVisible((int) ($_SESSION['id_usuario'] ?? 0)),
         ]);
+    }
+
+    /** Muestra u oculta, para el usuario en sesión, el ícono de video de los módulos. */
+    public function iconoModulos(): void
+    {
+        $this->prepararJson();
+        $this->requireAuth();
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            $this->json(['ok' => false, 'error' => 'Método no permitido.'], 405);
+        }
+        try {
+            (new \App\Services\UsuarioPreferenciaService(new \App\repositories\UsuarioPreferenciaRepository()))
+                ->guardarOcultarIconoVideo((int) ($_SESSION['id_usuario'] ?? 0), ($_POST['mostrar'] ?? '1') !== '1');
+            $this->json(['ok' => true]);
+        } catch (\Throwable $e) {
+            $this->json(['ok' => false, 'error' => 'No se pudo guardar la preferencia.']);
+        }
     }
 
     /** JSON con los videos visibles (activos, no eliminados). */

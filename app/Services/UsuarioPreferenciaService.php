@@ -43,6 +43,7 @@ class UsuarioPreferenciaService
      *             accesos frecuentes y el dashboard primero si lo tiene) | 'dashboard'
      */
     public const SIN_EMPRESA = 0;
+    public const MODULO_VIDEOS = 'videos_ayuda';
     public const MODULO_MENU = 'menu_usuario';
     public const TIPOS_MENU = ['horizontal', 'horizontal_filas', 'vertical'];
 
@@ -53,6 +54,21 @@ class UsuarioPreferenciaService
         }
         $menu = $this->repository->obtenerPreferencias($idUsuario, self::SIN_EMPRESA, self::MODULO_MENU)['menu'] ?? [];
         return is_array($menu) ? $menu : [];
+    }
+
+    /** ¿El usuario ocultó el ícono de video junto al título de los módulos? (igual en todas sus empresas) */
+    public function ocultaIconoVideo(int $idUsuario): bool
+    {
+        return $idUsuario > 0
+            && !empty($this->repository->obtenerPreferencias($idUsuario, self::SIN_EMPRESA, self::MODULO_VIDEOS)['ocultar_icono']);
+    }
+
+    public function guardarOcultarIconoVideo(int $idUsuario, bool $ocultar): void
+    {
+        if ($idUsuario <= 0) {
+            throw new \Exception('Usuario inválido');
+        }
+        $this->repository->guardarPreferencia($idUsuario, self::SIN_EMPRESA, self::MODULO_VIDEOS, 'ocultar_icono', $ocultar ? '1' : '');
     }
 
     /** Mezcla los cambios con lo guardado; ignora claves y valores no válidos. */

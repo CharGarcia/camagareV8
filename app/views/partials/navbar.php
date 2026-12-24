@@ -30,15 +30,15 @@ if (($partesAyuda[0] ?? '') === 'modulos' && !empty($partesAyuda[1])) {
 }
 $urlManual = $base . '/documentacion' . ($rutaActualAyuda !== '' ? '?ruta=' . urlencode($rutaActualAyuda) : '');
 
-// VIDEO DE AYUDA del módulo abierto (se asocian en /videos-ayuda/gestion): botón «Ver video» junto
-// al título. No aplica en modo tarea de la Red Contable, que no tiene acceso a los videos.
+// VIDEO DE AYUDA del módulo abierto (se asocian en /videos-ayuda/gestion): ícono de video junto al
+// título, que cada usuario puede ocultar. No aplica en modo tarea de la Red Contable, que no tiene acceso a los videos.
 $videosModulo = empty($_SESSION['red_tarea'])
     ? \App\Services\VideoAyudaService::paraModulo($rutaActualAyuda)
     : [];
 $urlVideos = $base . '/videos-ayuda' . ($videosModulo ? '?v=' . $videosModulo[0]['id'] : '');
 $tituloVideos = $videosModulo ? 'Video de ayuda de esta pantalla' : 'Videos de ayuda';
 ?>
-<?php if ($videosModulo): ?>
+<?php if ($videosModulo && \App\Services\VideoAyudaService::iconoVisible((int) ($_SESSION['id_usuario'] ?? 0))): ?>
 <script>
     window.CMG_VIDEOS_BASE = <?= json_encode(rtrim((string) $base, '/')) ?>;
     window.CMG_VIDEOS_MODULO = <?= json_encode($videosModulo, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;

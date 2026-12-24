@@ -177,7 +177,7 @@ $fmtTam = static function ($bytes): string {
                                     </div>
                                     <?php endforeach; ?>
                                 </div>
-                                <small class="text-muted">En esos módulos aparece el botón «Ver video» junto al título.</small>
+                                <small class="text-muted">En esos módulos aparece el ícono de video junto al título.</small>
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label d-block">Compartir</label>
