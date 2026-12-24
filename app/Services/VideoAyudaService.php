@@ -209,11 +209,11 @@ class VideoAyudaService
     //  Módulos donde se muestra y enlace público
     // ────────────────────────────────────────────────────────────────────
 
-    /** Ruta comparable: en el menú conviven «modulos/x_y» y «modulos/x-y». Vacío si no es de módulo. */
+    /** Ruta comparable: en el menú conviven «modulos/x_y» y «modulos/x-y». Vacío si no es de módulo ni la pantalla de Inicio. */
     public static function normalizarRuta(string $ruta): string
     {
         $ruta = str_replace('_', '-', strtolower(trim($ruta, " /")));
-        return preg_match('#^modulos/[a-z0-9-]+$#', $ruta) ? $ruta : '';
+        return $ruta === VideoAyuda::RUTA_INICIO || preg_match('#^modulos/[a-z0-9-]+$#', $ruta) ? $ruta : '';
     }
 
     /**

@@ -52,7 +52,7 @@ $base = rtrim(BASE_URL ?? '', '/');
 <div class="inicio-encabezado">
     <img src="<?= $base ?>/image/logofinal.png" alt="CaMaGaRe ERP" class="inicio-encabezado__logo">
     <div class="inicio-encabezado__marca">
-        <p class="inicio-encabezado__titulo"><span class="fw-bold text-primary">CaMaGaRe</span> <span class="text-muted">ERP</span></p>
+        <p class="inicio-encabezado__titulo" data-titulo-video><span class="fw-bold text-primary">CaMaGaRe</span> <span class="text-muted">ERP</span></p>
         <p class="inicio-encabezado__acronimo">
             <span class="fw-bold text-dark">C</span>ontrol <span class="fw-bold text-dark">A</span>dministrativo ·
             <span class="fw-bold text-dark">M</span>anejo <span class="fw-bold text-dark">A</span>utomatizado ·

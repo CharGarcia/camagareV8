@@ -5,7 +5,7 @@ categoria: Primeros pasos
 tipo: guia
 visibilidad: todos
 etiquetas: video, videos, ver video, tutorial, ayuda, aprender, como se hace, compartir video, enviar video, whatsapp, enlace, link, copiar enlace, icono de video, signo de pregunta, interrogacion, ocultar icono, quitar icono, desactivar icono
-version: 1.6
+version: 1.7
 orden: 2
 estado: activo
 ---
@@ -17,6 +17,8 @@ El sistema tiene videos cortos que muestran paso a paso cómo se hace cada tarea
 Cuando un módulo tiene un video de ayuda, junto a su título aparece un ícono azul
 de reproducción con el texto **Video**. Al pulsarlo, el video se abre en una ventana
 sobre la misma pantalla, sin perder lo que está haciendo.
+
+La pantalla **Inicio** también puede tener su video, junto a **CaMaGaRe ERP**.
 
 Si el módulo tiene varios videos, la ventana muestra la lista para elegir.
 
@@ -65,6 +67,7 @@ Si no aparecen esos botones, ese video no está autorizado para compartirse.
 
 ## Historial de cambios
 
+- **1.7** — El botón «Video» puede salir también en la pantalla **Inicio**.
 - **1.6** — El botón «Video» sale también en Cargar documentos sri, Dashboard, Empresa, Citas, Campañas de WhatsApp y Balances consolidados.
 - **1.5** — El botón muestra un solo ícono, el de reproducción, con el texto «Video».
 - **1.4** — Junto al «?» se muestra también el ícono de reproducción.

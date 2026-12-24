@@ -10,6 +10,7 @@
     window.__CMG_videosModulo = true;
 
     var base = window.CMG_VIDEOS_BASE || '';
+    var esta = window.CMG_VIDEOS_RUTA === 'home' ? 'esta pantalla' : 'este módulo';
     var modalEl = null, modal = null, icono = null, globo = null, activo = null, contados = {};
 
     function crearModal() {
@@ -28,9 +29,9 @@
             '<div class="modal-footer py-2 justify-content-between"><div class="d-flex gap-1 flex-wrap" data-v="compartir"></div>' +
             '<div class="d-flex gap-1 flex-wrap"><div class="btn-group dropup"><button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" data-v="ocultar">' +
             '<i class="bi bi-eye-slash me-1"></i>Desactivar ícono</button><ul class="dropdown-menu dropdown-menu-end">' +
-            '<li><button type="button" class="dropdown-item" data-ocultar="modulo">Solo en este módulo</button></li>' +
+            '<li><button type="button" class="dropdown-item" data-ocultar="modulo">Solo en ' + esta + '</button></li>' +
             '<li><button type="button" class="dropdown-item" data-ocultar="todos">En todos los módulos</button></li></ul></div>' +
-            '<a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener" title="Manual de este módulo" href="' + base + '/documentacion?ruta=' + encodeURIComponent(window.CMG_VIDEOS_RUTA || '') + '">' +
+            '<a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener" title="Manual de ' + esta + '" href="' + base + '/documentacion?ruta=' + encodeURIComponent(window.CMG_VIDEOS_RUTA || '') + '">' +
             '<i class="bi bi-journal-bookmark me-1"></i>Leer el manual</a>' +
             '<a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener" href="' + base + '/videos-ayuda">' +
             '<i class="bi bi-collection-play me-1"></i>Todos los videos</a></div></div></div></div>';
@@ -99,7 +100,7 @@
               if (!res || !res.ok) throw new Error();
               if (icono) icono.remove();
               modal.hide();
-              avisar('success', 'El ícono ya no se mostrará en ' + (todos ? 'ningún módulo' : 'este módulo') + '. Para volver a verlo, abra Videos de ayuda en la barra superior y entre en «Íconos en los módulos».');
+              avisar('success', 'El ícono ya no se mostrará en ' + (todos ? 'ninguna pantalla' : esta) + '. Para volver a verlo, abra Videos de ayuda en la barra superior y entre en «Íconos en los módulos».');
           })
           .catch(function () { avisar('error', 'No se pudo guardar. Intente de nuevo.'); })
           .then(function () { btn.disabled = false; });
@@ -115,7 +116,7 @@
         if (!window.CMG_VIDEOS_AVISO || !window.bootstrap || document.querySelector('.modal.show, .swal2-container')) return;
         if (!icono || !icono.offsetParent) return;
         var c = document.createElement('div');
-        c.innerHTML = '<div class="mb-2"><strong>¿Necesitas ayuda?</strong><br>Mira aquí cómo se usa este módulo.</div>' +
+        c.innerHTML = '<div class="mb-2"><strong>¿Necesitas ayuda?</strong><br>Mira aquí cómo se usa ' + esta + '.</div>' +
             '<div class="text-end"><button type="button" class="btn btn-sm btn-primary py-0">Entendido</button></div>';
         c.querySelector('button').addEventListener('click', cerrarGlobo);
         // Va sobre el <i>: en el botón, Bootstrap tomaría su «title» como encabezado y lo quitaría.
@@ -136,8 +137,8 @@
     }
 
     function colocar() {
-        // Primer título de la página (h5; algunas pantallas usan h4), sin contar los de modales y paneles laterales.
-        var titulo = Array.prototype.find.call(document.querySelectorAll('.cmg-main-content h4, .cmg-main-content h5'), function (h) {
+        // Lugar marcado por la vista (Inicio no tiene h4/h5) o, si no hay, el primer título de la página (h5; algunas pantallas usan h4), sin contar los de modales y paneles laterales.
+        var titulo = document.querySelector('.cmg-main-content [data-titulo-video]') || Array.prototype.find.call(document.querySelectorAll('.cmg-main-content h4, .cmg-main-content h5'), function (h) {
             return !h.closest('.modal, .offcanvas');
         });
         if (!titulo) return;   // queda el botón de videos de la barra superior

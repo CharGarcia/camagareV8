@@ -207,8 +207,11 @@ class VideoAyuda extends BaseModel
 
     // ── Módulos donde se muestra y enlace público ───────────────────────
 
+    /** La pantalla de Inicio (/home/index) también puede mostrar videos, aunque no es un módulo del menú. */
+    public const RUTA_INICIO = 'home';
+
     /**
-     * Módulos del menú para elegir dónde se muestra un video.
+     * Pantalla de Inicio y módulos del menú, para elegir dónde se muestra un video.
      *
      * @return array<int,array{ruta:string,nombre_submodulo:string,nombre_modulo:string}>
      */
@@ -220,7 +223,8 @@ class VideoAyuda extends BaseModel
                 LEFT JOIN modulos_menu mm ON mm.id = sm.id_modulo
                 WHERE sm.status = 1 AND sm.ruta LIKE 'modulos/%'
                 ORDER BY mm.nombre_modulo, sm.nombre_submodulo, sm.ruta";
-        return $this->db->query($sql)->fetchAll(\PDO::FETCH_ASSOC);
+        $inicio = ['ruta' => self::RUTA_INICIO, 'nombre_submodulo' => 'Inicio', 'nombre_modulo' => 'Pantalla al ingresar'];
+        return array_merge([$inicio], $this->db->query($sql)->fetchAll(\PDO::FETCH_ASSOC));
     }
 
     /**
@@ -230,10 +234,11 @@ class VideoAyuda extends BaseModel
      */
     public function getModulosConVideo(): array
     {
-        $sql = "SELECT vm.ruta_modulo AS ruta, MIN(sm.nombre_submodulo) AS nombre
+        $sql = "SELECT vm.ruta_modulo AS ruta, COALESCE(MIN(sm.nombre_submodulo), 'Inicio') AS nombre
                 FROM videos_ayuda_modulos vm
                 INNER JOIN videos_ayuda v ON v.id = vm.id_video AND v.eliminado = FALSE AND v.estado = 'activo'
-                INNER JOIN submodulos_menu sm ON REPLACE(LOWER(sm.ruta), '_', '-') = vm.ruta_modulo AND sm.status = 1
+                LEFT JOIN submodulos_menu sm ON REPLACE(LOWER(sm.ruta), '_', '-') = vm.ruta_modulo AND sm.status = 1
+                WHERE sm.id IS NOT NULL OR vm.ruta_modulo = '" . self::RUTA_INICIO . "'
                 GROUP BY vm.ruta_modulo
                 ORDER BY nombre";
         return $this->db->query($sql)->fetchAll(\PDO::FETCH_ASSOC);

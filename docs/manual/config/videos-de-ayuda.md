@@ -5,7 +5,7 @@ categoria: Configuración
 tipo: modulo
 visibilidad: superadmin
 etiquetas: videos de ayuda, gestion de videos, subir video, asociar video a modulo, ver video, compartir video, enlace publico, whatsapp, vistas
-version: 1.6
+version: 1.7
 orden: 0
 estado: activo
 ---
@@ -33,7 +33,7 @@ superadministrador puede hacerlo.
 | Orden | No | El número menor sale primero |
 | Estado | Sí | Un video inactivo no se ve en ningún sitio |
 | Archivo de video | Sí, al subir | Al editar, solo si quiere reemplazarlo |
-| Módulos donde se muestra | No | En esos módulos aparece el botón **Video** |
+| Módulos donde se muestra | No | En esos módulos aparece el botón **Video**. También puede elegir la pantalla **Inicio** |
 | Se puede compartir | No | Permite enviar el video con un enlace público |
 
 ## Módulos donde se muestra
@@ -42,6 +42,9 @@ Un video puede ir en varios módulos y un módulo puede tener varios videos. El 
 aparece solo, junto al título del módulo, y cada usuario puede
 desactivarlo en los módulos que quiera. No sale en las pantallas que no usan la
 barra superior del sistema: punto de venta, mesas y cocina.
+
+La primera opción de la lista, **Inicio**, muestra el video en la pantalla que se abre
+al ingresar. Sirve para videos generales, como el de personalizar el sistema.
 
 ## Compartir con un enlace
 
@@ -69,6 +72,7 @@ que son anónimas. Recargar la página no suma otra vista.
 
 ## Historial de cambios
 
+- **1.7** — Un video se puede mostrar también en la pantalla **Inicio**.
 - **1.6** — El botón «Video» sale también en Cargar documentos sri, Dashboard, Empresa, Citas, Campañas de WhatsApp y Balances consolidados.
 - **1.5** — El botón muestra el ícono de reproducción con el texto «Video».
 - **1.4** — Junto al «?» se muestra también el ícono de reproducción.

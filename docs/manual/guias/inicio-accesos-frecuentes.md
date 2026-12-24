@@ -2,10 +2,11 @@
 titulo: Pantalla Inicio y accesos frecuentes
 resumen: Al ingresar, el sistema muestra como íconos las pantallas que más ha usado últimamente, con el Tablero primero si lo tiene asignado.
 categoria: Primeros pasos
+ruta_modulo: home
 tipo: guia
 visibilidad: todos
 etiquetas: inicio, pantalla de inicio, accesos frecuentes, accesos directos, atajos, mas usados, modulos mas usados, pantallas recientes, recientes, favoritos, al ingresar, al entrar, pagina principal, home, dashboard, tablero, entrar directo al dashboard, iconos grandes
-version: 1.0
+version: 1.1
 orden: 3
 estado: activo
 ---
@@ -14,6 +15,9 @@ Al ingresar al sistema se muestra la pantalla **Inicio**: arriba, un encabezado
 con el logo, **CaMaGaRe ERP** y su significado, y su nombre; debajo, una
 cuadrícula de íconos grandes con las pantallas que usted más ha usado últimamente en la
 empresa activa. Un clic y está dentro, sin buscar en el menú.
+
+Si junto a **CaMaGaRe ERP** aparece el botón **Video**, púlselo para ver un video de
+ayuda sin salir de esta pantalla.
 
 ## Qué es y para qué sirve
 
@@ -81,6 +85,7 @@ de las pantallas que tiene asignadas en la empresa activa.
 
 ## Historial de cambios
 
+- **1.1** (24-12-2026) — Botón **Video** en la pantalla Inicio, y el botón del manual abre este artículo.
 - **1.0** — Versión inicial: pantalla Inicio con los accesos frecuentes por
   usuario y empresa, con el Tablero primero para quien lo tiene asignado, y
   opción *Al ingresar mostrar* (Inicio o Dashboard) en Personalizar menú.

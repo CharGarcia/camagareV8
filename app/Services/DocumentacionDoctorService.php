@@ -106,7 +106,8 @@ class DocumentacionDoctorService
             }
 
             $ruta = $this->normalizarRuta((string) ($a['ruta_modulo'] ?? ''));
-            if ($ruta !== '' && !isset($rutasSistema[$ruta])) {
+            // La pantalla de Inicio existe aunque no sea un módulo del menú.
+            if ($ruta !== '' && $ruta !== \App\models\VideoAyuda::RUTA_INICIO && !isset($rutasSistema[$ruta])) {
                 $huerfanos[] = [
                     'slug'        => $slug,
                     'titulo'      => $titulo,

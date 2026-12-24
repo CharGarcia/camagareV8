@@ -27,6 +27,8 @@ if (($partesAyuda[0] ?? '') === 'modulos' && !empty($partesAyuda[1])) {
     $rutaActualAyuda = 'modulos/' . $partesAyuda[1];
 } elseif (($partesAyuda[0] ?? '') === 'config' && !empty($partesAyuda[1])) {
     $rutaActualAyuda = 'config/' . $partesAyuda[1];
+} elseif (($partesAyuda[0] ?? '') === 'home' && ($partesAyuda[1] ?? 'index') === 'index') {
+    $rutaActualAyuda = \App\models\VideoAyuda::RUTA_INICIO;
 }
 $urlManual = $base . '/documentacion' . ($rutaActualAyuda !== '' ? '?ruta=' . urlencode($rutaActualAyuda) : '');
 
