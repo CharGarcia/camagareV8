@@ -26,7 +26,7 @@ use App\Services\modulos\ReportePersonalizacionService;
 use App\Services\ReportService;
 
 /**
- * Pronósticos (Reportes): pestañas Ventas, Temporadas, Productos, Clientes, Precios, Compras,
+ * Pronósticos (Reportes): pestañas Ventas, Temporadas, Productos, Clientes, Precios de venta, Compras,
  * Precios de compra y Nómina. Solo lectura.
  */
 class PronosticosController extends BaseModuloController
@@ -340,7 +340,7 @@ class PronosticosController extends BaseModuloController
         $this->json($out);
     }
 
-    /** Pestaña Precios. Sin permiso de ganancia, el costo no se consulta ni viaja nada de él. */
+    /** Pestaña Precios de venta. Sin permiso de ganancia, el costo no se consulta ni viaja nada de él. */
     public function preciosAjax(): void
     {
         $this->requireLeer();
@@ -619,7 +619,7 @@ class PronosticosController extends BaseModuloController
             throw new \RuntimeException('Con estos filtros no hay historial suficiente para revisar precios.');
         }
         $lecturas = PronosticosService::LECTURAS_PRECIO;
-        [$titulo, $filas] = self::porLectura('Precios', $p['filas'], $lecturas);
+        [$titulo, $filas] = self::porLectura('Precios de venta', $p['filas'], $lecturas);
         $kpis = [];
         foreach (['subio_menos', 'subio_igual', 'bajo_mas', 'bajo_igual'] as $l) {
             $r = $p['resumen'][$l];

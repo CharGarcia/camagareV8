@@ -1,6 +1,6 @@
 <?php
 /**
- * Pronósticos (Reportes): pestañas Ventas, Temporadas, Productos, Clientes, Precios, Compras,
+ * Pronósticos (Reportes): pestañas Ventas, Temporadas, Productos, Clientes, Precios de venta, Compras,
  * Precios de compra y Nómina.
  * Los datos y las tablas los pinta public/js/modulos/pronosticos.js.
  *

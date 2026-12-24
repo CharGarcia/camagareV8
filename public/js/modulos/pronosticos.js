@@ -1,4 +1,4 @@
-/* Pronósticos (Reportes): pestañas Ventas, Temporadas, Productos, Clientes, Precios,
+/* Pronósticos (Reportes): pestañas Ventas, Temporadas, Productos, Clientes, Precios de venta,
    Compras, Precios de compra y Nómina.
    Manual: docs/manual/modulos/pronosticos.md */
 (function () {

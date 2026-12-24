@@ -6,7 +6,7 @@ ruta_modulo: modulos/pronosticos
 tipo: modulo
 visibilidad: todos
 etiquetas: pronostico, pronosticos, proyeccion de ventas, prediccion, estimar ventas, cuanto voy a vender, cierre del mes, cierre estimado, ventas futuras, proximos meses, tendencia, temporada, temporadas, meses fuertes, meses debiles, temporada alta, temporada baja, estacionalidad, ganancia estimada, margen, utilidad futura, presupuesto de ventas, meta de ventas, precision del pronostico, productos que suben, productos que caen, productos que bajan, productos que dejaron de venderse, producto que ya no se vende, productos nuevos, caida de ventas por producto, comparar con el año anterior, clientes perdidos, clientes que dejaron de comprar, clientes inactivos, clientes dormidos, recuperar clientes, a quien llamar, frecuencia de compra, cada cuanto compra un cliente, precios, cambio de precio, subir precios, bajar precios, efecto del precio, precio sugerido, simulador de precios, punto de equilibrio, margen por producto, elasticidad, buscar producto, buscar cliente, compras, pronostico de compras, cuanto voy a comprar, proyeccion de compras, precios de compra, proveedor subio el precio, proveedores mas caros, costo de compra, aumento de costos, comparar precios de proveedores, buscar proveedor, nomina, pronostico de nomina, costo de la nomina, cuanto cuesta el personal, proyeccion de sueldos, sueldos futuros, decimos por pagar, provision de decimos, ahorrar para decimos, cuanto guardar para decimos, meses pesados, nomina contra ventas, aporte patronal, no veo la pestaña nomina
-version: 1.7
+version: 1.8
 orden: 16
 estado: activo
 ---
@@ -28,7 +28,7 @@ Tiene ocho pestañas:
   dinero representa cada cambio.
 - **Clientes**: quiénes ya se pasaron de su ritmo de compra, quiénes dejaron de
   comprar y cuánto compraban al mes.
-- **Precios**: cómo reaccionaron las ventas a cada cambio de precio y cuánto se
+- **Precios de venta**: cómo reaccionaron las ventas a cada cambio de precio y cuánto se
   puede perder en unidades si se sube.
 - **Compras**: cuánto se comprará este mes y los próximos.
 - **Precios de compra**: qué productos subieron o bajaron de precio con cada
@@ -71,8 +71,8 @@ estar **activos**, con su **sueldo** y su **período de trabajo** registrados.
 | Pronosticar | Solo en Ventas, Compras y Nómina: 3, 6 o 12 meses. Si el historial no alcanza, se muestran menos y se avisa |
 | Comparar los últimos | En Productos, 3 o 6 meses cerrados. En Precios de compra, los últimos 3 o 6 meses hasta hoy |
 | Contra | Solo en Productos: los mismos meses del año anterior (recomendado) o los inmediatamente anteriores |
-| ¿Y si el precio…? | Solo en Precios y con permiso de ganancia: simula que sube o baja 5, 10 o 15 % |
-| Buscar | Solo en Productos y Precios (código o nombre) y en Clientes (nombre, cédula o RUC); en Precios de compra, producto o proveedor. Cada pestaña tiene el suyo |
+| ¿Y si el precio…? | Solo en Precios de venta y con permiso de ganancia: simula que sube o baja 5, 10 o 15 % |
+| Buscar | Solo en Productos y Precios de venta (código o nombre) y en Clientes (nombre, cédula o RUC); en Precios de compra, producto o proveedor. Cada pestaña tiene el suyo |
 | Documentos | Facturas y recibos menos notas de crédito (por defecto), solo facturas menos notas de crédito, o solo recibos |
 | Establecimientos | Solo en la matriz: suma todos los establecimientos del mismo RUC a los que tiene acceso |
 | Vendedor | Pronostica solo las ventas de un vendedor |
@@ -199,7 +199,7 @@ el PDF muestran hasta 200 clientes por lectura; el Excel los lleva todos. El
 Es un aviso, no una certeza: alrededor de 1 de cada 10 clientes que compran sin
 un orden fijo puede salir marcado aunque siga activo.
 
-## Pestaña Precios
+## Pestaña Precios de venta
 
 Busca en el último año el cambio de precio más claro de cada producto y compara
 las unidades vendidas antes y después. Usa el precio **cobrado de verdad**: sin
@@ -324,9 +324,9 @@ básico del próximo año, usa el vigente y lo avisa.
   solo sobre las del vendedor vinculado al usuario (o las que él registró). En las
   dos pestañas de compras, sin acceso total solo cuentan las que el usuario registró.
 - El administrador puede ocultar a un usuario de nivel 1 las pestañas **Ventas**,
-  **Temporadas**, **Productos**, **Clientes**, **Precios**, **Compras** y **Precios
+  **Temporadas**, **Productos**, **Clientes**, **Precios de venta**, **Compras** y **Precios
   de compra**, y por separado la **Ganancia estimada** (también oculta el costo y el
-  margen en Precios, y la pestaña Precios de compra completa), en *Permisos por módulo*, tarjeta **Pestañas que puede ver**. Quien tiene oculta la
+  margen en Precios de venta, y la pestaña Precios de compra completa), en *Permisos por módulo*, tarjeta **Pestañas que puede ver**. Quien tiene oculta la
   *Rentabilidad* del Reporte de Ventas tampoco ve la ganancia aquí.
 - También puede limitar los vendedores en **Vendedores que puede ver**.
 
@@ -348,7 +348,7 @@ básico del próximo año, usa el vigente y lo avisa.
 - En Clientes no se incluye al **consumidor final**. La cédula y el RUC de una
   misma persona cuentan como un solo cliente, también entre establecimientos. Se
   revisan los últimos 24 meses, incluido el mes en curso.
-- En Precios solo salen los productos vendidos en los últimos 6 meses cerrados. El
+- En Precios de venta solo salen los productos vendidos en los últimos 6 meses cerrados. El
   costo es el promedio de esos meses.
 - En Precios de compra no entran las notas de crédito ni de débito, ni los
   descuentos que el proveedor factura como una línea aparte. Si el mismo día se
@@ -405,6 +405,7 @@ liquidaciones y notas de crédito). En Nómina, lee las fichas de *Empleados*, *
 
 ## Historial de cambios
 
+- **1.8** (24-12-2026) — La pestaña **Precios** ahora se llama **Precios de venta**.
 - **1.7** (24-12-2026) — Pestaña **Nómina**, visible solo para quien tenga permiso.
 - **1.6** (24-12-2026) — Pestañas **Compras** y **Precios de compra**.
 - **1.5** (24-12-2026) — El buscador muestra una lista de sugerencias para elegir.
