@@ -3655,9 +3655,10 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
     };
 
     window.modalCrearOpcionEgreso = function () {
+        // Después de abrir: abrirModalOpcion() reinicia el formulario y deja marcado Ingreso.
+        abrirModalOpcion();
         const rdoEgr = document.getElementById('oie-rdo-egreso');
         if (rdoEgr) rdoEgr.checked = true;
-        abrirModalOpcion();
     };
     // `cuenta` ({id, codigo, nombre} o null) es la cuenta con la que se creó el concepto.
     // `aplica` ({ingreso, egreso}) dice a qué documentos aplica: si se creó solo para Ingresos,

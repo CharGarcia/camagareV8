@@ -1353,6 +1353,9 @@
             </td>
         `;
         
+        // Quitar el aviso de tabla vacía («No hay items.» / «Seleccione una factura…») antes de la primera línea.
+        const aviso = tableBody.firstElementChild;
+        if (aviso && !aviso.classList.contains('row-det')) aviso.remove();
         tableBody.appendChild(tr);
 
         // Descripción completa, como en Factura de Venta: textarea que crece en alto con
