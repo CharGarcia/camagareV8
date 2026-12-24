@@ -54,6 +54,12 @@ function initResizableColumns() {
                 document.removeEventListener('mousemove', mouseMoveHandler);
                 document.removeEventListener('mouseup', mouseUpHandler);
 
+                // Al soltar, el navegador emite un `click` que llegaría al <th> y reordenaría el
+                // listado. Se anula solo ese clic, en captura: el mouse pudo soltarse fuera del asa.
+                const anularClic = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+                window.addEventListener('click', anularClic, { capture: true, once: true });
+                setTimeout(() => window.removeEventListener('click', anularClic, true), 0);
+
                 // Guardar preferencias de anchos
                 guardarAnchosColumnas(table, modulo);
             };

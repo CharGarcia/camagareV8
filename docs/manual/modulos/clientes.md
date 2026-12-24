@@ -6,7 +6,7 @@ ruta_modulo: modulos/clientes
 tipo: modulo
 visibilidad: todos
 etiquetas: clientes, observaciones, observacion del cliente, notas del cliente, cliente vip, quien solicito el cliente, contable, cuenta contable, cuentas contables, asiento contable, configuracion contable, cuenta por cobrar del cliente, cuenta de ventas del cliente, cliente, cartera, buscar cliente, buscador, filtros, filtrar clientes, clientes sin correo, clientes por ciudad, clientes por vendedor, chips, ordenar por dos columnas, ordenar por ciudad y nombre, ruc, cedula, consumidor final, deudores, cobro automatico, cobros pendientes, forma de cobro, ingreso automatico, cheque, dias de credito, visitas, dias de visita, ruta de visita, rutero, frecuencia de visita, vendedor, preventa, visita del vendedor, horario de atencion, orden de visita, importar clientes, carga masiva, asignar vendedor, transacciones, productos vendidos, servicios vendidos, historial de ventas, que le vendi, ultimo precio, precio de venta, estado de cuenta, kardex, saldo del cliente, historial de cobros, cobros realizados, ingresos, ver ingreso, cedula y ruc, cliente duplicado, proveedor duplicado, identificacion repetida, ruc es la cedula mas 001, mismo tercero dos fichas, estado de cuenta partido, cedula falsa, cedula invalida, cedula incorrecta, ruc invalido, digito verificador, validar cedula, comprobar cedula, imprimir, impresora, detalle adicional, det adicional, informacion adicional, info adicional, por documento, ver factura, ver documento, detalle de la factura, qr de registro, registro por qr, autorregistro, el cliente llena sus datos, formulario para clientes, actualizar datos del cliente, codigo qr clientes, imprimir qr
-version: 4.1
+version: 4.2
 orden: 10
 estado: activo
 ---
@@ -141,6 +141,9 @@ funcionando.
 El listado permite además mostrar u ocultar columnas, ajustar su ancho y
 exportar a PDF y Excel **con la misma búsqueda y filtros** que tenga en
 pantalla. Esas preferencias se guardan por usuario.
+
+Para cambiar el ancho, arrastre el borde derecho del título de la columna. El
+orden del listado no cambia al hacerlo.
 
 ## Ordenar por varias columnas
 
@@ -608,6 +611,7 @@ cambios del cliente y **no se copia** al replicar el cliente a otra empresa.
 
 ## Historial de cambios
 
+- **4.2** (24-12-2026) — Corregido: al arrastrar el borde de una columna para cambiar su ancho, el listado ya no se reordena. Aplica a todos los listados con columnas ajustables.
 - **4.1** (18-12-2026) — Los clientes también se pueden crear por WhatsApp con el asistente Char, con las mismas validaciones.
 - **4.0** (26-11-2026) — Nuevo botón **QR de registro** junto a Mapa: un QR por empresa para que el cliente registre o actualice sus datos desde el celular, con título y mensaje personalizables e impresión del QR.
 - **3.9** (24-11-2026) — Pestaña **Estado de cuenta**: nuevo botón **Mostrar** junto a Limpiar; los datos ya no se cargan al abrir la pestaña ni al cambiar una fecha, sino al pulsarlo. Con *Historial de cobros* activo, el resumen del pie muestra solo el total de cobros. Enlaces **Este mes / Mes pasado / Este año / Año pasado** debajo de las fechas para llenar el período. El **Excel** respeta *Historial de cobros*. Nueva fila fija de **totales y saldo final** al pie de la tabla. Un ingreso que cobra varias facturas sale ahora en una fila por factura (antes una sola), para que la columna **Saldo** coincida fila por fila con el PDF. La tabla ya no se corta de 20 en 20: muestra todo el período (hasta 500 movimientos por página), para que la última fila sea el saldo final. Nuevo botón **PDF** junto a Excel. *Todos los movimientos / Historial de cobros* pasa a ser el selector **Movimientos**, junto a las fechas. Nuevo botón **Correo** para enviar el estado de cuenta, con el correo del cliente editable antes de enviar.
