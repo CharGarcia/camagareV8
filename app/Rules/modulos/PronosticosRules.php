@@ -23,6 +23,23 @@ class PronosticosRules
     /** % de lo vendido que debe tener costo para mostrar una ganancia. */
     public const COBERTURA_COSTO_MINIMA = 80.0;
 
+    /** Productos: meses que se comparan y contra cuáles. */
+    public const VENTANAS = [3, 6];
+    public const COMPARAR = [
+        'anio'     => 'Mismos meses del año anterior',
+        'anterior' => 'Meses inmediatamente anteriores',
+    ];
+
+    public function ventana(int $meses): int
+    {
+        return in_array($meses, self::VENTANAS, true) ? $meses : 3;
+    }
+
+    public function comparar(string $base): string
+    {
+        return isset(self::COMPARAR[$base]) ? $base : 'anio';
+    }
+
     public function documento(string $tipo): string
     {
         $tipo = strtoupper(trim($tipo));

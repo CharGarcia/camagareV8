@@ -8,7 +8,7 @@ use App\repositories\modulos\ReporteVentasRepository;
 use App\Rules\modulos\PronosticosRules;
 
 /**
- * Pronósticos: arma lo que muestran las pestañas Ventas y Temporadas.
+ * Pronósticos: arma lo que muestran las pestañas Ventas, Temporadas y Productos.
  *
  * No tiene consultas propias: las ventas y el costo salen de ReporteVentasRepository, el
  * mismo origen del Reporte de Ventas, para que las cifras coincidan (solo producción, notas
@@ -25,6 +25,16 @@ class PronosticosService
         'debil'         => 'Mes débil',
         'normal'        => 'Mes normal',
         'sin_confirmar' => 'Falta historial',
+    ];
+
+    /** Lecturas de un producto, en el orden en que se ofrecen. */
+    public const LECTURAS_PRODUCTO = [
+        'cae'        => 'Cae',
+        'dejo'       => 'Dejó de venderse',
+        'sube'       => 'Sube',
+        'nuevo'      => 'Producto nuevo',
+        'estable'    => 'Estable',
+        'esporadico' => 'Venta esporádica',
     ];
 
     private const NOMBRES_MES = [1 => 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -239,5 +249,97 @@ class PronosticosService
             'anios'           => $anios,
             'filas'           => $filas,
         ];
+    }
+
+    // ─── Pestaña Productos ─────────────────────────────────────────────────
+
+    /**
+     * Productos que suben y que caen, del cambio de dinero más grande al más chico.
+     *
+     * Un mismo código es un solo producto (también entre establecimientos), igual que en
+     * «Unidades por producto y mes» del Reporte de Ventas. La serie de meses es la de la
+     * empresa: un producto sin ventas en un mes vale cero.
+     */
+    public function productos(array $idsEmpresa, array $filtros, int $ventana, string $comparar, string $hoy): array
+    {
+        $mesActual = substr($hoy, 0, 7);
+        $primero   = PronosticoCalculo::sumarMeses($mesActual, -24);
+        $plano     = $this->ventas->getUnidadesProductoMesPlano($idsEmpresa, array_merge($filtros, [
+            'fecha_desde' => $primero . '-01',
+            'fecha_hasta' => date('Y-m-d', (int) strtotime($mesActual . '-01 -1 day')),
+        ]));
+
+        $datos = [];
+        $desde = $mesActual;
+        foreach ($plano as $r) {
+            $codigo = trim((string) $r['producto_codigo']);
+            $nombre = (string) $r['producto_nombre'];
+            $k = $codigo !== '' ? 'c:' . $codigo : ($r['id_producto'] !== null ? 'p:' . $r['id_producto'] : 't:' . $nombre);
+            $mes = (string) $r['mes'];
+            $datos[$k] ??= ['codigo' => $codigo, 'producto' => $nombre, 'venta' => [], 'unidades' => []];
+            $datos[$k]['venta'][$mes]    = ($datos[$k]['venta'][$mes] ?? 0.0) + (float) $r['venta'];
+            $datos[$k]['unidades'][$mes] = ($datos[$k]['unidades'][$mes] ?? 0.0) + (float) $r['cantidad'];
+            if ((float) $r['venta'] > 0) {
+                $desde = min($desde, $mes);
+            }
+        }
+        $meses = [];
+        for ($m = $desde; $m < $mesActual; $m = PronosticoCalculo::sumarMeses($m, 1)) {
+            $meses[] = $m;
+        }
+        $n    = count($meses);
+        $base = PronosticoCalculo::baseComparacion($comparar, $ventana, $n);
+        $out  = [
+            'estado'          => $base === '' ? 'poco_historial' : 'ok',
+            'meses_historial' => $n,
+            'meses_faltan'    => max(0, 2 * $ventana - $n),
+            'ventana'         => $ventana,
+            'base'            => $base,
+            'pedida'          => $comparar,
+            'resumen'         => array_map(static fn (): array => ['cuantos' => 0, 'cambio' => 0.0], self::LECTURAS_PRODUCTO),
+            'negocio'         => null,
+            'filas'           => [],
+        ];
+        if ($base === '') {
+            return $out;
+        }
+
+        $atras = $base === 'anio' ? 12 : $ventana;
+        $out['periodo_ahora'] = self::tramo($meses[$n - $ventana], $meses[$n - 1]);
+        $out['periodo_antes'] = self::tramo($meses[$n - $ventana - $atras], $meses[$n - 1 - $atras]);
+        $antes = $ahora = 0.0;
+        foreach ($datos as $d) {
+            $serie = static fn (string $campo): array => array_map(static fn (string $m): float => (float) ($d[$campo][$m] ?? 0.0), $meses);
+            $venta = $serie('venta');
+            $x     = PronosticoCalculo::cambioProducto($venta, $ventana, $base);
+            $antes += $x['antes'];
+            $ahora += $x['ahora'];
+            if (abs($x['antes']) < 0.005 && abs($x['ahora']) < 0.005) {
+                continue; // no se vendió en ninguno de los dos períodos
+            }
+            $u = PronosticoCalculo::cambioProducto($serie('unidades'), $ventana, $base);
+            $out['resumen'][$x['lectura']]['cuantos']++;
+            $out['resumen'][$x['lectura']]['cambio'] += $x['cambio'];
+            $out['filas'][] = [
+                'codigo'       => $d['codigo'],
+                'producto'     => $d['producto'],
+                'var_unidades' => $u['variacion'],
+                'tendencia'    => array_map(static fn (float $v): float => round($v, 2), array_slice($venta, -12)),
+            ] + $x;
+        }
+        foreach ($out['resumen'] as &$r) {
+            $r['cambio'] = round($r['cambio'], 2);
+        }
+        unset($r);
+        usort($out['filas'], static fn (array $a, array $b): int => [abs($b['cambio']), $a['producto']] <=> [abs($a['cambio']), $b['producto']]);
+        $out['negocio'] = $antes > 0 ? round(($ahora / $antes - 1) * 100, 1) : null;
+        return $out;
+    }
+
+    /** «Septiembre a Noviembre 2026» o «Noviembre 2025 a Enero 2026». */
+    private static function tramo(string $desde, string $hasta): string
+    {
+        $mismoAnio = substr($desde, 0, 4) === substr($hasta, 0, 4);
+        return ($mismoAnio ? self::NOMBRES_MES[(int) substr($desde, 5, 2)] : self::nombreMes($desde)) . ' a ' . self::nombreMes($hasta);
     }
 }

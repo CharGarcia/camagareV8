@@ -57,6 +57,7 @@ final class PestanasModulo
             'pestanas' => [
                 'ventas'     => ['icono' => 'bi-graph-up',  'titulo' => 'Ventas'],
                 'temporadas' => ['icono' => 'bi-calendar3', 'titulo' => 'Temporadas'],
+                'productos'  => ['icono' => 'bi-box-seam',  'titulo' => 'Productos'],
                 'ganancia'   => ['icono' => 'bi-cash-coin', 'titulo' => 'Ganancia estimada (costo y margen)'],
             ],
         ],

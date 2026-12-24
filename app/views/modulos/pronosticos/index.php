@@ -1,6 +1,6 @@
 <?php
 /**
- * Pronósticos (Reportes): pestañas Ventas y Temporadas.
+ * Pronósticos (Reportes): pestañas Ventas, Temporadas y Productos.
  * Los datos y las tablas los pinta public/js/modulos/pronosticos.js.
  *
  * @var string $rutaModulo
@@ -9,6 +9,9 @@
  * @var bool $verGanancia
  * @var array $documentos
  * @var int[] $horizontes
+ * @var int[] $ventanas
+ * @var array $comparaciones
+ * @var array $lecturasProducto
  * @var array $vendedores
  * @var bool $vendedorFijo
  * @var array $categorias
@@ -60,6 +63,24 @@ $ver     = array_fill_keys($pestanas, true);
                     <select id="pr-horizonte" name="horizonte" class="form-select form-select-sm <?= $control ?>" style="width:130px;">
                         <?php foreach ($horizontes as $h): ?>
                             <option value="<?= $h ?>"<?= $h === 6 ? ' selected' : '' ?>><?= $h ?> meses</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php endif; ?>
+                <?php if (isset($ver['productos'])): ?>
+                <div data-pr-solo="productos">
+                    <label class="<?= $lbl ?>" style="font-size:.65rem;" for="pr-ventana">Comparar los últimos</label>
+                    <select id="pr-ventana" name="ventana" class="form-select form-select-sm <?= $control ?>" style="width:130px;">
+                        <?php foreach ($ventanas as $n): ?>
+                            <option value="<?= $n ?>"<?= $n === 3 ? ' selected' : '' ?>><?= $n ?> meses</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div data-pr-solo="productos">
+                    <label class="<?= $lbl ?>" style="font-size:.65rem;" for="pr-comparar">Contra</label>
+                    <select id="pr-comparar" name="comparar" class="form-select form-select-sm <?= $control ?>" style="width:215px;">
+                        <?php foreach ($comparaciones as $k => $t): ?>
+                            <option value="<?= $e($k) ?>"<?= $k === 'anio' ? ' selected' : '' ?>><?= $e($t) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -123,6 +144,19 @@ $ver     = array_fill_keys($pestanas, true);
                         <div>
                             <div class="cmg-control-card__stat-value" id="pr-kpi-<?= $k ?>">—</div>
                             <div class="cmg-control-card__stat-label" id="pr-kpi-<?= $k ?>-lbl"><?= $texto ?></div>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
+                <?php if (isset($ver['productos'])): ?>
+                <div class="cmg-control-card__stats" data-pr-solo="productos">
+                    <?php foreach (['cae' => ['bi-arrow-down-circle', 'danger'], 'dejo' => ['bi-x-circle', 'danger'], 'sube' => ['bi-arrow-up-circle', 'primary'], 'nuevo' => ['bi-stars', 'secondary']] as $k => [$icono, $color]): ?>
+                    <div class="cmg-control-card__stat">
+                        <i class="bi <?= $icono ?> bg-<?= $color ?> bg-opacity-10 text-<?= $color ?>"></i>
+                        <div>
+                            <div class="cmg-control-card__stat-value" id="pr-prod-<?= $k ?>">—</div>
+                            <div class="cmg-control-card__stat-label"><?= $e($lecturasProducto[$k]) ?>, al mes</div>
                         </div>
                     </div>
                     <?php endforeach; ?>
@@ -227,6 +261,24 @@ $ver     = array_fill_keys($pestanas, true);
             </div>
         </div>
         <?php endif; ?>
+
+        <?php if (isset($ver['productos'])): ?>
+        <div class="tab-pane fade<?= $inicial === 'productos' ? ' show active' : '' ?>" id="pr-tab-productos" role="tabpanel">
+            <div id="pr-prod-mensaje"></div>
+            <div class="card border-0 shadow-sm rounded-3 d-none" id="pr-card-productos">
+                <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <?= $exportar('productos') ?>
+                        <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Productos que se muestran" id="pr-lecturas"></div>
+                    </div>
+                    <small class="text-muted fw-medium" id="pr-prod-cuenta"></small>
+                </div>
+                <div class="card-body p-0"><div class="pronosticos-scroll w-100">
+                    <table class="table table-sm table-hover mb-0" style="font-size:.82rem;" id="pr-tabla-productos"><thead></thead><tbody></tbody></table>
+                </div></div>
+            </div>
+        </div>
+        <?php endif; ?>
     </div>
     <?php endif; ?>
 </div>
@@ -234,7 +286,7 @@ $ver     = array_fill_keys($pestanas, true);
 <?= ColumnasReporte::modal($rutaModulo) ?>
 
 <?php if ($inicial !== ''): ?>
-<script>window.PRONOSTICOS = <?= json_encode(['url' => rtrim($base, '/') . '/' . $rutaModulo], JSON_HEX_TAG | JSON_UNESCAPED_SLASHES) ?>;</script>
+<script>window.PRONOSTICOS = <?= json_encode(['url' => rtrim($base, '/') . '/' . $rutaModulo, 'lecturas' => $lecturasProducto], JSON_HEX_TAG | JSON_UNESCAPED_SLASHES) ?>;</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="<?= $base ?>/js/modulos/pronosticos.js?v=<?= asset_ver('/js/modulos/pronosticos.js') ?>"></script>
 <?php endif; ?>

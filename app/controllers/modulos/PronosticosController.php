@@ -19,12 +19,15 @@ use App\Services\modulos\ReportePersonalizacionService;
 use App\Services\ReportService;
 
 /**
- * Pronósticos (Reportes): pestañas Ventas y Temporadas. Solo lectura.
+ * Pronósticos (Reportes): pestañas Ventas, Temporadas y Productos. Solo lectura.
  */
 class PronosticosController extends BaseModuloController
 {
     /** Pestañas con contenido propio (en el catálogo también está «ganancia», que es un permiso). */
-    private const PESTANAS = ['ventas', 'temporadas'];
+    private const PESTANAS = ['ventas', 'temporadas', 'productos'];
+
+    /** Productos por lectura que se envían a la pantalla y al PDF (el Excel los lleva todos). */
+    private const MAX_PRODUCTOS = 200;
 
     private PronosticosService $service;
     private PronosticosRules $rules;
@@ -113,6 +116,9 @@ class PronosticosController extends BaseModuloController
         ]);
         $f['horizonte'] = $this->rules->horizonte((int) ($_REQUEST['horizonte'] ?? 0));
 
+        $f['ventana']  = $this->rules->ventana((int) ($_REQUEST['ventana'] ?? 0));
+        $f['comparar'] = $this->rules->comparar((string) ($_REQUEST['comparar'] ?? ''));
+
         $ids = [$idEmpresa];
         if ($f['alcance'] === 'CONSOLIDADO') {
             // Solo la matriz del grupo RUC puede consolidar; si no, se ignora.
@@ -162,6 +168,9 @@ class PronosticosController extends BaseModuloController
             'verGanancia'      => $this->puedeVerGanancia(),
             'documentos'       => PronosticosRules::DOCUMENTOS,
             'horizontes'       => PronosticosRules::HORIZONTES,
+            'ventanas'         => PronosticosRules::VENTANAS,
+            'comparaciones'    => PronosticosRules::COMPARAR,
+            'lecturasProducto' => PronosticosService::LECTURAS_PRODUCTO,
             'vendedores'       => $vendedores,
             'vendedorFijo'     => $vendedorFijo,
             'categorias'       => (new CategoriaRepository())->getCombo($idEmpresa),
@@ -193,7 +202,7 @@ class PronosticosController extends BaseModuloController
         return $out;
     }
 
-    /** Datos de las dos pestañas: salen de la misma consulta de ventas por día. */
+    /** Datos de Ventas y Temporadas: salen de la misma consulta de ventas por día. */
     public function generarAjax(): void
     {
         $this->requireLeer();
@@ -243,6 +252,34 @@ class PronosticosController extends BaseModuloController
         $this->json($out);
     }
 
+    /** Pestaña Productos: aparte, porque recorre las líneas de los documentos. */
+    public function productosAjax(): void
+    {
+        $this->requireLeer();
+        $this->requirePestana('productos');
+        try {
+            [$ids, $f] = $this->leerFiltros();
+            $columnas  = $this->columnasJs('PRODUCTOS');
+            session_write_close();
+            $p = $this->service->productos($ids, $f, $f['ventana'], $f['comparar'], date('Y-m-d'));
+            $p['filas'] = self::recortar($p['filas']);
+            $out = ['ok' => true, 'columnas' => $columnas, 'productos' => $p, 'maximo' => self::MAX_PRODUCTOS];
+        } catch (\Throwable $e) {
+            $this->fallo($e, __FUNCTION__);
+        }
+        $this->json($out);
+    }
+
+    /** Los primeros MAX_PRODUCTOS de cada lectura (ya vienen del cambio más grande al más chico). */
+    private static function recortar(array $filas): array
+    {
+        $van = [];
+        return array_values(array_filter($filas, static function (array $r) use (&$van): bool {
+            $van[$r['lectura']] = ($van[$r['lectura']] ?? 0) + 1;
+            return $van[$r['lectura']] <= self::MAX_PRODUCTOS;
+        }));
+    }
+
     private function fallo(\Throwable $e, string $accion): never
     {
         \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => $accion]);
@@ -259,7 +296,10 @@ class PronosticosController extends BaseModuloController
      */
     private function listados(string $pestana, array $ids, array $f): array
     {
-        $hoy       = date('Y-m-d');
+        $hoy = date('Y-m-d');
+        if ($pestana === 'productos') {
+            return $this->listadoProductos($ids, $f, $hoy);
+        }
         $historial = $this->service->historial($ids, $f, $hoy);
 
         if ($pestana === 'temporadas') {
@@ -310,6 +350,30 @@ class PronosticosController extends BaseModuloController
         ], $kpis, $nota . ' Método: ' . $p['metodo'] . '.'];
     }
 
+    private function listadoProductos(array $ids, array $f, string $hoy): array
+    {
+        $p = $this->service->productos($ids, $f, $f['ventana'], $f['comparar'], $hoy);
+        if ($p['estado'] !== 'ok') {
+            throw new \RuntimeException('Con estos filtros no hay historial suficiente para comparar.');
+        }
+        $lecturas = PronosticosService::LECTURAS_PRODUCTO;
+        $lectura  = (string) ($_REQUEST['lectura'] ?? '');
+        $filas    = isset($lecturas[$lectura])
+            ? array_values(array_filter($p['filas'], static fn (array $r): bool => $r['lectura'] === $lectura))
+            : $p['filas'];
+        $filas = array_map(static fn (array $r): array => array_merge($r, ['lectura' => $lecturas[$r['lectura']]]), $filas);
+
+        $kpis = [];
+        foreach (['cae' => '#dc3545', 'dejo' => '#dc3545', 'sube' => '#198754', 'nuevo' => ''] as $l => $color) {
+            $r = $p['resumen'][$l];
+            $kpis[] = [$lecturas[$l] . ' (' . $r['cuantos'] . ')', self::dinero($r['cambio']) . ' al mes', false, $color];
+        }
+        $nota = 'Promedio mensual de ' . $p['periodo_ahora'] . ' contra ' . $p['periodo_antes'] . '.'
+            . ($p['base'] === 'anterior' ? ' Al comparar con los meses anteriores, parte del cambio puede deberse a la temporada.' : '');
+        $titulo = 'Productos' . (isset($lecturas[$lectura]) ? ' - ' . $lecturas[$lectura] : '');
+        return [[['titulo' => $titulo, 'cfg' => $this->columnas('PRODUCTOS'), 'filas' => $filas, 'suma' => ['antes', 'ahora', 'cambio']]], $kpis, $nota];
+    }
+
     public static function dinero(float $v): string
     {
         return ($v < 0 ? '-$' : '$') . number_format(abs($v), 2);
@@ -317,7 +381,7 @@ class PronosticosController extends BaseModuloController
 
     private static function esPorcentaje(string $clave): bool
     {
-        return in_array($clave, ['variacion', 'desvio', 'indice'], true);
+        return in_array($clave, ['variacion', 'desvio', 'indice', 'var_unidades'], true);
     }
 
     private function describirFiltros(array $f): array
@@ -411,6 +475,10 @@ class PronosticosController extends BaseModuloController
 
         $pdf = new \Spipu\Html2Pdf\Html2Pdf($horizontal ? 'L' : 'P', 'A4', 'es');
         foreach ($listados as $i => $l) {
+            if ($pestana === 'productos' && count($l['filas']) > self::MAX_PRODUCTOS) {
+                $nota .= ' Se muestran los ' . self::MAX_PRODUCTOS . ' cambios más grandes de ' . count($l['filas']) . '; el total es de los mostrados y el Excel los lleva todos.';
+                $l['filas'] = array_slice($l['filas'], 0, self::MAX_PRODUCTOS);
+            }
             $columnas = $l['cfg']['pdf'];
             $pt = ColumnasReporte::fuentePdf(count($columnas), $horizontal);
             $w  = ColumnasReporte::anchosPdf(array_map(static fn (array $c): float => (float) $c['ancho'], $columnas));

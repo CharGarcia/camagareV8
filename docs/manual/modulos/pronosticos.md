@@ -1,27 +1,29 @@
 ---
 titulo: Pronósticos
-resumen: Estima cuánto se venderá este mes y los próximos, y muestra qué meses del año son fuertes o débiles.
+resumen: Estima cuánto se venderá este mes y los próximos, qué meses del año son fuertes o débiles y qué productos suben o caen.
 categoria: Reportes
 ruta_modulo: modulos/pronosticos
 tipo: modulo
 visibilidad: todos
-etiquetas: pronostico, pronosticos, proyeccion de ventas, prediccion, estimar ventas, cuanto voy a vender, cierre del mes, cierre estimado, ventas futuras, proximos meses, tendencia, temporada, temporadas, meses fuertes, meses debiles, temporada alta, temporada baja, estacionalidad, ganancia estimada, margen, utilidad futura, presupuesto de ventas, meta de ventas, precision del pronostico
-version: 1.0
+etiquetas: pronostico, pronosticos, proyeccion de ventas, prediccion, estimar ventas, cuanto voy a vender, cierre del mes, cierre estimado, ventas futuras, proximos meses, tendencia, temporada, temporadas, meses fuertes, meses debiles, temporada alta, temporada baja, estacionalidad, ganancia estimada, margen, utilidad futura, presupuesto de ventas, meta de ventas, precision del pronostico, productos que suben, productos que caen, productos que bajan, productos que dejaron de venderse, producto que ya no se vende, productos nuevos, caida de ventas por producto, comparar con el año anterior
+version: 1.1
 orden: 16
 estado: activo
 ---
 
 **Pronósticos** usa las ventas pasadas de la empresa para estimar las que vienen.
-Responde a dos preguntas: *¿cuánto voy a vender?* y *¿en qué meses vendo más o
-menos?* Es de solo consulta: no guarda ni cambia ningún documento.
+Responde a tres preguntas: *¿cuánto voy a vender?*, *¿en qué meses vendo más o
+menos?* y *¿qué productos suben o caen?* Es de solo consulta: no guarda ni cambia ningún documento.
 
 ## Qué es y para qué sirve
 
-Tiene dos pestañas:
+Tiene tres pestañas:
 
 - **Ventas**: cómo cerraría el mes en curso, cuánto se vendería en los próximos
   meses y qué tan confiable es esa estimación.
 - **Temporadas**: qué meses del año suelen ser fuertes o débiles.
+- **Productos**: cuáles suben, cuáles caen, cuáles dejaron de venderse y cuánto
+  dinero representa cada cambio.
 
 Un pronóstico es una estimación, no una promesa. No sabe de una promoción que
 usted prepara, de un cliente grande que se va ni de un feriado nuevo.
@@ -40,9 +42,10 @@ mes en curso no cuenta, porque está incompleto):
 
 ## Cómo se usa
 
-1. Entre a **Reportes → Pronósticos**. Se carga solo, con toda la empresa.
-2. Elija cuántos meses pronosticar y, si quiere, un vendedor o una categoría.
-3. Presione **Mostrar**.
+1. Entre a **Reportes → Pronósticos** y elija la pestaña.
+2. Ajuste los filtros si lo necesita.
+3. Presione **Mostrar**. Mientras no lo haga, no se muestran datos; **Limpiar**
+   vacía la pantalla. Ventas y Temporadas se cargan juntas; Productos, aparte.
 4. Use **PDF** o **Excel** en la barra de la tabla para llevárselo.
 
 ## Filtros
@@ -50,6 +53,8 @@ mes en curso no cuenta, porque está incompleto):
 | Filtro | Qué hace |
 |--------|----------|
 | Pronosticar | 3, 6 o 12 meses. Si el historial no alcanza, se muestran menos y se avisa |
+| Comparar los últimos | Solo en Productos: 3 o 6 meses cerrados |
+| Contra | Solo en Productos: los mismos meses del año anterior (recomendado) o los inmediatamente anteriores |
 | Documentos | Facturas y recibos menos notas de crédito (por defecto), solo facturas menos notas de crédito, o solo recibos |
 | Establecimientos | Solo en la matriz: suma todos los establecimientos del mismo RUC a los que tiene acceso |
 | Vendedor | Pronostica solo las ventas de un vendedor |
@@ -103,13 +108,42 @@ negocio no se confunde con una temporada.
 Con menos de 24 meses se ve el mapa, pero la lectura dice *Falta historial*: con
 un solo año no se sabe si fue temporada o casualidad.
 
+## Pestaña Productos
+
+Compara la venta **promedio por mes** de los últimos meses cerrados con la de un
+período anterior. Los cambios de dinero más grandes salen primero.
+
+| Lectura | Qué significa |
+|---------|---------------|
+| Cae / Sube | Cambió al menos un 15 % y más que su vaivén normal de un mes a otro |
+| Dejó de venderse | Se vendía seguido y no tiene ventas en los últimos meses |
+| Producto nuevo | Aún no se vendía al empezar el período con que se compara |
+| Estable | El cambio es pequeño o normal para ese producto |
+| Venta esporádica | Se vende muy de vez en cuando; no alcanza para decir si sube o cae |
+
+- **Cambio al mes**: el dinero que ese producto vende de más o de menos cada mes.
+- **Unidades**: el cambio en cantidad. Si el dinero cae y las unidades no, bajó el
+  precio o subieron los descuentos.
+- **Últimos 12 meses**: una línea con su historia; el punto es el último mes.
+- Los botones sobre la tabla filtran por lectura. El **PDF** y el **Excel** llevan
+  la lectura elegida.
+- La pantalla y el PDF muestran hasta 200 productos por lectura elegida, los de
+  mayor cambio. El Excel los lleva todos.
+
+Compare contra **los mismos meses del año anterior** siempre que pueda: así la
+temporada no se confunde con una caída. Necesita 15 meses de historial (18 si
+compara 6 meses); si no los hay, el sistema usa los meses anteriores y lo avisa.
+
+Aunque el sistema descarta los cambios normales, en un catálogo grande alguno
+puede salir marcado por casualidad. Mire la línea de 12 meses antes de decidir.
+
 ## Permisos
 
 - Necesita el permiso de **Ver** del submódulo.
 - Con **acceso total** se pronostica sobre las ventas de toda la empresa. Sin él,
   solo sobre las del vendedor vinculado al usuario (o las que él registró).
-- El administrador puede ocultar a un usuario de nivel 1 las pestañas **Ventas**
-  y **Temporadas**, y por separado la **Ganancia estimada**, en *Permisos por
+- El administrador puede ocultar a un usuario de nivel 1 las pestañas **Ventas**,
+  **Temporadas** y **Productos**, y por separado la **Ganancia estimada**, en *Permisos por
   módulo*, tarjeta **Pestañas que puede ver**. Quien tiene oculta la
   *Rentabilidad* del Reporte de Ventas tampoco ve la ganancia aquí.
 - También puede limitar los vendedores en **Vendedores que puede ver**.
@@ -125,6 +159,9 @@ un solo año no se sabe si fue temporada o casualidad.
 - Se prueban varios métodos (promedios, tendencia y tendencia con temporadas) y
   se usa el que menos se equivocó con las ventas de su empresa. Su nombre aparece
   sobre la tabla.
+- En Productos, un mismo código es un solo producto, también entre
+  establecimientos. Las líneas sin código se juntan por su nombre. Se revisan los
+  últimos 24 meses cerrados.
 - El pronóstico cambia al registrar o anular ventas, porque se calcula en el
   momento.
 
@@ -135,6 +172,10 @@ crédito e inventario). No genera asientos ni movimientos.
 
 ## Errores frecuentes
 
+- **La pantalla está vacía al entrar o al cambiar de pestaña**: presione
+  **Mostrar**.
+- **Un producto que vendo hace meses sale como nuevo**: al comparar con el año
+  anterior, es nuevo si entonces no se vendía. Compare con los meses anteriores.
 - **«Todavía no hay historial suficiente para pronosticar»**: hay menos de 6 meses
   cerrados con esos filtros. Quite el vendedor o la categoría, o espere.
 - **«No hay ventas en los últimos 3 meses cerrados»** o **«Las ventas son muy
@@ -145,4 +186,5 @@ crédito e inventario). No genera asientos ni movimientos.
 
 ## Historial de cambios
 
+- **1.1** (24-12-2026) — Pestaña **Productos**. Los datos salen solo al presionar **Mostrar**.
 - **1.0** (24-12-2026) — Versión inicial: pestañas Ventas y Temporadas.

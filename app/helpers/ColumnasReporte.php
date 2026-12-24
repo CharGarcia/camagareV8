@@ -765,6 +765,20 @@ final class ColumnasReporte
                         'lectura'  => ['titulo' => 'Lectura', 'nombre' => 'Lectura (fuerte / débil / normal)', 'ancho' => 13],
                     ],
                 ],
+                'PRODUCTOS' => [
+                    'titulo' => 'Productos que suben y que caen', 'auto' => 'L', 'excel_propio' => true,
+                    'columnas' => [
+                        'codigo'       => ['titulo' => 'Código', 'ancho' => 11],
+                        'producto'     => ['titulo' => 'Producto', 'ancho' => 30, 'fija' => true],
+                        'lectura'      => ['titulo' => 'Lectura', 'nombre' => 'Lectura (sube / cae / dejó de venderse…)', 'ancho' => 13],
+                        'antes'        => ['titulo' => 'Antes, al mes', 'alinear' => 'der', 'ancho' => 11, 'tip' => 'Venta promedio por mes en el período con que se compara'],
+                        'ahora'        => ['titulo' => 'Ahora, al mes', 'alinear' => 'der', 'ancho' => 11, 'tip' => 'Venta promedio por mes en los últimos meses cerrados'],
+                        'cambio'       => ['titulo' => 'Cambio al mes', 'alinear' => 'der', 'ancho' => 11, 'fija' => true, 'tip' => 'Dinero que se vende de más o de menos cada mes'],
+                        'variacion'    => ['titulo' => 'Cambio', 'nombre' => 'Cambio (%)', 'alinear' => 'der', 'ancho' => 9],
+                        'var_unidades' => ['titulo' => 'Unidades', 'nombre' => 'Cambio en unidades (%)', 'alinear' => 'der', 'ancho' => 9, 'tip' => 'Cambio en cantidad vendida. Si el dinero cae y las unidades no, bajó el precio o subieron los descuentos'],
+                        'tendencia'    => ['titulo' => 'Últimos 12 meses', 'no' => ['excel', 'pdf']],
+                    ],
+                ],
             ],
         ],
         // Reporte de Ingresos y Egresos: una vista por «Ver por» (más los movimientos de

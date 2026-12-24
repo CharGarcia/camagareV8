@@ -1,4 +1,4 @@
-/* Pronósticos (Reportes): pestañas Ventas y Temporadas.
+/* Pronósticos (Reportes): pestañas Ventas, Temporadas y Productos.
    Manual: docs/manual/modulos/pronosticos.md */
 (function () {
     'use strict';
@@ -10,7 +10,7 @@
     const num = (v, d) => Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
     const dinero = v => (v < 0 ? '-$' : '$') + num(v, 2);
     const pct = (v, signo) => (v < 0 ? '-' : (signo && v > 0 ? '+' : '')) + num(v, 1) + ' %';
-    const PORCENTAJES = ['variacion', 'desvio', 'indice'];
+    const PORCENTAJES = ['variacion', 'desvio', 'indice', 'var_unidades'];
     const ICONOS = { fuerte: 'bi-arrow-up-circle-fill text-primary', debil: 'bi-arrow-down-circle-fill text-danger', normal: 'bi-dash-circle text-secondary', sin_confirmar: 'bi-hourglass-split text-secondary' };
 
     let turno = 0;        // descarta respuestas de una consulta anterior
@@ -18,9 +18,12 @@
     let ganancia = null;  // null = calculando
     let filtros = '';     // filtros con los que se cargó lo que se ve (los usan PDF y Excel)
     let grafico = null;
+    let cargado = '';     // grupo que se está viendo tras «Mostrar»: 'ventas' | 'productos'
+    let productos = null; // última respuesta de la pestaña Productos
+    let lectura = '';     // lectura elegida en Productos ('' = todas)
 
     const pestana = () => (document.querySelector('#prTabs .nav-link.active') || {}).dataset?.prPestana || '';
-    window.CMG_vistaReporteActual = () => pestana() === 'temporadas' ? 'TEMPORADAS' : 'PRONOSTICO';
+    window.CMG_vistaReporteActual = () => ({ temporadas: 'TEMPORADAS', productos: 'PRODUCTOS' })[pestana()] || 'PRONOSTICO';
 
     function aviso(tipo, icono, html) {
         return '<div class="alert alert-' + tipo + ' shadow-sm rounded-3 py-2 px-3 small" role="alert"><i class="bi ' + icono + ' me-2"></i>' + html + '</div>';
@@ -39,12 +42,35 @@
     }
 
     // ── Carga ──────────────────────────────────────────────────────────────
-    async function cargar() {
-        const mio = ++turno;
-        const boton = $('pr-mostrar');
-        filtros = new URLSearchParams(new FormData(form)).toString();
-        boton.disabled = true;
+    // Regla: sin presionar «Mostrar» no se muestran datos (ni al entrar, ni al cambiar de
+    // pestaña, ni con «Limpiar»). Ventas y Temporadas salen de la misma consulta.
+    const grupo = () => pestana() === 'productos' ? 'productos' : 'ventas';
+
+    function vaciar() {
+        turno++;
+        datos = ganancia = productos = null;
+        cargado = '';
+        const invita = aviso('light border', 'bi-search', 'Elija los filtros y presione <strong>Mostrar</strong>.');
+        ['pr-mensaje', 'pr-temp-mensaje', 'pr-prod-mensaje'].forEach(id => { if ($(id)) $(id).innerHTML = invita; });
+        ['pr-card-grafico', 'pr-card-pronostico', 'pr-card-precision', 'pr-card-temporadas', 'pr-card-productos'].forEach(id => mostrar(id, false));
+        if ($('pr-ganancia')) $('pr-ganancia').innerHTML = '';
+        if ($('pr-kpi-cierre')) indicadores(null);
+        if ($('pr-prod-cae')) indicadoresProductos(null);
         document.querySelectorAll('[data-pr-exportar]').forEach(b => { b.disabled = true; });
+        $('pr-mostrar').disabled = false;
+    }
+
+    function cargar() {
+        vaciar();
+        cargado = grupo();
+        filtros = new URLSearchParams(new FormData(form)).toString();
+        return cargado === 'productos' ? cargarProductos() : cargarVentas();
+    }
+
+    async function cargarVentas() {
+        const mio = turno;
+        const boton = $('pr-mostrar');
+        boton.disabled = true;
         try {
             const j = await pedir('generarAjax');
             if (mio !== turno) return;
@@ -61,6 +87,27 @@
             if ($('pr-ganancia')) $('pr-ganancia').innerHTML = '';
             if ($('pr-mensaje')) { $('pr-mensaje').innerHTML = html; indicadores(null); }
             if ($('pr-temp-mensaje')) $('pr-temp-mensaje').innerHTML = html;
+        } finally {
+            if (mio === turno) boton.disabled = false;
+        }
+    }
+
+    async function cargarProductos() {
+        const mio = turno;
+        const boton = $('pr-mostrar');
+        boton.disabled = true;
+        $('pr-prod-mensaje').innerHTML = aviso('light border', 'bi-hourglass-split', 'Comparando productos…');
+        mostrar('pr-card-productos', false);
+        try {
+            const j = await pedir('productosAjax');
+            if (mio !== turno) return;
+            productos = j;
+            pintarProductos();
+        } catch (e) {
+            if (mio !== turno) return;
+            productos = null;
+            indicadoresProductos(null);
+            $('pr-prod-mensaje').innerHTML = aviso('danger', 'bi-exclamation-triangle', esc(e.message));
         } finally {
             if (mio === turno) boton.disabled = false;
         }
@@ -274,22 +321,100 @@
         });
     }
 
+    // ── Pestaña Productos ──────────────────────────────────────────────────
+    const LECTURAS = window.PRONOSTICOS.lecturas || {};
+    const ICONO_PRODUCTO = {
+        cae: 'bi-arrow-down-circle-fill text-danger', dejo: 'bi-x-circle-fill text-danger', sube: 'bi-arrow-up-circle-fill text-primary',
+        nuevo: 'bi-stars text-secondary', estable: 'bi-dash-circle text-secondary', esporadico: 'bi-question-circle text-secondary'
+    };
+
+    function indicadoresProductos(p) {
+        ['cae', 'dejo', 'sube', 'nuevo'].forEach(l => {
+            const r = p && p.estado === 'ok' ? p.resumen[l] : null;
+            $('pr-prod-' + l).textContent = r ? r.cuantos + ' · ' + dinero(r.cambio) : '—';
+        });
+    }
+
+    /** Línea de los últimos 12 meses, con el último punto marcado. */
+    function linea(v, nombre) {
+        const max = Math.max(...v, 0.01), an = 90, al = 20, paso = v.length > 1 ? (an - 6) / (v.length - 1) : 0;
+        const xy = v.map((y, i) => [(3 + i * paso).toFixed(1), (al - 3 - Math.max(0, y) / max * (al - 6)).toFixed(1)]);
+        const u = xy[xy.length - 1];
+        return '<svg width="' + an + '" height="' + al + '" role="img" aria-label="' + esc('Ventas de los últimos meses de ' + nombre) + '"><title>'
+            + esc(v.map(dinero).join(' · ')) + '</title><polyline points="' + xy.map(p => p.join(',')).join(' ') + '" fill="none" stroke="' + AZUL + '" stroke-width="1.5"/>'
+            + '<circle cx="' + u[0] + '" cy="' + u[1] + '" r="2.5" fill="' + AZUL + '"/></svg>';
+    }
+
+    function mensajeProductos(p) {
+        if (p.estado !== 'ok') {
+            return aviso('warning', 'bi-hourglass-split', '<strong>Todavía no hay historial suficiente para comparar.</strong> Hay ' + p.meses_historial
+                + (p.meses_historial === 1 ? ' mes cerrado' : ' meses cerrados') + ' con estos filtros y se necesitan ' + (2 * p.ventana) + '.');
+        }
+        let t = 'Se compara el promedio mensual de <strong>' + esc(p.periodo_ahora) + '</strong> con el de <strong>' + esc(p.periodo_antes) + '</strong>.';
+        if (p.negocio != null) {
+            t += ' En conjunto, la venta ' + (Math.abs(p.negocio) < 0.05 ? 'no cambió' : (p.negocio > 0 ? 'subió ' : 'bajó ') + pct(Math.abs(p.negocio))) + '.';
+        }
+        if (p.base === 'anterior') {
+            t += (p.pedida === 'anio' ? ' No hay historial para comparar con el año anterior, así que se usan los meses previos.' : '')
+                + ' Parte del cambio puede deberse a la temporada.';
+        }
+        return aviso('info', 'bi-info-circle', t);
+    }
+
+    function pintarProductos() {
+        const p = productos.productos;
+        const hay = p.estado === 'ok' && p.filas.length > 0;
+        indicadoresProductos(p);
+        $('pr-prod-mensaje').innerHTML = p.estado === 'ok' && !hay
+            ? aviso('warning', 'bi-calendar-x', 'No se vendieron productos en los períodos comparados con estos filtros.') : mensajeProductos(p);
+        mostrar('pr-card-productos', hay);
+        document.querySelectorAll('[data-pr-de="productos"]').forEach(b => { b.disabled = !hay; });
+        if (!hay) return;
+        // Al llegar datos nuevos se conserva la lectura elegida si todavía tiene productos.
+        if (lectura && !p.resumen[lectura].cuantos) lectura = '';
+        pintarListaProductos();
+    }
+
+    function pintarListaProductos() {
+        const p = productos.productos;
+        const total = Object.values(p.resumen).reduce((s, r) => s + r.cuantos, 0);
+        const boton = (l, texto, n) => '<button type="button" class="btn btn-outline-secondary' + (l === lectura ? ' active' : '') + '" data-pr-lectura="' + l + '" aria-pressed="' + (l === lectura) + '">'
+            + esc(texto) + ' (' + n + ')</button>';
+        $('pr-lecturas').innerHTML = boton('', 'Todos', total) + Object.keys(LECTURAS).filter(l => p.resumen[l].cuantos).map(l => boton(l, LECTURAS[l], p.resumen[l].cuantos)).join('');
+        const filas = p.filas.filter(f => !lectura || f.lectura === lectura);
+        const de = lectura ? p.resumen[lectura].cuantos : total;
+        $('pr-prod-cuenta').textContent = filas.length < de
+            ? 'Los cambios más grandes: ' + filas.length + ' de ' + de + '. El Excel los lleva todos.' : de + (de === 1 ? ' producto' : ' productos');
+        tabla('pr-tabla-productos', productos.columnas, filas, (c, f) => {
+            if (c.clave === 'lectura') return td(c, '<i class="bi ' + ICONO_PRODUCTO[f.lectura] + ' me-1"></i>' + esc(LECTURAS[f.lectura]));
+            if (c.clave === 'tendencia') return td(c, linea(f.tendencia, f.producto));
+            if (c.clave === 'producto') return '<td title="' + esc(f.producto) + '" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;">' + esc(f.producto) + '</td>';
+            const t = celda(c.clave, f[c.clave]);
+            return td(c, c.clave === 'cambio' ? '<strong>' + (f.cambio > 0 ? '+' : '') + t + '</strong>' : t);
+        });
+    }
+
     // ── Eventos ────────────────────────────────────────────────────────────
     function soloDePestana() {
         document.querySelectorAll('[data-pr-solo]').forEach(x => { x.classList.toggle('d-none', x.dataset.prSolo !== pestana()); });
     }
     form.addEventListener('submit', e => { e.preventDefault(); cargar(); });
-    $('pr-limpiar').addEventListener('click', () => { form.reset(); cargar(); });
+    $('pr-limpiar').addEventListener('click', () => { form.reset(); vaciar(); });
     $('prTabs').addEventListener('shown.bs.tab', () => {
         soloDePestana();
         if (pestana() === 'ventas') dibujar(); // oculto no tiene ancho: se dibuja al verse
     });
     document.addEventListener('click', e => {
+        const l = e.target.closest('[data-pr-lectura]');
+        if (l) { lectura = l.dataset.prLectura; pintarListaProductos(); return; }
         const b = e.target.closest('[data-pr-exportar]');
-        if (b) CMG_descargar(URL_MOD + '/' + b.dataset.prExportar + '?' + filtros + '&pestana=' + b.dataset.prDe);
+        if (b) {
+            CMG_descargar(URL_MOD + '/' + b.dataset.prExportar + '?' + filtros + '&pestana=' + b.dataset.prDe
+                + (b.dataset.prDe === 'productos' && lectura ? '&lectura=' + lectura : ''));
+        }
     });
-    document.addEventListener('reportePersonalizado', cargar);
+    document.addEventListener('reportePersonalizado', () => { if (cargado && cargado === grupo()) cargar(); else vaciar(); });
 
     soloDePestana();
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', cargar); else cargar();
+    vaciar();
 })();

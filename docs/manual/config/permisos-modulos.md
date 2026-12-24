@@ -7,7 +7,7 @@ tipo: modulo
 visibilidad: superadmin
 requiere_permiso_modulo: no
 etiquetas: permisos, accesos, roles, niveles, usuarios, modulos asignados, acceso total, buscar usuario, buscar por correo, buscar por cedula, identificacion, email, buscador, buscar empresa, ruc, razon social, nombre comercial, asignar empresa, empresa no asignada, crear usuario, invitacion, correo existente, pdf, imprimir, imprimir permisos, reporte de permisos, descargar permisos, acta de permisos, vendedores que puede ver, reporte de ventas por vendedor, supervisor de ventas, ver ventas de otros vendedores, jefe de ventas, pestañas que puede ver, ocultar pestañas, pestañas por usuario, pestañas del reporte de inventarios, no ve la pestaña, quitar pestaña a un usuario, vendedores que puede ver por reporte, ocultar vendedores a un usuario, limitar vendedores, coordinador de zona, ver solo algunos vendedores, acciones especiales, anular en el sri, permiso anular sri, casilla anular en el sri
-version: 1.20
+version: 1.21
 orden: 10
 estado: activo
 ---
@@ -106,7 +106,7 @@ configuración: **Reporte de Inventarios** (Existencias, Movimientos,
 Valorización, Consignaciones y Auditoría), **Proyectos** (Documentos y Avance) y
 **Centros de costo** (Documentos y Resumen) y **Reporte de Ventas** (Rentabilidad
 (costo y utilidad): las vistas de rentabilidad de *Agrupar por*, que muestran el
-costo de los productos) y **Pronósticos** (Ventas, Temporadas y *Ganancia
+costo de los productos) y **Pronósticos** (Ventas, Temporadas, Productos y *Ganancia
 estimada*, que muestra el margen y los productos sin costo). Sirve para que un usuario entre al
 reporte pero vea solo las pestañas que le corresponden: por ejemplo, un bodeguero
 con Existencias y Movimientos, sin Valorización ni Auditoría.
@@ -290,6 +290,7 @@ cambio se aplica en la siguiente página que abra.
 
 ## Historial de cambios
 
+- **1.21** (24-12-2026) — **Pronósticos** agrega la pestaña **Productos** a **Pestañas que puede ver**.
 - **1.20** (24-12-2026) — **Pronósticos** se suma a las tarjetas **Pestañas que puede ver** (Ventas, Temporadas y Ganancia estimada) y **Vendedores que puede ver**.
 - **1.19** (24-12-2026) — En *Copiar permisos a otro usuario* y *Copiar desde otra empresa* vuelve a funcionar el buscador, y la confirmación muestra el nombre del usuario o de la empresa en lugar de su número interno.
 - **1.18** (22-12-2026) — **Modificar** y **Eliminar** de un administrador solo los cambia un superadministrador; tampoco se pueden copiar permisos hacia un administrador si quien copia no lo es.

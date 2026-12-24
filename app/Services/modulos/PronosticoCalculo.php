@@ -428,6 +428,79 @@ final class PronosticoCalculo
         return $filas;
     }
 
+    // ─── Productos que suben y que caen ────────────────────────────────────
+
+    /** Un producto sube o cae si cambia al menos esto… */
+    private const CAMBIO_MINIMO = 0.15;
+
+    /** …y si el cambio supera su vaivén normal (95 % de confianza). */
+    private const Z_CAMBIO = 1.96;
+
+    /** ¿Contra qué se puede comparar? 'anio', 'anterior' o '' si no hay historial. */
+    public static function baseComparacion(string $pedida, int $ventana, int $nMeses): string
+    {
+        if ($pedida !== 'anterior' && $nMeses >= 12 + $ventana) {
+            return 'anio';
+        }
+        return $nMeses >= 2 * $ventana ? 'anterior' : '';
+    }
+
+    /**
+     * Cambio de un producto: promedio mensual de los últimos $ventana meses cerrados contra el
+     * de los mismos meses del año anterior ('anio') o los inmediatamente previos ('anterior').
+     *
+     * `lectura`: 'sube' | 'cae' | 'dejo' (se vendía seguido y ya no) | 'nuevo' (no se vendía al
+     * empezar el período con que se compara) | 'estable' | 'esporadico' (pocas ventas para juzgar).
+     *
+     * @param  list<float> $y venta de los meses cerrados de la EMPRESA, del más antiguo al último
+     * @return array{antes:float, ahora:float, cambio:float, variacion:?float, lectura:string}
+     */
+    public static function cambioProducto(array $y, int $ventana, string $base): array
+    {
+        $n       = count($y);
+        $inicio  = $n - $ventana - ($base === 'anio' ? 12 : $ventana);
+        $previos = array_slice($y, $inicio, $ventana);
+        $ultimos = array_slice($y, -$ventana);
+        $antes   = array_sum($previos) / $ventana;
+        $ahora   = array_sum($ultimos) / $ventana;
+        $cambio  = $ahora - $antes;
+
+        $vendio  = static fn (array $m): int => count(array_filter($m, static fn (float $v): bool => $v > 0.004));
+        $primero = $n;
+        foreach ($y as $i => $v) {
+            if ($v > 0.004) {
+                $primero = $i;
+                break;
+            }
+        }
+        $minimo = max(3, (int) ceil($ventana * 2 / 3));
+
+        // Vaivén normal del producto: salto típico de un mes al siguiente en el último año.
+        $anio = array_slice($y, -12);
+        $sse  = 0.0;
+        for ($i = 1, $k = count($anio); $i < $k; $i++) {
+            $sse += ($anio[$i] - $anio[$i - 1]) ** 2;
+        }
+        $ruido = sqrt($sse / (2 * max(1, $k - 1)) * 2 / $ventana);
+        $claro = abs($cambio) >= self::CAMBIO_MINIMO * abs($antes) && abs($cambio) > self::Z_CAMBIO * $ruido;
+
+        $lectura = match (true) {
+            $vendio($previos) + $vendio($ultimos) === 0             => 'esporadico',
+            $primero > $inicio && $ahora > 0                       => 'nuevo',
+            $vendio($ultimos) === 0 && $vendio($previos) >= $minimo => 'dejo',
+            $vendio($previos) + $vendio($ultimos) < $minimo         => 'esporadico',
+            $claro                                                 => $cambio > 0 ? 'sube' : 'cae',
+            default                                                => 'estable',
+        };
+        return [
+            'antes'     => round($antes, 2),
+            'ahora'     => round($ahora, 2),
+            'cambio'    => round($cambio, 2),
+            'variacion' => $antes > 0.004 ? round($cambio / $antes * 100, 1) : null,
+            'lectura'   => $lectura,
+        ];
+    }
+
     // ─── Cierre del mes en curso ───────────────────────────────────────────
 
     /**
