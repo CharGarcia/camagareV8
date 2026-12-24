@@ -577,4 +577,51 @@ class PronosticosService
         }
         return $out;
     }
+
+    // ─── Buscador de Productos, Clientes y Precios ─────────────────────────
+
+    /** Dónde busca cada pestaña y qué dinero suma su resumen. */
+    private const BUSCAR_EN = [
+        'productos' => [['codigo', 'producto'], 'cambio'],
+        'clientes'  => [['cliente', 'identificacion'], 'mensual'],
+        'precios'   => [['codigo', 'producto'], 'impacto'],
+    ];
+
+    /**
+     * Deja solo las filas que contienen todas las palabras (en cualquier orden, sin importar
+     * tildes ni mayúsculas) y rehace el resumen. Va después del cálculo a propósito: cada fila
+     * se sigue comparando con todo el negocio, no solo con lo buscado.
+     */
+    public static function buscar(string $pestana, array $lista, string $texto): array
+    {
+        $palabras = preg_split('/\s+/', self::sinTildes($texto), -1, PREG_SPLIT_NO_EMPTY);
+        if (!$palabras || !isset(self::BUSCAR_EN[$pestana])) {
+            return $lista;
+        }
+        [$campos, $suma] = self::BUSCAR_EN[$pestana];
+        if ($pestana === 'clientes') {
+            // La cédula y el RUC de una persona son la misma fila: que la encuentre cualquiera.
+            $palabras = array_map(static fn (string $p): string => preg_match('/^\d{10}001$/', $p) ? substr($p, 0, 10) : $p, $palabras);
+        }
+        $lista['filas'] = array_values(array_filter($lista['filas'], static function (array $r) use ($palabras, $campos): bool {
+            $donde = self::sinTildes(implode(' ', array_map(static fn (string $c): string => (string) $r[$c], $campos)));
+            foreach ($palabras as $p) {
+                if (!str_contains($donde, $p)) {
+                    return false;
+                }
+            }
+            return true;
+        }));
+        foreach ($lista['resumen'] as $lectura => $_) {
+            $de = array_filter($lista['filas'], static fn (array $r): bool => $r['lectura'] === $lectura);
+            $lista['resumen'][$lectura] = ['cuantos' => count($de), $suma => round((float) array_sum(array_column($de, $suma)), 2)];
+        }
+        $lista['buscado'] = $texto;
+        return $lista;
+    }
+
+    private static function sinTildes(string $t): string
+    {
+        return strtr(mb_strtolower($t, 'UTF-8'), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']);
+    }
 }

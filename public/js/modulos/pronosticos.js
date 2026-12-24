@@ -423,12 +423,15 @@
         const p = lista.lista;
         const hay = p.estado === 'ok' && p.filas.length > 0;
         indicadoresLista(k, p);
-        $('pr-' + k + '-mensaje').innerHTML = p.estado === 'ok' && !hay ? aviso('warning', 'bi-calendar-x', LISTAS[k].vacio) : LISTAS[k].mensaje(p);
+        const buscado = p.estado === 'ok' && p.buscado;
+        $('pr-' + k + '-mensaje').innerHTML = buscado ? aviso(hay ? 'info' : 'warning', 'bi-search', (hay ? 'Solo se muestra lo que coincide con' : 'No hay resultados para')
+            + ' <strong>' + esc(buscado) + '</strong>. Para verlo todo, borre la búsqueda y presione <strong>Mostrar</strong>.') : p.estado === 'ok' && !hay ? aviso('warning', 'bi-calendar-x', LISTAS[k].vacio) : LISTAS[k].mensaje(p);
         mostrar('pr-' + k + '-card', hay);
         document.querySelectorAll('[data-pr-de="' + k + '"]').forEach(b => { b.disabled = !hay; });
         if (!hay) return;
-        // Al llegar datos nuevos se conserva la lectura elegida si todavía tiene filas.
-        if (lectura[k] && !p.resumen[lectura[k]].cuantos) lectura[k] = '';
+        // Al llegar datos nuevos se conserva la lectura elegida si todavía tiene filas; al buscar
+        // se ven todas, para que lo buscado no quede escondido en otra lectura.
+        if (buscado || lectura[k] && !p.resumen[lectura[k]].cuantos) lectura[k] = '';
         pintarFilas(k);
     }
 

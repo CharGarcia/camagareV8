@@ -5,8 +5,8 @@ categoria: Reportes
 ruta_modulo: modulos/pronosticos
 tipo: modulo
 visibilidad: todos
-etiquetas: pronostico, pronosticos, proyeccion de ventas, prediccion, estimar ventas, cuanto voy a vender, cierre del mes, cierre estimado, ventas futuras, proximos meses, tendencia, temporada, temporadas, meses fuertes, meses debiles, temporada alta, temporada baja, estacionalidad, ganancia estimada, margen, utilidad futura, presupuesto de ventas, meta de ventas, precision del pronostico, productos que suben, productos que caen, productos que bajan, productos que dejaron de venderse, producto que ya no se vende, productos nuevos, caida de ventas por producto, comparar con el año anterior, clientes perdidos, clientes que dejaron de comprar, clientes inactivos, clientes dormidos, recuperar clientes, a quien llamar, frecuencia de compra, cada cuanto compra un cliente, precios, cambio de precio, subir precios, bajar precios, efecto del precio, precio sugerido, simulador de precios, punto de equilibrio, margen por producto, elasticidad
-version: 1.3
+etiquetas: pronostico, pronosticos, proyeccion de ventas, prediccion, estimar ventas, cuanto voy a vender, cierre del mes, cierre estimado, ventas futuras, proximos meses, tendencia, temporada, temporadas, meses fuertes, meses debiles, temporada alta, temporada baja, estacionalidad, ganancia estimada, margen, utilidad futura, presupuesto de ventas, meta de ventas, precision del pronostico, productos que suben, productos que caen, productos que bajan, productos que dejaron de venderse, producto que ya no se vende, productos nuevos, caida de ventas por producto, comparar con el año anterior, clientes perdidos, clientes que dejaron de comprar, clientes inactivos, clientes dormidos, recuperar clientes, a quien llamar, frecuencia de compra, cada cuanto compra un cliente, precios, cambio de precio, subir precios, bajar precios, efecto del precio, precio sugerido, simulador de precios, punto de equilibrio, margen por producto, elasticidad, buscar producto, buscar cliente
+version: 1.4
 orden: 16
 estado: activo
 ---
@@ -62,6 +62,7 @@ mes en curso no cuenta, porque está incompleto):
 | Comparar los últimos | Solo en Productos: 3 o 6 meses cerrados |
 | Contra | Solo en Productos: los mismos meses del año anterior (recomendado) o los inmediatamente anteriores |
 | ¿Y si el precio…? | Solo en Precios y con permiso de ganancia: simula que sube o baja 5, 10 o 15 % |
+| Buscar | Solo en Productos y Precios (código o nombre) y en Clientes (nombre, cédula o RUC). Cada pestaña tiene el suyo |
 | Documentos | Facturas y recibos menos notas de crédito (por defecto), solo facturas menos notas de crédito, o solo recibos |
 | Establecimientos | Solo en la matriz: suma todos los establecimientos del mismo RUC a los que tiene acceso |
 | Vendedor | Pronostica solo las ventas de un vendedor |
@@ -69,6 +70,11 @@ mes en curso no cuenta, porque está incompleto):
 
 Cuanto más se filtra, menos ventas quedan para calcular y menos precisa es la
 estimación.
+
+**Buscar** acepta varias palabras en cualquier orden, sin importar tildes ni
+mayúsculas, y se aplica al presionar **Mostrar** o Enter. Busca en todos los
+registros, también en los que no caben en pantalla. Los totales, el **PDF** y el
+**Excel** quedan solo con lo encontrado; los cálculos de cada fila no cambian.
 
 ## Pestaña Ventas
 
@@ -278,6 +284,7 @@ crédito e inventario). No genera asientos ni movimientos.
 
 ## Historial de cambios
 
+- **1.4** (24-12-2026) — Buscador en **Productos**, **Clientes** y **Precios**.
 - **1.3** (24-12-2026) — Pestaña **Precios**, con simulador para productos con costo.
 - **1.2** (24-12-2026) — Pestaña **Clientes**.
 - **1.1** (24-12-2026) — Pestaña **Productos**. Los datos salen solo al presionar **Mostrar**.

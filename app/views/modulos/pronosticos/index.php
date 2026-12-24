@@ -103,6 +103,14 @@ $listas = array_intersect_key([
                     </select>
                 </div>
                 <?php endif; ?>
+                <?php foreach (array_keys($listas) as $p): ?>
+                <div data-pr-solo="<?= $p ?>">
+                    <label class="<?= $lbl ?>" style="font-size:.65rem;" for="pr-buscar-<?= $p ?>">Buscar</label>
+                    <input type="search" id="pr-buscar-<?= $p ?>" name="buscar_<?= $p ?>" maxlength="100" autocomplete="off"
+                           class="form-control form-control-sm <?= $control ?>" style="width:240px;"
+                           placeholder="<?= $p === 'clientes' ? 'Nombre o cédula / RUC' : 'Código o nombre del producto' ?>">
+                </div>
+                <?php endforeach; ?>
                 <div<?= ColumnasReporte::filtro($rutaModulo, 'documento') ?>>
                     <label class="<?= $lbl ?>" style="font-size:.65rem;" for="pr-documento">Documentos</label>
                     <select id="pr-documento" name="tipo_documento" class="form-select form-select-sm <?= $control ?>" style="width:250px;">

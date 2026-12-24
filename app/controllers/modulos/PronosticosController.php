@@ -121,6 +121,9 @@ class PronosticosController extends BaseModuloController
         $f['ventana']  = $this->rules->ventana((int) ($_REQUEST['ventana'] ?? 0));
         $f['comparar'] = $this->rules->comparar((string) ($_REQUEST['comparar'] ?? ''));
         $f['simular']  = $this->rules->simular((int) ($_REQUEST['simular'] ?? 0));
+        foreach (['productos', 'clientes', 'precios'] as $p) {
+            $f['buscar_' . $p] = mb_substr(trim((string) ($_REQUEST['buscar_' . $p] ?? '')), 0, 100);
+        }
 
         $ids = [$idEmpresa];
         if ($f['alcance'] === 'CONSOLIDADO') {
@@ -266,7 +269,7 @@ class PronosticosController extends BaseModuloController
             [$ids, $f] = $this->leerFiltros();
             $columnas  = $this->columnasJs('PRODUCTOS');
             session_write_close();
-            $p = $this->service->productos($ids, $f, $f['ventana'], $f['comparar'], date('Y-m-d'));
+            $p = PronosticosService::buscar('productos', $this->service->productos($ids, $f, $f['ventana'], $f['comparar'], date('Y-m-d')), $f['buscar_productos']);
             $p['filas'] = self::recortar($p['filas']);
             $out = ['ok' => true, 'columnas' => $columnas, 'lista' => $p];
         } catch (\Throwable $e) {
@@ -284,7 +287,7 @@ class PronosticosController extends BaseModuloController
             [$ids, $f] = $this->leerFiltros();
             $columnas  = $this->columnasJs('CLIENTES');
             session_write_close();
-            $p = $this->service->clientes($ids, $f, date('Y-m-d'));
+            $p = PronosticosService::buscar('clientes', $this->service->clientes($ids, $f, date('Y-m-d')), $f['buscar_clientes']);
             $visibles   = array_flip(array_column($columnas, 'clave')) + ['lectura' => 0];
             $p['filas'] = array_map(static fn (array $r): array => array_intersect_key($r, $visibles), self::recortar($p['filas']));
             $out = ['ok' => true, 'columnas' => $columnas, 'lista' => $p];
@@ -304,7 +307,7 @@ class PronosticosController extends BaseModuloController
             $columnas  = $this->columnasJs('PRECIOS');
             $conCosto  = $this->puedeVerGanancia();
             session_write_close();
-            $p = $this->service->precios($ids, $f, $f['simular'], $conCosto, date('Y-m-d'));
+            $p = PronosticosService::buscar('precios', $this->service->precios($ids, $f, $f['simular'], $conCosto, date('Y-m-d')), $f['buscar_precios']);
             $p['ver_ganancia'] = $conCosto;
             $p['filas'] = self::recortar($p['filas']);
             $out = ['ok' => true, 'columnas' => $columnas, 'lista' => $p];
@@ -402,7 +405,7 @@ class PronosticosController extends BaseModuloController
 
     private function listadoProductos(array $ids, array $f, string $hoy): array
     {
-        $p = $this->service->productos($ids, $f, $f['ventana'], $f['comparar'], $hoy);
+        $p = PronosticosService::buscar('productos', $this->service->productos($ids, $f, $f['ventana'], $f['comparar'], $hoy), $f['buscar_productos']);
         if ($p['estado'] !== 'ok') {
             throw new \RuntimeException('Con estos filtros no hay historial suficiente para comparar.');
         }
@@ -421,7 +424,7 @@ class PronosticosController extends BaseModuloController
 
     private function listadoClientes(array $ids, array $f, string $hoy): array
     {
-        $p = $this->service->clientes($ids, $f, $hoy);
+        $p = PronosticosService::buscar('clientes', $this->service->clientes($ids, $f, $hoy), $f['buscar_clientes']);
         $lecturas = PronosticosService::LECTURAS_CLIENTE;
         [$titulo, $filas] = self::porLectura('Clientes', $p['filas'], $lecturas);
         $kpis = [];
@@ -437,7 +440,7 @@ class PronosticosController extends BaseModuloController
     private function listadoPrecios(array $ids, array $f, string $hoy): array
     {
         $conCosto = $this->puedeVerGanancia();
-        $p = $this->service->precios($ids, $f, $f['simular'], $conCosto, $hoy);
+        $p = PronosticosService::buscar('precios', $this->service->precios($ids, $f, $f['simular'], $conCosto, $hoy), $f['buscar_precios']);
         if ($p['estado'] !== 'ok') {
             throw new \RuntimeException('Con estos filtros no hay historial suficiente para revisar precios.');
         }
@@ -493,7 +496,7 @@ class PronosticosController extends BaseModuloController
         return in_array($clave, ['compras', 'cada', 'sin_comprar'], true);
     }
 
-    private function describirFiltros(array $f): array
+    private function describirFiltros(array $f, string $pestana): array
     {
         $idEmpresa = (int) $_SESSION['id_empresa'];
         $nombre = static function (array $lista, int $id): string {
@@ -512,6 +515,9 @@ class PronosticosController extends BaseModuloController
                 ? $nombre((new CategoriaRepository())->getCombo($idEmpresa), (int) $f['id_categoria_elegida']) : 'Todas',
             'Valores'    => 'Sin IVA, solo producción',
         ];
+        if (($f['buscar_' . $pestana] ?? '') !== '') {
+            $txt['Búsqueda'] = $f['buscar_' . $pestana];
+        }
         if ($f['alcance'] === 'CONSOLIDADO') {
             $txt['Establecimientos'] = 'Todos (consolidado)';
         }
@@ -550,7 +556,7 @@ class PronosticosController extends BaseModuloController
                 }
                 if ($libro === null) {
                     $libro = $svc->construirSpreadsheet($headers, $filas, $l['titulo'], ($empresa['nombre'] ?? '') . ' - Pronósticos',
-                        $this->describirFiltros($f) + ($nota !== '' ? ['Nota' => $nota] : []), $formatos);
+                        $this->describirFiltros($f, $pestana) + ($nota !== '' ? ['Nota' => $nota] : []), $formatos);
                 } else {
                     $svc->agregarHoja($libro, $headers, $filas, $l['titulo'], $formatos);
                 }
@@ -623,7 +629,7 @@ class PronosticosController extends BaseModuloController
             }
             $antes = $i === 0
                 ? ReportePdf::inicio($pt, ReportePdf::encabezado($idEmpresa, (string) ($empresa['nombre'] ?? ''), 'Pronósticos', $l['titulo'])
-                    . ReportePdf::filtros($this->describirFiltros($f)) . ReportePdf::indicadores($kpis))
+                    . ReportePdf::filtros($this->describirFiltros($f, $pestana)) . ReportePdf::indicadores($kpis))
                 : '<h4 style="margin-top:14px;">¿Qué tan bien habría acertado? Meses ya cerrados</h4>';
             $despues = $i === count($listados) - 1 ? '<p style="font-size:7pt;color:#555;">' . htmlspecialchars($nota) . '</p>' : '';
             ReportePdf::escribirListado($pdf, $pt, $antes, $cols, $l['filas'], 'TOTAL', 'Sin ventas con estos filtros.', $despues);
