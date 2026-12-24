@@ -1,29 +1,34 @@
 ---
 titulo: Pronósticos
-resumen: Estima cuánto se venderá este mes y los próximos, qué meses del año son fuertes o débiles y qué productos suben o caen.
+resumen: Estima cuánto se venderá este mes y los próximos, qué meses del año son fuertes o débiles, qué productos suben o caen, qué clientes están dejando de comprar y qué pasó al cambiar los precios.
 categoria: Reportes
 ruta_modulo: modulos/pronosticos
 tipo: modulo
 visibilidad: todos
-etiquetas: pronostico, pronosticos, proyeccion de ventas, prediccion, estimar ventas, cuanto voy a vender, cierre del mes, cierre estimado, ventas futuras, proximos meses, tendencia, temporada, temporadas, meses fuertes, meses debiles, temporada alta, temporada baja, estacionalidad, ganancia estimada, margen, utilidad futura, presupuesto de ventas, meta de ventas, precision del pronostico, productos que suben, productos que caen, productos que bajan, productos que dejaron de venderse, producto que ya no se vende, productos nuevos, caida de ventas por producto, comparar con el año anterior
-version: 1.1
+etiquetas: pronostico, pronosticos, proyeccion de ventas, prediccion, estimar ventas, cuanto voy a vender, cierre del mes, cierre estimado, ventas futuras, proximos meses, tendencia, temporada, temporadas, meses fuertes, meses debiles, temporada alta, temporada baja, estacionalidad, ganancia estimada, margen, utilidad futura, presupuesto de ventas, meta de ventas, precision del pronostico, productos que suben, productos que caen, productos que bajan, productos que dejaron de venderse, producto que ya no se vende, productos nuevos, caida de ventas por producto, comparar con el año anterior, clientes perdidos, clientes que dejaron de comprar, clientes inactivos, clientes dormidos, recuperar clientes, a quien llamar, frecuencia de compra, cada cuanto compra un cliente, precios, cambio de precio, subir precios, bajar precios, efecto del precio, precio sugerido, simulador de precios, punto de equilibrio, margen por producto, elasticidad
+version: 1.3
 orden: 16
 estado: activo
 ---
 
 **Pronósticos** usa las ventas pasadas de la empresa para estimar las que vienen.
-Responde a tres preguntas: *¿cuánto voy a vender?*, *¿en qué meses vendo más o
-menos?* y *¿qué productos suben o caen?* Es de solo consulta: no guarda ni cambia ningún documento.
+Responde a cinco preguntas: *¿cuánto voy a vender?*, *¿en qué meses vendo más o
+menos?*, *¿qué productos suben o caen?*, *¿qué clientes están dejando de
+comprar?* y *¿qué pasó cuando cambié un precio?* Es de solo consulta: no guarda ni cambia ningún documento.
 
 ## Qué es y para qué sirve
 
-Tiene tres pestañas:
+Tiene cinco pestañas:
 
 - **Ventas**: cómo cerraría el mes en curso, cuánto se vendería en los próximos
   meses y qué tan confiable es esa estimación.
 - **Temporadas**: qué meses del año suelen ser fuertes o débiles.
 - **Productos**: cuáles suben, cuáles caen, cuáles dejaron de venderse y cuánto
   dinero representa cada cambio.
+- **Clientes**: quiénes ya se pasaron de su ritmo de compra, quiénes dejaron de
+  comprar y cuánto compraban al mes.
+- **Precios**: cómo reaccionaron las ventas a cada cambio de precio y cuánto se
+  puede perder en unidades si se sube.
 
 Un pronóstico es una estimación, no una promesa. No sabe de una promoción que
 usted prepara, de un cliente grande que se va ni de un feriado nuevo.
@@ -45,7 +50,8 @@ mes en curso no cuenta, porque está incompleto):
 1. Entre a **Reportes → Pronósticos** y elija la pestaña.
 2. Ajuste los filtros si lo necesita.
 3. Presione **Mostrar**. Mientras no lo haga, no se muestran datos; **Limpiar**
-   vacía la pantalla. Ventas y Temporadas se cargan juntas; Productos, aparte.
+   vacía la pantalla. Ventas y Temporadas se cargan juntas; Productos,
+   Clientes y Precios, cada una aparte.
 4. Use **PDF** o **Excel** en la barra de la tabla para llevárselo.
 
 ## Filtros
@@ -55,6 +61,7 @@ mes en curso no cuenta, porque está incompleto):
 | Pronosticar | 3, 6 o 12 meses. Si el historial no alcanza, se muestran menos y se avisa |
 | Comparar los últimos | Solo en Productos: 3 o 6 meses cerrados |
 | Contra | Solo en Productos: los mismos meses del año anterior (recomendado) o los inmediatamente anteriores |
+| ¿Y si el precio…? | Solo en Precios y con permiso de ganancia: simula que sube o baja 5, 10 o 15 % |
 | Documentos | Facturas y recibos menos notas de crédito (por defecto), solo facturas menos notas de crédito, o solo recibos |
 | Establecimientos | Solo en la matriz: suma todos los establecimientos del mismo RUC a los que tiene acceso |
 | Vendedor | Pronostica solo las ventas de un vendedor |
@@ -137,14 +144,85 @@ compara 6 meses); si no los hay, el sistema usa los meses anteriores y lo avisa.
 Aunque el sistema descarta los cambios normales, en un catálogo grande alguno
 puede salir marcado por casualidad. Mire la línea de 12 meses antes de decidir.
 
+## Pestaña Clientes
+
+Compara los días que cada cliente lleva sin comprar con **su propio ritmo**. Quien
+compra cada semana preocupa mucho antes que quien compra cada tres meses.
+
+| Lectura | Qué significa |
+|---------|---------------|
+| Dejando de comprar | Ya se pasó de su ritmo. Conviene llamarlo primero |
+| Dejó de comprar | Lleva más del doble de esa espera sin comprar |
+| Al día | Sigue dentro de su ritmo normal |
+| Ocasional | Compró menos de 4 días en 24 meses; no se conoce su ritmo |
+
+- **Compra cada (días)**: lo que suele pasar entre una compra y la siguiente.
+- **Días sin comprar** y **Última compra**: desde cuándo no se le vende.
+- **Compras**: en cuántos días distintos compró en los últimos 24 meses.
+- **Compraba al mes**: su promedio mensual, sin IVA, en su último año de compras.
+  Es lo que está en juego si el cliente no vuelve. Los clientes que más compran
+  salen primero.
+
+Un cliente se marca cuando pasa el **doble de su ritmo normal**, o su pausa larga
+de siempre si esta es mayor, y nunca antes de 15 días. Ejemplo: quien compra cada
+30 días se marca después de 60 y pasa a *Dejó de comprar* después de 120.
+
+La pestaña abre en **Dejando de comprar**; los botones sobre la tabla muestran las
+otras lecturas. El **PDF** y el **Excel** llevan la lectura elegida. La pantalla y
+el PDF muestran hasta 200 clientes por lectura; el Excel los lleva todos. El
+**teléfono** viene oculto y se activa en **Personalizar**.
+
+Es un aviso, no una certeza: alrededor de 1 de cada 10 clientes que compran sin
+un orden fijo puede salir marcado aunque siga activo.
+
+## Pestaña Precios
+
+Busca en el último año el cambio de precio más claro de cada producto y compara
+las unidades vendidas antes y después. Usa el precio **cobrado de verdad**: sin
+IVA y con los descuentos ya restados.
+
+| Lectura | Qué significa |
+|---------|---------------|
+| Subió y vende menos | Al subir el precio se perdieron unidades |
+| Subió y no perdió ventas | Subió y las unidades se mantuvieron o crecieron |
+| Bajó y vende más | La rebaja trajo más unidades |
+| Bajó y no vende más | Se cobra menos y se vende lo mismo |
+| Efecto no claro | Cambió el precio, pero las ventas varían demasiado para saber |
+| Precio sin cambios | No hay un cambio claro en el último año |
+| Pocos datos | Menos de 6 meses con ventas |
+
+- **Efecto en unidades**: descuenta cómo se movió el resto del negocio. Si todo
+  bajó 20 %, que el producto baje 20 % no se le achaca al precio.
+- **Efecto en venta, al mes**: dinero que entra de más o de menos frente a lo
+  esperado con el precio anterior.
+- **Efecto en ganancia**, **Margen** y **Unidades para ganar igual**: solo en los
+  productos con costo registrado y para quien puede ver la ganancia.
+
+Hacen falta al menos 3 meses cerrados con ventas antes y 3 después del cambio, así
+que un cambio reciente todavía no aparece. Se marca desde un 3 % de diferencia y
+solo si se distingue de los descuentos habituales del producto.
+
+### Simular un cambio de precio
+
+Elija en **¿Y si el precio…?** cuánto subiría o bajaría y mire **Unidades para
+ganar igual**. Ejemplo con un margen de 30 %:
+
+- **Sube 5 %** → *-14.3 %*: aunque pierda hasta ese porcentaje de unidades, gana
+  lo mismo o más.
+- **Baja 10 %** → *+50 %*: tendría que vender la mitad más solo para ganar igual.
+
+El sistema **no propone un precio** ni cambia ninguno. Lo que pasó una vez es una
+pista, no una regla: una promoción, un competidor o la falta de stock también
+mueven las ventas.
+
 ## Permisos
 
 - Necesita el permiso de **Ver** del submódulo.
 - Con **acceso total** se pronostica sobre las ventas de toda la empresa. Sin él,
   solo sobre las del vendedor vinculado al usuario (o las que él registró).
 - El administrador puede ocultar a un usuario de nivel 1 las pestañas **Ventas**,
-  **Temporadas** y **Productos**, y por separado la **Ganancia estimada**, en *Permisos por
-  módulo*, tarjeta **Pestañas que puede ver**. Quien tiene oculta la
+  **Temporadas**, **Productos**, **Clientes** y **Precios**, y por separado la
+  **Ganancia estimada** (también oculta el costo y el margen en Precios), en *Permisos por módulo*, tarjeta **Pestañas que puede ver**. Quien tiene oculta la
   *Rentabilidad* del Reporte de Ventas tampoco ve la ganancia aquí.
 - También puede limitar los vendedores en **Vendedores que puede ver**.
 
@@ -162,6 +240,11 @@ puede salir marcado por casualidad. Mire la línea de 12 meses antes de decidir.
 - En Productos, un mismo código es un solo producto, también entre
   establecimientos. Las líneas sin código se juntan por su nombre. Se revisan los
   últimos 24 meses cerrados.
+- En Clientes no se incluye al **consumidor final**. La cédula y el RUC de una
+  misma persona cuentan como un solo cliente, también entre establecimientos. Se
+  revisan los últimos 24 meses, incluido el mes en curso.
+- En Precios solo salen los productos vendidos en los últimos 6 meses cerrados. El
+  costo es el promedio de esos meses.
 - El pronóstico cambia al registrar o anular ventas, porque se calcula en el
   momento.
 
@@ -176,6 +259,15 @@ crédito e inventario). No genera asientos ni movimientos.
   **Mostrar**.
 - **Un producto que vendo hace meses sale como nuevo**: al comparar con el año
   anterior, es nuevo si entonces no se vendía. Compare con los meses anteriores.
+- **Un cliente sale perdido y sí me compra**: revise los filtros. Con un vendedor
+  o una categoría elegidos solo cuentan esas ventas, y puede que ahora compre con
+  otro vendedor u otros productos.
+- **Cambié un precio y no aparece**: aún no hay 3 meses cerrados después del
+  cambio, o los descuentos lo compensaron y se cobró casi lo mismo.
+- **Un producto muestra un cambio de precio que no hice**: suele venderse en
+  unidades distintas (por caja y suelto) o cambió la proporción de descuentos.
+- **Margen y Unidades para ganar igual salen con una raya**: el producto no tiene
+  costo registrado, o con ese precio no quedaría ganancia.
 - **«Todavía no hay historial suficiente para pronosticar»**: hay menos de 6 meses
   cerrados con esos filtros. Quite el vendedor o la categoría, o espere.
 - **«No hay ventas en los últimos 3 meses cerrados»** o **«Las ventas son muy
@@ -186,5 +278,7 @@ crédito e inventario). No genera asientos ni movimientos.
 
 ## Historial de cambios
 
+- **1.3** (24-12-2026) — Pestaña **Precios**, con simulador para productos con costo.
+- **1.2** (24-12-2026) — Pestaña **Clientes**.
 - **1.1** (24-12-2026) — Pestaña **Productos**. Los datos salen solo al presionar **Mostrar**.
 - **1.0** (24-12-2026) — Versión inicial: pestañas Ventas y Temporadas.

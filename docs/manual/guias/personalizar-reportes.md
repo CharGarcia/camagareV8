@@ -5,7 +5,7 @@ categoria: Reportes
 tipo: guia
 visibilidad: todos
 etiquetas: personalizar reporte, solo para mí, para mí, mis columnas, personalizar para mi usuario, por usuario, toda la empresa, ocultar filtros, filtros visibles, quitar filtro, no quiero ver un filtro, filtros del reporte, candado de empresa, reportes de produccion, personalizar, columnas del reporte, ocultar columnas, mostrar columnas, quitar columna, no quiero ver una columna, columnas del pdf, columnas del excel, orientación del pdf, pdf horizontal, pdf vertical, hoja horizontal, hoja vertical, apaisado, retrato, configurar reporte, reporte por empresa, botón personalizar, no veo el botón personalizar, restablecer reporte, solo administradores, nivel 2, nivel 3, reporte de compras, reporte de ventas, cuentas por cobrar, cuentas por pagar, cartera, agregar columna, columna ruc, columna vendedor, raya, columna no disponible, reporte de cartera, estado de cuenta, reporte consolidado, flujo de caja, saldo acumulado, sin saldo, conciliacion bancaria, control bancario, movimientos del banco, estados financieros, balance, balance de comprobacion, quitar codigo de cuenta, ent. control, reporte de inventarios, consignaciones
-version: 2.8
+version: 2.10
 orden: 37
 estado: activo
 ---
@@ -58,7 +58,7 @@ orientación del PDF.
 | Declaración de IVA | Sí | Solo las columnas de la hoja *Detalle Casilleros* del Excel. El Resumen 104 es el formulario oficial del SRI y no cambia |
 | Estados Financieros | Sí | Situación financiera y resultados, de un periodo y por periodos: quitar la columna **Código** (pantalla y PDF) y **Ent. control** (pantalla), la columna **Cuadre** (pantalla, solo de un periodo), y la orientación del PDF. Las columnas de valores (niveles o meses) siempre se muestran. El Excel conserva su diseño |
 | Balance de Comprobación | Sí | Las columnas Código, Debe, Haber, Saldo Deudor y Saldo Acreedor (pantalla, Excel y PDF por separado) y la orientación del PDF |
-| Pronósticos | Sí | El pronóstico, la precisión con meses pasados, las temporadas y los productos que suben y que caen (pantalla, Excel y PDF por separado) y la orientación del PDF. Las columnas de cada año siempre se muestran |
+| Pronósticos | Sí | El pronóstico, la precisión con meses pasados, las temporadas, los productos que suben y que caen, los clientes que dejan de comprar y los cambios de precio (pantalla, Excel y PDF por separado) y la orientación del PDF. Las columnas de cada año siempre se muestran |
 
 En Cuentas por Cobrar y Cuentas por Pagar las vistas *Por cliente / Por
 proveedor*, *Por producto* y *Por antigüedad* tienen una estructura propia y no
@@ -204,6 +204,8 @@ opción elegida arriba. Pide confirmación antes de hacerlo.
 
 ## Historial de cambios
 
+- **2.10** (24-12-2026) — **Pronósticos**: se suma la vista de precios.
+- **2.9** (24-12-2026) — **Pronósticos**: se suma la vista de clientes, con el teléfono oculto por defecto.
 - **2.8** (24-12-2026) — **Pronósticos**: se suma la vista de productos.
 - **2.7** (24-12-2026) — Disponible en **Pronósticos**.
 - **2.6** (23-12-2026) — Disponible en **Balance de Comprobación**.

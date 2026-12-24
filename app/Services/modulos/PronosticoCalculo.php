@@ -501,6 +501,179 @@ final class PronosticoCalculo
         ];
     }
 
+    // ─── Clientes que están dejando de comprar ─────────────────────────────
+
+    /** Días de compra distintos para conocer el ritmo de un cliente (3 intervalos). */
+    private const MIN_COMPRAS = 4;
+
+    /** Ningún cliente se marca antes de estos días, por seguido que compre. */
+    private const ESPERA_MINIMA = 15;
+
+    /**
+     * ¿El cliente sigue comprando a su ritmo?
+     *
+     * `cada` es la mediana de días entre compras. Se espera hasta el doble de eso o hasta sus
+     * pausas largas de siempre (9 de cada 10 fueron más cortas), lo que sea mayor.
+     *
+     * `lectura`: 'dejando' (pasó esa espera) | 'dejo' (pasó más del doble de la espera) |
+     * 'al_dia' | 'ocasional' (menos de 4 compras: no se conoce su ritmo).
+     *
+     * @param  list<int> $dias números de día con compra, distintos y en orden
+     * @return array{lectura:string, cada:?int, sin_comprar:int}
+     */
+    public static function ritmoCliente(array $dias, int $hoy): array
+    {
+        $sin = max(0, $hoy - (int) end($dias));
+        if (count($dias) < self::MIN_COMPRAS) {
+            return ['lectura' => 'ocasional', 'cada' => null, 'sin_comprar' => $sin];
+        }
+        $pausas = [];
+        for ($i = 1, $n = count($dias); $i < $n; $i++) {
+            $pausas[] = $dias[$i] - $dias[$i - 1];
+        }
+        sort($pausas);
+        $k      = count($pausas);
+        $cada   = ($pausas[intdiv($k - 1, 2)] + $pausas[intdiv($k, 2)]) / 2;
+        $larga  = $pausas[(int) ceil($k * 0.9) - 1];
+        $espera = max(self::ESPERA_MINIMA, 2 * $cada, $larga);
+        return [
+            'lectura'     => $sin > 2 * $espera ? 'dejo' : ($sin > $espera ? 'dejando' : 'al_dia'),
+            'cada'        => max(1, (int) round($cada)),
+            'sin_comprar' => $sin,
+        ];
+    }
+
+    // ─── Qué pasó al cambiar un precio ─────────────────────────────────────
+
+    /** Meses con venta que hacen falta a cada lado del cambio de precio. */
+    private const MESES_LADO = 3;
+
+    /** Un precio cambió si varía al menos esto y se distingue de su vaivén por descuentos. */
+    private const PRECIO_MINIMO = 0.03;
+    private const T_PRECIO = 5.0;
+
+    /** Las unidades cambiaron si varían al menos esto; se dice «igual» solo con este margen. */
+    private const EFECTO_MINIMO = 0.10;
+    private const DUDA_MAXIMA = 0.25;
+
+    /**
+     * El cambio de precio más claro del último año y qué hicieron las unidades después.
+     *
+     * Las unidades se comparan con lo que se esperaba según el resto del negocio en esos mismos
+     * meses ($resto): si todo bajó 20 %, que el producto baje 20 % no es culpa de su precio.
+     *
+     * `lectura`: 'subio_menos' | 'subio_igual' | 'bajo_mas' | 'bajo_igual' | 'dudoso' (cambió el
+     * precio, pero el efecto no se distingue) | 'sin_cambio' | 'pocos' (faltan meses con venta).
+     *
+     * @param  list<float> $u     unidades por mes cerrado, del más antiguo al último
+     * @param  list<float> $v     venta de esos meses
+     * @param  list<float> $resto volumen del resto del negocio en esos meses, a precio constante
+     * @return array{lectura:string, inicio:?int, precio_antes:?float, precio:?float, uds_antes:?float, uds:?float, esperadas:?float, efecto:?float}
+     */
+    public static function cambioPrecio(array $u, array $v, array $resto): array
+    {
+        $n   = count($u);
+        $log = []; // logaritmo del precio promedio de cada mes con venta
+        for ($i = 0; $i < $n; $i++) {
+            if ($u[$i] > 0.000001 && $v[$i] > 0.004) {
+                $log[$i] = log($v[$i] / $u[$i]);
+            }
+        }
+        $vacio = ['inicio' => null, 'precio_antes' => null, 'precio' => null, 'uds_antes' => null, 'uds' => null, 'esperadas' => null, 'efecto' => null];
+        if (count($log) < 2 * self::MESES_LADO) {
+            return ['lectura' => 'pocos'] + $vacio;
+        }
+
+        $primero = array_key_first($log);
+        $mejor   = null;
+        for ($s = max($primero + self::MESES_LADO, $n - 12); $s <= $n - self::MESES_LADO; $s++) {
+            $desde = max($primero, $s - 6);
+            $a = $b = [];
+            foreach ($log as $i => $p) {
+                if ($i >= $s) {
+                    $b[] = $p;
+                } elseif ($i >= $desde) {
+                    $a[] = $p;
+                }
+            }
+            if (count($a) < self::MESES_LADO || count($b) < self::MESES_LADO) {
+                continue;
+            }
+            [$dif, $error] = self::diferencia($a, $b);
+            $t = abs($dif) / max($error, 0.002);
+            if (abs($dif) >= log(1 + self::PRECIO_MINIMO) && $t >= self::T_PRECIO && ($mejor === null || $t > $mejor[0])) {
+                $mejor = [$t, $s, $desde];
+            }
+        }
+        if ($mejor === null) {
+            return ['lectura' => 'sin_cambio'] + $vacio;
+        }
+
+        [, $s, $desde] = $mejor;
+        $na = $s - $desde;
+        $nb = $n - $s;
+        // Sin otros productos con que comparar en algún mes, no se descuenta nada.
+        $indice = min(array_slice($resto, $desde)) > 0.004 ? $resto : array_fill(0, $n, 1.0);
+        $rel = [];
+        for ($i = $desde; $i < $n; $i++) {
+            $rel[$i] = $u[$i] / $indice[$i];
+        }
+        $a = array_slice($rel, 0, $na);
+        $b = array_slice($rel, $na);
+        [$dif, $error] = self::diferencia($a, $b);
+        $base = array_sum($a) / $na;
+        if ($base <= 0) {
+            return ['lectura' => 'pocos'] + $vacio;
+        }
+        $efecto = $dif / $base;
+        $duda   = (2 + 3 / max(1, $na + $nb - 2)) * $error / $base; // 95 % de confianza (t de Student)
+        $claro  = abs($efecto) >= self::EFECTO_MINIMO && abs($efecto) > $duda;
+
+        $ua = array_sum(array_slice($u, $desde, $na));
+        $ub = array_sum(array_slice($u, $s));
+        $pa = array_sum(array_slice($v, $desde, $na)) / $ua;
+        $pb = array_sum(array_slice($v, $s)) / $ub;
+        return [
+            'lectura' => match (true) {
+                !$claro && $duda > self::DUDA_MAXIMA => 'dudoso',
+                $pb > $pa                            => $claro && $efecto < 0 ? 'subio_menos' : 'subio_igual',
+                default                              => $claro && $efecto > 0 ? 'bajo_mas' : 'bajo_igual',
+            },
+            'inicio'       => $s,
+            'precio_antes' => $pa,
+            'precio'       => $pb,
+            'uds_antes'    => $ua / $na,
+            'uds'          => $ub / $nb,
+            'esperadas'    => $ub / $nb / max(0.01, 1 + $efecto),
+            'efecto'       => $efecto,
+        ];
+    }
+
+    /** Diferencia de promedios (b - a) y su error típico. */
+    private static function diferencia(array $a, array $b): array
+    {
+        $ma  = array_sum($a) / count($a);
+        $mb  = array_sum($b) / count($b);
+        $sse = 0.0;
+        foreach ($a as $x) {
+            $sse += ($x - $ma) ** 2;
+        }
+        foreach ($b as $x) {
+            $sse += ($x - $mb) ** 2;
+        }
+        return [$mb - $ma, sqrt($sse / max(1, count($a) + count($b) - 2) * (1 / count($a) + 1 / count($b)))];
+    }
+
+    /**
+     * % que pueden variar las unidades para ganar lo mismo si el precio cambia $cambio %.
+     * Al subir es lo que se puede perder (negativo); al bajar, lo que hay que vender de más.
+     * Null si con ese precio no se ganaría nada por unidad.
+     */
+    public static function equilibrio(float $margen, float $cambio): ?float
+    {
+        return $margen > 0 && $margen + $cambio > 0.1 ? round(-$cambio / ($margen + $cambio) * 100, 1) : null;
+    }
+
     // ─── Cierre del mes en curso ───────────────────────────────────────────
 
     /**

@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services\modulos;
 
+use App\Helpers\SriFichaTecnica;
 use App\repositories\modulos\ReporteVentasRepository;
 use App\Rules\modulos\PronosticosRules;
 
 /**
- * Pronósticos: arma lo que muestran las pestañas Ventas, Temporadas y Productos.
+ * Pronósticos: arma lo que muestran las pestañas Ventas, Temporadas, Productos, Clientes y Precios.
  *
  * No tiene consultas propias: las ventas y el costo salen de ReporteVentasRepository, el
  * mismo origen del Reporte de Ventas, para que las cifras coincidan (solo producción, notas
@@ -35,6 +36,25 @@ class PronosticosService
         'nuevo'      => 'Producto nuevo',
         'estable'    => 'Estable',
         'esporadico' => 'Venta esporádica',
+    ];
+
+    /** Lecturas de un cliente, en el orden en que se ofrecen. */
+    public const LECTURAS_CLIENTE = [
+        'dejando'   => 'Dejando de comprar',
+        'dejo'      => 'Dejó de comprar',
+        'al_dia'    => 'Al día',
+        'ocasional' => 'Ocasional',
+    ];
+
+    /** Lecturas de un cambio de precio, en el orden en que se ofrecen. */
+    public const LECTURAS_PRECIO = [
+        'subio_menos' => 'Subió y vende menos',
+        'subio_igual' => 'Subió y no perdió ventas',
+        'bajo_mas'    => 'Bajó y vende más',
+        'bajo_igual'  => 'Bajó y no vende más',
+        'dudoso'      => 'Efecto no claro',
+        'sin_cambio'  => 'Precio sin cambios',
+        'pocos'       => 'Pocos datos',
     ];
 
     private const NOMBRES_MES = [1 => 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -262,31 +282,7 @@ class PronosticosService
      */
     public function productos(array $idsEmpresa, array $filtros, int $ventana, string $comparar, string $hoy): array
     {
-        $mesActual = substr($hoy, 0, 7);
-        $primero   = PronosticoCalculo::sumarMeses($mesActual, -24);
-        $plano     = $this->ventas->getUnidadesProductoMesPlano($idsEmpresa, array_merge($filtros, [
-            'fecha_desde' => $primero . '-01',
-            'fecha_hasta' => date('Y-m-d', (int) strtotime($mesActual . '-01 -1 day')),
-        ]));
-
-        $datos = [];
-        $desde = $mesActual;
-        foreach ($plano as $r) {
-            $codigo = trim((string) $r['producto_codigo']);
-            $nombre = (string) $r['producto_nombre'];
-            $k = $codigo !== '' ? 'c:' . $codigo : ($r['id_producto'] !== null ? 'p:' . $r['id_producto'] : 't:' . $nombre);
-            $mes = (string) $r['mes'];
-            $datos[$k] ??= ['codigo' => $codigo, 'producto' => $nombre, 'venta' => [], 'unidades' => []];
-            $datos[$k]['venta'][$mes]    = ($datos[$k]['venta'][$mes] ?? 0.0) + (float) $r['venta'];
-            $datos[$k]['unidades'][$mes] = ($datos[$k]['unidades'][$mes] ?? 0.0) + (float) $r['cantidad'];
-            if ((float) $r['venta'] > 0) {
-                $desde = min($desde, $mes);
-            }
-        }
-        $meses = [];
-        for ($m = $desde; $m < $mesActual; $m = PronosticoCalculo::sumarMeses($m, 1)) {
-            $meses[] = $m;
-        }
+        [$meses, $datos] = $this->mesesPorProducto($idsEmpresa, $filtros, $hoy);
         $n    = count($meses);
         $base = PronosticoCalculo::baseComparacion($comparar, $ventana, $n);
         $out  = [
@@ -336,10 +332,249 @@ class PronosticosService
         return $out;
     }
 
+    /**
+     * Venta y unidades de cada producto en los últimos 24 meses cerrados (desde el primero con
+     * ventas).
+     *
+     * @return array{0: list<string>, 1: array<string, array{codigo:string, producto:string, venta:array, unidades:array}>}
+     */
+    private function mesesPorProducto(array $idsEmpresa, array $filtros, string $hoy): array
+    {
+        $mesActual = substr($hoy, 0, 7);
+        $plano     = $this->ventas->getUnidadesProductoMesPlano($idsEmpresa, array_merge($filtros, [
+            'fecha_desde' => PronosticoCalculo::sumarMeses($mesActual, -24) . '-01',
+            'fecha_hasta' => date('Y-m-d', (int) strtotime($mesActual . '-01 -1 day')),
+        ]));
+        $datos = [];
+        $desde = $mesActual;
+        foreach ($plano as $r) {
+            $k   = self::claveProducto($r);
+            $mes = (string) $r['mes'];
+            $datos[$k] ??= ['codigo' => trim((string) $r['producto_codigo']), 'producto' => (string) $r['producto_nombre'], 'venta' => [], 'unidades' => []];
+            $datos[$k]['venta'][$mes]    = ($datos[$k]['venta'][$mes] ?? 0.0) + (float) $r['venta'];
+            $datos[$k]['unidades'][$mes] = ($datos[$k]['unidades'][$mes] ?? 0.0) + (float) $r['cantidad'];
+            if ((float) $r['venta'] > 0) {
+                $desde = min($desde, $mes);
+            }
+        }
+        $meses = [];
+        for ($m = $desde; $m < $mesActual; $m = PronosticoCalculo::sumarMeses($m, 1)) {
+            $meses[] = $m;
+        }
+        return [$meses, $datos];
+    }
+
+    /** Un mismo código es un solo producto; sin código, el producto del catálogo o el texto. */
+    private static function claveProducto(array $r): string
+    {
+        $codigo = trim((string) $r['producto_codigo']);
+        return $codigo !== '' ? 'c:' . $codigo : (!empty($r['id_producto']) ? 'p:' . $r['id_producto'] : 't:' . $r['producto_nombre']);
+    }
+
     /** «Septiembre a Noviembre 2026» o «Noviembre 2025 a Enero 2026». */
     private static function tramo(string $desde, string $hasta): string
     {
         $mismoAnio = substr($desde, 0, 4) === substr($hasta, 0, 4);
         return ($mismoAnio ? self::NOMBRES_MES[(int) substr($desde, 5, 2)] : self::nombreMes($desde)) . ' a ' . self::nombreMes($hasta);
+    }
+
+    // ─── Pestaña Clientes ──────────────────────────────────────────────────
+
+    /**
+     * Clientes de los últimos 24 meses según si siguen comprando a su ritmo, del que más
+     * compra al mes al que menos. El consumidor final no cuenta: no es una persona.
+     *
+     * La cédula y el RUC de una misma persona son un solo cliente (también entre
+     * establecimientos): si no, quien pasó a pedir factura con RUC saldría como perdido.
+     */
+    public function clientes(array $idsEmpresa, array $filtros, string $hoy): array
+    {
+        $plano = $this->ventas->getClienteFechaPlano($idsEmpresa, array_merge($filtros, [
+            'fecha_desde' => date('Y-m-d', (int) strtotime($hoy . ' -24 months')),
+            'fecha_hasta' => $hoy,
+        ]));
+
+        $datos = [];
+        $consumidorFinal = 0.0;
+        foreach ($plano as $r) {
+            $id = trim((string) $r['cliente_ruc']);
+            if ($id === SriFichaTecnica::IDENTIFICACION_CONSUMIDOR_FINAL) {
+                $consumidorFinal += (float) $r['venta'];
+                continue;
+            }
+            $k = $id === '' ? 'c:' . $r['id_cliente'] : (preg_match('/^\d{10}001$/', $id) ? substr($id, 0, 10) : $id);
+            $fecha = substr((string) $r['fecha'], 0, 10);
+            $datos[$k] ??= ['fechas' => [], 'visto' => ''];
+            $datos[$k]['fechas'][$fecha] = ($datos[$k]['fechas'][$fecha] ?? 0.0) + (float) $r['venta'];
+            if ($fecha >= $datos[$k]['visto']) {
+                // Los datos que se muestran son los de su documento más reciente.
+                $datos[$k] = ['visto' => $fecha, 'cliente' => (string) $r['cliente_nombre'], 'identificacion' => $id,
+                    'telefono' => trim((string) $r['cliente_telefono'])] + $datos[$k];
+            }
+        }
+
+        $numero = static fn (string $fecha): int => (int) round(strtotime($fecha . ' 12:00:00 UTC') / 86400 - 0.5);
+        $out = [
+            'estado'           => 'ok',
+            'consumidor_final' => round($consumidorFinal, 2),
+            'resumen'          => array_map(static fn (): array => ['cuantos' => 0, 'mensual' => 0.0], self::LECTURAS_CLIENTE),
+            'filas'            => [],
+        ];
+        foreach ($datos as $d) {
+            $compras = array_filter($d['fechas'], static fn (float $v): bool => $v > 0.004);
+            if (!$compras) {
+                continue; // solo notas de crédito
+            }
+            ksort($compras);
+            $dias   = array_map($numero, array_keys($compras));
+            $ritmo  = PronosticoCalculo::ritmoCliente($dias, $numero($hoy));
+            $ultima = (string) array_key_last($compras);
+
+            // Lo que compraba al mes mientras compraba: su último año activo, no el promedio
+            // hasta hoy, que se iría a cero justo en los clientes perdidos.
+            $fin    = end($dias);
+            $inicio = max($dias[0], $fin - 365);
+            $suma   = 0.0;
+            foreach ($d['fechas'] as $fecha => $v) {
+                $suma += $numero((string) $fecha) > $inicio - 1 ? $v : 0.0;
+            }
+            // De un cliente ocasional no se sabe cada cuánto compra: no hay un «al mes».
+            $mensual = $ritmo['cada'] === null ? null : max(0.0, round($suma / max(1.0, ($fin - $inicio + $ritmo['cada']) / 30.4), 2));
+
+            $out['resumen'][$ritmo['lectura']]['cuantos']++;
+            $out['resumen'][$ritmo['lectura']]['mensual'] += (float) $mensual;
+            $out['filas'][] = [
+                'cliente'        => $d['cliente'],
+                'identificacion' => $d['identificacion'],
+                'telefono'       => $d['telefono'],
+                'compras'        => count($compras),
+                'ultima'         => date('d-m-Y', (int) strtotime($ultima)),
+                'mensual'        => $mensual,
+            ] + $ritmo;
+        }
+        foreach ($out['resumen'] as &$r) {
+            $r['mensual'] = round($r['mensual'], 2);
+        }
+        unset($r);
+        usort($out['filas'], static fn (array $a, array $b): int => [$b['mensual'], $a['cliente']] <=> [$a['mensual'], $b['cliente']]);
+        return $out;
+    }
+
+    // ─── Pestaña Precios ───────────────────────────────────────────────────
+
+    /**
+     * Último cambio de precio claro de cada producto y qué pasó con sus ventas. Solo productos
+     * vendidos en los últimos 6 meses cerrados; primero los de mayor efecto en dinero.
+     *
+     * El precio es el cobrado de verdad (venta sin IVA y con descuento ÷ unidades), porque el
+     * sistema no guarda el historial del precio de lista. Con $conCosto se agregan margen,
+     * efecto en la ganancia y punto de equilibrio, solo en los productos con costo completo.
+     */
+    public function precios(array $idsEmpresa, array $filtros, int $simular, bool $conCosto, string $hoy): array
+    {
+        [$meses, $datos] = $this->mesesPorProducto($idsEmpresa, $filtros, $hoy);
+        $n   = count($meses);
+        $out = [
+            'estado'          => $n < 6 ? 'poco_historial' : 'ok',
+            'meses_historial' => $n,
+            'simular'         => $simular,
+            'con_costo'       => 0,
+            'resumen'         => array_map(static fn (): array => ['cuantos' => 0, 'impacto' => 0.0], self::LECTURAS_PRECIO),
+            'filas'           => [],
+        ];
+        if ($n < 6) {
+            return $out;
+        }
+
+        // Volumen de todo lo vendido cada mes a precio constante: mide el movimiento del negocio
+        // sin que las propias subidas de precio lo inflen.
+        $volumen = array_fill(0, $n, 0.0);
+        foreach ($datos as &$d) {
+            $u = array_map(static fn (string $m): float => max(0.0, $d['unidades'][$m] ?? 0.0), $meses);
+            $v = array_map(static fn (string $m): float => max(0.0, $d['venta'][$m] ?? 0.0), $meses);
+            $p = array_sum($u) > 0 ? array_sum($v) / array_sum($u) : 0.0;
+            $d['propio'] = array_map(static fn (float $x): float => $x * $p, $u);
+            foreach ($d['propio'] as $i => $x) {
+                $volumen[$i] += $x;
+            }
+            $d['unidades'] = $u;
+            $d['venta']    = $v;
+        }
+        unset($d);
+
+        $costos = $conCosto ? $this->costosUnitarios($idsEmpresa, $filtros, $hoy) : [];
+        foreach ($datos as $k => $d) {
+            $uds6 = array_sum(array_slice($d['unidades'], -6));
+            $vta6 = array_sum(array_slice($d['venta'], -6));
+            if ($uds6 <= 0 || $vta6 <= 0) {
+                continue;
+            }
+            $resto = array_map(static fn (float $t, float $x): float => $t - $x, $volumen, $d['propio']);
+            $x     = PronosticoCalculo::cambioPrecio($d['unidades'], $d['venta'], $resto);
+            $precio = $x['precio'] ?? $vta6 / $uds6;
+            $hayEfecto = $x['inicio'] !== null && $x['lectura'] !== 'dudoso';
+            $fila = [
+                'codigo'       => $d['codigo'],
+                'producto'     => $d['producto'],
+                'lectura'      => $x['lectura'],
+                'desde'        => $x['inicio'] !== null ? substr($meses[$x['inicio']], 5) . '-' . substr($meses[$x['inicio']], 0, 4) : null,
+                'precio_antes' => $x['inicio'] !== null ? round($x['precio_antes'], 4) : null,
+                'precio'       => round($precio, 4),
+                'var_precio'   => $x['inicio'] !== null ? round(($precio / $x['precio_antes'] - 1) * 100, 1) : null,
+                'uds_antes'    => $x['inicio'] !== null ? round($x['uds_antes'], 2) : null,
+                'uds'          => round($x['uds'] ?? $uds6 / 6, 2),
+                'efecto'       => $hayEfecto ? round($x['efecto'] * 100, 1) : null,
+                'impacto'      => $hayEfecto ? round($x['uds'] * $precio - $x['esperadas'] * $x['precio_antes'], 2) : null,
+                'venta'        => round($vta6 / 6, 2),
+                'ganancia'     => null,
+                'margen'       => null,
+                'equilibrio'   => null,
+            ];
+            $costo = $costos[$k] ?? null;
+            if ($costo !== null) {
+                $out['con_costo']++;
+                $margen = ($precio - $costo) / $precio * 100;
+                $fila['margen']     = round($margen, 1);
+                $fila['equilibrio'] = PronosticoCalculo::equilibrio($margen, $simular);
+                if ($hayEfecto) {
+                    // Al costo de hoy en ambos lados: lo que ganaría si no hubiera cambiado el precio.
+                    $fila['ganancia'] = round($x['uds'] * ($precio - $costo) - $x['esperadas'] * ($x['precio_antes'] - $costo), 2);
+                }
+            }
+            $out['resumen'][$x['lectura']]['cuantos']++;
+            $out['resumen'][$x['lectura']]['impacto'] += (float) $fila['impacto'];
+            $out['filas'][] = $fila;
+        }
+        foreach ($out['resumen'] as &$r) {
+            $r['impacto'] = round($r['impacto'], 2);
+        }
+        unset($r);
+        usort($out['filas'], static fn (array $a, array $b): int =>
+            [abs((float) $b['impacto']), $b['venta'], $a['producto']] <=> [abs((float) $a['impacto']), $a['venta'], $b['producto']]);
+        return $out;
+    }
+
+    /** Costo por unidad en los últimos 6 meses cerrados, solo si (casi) todo lo vendido lo tiene. */
+    private function costosUnitarios(array $idsEmpresa, array $filtros, string $hoy): array
+    {
+        $mesActual = substr($hoy, 0, 7);
+        $suma = [];
+        foreach ($this->ventas->getRentabilidad($idsEmpresa, array_merge($filtros, [
+            'fecha_desde' => PronosticoCalculo::sumarMeses($mesActual, -6) . '-01',
+            'fecha_hasta' => date('Y-m-d', (int) strtotime($mesActual . '-01 -1 day')),
+        ]), 'RENT_PRODUCTO') as $r) {
+            $k = self::claveProducto($r);
+            $suma[$k] ??= [0.0, 0.0, 0.0, 0.0];
+            foreach (['costo', 'cantidad_vendida', 'venta_sin_costo', 'total_venta'] as $i => $campo) {
+                $suma[$k][$i] += (float) $r[$campo];
+            }
+        }
+        $out = [];
+        foreach ($suma as $k => [$costo, $cantidad, $sinCosto, $venta]) {
+            if ($costo > 0 && $cantidad > 0 && $sinCosto <= 0.02 * $venta) {
+                $out[$k] = $costo / $cantidad;
+            }
+        }
+        return $out;
     }
 }

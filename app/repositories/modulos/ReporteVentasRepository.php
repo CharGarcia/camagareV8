@@ -1315,6 +1315,41 @@ class ReporteVentasRepository extends BaseRepository
     }
 
     /**
+     * Filas planas cliente × día con la venta sin IVA, para el módulo Pronósticos (pestaña
+     * Clientes: quién dejó de comprar a su ritmo). En el neto las notas de crédito restan el
+     * día en que se emitieron. Mismos filtros y alcance que el resto del reporte.
+     */
+    public function getClienteFechaPlano(int|array $idEmpresa, array $filtros): array
+    {
+        if ($this->esNeto($filtros)) {
+            return $this->combinarNeto($idEmpresa, $filtros, 'getClienteFechaPlano', ['id_cliente', 'fecha'], ['venta']);
+        }
+
+        $f = $this->fuente($filtros);
+        [$where, $params, $condLinea] = $this->buildWhereYParams($idEmpresa, $filtros, 'v');
+
+        $sql = "
+            WITH bases AS (" . $this->getCteBasesImpuestos($f, $condLinea) . ")
+            SELECT
+                c.id AS id_cliente,
+                c.identificacion AS cliente_ruc,
+                c.nombre AS cliente_nombre,
+                c.telefono AS cliente_telefono,
+                v.fecha_emision AS fecha,
+                SUM(COALESCE(b.base_0, 0) + COALESCE(b.base_iva, 0)) AS venta
+            FROM {$f['cab']} v
+            JOIN clientes c ON c.id = v.id_cliente
+            LEFT JOIN bases b ON b.id_doc = v.id
+            WHERE {$where}
+            GROUP BY c.id, c.identificacion, c.nombre, c.telefono, v.fecha_emision
+        ";
+
+        $st = $this->db->prepare($sql);
+        $st->execute($params);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
      * Reporte agrupado por cajero: una fila por usuario responsable del documento
      * (`id_usuario`, la columna "Cajero" del detallado). Los documentos sin usuario
      * (migrados, id 0) quedan juntos en "Sin cajero".

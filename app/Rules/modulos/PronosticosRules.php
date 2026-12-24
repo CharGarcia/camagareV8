@@ -30,6 +30,14 @@ class PronosticosRules
         'anterior' => 'Meses inmediatamente anteriores',
     ];
 
+    /** Precios: cambio (%) que se puede simular. */
+    public const SIMULAR = [5, 10, 15, -5, -10, -15];
+
+    public function simular(int $pct): int
+    {
+        return in_array($pct, self::SIMULAR, true) ? $pct : 5;
+    }
+
     public function ventana(int $meses): int
     {
         return in_array($meses, self::VENTANAS, true) ? $meses : 3;

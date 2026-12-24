@@ -1,6 +1,6 @@
 <?php
 /**
- * Pronósticos (Reportes): pestañas Ventas, Temporadas y Productos.
+ * Pronósticos (Reportes): pestañas Ventas, Temporadas, Productos, Clientes y Precios.
  * Los datos y las tablas los pinta public/js/modulos/pronosticos.js.
  *
  * @var string $rutaModulo
@@ -11,7 +11,8 @@
  * @var int[] $horizontes
  * @var int[] $ventanas
  * @var array $comparaciones
- * @var array $lecturasProducto
+ * @var array<string,array> $lecturas  por pestaña: clave => texto (Productos, Clientes y Precios)
+ * @var int[] $simulaciones        % de cambio de precio que se puede simular
  * @var array $vendedores
  * @var bool $vendedorFijo
  * @var array $categorias
@@ -26,6 +27,12 @@ $control = 'shadow-none border';
 $inicial = $pestanas[0] ?? '';
 $defs    = PestanasModulo::pestanas($rutaModulo);
 $ver     = array_fill_keys($pestanas, true);
+// Pestañas de lista (misma estructura; las pinta el mismo código): indicadores del pie.
+$listas = array_intersect_key([
+    'productos' => ['cae' => ['bi-arrow-down-circle', 'danger'], 'dejo' => ['bi-x-circle', 'danger'], 'sube' => ['bi-arrow-up-circle', 'primary'], 'nuevo' => ['bi-stars', 'secondary']],
+    'clientes'  => ['dejando' => ['bi-exclamation-circle', 'warning'], 'dejo' => ['bi-x-circle', 'danger'], 'al_dia' => ['bi-check-circle', 'success']],
+    'precios'   => ['subio_menos' => ['bi-graph-down-arrow', 'danger'], 'subio_igual' => ['bi-check-circle', 'success'], 'bajo_mas' => ['bi-graph-up-arrow', 'primary'], 'bajo_igual' => ['bi-dash-circle', 'warning']],
+], $ver);
 ?>
 <script>document.body.classList.add('cmg-no-app-shell');</script>
 
@@ -81,6 +88,17 @@ $ver     = array_fill_keys($pestanas, true);
                     <select id="pr-comparar" name="comparar" class="form-select form-select-sm <?= $control ?>" style="width:215px;">
                         <?php foreach ($comparaciones as $k => $t): ?>
                             <option value="<?= $e($k) ?>"<?= $k === 'anio' ? ' selected' : '' ?>><?= $e($t) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php endif; ?>
+                <?php if (isset($ver['precios']) && $verGanancia): ?>
+                <div data-pr-solo="precios">
+                    <label class="<?= $lbl ?>" style="font-size:.65rem;" for="pr-simular">¿Y si el precio…?</label>
+                    <select id="pr-simular" name="simular" class="form-select form-select-sm <?= $control ?>" style="width:130px;"
+                            title="Calcula cuánto pueden variar las unidades para ganar lo mismo. Solo en productos con costo">
+                        <?php foreach ($simulaciones as $n): ?>
+                            <option value="<?= $n ?>"<?= $n === 5 ? ' selected' : '' ?>><?= ($n > 0 ? 'Sube ' : 'Baja ') . abs($n) ?> %</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -149,19 +167,19 @@ $ver     = array_fill_keys($pestanas, true);
                     <?php endforeach; ?>
                 </div>
                 <?php endif; ?>
-                <?php if (isset($ver['productos'])): ?>
-                <div class="cmg-control-card__stats" data-pr-solo="productos">
-                    <?php foreach (['cae' => ['bi-arrow-down-circle', 'danger'], 'dejo' => ['bi-x-circle', 'danger'], 'sube' => ['bi-arrow-up-circle', 'primary'], 'nuevo' => ['bi-stars', 'secondary']] as $k => [$icono, $color]): ?>
+                <?php foreach ($listas as $p => $indicadores): ?>
+                <div class="cmg-control-card__stats" data-pr-solo="<?= $p ?>">
+                    <?php foreach ($indicadores as $k => [$icono, $color]): ?>
                     <div class="cmg-control-card__stat">
                         <i class="bi <?= $icono ?> bg-<?= $color ?> bg-opacity-10 text-<?= $color ?>"></i>
                         <div>
-                            <div class="cmg-control-card__stat-value" id="pr-prod-<?= $k ?>">—</div>
-                            <div class="cmg-control-card__stat-label"><?= $e($lecturasProducto[$k]) ?>, al mes</div>
+                            <div class="cmg-control-card__stat-value" id="pr-<?= $p ?>-<?= $k ?>">—</div>
+                            <div class="cmg-control-card__stat-label"><?= $e($lecturas[$p][$k]) ?>, al mes</div>
                         </div>
                     </div>
                     <?php endforeach; ?>
                 </div>
-                <?php endif; ?>
+                <?php endforeach; ?>
                 <div class="cmg-control-card__acciones">
                     <button type="button" class="btn btn-outline-secondary btn-sm px-2" id="pr-limpiar" title="Limpiar filtros">
                         <i class="bi bi-eraser me-1"></i>Limpiar
@@ -262,23 +280,23 @@ $ver     = array_fill_keys($pestanas, true);
         </div>
         <?php endif; ?>
 
-        <?php if (isset($ver['productos'])): ?>
-        <div class="tab-pane fade<?= $inicial === 'productos' ? ' show active' : '' ?>" id="pr-tab-productos" role="tabpanel">
-            <div id="pr-prod-mensaje"></div>
-            <div class="card border-0 shadow-sm rounded-3 d-none" id="pr-card-productos">
+        <?php foreach (array_keys($listas) as $p): ?>
+        <div class="tab-pane fade<?= $inicial === $p ? ' show active' : '' ?>" id="pr-tab-<?= $p ?>" role="tabpanel">
+            <div id="pr-<?= $p ?>-mensaje"></div>
+            <div class="card border-0 shadow-sm rounded-3 d-none" id="pr-<?= $p ?>-card">
                 <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <?= $exportar('productos') ?>
-                        <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Productos que se muestran" id="pr-lecturas"></div>
+                        <?= $exportar($p) ?>
+                        <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Filtrar por lectura" id="pr-<?= $p ?>-lecturas"></div>
                     </div>
-                    <small class="text-muted fw-medium" id="pr-prod-cuenta"></small>
+                    <small class="text-muted fw-medium" id="pr-<?= $p ?>-cuenta"></small>
                 </div>
                 <div class="card-body p-0"><div class="pronosticos-scroll w-100">
-                    <table class="table table-sm table-hover mb-0" style="font-size:.82rem;" id="pr-tabla-productos"><thead></thead><tbody></tbody></table>
+                    <table class="table table-sm table-hover mb-0" style="font-size:.82rem;" id="pr-<?= $p ?>-tabla"><thead></thead><tbody></tbody></table>
                 </div></div>
             </div>
         </div>
-        <?php endif; ?>
+        <?php endforeach; ?>
     </div>
     <?php endif; ?>
 </div>
@@ -286,7 +304,7 @@ $ver     = array_fill_keys($pestanas, true);
 <?= ColumnasReporte::modal($rutaModulo) ?>
 
 <?php if ($inicial !== ''): ?>
-<script>window.PRONOSTICOS = <?= json_encode(['url' => rtrim($base, '/') . '/' . $rutaModulo, 'lecturas' => $lecturasProducto], JSON_HEX_TAG | JSON_UNESCAPED_SLASHES) ?>;</script>
+<script>window.PRONOSTICOS = <?= json_encode(['url' => rtrim($base, '/') . '/' . $rutaModulo, 'lecturas' => $lecturas], JSON_HEX_TAG | JSON_UNESCAPED_SLASHES) ?>;</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="<?= $base ?>/js/modulos/pronosticos.js?v=<?= asset_ver('/js/modulos/pronosticos.js') ?>"></script>
 <?php endif; ?>
