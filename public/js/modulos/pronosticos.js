@@ -456,6 +456,76 @@
         });
     }
 
+    // ── Buscador con lista de sugerencias ──────────────────────────────────
+    // Elegir una solo llena el campo: los datos salen al presionar «Mostrar», como siempre.
+    function buscador(input) {
+        const k = input.dataset.prBuscar;
+        const elegido = $('pr-elegido-' + k), lista = $('pr-sugerencias-' + k);
+        let espera = null, pedido = 0, items = [], activo = -1;
+
+        function cerrar() {
+            clearTimeout(espera);
+            pedido++; // descarta una respuesta que venga en camino
+            activo = -1;
+            lista.classList.add('d-none');
+            input.setAttribute('aria-expanded', 'false');
+        }
+        function pintar() {
+            lista.innerHTML = items.length
+                ? items.map((x, i) => '<button type="button" role="option" tabindex="-1" aria-selected="' + (i === activo) + '" class="list-group-item list-group-item-action py-1 px-2'
+                    + (i === activo ? ' active' : '') + '" data-i="' + i + '" style="font-size:.78rem;"><strong>' + esc(x.nombre) + '</strong><br><small>' + esc(x.clave) + '</small></button>').join('')
+                : '<div class="list-group-item text-muted small py-1 px-2">No se encontraron coincidencias</div>';
+            lista.classList.remove('d-none');
+            input.setAttribute('aria-expanded', 'true');
+        }
+        function elegir(i) {
+            const x = items[i];
+            input.value = x.clave ? x.clave + ' - ' + x.nombre : x.nombre;
+            elegido.value = x.clave;
+            cerrar();
+        }
+        input.addEventListener('input', () => {
+            elegido.value = '';
+            cerrar();
+            const q = input.value.trim();
+            if (q.length < 2) return;
+            espera = setTimeout(async () => {
+                const mio = pedido;
+                const alcance = $('pr-alcance') ? '&alcance=' + encodeURIComponent($('pr-alcance').value) : '';
+                try {
+                    const j = await fetch(URL_MOD + '/sugerirAjax?pestana=' + k + '&q=' + encodeURIComponent(q) + alcance, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(r => r.json());
+                    if (mio !== pedido || !j.ok) return;
+                    items = j.items;
+                    pintar();
+                } catch (e) { /* sin sugerencias se puede buscar igual */ }
+            }, 250);
+        });
+        input.addEventListener('keydown', e => {
+            if ((e.key === 'Backspace' || e.key === 'Delete') && elegido.value) {
+                e.preventDefault(); // lo elegido se borra de una vez, no letra por letra
+                input.value = elegido.value = '';
+                cerrar();
+                return;
+            }
+            if (e.key === 'Escape') { cerrar(); return; }
+            if (lista.classList.contains('d-none') || !items.length) { if (e.key === 'Enter') cerrar(); return; }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                activo = (activo + (e.key === 'ArrowDown' ? 1 : (activo < 0 ? 0 : -1)) + items.length) % items.length;
+                pintar();
+                lista.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'Enter') {
+                if (activo >= 0) { e.preventDefault(); elegir(activo); } else cerrar();
+            }
+        });
+        lista.addEventListener('mousedown', e => e.preventDefault()); // que el campo no pierda el foco antes del clic
+        lista.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) elegir(+b.dataset.i); });
+        input.addEventListener('blur', cerrar);
+        // reset() no limpia los campos ocultos.
+        form.addEventListener('reset', () => { elegido.value = ''; cerrar(); });
+    }
+    document.querySelectorAll('[data-pr-buscar]').forEach(buscador);
+
     // ── Eventos ────────────────────────────────────────────────────────────
     function soloDePestana() {
         document.querySelectorAll('[data-pr-solo]').forEach(x => { x.classList.toggle('d-none', x.dataset.prSolo !== pestana()); });

@@ -580,7 +580,7 @@ class PronosticosService
 
     // ─── Buscador de Productos, Clientes y Precios ─────────────────────────
 
-    /** Dónde busca cada pestaña y qué dinero suma su resumen. */
+    /** Dónde busca cada pestaña y qué dinero suma su resumen. Lo elegido de la lista se cruza por el código o la identificación. */
     private const BUSCAR_EN = [
         'productos' => [['codigo', 'producto'], 'cambio'],
         'clientes'  => [['cliente', 'identificacion'], 'mensual'],
@@ -591,8 +591,10 @@ class PronosticosService
      * Deja solo las filas que contienen todas las palabras (en cualquier orden, sin importar
      * tildes ni mayúsculas) y rehace el resumen. Va después del cálculo a propósito: cada fila
      * se sigue comparando con todo el negocio, no solo con lo buscado.
+     *
+     * @param string $elegido código o identificación de la sugerencia elegida: sale solo ese
      */
-    public static function buscar(string $pestana, array $lista, string $texto): array
+    public static function buscar(string $pestana, array $lista, string $texto, string $elegido = ''): array
     {
         $palabras = preg_split('/\s+/', self::sinTildes($texto), -1, PREG_SPLIT_NO_EMPTY);
         if (!$palabras || !isset(self::BUSCAR_EN[$pestana])) {
@@ -603,7 +605,11 @@ class PronosticosService
             // La cédula y el RUC de una persona son la misma fila: que la encuentre cualquiera.
             $palabras = array_map(static fn (string $p): string => preg_match('/^\d{10}001$/', $p) ? substr($p, 0, 10) : $p, $palabras);
         }
-        $lista['filas'] = array_values(array_filter($lista['filas'], static function (array $r) use ($palabras, $campos): bool {
+        $persona = static fn (string $id): string => preg_match('/^\d{10}001$/', $id) ? substr($id, 0, 10) : $id;
+        $lista['filas'] = array_values(array_filter($lista['filas'], static function (array $r) use ($palabras, $campos, $pestana, $elegido, $persona): bool {
+            if ($elegido !== '') {
+                return $pestana === 'clientes' ? $persona((string) $r['identificacion']) === $persona($elegido) : $r['codigo'] === $elegido;
+            }
             $donde = self::sinTildes(implode(' ', array_map(static fn (string $c): string => (string) $r[$c], $campos)));
             foreach ($palabras as $p) {
                 if (!str_contains($donde, $p)) {

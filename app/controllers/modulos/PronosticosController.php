@@ -9,6 +9,8 @@ use App\Helpers\ColumnasReporte;
 use App\Helpers\ReportePdf;
 use App\repositories\modulos\EmpresaRepository;
 use App\repositories\modulos\CategoriaRepository;
+use App\repositories\modulos\ClienteRepository;
+use App\repositories\modulos\ProductoRepository;
 use App\repositories\modulos\ReporteVentasRepository;
 use App\repositories\modulos\VendedorRepository;
 use App\repositories\modulos\VendedorVisibleRepository;
@@ -31,6 +33,8 @@ class PronosticosController extends BaseModuloController
 
     /** Productos o clientes por lectura que van a la pantalla y al PDF (el Excel los lleva todos). */
     private const MAX_FILAS = 200;
+
+    private const MAX_SUGERENCIAS = 15;
 
     private PronosticosService $service;
     private PronosticosRules $rules;
@@ -122,7 +126,8 @@ class PronosticosController extends BaseModuloController
         $f['comparar'] = $this->rules->comparar((string) ($_REQUEST['comparar'] ?? ''));
         $f['simular']  = $this->rules->simular((int) ($_REQUEST['simular'] ?? 0));
         foreach (['productos', 'clientes', 'precios'] as $p) {
-            $f['buscar_' . $p] = mb_substr(trim((string) ($_REQUEST['buscar_' . $p] ?? '')), 0, 100);
+            $f['buscar_' . $p]  = mb_substr(trim((string) ($_REQUEST['buscar_' . $p] ?? '')), 0, 200);
+            $f['elegido_' . $p] = trim((string) ($_REQUEST['elegido_' . $p] ?? ''));
         }
 
         $ids = [$idEmpresa];
@@ -269,7 +274,7 @@ class PronosticosController extends BaseModuloController
             [$ids, $f] = $this->leerFiltros();
             $columnas  = $this->columnasJs('PRODUCTOS');
             session_write_close();
-            $p = PronosticosService::buscar('productos', $this->service->productos($ids, $f, $f['ventana'], $f['comparar'], date('Y-m-d')), $f['buscar_productos']);
+            $p = PronosticosService::buscar('productos', $this->service->productos($ids, $f, $f['ventana'], $f['comparar'], date('Y-m-d')), $f['buscar_productos'], $f['elegido_productos']);
             $p['filas'] = self::recortar($p['filas']);
             $out = ['ok' => true, 'columnas' => $columnas, 'lista' => $p];
         } catch (\Throwable $e) {
@@ -287,7 +292,7 @@ class PronosticosController extends BaseModuloController
             [$ids, $f] = $this->leerFiltros();
             $columnas  = $this->columnasJs('CLIENTES');
             session_write_close();
-            $p = PronosticosService::buscar('clientes', $this->service->clientes($ids, $f, date('Y-m-d')), $f['buscar_clientes']);
+            $p = PronosticosService::buscar('clientes', $this->service->clientes($ids, $f, date('Y-m-d')), $f['buscar_clientes'], $f['elegido_clientes']);
             $visibles   = array_flip(array_column($columnas, 'clave')) + ['lectura' => 0];
             $p['filas'] = array_map(static fn (array $r): array => array_intersect_key($r, $visibles), self::recortar($p['filas']));
             $out = ['ok' => true, 'columnas' => $columnas, 'lista' => $p];
@@ -307,7 +312,7 @@ class PronosticosController extends BaseModuloController
             $columnas  = $this->columnasJs('PRECIOS');
             $conCosto  = $this->puedeVerGanancia();
             session_write_close();
-            $p = PronosticosService::buscar('precios', $this->service->precios($ids, $f, $f['simular'], $conCosto, date('Y-m-d')), $f['buscar_precios']);
+            $p = PronosticosService::buscar('precios', $this->service->precios($ids, $f, $f['simular'], $conCosto, date('Y-m-d')), $f['buscar_precios'], $f['elegido_precios']);
             $p['ver_ganancia'] = $conCosto;
             $p['filas'] = self::recortar($p['filas']);
             $out = ['ok' => true, 'columnas' => $columnas, 'lista' => $p];
@@ -315,6 +320,38 @@ class PronosticosController extends BaseModuloController
             $this->fallo($e, __FUNCTION__);
         }
         $this->json($out);
+    }
+
+    /**
+     * Sugerencias del buscador (catálogo de clientes o de productos de venta, como en el
+     * Reporte de Ventas). Solo nombre y código/identificación.
+     */
+    public function sugerirAjax(): void
+    {
+        $this->requireLeer();
+        $pestana = (string) ($_REQUEST['pestana'] ?? '');
+        $pestana = in_array($pestana, ['productos', 'clientes', 'precios'], true) ? $pestana : 'productos';
+        $this->requirePestana($pestana);
+        $q = mb_substr(trim((string) ($_REQUEST['q'] ?? '')), 0, 100);
+        $items = [];
+        try {
+            if (mb_strlen($q) >= 2) {
+                [$ids] = $this->leerFiltros();
+                session_write_close();
+                foreach ($ids as $id) {
+                    $filas = $pestana === 'clientes'
+                        ? (new ClienteRepository())->getListado($id, $q, 1, self::MAX_SUGERENCIAS, 'nombre', 'ASC')['rows']
+                        : (new ProductoRepository())->getListado($id, $q, 1, self::MAX_SUGERENCIAS, 'nombre', 'ASC', null, 'venta')['rows'];
+                    foreach ($filas as $r) {
+                        $clave = trim((string) ($pestana === 'clientes' ? $r['identificacion'] : $r['codigo']));
+                        $items[$clave . '|' . ($clave === '' ? $r['nombre'] : '')] ??= ['clave' => $clave, 'nombre' => (string) $r['nombre']];
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            $this->fallo($e, __FUNCTION__);
+        }
+        $this->json(['ok' => true, 'items' => array_slice(array_values($items), 0, self::MAX_SUGERENCIAS)]);
     }
 
     /** Los primeros MAX_FILAS de cada lectura (ya vienen ordenadas por importancia). */
@@ -405,7 +442,7 @@ class PronosticosController extends BaseModuloController
 
     private function listadoProductos(array $ids, array $f, string $hoy): array
     {
-        $p = PronosticosService::buscar('productos', $this->service->productos($ids, $f, $f['ventana'], $f['comparar'], $hoy), $f['buscar_productos']);
+        $p = PronosticosService::buscar('productos', $this->service->productos($ids, $f, $f['ventana'], $f['comparar'], $hoy), $f['buscar_productos'], $f['elegido_productos']);
         if ($p['estado'] !== 'ok') {
             throw new \RuntimeException('Con estos filtros no hay historial suficiente para comparar.');
         }
@@ -424,7 +461,7 @@ class PronosticosController extends BaseModuloController
 
     private function listadoClientes(array $ids, array $f, string $hoy): array
     {
-        $p = PronosticosService::buscar('clientes', $this->service->clientes($ids, $f, $hoy), $f['buscar_clientes']);
+        $p = PronosticosService::buscar('clientes', $this->service->clientes($ids, $f, $hoy), $f['buscar_clientes'], $f['elegido_clientes']);
         $lecturas = PronosticosService::LECTURAS_CLIENTE;
         [$titulo, $filas] = self::porLectura('Clientes', $p['filas'], $lecturas);
         $kpis = [];
@@ -440,7 +477,7 @@ class PronosticosController extends BaseModuloController
     private function listadoPrecios(array $ids, array $f, string $hoy): array
     {
         $conCosto = $this->puedeVerGanancia();
-        $p = PronosticosService::buscar('precios', $this->service->precios($ids, $f, $f['simular'], $conCosto, $hoy), $f['buscar_precios']);
+        $p = PronosticosService::buscar('precios', $this->service->precios($ids, $f, $f['simular'], $conCosto, $hoy), $f['buscar_precios'], $f['elegido_precios']);
         if ($p['estado'] !== 'ok') {
             throw new \RuntimeException('Con estos filtros no hay historial suficiente para revisar precios.');
         }

@@ -104,11 +104,14 @@ $listas = array_intersect_key([
                 </div>
                 <?php endif; ?>
                 <?php foreach (array_keys($listas) as $p): ?>
-                <div data-pr-solo="<?= $p ?>">
+                <div data-pr-solo="<?= $p ?>" class="position-relative" style="width:300px;">
                     <label class="<?= $lbl ?>" style="font-size:.65rem;" for="pr-buscar-<?= $p ?>">Buscar</label>
-                    <input type="search" id="pr-buscar-<?= $p ?>" name="buscar_<?= $p ?>" maxlength="100" autocomplete="off"
-                           class="form-control form-control-sm <?= $control ?>" style="width:240px;"
+                    <input type="search" id="pr-buscar-<?= $p ?>" name="buscar_<?= $p ?>" maxlength="200" autocomplete="off"
+                           class="form-control form-control-sm <?= $control ?>" data-pr-buscar="<?= $p ?>"
+                           role="combobox" aria-expanded="false" aria-controls="pr-sugerencias-<?= $p ?>"
                            placeholder="<?= $p === 'clientes' ? 'Nombre o cédula / RUC' : 'Código o nombre del producto' ?>">
+                    <input type="hidden" name="elegido_<?= $p ?>" id="pr-elegido-<?= $p ?>">
+                    <div id="pr-sugerencias-<?= $p ?>" role="listbox" class="list-group shadow position-absolute d-none" style="z-index:1050;width:100%;max-height:260px;overflow-y:auto;margin-top:2px;"></div>
                 </div>
                 <?php endforeach; ?>
                 <div<?= ColumnasReporte::filtro($rutaModulo, 'documento') ?>>
