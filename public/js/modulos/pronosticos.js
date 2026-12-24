@@ -1,4 +1,5 @@
-/* Pronósticos (Reportes): pestañas Ventas, Temporadas, Productos, Clientes y Precios.
+/* Pronósticos (Reportes): pestañas Ventas, Temporadas, Productos, Clientes, Precios,
+   Compras, Precios de compra y Nómina.
    Manual: docs/manual/modulos/pronosticos.md */
 (function () {
     'use strict';
@@ -10,21 +11,29 @@
     const num = (v, d) => Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
     const dinero = v => (v < 0 ? '-$' : '$') + num(v, 2);
     const pct = (v, signo) => (v < 0 ? '-' : (signo && v > 0 ? '+' : '')) + num(v, 1) + ' %';
-    const PORCENTAJES = ['variacion', 'desvio', 'indice', 'var_unidades', 'var_precio', 'efecto', 'margen', 'equilibrio'];
-    const ENTEROS = ['compras', 'cada', 'sin_comprar'];
+    const mesCorto = m => { const [a, b] = m.split('-'); return ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'][b - 1] + ' ' + a.slice(2); };
+    const PORCENTAJES = ['variacion', 'desvio', 'indice', 'var_unidades', 'var_precio', 'efecto', 'margen', 'equilibrio', 'peso'];
+    const ENTEROS = ['compras', 'cada', 'sin_comprar', 'personas', 'faltan'];
     const ICONOS = { fuerte: 'bi-arrow-up-circle-fill text-primary', debil: 'bi-arrow-down-circle-fill text-danger', normal: 'bi-dash-circle text-secondary', sin_confirmar: 'bi-hourglass-split text-secondary' };
 
     let turno = 0;        // descarta respuestas de una consulta anterior
     let datos = null;     // última respuesta
     let ganancia = null;  // null = calculando
     let filtros = '';     // filtros con los que se cargó lo que se ve (los usan PDF y Excel)
-    let grafico = null;
-    let cargado = '';     // grupo que se está viendo tras «Mostrar»: 'ventas' | 'productos' | 'clientes' | 'precios'
-    let lista = null;     // última respuesta de Productos, Clientes o Precios
-    const lectura = { productos: '', clientes: 'dejando', precios: '' }; // lectura elegida en cada lista ('' = todas)
+    const graficos = {};  // uno por pestaña de pronóstico
+    let cargado = '';     // grupo que se está viendo tras «Mostrar»: 'ventas' | 'compras' | 'nomina' | una de LISTAS
+    let lista = null;     // última respuesta de una pestaña de LISTAS
+    const lectura = { productos: '', clientes: 'dejando', precios: '', costos: 'subio' }; // lectura elegida en cada lista ('' = todas)
+
+    // Pestañas de pronóstico: mismas piezas, con su prefijo de id y sus palabras.
+    const PRON = {
+        ventas: { pre: 'pr-', ajax: 'generarAjax', real: 'Venta real', plural: 'ventas', Plural: 'Las ventas', de: 'de la venta' },
+        compras: { pre: 'pr-compras-', ajax: 'comprasAjax', real: 'Compra real', plural: 'compras', Plural: 'Las compras', de: 'de la compra' }
+    };
+    const pid = (k, id) => $(PRON[k].pre + id);
 
     const pestana = () => (document.querySelector('#prTabs .nav-link.active') || {}).dataset?.prPestana || '';
-    window.CMG_vistaReporteActual = () => ({ temporadas: 'TEMPORADAS', productos: 'PRODUCTOS', clientes: 'CLIENTES', precios: 'PRECIOS' })[pestana()] || 'PRONOSTICO';
+    window.CMG_vistaReporteActual = () => ({ temporadas: 'TEMPORADAS', productos: 'PRODUCTOS', clientes: 'CLIENTES', precios: 'PRECIOS', compras: 'COMPRAS', costos: 'COSTOS', nomina: 'NOMINA' })[pestana()] || 'PRONOSTICO';
 
     function aviso(tipo, icono, html) {
         return '<div class="alert alert-' + tipo + ' shadow-sm rounded-3 py-2 px-3 small" role="alert"><i class="bi ' + icono + ' me-2"></i>' + html + '</div>';
@@ -45,49 +54,64 @@
     // ── Carga ──────────────────────────────────────────────────────────────
     // Regla: sin presionar «Mostrar» no se muestran datos (ni al entrar, ni al cambiar de
     // pestaña, ni con «Limpiar»). Ventas y Temporadas salen de la misma consulta.
-    const grupo = () => LISTAS[pestana()] ? pestana() : 'ventas';
+    const grupo = () => LISTAS[pestana()] || PRON[pestana()] || pestana() === 'nomina' ? pestana() : 'ventas';
 
     function vaciar() {
         turno++;
         datos = ganancia = lista = null;
         cargado = '';
         const invita = aviso('light border', 'bi-search', 'Elija los filtros y presione <strong>Mostrar</strong>.');
-        ['pr-mensaje', 'pr-temp-mensaje', 'pr-productos-mensaje', 'pr-clientes-mensaje', 'pr-precios-mensaje'].forEach(id => { if ($(id)) $(id).innerHTML = invita; });
-        ['pr-card-grafico', 'pr-card-pronostico', 'pr-card-precision', 'pr-card-temporadas', 'pr-productos-card', 'pr-clientes-card', 'pr-precios-card'].forEach(id => mostrar(id, false));
-        if ($('pr-ganancia')) $('pr-ganancia').innerHTML = '';
-        if ($('pr-kpi-cierre')) indicadores(null);
-        Object.keys(LISTAS).forEach(k => indicadoresLista(k, null));
+        if ($('pr-temp-mensaje')) $('pr-temp-mensaje').innerHTML = invita;
+        mostrar('pr-card-temporadas', false);
+        Object.keys(PRON).forEach(k => vaciarPronostico(k, invita));
+        vaciarNomina(invita);
+        Object.keys(LISTAS).forEach(k => {
+            if ($('pr-' + k + '-mensaje')) $('pr-' + k + '-mensaje').innerHTML = invita;
+            mostrar('pr-' + k + '-card', false);
+            indicadoresLista(k, null);
+        });
         document.querySelectorAll('[data-pr-exportar]').forEach(b => { b.disabled = true; });
         $('pr-mostrar').disabled = false;
+    }
+
+    function vaciarPronostico(k, html) {
+        if (!pid(k, 'mensaje')) return; // pestaña oculta para este usuario
+        pid(k, 'mensaje').innerHTML = html;
+        ['card-grafico', 'card-pronostico', 'card-precision'].forEach(id => mostrar(PRON[k].pre + id, false));
+        pid(k, 'ganancia').innerHTML = '';
+        indicadores(k, null);
     }
 
     function cargar() {
         vaciar();
         cargado = grupo();
         filtros = new URLSearchParams(new FormData(form)).toString();
-        return LISTAS[cargado] ? cargarLista(cargado) : cargarVentas();
+        if (cargado === 'nomina') return cargarNomina();
+        return LISTAS[cargado] ? cargarLista(cargado) : cargarPronostico(cargado);
     }
 
-    async function cargarVentas() {
+    /** Con «ventas» llegan también las Temporadas: salen de la misma consulta. */
+    async function cargarPronostico(k) {
         const mio = turno;
         const boton = $('pr-mostrar');
         boton.disabled = true;
         try {
-            const j = await pedir('generarAjax');
+            const j = await pedir(PRON[k].ajax);
             if (mio !== turno) return;
             datos = j;
             ganancia = null;
-            if (j.ventas) pintarVentas();
+            if (j[k]) pintarPestana(k);
             if (j.temporadas) pintarTemporadas();
             if (j.ver_ganancia) cargarGanancia(mio);
         } catch (e) {
             if (mio !== turno) return;
             datos = null;
-            ['pr-card-grafico', 'pr-card-pronostico', 'pr-card-precision', 'pr-card-temporadas'].forEach(id => mostrar(id, false));
             const html = aviso('danger', 'bi-exclamation-triangle', esc(e.message));
-            if ($('pr-ganancia')) $('pr-ganancia').innerHTML = '';
-            if ($('pr-mensaje')) { $('pr-mensaje').innerHTML = html; indicadores(null); }
-            if ($('pr-temp-mensaje')) $('pr-temp-mensaje').innerHTML = html;
+            vaciarPronostico(k, html);
+            if (k === 'ventas') {
+                mostrar('pr-card-temporadas', false);
+                if ($('pr-temp-mensaje')) $('pr-temp-mensaje').innerHTML = html;
+            }
         } finally {
             if (mio === turno) boton.disabled = false;
         }
@@ -125,7 +149,7 @@
             ganancia = { confiable: false, error: e.message };
         }
         pintarGanancia();
-        pintarPronostico();
+        pintarPronostico('ventas');
     }
 
     // ── Tablas ─────────────────────────────────────────────────────────────
@@ -135,7 +159,7 @@
         if (ENTEROS.includes(clave)) return num(v, 0);
         if (clave === 'uds' || clave === 'uds_antes') return num(v, 2);
         if (clave === 'precio' || clave === 'precio_antes') return '$' + num(v, v < 1 ? 4 : 2);
-        return PORCENTAJES.includes(clave) ? pct(v, clave !== 'desvio' && clave !== 'margen') : dinero(v);
+        return PORCENTAJES.includes(clave) ? pct(v, !['desvio', 'margen', 'peso'].includes(clave)) : dinero(v);
     }
     function tabla(id, columnas, filas, pintar) {
         const t = $(id);
@@ -144,34 +168,35 @@
     }
     const td = (c, html) => '<td class="' + c.clase + '">' + html + '</td>';
 
-    // ── Pestaña Ventas ─────────────────────────────────────────────────────
-    function indicadores(v) {
-        const poner = (k, t) => { $('pr-kpi-' + k).textContent = t; };
+    // ── Pestañas Ventas y Compras ─────────────────────────────────────────────────────
+    function indicadores(p, v) {
+        const poner = (k, t) => { pid(p, 'kpi-' + k).textContent = t; };
         const listo = v && v.estado === 'ok';
         poner('cierre', listo ? dinero(v.cierre.valor) : '—');
         poner('vendido', v ? dinero(v.vendido) : '—');
         poner('total', listo ? dinero(v.total) : '—');
         poner('error', listo && v.error != null ? pct(v.error) : '—');
-        $('pr-kpi-cierre-lbl').textContent = v ? 'Cierre estimado de ' + v.mes_actual : 'Cierre estimado del mes';
-        $('pr-kpi-total-lbl').textContent = listo ? 'Próximos ' + v.horizonte + ' meses' : 'Próximos meses';
+        pid(p, 'kpi-cierre-lbl').textContent = v ? 'Cierre estimado de ' + v.mes_actual : 'Cierre estimado del mes';
+        pid(p, 'kpi-total-lbl').textContent = listo ? 'Próximos ' + v.horizonte + ' meses' : 'Próximos meses';
     }
 
-    function mensajeVentas(v) {
-        const pausa = v.pausa ? ' Hubo una pausa de varios meses sin ventas: solo se usa lo vendido después de ella.' : '';
+    function mensajePronostico(k, v) {
+        const t = PRON[k];
+        const pausa = v.pausa ? ' Hubo una pausa de varios meses sin ' + t.plural + ': solo se usa lo posterior a ella.' : '';
         const meses = v.meses_historial + (v.meses_historial === 1 ? ' mes cerrado' : ' meses cerrados');
         if (v.estado === 'poco_historial') {
             return aviso('warning', 'bi-hourglass-split', '<strong>Todavía no hay historial suficiente para pronosticar.</strong> Hay ' + meses
-                + ' de ventas con estos filtros y se necesitan al menos 6. ' + (v.meses_faltan === 1 ? 'Falta ' : 'Faltan ') + v.meses_faltan + '.' + pausa);
+                + ' de ' + t.plural + ' con estos filtros y se necesitan al menos 6. ' + (v.meses_faltan === 1 ? 'Falta ' : 'Faltan ') + v.meses_faltan + '.' + pausa);
         }
         if (v.estado === 'sin_ventas_recientes') {
-            return aviso('warning', 'bi-pause-circle', '<strong>No hay ventas en los últimos 3 meses cerrados con estos filtros.</strong> Un pronóstico no tendría en qué apoyarse.');
+            return aviso('warning', 'bi-pause-circle', '<strong>No hay ' + t.plural + ' en los últimos 3 meses cerrados con estos filtros.</strong> Un pronóstico no tendría en qué apoyarse.');
         }
         if (v.estado === 'pocos_meses_con_ventas') {
-            return aviso('warning', 'bi-calendar-x', '<strong>Las ventas son muy salteadas con estos filtros.</strong> Hay demasiados meses sin ventas para pronosticar con seriedad.');
+            return aviso('warning', 'bi-calendar-x', '<strong>' + t.Plural + ' son muy salteadas con estos filtros.</strong> Hay demasiados meses sin ' + t.plural + ' para pronosticar con seriedad.');
         }
         const p = [];
         p.push('<strong>' + esc(v.mes_actual) + ' cerraría en unos ' + dinero(v.cierre.valor) + '</strong>, probablemente entre '
-            + dinero(v.cierre.min) + ' y ' + dinero(v.cierre.max) + '. A esta altura del mes suele estar hecho el ' + pct(v.avance) + ' de la venta.');
+            + dinero(v.cierre.min) + ' y ' + dinero(v.cierre.max) + '. A esta altura del mes suele estar hecho el ' + pct(v.avance) + ' ' + t.de + '.');
         if (v.crecimiento != null) {
             p.push('Los próximos ' + v.horizonte + ' meses sumarían ' + dinero(v.total) + ': ' + pct(Math.abs(v.crecimiento))
                 + (v.crecimiento >= 0 ? ' más' : ' menos') + ' que los mismos meses del año anterior.');
@@ -182,31 +207,31 @@
         return aviso('info', 'bi-info-circle', p.join(' ') + pausa);
     }
 
-    function pintarVentas() {
-        const v = datos.ventas;
+    function pintarPestana(k) {
+        const v = datos[k];
         const listo = v.estado === 'ok';
-        indicadores(v);
-        $('pr-mensaje').innerHTML = mensajeVentas(v);
-        $('pr-ganancia').innerHTML = '';
-        mostrar('pr-card-grafico', v.historia.length > 0);
-        mostrar('pr-card-pronostico', listo);
-        mostrar('pr-card-precision', listo);
-        document.querySelectorAll('[data-pr-de="ventas"]').forEach(b => { b.disabled = !listo; });
-        if (pestana() === 'ventas') dibujar();
+        indicadores(k, v);
+        pid(k, 'mensaje').innerHTML = mensajePronostico(k, v);
+        pid(k, 'ganancia').innerHTML = '';
+        mostrar(PRON[k].pre + 'card-grafico', v.historia.length > 0);
+        mostrar(PRON[k].pre + 'card-pronostico', listo);
+        mostrar(PRON[k].pre + 'card-precision', listo);
+        document.querySelectorAll('[data-pr-de="' + k + '"]').forEach(b => { b.disabled = !listo; });
+        if (pestana() === k) dibujar(k);
         if (!listo) return;
-        $('pr-metodo').textContent = 'Método elegido: ' + v.metodo;
-        pintarPronostico();
-        tabla('pr-tabla-precision', datos.columnas_precision, v.precision, (c, f) => td(c, celda(c.clave, f[c.clave])));
+        pid(k, 'metodo').textContent = 'Método elegido: ' + v.metodo;
+        pintarPronostico(k);
+        tabla(PRON[k].pre + 'tabla-precision', datos.columnas_precision, v.precision, (c, f) => td(c, celda(c.clave, f[c.clave])));
         const e = v.error;
-        $('pr-precision-txt').textContent = e == null ? ''
+        pid(k, 'precision-txt').textContent = e == null ? ''
             : 'Se pronosticó cada mes ya cerrado usando solo lo que se sabía antes. En promedio se desvió ' + pct(e) + ': '
             + (e <= 10 ? 'precisión muy buena.' : e <= 20 ? 'precisión buena.' : e <= 35 ? 'precisión regular; use el rango, no el valor exacto.'
                 : 'precisión baja; tómelo solo como una referencia.');
     }
 
-    function pintarPronostico() {
+    function pintarPronostico(k) {
         const calculando = datos.ver_ganancia && ganancia === null;
-        tabla('pr-tabla-pronostico', datos.columnas_ventas, datos.ventas.filas, (c, f) => {
+        tabla(PRON[k].pre + 'tabla-pronostico', datos['columnas_' + k], datos[k].filas, (c, f) => {
             if (c.clave === 'ganancia') {
                 if (calculando) return td(c, '<span class="text-muted">Calculando…</span>');
                 const m = ganancia && ganancia.margen;
@@ -237,29 +262,28 @@
         }
     }
 
-    function dibujar() {
-        if (!datos || !datos.ventas || typeof Chart === 'undefined') return;
-        const v = datos.ventas;
+    function dibujar(k) {
+        if (!datos || !datos[k] || typeof Chart === 'undefined') return;
+        const v = datos[k], real = PRON[k].real;
         const h = v.historia, f = v.filas;
-        if (grafico) { grafico.destroy(); grafico = null; }
+        if (graficos[k]) { graficos[k].destroy(); graficos[k] = null; }
         if (!h.length) return;
-        const corto = m => { const [a, b] = m.split('-'); return ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'][b - 1] + ' ' + a.slice(2); };
         const vacios = Array(Math.max(0, h.length - 1)).fill(null);
         const ultimo = h[h.length - 1].venta;
         // El pronóstico y su rango nacen en el último mes cerrado, para que la línea no se corte.
         const desde = k => f.length ? vacios.concat([ultimo], f.map(x => x[k])) : [];
         const banda = { borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, backgroundColor: 'rgba(37,125,224,.18)', tension: 0 };
         const linea = { borderColor: AZUL, backgroundColor: AZUL, borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, tension: 0 };
-        document.querySelectorAll('#pr-leyenda > span').forEach((s, i) => { s.hidden = i > 0 && !f.length; });
-        grafico = new Chart($('pr-canvas'), {
+        document.querySelectorAll('#' + PRON[k].pre + 'leyenda > span').forEach((s, i) => { s.hidden = i > 0 && !f.length; });
+        graficos[k] = new Chart(pid(k, 'canvas'), {
             type: 'line',
             data: {
-                labels: h.map(x => corto(x.mes)).concat(f.map(x => corto(x.clave))),
+                labels: h.map(x => mesCorto(x.mes)).concat(f.map(x => mesCorto(x.clave))),
                 datasets: [
                     Object.assign({ label: 'Máximo', data: desde('maximo'), fill: '+1' }, banda),
                     Object.assign({ label: 'Mínimo', data: desde('minimo'), fill: false }, banda),
                     Object.assign({ label: 'Pronóstico', data: desde('pronostico'), borderDash: [6, 4] }, linea),
-                    Object.assign({ label: 'Venta real', data: h.map(x => x.venta) }, linea)
+                    Object.assign({ label: real, data: h.map(x => x.venta) }, linea)
                 ]
             },
             options: {
@@ -268,9 +292,9 @@
                 plugins: {
                     legend: { display: false },
                     tooltip: {
-                        // En el punto de unión solo vale la venta real.
-                        filter: i => i.dataset.label === 'Venta real' || i.dataIndex >= h.length,
-                        itemSort: (a, b) => ['Venta real', 'Máximo', 'Pronóstico', 'Mínimo'].indexOf(a.dataset.label) - ['Venta real', 'Máximo', 'Pronóstico', 'Mínimo'].indexOf(b.dataset.label),
+                        // En el punto de unión solo vale el dato real.
+                        filter: i => i.dataset.label === real || i.dataIndex >= h.length,
+                        itemSort: (a, b) => [real, 'Máximo', 'Pronóstico', 'Mínimo'].indexOf(a.dataset.label) - [real, 'Máximo', 'Pronóstico', 'Mínimo'].indexOf(b.dataset.label),
                         callbacks: { label: i => i.dataset.label + ': ' + dinero(i.parsed.y) }
                     }
                 },
@@ -279,6 +303,142 @@
                     y: { beginAtZero: true, border: { display: false }, grid: { color: '#eef0f2' }, ticks: { color: '#6c757d', maxTicksLimit: 6, callback: x => '$' + Number(x).toLocaleString('en-US') } }
                 }
             }
+        });
+    }
+
+    // ── Pestaña Nómina ─────────────────────────────────────────────────────
+    let nomina = null; // última respuesta
+
+    function vaciarNomina(html) {
+        nomina = null;
+        if (!$('pr-nomina-mensaje')) return; // pestaña oculta para este usuario
+        $('pr-nomina-mensaje').innerHTML = html;
+        ['grafico', 'nomina', 'decimos', 'roles'].forEach(k => mostrar('pr-nomina-card-' + k, false));
+        indicadoresNomina(null);
+    }
+
+    function indicadoresNomina(p) {
+        const poner = (k, valor, texto) => {
+            $('pr-nomina-kpi-' + k).textContent = p && valor != null ? valor : '—';
+            $('pr-nomina-kpi-' + k + '-lbl').textContent = texto;
+        };
+        poner('mes', p && dinero(p.mes.costo), p ? 'Sueldos e IESS, ' + p.mes.nombre : 'Sueldos e IESS del mes');
+        poner('apartar', p && dinero(p.apartar), 'Apartar al mes para décimos');
+        poner('pesado', p && dinero(p.pesado.total), p ? 'Más pesado: ' + p.pesado.nombre : 'Mes más pesado');
+        poner('peso', p && p.peso != null ? pct(p.peso) : null, 'Parte de la venta');
+    }
+
+    async function cargarNomina() {
+        const mio = turno;
+        const boton = $('pr-mostrar');
+        boton.disabled = true;
+        $('pr-nomina-mensaje').innerHTML = aviso('light border', 'bi-hourglass-split', 'Calculando la nómina de cada mes…');
+        try {
+            const j = await pedir('nominaAjax');
+            if (mio !== turno) return;
+            nomina = j;
+            pintarNomina();
+        } catch (e) {
+            if (mio === turno) vaciarNomina(aviso('danger', 'bi-exclamation-triangle', esc(e.message)));
+        } finally {
+            if (mio === turno) boton.disabled = false;
+        }
+    }
+
+    function mensajeNomina(p) {
+        const t = ['<strong>' + esc(p.mes.nombre) + ' cuesta ' + dinero(p.mes.costo) + '</strong> entre sueldos e IESS de la empresa.'];
+        if (p.pesado.decimos > 0) {
+            t.push('El mes más pesado es <strong>' + esc(p.pesado.nombre) + '</strong>, con ' + dinero(p.pesado.total) + ': ' + dinero(p.pesado.decimos) + ' son décimos.');
+        }
+        if (p.apartar > 0) t.push('Para llegar sin apuros, conviene apartar unos <strong>' + dinero(p.apartar) + ' al mes</strong>.');
+        if (p.peso != null) t.push('De cada $100 que vendería, ' + dinero(p.peso) + ' se van en nómina.');
+        else if (!p.ver_venta) t.push('No se compara con la venta porque usted no ve las ventas de toda la empresa.');
+        else t.push('No se compara con la venta porque no hay historial suficiente para pronosticarla.');
+
+        const a = [], n = p.avisos;
+        if (n.sin_roles) a.push('No hay roles mensuales de producción en el último año: se calcula solo con las fichas, sin horas extra ni comisiones.');
+        if (n.diferencia) a.push('La estimación (' + dinero(n.diferencia.estimado) + ') es ' + pct(Math.abs(n.diferencia.pct)) + (n.diferencia.pct > 0 ? ' mayor' : ' menor') + ' que el rol de ' + esc(n.diferencia.mes) + ' (' + dinero(n.diferencia.real)
+            + '). Suele deberse a ingresos o salidas de personal; si no los hubo, revise los sueldos y los períodos en las fichas.');
+        if (n.sin_periodo) a.push(n.sin_periodo + (n.sin_periodo === 1 ? ' empleado activo no tiene' : ' empleados activos no tienen') + ' período de trabajo vigente y no ' + (n.sin_periodo === 1 ? 'entra' : 'entran') + ' en el cálculo.');
+        if (n.sin_sueldo) a.push(n.sin_sueldo + (n.sin_sueldo === 1 ? ' empleado no tiene' : ' empleados no tienen') + ' sueldo en su ficha.');
+        if (p.sbu) a.push('Se usa el salario básico de ' + p.sbu.anio + ' (' + dinero(p.sbu.valor) + '). Si sube, el costo será mayor.');
+        return aviso('info', 'bi-info-circle', t.join(' '))
+            + (a.length ? aviso('warning', 'bi-exclamation-triangle', a.length === 1 ? a[0] : 'Tenga en cuenta:<ul class="mb-0"><li>' + a.join('</li><li>') + '</li></ul>') : '');
+    }
+
+    function pintarNomina() {
+        const p = nomina.nomina;
+        const listo = p.estado === 'ok';
+        indicadoresNomina(listo ? p : null);
+        $('pr-nomina-mensaje').innerHTML = listo ? mensajeNomina(p)
+            : aviso('warning', 'bi-person-x', '<strong>No hay empleados con qué calcular.</strong> Se necesitan empleados activos, con sueldo y con su período de trabajo registrado en la ficha.');
+        mostrar('pr-nomina-card-grafico', listo);
+        mostrar('pr-nomina-card-nomina', listo);
+        mostrar('pr-nomina-card-decimos', listo && p.decimos.length > 0);
+        mostrar('pr-nomina-card-roles', listo && p.historia.length > 0);
+        document.querySelectorAll('[data-pr-de="nomina"]').forEach(b => { b.disabled = !listo; });
+        if (!listo) return;
+        const pintar = (c, f) => {
+            if (c.clave === 'tipo' || c.clave === 'origen') {
+                const color = f[c.clave] === 'Estimado' ? 'primary' : 'success';
+                return td(c, '<span class="badge bg-' + color + ' bg-opacity-10 text-' + color + '">' + esc(f[c.clave]) + '</span>');
+            }
+            const t = celda(c.clave, c.clave === 'decimos' && !f.decimos ? null : f[c.clave]);
+            return td(c, c.clave === 'total' || c.clave === 'valor' ? '<strong>' + t + '</strong>' : t);
+        };
+        tabla('pr-nomina-tabla-nomina', nomina.columnas_nomina, p.filas, pintar);
+        tabla('pr-nomina-tabla-decimos', nomina.columnas_decimos, p.decimos, pintar);
+        tabla('pr-nomina-tabla-roles', nomina.columnas_roles, p.historia.slice().reverse(), pintar);
+        if (pestana() === 'nomina') dibujarNomina();
+    }
+
+    function dibujarNomina() {
+        if (!nomina || nomina.nomina.estado !== 'ok' || typeof Chart === 'undefined') return;
+        if (graficos.nomina) { graficos.nomina.destroy(); graficos.nomina = null; }
+        const p = nomina.nomina, x = p.historia.concat(p.filas);
+        const corte = x.findIndex(f => f.tipo === 'Estimado');
+        const serie = (label, k, color) => ({ label: label, data: x.map(f => f[k]), backgroundColor: color, borderColor: '#fff', borderWidth: { top: 2 }, maxBarThickness: 38, stack: 'n' });
+        graficos.nomina = new Chart($('pr-nomina-canvas'), {
+            type: 'bar',
+            data: {
+                labels: x.map(f => mesCorto(f.clave)),
+                datasets: [serie('Sueldos e ingresos', 'rol', AZUL), serie('IESS de la empresa', 'iess', '#f47230'), serie('Décimos', 'decimos', '#00b894')]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false, animation: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        filter: i => i.parsed.y > 0,
+                        callbacks: {
+                            title: i => i.length ? x[i[0].dataIndex].mes + (x[i[0].dataIndex].tipo === 'Estimado' ? ' (estimado)' : '') : '',
+                            label: i => i.dataset.label + ': ' + dinero(i.parsed.y),
+                            footer: i => i.length ? 'Total: ' + dinero(x[i[0].dataIndex].total) : ''
+                        }
+                    }
+                },
+                scales: {
+                    x: { stacked: true, grid: { display: false }, ticks: { color: '#6c757d', maxRotation: 0, autoSkipPadding: 12 } },
+                    y: { stacked: true, beginAtZero: true, border: { display: false }, grid: { color: '#eef0f2' }, ticks: { color: '#6c757d', maxTicksLimit: 6, callback: v => '$' + Number(v).toLocaleString('en-US') } }
+                }
+            },
+            plugins: [{
+                // Línea entrecortada donde termina lo real y empieza lo estimado.
+                id: 'corte',
+                afterDatasetsDraw(c) {
+                    if (corte < 1) return;
+                    const px = (c.scales.x.getPixelForValue(corte - 1) + c.scales.x.getPixelForValue(corte)) / 2;
+                    c.ctx.save();
+                    c.ctx.strokeStyle = '#6c757d';
+                    c.ctx.setLineDash([5, 4]);
+                    c.ctx.beginPath();
+                    c.ctx.moveTo(px, c.chartArea.top);
+                    c.ctx.lineTo(px, c.chartArea.bottom);
+                    c.ctx.stroke();
+                    c.ctx.restore();
+                }
+            }]
         });
     }
 
@@ -326,7 +486,7 @@
         });
     }
 
-    // ── Pestañas Productos, Clientes y Precios ──────────────────────────────────────
+    // ── Pestañas Productos, Clientes, Precios y Precios de compra ──────────────────────────────────────
     /** Línea de los últimos 12 meses, con el último punto marcado. */
     function linea(v, nombre) {
         const max = Math.max(...v, 0.01), an = 90, al = 20, paso = v.length > 1 ? (an - 6) / (v.length - 1) : 0;
@@ -382,6 +542,18 @@
         return aviso('info', 'bi-info-circle', t);
     }
 
+    function mensajeCostos(p) {
+        const s = p.resumen.subio, b = p.resumen.bajo, neto = s.impacto + b.impacto;
+        const cuantos = n => n + (n === 1 ? ' producto' : ' productos');
+        let t = s.cuantos
+            ? '<strong>' + cuantos(s.cuantos) + (s.cuantos === 1 ? ' subió' : ' subieron') + ' de precio</strong>: le cuestan ' + dinero(s.impacto) + ' más al mes.'
+            : '<strong>Ningún producto subió de precio.</strong>';
+        if (b.cuantos) t += ' ' + cuantos(b.cuantos) + (b.cuantos === 1 ? ' bajó' : ' bajaron') + ', y le ahorran ' + dinero(-b.impacto) + '. En total, ' + (Math.abs(neto) < 0.01 ? 'paga casi lo mismo' : neto > 0 ? 'paga ' + dinero(neto) + ' más' : 'paga ' + dinero(-neto) + ' menos') + ' al mes.';
+        t += ' Se compara lo comprado desde el ' + esc(p.desde) + ' con la última compra anterior al mismo proveedor.';
+        if (p.resumen.revisar.cuantos) t += ' En <strong>Cambio muy grande</strong> suele haber otra presentación (caja en vez de unidad): revise esas facturas.';
+        return aviso('info', 'bi-info-circle', t);
+    }
+
     /** Lo propio de cada lista; todo lo demás es común. `dinero` = campo que suma su resumen. */
     const LISTAS = {
         productos: {
@@ -406,6 +578,14 @@
             iconos: {
                 subio_menos: 'bi-arrow-up-circle-fill text-danger', subio_igual: 'bi-arrow-up-circle-fill text-success', bajo_mas: 'bi-arrow-down-circle-fill text-primary',
                 bajo_igual: 'bi-arrow-down-circle-fill text-warning', dudoso: 'bi-question-circle text-secondary', sin_cambio: 'bi-dash-circle text-secondary', pocos: 'bi-hourglass-split text-secondary'
+            }
+        },
+        costos: {
+            cargando: 'Comparando los precios de sus proveedores…', uno: ' producto', varios: ' productos', dinero: 'impacto', kpis: ['subio', 'bajo'],
+            primeros: 'Los de mayor efecto: ', vacio: 'No hay compras en los meses elegidos.', mensaje: mensajeCostos,
+            iconos: {
+                subio: 'bi-arrow-up-circle-fill text-danger', bajo: 'bi-arrow-down-circle-fill text-success', igual: 'bi-dash-circle text-secondary',
+                variable: 'bi-shuffle text-secondary', revisar: 'bi-exclamation-circle-fill text-warning', nuevo: 'bi-stars text-secondary'
             }
         }
     };
@@ -449,7 +629,7 @@
             const v = f[c.clave];
             if (c.clave === 'lectura') return td(c, '<i class="bi ' + def.iconos[v] + ' me-1"></i>' + esc(textos[v]));
             if (c.clave === 'tendencia') return td(c, linea(v, f.producto));
-            if (c.clave === 'producto' || c.clave === 'cliente') return '<td title="' + esc(v) + '" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;">' + esc(v) + '</td>';
+            if (c.clave === 'producto' || c.clave === 'cliente' || c.clave === 'proveedor') return '<td title="' + esc(v) + '" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;">' + esc(v) + '</td>';
             const t = celda(c.clave, v);
             if (c.clave === 'cambio' || (c.clave === 'impacto' && v != null)) return td(c, '<strong>' + (v > 0 ? '+' : '') + t + '</strong>');
             return td(c, c.clave === 'mensual' ? '<strong>' + t + '</strong>' : t);
@@ -473,7 +653,7 @@
         function pintar() {
             lista.innerHTML = items.length
                 ? items.map((x, i) => '<button type="button" role="option" tabindex="-1" aria-selected="' + (i === activo) + '" class="list-group-item list-group-item-action py-1 px-2'
-                    + (i === activo ? ' active' : '') + '" data-i="' + i + '" style="font-size:.78rem;"><strong>' + esc(x.nombre) + '</strong><br><small>' + esc(x.clave) + '</small></button>').join('')
+                    + (i === activo ? ' active' : '') + '" data-i="' + i + '" style="font-size:.78rem;"><strong>' + esc(x.nombre) + '</strong>' + (x.clave ? '<br><small>' + esc(x.clave) + '</small>' : '') + '</button>').join('')
                 : '<div class="list-group-item text-muted small py-1 px-2">No se encontraron coincidencias</div>';
             lista.classList.remove('d-none');
             input.setAttribute('aria-expanded', 'true');
@@ -528,13 +708,14 @@
 
     // ── Eventos ────────────────────────────────────────────────────────────
     function soloDePestana() {
-        document.querySelectorAll('[data-pr-solo]').forEach(x => { x.classList.toggle('d-none', x.dataset.prSolo !== pestana()); });
+        document.querySelectorAll('[data-pr-solo]').forEach(x => { x.classList.toggle('d-none', !x.dataset.prSolo.split(' ').includes(pestana())); });
     }
     form.addEventListener('submit', e => { e.preventDefault(); cargar(); });
     $('pr-limpiar').addEventListener('click', () => { form.reset(); vaciar(); });
     $('prTabs').addEventListener('shown.bs.tab', () => {
         soloDePestana();
-        if (pestana() === 'ventas') dibujar(); // oculto no tiene ancho: se dibuja al verse
+        if (PRON[pestana()]) dibujar(pestana()); // oculto no tiene ancho: se dibuja al verse
+        if (pestana() === 'nomina') dibujarNomina();
     });
     document.addEventListener('click', e => {
         const l = e.target.closest('[data-pr-lectura]');

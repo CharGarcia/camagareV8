@@ -313,6 +313,12 @@ class ReporteComprasRepository extends BaseRepository
             $params[':tipo_comprobante'] = $filtros['tipo_comprobante'];
         }
 
+        // Registros propios (§6): solo lo que registró ese usuario. Lo usa Pronósticos.
+        if (!empty($filtros['solo_usuario'])) {
+            $where .= " AND {$aliasVenta}.id_usuario = :solo_usuario";
+            $params[':solo_usuario'] = (int) $filtros['solo_usuario'];
+        }
+
         // Filtro por Producto = texto de los ítems de las compras (descripción o código de línea)
         if (!empty($filtros['producto_texto'])) {
             $where .= " AND (EXISTS (
@@ -469,6 +475,44 @@ class ReporteComprasRepository extends BaseRepository
             ORDER BY cantidad_comprada DESC
         ";
 
+        $st = $this->db->prepare($sql);
+        $st->execute($params);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Lo pagado por cada ítem de cada proveedor, por día, sin IVA y con descuentos (Pronósticos,
+     * pestaña Precios de compra). Sin notas de crédito ni de débito: no son un precio de compra.
+     * El ítem se identifica por proveedor y descripción, porque casi ninguna línea de compra
+     * está vinculada a un producto y el código del proveedor se repite entre artículos.
+     */
+    public function getPreciosPagados(int|array $idEmpresa, array $filtros): array
+    {
+        [$where, $params] = $this->buildWhereYParams($idEmpresa, $filtros, 'c');
+        $sql = "
+            SELECT p.identificacion AS ruc, p.razon_social AS proveedor,
+                   COALESCE(d.codigo, '') AS codigo, d.descripcion, c.fecha_emision::date AS fecha,
+                   MAX(CONCAT_WS('-', c.establecimiento_prov, c.punto_emision_prov, c.secuencial_prov)) AS documento,
+                   SUM(d.cantidad) AS cantidad, SUM(d.total) AS total
+            FROM " . $this->sqlDocumentos() . " c
+            JOIN (
+                SELECT 'COMPRA'::varchar AS origen, cd.id_compra AS id_doc, cd.codigo_principal::text AS codigo,
+                       cd.descripcion::text AS descripcion, cd.cantidad, cd.precio_total_sin_impuesto AS total
+                  FROM compras_detalle cd
+                  JOIN compras_cabecera cx ON cx.id = cd.id_compra AND cx.id_empresa IN ({$this->inEmp})
+                UNION ALL
+                SELECT 'LIQUIDACION'::varchar, ld.id_cabecera, ld.codigo_principal::text,
+                       ld.descripcion::text, ld.cantidad, ld.precio_total_sin_impuesto
+                  FROM liquidaciones_detalle ld
+                  JOIN liquidaciones_cabecera lx ON lx.id = ld.id_cabecera AND lx.id_empresa IN ({$this->inEmp})
+            ) d ON d.origen = c.origen AND d.id_doc = c.id
+            JOIN proveedores p ON p.id = c.id_proveedor
+            WHERE {$where}
+              AND c.tipo_comprobante NOT IN ('04', '05')
+              AND d.cantidad > 0 AND d.total > 0 AND COALESCE(TRIM(d.descripcion), '') <> ''
+            GROUP BY p.identificacion, p.razon_social, COALESCE(d.codigo, ''), d.descripcion, c.fecha_emision::date
+            ORDER BY c.fecha_emision::date
+        ";
         $st = $this->db->prepare($sql);
         $st->execute($params);
         return $st->fetchAll(PDO::FETCH_ASSOC);

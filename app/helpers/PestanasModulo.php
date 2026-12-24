@@ -50,7 +50,7 @@ final class PestanasModulo
             ],
         ],
         // Pronósticos: «ganancia» no es una pestaña sino la parte de Ventas que revela el
-        // costo (margen y productos sin costo). Ver PronosticosController::puedeVerGanancia().
+        // costo (margen y productos sin costo); sin ella tampoco se ve «costos». Ver PronosticosController::puedeVerGanancia().
         'modulos/pronosticos' => [
             'titulo'   => 'Pronósticos',
             'icono'    => 'bi-graph-up',
@@ -60,6 +60,8 @@ final class PestanasModulo
                 'productos'  => ['icono' => 'bi-box-seam',  'titulo' => 'Productos'],
                 'clientes'   => ['icono' => 'bi-people',    'titulo' => 'Clientes'],
                 'precios'    => ['icono' => 'bi-tag',       'titulo' => 'Precios'],
+                'compras'    => ['icono' => 'bi-cart3',     'titulo' => 'Compras'],
+                'costos'     => ['icono' => 'bi-receipt-cutoff', 'titulo' => 'Precios de compra'],
                 'ganancia'   => ['icono' => 'bi-cash-coin', 'titulo' => 'Ganancia estimada (costo y margen)'],
             ],
         ],

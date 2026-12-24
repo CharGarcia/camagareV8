@@ -6,8 +6,8 @@ ruta_modulo: config/permisos-modulos
 tipo: modulo
 visibilidad: superadmin
 requiere_permiso_modulo: no
-etiquetas: permisos, accesos, roles, niveles, usuarios, modulos asignados, acceso total, buscar usuario, buscar por correo, buscar por cedula, identificacion, email, buscador, buscar empresa, ruc, razon social, nombre comercial, asignar empresa, empresa no asignada, crear usuario, invitacion, correo existente, pdf, imprimir, imprimir permisos, reporte de permisos, descargar permisos, acta de permisos, vendedores que puede ver, reporte de ventas por vendedor, supervisor de ventas, ver ventas de otros vendedores, jefe de ventas, pestañas que puede ver, ocultar pestañas, pestañas por usuario, pestañas del reporte de inventarios, no ve la pestaña, quitar pestaña a un usuario, vendedores que puede ver por reporte, ocultar vendedores a un usuario, limitar vendedores, coordinador de zona, ver solo algunos vendedores, acciones especiales, anular en el sri, permiso anular sri, casilla anular en el sri
-version: 1.23
+etiquetas: permisos, accesos, roles, niveles, usuarios, modulos asignados, acceso total, buscar usuario, buscar por correo, buscar por cedula, identificacion, email, buscador, buscar empresa, ruc, razon social, nombre comercial, asignar empresa, empresa no asignada, crear usuario, invitacion, correo existente, pdf, imprimir, imprimir permisos, reporte de permisos, descargar permisos, acta de permisos, vendedores que puede ver, reporte de ventas por vendedor, supervisor de ventas, ver ventas de otros vendedores, jefe de ventas, pestañas que puede ver, ocultar pestañas, pestañas por usuario, pestañas del reporte de inventarios, no ve la pestaña, quitar pestaña a un usuario, vendedores que puede ver por reporte, ocultar vendedores a un usuario, limitar vendedores, coordinador de zona, ver solo algunos vendedores, acciones especiales, anular en el sri, permiso anular sri, casilla anular en el sri, ver la nomina, pestaña nomina, permiso para ver sueldos
+version: 1.25
 orden: 10
 estado: activo
 ---
@@ -106,7 +106,7 @@ configuración: **Reporte de Inventarios** (Existencias, Movimientos,
 Valorización, Consignaciones y Auditoría), **Proyectos** (Documentos y Avance) y
 **Centros de costo** (Documentos y Resumen) y **Reporte de Ventas** (Rentabilidad
 (costo y utilidad): las vistas de rentabilidad de *Agrupar por*, que muestran el
-costo de los productos) y **Pronósticos** (Ventas, Temporadas, Productos, Clientes, Precios y *Ganancia
+costo de los productos) y **Pronósticos** (Ventas, Temporadas, Productos, Clientes, Precios, Compras, Precios de compra y *Ganancia
 estimada*, que muestra el margen y los productos sin costo). Sirve para que un usuario entre al
 reporte pero vea solo las pestañas que le corresponden: por ejemplo, un bodeguero
 con Existencias y Movimientos, sin Valorización ni Auditoría.
@@ -153,6 +153,16 @@ para anular documentos autorizados **en el SRI y en el sistema**
   (tabla `usuarios_acciones_permitidas`).
 - Requiere `database/2026-12-21_usuarios_acciones_permitidas.sql`; si no se ejecutó,
   la tarjeta lo avisa.
+
+### Ver la pestaña Nómina de Pronósticos
+
+La tarjeta **Acciones especiales — Pronósticos** tiene la casilla **Ver la pestaña
+Nómina**: el costo del personal cada mes, solo en totales. Sigue las mismas reglas:
+el usuario de nivel 1 **no la ve hasta que se la marquen** y el administrador la ve
+salvo que un superadministrador se la quite. En vez de *Modificar*, el usuario de
+nivel 1 necesita **acceso total** en Pronósticos.
+
+Por eso Nómina no aparece en la tarjeta **Pestañas que puede ver**.
 
 ## Vendedores que puede ver por módulo (Reporte de Ventas)
 
@@ -290,6 +300,8 @@ cambio se aplica en la siguiente página que abra.
 
 ## Historial de cambios
 
+- **1.25** (24-12-2026) — Nueva tarjeta **Acciones especiales — Pronósticos** con la casilla **Ver la pestaña Nómina**.
+- **1.24** (24-12-2026) — **Pronósticos** agrega las pestañas **Compras** y **Precios de compra**. Ocultar *Ganancia estimada* también esconde Precios de compra, porque muestra lo que se paga a los proveedores.
 - **1.23** (24-12-2026) — **Pronósticos** agrega la pestaña **Precios**. Ocultar *Ganancia estimada* también esconde ahí el costo y el margen.
 - **1.22** (24-12-2026) — **Pronósticos** agrega la pestaña **Clientes** a **Pestañas que puede ver**.
 - **1.21** (24-12-2026) — **Pronósticos** agrega la pestaña **Productos** a **Pestañas que puede ver**.

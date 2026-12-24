@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace App\Services\modulos;
 
 use App\Helpers\SriFichaTecnica;
+use App\repositories\modulos\ReporteComprasRepository;
 use App\repositories\modulos\ReporteVentasRepository;
 use App\Rules\modulos\PronosticosRules;
 
 /**
- * Pronósticos: arma lo que muestran las pestañas Ventas, Temporadas, Productos, Clientes y Precios.
+ * Pronósticos: arma lo que muestran las pestañas del módulo.
  *
- * No tiene consultas propias: las ventas y el costo salen de ReporteVentasRepository, el
- * mismo origen del Reporte de Ventas, para que las cifras coincidan (solo producción, notas
+ * No tiene consultas propias: las ventas y el costo salen de ReporteVentasRepository y las
+ * compras de ReporteComprasRepository, el mismo origen de esos reportes, para que las cifras coincidan (solo producción, notas
  * de crédito restando, sin IVA, con el alcance del usuario). La matemática está en
  * PronosticoCalculo. Es de solo lectura: no guarda nada.
  */
@@ -57,17 +58,31 @@ class PronosticosService
         'pocos'       => 'Pocos datos',
     ];
 
+    /** Lecturas de un precio de compra, en el orden en que se ofrecen. */
+    public const LECTURAS_COSTO = [
+        'subio'    => 'Subió',
+        'bajo'     => 'Bajó',
+        'igual'    => 'Sin cambio',
+        'variable' => 'Precio variable',
+        'revisar'  => 'Cambio muy grande',
+        'nuevo'    => 'Sin compra anterior',
+    ];
+
+    /** Precios de compra: hasta cuántos meses atrás se busca la compra anterior. */
+    private const MESES_COMPRA_ANTERIOR = 12;
+
     private const NOMBRES_MES = [1 => 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
     public function __construct(
         private ReporteVentasRepository $ventas,
-        private PronosticosRules $rules
+        private PronosticosRules $rules,
+        private ReporteComprasRepository $compras
     ) {
     }
 
     public static function crear(): self
     {
-        return new self(new ReporteVentasRepository(), new PronosticosRules());
+        return new self(new ReporteVentasRepository(), new PronosticosRules(), new ReporteComprasRepository());
     }
 
     /** «2026-03» → «Marzo 2026». */
@@ -84,9 +99,24 @@ class PronosticosService
      */
     public function historial(array $idsEmpresa, array $filtros, string $hoy): array
     {
+        return $this->historialDe($this->ventas, $idsEmpresa, $filtros, $hoy);
+    }
+
+    /**
+     * Lo mismo con las compras (y liquidaciones de compra), restando notas de crédito.
+     *
+     * @param ?int $soloUsuario si solo puede ver sus registros (§6)
+     */
+    public function historialCompras(array $idsEmpresa, ?int $soloUsuario, string $hoy): array
+    {
+        return $this->historialDe($this->compras, $idsEmpresa, ['solo_usuario' => $soloUsuario], $hoy);
+    }
+
+    private function historialDe(ReporteVentasRepository|ReporteComprasRepository $repo, array $idsEmpresa, array $filtros, string $hoy): array
+    {
         $mesActual = substr($hoy, 0, 7);
         $primero   = PronosticoCalculo::sumarMeses($mesActual, -self::MESES_HISTORIAL);
-        $filas     = $this->ventas->getReporteAgrupadoFecha($idsEmpresa, array_merge($filtros, [
+        $filas     = $repo->getReporteAgrupadoFecha($idsEmpresa, array_merge($filtros, [
             'fecha_desde' => $primero . '-01',
             'fecha_hasta' => $hoy,
         ]));
@@ -102,7 +132,7 @@ class PronosticosService
     // ─── Pestaña Ventas ────────────────────────────────────────────────────
 
     /**
-     * Pronóstico de ventas. `estado` = 'ok' o el motivo por el que no se puede pronosticar
+     * Pronóstico de ventas o de compras, según el historial. `estado` = 'ok' o el motivo por el que no se puede pronosticar
      * (PronosticoCalculo::motivoSinPronostico); la historia se devuelve igual.
      */
     public function pronostico(array $historial, int $horizonte, string $hoy): array
@@ -585,6 +615,7 @@ class PronosticosService
         'productos' => [['codigo', 'producto'], 'cambio'],
         'clientes'  => [['cliente', 'identificacion'], 'mensual'],
         'precios'   => [['codigo', 'producto'], 'impacto'],
+        'costos'    => [['codigo', 'producto', 'proveedor', 'identificacion'], 'impacto'],
     ];
 
     /**
@@ -601,14 +632,15 @@ class PronosticosService
             return $lista;
         }
         [$campos, $suma] = self::BUSCAR_EN[$pestana];
-        if ($pestana === 'clientes') {
+        $porPersona = in_array($pestana, ['clientes', 'costos'], true); // lo elegido es una identificación
+        if ($porPersona) {
             // La cédula y el RUC de una persona son la misma fila: que la encuentre cualquiera.
             $palabras = array_map(static fn (string $p): string => preg_match('/^\d{10}001$/', $p) ? substr($p, 0, 10) : $p, $palabras);
         }
         $persona = static fn (string $id): string => preg_match('/^\d{10}001$/', $id) ? substr($id, 0, 10) : $id;
-        $lista['filas'] = array_values(array_filter($lista['filas'], static function (array $r) use ($palabras, $campos, $pestana, $elegido, $persona): bool {
+        $lista['filas'] = array_values(array_filter($lista['filas'], static function (array $r) use ($palabras, $campos, $porPersona, $elegido, $persona): bool {
             if ($elegido !== '') {
-                return $pestana === 'clientes' ? $persona((string) $r['identificacion']) === $persona($elegido) : $r['codigo'] === $elegido;
+                return $porPersona ? $persona((string) $r['identificacion']) === $persona($elegido) : $r['codigo'] === $elegido;
             }
             $donde = self::sinTildes(implode(' ', array_map(static fn (string $c): string => (string) $r[$c], $campos)));
             foreach ($palabras as $p) {
@@ -629,5 +661,71 @@ class PronosticosService
     private static function sinTildes(string $t): string
     {
         return strtr(mb_strtolower($t, 'UTF-8'), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']);
+    }
+
+    // ─── Pestaña Precios de compra ─────────────────────────────────────────
+
+    /**
+     * Cada ítem comprado en los últimos meses: cuánto costó la última vez y cuánto la vez
+     * anterior a esos meses. Más importante primero.
+     */
+    public function costos(array $idsEmpresa, ?int $soloUsuario, int $ventana, string $hoy): array
+    {
+        $corte = date('Y-m-d', (int) strtotime("$hoy -$ventana months +1 day"));
+        $filas = $this->compras->getPreciosPagados($idsEmpresa, [
+            'fecha_desde'  => date('Y-m-d', (int) strtotime($corte . ' -' . self::MESES_COMPRA_ANTERIOR . ' months')),
+            'fecha_hasta'  => $hoy,
+            'solo_usuario' => $soloUsuario,
+        ]);
+        $items = [];
+        foreach ($filas as $r) {
+            $k = $r['ruc'] . '|' . preg_replace('/\s+/u', ' ', trim(self::sinTildes((string) $r['descripcion'])));
+            $dia = substr((string) $r['fecha'], 0, 10);
+            $items[$k]['dias'][$dia][0] = ($items[$k]['dias'][$dia][0] ?? 0.0) + (float) $r['cantidad'];
+            $items[$k]['dias'][$dia][1] = ($items[$k]['dias'][$dia][1] ?? 0.0) + (float) $r['total'];
+            $items[$k]['ultimo'] = $r; // vienen por fecha: nombre, código y factura de la última compra
+        }
+
+        $out = [
+            'estado'  => 'ok',
+            'ventana' => $ventana,
+            'desde'   => date('d-m-Y', (int) strtotime($corte)),
+            'resumen' => array_map(static fn (): array => ['cuantos' => 0, 'impacto' => 0.0], self::LECTURAS_COSTO),
+            'filas'   => [],
+        ];
+        foreach ($items as $item) {
+            $x = PronosticoCalculo::cambioCosto($item['dias'], $corte);
+            if ($x === null) {
+                continue;
+            }
+            $compara = in_array($x['lectura'], ['subio', 'bajo'], true);
+            $u = $item['ultimo'];
+            $fila = [
+                'codigo'         => trim((string) $u['codigo']),
+                'producto'       => trim((string) $u['descripcion']),
+                'proveedor'      => (string) $u['proveedor'],
+                'identificacion' => (string) $u['ruc'],
+                'lectura'        => $x['lectura'],
+                'fecha_antes'    => $x['fecha_antes'] !== null ? date('d-m-Y', (int) strtotime($x['fecha_antes'])) : null,
+                'precio_antes'   => $x['precio_antes'] !== null ? round($x['precio_antes'], 4) : null,
+                'fecha'          => date('d-m-Y', (int) strtotime($x['fecha'])),
+                'documento'      => (string) $u['documento'],
+                'precio'         => round($x['precio'], 4),
+                'var_precio'     => $x['precio_antes'] !== null ? round(($x['precio'] / $x['precio_antes'] - 1) * 100, 1) : null,
+                'uds'            => round($x['uds'] / $ventana, 2),
+                'gasto'          => round($x['gasto'] / $ventana, 2),
+                'impacto'        => $compara ? round(($x['precio'] - $x['precio_antes']) * $x['uds'] / $ventana, 2) : null,
+            ];
+            $out['resumen'][$x['lectura']]['cuantos']++;
+            $out['resumen'][$x['lectura']]['impacto'] += (float) $fila['impacto'];
+            $out['filas'][] = $fila;
+        }
+        foreach ($out['resumen'] as &$r) {
+            $r['impacto'] = round($r['impacto'], 2);
+        }
+        unset($r);
+        usort($out['filas'], static fn (array $a, array $b): int =>
+            [abs((float) $b['impacto']), $b['gasto'], $a['producto']] <=> [abs((float) $a['impacto']), $a['gasto'], $b['producto']]);
+        return $out;
     }
 }

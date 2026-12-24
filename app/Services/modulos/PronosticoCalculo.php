@@ -674,6 +674,66 @@ final class PronosticoCalculo
         return $margen > 0 && $margen + $cambio > 0.1 ? round(-$cambio / ($margen + $cambio) * 100, 1) : null;
     }
 
+    // ─── Precios de compra ─────────────────────────────────────────────────
+
+    /** Desde cuántas veces más (o menos) el cambio parece otra presentación y no otro precio. */
+    private const CAMBIO_DUDOSO = 3.0;
+
+    /**
+     * Último precio pagado contra el de la última compra anterior a $corte. Compara dos
+     * compras reales, no promedios, para que se pueda verificar contra las facturas.
+     *
+     * Hay ítems que nunca cuestan lo mismo (energía, honorarios, fletes): si con al menos 4
+     * compras el precio cambió en más de la mitad y tanto subió como bajó, no es una subida.
+     *
+     * @param array<string,array{0: float, 1: float}> $dias fecha => [cantidad, total sin IVA], en orden
+     * @return array{lectura: string, precio: float, precio_antes: ?float, fecha: string, fecha_antes: ?string, uds: float, gasto: float}|null
+     *         null si no se compró desde $corte. uds y gasto son la suma desde $corte
+     */
+    public static function cambioCosto(array $dias, string $corte): ?array
+    {
+        $precios = [];
+        $fechaAntes = null;
+        $uds = $gasto = 0.0;
+        foreach ($dias as $dia => [$cantidad, $total]) {
+            $precios[$dia] = $total / $cantidad;
+            if ($dia < $corte) {
+                $fechaAntes = (string) $dia;
+            } else {
+                $uds += $cantidad;
+                $gasto += $total;
+            }
+        }
+        if ($uds <= 0) {
+            return null;
+        }
+        $fecha = (string) array_key_last($precios);
+        $out = [
+            'lectura' => 'nuevo', 'precio' => $precios[$fecha], 'precio_antes' => $fechaAntes !== null ? $precios[$fechaAntes] : null,
+            'fecha' => $fecha, 'fecha_antes' => $fechaAntes, 'uds' => $uds, 'gasto' => $gasto,
+        ];
+        if ($fechaAntes === null) {
+            return $out;
+        }
+
+        $suben = $bajan = 0;
+        $lista = array_values($precios);
+        for ($i = 1, $n = count($lista); $i < $n; $i++) {
+            $cambio = $lista[$i] / $lista[$i - 1] - 1;
+            $suben += $cambio >= self::PRECIO_MINIMO ? 1 : 0;
+            $bajan += $cambio <= -self::PRECIO_MINIMO ? 1 : 0;
+        }
+        $razon = $out['precio'] / $out['precio_antes'];
+        $out['lectura'] = match (true) {
+            $n >= 4 && $suben > 0 && $bajan > 0 && $suben + $bajan > ($n - 1) / 2 => 'variable',
+            $razon >= self::CAMBIO_DUDOSO || $razon <= 1 / self::CAMBIO_DUDOSO => 'revisar',
+            round($razon - 1, 6) >= self::PRECIO_MINIMO  => 'subio',
+            round($razon - 1, 6) <= -self::PRECIO_MINIMO => 'bajo',
+            default => 'igual',
+        };
+        return $out;
+    }
+
     // ─── Cierre del mes en curso ───────────────────────────────────────────
 
     /**

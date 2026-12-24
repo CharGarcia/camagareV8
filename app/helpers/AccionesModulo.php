@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Helpers;
 
 /**
- * Catálogo de «acciones especiales» por módulo: acciones que no se pueden
- * revertir y que, por eso, un usuario de nivel 1 solo puede hacer si un
- * administrador se las habilita en /config/permisos-modulos (tarjeta
+ * Catálogo de «acciones especiales» por módulo: lo que no se puede revertir o es
+ * reservado (p. ej. ver el costo de la nómina) y que, por eso, un usuario de nivel 1
+ * solo puede hacer si un administrador se las habilita en /config/permisos-modulos (tarjeta
  * «Acciones especiales — {módulo}»). El nivel 2 puede por defecto (con el permiso
  * del submódulo), salvo que un superadministrador se la quite en esa misma tarjeta;
  * el nivel 3 puede siempre.
@@ -17,7 +17,8 @@ namespace App\Helpers;
  * se resuelve SIEMPRE con AccionesModuloService::puede().
  *
  * Para sumar otra acción o módulo: agregar su entrada aquí (ruta MVC como clave)
- * y llamar puede() en el Service que la ejecuta. La tarjeta aparece sola.
+ * y llamar puede() en el Service que la ejecuta. La tarjeta aparece sola. `nota` y
+ * `requiere` (opcionales, del módulo) cambian el texto de la tarjeta.
  *
  * Al revés que PestanasModulo: se guardan las acciones HABILITADAS en
  * `usuarios_acciones_permitidas` (database/2026-12-21_usuarios_acciones_permitidas.sql);
@@ -29,10 +30,13 @@ final class AccionesModulo
     /** Anular un comprobante en el portal del SRI (docs/diseno/anulacion-sri-fase1.md). */
     public const ANULAR_SRI = 'anular_sri';
 
+    /** Ver la pestaña Nómina de Pronósticos (al revés que las demás pestañas, nace oculta). */
+    public const VER_NOMINA = 'ver_nomina';
+
     /** Prefijo de la clave con que se guarda una acción QUITADA a un administrador (nivel 2). */
     private const PREFIJO_BLOQUEO = 'bloqueo:';
 
-    /** @var array<string, array{titulo:string, icono:string, acciones: array<string, array{titulo:string, icono:string, descripcion:string}>}> */
+    /** @var array<string, array{titulo:string, icono:string, nota?:string, requiere?:string, acciones: array<string, array{titulo:string, icono:string, descripcion:string}>}> */
     public const CATALOGO = [
         // Clave = getRutaModulo() del controlador (con guión, como en submodulos_menu).
         'modulos/factura-venta' => [
@@ -87,6 +91,19 @@ final class AccionesModulo
                     'titulo'      => 'Anular en el SRI',
                     'icono'       => 'bi-slash-circle',
                     'descripcion' => 'Al pulsar Anular en una factura de reembolso autorizada, el sistema la anula primero en el portal del SRI y luego aquí. No se puede revertir.',
+                ],
+            ],
+        ],
+        'modulos/pronosticos' => [
+            'titulo'   => 'Pronósticos',
+            'icono'    => 'bi-graph-up',
+            'nota'     => 'Muestra información reservada de la empresa.',
+            'requiere' => 'Acceso total',
+            'acciones' => [
+                self::VER_NOMINA => [
+                    'titulo'      => 'Ver la pestaña Nómina',
+                    'icono'       => 'bi-person-vcard',
+                    'descripcion' => 'Muestra cuánto cuesta la nómina cada mes, los décimos por pagar y qué parte de la venta representa. Solo totales: no muestra el sueldo de cada persona.',
                 ],
             ],
         ],

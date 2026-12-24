@@ -934,14 +934,15 @@ window.cmgOcultarResultadoPermisos = function() {
         <div class="card-body">
             <p class="small text-muted mb-2">
                 <i class="bi bi-info-circle"></i>
+                <?php $amNota = isset($amDef['nota']) ? htmlspecialchars($amDef['nota']) : 'Son acciones que <strong>no se pueden revertir</strong>.'; ?>
                 <?php if ($amEsAdmin): ?>
-                Son acciones que <strong>no se pueden revertir</strong>. Por defecto un administrador <strong>sí</strong> puede hacerlas;
+                <?= $amNota ?> Por defecto un administrador <strong>sí</strong> puede hacerlas;
                 desmarque las que le quiera quitar en esta empresa. Cada casilla se guarda al instante. Solo un superadministrador
                 puede cambiarlas: otro administrador no puede quitárselas ni devolvérselas.
                 <?php else: ?>
-                Son acciones que <strong>no se pueden revertir</strong>. Por defecto un usuario <strong>no</strong> puede hacerlas;
+                <?= $amNota ?> Por defecto un usuario <strong>no</strong> puede hacerlas;
                 marque las que le quiera permitir en esta empresa. Cada casilla se guarda al instante. Necesita además el permiso
-                de <strong>Modificar</strong> sobre el submódulo. Los administradores las pueden hacer, salvo
+                de <strong><?= htmlspecialchars($amDef['requiere'] ?? 'Modificar') ?></strong> sobre el submódulo. Los administradores las pueden hacer, salvo
                 que un superadministrador se las quite.
                 <?php endif; ?>
             </p>
