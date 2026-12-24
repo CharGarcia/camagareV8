@@ -44,15 +44,39 @@ class VideosAyudaController extends Controller
     public function index(): void
     {
         $this->requireAuth();
+        $preferencias = new \App\Services\UsuarioPreferenciaService(new \App\repositories\UsuarioPreferenciaRepository());
         $this->view('videosAyuda.visor', [
             'titulo'      => 'Videos de ayuda',
             'esSuperadmin' => $this->esSuperadmin(),
-            'iconoVisible' => VideoAyudaService::iconoVisible((int) ($_SESSION['id_usuario'] ?? 0)),
+            'iconosOcultos' => $preferencias->iconosVideoOcultos((int) ($_SESSION['id_usuario'] ?? 0)),
+            'modulosConVideo' => $this->model->getModulosConVideo(),
         ]);
     }
 
-    /** Muestra u oculta, para el usuario en sesión, el ícono de video de los módulos. */
+    /** Activa o desactiva, para el usuario en sesión, el ícono de video de un módulo (o de todos, sin «modulo»). */
     public function iconoModulos(): void
+    {
+        $this->prepararJson();
+        $this->requireAuth();
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            $this->json(['ok' => false, 'error' => 'Método no permitido.'], 405);
+        }
+        $pedido = trim((string) ($_POST['modulo'] ?? ''));
+        $ruta = VideoAyudaService::normalizarRuta($pedido);
+        if ($pedido !== '' && $ruta === '') {
+            $this->json(['ok' => false, 'error' => 'Módulo inválido.']);
+        }
+        try {
+            (new \App\Services\UsuarioPreferenciaService(new \App\repositories\UsuarioPreferenciaRepository()))
+                ->guardarIconoVideo((int) ($_SESSION['id_usuario'] ?? 0), ($_POST['mostrar'] ?? '1') === '1', $ruta);
+            $this->json(['ok' => true]);
+        } catch (\Throwable $e) {
+            $this->json(['ok' => false, 'error' => 'No se pudo guardar la preferencia.']);
+        }
+    }
+
+    /** El usuario en sesión ya vio el globito que presenta el ícono de ayuda. */
+    public function avisoVisto(): void
     {
         $this->prepararJson();
         $this->requireAuth();
@@ -61,7 +85,7 @@ class VideosAyudaController extends Controller
         }
         try {
             (new \App\Services\UsuarioPreferenciaService(new \App\repositories\UsuarioPreferenciaRepository()))
-                ->guardarOcultarIconoVideo((int) ($_SESSION['id_usuario'] ?? 0), ($_POST['mostrar'] ?? '1') !== '1');
+                ->marcarAvisoVideoVisto((int) ($_SESSION['id_usuario'] ?? 0));
             $this->json(['ok' => true]);
         } catch (\Throwable $e) {
             $this->json(['ok' => false, 'error' => 'No se pudo guardar la preferencia.']);

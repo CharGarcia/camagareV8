@@ -258,14 +258,24 @@ class VideoAyudaService
         }
     }
 
-    /** ¿Mostrar a este usuario el ícono de video en los módulos? Ante un fallo, se muestra. */
-    public static function iconoVisible(int $idUsuario): bool
+    /**
+     * Qué mostrar a este usuario en ese módulo: el ícono «?» y, la primera vez, el globito que lo
+     * presenta. Ante un fallo se muestra el ícono, sin globito.
+     *
+     * @return array{icono:bool,aviso:bool}
+     */
+    public static function ayudaVisible(int $idUsuario, string $ruta): array
     {
         try {
-            return !(new UsuarioPreferenciaService(new \App\repositories\UsuarioPreferenciaRepository()))->ocultaIconoVideo($idUsuario);
+            $prefs = (new UsuarioPreferenciaService(new \App\repositories\UsuarioPreferenciaRepository()))
+                ->iconosVideoOcultos($idUsuario);
+            return [
+                'icono' => !$prefs['todos'] && !in_array(self::normalizarRuta($ruta), $prefs['modulos'], true),
+                'aviso' => !$prefs['aviso_visto'],
+            ];
         } catch (\Throwable $e) {
-            error_log('VideoAyudaService::iconoVisible: ' . $e->getMessage());
-            return true;
+            error_log('VideoAyudaService::ayudaVisible: ' . $e->getMessage());
+            return ['icono' => true, 'aviso' => false];
         }
     }
 

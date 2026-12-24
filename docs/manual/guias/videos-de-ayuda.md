@@ -4,32 +4,42 @@ resumen: Ver el video del módulo en el que está, buscar los demás y enviarlos
 categoria: Primeros pasos
 tipo: guia
 visibilidad: todos
-etiquetas: video, videos, ver video, tutorial, ayuda, aprender, como se hace, compartir video, enviar video, whatsapp, enlace, link, copiar enlace, icono de video, ocultar icono, quitar icono
-version: 1.1
+etiquetas: video, videos, ver video, tutorial, ayuda, aprender, como se hace, compartir video, enviar video, whatsapp, enlace, link, copiar enlace, icono de video, signo de pregunta, interrogacion, ocultar icono, quitar icono, desactivar icono
+version: 1.3
 orden: 2
 estado: activo
 ---
 
 El sistema tiene videos cortos que muestran paso a paso cómo se hace cada tarea.
 
-## El ícono de video de cada módulo
+## El ícono «?» de cada módulo
 
-Cuando un módulo tiene un video de ayuda, junto a su título aparece un ícono rojo
-de reproducción. Al pulsarlo, el video se abre en una ventana sobre la misma pantalla,
+Cuando un módulo tiene un video de ayuda, junto a su título aparece un **?** azul
+dentro de un círculo. Al pulsarlo, el video se abre en una ventana sobre la misma pantalla,
 sin perder lo que está haciendo.
 
 Si el módulo tiene varios videos, la ventana muestra la lista para elegir.
 
+La primera vez, un aviso junto al ícono le muestra dónde está. Se cierra con
+**Entendido** y no vuelve a salir.
+
+Si prefiere leer, en la misma ventana el botón **Leer el manual** abre el artículo de
+ese módulo.
+
 Si no ve el ícono, ese módulo todavía no tiene video o usted lo ocultó.
 
-## Ocultar el ícono o volver a mostrarlo
+## Desactivar el ícono o volver a activarlo
 
-- **Ocultarlo**: abra el video desde el ícono y pulse **No mostrar este ícono**.
-- **Volver a mostrarlo**: abra **Videos de ayuda** en la barra superior y active
-  **Mostrar ícono en los módulos**.
+Cada persona decide en qué módulos ve el ícono:
 
-El cambio vale para todos los módulos y todas sus empresas, y solo para usted. Los
-videos siguen disponibles en la barra superior.
+- **Desde el módulo**: abra el video, pulse **Desactivar ícono** y elija **Solo en este
+  módulo** o **En todos los módulos**.
+- **Desde el visor**: abra **Videos de ayuda** en la barra superior y pulse **Íconos en
+  los módulos**. Ahí se activan o desactivan uno por uno, o todos con el interruptor
+  **Mostrar íconos de ayuda**.
+
+El cambio vale en todas sus empresas y solo para usted. Los videos siguen disponibles
+en la barra superior.
 
 ## Ver todos los videos
 
@@ -55,5 +65,7 @@ Si no aparecen esos botones, ese video no está autorizado para compartirse.
 
 ## Historial de cambios
 
+- **1.3** — El ícono es un «?», con un aviso la primera vez y un botón para leer el manual del módulo.
+- **1.2** — El ícono se activa o desactiva módulo por módulo.
 - **1.1** — En los módulos se muestra solo el ícono, y cada usuario puede ocultarlo.
 - **1.0** — Versión inicial: botón «Ver video» en los módulos y envío por WhatsApp.

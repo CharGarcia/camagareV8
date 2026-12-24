@@ -1,5 +1,5 @@
 /**
- * Ícono de video junto al título del módulo. Automático: navbar.php carga este archivo solo si
+ * Ícono de ayuda «?» junto al título del módulo. Automático: navbar.php carga este archivo solo si
  * el módulo abierto tiene videos asociados (window.CMG_VIDEOS_MODULO) y el
  * usuario no ocultó el ícono. El módulo no hace nada.
  */
@@ -10,7 +10,7 @@
     window.__CMG_videosModulo = true;
 
     var base = window.CMG_VIDEOS_BASE || '';
-    var modalEl = null, modal = null, icono = null, activo = null, contados = {};
+    var modalEl = null, modal = null, icono = null, globo = null, activo = null, contados = {};
 
     function crearModal() {
         modalEl = document.createElement('div');
@@ -26,8 +26,12 @@
             '<p class="text-muted small mt-2 mb-0" data-v="descripcion" style="white-space:pre-line;"></p>' +
             '<div class="list-group list-group-flush mt-2" data-v="lista"></div></div>' +
             '<div class="modal-footer py-2 justify-content-between"><div class="d-flex gap-1 flex-wrap" data-v="compartir"></div>' +
-            '<div class="d-flex gap-1 flex-wrap"><button type="button" class="btn btn-sm btn-outline-secondary" data-v="ocultar" title="Quitar el ícono de video de todos los módulos (solo para usted)">' +
-            '<i class="bi bi-eye-slash me-1"></i>No mostrar este ícono</button>' +
+            '<div class="d-flex gap-1 flex-wrap"><div class="btn-group dropup"><button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" data-v="ocultar">' +
+            '<i class="bi bi-eye-slash me-1"></i>Desactivar ícono</button><ul class="dropdown-menu dropdown-menu-end">' +
+            '<li><button type="button" class="dropdown-item" data-ocultar="modulo">Solo en este módulo</button></li>' +
+            '<li><button type="button" class="dropdown-item" data-ocultar="todos">En todos los módulos</button></li></ul></div>' +
+            '<a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener" title="Manual de este módulo" href="' + base + '/documentacion?ruta=' + encodeURIComponent(window.CMG_VIDEOS_RUTA || '') + '">' +
+            '<i class="bi bi-journal-bookmark me-1"></i>Leer el manual</a>' +
             '<a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener" href="' + base + '/videos-ayuda">' +
             '<i class="bi bi-collection-play me-1"></i>Todos los videos</a></div></div></div></div>';
         document.body.appendChild(modalEl);
@@ -43,7 +47,9 @@
                 method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }
             }).catch(function () { /* la analítica no afecta la reproducción */ });
         });
-        parte('ocultar').addEventListener('click', ocultar);
+        modalEl.querySelectorAll('[data-ocultar]').forEach(function (b) {
+            b.addEventListener('click', function () { ocultar(b.getAttribute('data-ocultar') === 'todos'); });
+        });
         modalEl.addEventListener('hidden.bs.modal', function () {
             player.pause();
             player.removeAttribute('src');
@@ -81,9 +87,10 @@
         else alert(texto);
     }
 
-    function ocultar() {
+    function ocultar(todos) {
         var btn = parte('ocultar'), fd = new FormData();
         fd.append('mostrar', '0');
+        fd.append('modulo', todos ? '' : window.CMG_VIDEOS_RUTA);
         btn.disabled = true;
         fetch(base + '/videos-ayuda/icono-modulos', {
             method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }
@@ -92,13 +99,37 @@
               if (!res || !res.ok) throw new Error();
               if (icono) icono.remove();
               modal.hide();
-              avisar('success', 'El ícono ya no se mostrará en los módulos. Para volver a verlo, abra Videos de ayuda en la barra superior y active «Mostrar ícono en los módulos».');
+              avisar('success', 'El ícono ya no se mostrará en ' + (todos ? 'ningún módulo' : 'este módulo') + '. Para volver a verlo, abra Videos de ayuda en la barra superior y entre en «Íconos en los módulos».');
           })
           .catch(function () { avisar('error', 'No se pudo guardar. Intente de nuevo.'); })
           .then(function () { btn.disabled = false; });
     }
 
+    // Globito que presenta el ícono: una sola vez por usuario.
+    function cerrarGlobo() {
+        if (globo) { globo.dispose(); globo = null; }
+    }
+
+    function presentar() {
+        // Si hay una ventana abierta (p. ej. novedades), se deja para la próxima página.
+        if (!window.CMG_VIDEOS_AVISO || !window.bootstrap || document.querySelector('.modal.show, .swal2-container')) return;
+        if (!icono || !icono.offsetParent) return;
+        var c = document.createElement('div');
+        c.innerHTML = '<div class="mb-2"><strong>¿Necesitas ayuda?</strong><br>Mira aquí cómo se usa este módulo.</div>' +
+            '<div class="text-end"><button type="button" class="btn btn-sm btn-primary py-0">Entendido</button></div>';
+        c.querySelector('button').addEventListener('click', cerrarGlobo);
+        // Va sobre el <i>: en el botón, Bootstrap tomaría su «title» como encabezado y lo quitaría.
+        globo = new bootstrap.Popover(icono.querySelector('i'), {
+            content: c, html: true, trigger: 'manual', placement: 'bottom', container: 'body'
+        });
+        globo.show();
+        fetch(base + '/videos-ayuda/aviso-visto', {
+            method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).catch(function () { /* se volverá a mostrar en otra página */ });
+    }
+
     function abrir() {
+        cerrarGlobo();
         if (!modalEl) crearModal();
         modal.show();
         mostrar(videos[0]);
@@ -112,14 +143,15 @@
         if (!titulo) return;   // queda el botón de videos de la barra superior
         var b = document.createElement('button');
         b.type = 'button';
-        b.className = 'btn btn-link text-danger p-0 ms-2 align-middle lh-1';
+        b.className = 'btn btn-link text-primary p-0 ms-2 align-middle lh-1';
         b.style.fontSize = '1.1rem';
-        b.title = videos.length > 1 ? 'Ver los videos de ayuda de este módulo' : 'Ver video: ' + videos[0].titulo;
+        b.title = '¿Cómo se usa? Ver ' + (videos.length > 1 ? 'videos' : 'video') + ' de ayuda';
         b.setAttribute('aria-label', b.title);
-        b.innerHTML = '<i class="bi bi-play-circle-fill"></i>';
+        b.innerHTML = '<i class="bi bi-question-circle-fill"></i>';
         icono = b;
         b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); abrir(); });
         titulo.appendChild(b);
+        setTimeout(presentar, 1200);   // después de lo que la página abre sola al cargar
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', colocar);

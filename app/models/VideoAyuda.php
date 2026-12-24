@@ -223,6 +223,22 @@ class VideoAyuda extends BaseModel
         return $this->db->query($sql)->fetchAll(\PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Módulos que tienen al menos un video activo (para activar o desactivar su ícono).
+     *
+     * @return array<int,array{ruta:string,nombre:string}>
+     */
+    public function getModulosConVideo(): array
+    {
+        $sql = "SELECT vm.ruta_modulo AS ruta, MIN(sm.nombre_submodulo) AS nombre
+                FROM videos_ayuda_modulos vm
+                INNER JOIN videos_ayuda v ON v.id = vm.id_video AND v.eliminado = FALSE AND v.estado = 'activo'
+                INNER JOIN submodulos_menu sm ON REPLACE(LOWER(sm.ruta), '_', '-') = vm.ruta_modulo AND sm.status = 1
+                GROUP BY vm.ruta_modulo
+                ORDER BY nombre";
+        return $this->db->query($sql)->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
     /** @return array<int,string> rutas normalizadas */
     public function getModulosDeVideo(int $idVideo): array
     {

@@ -56,19 +56,49 @@ class UsuarioPreferenciaService
         return is_array($menu) ? $menu : [];
     }
 
-    /** ¿El usuario ocultó el ícono de video junto al título de los módulos? (igual en todas sus empresas) */
-    public function ocultaIconoVideo(int $idUsuario): bool
+    /**
+     * Íconos de video de los módulos que el usuario desactivó (igual en todas sus empresas).
+     *
+     * @return array{todos:bool,modulos:array<int,string>,aviso_visto:bool} modulos = rutas normalizadas
+     */
+    public function iconosVideoOcultos(int $idUsuario): array
     {
-        return $idUsuario > 0
-            && !empty($this->repository->obtenerPreferencias($idUsuario, self::SIN_EMPRESA, self::MODULO_VIDEOS)['ocultar_icono']);
+        $prefs = $idUsuario > 0
+            ? $this->repository->obtenerPreferencias($idUsuario, self::SIN_EMPRESA, self::MODULO_VIDEOS)
+            : [];
+        return [
+            'todos'   => !empty($prefs['ocultar_icono']),
+            'modulos' => array_values(array_filter((array) ($prefs['modulos_ocultos'] ?? []), 'is_string')),
+            'aviso_visto' => !empty($prefs['aviso_visto']),
+        ];
     }
 
-    public function guardarOcultarIconoVideo(int $idUsuario, bool $ocultar): void
+    /** El usuario ya vio el globito que presenta el ícono de ayuda: no se repite. */
+    public function marcarAvisoVideoVisto(int $idUsuario): void
+    {
+        if ($idUsuario > 0) {
+            $this->repository->guardarPreferencia($idUsuario, self::SIN_EMPRESA, self::MODULO_VIDEOS, 'aviso_visto', '1');
+        }
+    }
+
+    /** Activa o desactiva el ícono en un módulo (ruta normalizada) o, con '', en todos. */
+    public function guardarIconoVideo(int $idUsuario, bool $mostrar, string $ruta = ''): void
     {
         if ($idUsuario <= 0) {
             throw new \Exception('Usuario inválido');
         }
-        $this->repository->guardarPreferencia($idUsuario, self::SIN_EMPRESA, self::MODULO_VIDEOS, 'ocultar_icono', $ocultar ? '1' : '');
+        if ($ruta === '') {
+            $campo = 'ocultar_icono';
+            $valor = $mostrar ? '' : '1';
+        } else {
+            $campo = 'modulos_ocultos';
+            $valor = array_diff($this->iconosVideoOcultos($idUsuario)['modulos'], [$ruta]);
+            if (!$mostrar) {
+                $valor[] = $ruta;
+            }
+            $valor = array_values($valor);
+        }
+        $this->repository->guardarPreferencia($idUsuario, self::SIN_EMPRESA, self::MODULO_VIDEOS, $campo, $valor);
     }
 
     /** Mezcla los cambios con lo guardado; ignora claves y valores no válidos. */

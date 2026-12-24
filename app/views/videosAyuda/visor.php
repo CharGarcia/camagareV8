@@ -8,7 +8,8 @@
  */
 $base = rtrim(BASE_URL ?? '', '/');
 $esSuperadmin = !empty($esSuperadmin);
-$iconoVisible = $iconoVisible ?? true;
+$iconosOcultos = $iconosOcultos ?? ['todos' => false, 'modulos' => []];
+$modulosConVideo = $modulosConVideo ?? [];
 ?><!DOCTYPE html>
 <html lang="es">
 <head>
@@ -56,9 +57,25 @@ $iconoVisible = $iconoVisible ?? true;
             </div>
         </div>
         <div class="d-flex align-items-center gap-3">
-            <div class="form-check form-switch mb-0 small" title="Ícono de video junto al título de los módulos que tienen video">
-                <input class="form-check-input" type="checkbox" role="switch" id="va-icono-modulos"<?= $iconoVisible ? ' checked' : '' ?>>
-                <label class="form-check-label" for="va-icono-modulos">Mostrar ícono en los módulos</label>
+            <div class="dropdown">
+                <button type="button" class="btn btn-outline-light btn-sm dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="Elegir en qué módulos ve el ícono de ayuda «?»">
+                    <i class="bi bi-question-circle me-1"></i>Íconos en los módulos
+                </button>
+                <div class="dropdown-menu dropdown-menu-end p-3 shadow" id="va-iconos" style="width:290px;max-height:70vh;overflow-y:auto;">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="va-ico-todos" data-modulo=""<?= $iconosOcultos['todos'] ? '' : ' checked' ?>>
+                        <label class="form-check-label fw-semibold" for="va-ico-todos">Mostrar íconos de ayuda</label>
+                    </div>
+                    <hr class="my-2">
+                    <?php foreach ($modulosConVideo as $i => $m): ?>
+                    <div class="form-check form-switch small">
+                        <input class="form-check-input" type="checkbox" role="switch" id="va-ico-<?= (int) $i ?>" data-modulo="<?= htmlspecialchars((string) $m['ruta']) ?>"<?= in_array($m['ruta'], $iconosOcultos['modulos'], true) ? '' : ' checked' ?><?= $iconosOcultos['todos'] ? ' disabled' : '' ?>>
+                        <label class="form-check-label" for="va-ico-<?= (int) $i ?>"><?= htmlspecialchars((string) $m['nombre']) ?></label>
+                    </div>
+                    <?php endforeach; ?>
+                    <?php if (!$modulosConVideo): ?><div class="small text-muted">Todavía no hay módulos con video.</div><?php endif; ?>
+                    <div class="small text-muted mt-2">Solo cambia lo que ve usted.</div>
+                </div>
             </div>
             <?php if ($esSuperadmin): ?>
             <a href="<?= $base ?>/videos-ayuda/gestion" class="btn btn-light btn-sm">
@@ -109,6 +126,7 @@ $iconoVisible = $iconoVisible ?? true;
 
 <div id="va-toast" class="position-fixed bottom-0 end-0 p-3" style="z-index: 1080;"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="<?= $base ?>/js/video-ayuda-compartir.js?v=<?= asset_ver('/js/video-ayuda-compartir.js') ?>"></script>
 <script>
 (function () {
@@ -239,23 +257,31 @@ $iconoVisible = $iconoVisible ?? true;
           });
     });
 
-    var iconoChk = document.getElementById('va-icono-modulos');
-    iconoChk.addEventListener('change', function () {
-        var fd = new FormData();
-        fd.append('mostrar', iconoChk.checked ? '1' : '0');
-        iconoChk.disabled = true;
-        fetch(base + '/videos-ayuda/icono-modulos', {
-            method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }
-        }).then(function (r) { return r.json(); })
-          .then(function (res) {
-              if (!res || !res.ok) throw new Error();
-              showToast(iconoChk.checked ? 'El ícono se verá en los módulos con video.' : 'Ícono oculto en los módulos.', 'ok');
-          })
-          .catch(function () {
-              iconoChk.checked = !iconoChk.checked;
-              showToast('No se pudo guardar. Intenta de nuevo.', 'error');
-          })
-          .then(function () { iconoChk.disabled = false; });
+    // Íconos de video en los módulos: uno por uno, o todos con el interruptor principal.
+    var iconos = Array.prototype.slice.call(document.querySelectorAll('#va-iconos input'));
+    function bloquearIconos() {
+        var todos = document.getElementById('va-ico-todos').checked;
+        iconos.forEach(function (c) { if (c.dataset.modulo) c.disabled = !todos; });
+    }
+    iconos.forEach(function (chk) {
+        chk.addEventListener('change', function () {
+            var fd = new FormData();
+            fd.append('modulo', chk.dataset.modulo);
+            fd.append('mostrar', chk.checked ? '1' : '0');
+            chk.disabled = true;
+            fetch(base + '/videos-ayuda/icono-modulos', {
+                method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(function (r) { return r.json(); })
+              .then(function (res) {
+                  if (!res || !res.ok) throw new Error();
+                  showToast(chk.checked ? 'Ícono activado.' : 'Ícono desactivado.', 'ok');
+              })
+              .catch(function () {
+                  chk.checked = !chk.checked;
+                  showToast('No se pudo guardar. Intenta de nuevo.', 'error');
+              })
+              .then(function () { chk.disabled = false; bloquearIconos(); });
+        });
     });
 
     // Registrar la vista al iniciar la reproducción (una vez por video por sesión de página).
