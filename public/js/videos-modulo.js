@@ -1,5 +1,5 @@
 /**
- * Ícono de ayuda «?» junto al título del módulo. Automático: navbar.php carga este archivo solo si
+ * Íconos de ayuda «?» y play (un solo botón) junto al título del módulo. Automático: navbar.php carga este archivo solo si
  * el módulo abierto tiene videos asociados (window.CMG_VIDEOS_MODULO) y el
  * usuario no ocultó el ícono. El módulo no hace nada.
  */
@@ -143,11 +143,11 @@
         if (!titulo) return;   // queda el botón de videos de la barra superior
         var b = document.createElement('button');
         b.type = 'button';
-        b.className = 'btn btn-link text-primary p-0 ms-2 align-middle lh-1';
+        b.className = 'btn btn-link text-primary text-decoration-none text-nowrap p-0 ms-2 align-middle lh-1';
         b.style.fontSize = '1.1rem';
         b.title = '¿Cómo se usa? Ver ' + (videos.length > 1 ? 'videos' : 'video') + ' de ayuda';
         b.setAttribute('aria-label', b.title);
-        b.innerHTML = '<i class="bi bi-question-circle-fill"></i>';
+        b.innerHTML = '<i class="bi bi-question-circle-fill"></i><i class="bi bi-play-circle-fill ms-1"></i>';
         icono = b;
         b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); abrir(); });
         titulo.appendChild(b);

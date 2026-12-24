@@ -5,7 +5,7 @@ categoria: Primeros pasos
 tipo: guia
 visibilidad: todos
 etiquetas: video, videos, ver video, tutorial, ayuda, aprender, como se hace, compartir video, enviar video, whatsapp, enlace, link, copiar enlace, icono de video, signo de pregunta, interrogacion, ocultar icono, quitar icono, desactivar icono
-version: 1.3
+version: 1.4
 orden: 2
 estado: activo
 ---
@@ -14,8 +14,8 @@ El sistema tiene videos cortos que muestran paso a paso cómo se hace cada tarea
 
 ## El ícono «?» de cada módulo
 
-Cuando un módulo tiene un video de ayuda, junto a su título aparece un **?** azul
-dentro de un círculo. Al pulsarlo, el video se abre en una ventana sobre la misma pantalla,
+Cuando un módulo tiene un video de ayuda, junto a su título aparecen dos íconos
+azules juntos: **?** y el de reproducción. Al pulsarlos, el video se abre en una ventana sobre la misma pantalla,
 sin perder lo que está haciendo.
 
 Si el módulo tiene varios videos, la ventana muestra la lista para elegir.
@@ -65,6 +65,7 @@ Si no aparecen esos botones, ese video no está autorizado para compartirse.
 
 ## Historial de cambios
 
+- **1.4** — Junto al «?» se muestra también el ícono de reproducción.
 - **1.3** — El ícono es un «?», con un aviso la primera vez y un botón para leer el manual del módulo.
 - **1.2** — El ícono se activa o desactiva módulo por módulo.
 - **1.1** — En los módulos se muestra solo el ícono, y cada usuario puede ocultarlo.

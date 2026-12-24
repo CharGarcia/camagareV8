@@ -5,7 +5,7 @@ categoria: Configuración
 tipo: modulo
 visibilidad: superadmin
 etiquetas: videos de ayuda, gestion de videos, subir video, asociar video a modulo, ver video, compartir video, enlace publico, whatsapp, vistas
-version: 1.3
+version: 1.4
 orden: 0
 estado: activo
 ---
@@ -33,7 +33,7 @@ superadministrador puede hacerlo.
 | Orden | No | El número menor sale primero |
 | Estado | Sí | Un video inactivo no se ve en ningún sitio |
 | Archivo de video | Sí, al subir | Al editar, solo si quiere reemplazarlo |
-| Módulos donde se muestra | No | En esos módulos aparece el ícono de ayuda **?** |
+| Módulos donde se muestra | No | En esos módulos aparece el ícono de ayuda (**?** y reproducción) |
 | Se puede compartir | No | Permite enviar el video con un enlace público |
 
 ## Módulos donde se muestra
@@ -69,6 +69,7 @@ que son anónimas. Recargar la página no suma otra vista.
 
 ## Historial de cambios
 
+- **1.4** — Junto al «?» se muestra también el ícono de reproducción.
 - **1.3** — El ícono es un «?», con un aviso la primera vez que cada usuario lo ve.
 - **1.2** — Cada usuario activa o desactiva el ícono módulo por módulo.
 - **1.1** — En los módulos se muestra solo el ícono, y cada usuario puede ocultarlo.
