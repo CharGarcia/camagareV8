@@ -1116,6 +1116,8 @@ class ProductosController extends BaseModuloController
             'ubicacion'             => trim($_POST['ubicacion'] ?? ''),
             'imagen'                => trim($_POST['imagen'] ?? ''),
             'costo_producto'        => empty($_POST['costo_producto']) ? 0 : (float)$_POST['costo_producto'],
+            'stock_minimo'          => empty($_POST['stock_minimo']) ? 0 : (float)$_POST['stock_minimo'],
+            'stock_maximo'          => empty($_POST['stock_maximo']) ? 0 : (float)$_POST['stock_maximo'],
             // OJO: el modal estándar de edición de producto no gestiona bodegas (no manda
             // este campo) — si no viene, la clave debe quedar ausente/null, NUNCA en [],
             // porque ProductoService::crear()/actualizar() usa isset($data['inventarios'])

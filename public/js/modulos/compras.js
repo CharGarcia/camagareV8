@@ -3455,7 +3455,10 @@ window.mcSincronizarInventario = function(forceReset = false) {
         return;
     }
 
-    // Mantener valores ingresados si ya existen filas
+    // Mantener valores ingresados si ya existen filas. Cantidad y costo solo se conservan si el
+    // usuario los escribió en esta pestaña (data-tocado): si no, siguen a la línea de la compra.
+    // Al elegir un producto la fila nace con cantidad 1 y costo 0, antes de llenar la línea.
+    const valorTocado = (el) => (el && el.dataset.tocado === '1') ? el.value : undefined;
     const valoresPrevios = {};
     tbody.querySelectorAll('.row-inv').forEach(tr => {
         const key = tr.dataset.index;
@@ -3466,8 +3469,8 @@ window.mcSincronizarInventario = function(forceReset = false) {
             lote: tr.querySelector('.input-inv-lote')?.value,
             nup: tr.querySelector('.input-inv-nup')?.value,
             caducidad: tr.querySelector('.input-inv-caducidad')?.value,
-            cantidad: tr.querySelector('.input-inv-cantidad')?.value,
-            costo: tr.querySelector('.input-inv-costo')?.value,
+            cantidad: valorTocado(tr.querySelector('.input-inv-cantidad')),
+            costo: valorTocado(tr.querySelector('.input-inv-costo')),
             procesar: tr.querySelector('.input-inv-check')?.checked
         };
     });
@@ -3587,8 +3590,15 @@ window.mcSincronizarInventario = function(forceReset = false) {
             mcActualizarConversionInv(tr);
             mcActualizarUIInventario();
         });
-        tr.querySelector('.input-inv-cantidad')?.addEventListener('input', () => mcActualizarConversionInv(tr));
-        tr.querySelector('.input-inv-costo')?.addEventListener('input', () => mcActualizarConversionInv(tr));
+        [['cantidad', '.input-inv-cantidad'], ['costo', '.input-inv-costo']].forEach(([campo, sel]) => {
+            const el = tr.querySelector(sel);
+            if (!el) return;
+            if (prev && prev[campo] !== undefined && !(forceReset && campo === 'cantidad')) el.dataset.tocado = '1';
+            el.addEventListener('input', () => {
+                el.dataset.tocado = '1';
+                mcActualizarConversionInv(tr);
+            });
+        });
         mcActualizarConversionInv(tr);
     });
 
