@@ -29,7 +29,23 @@ if (($partesAyuda[0] ?? '') === 'modulos' && !empty($partesAyuda[1])) {
     $rutaActualAyuda = 'config/' . $partesAyuda[1];
 }
 $urlManual = $base . '/documentacion' . ($rutaActualAyuda !== '' ? '?ruta=' . urlencode($rutaActualAyuda) : '');
+
+// VIDEO DE AYUDA del módulo abierto (se asocian en /videos-ayuda/gestion): botón «Ver video» junto
+// al título. No aplica en modo tarea de la Red Contable, que no tiene acceso a los videos.
+$videosModulo = empty($_SESSION['red_tarea'])
+    ? \App\Services\VideoAyudaService::paraModulo($rutaActualAyuda)
+    : [];
+$urlVideos = $base . '/videos-ayuda' . ($videosModulo ? '?v=' . $videosModulo[0]['id'] : '');
+$tituloVideos = $videosModulo ? 'Video de ayuda de esta pantalla' : 'Videos de ayuda';
 ?>
+<?php if ($videosModulo): ?>
+<script>
+    window.CMG_VIDEOS_BASE = <?= json_encode(rtrim((string) $base, '/')) ?>;
+    window.CMG_VIDEOS_MODULO = <?= json_encode($videosModulo, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+</script>
+<script defer src="<?= $base ?>/js/video-ayuda-compartir.js?v=<?= asset_ver('/js/video-ayuda-compartir.js') ?>"></script>
+<script defer src="<?= $base ?>/js/videos-modulo.js?v=<?= asset_ver('/js/videos-modulo.js') ?>"></script>
+<?php endif; ?>
 <script>
     window.CMS_CONFIG = {
         baseUrl: '<?= $base ?>',
@@ -634,7 +650,7 @@ $urlManual = $base . '/documentacion' . ($rutaActualAyuda !== '' ? '?ruta=' . ur
                    target="_blank" rel="noopener">
                     <i class="bi bi-journal-bookmark-fill"></i>
                 </a>
-                <a href="<?= $base ?>/videos-ayuda" class="btn btn-outline-light btn-sm cmg-navbar-btn" title="Videos de ayuda"
+                <a href="<?= $urlVideos ?>" class="btn btn-outline-light btn-sm cmg-navbar-btn" title="<?= $tituloVideos ?>"
                    target="_blank" rel="noopener">
                     <i class="bi bi-play-btn-fill"></i>
                 </a>
@@ -862,7 +878,7 @@ $urlManual = $base . '/documentacion' . ($rutaActualAyuda !== '' ? '?ruta=' . ur
                     <i class="bi bi-journal-bookmark-fill"></i>
                     <small>Manual</small>
                 </a>
-                <a href="<?= $base ?>/videos-ayuda" target="_blank" rel="noopener" title="Videos de ayuda">
+                <a href="<?= $urlVideos ?>" target="_blank" rel="noopener" title="<?= $tituloVideos ?>">
                     <i class="bi bi-play-btn-fill"></i>
                     <small>Videos</small>
                 </a>

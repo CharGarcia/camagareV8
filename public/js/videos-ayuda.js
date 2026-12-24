@@ -40,6 +40,30 @@
     }
     function ocultarMsg() { el.msg.classList.add('d-none'); }
 
+    // Módulos donde se muestra el video
+    var casillas = Array.prototype.slice.call(document.querySelectorAll('#v-modulos input'));
+    var buscaMod = document.getElementById('v-modulos-buscar');
+    function plano(s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+    function contarModulos() {
+        document.getElementById('v-modulos-n').textContent = casillas.filter(function (c) { return c.checked; }).length;
+    }
+    function filtrarModulos() {
+        var q = plano(buscaMod.value.trim());
+        casillas.forEach(function (c) {
+            var fila = c.closest('.form-check');
+            fila.classList.toggle('d-none', q !== '' && plano(fila.textContent).indexOf(q) === -1);
+        });
+    }
+    function marcarModulos(lista) {
+        casillas.forEach(function (c) { c.checked = lista.indexOf(c.value) !== -1; });
+        buscaMod.value = '';
+        filtrarModulos();
+        contarModulos();
+    }
+    buscaMod.addEventListener('input', filtrarModulos);
+    buscaMod.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+    document.getElementById('v-modulos').addEventListener('change', contarModulos);
+
     function resetProgress() {
         el.progressWrap.classList.add('d-none');
         el.progress.style.width = '0%';
@@ -50,6 +74,7 @@
         form.reset();
         el.id.value = '';
         el.tituloModal.innerHTML = '<i class="bi bi-cloud-upload me-1"></i>Subir video';
+        marcarModulos([]);
         el.archivo.setAttribute('required', 'required');
         el.archivoReq.classList.remove('d-none');
         el.archivoHint.textContent = 'MP4, WebM u OGG.' + (maxUploadTxt ? ' Máx. ' + maxUploadTxt + '.' : '');
@@ -70,6 +95,8 @@
         el.orden.value = d.orden || '0';
         el.estado.value = d.estado || 'activo';
         el.tituloModal.innerHTML = '<i class="bi bi-pencil me-1"></i>Editar video';
+        marcarModulos((d.modulos || '').split(','));
+        document.getElementById('v-compartible').checked = d.compartible === '1';
         el.archivo.removeAttribute('required');
         el.archivoReq.classList.add('d-none');
         el.archivoHint.textContent = d.archivo
@@ -202,6 +229,14 @@
     // el listener va en el tbody (contenedor fijo), no en cada <tr>.
     document.getElementById('btn-nuevo-video').addEventListener('click', abrirNuevo);
 
+    // Botones de WhatsApp y copiar enlace (los pinta la pieza común video-ayuda-compartir.js).
+    window.VG_pintarCompartir = function () {
+        document.querySelectorAll('#tbodyVideos .vg-compartir').forEach(function (s) {
+            s.innerHTML = window.CMG_videoBotonesCompartir(s.closest('tr').dataset.titulo, s.dataset.url, true);
+        });
+    };
+    window.VG_pintarCompartir();
+
     var tbodyVideos = document.getElementById('tbodyVideos');
     if (tbodyVideos) {
         tbodyVideos.addEventListener('click', function (e) {
@@ -210,6 +245,7 @@
             if (e.target.closest('.vg-editar')) { abrirEditar(tr); return; }
             if (e.target.closest('.vg-eliminar')) { eliminar(tr.dataset.id); return; }
             if (e.target.closest('.vg-ver-vistas')) { verVistas(tr); return; }
+            if (e.target.closest('.vg-compartir')) return;   // el enlace de WhatsApp no abre la edición
             abrirEditar(tr);
         });
     }

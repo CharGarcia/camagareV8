@@ -1,0 +1,49 @@
+---
+titulo: Videos de ayuda
+resumen: Ver el video del módulo en el que está, buscar los demás y enviarlos por WhatsApp.
+categoria: Primeros pasos
+tipo: guia
+visibilidad: todos
+etiquetas: video, videos, ver video, tutorial, ayuda, aprender, como se hace, compartir video, enviar video, whatsapp, enlace, link, copiar enlace
+version: 1.0
+orden: 2
+estado: activo
+---
+
+El sistema tiene videos cortos que muestran paso a paso cómo se hace cada tarea.
+
+## El botón «Ver video» de cada módulo
+
+Cuando un módulo tiene un video de ayuda, junto a su título aparece el botón rojo
+**Ver video** (en el celular, solo el ícono). El video se abre en una ventana sobre
+la misma pantalla, sin perder lo que está haciendo.
+
+Si el módulo tiene varios videos, la ventana muestra la lista para elegir.
+
+Si no ve el botón, ese módulo todavía no tiene video.
+
+## Ver todos los videos
+
+El ícono de reproducción de la barra superior abre el visor con todos los videos y
+un buscador. Si el módulo en el que está tiene video, el visor se abre directamente
+en ese.
+
+## Enviar un video por WhatsApp
+
+1. Abra el video, desde el módulo o desde el visor.
+2. Pulse **WhatsApp**: se abre con el mensaje escrito y usted elige a quién enviarlo.
+3. O pulse **Copiar enlace** para pegarlo en un correo o en otro chat.
+
+Quien recibe el enlace ve **solo ese video**, desde el celular o la computadora, sin
+usuario ni contraseña.
+
+Si no aparecen esos botones, ese video no está autorizado para compartirse.
+
+## Errores frecuentes
+
+- **«Este video ya no está disponible»**: el video se eliminó, se desactivó o dejó de
+  compartirse. Envíe un enlace nuevo.
+
+## Historial de cambios
+
+- **1.0** — Versión inicial: botón «Ver video» en los módulos y envío por WhatsApp.

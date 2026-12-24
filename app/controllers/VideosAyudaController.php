@@ -21,10 +21,11 @@ namespace App\controllers;
 use App\core\Controller;
 use App\models\VideoAyuda;
 use App\Services\VideoAyudaService;
+use App\Traits\TransmiteVideoTrait;
 
 class VideosAyudaController extends Controller
 {
-    private const STORAGE_DIR = 'storage/videos_ayuda';
+    use TransmiteVideoTrait;
 
     private VideoAyuda $model;
     private VideoAyudaService $service;
@@ -68,6 +69,7 @@ class VideosAyudaController extends Controller
                 'likes'       => (int) ($r['likes'] ?? 0),
                 'liked'       => filter_var($r['liked'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 'src'         => $base . '/videos-ayuda/stream?id=' . (int) $r['id'],
+                'url'         => VideoAyudaService::urlPublica($r),
             ];
         }, $rows);
         $this->json(['ok' => true, 'videos' => $videos]);
@@ -81,29 +83,9 @@ class VideosAyudaController extends Controller
     {
         $this->requireAuth();
 
-        // Liberar el bloqueo de la sesión de PHP ANTES de transmitir: si no, la
-        // sesión queda bloqueada durante todo el streaming del video y cualquier
-        // otra petición del mismo usuario (like, "Administrar", navegación) se
-        // queda esperando hasta que termine el video.
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
-        }
-
         $id = (int) ($_GET['id'] ?? 0);
         $video = $id > 0 ? $this->model->find($id) : null;
-        if ($video === null || empty($video['archivo'])) {
-            http_response_code(404);
-            exit;
-        }
-
-        // basename: el nombre viene de BD, pero blindamos contra path traversal.
-        $ruta = MVC_ROOT . '/' . self::STORAGE_DIR . '/' . basename((string) $video['archivo']);
-        if (!is_file($ruta)) {
-            http_response_code(404);
-            exit;
-        }
-
-        $this->enviarConRange($ruta, (string) ($video['mime_type'] ?? 'video/mp4'));
+        $this->transmitirVideo($video);
     }
 
     /**
@@ -207,6 +189,7 @@ class VideosAyudaController extends Controller
             'titulo'   => 'Gestión de videos de ayuda',
             'rows'     => $rows,
             'rowsHtml' => $this->renderFilasHtml($rows),
+            'modulos'  => $this->model->getModulosMenu(),
             'ordenCol' => $ordenCol,
             'ordenDir' => $ordenDir,
             'buscar'   => $buscar,
@@ -270,6 +253,8 @@ class VideosAyudaController extends Controller
         foreach ($rows as $r) {
             $id = (int) $r['id'];
             $activo = ($r['estado'] ?? 'activo') === 'activo';
+            $url = VideoAyudaService::urlPublica($r);
+            $nModulos = count(array_filter(explode(',', (string) ($r['modulos'] ?? ''))));
             $html .= '<tr class="vg-row"'
                 . ' data-id="' . $id . '"'
                 . ' data-titulo="' . htmlspecialchars($r['titulo'] ?? '') . '"'
@@ -278,19 +263,26 @@ class VideosAyudaController extends Controller
                 . ' data-etiquetas="' . htmlspecialchars($r['etiquetas'] ?? '') . '"'
                 . ' data-orden="' . (int) ($r['orden'] ?? 0) . '"'
                 . ' data-estado="' . htmlspecialchars($r['estado'] ?? 'activo') . '"'
+                . ' data-modulos="' . htmlspecialchars((string) ($r['modulos'] ?? '')) . '"'
+                . ' data-compartible="' . (filter_var($r['compartible'] ?? false, FILTER_VALIDATE_BOOLEAN) ? '1' : '0') . '"'
                 . ' data-archivo="' . htmlspecialchars($r['nombre_original'] ?? '') . '">';
             $html .= '<td class="text-center text-muted">' . (int) ($r['orden'] ?? 0) . '</td>';
             $html .= '<td><div class="fw-medium">' . htmlspecialchars($r['titulo'] ?? '') . '</div>';
             if (!empty($r['nombre_original'])) {
                 $html .= '<small class="text-muted"><i class="bi bi-film me-1"></i>' . htmlspecialchars($r['nombre_original']) . '</small>';
             }
+            if ($nModulos > 0) {
+                $html .= ' <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25" title="' . htmlspecialchars(str_replace(['modulos/', ','], ['', ', '], (string) $r['modulos'])) . '"><i class="bi bi-grid me-1"></i>' . $nModulos . ($nModulos === 1 ? ' módulo' : ' módulos') . '</span>';
+            }
             $html .= '</td>';
             $html .= '<td>' . ((string) ($r['categoria'] ?? '') !== '' ? htmlspecialchars($r['categoria']) : '<span class="text-muted">—</span>') . '</td>';
             $html .= '<td class="text-center">' . ($activo ? '<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">Activo</span>' : '<span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">Inactivo</span>') . '</td>';
-            $html .= '<td class="text-center"><button type="button" class="btn btn-sm p-0 border-0 bg-transparent vg-ver-vistas" title="Ver quién ha visto"><span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25"><i class="bi bi-eye me-1"></i>' . (int) ($r['vistas'] ?? 0) . '</span></button></td>';
+            $html .= '<td class="text-center"><button type="button" class="btn btn-sm p-0 border-0 bg-transparent vg-ver-vistas" title="Ver quién ha visto"><span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25"><i class="bi bi-eye me-1"></i>' . (int) ($r['vistas'] ?? 0) . '</span></button>'
+                . ' <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25" title="Vistas desde el enlace compartido"><i class="bi bi-share me-1"></i>' . (int) ($r['vistas_publicas'] ?? 0) . '</span></td>';
             $html .= '<td class="text-center"><span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25" title="Me gusta"><i class="bi bi-heart-fill me-1"></i>' . (int) ($r['likes'] ?? 0) . '</span></td>';
             $html .= '<td class="text-end text-muted small">' . $this->fmtTamano($r['tamano_bytes'] ?? 0) . '</td>';
-            $html .= '<td class="text-end">'
+            $html .= '<td class="text-end text-nowrap">'
+                . ($url !== '' ? '<span class="vg-compartir" data-url="' . htmlspecialchars($url) . '"></span> ' : '')
                 . '<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1 vg-editar" title="Editar"><i class="bi bi-pencil"></i></button> '
                 . '<button type="button" class="btn btn-outline-danger btn-sm py-0 px-1 vg-eliminar" title="Eliminar"><i class="bi bi-trash"></i></button>'
                 . '</td>';
@@ -395,6 +387,8 @@ class VideosAyudaController extends Controller
             'etiquetas'   => $_POST['etiquetas'] ?? '',
             'orden'       => (int) ($_POST['orden'] ?? 0),
             'estado'      => $_POST['estado'] ?? 'activo',
+            'compartible' => !empty($_POST['compartible']),
+            'modulos'     => (array) ($_POST['modulos'] ?? []),
         ];
     }
 
@@ -448,84 +442,5 @@ class VideosAyudaController extends Controller
             echo 'Acceso restringido al superadministrador.';
             exit;
         }
-    }
-
-    /**
-     * Envía un archivo soportando la cabecera Range (206 Partial Content).
-     * No usa readfile() completo: transmite por bloques para no agotar la RAM.
-     */
-    private function enviarConRange(string $ruta, string $mime): void
-    {
-        // Descartar cualquier buffer de salida previo (el visor no debe recibir HTML).
-        while (ob_get_level() > 0) {
-            ob_end_clean();
-        }
-
-        $tam = filesize($ruta);
-        if ($tam === false) {
-            http_response_code(500);
-            exit;
-        }
-
-        $fp = fopen($ruta, 'rb');
-        if ($fp === false) {
-            http_response_code(500);
-            exit;
-        }
-
-        $inicio = 0;
-        $fin    = $tam - 1;
-        $status = 200;
-
-        $rangeHeader = $_SERVER['HTTP_RANGE'] ?? '';
-        if ($rangeHeader !== '' && preg_match('/bytes=(\d*)-(\d*)/', $rangeHeader, $m)) {
-            if ($m[1] !== '') {
-                $inicio = (int) $m[1];
-            }
-            if ($m[2] !== '') {
-                $fin = (int) $m[2];
-            } elseif ($m[1] === '') {
-                // bytes=-N → últimos N bytes
-                $inicio = max(0, $tam - (int) ($m[2] === '' ? 0 : $m[2]));
-            }
-            if ($inicio > $fin || $inicio >= $tam) {
-                header('Content-Range: bytes */' . $tam);
-                http_response_code(416); // Range Not Satisfiable
-                fclose($fp);
-                exit;
-            }
-            $fin = min($fin, $tam - 1);
-            $status = 206;
-        }
-
-        $longitud = $fin - $inicio + 1;
-
-        http_response_code($status);
-        header('Content-Type: ' . $mime);
-        header('Accept-Ranges: bytes');
-        header('Content-Length: ' . $longitud);
-        if ($status === 206) {
-            header('Content-Range: bytes ' . $inicio . '-' . $fin . '/' . $tam);
-        }
-        header('Cache-Control: private, max-age=3600');
-
-        if ($inicio > 0) {
-            fseek($fp, $inicio);
-        }
-
-        $buffer    = 8192;
-        $restante  = $longitud;
-        while ($restante > 0 && !feof($fp)) {
-            $leer = ($restante > $buffer) ? $buffer : $restante;
-            $datos = fread($fp, (int) $leer);
-            if ($datos === false) {
-                break;
-            }
-            echo $datos;
-            flush();
-            $restante -= strlen($datos);
-        }
-        fclose($fp);
-        exit;
     }
 }

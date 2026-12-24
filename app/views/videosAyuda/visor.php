@@ -17,6 +17,7 @@ $esSuperadmin = !empty($esSuperadmin);
     <link rel="shortcut icon" type="image/png" href="<?= $base ?>/image/logofinal.png">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <?php require MVC_APP . "/views/partials/csrf.php"; ?>
     <style>
         html, body { height: 100%; }
         body { background: #f4f6f9; overflow: hidden; }
@@ -89,6 +90,7 @@ $esSuperadmin = !empty($esSuperadmin);
                         <span id="va-like-count">0</span>
                     </button>
                     <span id="va-categoria" class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 d-none"></span>
+                    <span id="va-compartir" class="ms-auto d-flex gap-1"></span>
                 </div>
                 <p id="va-descripcion" class="text-muted mb-0" style="white-space: pre-line;"></p>
             </div>
@@ -102,6 +104,7 @@ $esSuperadmin = !empty($esSuperadmin);
 
 <div id="va-toast" class="position-fixed bottom-0 end-0 p-3" style="z-index: 1080;"></div>
 
+<script src="<?= $base ?>/js/video-ayuda-compartir.js?v=<?= asset_ver('/js/video-ayuda-compartir.js') ?>"></script>
 <script>
 (function () {
     var base = '<?= $base ?>';
@@ -159,6 +162,7 @@ $esSuperadmin = !empty($esSuperadmin);
         tituloEl.textContent = v.titulo;
         descripcionEl.textContent = v.descripcion || '';
         pintarLike(v);
+        document.getElementById('va-compartir').innerHTML = CMG_videoBotonesCompartir(v.titulo, v.url);
         if (v.categoria) {
             categoriaEl.textContent = v.categoria;
             categoriaEl.classList.remove('d-none');
@@ -286,6 +290,9 @@ $esSuperadmin = !empty($esSuperadmin);
         .then(function (res) {
             todos = (res && res.ok && res.videos) ? res.videos : [];
             render(todos);
+            // /videos-ayuda?v=ID abre ese video directamente (botón de la barra superior).
+            var pedido = parseInt(new URLSearchParams(location.search).get('v'), 10);
+            if (pedido) reproducir(pedido);
         })
         .catch(function () {
             listEl.innerHTML = '<div class="text-center py-4 text-danger">No se pudo cargar la lista.</div>';

@@ -15,6 +15,7 @@ $ordenCol = $ordenCol ?? 'orden';
 $ordenDir = $ordenDir ?? 'asc';
 $buscar = $buscar ?? '';
 $rowsHtml = $rowsHtml ?? '';
+$modulos = $modulos ?? [];
 
 // Límite efectivo de subida del servidor = min(upload_max_filesize, post_max_size).
 $iniABytes = static function (string $v): int {
@@ -51,6 +52,7 @@ $fmtTam = static function ($bytes): string {
     <link rel="shortcut icon" type="image/png" href="<?= $base ?>/image/logofinal.png">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <?php require MVC_APP . "/views/partials/csrf.php"; ?>
     <style>
         html, body { height: 100%; }
         body { background: #f4f6f9; display: flex; flex-direction: column; overflow: hidden; }
@@ -163,6 +165,29 @@ $fmtTam = static function ($bytes): string {
                                 <small class="text-muted" id="v-archivo-hint">MP4, WebM u OGG. Máx. 150 MB.</small>
                             </div>
                         </div>
+                        <div class="row g-3 mt-0">
+                            <div class="col-md-8">
+                                <label for="v-modulos-buscar" class="form-label">Módulos donde se muestra <span class="badge bg-secondary" id="v-modulos-n">0</span></label>
+                                <input type="text" id="v-modulos-buscar" class="form-control form-control-sm mb-1" placeholder="Buscar módulo..." autocomplete="off">
+                                <div class="border rounded p-2" id="v-modulos" style="max-height:150px;overflow-y:auto;">
+                                    <?php foreach ($modulos as $i => $m): $ruta = \App\Services\VideoAyudaService::normalizarRuta((string) $m['ruta']); if ($ruta === '') continue; ?>
+                                    <div class="form-check form-check-sm mb-0">
+                                        <input class="form-check-input" type="checkbox" name="modulos[]" id="v-mod-<?= (int) $i ?>" value="<?= htmlspecialchars($ruta) ?>">
+                                        <label class="form-check-label small" for="v-mod-<?= (int) $i ?>"><?= htmlspecialchars((string) $m['nombre_submodulo']) ?> <span class="text-muted">· <?= htmlspecialchars((string) $m['nombre_modulo']) ?></span></label>
+                                    </div>
+                                    <?php endforeach; ?>
+                                </div>
+                                <small class="text-muted">En esos módulos aparece el botón «Ver video» junto al título.</small>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label d-block">Compartir</label>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="v-compartible" name="compartible" value="1">
+                                    <label class="form-check-label" for="v-compartible">Se puede compartir</label>
+                                </div>
+                                <small class="text-muted">Quien reciba el enlace lo verá sin iniciar sesión. Antes de activarlo, revise que el video no muestre datos reales de clientes.</small>
+                            </div>
+                        </div>
                         <div class="progress mt-3 d-none" id="v-progress-wrap" style="height: 18px;">
                             <div class="progress-bar progress-bar-striped progress-bar-animated" id="v-progress" style="width:0%">0%</div>
                         </div>
@@ -206,6 +231,7 @@ $fmtTam = static function ($bytes): string {
         window.VA_MAX_UPLOAD = <?= (int) $limiteEfectivo ?>;
         window.VA_MAX_UPLOAD_TXT = '<?= htmlspecialchars($fmtTam($limiteEfectivo), ENT_QUOTES) ?>';
     </script>
+    <script src="<?= $base ?>/js/video-ayuda-compartir.js?v=<?= asset_ver('/js/video-ayuda-compartir.js') ?>"></script>
     <script src="<?= $base ?>/js/videos-ayuda.js?v=<?= asset_ver('/js/videos-ayuda.js') ?>"></script>
     <script>
     (function () {
@@ -229,7 +255,7 @@ $fmtTam = static function ($bytes): string {
                 })
                 .then(function (r) { return r.json(); })
                 .then(function (data) {
-                    if (data.ok && tbodyEl) tbodyEl.innerHTML = data.rows;
+                    if (data.ok && tbodyEl) { tbodyEl.innerHTML = data.rows; window.VG_pintarCompartir(); }
                 })
                 .catch(function () {
                     if (tbodyEl) tbodyEl.innerHTML = '<tr><td colspan="8" class="text-center text-danger py-4">Error al cargar.</td></tr>';

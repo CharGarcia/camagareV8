@@ -34,6 +34,7 @@ class VideoAyuda extends BaseModel
             $likedSql = "FALSE AS liked";
         }
         $sql = "SELECT id, titulo, descripcion, categoria, etiquetas, mime_type, tamano_bytes, orden,
+                       estado, compartible, token_publico,
                        COALESCE(likes, 0) AS likes,
                        $likedSql
                 FROM videos_ayuda
@@ -60,7 +61,10 @@ class VideoAyuda extends BaseModel
         $dir = strtoupper($ordenDir) === 'DESC' ? 'DESC' : 'ASC';
 
         $sql = "SELECT id, titulo, descripcion, categoria, etiquetas, archivo, nombre_original,
-                       mime_type, tamano_bytes, orden, estado, vistas, COALESCE(likes,0) AS likes, created_at
+                       mime_type, tamano_bytes, orden, estado, vistas, COALESCE(likes,0) AS likes, created_at,
+                       compartible, token_publico, vistas_publicas,
+                       (SELECT string_agg(vm.ruta_modulo, ',' ORDER BY vm.ruta_modulo)
+                        FROM videos_ayuda_modulos vm WHERE vm.id_video = videos_ayuda.id) AS modulos
                 FROM videos_ayuda
                 WHERE eliminado = FALSE";
         $params = [];
@@ -199,6 +203,97 @@ class VideoAyuda extends BaseModel
             ':ip' => $ip,
             ':ua' => $userAgent,
         ]);
+    }
+
+    // ── Módulos donde se muestra y enlace público ───────────────────────
+
+    /**
+     * Módulos del menú para elegir dónde se muestra un video.
+     *
+     * @return array<int,array{ruta:string,nombre_submodulo:string,nombre_modulo:string}>
+     */
+    public function getModulosMenu(): array
+    {
+        $sql = "SELECT DISTINCT ON (mm.nombre_modulo, sm.nombre_submodulo, sm.ruta)
+                       sm.ruta, sm.nombre_submodulo, COALESCE(mm.nombre_modulo, '') AS nombre_modulo
+                FROM submodulos_menu sm
+                LEFT JOIN modulos_menu mm ON mm.id = sm.id_modulo
+                WHERE sm.status = 1 AND sm.ruta LIKE 'modulos/%'
+                ORDER BY mm.nombre_modulo, sm.nombre_submodulo, sm.ruta";
+        return $this->db->query($sql)->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    /** @return array<int,string> rutas normalizadas */
+    public function getModulosDeVideo(int $idVideo): array
+    {
+        $st = $this->db->prepare('SELECT ruta_modulo FROM videos_ayuda_modulos WHERE id_video = :v ORDER BY ruta_modulo');
+        $st->execute([':v' => $idVideo]);
+        return array_map('strval', $st->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * Reemplaza los módulos de un video (tabla puente: el historial queda en log_sistema).
+     *
+     * @param array<int,string> $rutas ya normalizadas
+     */
+    public function reemplazarModulos(int $idVideo, array $rutas, int $idUsuario): void
+    {
+        $this->db->prepare('DELETE FROM videos_ayuda_modulos WHERE id_video = :v')->execute([':v' => $idVideo]);
+        $st = $this->db->prepare(
+            'INSERT INTO videos_ayuda_modulos (id_video, ruta_modulo, created_by) VALUES (:v, :r, :u)'
+        );
+        foreach ($rutas as $ruta) {
+            $st->execute([':v' => $idVideo, ':r' => $ruta, ':u' => $idUsuario]);
+        }
+    }
+
+    /**
+     * Videos activos de un módulo (ruta normalizada).
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function getPorModulo(string $ruta): array
+    {
+        $st = $this->db->prepare(
+            "SELECT v.id, v.titulo, v.descripcion, v.estado, v.compartible, v.token_publico
+             FROM videos_ayuda_modulos vm
+             INNER JOIN videos_ayuda v ON v.id = vm.id_video
+             WHERE vm.ruta_modulo = :r AND v.eliminado = FALSE AND v.estado = 'activo'
+             ORDER BY v.orden ASC, v.titulo ASC"
+        );
+        $st->execute([':r' => $ruta]);
+        return $st->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    /** Enciende o apaga compartir. El código se crea la primera vez y se conserva. */
+    public function guardarCompartible(int $id, bool $compartible, string $tokenNuevo): void
+    {
+        $st = $this->db->prepare(
+            'UPDATE videos_ayuda
+             SET compartible = CAST(:c AS BOOLEAN),
+                 token_publico = CASE WHEN CAST(:c2 AS BOOLEAN) THEN COALESCE(token_publico, :t) ELSE token_publico END
+             WHERE id = :id AND eliminado = FALSE'
+        );
+        $valor = $compartible ? 'true' : 'false';
+        $st->execute([':c' => $valor, ':c2' => $valor, ':t' => $tokenNuevo, ':id' => $id]);
+    }
+
+    public function findPorToken(string $token): ?array
+    {
+        $st = $this->db->prepare(
+            "SELECT id, titulo, descripcion, archivo, mime_type
+             FROM videos_ayuda
+             WHERE token_publico = :t AND compartible = TRUE AND eliminado = FALSE AND estado = 'activo'
+             LIMIT 1"
+        );
+        $st->execute([':t' => $token]);
+        return $st->fetch(\PDO::FETCH_ASSOC) ?: null;
+    }
+
+    public function incrementarVistaPublica(int $id): void
+    {
+        $this->db->prepare('UPDATE videos_ayuda SET vistas_publicas = vistas_publicas + 1 WHERE id = :id')
+            ->execute([':id' => $id]);
     }
 
     // ── Likes ────────────────────────────────────────────────────────────

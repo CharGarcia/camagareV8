@@ -73,7 +73,9 @@ class VideoAyudaService
                 'created_by'      => $idUsuario,
             ]);
 
-            $this->log->registrar($idUsuario, null, 'crear', self::TABLA, $id, null, [
+            $destino = $this->guardarDestinos($id, $meta, $idUsuario);
+
+            $this->log->registrar($idUsuario, null, 'crear', self::TABLA, $id, null, $destino + [
                 'titulo'   => $titulo,
                 'archivo'  => $guardado['archivo'],
             ]);
@@ -130,8 +132,10 @@ class VideoAyudaService
 
         try {
             $this->db->beginTransaction();
+            $antes = $actual + ['modulos' => $this->model->getModulosDeVideo($id)];
             $this->model->actualizar($id, $data);
-            $this->log->registrar($idUsuario, null, 'actualizar', self::TABLA, $id, $actual, $data);
+            $data += $this->guardarDestinos($id, $meta, $idUsuario);
+            $this->log->registrar($idUsuario, null, 'actualizar', self::TABLA, $id, $antes, $data);
             $this->db->commit();
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) {
@@ -199,6 +203,95 @@ class VideoAyudaService
             // Analítica de uso: un fallo aquí no debe interrumpir la reproducción.
             return false;
         }
+    }
+
+    // ────────────────────────────────────────────────────────────────────
+    //  Módulos donde se muestra y enlace público
+    // ────────────────────────────────────────────────────────────────────
+
+    /** Ruta comparable: en el menú conviven «modulos/x_y» y «modulos/x-y». Vacío si no es de módulo. */
+    public static function normalizarRuta(string $ruta): string
+    {
+        $ruta = str_replace('_', '-', strtolower(trim($ruta, " /")));
+        return preg_match('#^modulos/[a-z0-9-]+$#', $ruta) ? $ruta : '';
+    }
+
+    /**
+     * Enlace público del video, o '' si no se puede compartir (o está inactivo).
+     *
+     * @param array<string,mixed> $video
+     */
+    public static function urlPublica(array $video): string
+    {
+        $compartible = filter_var($video['compartible'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $token = (string) ($video['token_publico'] ?? '');
+        if (!$compartible || $token === '' || ($video['estado'] ?? 'activo') !== 'activo') {
+            return '';
+        }
+        return url_absoluta('video/' . $token);
+    }
+
+    /**
+     * Videos del módulo abierto, para el botón «Ver video» (navbar.php, en cada página).
+     * Es ayuda: un fallo aquí nunca debe impedir que se muestre el módulo.
+     *
+     * @return array<int,array{id:int,titulo:string,descripcion:string,src:string,url:string}>
+     */
+    public static function paraModulo(string $ruta): array
+    {
+        $ruta = self::normalizarRuta($ruta);
+        if ($ruta === '') {
+            return [];
+        }
+        try {
+            $base = rtrim(BASE_URL ?? '', '/');
+            return array_map(static fn(array $v): array => [
+                'id'          => (int) $v['id'],
+                'titulo'      => (string) $v['titulo'],
+                'descripcion' => (string) ($v['descripcion'] ?? ''),
+                'src'         => $base . '/videos-ayuda/stream?id=' . (int) $v['id'],
+                'url'         => self::urlPublica($v),
+            ], (new VideoAyuda())->getPorModulo($ruta));
+        } catch (\Throwable $e) {
+            error_log('VideoAyudaService::paraModulo: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /** Video compartido (activo y marcado «Se puede compartir») o null. */
+    public function porTokenPublico(string $token): ?array
+    {
+        return preg_match('/^[a-f0-9]{32}$/', $token) ? $this->model->findPorToken($token) : null;
+    }
+
+    public function registrarVistaPublica(int $idVideo): void
+    {
+        try {
+            $this->model->incrementarVistaPublica($idVideo);
+        } catch (\Throwable $e) {
+            error_log('VideoAyudaService::registrarVistaPublica: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Guarda los módulos y el permiso de compartir (dentro de la transacción del llamador).
+     *
+     * @param array<string,mixed> $meta
+     * @return array{modulos:array<int,string>,compartible:bool}
+     */
+    private function guardarDestinos(int $id, array $meta, int $idUsuario): array
+    {
+        $rutas = array_map(
+            static fn($r): string => is_string($r) ? self::normalizarRuta($r) : '',
+            (array) ($meta['modulos'] ?? [])
+        );
+        $rutas = array_values(array_unique(array_filter($rutas)));
+        $compartible = !empty($meta['compartible']);
+
+        $this->model->reemplazarModulos($id, $rutas, $idUsuario);
+        $this->model->guardarCompartible($id, $compartible, bin2hex(random_bytes(16)));
+
+        return ['modulos' => $rutas, 'compartible' => $compartible];
     }
 
     /**

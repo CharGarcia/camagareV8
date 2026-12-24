@@ -264,6 +264,14 @@ class Router
                 }
             }
 
+            // /video/{token}[/archivo|/vista] → video de ayuda compartido (sin auth)
+            if (($parts[0] ?? '') === 'video') {
+                $controller    = 'VideoPublico';
+                $_GET['token'] = $parts[1] ?? '';
+                $sub           = $parts[2] ?? '';
+                $action        = in_array($sub, ['archivo', 'vista'], true) ? $sub : 'index';
+            }
+
             // /pago/{token} → página pública de pago con tarjeta (sin auth)
             if (($parts[0] ?? '') === 'pago') {
                 $controller      = 'Payphone';
