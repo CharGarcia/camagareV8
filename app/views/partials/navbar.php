@@ -30,7 +30,7 @@ if (($partesAyuda[0] ?? '') === 'modulos' && !empty($partesAyuda[1])) {
 }
 $urlManual = $base . '/documentacion' . ($rutaActualAyuda !== '' ? '?ruta=' . urlencode($rutaActualAyuda) : '');
 
-// VIDEO DE AYUDA del módulo abierto (se asocian en /videos-ayuda/gestion): ícono «?» junto al
+// VIDEO DE AYUDA del módulo abierto (se asocian en /videos-ayuda/gestion): botón «Video» junto al
 // título, que cada usuario puede ocultar. No aplica en modo tarea de la Red Contable, que no tiene acceso a los videos.
 $videosModulo = empty($_SESSION['red_tarea'])
     ? \App\Services\VideoAyudaService::paraModulo($rutaActualAyuda)

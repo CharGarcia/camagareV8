@@ -259,7 +259,7 @@ class VideoAyudaService
     }
 
     /**
-     * Qué mostrar a este usuario en ese módulo: el ícono «?» y, la primera vez, el globito que lo
+     * Qué mostrar a este usuario en ese módulo: el botón «Video» y, la primera vez, el globito que lo
      * presenta. Ante un fallo se muestra el ícono, sin globito.
      *
      * @return array{icono:bool,aviso:bool}

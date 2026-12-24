@@ -58,7 +58,7 @@ $modulosConVideo = $modulosConVideo ?? [];
         </div>
         <div class="d-flex align-items-center gap-3">
             <div class="dropdown">
-                <button type="button" class="btn btn-outline-light btn-sm dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="Elegir en qué módulos ve el ícono de ayuda «?»">
+                <button type="button" class="btn btn-outline-light btn-sm dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="Elegir en qué módulos ve el botón «Video»">
                     <i class="bi bi-question-circle me-1"></i>Íconos en los módulos
                 </button>
                 <div class="dropdown-menu dropdown-menu-end p-3 shadow" id="va-iconos" style="width:290px;max-height:70vh;overflow-y:auto;">
