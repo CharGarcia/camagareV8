@@ -1,0 +1,445 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\controllers\modulos;
+
+use App\Helpers\AlcanceRegistros;
+use App\Helpers\ColumnasReporte;
+use App\Helpers\ReportePdf;
+use App\repositories\modulos\EmpresaRepository;
+use App\repositories\modulos\CategoriaRepository;
+use App\repositories\modulos\ReporteVentasRepository;
+use App\repositories\modulos\VendedorRepository;
+use App\repositories\modulos\VendedorVisibleRepository;
+use App\Rules\modulos\PronosticosRules;
+use App\Services\modulos\PestanasModuloService;
+use App\Services\modulos\PronosticosService;
+use App\Services\modulos\ReportePersonalizacionService;
+use App\Services\ReportService;
+
+/**
+ * Pronósticos (Reportes): pestañas Ventas y Temporadas. Solo lectura.
+ */
+class PronosticosController extends BaseModuloController
+{
+    /** Pestañas con contenido propio (en el catálogo también está «ganancia», que es un permiso). */
+    private const PESTANAS = ['ventas', 'temporadas'];
+
+    private PronosticosService $service;
+    private PronosticosRules $rules;
+    private ?array $visibles = null;
+
+    protected function getRutaModulo(): string
+    {
+        return 'modulos/pronosticos';
+    }
+
+    public function __construct()
+    {
+        parent::__construct();
+        $this->service = PronosticosService::crear();
+        $this->rules   = new PronosticosRules();
+    }
+
+    // ─── Permisos ──────────────────────────────────────────────────────────
+
+    /** Pestañas que este usuario puede ver (config/permisos-modulos), una sola vez por petición. */
+    private function pestanas(): array
+    {
+        return $this->visibles ??= $this->pestanasDe($this->getRutaModulo());
+    }
+
+    private function pestanasDe(string $ruta): array
+    {
+        return PestanasModuloService::crear()->visibles(
+            (int) ($_SESSION['id_empresa'] ?? 0),
+            (int) ($_SESSION['id_usuario'] ?? 0),
+            (int) ($_SESSION['nivel'] ?? 1),
+            $ruta
+        );
+    }
+
+    /**
+     * La ganancia revela el costo: además de su propia casilla, respeta la de «Rentabilidad»
+     * del Reporte de Ventas, para que ocultarla allá no deje una puerta abierta acá.
+     */
+    private function puedeVerGanancia(): bool
+    {
+        return !empty($this->pestanas()['ventas'])
+            && !empty($this->pestanas()['ganancia'])
+            && ($this->pestanasDe('modulos/reporte_ventas')['rentabilidad'] ?? true);
+    }
+
+    private function requirePestana(string $clave): void
+    {
+        if (empty($this->pestanas()[$clave])) {
+            $this->json(['ok' => false, 'error' => 'No tiene permiso para esta acción.'], 403);
+        }
+    }
+
+    // ─── Filtros y alcance ─────────────────────────────────────────────────
+
+    /** Alcance §6: nivel, acceso total y vendedor vinculado, sin contar vendedores ocultos. */
+    private function alcanceBase(array $idsEmpresa): array
+    {
+        return AlcanceRegistros::resolver($this->getPermisos(), (int) ($_SESSION['id_usuario'] ?? 0), $idsEmpresa);
+    }
+
+    private function alcanceUsuario(array $idsEmpresa): array
+    {
+        return AlcanceRegistros::acotarAVendedoresVisibles(
+            $this->alcanceBase($idsEmpresa),
+            (int) ($_SESSION['id_usuario'] ?? 0),
+            $idsEmpresa,
+            $this->getRutaModulo()
+        );
+    }
+
+    /**
+     * Filtros de la petición con el alcance del usuario ya aplicado.
+     *
+     * @return array{0: int[], 1: array} [ids de empresa, filtros para ReporteVentasRepository]
+     */
+    private function leerFiltros(): array
+    {
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        // Un filtro oculto con «Personalizar» no filtra: vuelve a su valor por defecto.
+        $f = ReportePersonalizacionService::crear()->aplicarFiltrosOcultos($idEmpresa, $this->getRutaModulo(), [
+            'tipo_documento' => $this->rules->documento((string) ($_REQUEST['tipo_documento'] ?? '')),
+            'id_vendedor'    => (int) ($_REQUEST['id_vendedor'] ?? 0),
+            'id_categoria'   => (int) ($_REQUEST['id_categoria'] ?? 0),
+            'alcance'        => strtoupper(trim((string) ($_REQUEST['alcance'] ?? ''))),
+        ]);
+        $f['horizonte'] = $this->rules->horizonte((int) ($_REQUEST['horizonte'] ?? 0));
+
+        $ids = [$idEmpresa];
+        if ($f['alcance'] === 'CONSOLIDADO') {
+            // Solo la matriz del grupo RUC puede consolidar; si no, se ignora.
+            $ids = (new EmpresaRepository())->getIdsConsolidadoDesdeMatriz($idEmpresa, (int) $_SESSION['id_usuario']) ?: $ids;
+        }
+        $f['alcance'] = count($ids) > 1 ? 'CONSOLIDADO' : '';
+        $f['id_categoria_elegida'] = $f['id_categoria'];
+        if ($f['alcance'] !== '' && $f['id_categoria'] > 0) {
+            // Las categorías son por establecimiento: se cruzan por nombre.
+            $f['id_categoria'] = (new ReporteVentasRepository())->expandirCatalogoPorNombre('categorias', $f['id_categoria'], $ids);
+        }
+        $elegido = $f['id_vendedor'];
+        $f = AlcanceRegistros::acotarAVendedorElegido(array_merge($f, $this->alcanceUsuario($ids)));
+        $f['id_vendedor_elegido'] = $elegido;
+        return [$ids, $f];
+    }
+
+    /** Vendedores que ofrece el filtro: [lista, fijo]. */
+    private function vendedoresFiltro(): array
+    {
+        $idEmpresa   = (int) $_SESSION['id_empresa'];
+        $alcance     = $this->alcanceUsuario([$idEmpresa]);
+        if (!AlcanceRegistros::restringe($alcance)) {
+            return [(new VendedorRepository())->getVendedoresActivos($idEmpresa), false];
+        }
+        $lista = AlcanceRegistros::restringe($this->alcanceBase([$idEmpresa]))
+            ? AlcanceRegistros::vendedorPropio($alcance, $idEmpresa, (int) $_SESSION['id_usuario'])
+            : (new VendedorVisibleRepository())->getVendedoresPorIds($idEmpresa, AlcanceRegistros::idsVendedor($alcance));
+        return [$lista, count($lista) <= 1];
+    }
+
+    // ─── Pantalla ──────────────────────────────────────────────────────────
+
+    public function index(): void
+    {
+        $this->requireLeer();
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        [$vendedores, $vendedorFijo] = $this->vendedoresFiltro();
+        $empresas = new EmpresaRepository();
+        $grupo    = $empresas->getIdsConsolidadoDesdeMatriz($idEmpresa, (int) $_SESSION['id_usuario']);
+
+        $this->viewWithLayout('layouts.main', 'modulos/pronosticos/index', [
+            'titulo'           => 'Pronósticos',
+            'perm'             => $this->getPermisos(),
+            'rutaModulo'       => $this->getRutaModulo(),
+            'pestanas'         => array_values(array_filter(self::PESTANAS, fn (string $p): bool => !empty($this->pestanas()[$p]))),
+            'verGanancia'      => $this->puedeVerGanancia(),
+            'documentos'       => PronosticosRules::DOCUMENTOS,
+            'horizontes'       => PronosticosRules::HORIZONTES,
+            'vendedores'       => $vendedores,
+            'vendedorFijo'     => $vendedorFijo,
+            'categorias'       => (new CategoriaRepository())->getCombo($idEmpresa),
+            'establecimientos' => $grupo ? $empresas->getEtiquetasEstablecimiento($grupo) : [],
+            'fullWidth'        => true,
+            'base'             => BASE_URL,
+        ]);
+    }
+
+    /** Columnas de una vista. La ganancia solo existe para quien puede verla. */
+    private function columnas(string $vista): array
+    {
+        $cfg = ReportePersonalizacionService::crear()->resolver((int) $_SESSION['id_empresa'], $this->getRutaModulo(), $vista);
+        if (!$this->puedeVerGanancia()) {
+            foreach (['pantalla', 'excel', 'pdf'] as $medio) {
+                unset($cfg[$medio]['ganancia']);
+            }
+        }
+        return $cfg;
+    }
+
+    /** Columnas de pantalla para el JS: [clave, titulo, clase]. */
+    private function columnasJs(string $vista): array
+    {
+        $out = [];
+        foreach ($this->columnas($vista)['pantalla'] as $clave => $col) {
+            $out[] = ['clave' => $clave, 'titulo' => $col['titulo'], 'clase' => ColumnasReporte::claseAlinear($col['alinear']), 'tip' => $col['tip']];
+        }
+        return $out;
+    }
+
+    /** Datos de las dos pestañas: salen de la misma consulta de ventas por día. */
+    public function generarAjax(): void
+    {
+        $this->requireLeer();
+        try {
+            [$ids, $f] = $this->leerFiltros();
+            $ver = $this->pestanas();
+            $out = ['ok' => true];
+            if (!empty($ver['ventas'])) {
+                $out['columnas_ventas']    = $this->columnasJs('PRONOSTICO');
+                $out['columnas_precision'] = $this->columnasJs('PRECISION');
+            }
+            if (!empty($ver['temporadas'])) {
+                $out['columnas_temporadas'] = $this->columnasJs('TEMPORADAS');
+            }
+            $verGanancia = $this->puedeVerGanancia();
+            session_write_close(); // la consulta puede tardar: no bloquear las demás pantallas
+
+            $hoy       = date('Y-m-d');
+            $historial = $this->service->historial($ids, $f, $hoy);
+            if (!empty($ver['ventas'])) {
+                $out['ventas'] = $this->service->pronostico($historial, $f['horizonte'], $hoy);
+                $out['ver_ganancia'] = $verGanancia && $out['ventas']['estado'] === 'ok';
+            }
+            if (!empty($ver['temporadas'])) {
+                $out['temporadas'] = $this->service->temporadas($historial) + ['lecturas' => PronosticosService::LECTURAS];
+            }
+        } catch (\Throwable $e) {
+            $this->fallo($e, __FUNCTION__);
+        }
+        $this->json($out);
+    }
+
+    /** Margen y cobertura de costos: aparte, porque recorre el inventario y demora más. */
+    public function gananciaAjax(): void
+    {
+        $this->requireLeer();
+        if (!$this->puedeVerGanancia()) {
+            $this->json(['ok' => false, 'error' => 'No tiene permiso para esta acción.'], 403);
+        }
+        try {
+            [$ids, $f] = $this->leerFiltros();
+            session_write_close();
+            $out = ['ok' => true, 'ganancia' => $this->service->ganancia($ids, $f, date('Y-m-d'))];
+        } catch (\Throwable $e) {
+            $this->fallo($e, __FUNCTION__);
+        }
+        $this->json($out);
+    }
+
+    private function fallo(\Throwable $e, string $accion): never
+    {
+        \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => $accion]);
+        $this->json(['ok' => false, 'error' => 'No se pudo completar: ' . $e->getMessage()]);
+    }
+
+    // ─── Exportaciones ─────────────────────────────────────────────────────
+
+    /**
+     * Listados que lleva la exportación de una pestaña, iguales a los de la pantalla. Cada uno:
+     * vista, título, cfg (columnas por medio) y filas (valores por clave de columna).
+     */
+    private function listados(string $pestana, array $ids, array $f): array
+    {
+        $hoy       = date('Y-m-d');
+        $historial = $this->service->historial($ids, $f, $hoy);
+
+        if ($pestana === 'temporadas') {
+            $t   = $this->service->temporadas($historial);
+            $cfg = $this->columnas('TEMPORADAS');
+            // Una columna por año, después del mes (dependen de los datos: no están en el catálogo).
+            $anios = [];
+            foreach ($t['anios'] as $a) {
+                $anios['a' . $a] = ['titulo' => (string) $a, 'corto' => (string) $a, 'excel' => [(string) $a], 'alinear' => 'der', 'ancho' => 11.0];
+            }
+            foreach (['excel', 'pdf'] as $medio) {
+                $cfg[$medio] = array_slice($cfg[$medio], 0, 1, true) + $anios + array_slice($cfg[$medio], 1, null, true);
+            }
+            $filas = [];
+            foreach ($t['filas'] as $r) {
+                foreach ($t['anios'] as $a) {
+                    $r['a' . $a] = $r['anios'][$a]['venta'] ?? null;
+                }
+                $r['lectura'] = PronosticosService::LECTURAS[$r['lectura']];
+                $filas[] = $r;
+            }
+            $nota = $t['meses_faltan'] > 0
+                ? 'Faltan ' . $t['meses_faltan'] . ' meses de historial para confirmar temporadas.' : '';
+            return [[['titulo' => 'Temporadas', 'cfg' => $cfg, 'filas' => $filas, 'suma' => array_keys($anios)]], [], $nota];
+        }
+
+        $p = $this->service->pronostico($historial, $f['horizonte'], $hoy);
+        if ($p['estado'] !== 'ok') {
+            throw new \RuntimeException('Con estos filtros no hay historial suficiente para pronosticar.');
+        }
+        $nota = 'El pronóstico es una estimación basada en las ventas pasadas. El rango acierta en alrededor de 8 de cada 10 casos.';
+        if ($this->puedeVerGanancia()) {
+            $g = $this->service->ganancia($ids, $f, $hoy);
+            $p = PronosticosService::conGanancia($p, $g);
+            if (!$g['confiable']) {
+                $nota .= ' La ganancia no se estima: solo el ' . $g['cobertura'] . ' % de lo vendido tiene costo.';
+            }
+        }
+        $kpis = [
+            ['Cierre estimado de ' . $p['mes_actual'], self::dinero($p['cierre']['valor']), true],
+            ['Vendido hasta hoy', self::dinero($p['vendido'])],
+            ['Próximos ' . $p['horizonte'] . ' meses', self::dinero($p['total'])],
+            ['Desvío promedio', $p['error'] !== null ? $p['error'] . ' %' : '—'],
+        ];
+        return [[
+            ['titulo' => 'Pronóstico', 'cfg' => $this->columnas('PRONOSTICO'), 'filas' => $p['filas'], 'suma' => ['pronostico', 'anterior', 'ganancia']],
+            ['titulo' => 'Precisión', 'cfg' => $this->columnas('PRECISION'), 'filas' => $p['precision'], 'suma' => ['real', 'pronostico', 'diferencia']],
+        ], $kpis, $nota . ' Método: ' . $p['metodo'] . '.'];
+    }
+
+    public static function dinero(float $v): string
+    {
+        return ($v < 0 ? '-$' : '$') . number_format(abs($v), 2);
+    }
+
+    private static function esPorcentaje(string $clave): bool
+    {
+        return in_array($clave, ['variacion', 'desvio', 'indice'], true);
+    }
+
+    private function describirFiltros(array $f): array
+    {
+        $idEmpresa = (int) $_SESSION['id_empresa'];
+        $nombre = static function (array $lista, int $id): string {
+            foreach ($lista as $r) {
+                if ((int) $r['id'] === $id) {
+                    return (string) $r['nombre'];
+                }
+            }
+            return 'Todos';
+        };
+        [$vendedores, $fijo] = $this->vendedoresFiltro();
+        $txt = [
+            'Documentos' => PronosticosRules::DOCUMENTOS[$f['tipo_documento']],
+            'Vendedor'   => $fijo ? (string) ($vendedores[0]['nombre'] ?? 'Solo sus documentos') : $nombre($vendedores, (int) $f['id_vendedor_elegido']),
+            'Categoría'  => (int) $f['id_categoria_elegida'] > 0
+                ? $nombre((new CategoriaRepository())->getCombo($idEmpresa), (int) $f['id_categoria_elegida']) : 'Todas',
+            'Valores'    => 'Sin IVA, solo producción',
+        ];
+        if ($f['alcance'] === 'CONSOLIDADO') {
+            $txt['Establecimientos'] = 'Todos (consolidado)';
+        }
+        return $txt;
+    }
+
+    private function pestanaPedida(): string
+    {
+        $p = (string) ($_REQUEST['pestana'] ?? 'ventas');
+        $p = in_array($p, self::PESTANAS, true) ? $p : 'ventas';
+        $this->requirePestana($p);
+        return $p;
+    }
+
+    public function exportExcel(): void
+    {
+        $this->requireLeer();
+        $pestana = $this->pestanaPedida();
+        try {
+            [$ids, $f] = $this->leerFiltros();
+            [$listados, , $nota] = $this->listados($pestana, $ids, $f);
+            $empresa = (new \App\models\Empresa())->getPorId((int) $_SESSION['id_empresa']) ?? [];
+            $svc = new ReportService();
+            $libro = null;
+            foreach ($listados as $l) {
+                $cols = $l['cfg']['excel'];
+                $headers = $formatos = $filas = [];
+                foreach ($cols as $clave => $col) {
+                    $headers[] = $col['excel'][0] . (self::esPorcentaje($clave) && !str_contains($col['excel'][0], '%') ? ' %' : '');
+                    if ($col['alinear'] === 'der') {
+                        $formatos[count($headers)] = self::esPorcentaje($clave) ? '#,##0.0' : '#,##0.00';
+                    }
+                }
+                foreach ($l['filas'] as $r) {
+                    $filas[] = array_map(static fn (string $c) => $r[$c] ?? '', array_keys($cols));
+                }
+                if ($libro === null) {
+                    $libro = $svc->construirSpreadsheet($headers, $filas, $l['titulo'], ($empresa['nombre'] ?? '') . ' - Pronósticos',
+                        $this->describirFiltros($f) + ['Nota' => $nota], $formatos);
+                } else {
+                    $svc->agregarHoja($libro, $headers, $filas, $l['titulo'], $formatos);
+                }
+            }
+            $svc->descargarSpreadsheet($libro, 'Pronosticos_' . $pestana);
+        } catch (\Throwable $e) {
+            $this->fallo($e, __FUNCTION__);
+        }
+    }
+
+    public function exportPdf(): void
+    {
+        $this->requireLeer();
+        $pestana = $this->pestanaPedida();
+        try {
+            [$ids, $f] = $this->leerFiltros();
+            $pdf = $this->armarPdf($pestana, $ids, $f);
+            $pdf->output('Pronosticos_' . $pestana . '_' . date('Ymd_His') . '.pdf', 'D');
+        } catch (\Throwable $e) {
+            $this->fallo($e, __FUNCTION__);
+        }
+        exit;
+    }
+
+    private function armarPdf(string $pestana, array $ids, array $f): \Spipu\Html2Pdf\Html2Pdf
+    {
+        [$listados, $kpis, $nota] = $this->listados($pestana, $ids, $f);
+        $idEmpresa  = (int) $_SESSION['id_empresa'];
+        $empresa    = (new \App\models\Empresa())->getPorId($idEmpresa) ?? [];
+        $horizontal = (bool) $listados[0]['cfg']['horizontal'];
+
+        $pdf = new \Spipu\Html2Pdf\Html2Pdf($horizontal ? 'L' : 'P', 'A4', 'es');
+        foreach ($listados as $i => $l) {
+            $columnas = $l['cfg']['pdf'];
+            $pt = ColumnasReporte::fuentePdf(count($columnas), $horizontal);
+            $w  = ColumnasReporte::anchosPdf(array_map(static fn (array $c): float => (float) $c['ancho'], $columnas));
+            $cols = [];
+            foreach ($columnas as $clave => $col) {
+                $c = ['lbl' => $col['corto'], 'w' => $w[$clave], 'cls' => ColumnasReporte::claseAlinear($col['alinear'])];
+                $c['val'] = static function (array $r) use ($clave): string {
+                    $v = $r[$clave] ?? null;
+                    if ($v === null || $v === '') {
+                        return '—';
+                    }
+                    if (!is_int($v) && !is_float($v)) {
+                        return htmlspecialchars((string) $v);
+                    }
+                    return self::esPorcentaje($clave)
+                        ? ($v > 0 && $clave !== 'desvio' ? '+' : '') . number_format((float) $v, 1) . ' %'
+                        : self::dinero((float) $v);
+                };
+                if (in_array($clave, $l['suma'], true)) {
+                    $c['tot'] = static fn (array $rs): float => array_sum(array_map(static fn (array $r): float => (float) ($r[$clave] ?? 0), $rs));
+                    $c['fmt'] = [self::class, 'dinero'];
+                }
+                $cols[] = $c;
+            }
+            $antes = $i === 0
+                ? ReportePdf::inicio($pt, ReportePdf::encabezado($idEmpresa, (string) ($empresa['nombre'] ?? ''), 'Pronósticos', $l['titulo'])
+                    . ReportePdf::filtros($this->describirFiltros($f)) . ReportePdf::indicadores($kpis))
+                : '<h4 style="margin-top:14px;">¿Qué tan bien habría acertado? Meses ya cerrados</h4>';
+            $despues = $i === count($listados) - 1 ? '<p style="font-size:7pt;color:#555;">' . htmlspecialchars($nota) . '</p>' : '';
+            ReportePdf::escribirListado($pdf, $pt, $antes, $cols, $l['filas'], 'TOTAL', 'Sin ventas con estos filtros.', $despues);
+        }
+        return $pdf;
+    }
+}

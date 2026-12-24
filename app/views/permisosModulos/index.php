@@ -1426,7 +1426,9 @@ window.cmgOcultarResultadoPermisos = function() {
     </div>
 
     <script>
-        (function() {
+        // Espera al DOM completo: TomSelect y Swal se cargan al final de la página
+        // (partials/scripts.php); sin esto el selector quedaba sin buscador.
+        document.addEventListener('DOMContentLoaded', function() {
             var modalEl = document.getElementById('modalCopiarPermisos');
             if (!modalEl) return;
 
@@ -1550,7 +1552,7 @@ window.cmgOcultarResultadoPermisos = function() {
                 if (typeof Swal !== 'undefined') {
                     Swal.fire({
                         icon: 'warning',
-                        title: '¿Reemplazar permisos de ' + textoDestino + '?',
+                        titleText: '¿Reemplazar permisos de ' + textoDestino + '?',
                         html: 'Esto <strong>borra todos los permisos actuales</strong> de ese usuario en la empresa seleccionada y los reemplaza por los de este usuario. No se suman, se reemplazan.',
                         showCancelButton: true,
                         confirmButtonText: 'Sí, reemplazar',
@@ -1561,7 +1563,7 @@ window.cmgOcultarResultadoPermisos = function() {
                     ejecutarCopia();
                 }
             });
-        })();
+        });
     </script>
 
     <!-- Modal Copiar permisos desde otra empresa (mismo usuario, empresa diferente) -->
@@ -1600,7 +1602,9 @@ window.cmgOcultarResultadoPermisos = function() {
     </div>
 
     <script>
-        (function() {
+        // Espera al DOM completo: TomSelect y Swal se cargan al final de la página
+        // (partials/scripts.php); sin esto el selector quedaba sin buscador.
+        document.addEventListener('DOMContentLoaded', function() {
             var modalEl       = document.getElementById('modalCopiarDesdeEmpresa');
             if (!modalEl) return;
 
@@ -1612,6 +1616,12 @@ window.cmgOcultarResultadoPermisos = function() {
             var btnCopiar     = document.getElementById('btn-copiar-desde-empresa');
             var msgEl         = document.getElementById('copiaEmp-msg');
             var tsOrigen      = null;
+
+            function escHtml(t) {
+                var d = document.createElement('div');
+                d.textContent = t;
+                return d.innerHTML;
+            }
 
             function setMsg(tipo, texto) {
                 var c = tipo === 'ok' ? 'text-success' : (tipo === 'err' ? 'text-danger' : 'text-secondary');
@@ -1721,7 +1731,7 @@ window.cmgOcultarResultadoPermisos = function() {
                     Swal.fire({
                         icon: 'warning',
                         title: '¿Reemplazar permisos en esta empresa?',
-                        html: 'Esto <strong>borra todos los permisos actuales</strong> de este usuario en <strong>' + (empresaActualTexto) + '</strong> y los reemplaza por los que tiene en <strong>' + textoOrigen + '</strong>. No se suman, se reemplazan.',
+                        html: 'Esto <strong>borra todos los permisos actuales</strong> de este usuario en <strong>' + escHtml(empresaActualTexto) + '</strong> y los reemplaza por los que tiene en <strong>' + escHtml(textoOrigen) + '</strong>. No se suman, se reemplazan.',
                         showCancelButton: true,
                         confirmButtonText: 'Sí, reemplazar',
                         cancelButtonText: 'Cancelar',
@@ -1731,7 +1741,7 @@ window.cmgOcultarResultadoPermisos = function() {
                     ejecutarCopia();
                 }
             });
-        })();
+        });
     </script>
     <?php endif; ?>
 <?php endif; ?>
