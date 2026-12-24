@@ -6,7 +6,7 @@ ruta_modulo: modulos/descargas-sri
 tipo: modulo
 visibilidad: todos
 etiquetas: descargas sri, generar descarga del sri, ingresar al sri, entrar al sri, extensión de chrome, comprobantes recibidos del sri, no se abre el sri, vista previa, ver comprobante, consultar clave de acceso, pdf de la clave de acceso, imprimir comprobante del sri, ride del comprobante, detalle del documento, ver factura antes de registrar, cancelar carga, claves a no registrar, documentos para no descargar, lista negra, ignorar documento, no volver a descargar, documento anulado, factura anulada en el sri, emitida por error, otro establecimiento, alcance, comprobantes recibidos, xml, facturas de proveedores, importar compras, portal sri, empresas del sistema, documentos entre empresas, compra automática, factura entre empresas, adicional del item, detalle adicional, pdf, ride, leer pdf, cargar pdf, registrar desde pdf, comprobante sin xml, inteligencia artificial, clave de acceso, archivo txt, documento de más de un mes, sri no responde, no carga el documento, ingreso manual, registrar a mano, digitar comprobante, comprobante emitido sin xml, factura emitida en otro sistema, sin ia
-version: 1.24
+version: 1.25
 orden: 50
 estado: activo
 ---
@@ -527,6 +527,7 @@ se escribe una nueva; no hay forma de recuperarla desde el sistema.
 
 ## Historial de cambios
 
+- **1.25** (24-12-2026) — *Resultados del Procesamiento*: un documento que ya estaba en el sistema se muestra en verde como **Ya registrado**. Antes salía en rojo como *No registrado*, aunque el mensaje era correcto.
 - **1.24** (22-12-2026) — **Generar descarga del SRI** ya no muestra las pantallas de ingreso: el sistema ingresa al SRI y Comprobantes recibidos se abre sola cuando está lista. Requiere la extensión de Chrome **1.23.0**; con una anterior funciona como antes. Ver *Generar descarga del SRI*.
 - **1.23** (17-12-2026) — **Por Clave de Acceso**: la ventana del comprobante tiene un botón **PDF** que genera el RIDE desde el XML, sin registrar nada (factura, liquidación, nota de crédito, nota de débito y retención). Ver *PDF del comprobante consultado*.
 - **1.22** (10-12-2026) — **Por Clave de Acceso** ya no registra de inmediato: el botón **Consultar** abre una ventana con todo el documento (emisor, comprador, detalle de ítems, impuestos, pagos, retenciones e información adicional) y el usuario decide **Registrar** o **Cancelar**.

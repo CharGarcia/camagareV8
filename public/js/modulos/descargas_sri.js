@@ -620,13 +620,16 @@ function renderResultados(resultados) {
         const emisor = info.emisor || '';
         const total = info.total ? parseFloat(info.total).toLocaleString('en-US', { style: 'currency', currency: 'USD' }) : '$0.00';
         
-        // Estado (Registrado / No registrado / Ignorado)
+        // Estado (Registrado / Ya registrado / No registrado / Ignorado)
         let regClass = 'bg-danger';
         let regText = 'No registrado';
         
         if (info.estado_registro === 'REGISTRADO') {
             regClass = 'bg-success';
             regText = 'Registrado';
+        } else if (info.estado_registro === 'YA ESTABA REGISTRADO') {
+            regClass = 'bg-success';
+            regText = 'Ya registrado';
         } else if (info.estado_registro === 'IGNORADO') {
             regClass = 'bg-dark';
             regText = 'Ignorado';
