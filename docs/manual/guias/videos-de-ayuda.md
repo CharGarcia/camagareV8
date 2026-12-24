@@ -5,7 +5,7 @@ categoria: Primeros pasos
 tipo: guia
 visibilidad: todos
 etiquetas: video, videos, ver video, tutorial, ayuda, aprender, como se hace, compartir video, enviar video, whatsapp, enlace, link, copiar enlace, icono de video, signo de pregunta, interrogacion, ocultar icono, quitar icono, desactivar icono
-version: 1.5
+version: 1.6
 orden: 2
 estado: activo
 ---
@@ -65,6 +65,7 @@ Si no aparecen esos botones, ese video no está autorizado para compartirse.
 
 ## Historial de cambios
 
+- **1.6** — El botón «Video» sale también en Cargar documentos sri, Dashboard, Empresa, Citas, Campañas de WhatsApp y Balances consolidados.
 - **1.5** — El botón muestra un solo ícono, el de reproducción, con el texto «Video».
 - **1.4** — Junto al «?» se muestra también el ícono de reproducción.
 - **1.3** — El ícono es un «?», con un aviso la primera vez y un botón para leer el manual del módulo.

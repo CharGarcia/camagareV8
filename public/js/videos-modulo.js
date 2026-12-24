@@ -136,8 +136,8 @@
     }
 
     function colocar() {
-        // Primer título de la página, sin contar los de modales y paneles laterales.
-        var titulo = Array.prototype.find.call(document.querySelectorAll('.cmg-main-content h5'), function (h) {
+        // Primer título de la página (h5; algunas pantallas usan h4), sin contar los de modales y paneles laterales.
+        var titulo = Array.prototype.find.call(document.querySelectorAll('.cmg-main-content h4, .cmg-main-content h5'), function (h) {
             return !h.closest('.modal, .offcanvas');
         });
         if (!titulo) return;   // queda el botón de videos de la barra superior

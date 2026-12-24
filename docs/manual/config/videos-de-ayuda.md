@@ -5,7 +5,7 @@ categoria: Configuración
 tipo: modulo
 visibilidad: superadmin
 etiquetas: videos de ayuda, gestion de videos, subir video, asociar video a modulo, ver video, compartir video, enlace publico, whatsapp, vistas
-version: 1.5
+version: 1.6
 orden: 0
 estado: activo
 ---
@@ -69,6 +69,7 @@ que son anónimas. Recargar la página no suma otra vista.
 
 ## Historial de cambios
 
+- **1.6** — El botón «Video» sale también en Cargar documentos sri, Dashboard, Empresa, Citas, Campañas de WhatsApp y Balances consolidados.
 - **1.5** — El botón muestra el ícono de reproducción con el texto «Video».
 - **1.4** — Junto al «?» se muestra también el ícono de reproducción.
 - **1.3** — El ícono es un «?», con un aviso la primera vez que cada usuario lo ve.
