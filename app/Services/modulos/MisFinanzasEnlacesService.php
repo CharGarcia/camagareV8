@@ -106,7 +106,9 @@ class MisFinanzasEnlacesService
         if ($enlaces) {
             $nivel = $this->repo->nivel($idUsuario);
             $empresas = $this->empresas($idUsuario, $nivel);
+            $conIva = (bool) $this->repo->conIva($idUsuario);
             foreach ($enlaces as $e) {
+                $e['con_iva'] = $conIva;
                 if ($e['tipo'] === 'rol') {
                     $out[] = $e + ['docs' => []];
                 } elseif (isset($empresas[$e['id_empresa']]) && ($docs = $this->documentosPermitidos($e['tipo'], (int) $e['id_empresa'], $idUsuario, $nivel))) {
@@ -156,6 +158,21 @@ class MisFinanzasEnlacesService
             }
         }
         return array_values($out);
+    }
+
+    /** ¿Ve sus ventas y compras con IVA? null = todavía no se puede elegir. */
+    public function conIva(int $idUsuario): ?bool
+    {
+        return $this->repo->conIva($idUsuario);
+    }
+
+    /** Solo cambia cómo se calculan los valores: los documentos no se tocan. */
+    public function guardarConIva(int $idUsuario, bool $conIva): void
+    {
+        if (!$this->repo->conOpcionIva()) {
+            throw new \InvalidArgumentException('Esta opción todavía no está disponible.');
+        }
+        $this->escribir($idUsuario, fn (): array => ['ACTUALIZAR', 'mf_perfil', $this->repoMf->guardarConIva($idUsuario, $conIva)]);
     }
 
     // ─── Pantalla «Enlaces» ────────────────────────────────────────────────

@@ -43,19 +43,19 @@
     const preguntar = (title, text, si) => Swal.fire({ icon: /^Sí, (eliminar|quitar)/.test(si) ? 'warning' : 'question', title, text, showCancelButton: true, confirmButtonText: si, confirmButtonColor: /^Sí, (eliminar|quitar)/.test(si) ? '#dc3545' : '#0d6efd', cancelButtonText: 'Cancelar', target: abierto() }).then(r => r.isConfirmed);
     const modal = id => bootstrap.Modal.getOrCreateInstance($(id));
 
-    /** Guarda, cierra el modal y recalcula. Si falla, el formulario queda como estaba para reintentar. */
+    /** Guarda, cierra el modal, recalcula y devuelve la respuesta. Si falla, el formulario queda como estaba para reintentar. */
     async function guardar(accion, datos, idModal, ok) {
         if (ocupado) return false;
         ocupado = true;
         const botones = idModal ? $(idModal).querySelectorAll('.modal-footer button') : [];
         botones.forEach(b => { b.disabled = true; });
         try {
-            await pedir(accion, datos);
+            const j = await pedir(accion, datos);
             if (idModal) modal(idModal).hide();
             listo(ok);
             document.dispatchEvent(new Event('cmg:contadores'));   // aviso de la barra superior
             await Promise.all([cargarSituacion(), listar(pagina)]);
-            return true;
+            return j;
         } catch (e) {
             falla(e);
             return false;
@@ -95,6 +95,8 @@
     const luz = (color, icono) => '<div class="mfin-luz bg-' + color + ' bg-opacity-10 text-' + color + ' border border-' + color + ' border-opacity-25"><i class="bi ' + icono + '"></i></div>';
     const ESTADO = { verde: 'Va bien', amarillo: 'Cuidado', rojo: 'En riesgo' };
 
+    /** Sus cuentas para gastar, o null si no ha dicho cuánto tiene. */
+    const conSaldo = () => S.cuentas && S.cuentas.disponible !== null ? S.cuentas : null;
     /** Indicadores de la tarjeta fija. */
     function pintarIndicadores() {
         const m = S.mes, s = S.semaforo.estado, falta = m.resultado < 0;
@@ -104,17 +106,21 @@
         color('estado', s ? COLOR[s] : 'secondary', 'bi-speedometer2');
         poner('entra', dinero(m.ingresos));
         poner('sale', dinero(m.salidas));
-        poner('queda', m.ingresos > 0 ? dinero(Math.abs(m.resultado)) : '—');
-        $('mfKpiLbl-queda').textContent = falta && m.ingresos > 0 ? 'Le falta' : 'Puede gastar';
-        color('queda', falta && m.ingresos > 0 ? 'danger' : 'primary', 'bi-wallet2');
+        const k = conSaldo();
+        poner('queda', k ? dinero(k.corto ? k.corto.falta : k.libre) : m.ingresos > 0 ? dinero(Math.abs(m.resultado)) : '—');
+        $('mfKpiLbl-queda').textContent = (k ? k.corto : falta && m.ingresos > 0) ? 'Le falta' : 'Puede gastar';
+        color('queda', (k ? k.corto : falta && m.ingresos > 0) ? 'danger' : 'primary', 'bi-wallet2');
         poner('debe', dinero(S.plan.total));
-        poner('ahorros', S.reserva === null ? '—' : dinero(S.reserva));
+        poner('ahorros', k ? dinero(k.disponible) : S.reserva === null ? '—' : dinero(S.reserva));
+        $('mfKpiLbl-ahorros').textContent = k ? 'Tiene hoy' : 'Ahorros';
     }
 
     function textoMotivo(s) {
         const t = S.tipico, r = t.resultado, i = s.indicadores;
-        if (s.estado === 'verde') return 'Le quedan ' + dinero(r) + ' al mes y sus cuotas están en un nivel sano.';
-        const m = { resultado: r < 0
+        if (s.estado === 'verde') return 'Le quedan ' + dinero(r) + ' al mes' + (t.seguro ? ' solo con lo fijo' : '') + ' y sus cuotas están en un nivel sano.';
+        const o = t.otros, m = { resultado: r < 0 && t.seguro
+                ? 'Sus ingresos fijos no cubren sus gastos: le faltan ' + dinero(-r) + ' cada mes.' + (o < 0.01 ? '' : ' Suele recibir ' + dinero(o) + ' más de otros ingresos, pero no son seguros.')
+                : r < 0
                 ? 'Gasta ' + dinero(-r) + ' más de lo que gana cada mes. En un año le faltarían ' + dinero(-r * 12) + '.'
                 : 'Le quedan ' + dinero(r) + ' al mes. Lo recomendable es que le quede al menos el 10 % de lo que gana.' };
         m.cuotas = 'Las cuotas y tarjetas se llevan el ' + pct(i.cuotas.valor) + ' de lo que gana. Lo recomendable es hasta el 30 %.';
@@ -168,7 +174,7 @@
         const de = v => num(v / t.ingreso * 100, 0) + ' % de lo que gana';
         const titulo = subtitulo('En qué se va su dinero en un mes normal', 'reparto'), tipo = tipoGraf('reparto');
         const tip = p => ' data-mf-tip="' + p[0] + ': ' + dinero(p[1]) + ', ' + de(p[1]) + '"';
-        const nota = mal ? 'Gana ' + dinero(t.ingreso) + ' y gasta ' + dinero(t.salidas) + ': no cubre ' + dinero(t.salidas - t.ingreso) + '.' : 'Los porcentajes son de los ' + dinero(t.ingreso) + ' que gana.';
+        const nota = mal ? 'Gana ' + dinero(t.ingreso) + ' y gasta ' + dinero(t.salidas) + ': no cubre ' + dinero(t.salidas - t.ingreso) + '.' : 'Los porcentajes son de los ' + dinero(t.ingreso) + (t.seguro ? ' de sus ingresos fijos.' : ' que gana.');
         if (tipo === 'barras') {
             return titulo + partes.map(p => '<div class="mb-2"' + tip(p) + '><div class="d-flex justify-content-between small"><span><span class="mfin-punto" style="background:' + p[2] + '"></span>' + p[0] + '</span><span><strong>' + dinero(p[1]) + '</strong> <span class="text-muted">· ' + num(p[1] / t.ingreso * 100, 0) + ' %</span></span></div>'
                 + '<div class="progress" style="height:12px;"><div class="progress-bar" style="width:' + (p[1] / base * 100).toFixed(1) + '%;background:' + p[2] + '"></div></div></div>').join('') + '<div class="form-text mb-0">' + nota + '</div>';
@@ -232,11 +238,13 @@
         bajar: x => ['bi-scissors', x.meta === 'equilibrio' ? 'Baje ' + dinero(x.total) + ' de gastos al mes' : 'Baje ' + dinero(x.total) + ' al mes para llegar a ahorrar el 10 %',
             x.lineas.map(l => esc(l.nombre) + ' de ' + dinero(l.hoy) + ' a <strong>' + dinero(l.sugerido) + '</strong>').join('; ') + '.' + (x.mas ? ' El resto está en «Valores sugeridos por mes».' : '')],
         falta: x => ['bi-graph-up-arrow', (x.solo ? 'Le faltan ' : 'Aún le faltarían ') + dinero(x.monto) + ' al mes', 'Bajar gastos no alcanza: necesita ganar más' + (x.cuotas ? ' o pedir que le amplíen el plazo de sus deudas, antes de atrasarse' : '') + '. En «Próximos meses» hay ideas.'],
-        cobrar: x => ['bi-cash-coin', 'Cobre lo que ya venció: ' + dinero(x.monto), 'Son ventas enlazadas que ya debieron pagarle, sin IVA.'],
-        no_deuda: () => ['bi-sign-stop', 'No tome otra deuda ni compre a cuotas', 'Mientras gaste más de lo que gana, cada cuota nueva aumenta lo que le falta.'],
+        otros: x => ['bi-graph-up-arrow', 'Necesita ' + dinero(x.monto) + ' de otros ingresos cada mes', 'Sus ingresos fijos no cubren sus gastos.' + (x.suele < 0.01 ? ' Baje gastos o busque otro ingreso.' : ' Suele recibir ' + dinero(x.suele) + ' aparte: ' + (x.suele >= x.monto ? 'le alcanza mientras se den, así que guarde algo en los meses buenos.' : 'aun así le faltarían ' + dinero(x.monto - x.suele) + '.'))],
+        extra: x => ['bi-stars', 'Aproveche ' + dinero(x.monto) + ' que recibió aparte', 'Sus ingresos fijos ya cubren el mes. ' + (x.deuda ? 'Abónelo a <strong>' + esc(x.deuda) + '</strong>, al capital.' : 'Guárdelo para emergencias antes de gastarlo.')],
+        cobrar: x => ['bi-cash-coin', 'Cobre lo que ya venció: ' + dinero(x.monto), 'Son ventas enlazadas que ya debieron pagarle, ' + ivaTxt() + '.'],
+        no_deuda: () => ['bi-sign-stop', 'No tome otra deuda ni compre a cuotas', S.tipico.seguro ? 'Una cuota es fija; no la comprometa con ingresos que pueden no darse.' : 'Mientras gaste más de lo que gana, cada cuota nueva aumenta lo que le falta.'],
         este_mes: x => ['bi-calendar-x', 'Este mes le faltarían ' + dinero(x.monto), 'En un mes normal le alcanza. Deje para el próximo lo que pueda esperar.'],
         guardar: x => ['bi-piggy-bank', 'Guarde ' + dinero(x.monto) + ' cada mes', 'Hasta juntar ' + dinero(x.objetivo) + ' para emergencias, es decir, ' + (x.gastos === 1 ? 'un mes' : x.gastos + ' meses') + ' de sus gastos. Lo lograría en ' + meses(x.meses) + '.'
-            + (x.luego ? ' Después, use ese dinero para adelantar pagos de <strong>' + esc(x.luego) + '</strong>.' : '') + (x.sin_anotar ? ' Si ya tiene ahorros, anótelos en «Ahorros» y ajustamos este consejo.' : '')],
+            + (x.luego ? ' Después, use ese dinero para adelantar pagos de <strong>' + esc(x.luego) + '</strong>.' : '') + (x.sin_anotar ? ' Si ya tiene ahorros, anótelos en «Mis cuentas» y ajustamos este consejo.' : '')],
         tasa: x => ['bi-percent', 'Anote el interés de sus deudas', 'Falta en <strong>' + x.deudas.map(esc).join(', ') + '</strong>. Con eso le decimos cuál conviene pagar primero.'],
         deuda: x => ['bi-credit-card', 'Pague ' + dinero(x.monto) + ' más cada mes en ' + esc(x.nombre), (x.antes > 0 ? 'Terminaría sus deudas ' + meses(x.antes) + ' antes' + (x.ahorra >= 1 ? ' y ahorraría ' + dinero(x.ahorra) + ' en intereses' : '') + '.' : 'Es la que conviene terminar primero.') + ' Pida que el pago adicional se abone al capital.'],
         meta: x => ['bi-flag', 'Separe ' + dinero(x.monto) + ' cada mes para una meta', 'Ya tiene ahorros para 3 meses de gastos. Apártelo apenas cobre, para no gastarlo sin darse cuenta.'],
@@ -245,7 +253,7 @@
     function pintarRecomendado() {
         const l = S.recomendado || [], r = S.tipico.resultado;
         if (!l.length) return '';
-        return tarjeta('<i class="bi bi-lightbulb-fill me-2 text-warning"></i>Qué le recomendamos', '<div class="small mb-2">En un mes normal ' + (r < 0 ? 'le faltan <strong class="text-danger">' + dinero(-r) : 'le quedan <strong class="text-success">' + dinero(r)) + '</strong>.'
+        return tarjeta('<i class="bi bi-lightbulb-fill me-2 text-warning"></i>Qué le recomendamos', '<div class="small mb-2">En un mes normal' + (S.tipico.seguro ? ', solo con sus ingresos fijos, ' : ' ') + (r < 0 ? 'le faltan <strong class="text-danger">' + dinero(-r) : 'le quedan <strong class="text-success">' + dinero(r)) + '</strong>.'
             + (S.preliminar ? ' <span class="text-muted">Es preliminar: mejora cuando complete un mes.</span>' : '') + '</div>'
             + l.map((x, i) => {
                 const [icono, titulo, texto] = PASO[x.que](x);
@@ -253,6 +261,23 @@
             }).join(''));
     }
 
+    /** Lo que puede darse o no este mes. Lo que suele recibir solo cuenta en lo que pasa de lo ya anotado, para no repetirlo. */
+    function puedeEntrar() {
+        const cobros = S.recordatorios.filter(x => x.tipo === 'cobrar' && x.monto !== null && x.fecha.slice(0, 7) <= P), ventas = S.por_cobrar.vencido + (S.por_cobrar.meses[P] || 0);
+        const anotado = CMG_r2(cobros.reduce((a, x) => a + x.monto, 0) + ventas), suele = CMG_r2(Math.max(0, S.mes.suele_posible - anotado));
+        return { cobros, ventas, suele, total: CMG_r2(anotado + suele) };
+    }
+    /** Cómo cierra el mes solo con lo fijo, con lo que ya recibió y con lo que espera. */
+    function escalones() {
+        const m = S.mes, entra = m.ingresos + m.ingresos_estimado, sale = m.salidas + m.salidas_estimado, puede = puedeEntrar().total;
+        if (!S.tipico.seguro) {
+            return entra > 0 && C.perm.crear ? '<div class="form-text mt-0 mb-3"><i class="bi bi-info-circle me-1"></i>No tiene ingresos fijos, así que usamos lo que suele recibir. Si alguno es seguro cada mes, regístrelo como <strong>Fijo cada mes</strong>.</div>' : '';
+        }
+        if (m.otros_hecho < 0.01 && puede < 0.01) return '';
+        const f = (t, v) => { const q = CMG_r2(v - sale); return '<tr><td>' + t + '</td><td class="mfin-num">' + dinero(v) + '</td><td class="mfin-num fw-bold text-' + (q < 0 ? 'danger' : 'success') + '">' + (q < 0 ? 'Le faltan ' : 'Le quedan ') + dinero(Math.abs(q)) + '</td></tr>'; };
+        return '<div class="mfin-scroll border rounded mb-3">' + TABLA + '<tr><th>Sus ingresos del mes</th><th class="text-end">Suman</th><th class="text-end">Cómo cierra</th></tr></thead><tbody>' + f('Solo con lo fijo', entra - m.otros_hecho)
+            + (m.otros_hecho >= 0.01 ? f('Más lo que ya recibió aparte', entra) : '') + (puede >= 0.01 ? f('Si además recibe lo que puede darse', entra + puede) : '') + '</tbody></table></div>';
+    }
     /** Cómo va el mes y cómo cerraría: lo registrado, lo que falta y la suma aproximada. */
     function resumenMes() {
         const m = S.mes, entra = m.ingresos + m.ingresos_estimado, sale = m.salidas + m.salidas_estimado, r0 = m.ingresos_hecho - m.salidas_hecho, r = entra - sale;
@@ -262,7 +287,7 @@
             + fila('Entra', m.ingresos_hecho, entra, 'success') + fila('Sale', m.salidas_hecho, sale, 'danger') + '</tbody>'
             + (entra > 0 ? '<tfoot class="table-light"><tr class="fw-bold"><td>' + (r < 0 ? 'Le faltaría' : 'Le quedaría') + '</td><td class="mfin-num">' + dinero(r0) + '</td><td></td><td class="mfin-num text-' + (r < 0 ? 'danger' : 'primary') + '">' + dinero(Math.abs(r)) + '</td></tr></tfoot>' : '') + '</table></div>'
             + '<div class="form-text mt-0 mb-3">' + (S.meses_base ? 'Suma lo que falta confirmar' + (est ? ' y, según sus meses anteriores, unos ' + est + ' que suele tener y aún no anota' : '') + '.'
-                : 'Suma lo que falta confirmar. Cuando complete un mes, también lo que suele gastar en lo que no es fijo, como comida o transporte.') + '</div>';
+                : 'Suma lo que falta confirmar. Cuando complete un mes, también lo que suele gastar en lo que no es fijo, como comida o transporte.') + '</div>' + escalones();
     }
     function pintarMes() {
         const total = g => g.monto + g.estimado, max = S.gastos.length ? total(S.gastos[0]) : 0, sale = S.mes.salidas + S.mes.salidas_estimado;
@@ -302,9 +327,9 @@
     const listaMes = (filas, vacio) => filas.join('') || '<p class="small text-muted text-center py-3 mb-0">' + vacio + '</p>';
     const pieMes = (t, v, c) => '<div class="d-flex justify-content-between fw-bold pt-2"><span>' + t + '</span><span class="mfin-num text-' + c + '">' + dinero(v) + '</span></div>';
     const agregarMes = (tipo, texto, rec, t) => !C.perm.crear ? '' : '<div class="d-flex gap-1"><button type="button" class="btn btn-' + (tipo === 'ingreso' ? 'success' : 'danger') + ' btn-sm py-0" data-mf="nuevo" data-tipo="' + tipo + '"><i class="bi bi-plus-lg me-1"></i>' + texto + '</button>'
-        + ($('mfModalRec') ? '<button type="button" class="btn btn-outline-secondary btn-sm py-0" data-mf="nuevo-rec" data-tipo="' + rec + '">' + t + '</button>' : '') + '</div>';
+        + ($('mfModalRec') ? '<button type="button" class="btn btn-outline-secondary btn-sm py-0" ' + (rec === 'cobrar' ? 'data-mf="nuevo" data-tipo="ingreso" data-clase="puede"' : 'data-mf="nuevo-rec" data-tipo="' + rec + '"') + '>' + t + '</button>' : '') + '</div>';
     const TIT_MES = '<i class="bi bi-calendar-check me-2 text-primary"></i>Mi mes: ', TIT_ENTRA = '<i class="bi bi-arrow-down-circle me-2 text-success"></i>Entra', TIT_SALE = '<i class="bi bi-arrow-up-circle me-2 text-danger"></i>Sale',
-        TIT_PODRIA = '<i class="bi bi-hourglass-split me-2 text-primary"></i>Podría entrar si le pagan';
+        TIT_PODRIA = '<i class="bi bi-hourglass-split me-2 text-primary"></i>Puede que lo reciba';
 
     function pintarMesFuturo() {
         const caja = $('mfPane-mes'), d = mesDet, t = d.total;
@@ -326,10 +351,11 @@
             (x.hasta ? C.perm.actualizar : C.perm.eliminar) ? '<button type="button" class="btn btn-outline-secondary btn-sm py-0 text-nowrap" data-mf="restaurar-fut" data-i="' + i + '">Volver a contar</button>' : '', true)).join('');
         caja.innerHTML = tarjeta(TIT_MES + mesTxt(mesVer), '<div class="row g-2 text-center">' + cifra('Entraría', t.ingreso, 'success') + cifra('Saldría', sale, 'danger') + cifra(mal ? 'Le faltaría' : 'Le quedaría', Math.abs(t.resultado), mal ? 'danger' : 'success') + '</div>'
             + '<div class="form-text mb-0">Es una proyección' + (S.preliminar ? ' preliminar: mejora cuando complete un mes' : '') + '. Con los meses anteriores acumularía <strong>' + dinero(t.acumulado) + '</strong>.' + (t.terminan.length ? ' Ese mes termina de pagar ' + t.terminan.map(esc).join(', ') + '.' : '') + '</div>', elegirMes())
-            + '<div class="row g-3"><div class="col-lg-6">' + tarjeta(TIT_ENTRA, lado(true) + pieMes('Total previsto', t.ingreso, 'success'), agregarMes('ingreso', 'Se repite', 'cobrar', 'Me deben'))
-            + (d.cobrar.length || ventas > 0 ? tarjeta(TIT_PODRIA, d.cobrar.map(x => lineaMes(ICONO_REC.cobrar, x.titulo + (x.a_quien ? ' - ' + x.a_quien : ''), fecha(x.fecha) + ' · recordatorio', dinero(x.monto), C.perm.actualizar ? boton('abrir-rec', 'data-id="' + x.id + '"', 'bi-pencil', 'Modificar o eliminar') : '')).join('')
-                + (ventas > 0 ? lineaMes('bi-receipt', 'Ventas por cobrar', 'Vencen ese mes, sin IVA. Pueden ser parte de lo que suele recibir', dinero(ventas), '<button type="button" class="btn btn-outline-primary btn-sm py-0 text-nowrap" data-mf="quienes-deben">Ver quiénes</button>') : '')
-                + '<div class="small pt-2">No está sumado arriba.</div>') : '')
+            + '<div class="row g-3"><div class="col-lg-6">' + tarjeta(TIT_ENTRA, lado(true) + pieMes('Total previsto', t.ingreso, 'success'), agregarMes('ingreso', 'Fijo', 'cobrar', 'Puede que reciba'))
+            + (d.cobrar.length || ventas > 0 || d.suele > 0 ? tarjeta(TIT_PODRIA, d.cobrar.map(x => lineaMes(ICONO_REC.cobrar, x.titulo + (x.a_quien ? ' - ' + x.a_quien : ''), fecha(x.fecha) + ' · recordatorio', dinero(x.monto), C.perm.actualizar ? boton('abrir-rec', 'data-id="' + x.id + '"', 'bi-pencil', 'Modificar o eliminar') : '')).join('')
+                + (ventas > 0 ? lineaMes('bi-receipt', 'Ventas por cobrar', 'Vencen ese mes, ' + ivaTxt() + '. Pueden ser parte de lo que suele recibir', dinero(ventas), '<button type="button" class="btn btn-outline-primary btn-sm py-0 text-nowrap" data-mf="quienes-deben">Ver quiénes</button>') : '')
+                + (d.suele > 0 ? lineaMes('bi-graph-up', 'Otros ingresos que suele tener', 'Aproximado, según sus meses anteriores. Puede incluir lo de esta lista', dinero(d.suele), '', true) : '')
+                + '<div class="small pt-2">No está sumado arriba, porque no es seguro.</div>') : '')
             + '</div><div class="col-lg-6">' + tarjeta(TIT_SALE, lado(false) + pieMes('Total previsto', sale, 'danger') + (compras > 0 ? '<div class="form-text mb-0">Tiene compras enlazadas por ' + dinero(compras) + ' que vencen ese mes. No se suman: ya están en lo que suele gastar.</div>' : ''), agregarMes('gasto', 'Se repite', 'pagar', 'Una sola vez'))
             + (quitados ? tarjeta('<i class="bi bi-slash-circle me-2 text-muted"></i>Quitados de ese mes', quitados) : '') + '</div></div>';
     }
@@ -352,10 +378,11 @@
             poner(ing, x.fecha, x.monto, lineaMes(x.icono, x.nombre, (x.vencido ? '<span class="text-danger">Falta: ' + (ing ? 'debió recibirlo' : 'venció') + ' el ' + fecha(x.fecha) + '</span>' : 'Falta: ' + (ing ? 'lo recibe' : 'vence') + ' el ' + fecha(x.fecha)) + (x.que === 'compra' ? ' · enlazado' : ''), dinero(x.monto), '<div class="d-inline-flex gap-1">' + b + '</div>'));
         });
         const tocaMes = x => x.monto !== null && x.fecha.slice(0, 7) <= P;
-        const recMes = x => lineaMes(ICONO_REC[x.tipo], x.titulo + (x.a_quien ? ' - ' + x.a_quien : ''), 'Falta: ' + cuandoRec(x) + ' · recordatorio', dinero(x.monto), '<div class="d-inline-flex gap-1">' + (C.perm.crear ? boton('hecho-rec', 'data-id="' + x.id + '"', 'bi-check-lg', 'Hecho', 'success') : '') + (C.perm.actualizar ? boton('abrir-rec', 'data-id="' + x.id + '"', 'bi-pencil', 'Modificar o eliminar') : '') + '</div>');
+        const recMes = x => lineaMes(ICONO_REC[x.tipo], x.titulo + (x.a_quien ? ' - ' + x.a_quien : ''), x.tipo === 'cobrar' ? (x.vencido ? 'Lo esperaba el ' : 'Podría ser el ') + fecha(x.fecha) : 'Falta: ' + cuandoRec(x) + ' · recordatorio', dinero(x.monto), '<div class="d-inline-flex gap-1">' + (C.perm.crear ? boton('hecho-rec', 'data-id="' + x.id + '"', 'bi-check-lg', x.tipo === 'cobrar' ? 'Ya lo recibí' : 'Hecho', 'success') : '')
+            + (x.tipo === 'cobrar' && x.repite === 'no' && (C.perm.actualizar || C.perm.eliminar) ? boton('no-se-dio', 'data-id="' + x.id + '"', 'bi-x-lg', 'No se dio', 'danger') : '') + (C.perm.actualizar ? boton('abrir-rec', 'data-id="' + x.id + '"', 'bi-pencil', 'Modificar o eliminar') : '') + '</div>');
         S.recordatorios.filter(x => x.tipo === 'pagar' && tocaMes(x)).forEach(x => poner(false, x.fecha, x.monto, recMes(x)));
         const fin = P + '-99';   // lo aproximado, al final
-        if (m.ingresos_estimado > 0) poner(true, fin, m.ingresos_estimado, lineaMes('bi-graph-up', 'Otros ingresos que suele tener', 'Aproximado, según sus meses anteriores', dinero(m.ingresos_estimado), '', true));
+        if (m.ingresos_estimado > 0) poner(true, fin, m.ingresos_estimado, lineaMes('bi-graph-up', S.tipico.seguro ? 'Rol de pagos y clientes fijos' : 'Otros ingresos que suele tener', 'Aproximado, según sus meses anteriores', dinero(m.ingresos_estimado), '', true));
         S.gastos.filter(g => g.estimado > 0).forEach(g => poner(false, fin, g.estimado, lineaMes(g.icono, g.nombre + ': lo que suele gastar', 'Aproximado. Baja solo a medida que anote', dinero(g.estimado), '', true)));
         // Pagar la tarjeta no es otro gasto si la compra ya está en la lista.
         const doble = lados.sale.reduce((a, x) => a + x[1], 0) - sale;
@@ -363,13 +390,14 @@
         const NADA = 'Todavía no hay nada este mes.', lista = k => lados[k].sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0).map(x => x[2]);
 
         // Lo que le deben no se suma hasta cobrarlo; aquí se ve cuánto cambiaría el mes.
-        const cobros = S.recordatorios.filter(x => x.tipo === 'cobrar' && tocaMes(x)), ventas = S.por_cobrar.vencido + (S.por_cobrar.meses[P] || 0), porEntrar = cobros.reduce((a, x) => a + x.monto, 0) + ventas;
+        const { cobros, ventas, suele, total: porEntrar } = puedeEntrar();
         const podria = porEntrar <= 0 ? '' : tarjeta(TIT_PODRIA, cobros.map(recMes).join('')
-            + (ventas > 0 ? lineaMes('bi-receipt', 'Ventas por cobrar', 'Vencidas y las que vencen este mes, sin IVA', dinero(ventas), '<button type="button" class="btn btn-outline-primary btn-sm py-0 text-nowrap" data-mf="quienes-deben">Ver quiénes</button>') : '')
-            + '<div class="small pt-2">No está sumado arriba. Si cobra todo, el mes cerraría con <strong class="text-' + (entra + porEntrar - sale < 0 ? 'danger' : 'success') + '">' + dinero(entra + porEntrar - sale) + '</strong>.</div>');
+            + (ventas > 0 ? lineaMes('bi-receipt', 'Ventas por cobrar', 'Vencidas y las que vencen este mes, ' + ivaTxt(), dinero(ventas), '<button type="button" class="btn btn-outline-primary btn-sm py-0 text-nowrap" data-mf="quienes-deben">Ver quiénes</button>') : '')
+            + (suele > 0 ? lineaMes('bi-graph-up', 'Otros ingresos que suele tener', 'Aproximado, según sus meses anteriores', dinero(suele), '', true) : '')
+            + '<div class="small pt-2">No está sumado arriba, porque no es seguro. Si recibe todo, el mes cerraría con <strong class="text-' + (entra + porEntrar - sale < 0 ? 'danger' : 'success') + '">' + dinero(entra + porEntrar - sale) + '</strong>.</div>');
         const quitados = mesFilas.map((r, i) => parseFloat(r.monto) !== 0 ? '' : lineaMes(r.icono || 'bi-tag', r.descripcion || r.categoria, 'Marcó que este mes no ocurre', '', C.perm.eliminar ? '<button type="button" class="btn btn-outline-secondary btn-sm py-0" data-mf="restaurar-mes" data-i="' + i + '">Volver a contar</button>' : '', true)).join('');
         caja.innerHTML = tarjeta(TIT_MES + mesTxt(P), resumenMes().replace('mb-3', 'mb-0'), elegirMes())
-            + '<div class="row g-3"><div class="col-lg-6">' + tarjeta(TIT_ENTRA, listaMes(lista('ingreso'), NADA) + pieMes('Aproximado del mes', entra, 'success'), agregarMes('ingreso', 'Agregar', 'cobrar', 'Me deben')) + podria + '</div><div class="col-lg-6">'
+            + '<div class="row g-3"><div class="col-lg-6">' + tarjeta(TIT_ENTRA, listaMes(lista('ingreso'), NADA) + pieMes('Aproximado del mes', entra, 'success'), agregarMes('ingreso', 'Agregar', 'cobrar', 'Puede que reciba')) + podria + '</div><div class="col-lg-6">'
             + tarjeta(TIT_SALE, listaMes(lista('sale'), NADA) + pieMes('Aproximado del mes', sale, 'danger'), agregarMes('gasto', 'Agregar', 'pagar', 'Falta pagar')) + (quitados ? tarjeta('<i class="bi bi-slash-circle me-2 text-muted"></i>Quitados este mes', quitados) : '') + '</div></div>';
     }
     function abrirFijo(x) {
@@ -398,6 +426,7 @@
     }
 
     const botonMes = p => '<button type="button" class="btn btn-link btn-sm p-0 fw-bold" style="font-size:inherit" data-mf="ver-mes" data-p="' + p + '" title="Ver qué entra y qué sale">' + mesTxt(p) + '</button>';
+    const notaFijo = () => !S.tipico.seguro ? '' : ', solo con sus ingresos fijos' + (S.tipico.otros >= 0.01 ? ' (los otros, unos ' + dinero(S.tipico.otros) + ' al mes, no se suman)' : '');
     /** Tarjetas con la proyección; el usuario elige cuántos meses. Los valores son los de «Próximos meses». */
     function pintarFuturo() {
         const titulo = '<i class="bi bi-graph-up me-2 text-primary"></i>Próximos meses', n = Number(sessionStorage.getItem('mf_meses')) || 3;
@@ -410,15 +439,20 @@
                 + (r.pagar ? '<div class="border-top mt-1 pt-1">Incluye pagar ' + dinero(r.pagar) + ' de sus recordatorios' + '</div>' : '') + (r.cobrar ? '<div class="border-top mt-1 pt-1">Recordatorio: cobrar ' + dinero(r.cobrar) + '</div>' : '')
                 + (m.terminan.length ? '<div class="text-success mt-1"><i class="bi bi-check-circle me-1"></i>Termina ' + m.terminan.map(esc).join(', ') + '</div>' : '') + '</div></div>';
         }).join('');
-        return tarjeta(titulo, '<div class="row g-2">' + h + '</div><div class="form-text mb-0">' + (S.preliminar ? 'Es preliminar: mejora cuando complete un mes. ' : '') + 'Repite un mes normal suyo y descuenta sus deudas hasta que terminan.' + (Object.values(S.recordado).some(r => r.cobrar) ? ' Lo que recuerda cobrar se muestra aparte, sin sumarlo.' : '') + '</div>',
+        return tarjeta(titulo, '<div class="row g-2">' + h + '</div><div class="form-text mb-0">' + (S.preliminar ? 'Es preliminar: mejora cuando complete un mes. ' : '') + 'Repite un mes normal suyo' + notaFijo() + ' y descuenta sus deudas hasta que terminan.' + (Object.values(S.recordado).some(r => r.cobrar) ? ' Lo que recuerda cobrar se muestra aparte, sin sumarlo.' : '') + '</div>',
             '<div class="btn-group btn-group-sm" role="group" aria-label="Cuántos meses ver">' + [3, 6, 12, 24].map(k => '<button type="button" class="btn btn-outline-primary py-0' + (k === n ? ' active' : '') + '" data-mf="ver-meses" data-n="' + k + '">' + k + '</button>').join('') + '</div>');
     }
+
+    const ivaTxt = () => S.con_iva ? 'con IVA' : 'sin IVA';
+    /** Interruptor para contar las ventas y compras enlazadas con IVA. Vacío si todavía no se puede elegir. */
+    const opcionIva = id => typeof S?.con_iva !== 'boolean' ? '' : '<div class="form-check form-switch mt-2 mb-0"><input class="form-check-input" type="checkbox" role="switch" data-iva id="' + id + '"' + (S.con_iva ? ' checked' : '') + '><label class="form-check-label small" for="' + id + '">Ver mis ventas y compras con IVA</label></div>';
+    const notaIva = () => S.con_iva ? 'Incluye el IVA que después paga al SRI: cuando lo pague, anótelo como gasto.' : 'El IVA de sus ventas no cuenta como suyo: no anote el pago al SRI como gasto.';
 
     function pintarPorCobrar() {
         const c = S.por_cobrar;
         if (!c.total) return '';
         return tarjeta('<i class="bi bi-hourglass-split me-2 text-primary"></i>Ventas por cobrar', '<div class="d-flex justify-content-between small"><span>Le deben</span><strong>' + dinero(c.total) + '</strong></div>'
-            + (c.vencido ? '<div class="d-flex justify-content-between small text-danger"><span>Ya vencido (' + c.n_vencidos + ')</span><strong>' + dinero(c.vencido) + '</strong></div>' : '') + '<div class="form-text mb-0">Sin IVA. No cuenta como dinero disponible hasta que lo cobre.</div>',
+            + (c.vencido ? '<div class="d-flex justify-content-between small text-danger"><span>Ya vencido (' + c.n_vencidos + ')</span><strong>' + dinero(c.vencido) + '</strong></div>' : '') + '<div class="form-text mb-0">' + (S.con_iva ? 'Con' : 'Sin') + ' IVA. No cuenta como dinero disponible hasta que lo cobre.</div>' + opcionIva('mfIvaCobrar'),
             '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="quienes-deben">Ver quiénes</button>');
     }
 
@@ -443,7 +477,7 @@
                     + (ab ? docs.map(d => '<tr class="table-light"><td class="ps-4">' + d.documento + ' ' + esc(d.numero) + (varias ? '<div class="text-muted">' + esc(d.empresa) + '</div>' : '') + '</td><td>' + fecha(d.vence) + '<div>' + cuandoDebe(d.dias) + '</div></td><td class="mfin-num text-danger">' + (d.dias > 0 ? dinero(d.saldo) : '') + '</td><td class="mfin-num">' + dinero(d.saldo) + '</td></tr>').join('') : '') + '</tbody>';
             }).join('')
             + '<tfoot class="table-light"><tr class="fw-bold"><td>Total: ' + l.length + (l.length === 1 ? ' cliente' : ' clientes') + '</td><td></td><td class="mfin-num text-danger">' + dinero(venc) + '</td><td class="mfin-num">' + dinero(suma(todos)) + '</td></tr></tfoot></table></div>'
-            + '<div class="form-text">Es lo que debe cobrar, con IVA; por eso puede ser más que en la tarjeta. Presione un cliente para ver sus documentos. Cuando registre el cobro en CaMaGaRe, sale solo de esta lista.</div>';
+            + '<div class="form-text">Es lo que debe cobrar, con IVA' + (S.con_iva ? '' : '; por eso puede ser más que en la tarjeta') + '. Presione un cliente para ver sus documentos. Cuando registre el cobro en CaMaGaRe, sale solo de esta lista.</div>';
     }
     const dias = n => n + (n === 1 ? ' día' : ' días');
     const cuandoDebe = (n, f) => n > 0 ? '<span class="text-danger">Hace ' + dias(n) + '</span>' : n === 0 ? 'Hoy' : f ? fecha(f) : 'En ' + dias(-n);
@@ -470,6 +504,67 @@
         return S.avisos.map(a => '<div class="alert alert-' + (a.tipo === 'parece_fijo' ? 'info' : 'warning') + ' shadow-sm rounded-3 py-2 px-3 small mb-2"><i class="bi ' + (a.tipo === 'parece_fijo' ? 'bi-arrow-repeat' : 'bi-exclamation-triangle') + ' me-1"></i>' + texto[a.tipo](a) + '</div>').join('');
     }
 
+    // ── Mis cuentas ──
+    const TIT_CUENTAS = '<i class="bi bi-bank me-2 text-success"></i>Mis cuentas';
+    function pintarCuentas() {
+        const k = S.cuentas, abrir = t => C.perm.crear && C.perm.actualizar ? '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="cuentas">' + t + '</button>' : '';
+        if (!k) return tarjeta(TIT_CUENTAS, '<p class="small text-muted mb-0">Anote cuánto tiene hoy y le diremos si le alcanza, qué día podría quedarse corto y cuánto puede gastar.</p>', abrir('Agregar'));
+        const fila = (t, v, c = '') => '<div class="d-flex justify-content-between gap-2 small' + c + '"><span>' + t + '</span><span class="mfin-num">' + v + '</span></div>';
+        let h = k.lista.map(x => fila('<i class="bi ' + (x.uso === 'ahorro' ? 'bi-piggy-bank' : 'bi-wallet2') + ' me-1 text-muted"></i>' + esc(x.nombre) + (x.uso === 'ahorro' ? ' <span class="badge bg-light text-muted border">Ahorro</span>' : ''), dinero(x.saldo), ' py-1')).join('');
+        const viejo = k.dias > 7;
+        h += '<div class="small ' + (viejo ? 'text-danger' : 'text-muted') + '">' + (k.dias === 0 ? 'Actualizado hoy.' : 'Actualizado el ' + fecha(k.fecha) + (viejo ? ', hace ' + k.dias + ' días. Revise los saldos para que el cálculo sea correcto.' : '.')) + '</div>';
+        if (k.disponible === null) return tarjeta(TIT_CUENTAS, h + '<div class="form-text mb-0">Agregue también la cuenta o el efectivo que usa para gastar y le diremos si le alcanza.</div>', abrir('Actualizar'));
+        const est = CMG_r2(S.mes.ingresos_estimado - S.mes.salidas_estimado), signo = v => (v < 0 ? '-' : '+') + dinero(Math.abs(v));
+        h += '<div class="border-top mt-2 pt-2">' + (Math.abs(k.movido) >= 0.01 ? fila('Con lo que anotó después (' + signo(k.movido) + ')', '') : '') + fila('Tiene para gastar hoy', dinero(k.disponible), ' fw-bold')
+            + fila('Falta recibir este mes', '+' + dinero(k.por_recibir)) + fila('Falta pagar este mes', '-' + dinero(k.por_pagar)) + (Math.abs(est) >= 0.01 ? fila('Aproximado que suele tener', signo(est)) : '')
+            + fila(k.cierre < 0 ? 'Al cerrar el mes le faltarían' : 'Cerraría el mes con', dinero(Math.abs(k.cierre)), ' fw-bold border-top mt-1 pt-1 text-' + (k.cierre < 0 ? 'danger' : 'success')) + '</div>';
+        if (k.corto) {
+            h += '<div class="alert alert-danger py-2 px-3 small mt-2 mb-0"><i class="bi bi-exclamation-triangle me-1"></i>' + (k.corto.fecha === C.hoy ? 'Hoy ya no le alcanza' : 'Desde el ' + fecha(k.corto.fecha) + ' no le alcanzaría') + ': le faltarían hasta <strong>' + dinero(k.corto.falta) + '</strong>. Cobre antes lo que le deben o deje para después lo que pueda esperar.</div>';
+        } else {
+            const cara = S.deudas.filter(d => d.saldo > 0 && d.tasa > 0).sort((a, b) => b.tasa - a.tasa)[0];
+            const consejo = k.libre < 1 ? '' : S.reserva === null || S.reserva < S.tipico.salidas ? ' Antes de gastarlo, guarde una parte para emergencias.' : cara ? ' También puede usar una parte para adelantar pagos de <strong>' + esc(cara.nombre) + '</strong>.' : '';
+            h += '<div class="alert alert-' + (k.libre < 1 ? 'warning' : 'success') + ' py-2 px-3 small mt-2 mb-0">' + (k.libre < 1 ? 'Le alcanza hasta el ' + fecha(k.hasta) + ', pero sin dinero libre para algo más.'
+                : 'Puede gastar hasta <strong>' + dinero(k.libre) + '</strong> sin quedarse corto hasta el ' + fecha(k.hasta) + ', aparte de lo que ya tiene previsto.' + consejo) + '</div>';
+        }
+        return tarjeta(TIT_CUENTAS, h, abrir('Actualizar'));
+    }
+    const filasCuentas = () => [...$('mfCuentasFilas').querySelectorAll('.mf-cuenta')];
+    const valCuenta = (f, k) => f.querySelector('[data-cta="' + k + '"]');
+    function agregarCuenta(x) {
+        const f = $('mfCuentaFila').content.firstElementChild.cloneNode(true);
+        f.dataset.id = x ? x.id : 0;
+        valCuenta(f, 'nombre').value = x ? x.nombre : '';
+        valCuenta(f, 'uso').value = x ? x.uso : 'diario';
+        valCuenta(f, 'saldo').value = x ? x.saldo : '';
+        $('mfCuentasFilas').append(f);
+        if (x && x.id && !C.perm.eliminar) f.querySelector('[data-mf]').classList.add('d-none');
+    }
+    const totalCuentas = () => { $('mfCuentasTotal').textContent = dinero(filasCuentas().reduce((a, f) => a + (parseFloat(valCuenta(f, 'saldo').value) || 0), 0)); };
+    function abrirCuentas() {
+        nuevoToken();
+        $('mfCuentasFilas').replaceChildren();
+        const l = S.cuentas ? S.cuentas.lista : [], k = conSaldo();
+        l.length ? l.forEach(agregarCuenta) : agregarCuenta();
+        $('mfCuentasNota').textContent = k && Math.abs(k.movido) >= 0.01 ? 'Según lo que anotó desde el ' + fecha(k.fecha) + ', hoy debería tener ' + dinero(k.disponible) + ' para gastar. Escriba lo que tiene de verdad.' : '';
+        totalCuentas();
+        modal('mfModalCuentas').show();
+    }
+    async function guardarCuentas() {
+        const cuentas = JSON.stringify(filasCuentas().map(f => ({ id: Number(f.dataset.id), nombre: valCuenta(f, 'nombre').value, uso: valCuenta(f, 'uso').value, saldo: valCuenta(f, 'saldo').value })));
+        const j = await guardar('guardarCuentasAjax', { cuentas, token_guardado: token }, 'mfModalCuentas', 'Saldos actualizados');
+        const d = j ? j.diferencia : null;
+        if (d === null || d === undefined || Math.abs(d) < 1) return;
+        const tipo = d < 0 ? 'gasto' : 'ingreso';
+        const r = await Swal.fire({ icon: 'info', titleText: 'Tiene ' + dinero(Math.abs(d)) + (d < 0 ? ' menos' : ' más') + ' de lo esperado', text: 'Quizás falta anotar un ' + tipo + '. Si lo anota ahora, sus saldos no cambian.',
+            showCancelButton: true, confirmButtonText: 'Anotar el ' + tipo, cancelButtonText: 'Dejarlo así' });
+        if (!r.isConfirmed) return;
+        abrirMov(tipo, null, null);
+        campo('mfMovForm', 'ya_en_saldo').value = 1;
+        $('mfMovMonto').value = Math.abs(d).toFixed(2);
+        $('mfMovRepetirCaja').classList.add('d-none');
+        $('mfMovFecha').max = C.hoy;
+    }
+
     function pintarSituacion() {
         const caja = $('mfPane-situacion');
         if (S.vacio) {
@@ -487,8 +582,8 @@
                 + '</td><td class="mfin-num fw-bold text-' + (h.resultado < 0 ? 'danger' : 'success') + '">' + dinero(h.resultado) + '</td></tr>').join('') + '</tbody></table>') : '';
         const luego = pintarPendientes(false);
         document.querySelectorAll('.tooltip').forEach(t => t.remove());   // el del gráfico que se va a repintar
-        caja.innerHTML = pintarRecomendado() + pintarAtender() + pintarAvisos() + '<div class="row g-3"><div class="col-lg-7">' + tarjeta('<i class="bi bi-speedometer2 me-2 text-primary"></i>Cómo está hoy', pintarSemaforo()) + tarjeta('<i class="bi bi-calendar-check me-2 text-primary"></i>Su mes: ' + mesTxt(S.mes.periodo), pintarMes(), '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="ver-mes" data-p="' + P + '">Ver detalle</button>') + pintarFuturo() + hist + '</div><div class="col-lg-5">'
-            + (luego ? tarjeta('<i class="bi bi-bell me-2 text-primary"></i>Por confirmar más adelante', luego) : '') + pintarSugeridos() + pintarPorCobrar() + tarjeta('<i class="bi bi-piggy-bank me-2 text-success"></i>Ahorros', reserva) + '</div></div>';
+        caja.innerHTML = pintarRecomendado() + pintarAtender() + pintarAvisos() + '<div class="row g-3"><div class="col-lg-7">' + tarjeta('<i class="bi bi-speedometer2 me-2 text-primary"></i>Cómo está hoy', pintarSemaforo()) + tarjeta('<i class="bi bi-calendar-check me-2 text-primary"></i>Su mes: ' + mesTxt(S.mes.periodo), pintarMes(), '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="ver-mes" data-p="' + P + '">Ver detalle</button>') + pintarFuturo() + hist + '</div><div class="col-lg-5">' + ($('mfModalCuentas') ? pintarCuentas() : '')
+            + (luego ? tarjeta('<i class="bi bi-bell me-2 text-primary"></i>Por confirmar más adelante', luego) : '') + pintarSugeridos() + pintarPorCobrar() + ($('mfModalCuentas') ? '' : tarjeta('<i class="bi bi-piggy-bank me-2 text-success"></i>Ahorros', reserva)) + '</div></div>';
     }
 
     // ── Recordatorios ──
@@ -530,7 +625,7 @@
     const ETAPAS = {
         frenar: ['Primero, deje de endeudarse', 'Hoy gasta más de lo que gana. No tome otra deuda y baje gastos con los valores sugeridos de «Mi situación».'],
         cumplir: ['Negocie antes de atrasarse', 'Ni bajando gastos le alcanza para todas las cuotas. Cubra primero lo esencial (vivienda, comida, salud) y pida ampliar el plazo de sus deudas antes de dejar de pagar.'],
-        proteger: ['Junte un pequeño ahorro primero', 'Le queda algo cada mes. Guarde el equivalente a un mes de gastos, para que un imprevisto no lo devuelva a la tarjeta. Si ya lo tiene, anótelo en «Ahorros».'],
+        proteger: ['Junte un pequeño ahorro primero', 'Le queda algo cada mes. Guarde el equivalente a un mes de gastos, para que un imprevisto no lo devuelva a la tarjeta. Si ya lo tiene, anótelo en «Mis cuentas».'],
         atacar: ['Es momento de atacar sus deudas', 'Ponga lo que le sobra en una sola deuda. Al terminarla, pase toda su cuota a la siguiente.']
     };
 
@@ -588,16 +683,16 @@
             caja.innerHTML = tarjeta(titulo, '<p class="text-muted text-center py-3 mb-0">Anote al menos un ingreso y sus gastos para ver los próximos meses.</p>');
             return;
         }
-        const ms = p.meses.slice(0, alcance), fin = ms[ms.length - 1], ahorro = S.reserva !== null;
+        const ms = p.meses.slice(0, alcance), fin = ms[ms.length - 1], ahorro = S.tiene !== null;
         const cobrar = S.por_cobrar.meses, pagar = S.por_pagar_enlazado.meses, hayC = ms.some(m => cobrar[m.periodo]), hayP = ms.some(m => pagar[m.periodo]);
         const sin = p.sin_dinero && p.sin_dinero <= fin.periodo ? p.sin_dinero : null;
-        const res = fin.acumulado < 0 ? 'Si sigue igual, en ' + meses(alcance) + ' le faltarían <strong class="text-danger">' + dinero(-fin.acumulado) + '</strong>.' : 'Si sigue igual, en ' + meses(alcance) + ' tendría <strong class="text-success">' + dinero(fin.acumulado) + '</strong>' + (ahorro ? ', contando sus ahorros.' : '.');
+        const res = fin.acumulado < 0 ? 'Si sigue igual, en ' + meses(alcance) + ' le faltarían <strong class="text-danger">' + dinero(-fin.acumulado) + '</strong>.' : 'Si sigue igual, en ' + meses(alcance) + ' tendría <strong class="text-success">' + dinero(fin.acumulado) + '</strong>' + (ahorro ? ', contando lo que tiene hoy.' : '.');
         const f = ms.map(m => '<tr><td class="text-nowrap">' + botonMes(m.periodo) + (m.terminan.length ? '<div class="text-success"><i class="bi bi-check-circle me-1"></i>Termina ' + m.terminan.map(esc).join(', ') + '</div>' : '') + '</td><td class="mfin-num">' + dinero(m.ingreso) + '</td><td class="mfin-num">' + dinero(m.gastos) + '</td><td class="mfin-num">' + dinero(m.cuotas)
             + '</td><td class="mfin-num text-' + (m.resultado < 0 ? 'danger' : 'success') + '">' + dinero(m.resultado) + '</td><td class="mfin-num fw-bold text-' + (m.acumulado < 0 ? 'danger' : 'body') + '">' + dinero(m.acumulado) + '</td>'
             + (hayC ? '<td class="mfin-num text-muted">' + (cobrar[m.periodo] ? dinero(cobrar[m.periodo]) : '') + '</td>' : '') + (hayP ? '<td class="mfin-num text-muted">' + (pagar[m.periodo] ? dinero(pagar[m.periodo]) : '') + '</td>' : '') + '</tr>').join('');
         caja.innerHTML = tarjetaTabla(titulo, TABLA + '<tr><th>Mes</th><th class="text-end">Entra</th><th class="text-end">Gasta</th><th class="text-end">Cuotas</th><th class="text-end">Le queda</th><th class="text-end">Acumulado</th>' + (hayC ? '<th class="text-end">Por cobrar</th>' : '') + (hayP ? '<th class="text-end">Compras por pagar</th>' : '') + '</tr></thead><tbody>' + f + '</tbody></table>', {
-            antes: res + (sin && ahorro && S.reserva > 0 ? ' Sus ahorros se acabarían en <strong>' + mesTxt(sin) + '</strong>.' : '') + (S.preliminar ? ' <span class="text-muted">Es preliminar: mejora cuando complete un mes.</span>' : ''),
-            pie: 'Repite un mes normal suyo, suma los pagos de sus recordatorios y descuenta cada deuda hasta que termina. Presione un mes para ver el detalle.' + (hayC || hayP ? ' Lo pendiente de cobrar y pagar es solo de referencia: ya está representado en sus promedios.' : ''),
+            antes: res + (sin && ahorro && S.tiene > 0 ? ' Lo que tiene se acabaría en <strong>' + mesTxt(sin) + '</strong>.' : '') + (S.preliminar ? ' <span class="text-muted">Es preliminar: mejora cuando complete un mes.</span>' : ''),
+            pie: 'Repite un mes normal suyo' + notaFijo() + ', suma los pagos de sus recordatorios y descuenta cada deuda hasta que termina. Presione un mes para ver el detalle.' + (hayC || hayP ? ' Lo pendiente de cobrar y pagar es solo de referencia: ya está representado en sus promedios.' : ''),
             extra: '<div class="btn-group btn-group-sm" role="group" aria-label="Meses">' + [3, 6, 12, 24].map(n => '<button type="button" class="btn btn-outline-primary' + (n === alcance ? ' active' : '') + '" data-mf="alcance" data-n="' + n + '">' + n + '</button>').join('') + '</div>'
         });
     }
@@ -675,7 +770,7 @@
                 + (t.estado !== 'rechazado' ? '<button type="button" class="btn btn-outline-secondary btn-sm" data-mf="rol-solicitar" data-id="' + t.id_empleado + '">' + (t.correo ? 'No uso ese correo' : 'Pedir aprobación a la empresa') + '</button>' : '') + '</div>' : '')) + '</div>').join('');
         $('mfPane-enlaces').innerHTML = '<div class="row g-3"><div class="col-lg-7">' + tarjeta('<i class="bi bi-link-45deg me-2 text-primary"></i>Ventas y compras', '<p class="small text-muted">Lo que cobre o pague en CaMaGaRe entra solo aquí, sin anotarlo otra vez. Las facturas y compras no se modifican.</p>'
             + (E.empresas.length > 1 ? '<div class="input-group input-group-sm mb-3"><span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span><input type="search" id="mfEmpBuscar" class="form-control shadow-none" maxlength="100" placeholder="Buscar empresa por nombre o RUC" aria-label="Buscar empresa" autocomplete="off" value="' + esc(buscaEmpresa) + '"></div>' : '')
-            + '<div id="mfEmpresas">' + lista + '</div>') + '</div><div class="col-lg-5">'
+            + '<div id="mfEmpresas">' + lista + '</div>' + (opcionIva('mfIvaEnlaces') ? '<div class="border-top pt-1 mt-3">' + opcionIva('mfIvaEnlaces') + '<div class="form-text mb-0">' + notaIva() + '</div></div>' : '')) + '</div><div class="col-lg-5">'
             + tarjeta('<i class="bi bi-cash-coin me-2 text-success"></i>Rol de pagos', rol || '<p class="small text-muted mb-0">No encontramos un empleado activo con su cédula. Anote su sueldo como ingreso y en «¿Se repite?» elija «Cada mes» o «Cada quincena».</p>') + '</div></div>';
     }
 
@@ -826,13 +921,37 @@
         if (f && Array.isArray(f.options)) f.options.splice(0, f.options.length, ...[...new Set(l.map(c => c.nombre))].map(n => ({ v: n, l: n })));
     }
 
-    function abrirMov(tipo, r) {
+    /** Qué ingreso es: el que ya recibió, el fijo o el que puede darse o no. '' = no se pregunta (gastos y ediciones). */
+    const claseIngreso = () => $('mfMovClase').classList.contains('d-none') ? '' : ['fijo', 'puede'].find(k => $('mfMovClase-' + k)?.checked) || 'recibi';
+    function ajustarClase() {
+        const c = claseIngreso(), puede = c === 'puede', rep = $('mfMovRepetir'), f = $('mfMovFecha');
+        $('mfMovClaseNota').textContent = { recibi: 'Un ingreso que ya tiene, como un servicio que le pagaron. Cuenta solo en su mes.', fijo: 'Lo que recibe siempre, como sueldo, honorarios o arriendo. Con esto calculamos si le alcanza.',
+            puede: 'Algo que se puede dar o no. No se suma hasta que marque que ya lo recibió.' }[c] || '';
+        $('mfMovFechaLbl').textContent = puede ? '¿Cuándo podría ser? *' : 'Fecha *';
+        $('mfMovDescLbl').textContent = puede ? '¿Qué espera recibir? *' : 'Descripción';
+        $('mfMovDesc').placeholder = puede ? 'Servicio para un cliente' : 'Opcional';
+        $('mfMovDesc').required = puede;
+        $('mfMovDesc').maxLength = puede ? 120 : 200;
+        $('mfMovCatCaja').classList.toggle('d-none', puede);
+        $('mfMovCat').required = !puede;
+        if (puede) $('mfCatNueva').classList.add('d-none');
+        rep.options[0].hidden = rep.options[0].disabled = c === 'fijo';
+        if (!c) return;
+        $('mfMovRepetirCaja').classList.toggle('d-none', c !== 'fijo');
+        rep.value = c === 'fijo' ? rep.value || 'mes' : '';
+        f.max = c === 'recibi' ? C.hoy : '';
+        if (c === 'recibi' && f.value > C.hoy) f.value = C.hoy;
+        if (c === 'fijo') ajustarFuturo();
+    }
+
+    /** clase: con cuál empieza un ingreso nuevo; null = no preguntarlo. */
+    function abrirMov(tipo, r, clase = 'recibi') {
         const f = $('mfMovForm');
         f.reset();
         nuevoToken();
         campo('mfMovForm', 'id').value = r ? r.id : '';
         campo('mfMovForm', 'tipo').value = tipo;
-        campo('mfMovForm', 'id_recordatorio').value = campo('mfMovForm', 'fecha_recordatorio').value = '';
+        campo('mfMovForm', 'id_recordatorio').value = campo('mfMovForm', 'fecha_recordatorio').value = campo('mfMovForm', 'ya_en_saldo').value = '';
         $('mfMovTitulo').textContent = (r ? 'Modificar ' : 'Nuevo ') + tipo;
         $('mfMovCatLbl').textContent = tipo === 'ingreso' ? '¿De dónde viene? *' : '¿En qué? *';
         $('mfMovFecha').value = r ? r.fecha : C.hoy;
@@ -846,6 +965,9 @@
         $('mfMovTarjetaCaja').classList.toggle('d-none', tipo !== 'gasto' || !tarjetas.length);
         $('mfMovRepetirCaja').classList.toggle('d-none', !!(r && r.id_fijo));
         $('mfMovFecha').max = r ? C.hoy : '';
+        $('mfMovClase').classList.toggle('d-none', tipo !== 'ingreso' || !!r || clase === null);
+        if (clase && $('mfMovClase-' + clase)) $('mfMovClase-' + clase).checked = true;
+        ajustarClase();
         ajustarFuturo();
         $('mfMovEliminar')?.classList.toggle('d-none', !r);
         f.querySelector('[type=submit]').classList.toggle('d-none', !!r && !C.perm.actualizar);
@@ -855,6 +977,7 @@
     /** Con fecha futura solo se puede programar algo que se repite. */
     const esFuturo = () => !$('mfMovFecha').max && $('mfMovFecha').value > C.hoy;
     function ajustarFuturo() {
+        if (claseIngreso() === 'puede') return;
         const si = esFuturo(), rep = $('mfMovRepetir');
         if (si && !rep.value) rep.value = 'mes';
         const dia = Number($('mfMovFecha').value.slice(8)), [a, m] = $('mfMovFecha').value.split('-'), fin = dia > 15 && dia === new Date(a, m, 0).getDate();
@@ -867,7 +990,7 @@
 
     /** Registrar lo que recordaba: el mismo formulario de ingreso o gasto, que al guardar lo deja hecho. */
     function abrirMovRec(x) {
-        abrirMov(x.tipo === 'cobrar' ? 'ingreso' : 'gasto');
+        abrirMov(x.tipo === 'cobrar' ? 'ingreso' : 'gasto', null, null);
         campo('mfMovForm', 'id_recordatorio').value = x.id;
         campo('mfMovForm', 'fecha_recordatorio').value = x.fecha;
         $('mfMovMonto').value = x.monto !== null ? x.monto.toFixed(2) : '';
@@ -1087,6 +1210,7 @@
                 if (tipo === 'compra' && r.meses_ahorro && r.plazo > 1) texto += ' Si en vez de eso ahorra lo que le queda, puede comprarlo sin deuda en ' + meses(r.meses_ahorro) + '.';
                 if (deuda && r.veredicto === 'no' && r.cuota_max > 0) texto += ' La cuota que hoy puede pagar es de hasta ' + dinero(r.cuota_max) + '.';
             }
+            if (r.seguro) texto += ' Se calcula solo con sus ingresos fijos.' + (deuda && res < 0 && r.otros + res >= 0 ? ' Con los otros que suele recibir le alcanzaría, pero si un mes no se dan, igual tendrá que pagar la cuota.' : '');
             const fila = (t, x, y) => '<tr><td>' + t + '</td><td class="mfin-num">' + x + '</td><td class="mfin-num fw-bold">' + y + '</td></tr>';
             const cuotas = s => s.indicadores.cuotas ? pct(s.indicadores.cuotas.valor) : '0.0 %';
             $('mfSimResultado').innerHTML = '<div class="card border-0 shadow-sm rounded-3">' + cabecera('<i class="bi bi-calculator me-2 text-primary"></i>Resultado') + '<div class="card-body p-3"><div class="d-flex align-items-center gap-3 mb-3">' + luz(color, { si: 'bi-check-lg', cuidado: 'bi-exclamation-lg', no: 'bi-x-lg' }[r.veredicto]) + '<div><div class="fw-bold fs-6">' + titulo + '</div><div class="small">' + texto + '</div></div></div>'
@@ -1106,8 +1230,9 @@
     // ── Acciones ──
     const ACCIONES = {
         nuevo: b => {
-            abrirMov(b.dataset.tipo);
-            if (b.closest('#mfPane-mes') && mesVer !== P) { $('mfMovFecha').value = mesVer + '-01'; ajustarFuturo(); }
+            const fut = b.closest('#mfPane-mes') && mesVer !== P;
+            abrirMov(b.dataset.tipo, null, b.dataset.clase || (fut ? 'fijo' : 'recibi'));
+            if (fut) { $('mfMovFecha').value = mesVer + '-01'; ajustarFuturo(); }
         },
         'ver-mes': b => {
             mesVer = b.dataset.p;
@@ -1232,6 +1357,9 @@
         'nueva-deuda': () => abrirDeuda(),
         'editar-deuda': b => $('mfModalDeuda') && abrirDeuda(S.deudas.find(x => x.id == b.dataset.id)),
         'eliminar-deuda': async () => { if (await preguntar('¿Eliminar esta deuda?', 'Los pagos que ya registró se conservan. Si la terminó de pagar, no hace falta eliminarla.', 'Sí, eliminar')) guardar('eliminarDeudaAjax', { id: campo('mfDeudaForm', 'id').value }, 'mfModalDeuda', 'Deuda eliminada'); },
+        cuentas: () => abrirCuentas(),
+        'agregar-cuenta': () => { agregarCuenta(); filasCuentas().pop().querySelector('input').focus(); },
+        'quitar-cuenta': b => { b.closest('.mf-cuenta').remove(); totalCuentas(); },
         reserva: async () => {
             const r = await Swal.fire({ title: '¿Cuánto tiene ahorrado?', input: 'number', inputValue: S.reserva === null ? '' : S.reserva, inputAttributes: { min: 0, step: '0.01', inputmode: 'decimal' }, text: 'Solo el dinero que podría usar en una emergencia.', showCancelButton: true, confirmButtonText: 'Guardar', cancelButtonText: 'Cancelar' });
             if (r.isConfirmed) guardar('guardarReservaAjax', { reserva: r.value }, null, 'Guardado');
@@ -1287,6 +1415,12 @@
             if (r.isConfirmed) abrirMovRec(x);
             else if (r.isDenied) hecho();
         },
+        'no-se-dio': async b => {
+            const x = recordatorio(b), f = mesSiguiente(x.fecha > C.hoy ? x.fecha : C.hoy);
+            const r = await Swal.fire({ icon: 'question', titleText: x.titulo, text: '¿Ya no lo espera o puede darse después?', showCancelButton: true, cancelButtonText: 'Cancelar', showConfirmButton: C.perm.actualizar, confirmButtonText: 'Pasar al ' + fecha(f), showDenyButton: C.perm.eliminar, denyButtonText: 'Ya no lo espero' });
+            if (r.isConfirmed) guardar('guardarRecordatorioAjax', { id: x.id, tipo: x.tipo, titulo: x.titulo, a_quien: x.a_quien || '', monto: x.monto, fecha: f, repite: x.repite, anticipacion: x.anticipacion }, null, 'Pasó al ' + fecha(f));
+            else if (r.isDenied) guardar('eliminarRecordatorioAjax', { id: x.id }, null, 'Quitado');
+        },
         'posponer-rec': async b => {
             const r = await Swal.fire({ title: '¿Cuándo se lo recordamos?', text: 'La fecha en que vence no cambia.', input: 'select', inputOptions: C.posponer, inputValue: '1', showCancelButton: true, confirmButtonText: 'Guardar', cancelButtonText: 'Cancelar' });
             if (r.isConfirmed) guardar('posponerRecordatorioAjax', { id: b.dataset.id, dias: r.value }, null, 'Se lo recordaremos después');
@@ -1317,9 +1451,13 @@
         const f = ev.target, cual = f.getAttribute('id'), d = new FormData(f);
         d.append('token_guardado', token);
         if (cual === 'mfSimForm') return simular();
+        if (cual === 'mfMovForm' && claseIngreso() === 'puede') {
+            return guardar('guardarRecordatorioAjax', { tipo: 'cobrar', titulo: $('mfMovDesc').value, monto: $('mfMovMonto').value, fecha: $('mfMovFecha').value, repite: 'no', anticipacion: 0, token_guardado: token }, 'mfModalMov', 'Anotado como posible');
+        }
         if (cual === 'mfMovForm') return guardar('guardarMovimientoAjax', d, 'mfModalMov', esFuturo() ? 'Quedó programado' : 'Guardado');
         if (cual === 'mfDeudaForm') return guardar('guardarDeudaAjax', d, 'mfModalDeuda', 'Deuda guardada').then(ok => { if (ok) limpiarSim(); });
         if (cual === 'mfRecForm') return guardar('guardarRecordatorioAjax', d, 'mfModalRec', 'Guardado');
+        if (cual === 'mfCuentasForm') return guardarCuentas();
         if (cual === 'mfFijoForm') return guardar('guardarFijoAjax', d, 'mfModalFijo', 'Guardado');
         if (cual === 'mfPagoForm') return guardar(pagoDe.que === 'deuda' ? 'pagarDeudaAjax' : 'confirmarFijoAjax', d, 'mfModalPago', 'Guardado');
     });
@@ -1348,6 +1486,7 @@
         }
         if (ev.target.dataset.cat) catEditada(ev.target);
         if (ev.target.id === 'mfMesVer') { mesVer = ev.target.value; mesFilas = null; cargarMes(); }
+        if (ev.target.name === 'clase') ajustarClase();
         if (ev.target.id === 'mfMovFecha' || ev.target.id === 'mfMovRepetir') ajustarFuturo();
         if (ev.target.id === 'mfPagoYa') ajustarPago();
         if (ev.target.id === 'mfDeudaYa') ajustarYaPago();
@@ -1355,10 +1494,17 @@
         if (ev.target.id === 'mfDeudaPago') revisarDeuda();
         if (ev.target.id === 'mfSimTipo') ajustarSim();
         if (ev.target.id === 'mfRecTipo') ajustarRec();
+        if (ev.target.matches('[data-iva]')) {
+            const con = ev.target.checked;
+            if (!await guardar('conIvaAjax', { activo: con ? 1 : 0 }, null, con ? 'Ahora ve sus valores con IVA' : 'Ahora ve sus valores sin IVA')) ev.target.checked = !con;
+            else if (con) Swal.fire({ icon: 'info', titleText: 'Valores con IVA', text: notaIva(), confirmButtonText: 'Entendido' });
+            if (E) pintarEnlaces();
+        }
         if (ev.target.id === 'mfAvisoCorreo' && !await guardar('avisoCorreoAjax', { activo: ev.target.checked ? 1 : 0 }, null, ev.target.checked ? 'Correo activado' : 'Correo apagado')) pintarRecordatorios();
     });
     let espera;
     raiz.addEventListener('input', ev => { if (ev.target.classList?.contains('mf-tabla')) { leerTabla(); unoDeDos(); revisarDeuda(); } if (['mfDeudaSaldo', 'mfDeudaTasa', 'mfDeudaCuota', 'mfDeudaSeguros'].includes(ev.target.id)) revisarDeuda(); if (['mfDeudaCuota', 'mfDeudaPlazo'].includes(ev.target.id)) unoDeDos(); if (ev.target.id === 'mfEmpBuscar') { buscaEmpresa = ev.target.value; pintarEnlaces(true); } });
+    $('mfCuentasFilas')?.addEventListener('input', totalCuentas);
     $('mfDebenBuscar')?.addEventListener('input', pintarDeben);
     $('mfDebenVencido')?.addEventListener('change', pintarDeben);
     $('mfDocsBuscar')?.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(listarDocs, 350); });

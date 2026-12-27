@@ -92,8 +92,60 @@ class MisFinanzasRepository extends BaseRepository
 
     // ─── Perfil y categorías ───────────────────────────────────────────────
 
+    // ─── Cuentas ───────────────────────────────────────────────────────────
+
+    private ?bool $conCuentas = null;
+
+    /** ¿Ya se aplicó database/2027-01-02_mis_finanzas_cuentas.sql? */
+    public function conCuentas(): bool
+    {
+        return $this->conCuentas ??= $this->tablaExiste('mf_cuentas');
+    }
+
+    public function cuentas(int $idUsuario): array
+    {
+        return $this->conCuentas() ? $this->filas('SELECT id, nombre, uso, saldo, fecha, ultimo_mov FROM mf_cuentas
+                                                    WHERE id_usuario = :u AND eliminado = false ORDER BY uso DESC, id', [':u' => $idUsuario]) : [];
+    }
+
+    public function crearCuenta(int $idUsuario, array $datos): int
+    {
+        return $this->insertar('mf_cuentas', $idUsuario, $datos);
+    }
+
+    public function actualizarCuenta(int $id, int $idUsuario, array $datos): bool
+    {
+        return $this->actualizar('mf_cuentas', $id, $idUsuario, $datos);
+    }
+
+    public function eliminarCuenta(int $id, int $idUsuario): bool
+    {
+        return $this->eliminar('mf_cuentas', $id, $idUsuario);
+    }
+
+    public function ultimoMovimiento(int $idUsuario): int
+    {
+        return (int) $this->fila('SELECT COALESCE(MAX(id), 0) AS m FROM mf_movimientos WHERE id_usuario = :u', [':u' => $idUsuario])['m'];
+    }
+
+    /**
+     * Lo que entró menos lo que salió desde que dijo sus saldos. Comprar con tarjeta no saca dinero; pagarla, sí.
+     * Lo enlazado de ese mismo día se da por incluido en el saldo.
+     */
+    public function movidoDesde(int $idUsuario, string $fecha, int $ultimoMov): float
+    {
+        return (float) $this->fila("SELECT COALESCE(SUM(CASE WHEN m.tipo = 'ingreso' THEN m.monto WHEN m.tipo = 'pago' OR m.id_deuda IS NULL THEN -m.monto ELSE 0 END), 0) AS v
+                                      FROM {$this->origen()} WHERE m.fecha > :f OR (m.fecha = :f2 AND m.origen IS NULL AND m.id > :m)",
+            [':u' => $idUsuario, ':f' => $fecha, ':f2' => $fecha, ':m' => $ultimoMov])['v'];
+    }
+
+    /** Ahorros para emergencias; null = no lo ha dicho. */
     public function reserva(int $idUsuario): ?float
     {
+        if ($this->conCuentas()) {
+            $a = array_filter($this->cuentas($idUsuario), static fn (array $c): bool => $c['uso'] === 'ahorro');
+            return $a ? round(array_sum(array_column($a, 'saldo')), 2) : null;
+        }
         $r = $this->fila('SELECT reserva FROM mf_perfil WHERE id_usuario = :u AND eliminado = false', [':u' => $idUsuario]);
         return isset($r['reserva']) ? (float) $r['reserva'] : null;
     }
@@ -101,6 +153,12 @@ class MisFinanzasRepository extends BaseRepository
     public function guardarReserva(int $idUsuario, ?float $reserva): int
     {
         return $this->guardarPerfil($idUsuario, ['reserva' => $reserva]);
+    }
+
+    /** Contar las ventas y compras enlazadas con IVA. */
+    public function guardarConIva(int $idUsuario, bool $conIva): int
+    {
+        return $this->guardarPerfil($idUsuario, ['con_iva' => $conIva ? 'true' : 'false']);
     }
 
     private function guardarPerfil(int $idUsuario, array $datos): int
@@ -265,7 +323,7 @@ class MisFinanzasRepository extends BaseRepository
     private function origen(): string
     {
         $propios = "SELECT id, tipo, id_categoria, id_fijo, id_deuda, fecha, periodo, monto, capital, interes, descripcion,
-                           NULL::varchar AS origen, NULL::varchar AS documento, NULL::int AS id_documento, NULL::int AS id_empresa, NULL::varchar AS empresa
+                           NULL::varchar AS origen, NULL::varchar AS documento, NULL::int AS id_documento, NULL::int AS id_empresa, NULL::varchar AS empresa, false AS estable
                       FROM mf_movimientos WHERE id_usuario = :u AND eliminado = false";
         return '(' . $propios . ($this->enlazados !== '' ? " UNION ALL {$this->enlazados}" : '') . ') m';
     }
@@ -308,7 +366,7 @@ class MisFinanzasRepository extends BaseRepository
     public function movimientosDesde(int $idUsuario, string $periodo): array
     {
         return $this->filas("SELECT m.id, m.tipo, m.id_categoria, m.id_fijo, m.id_deuda, m.fecha, to_char(m.periodo, 'YYYY-MM') AS periodo,
-                                    m.monto, m.descripcion, d.tipo AS deuda_tipo, m.origen
+                                    m.monto, m.descripcion, d.tipo AS deuda_tipo, m.origen, m.estable
                                FROM {$this->origen()}
                                LEFT JOIN mf_deudas d ON d.id = m.id_deuda
                               WHERE m.periodo >= :p",

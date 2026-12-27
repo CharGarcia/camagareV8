@@ -304,9 +304,13 @@ final class MisFinanzasCalculo
             'total' => round(array_sum(array_column($bajar, 'menos')), 2)] : null;
         $p = [];
 
+        $seguro = !empty($t['seguro']);
         if ($t['resultado'] < 0) {
+            if ($seguro) {
+                $p[] = ['que' => 'otros', 'monto' => -$t['resultado'], 'suele' => $t['otros']];
+            }
             $paso && $p[] = $paso;
-            if ($s['sugerencia']['falta'] > 0) {
+            if ($s['sugerencia']['falta'] > 0 && !$seguro) {
                 $p[] = ['que' => 'falta', 'monto' => (float) $s['sugerencia']['falta'], 'cuotas' => $t['cuotas'] > 0, 'solo' => $paso === null];
             }
             if ($s['por_cobrar']['vencido'] > 0) {
@@ -323,6 +327,12 @@ final class MisFinanzasCalculo
             $p[] = ['que' => 'este_mes', 'monto' => -$cierre];
         }
         $sobra = floor($t['resultado']);
+        // Lo fijo ya cubre el mes: lo que entró de otros ingresos se puede destinar completo.
+        $extra = $seguro ? floor(min($m['otros_hecho'], $cierre)) : 0.0;
+        if ($extra >= 1) {
+            $d = self::destinoSobrante($s, max(1.0, $sobra));
+            $p[] = ['que' => 'extra', 'monto' => $extra, 'deuda' => $d['que'] === 'deuda' ? $d['nombre'] : null];
+        }
         if ($sobra >= 1) {
             $p[] = self::destinoSobrante($s, $sobra);
         }
@@ -420,6 +430,39 @@ final class MisFinanzasCalculo
                 'acumulado' => $acum, 'deuda' => round(array_sum(array_column($deudas, 'saldo')), 2), 'terminan' => $terminan];
         }
         return ['meses' => $out, 'sin_dinero' => $sin];
+    }
+
+    // ─── Dinero disponible ─────────────────────────────────────────────────
+
+    /**
+     * Recorre día a día el dinero que tiene: lo que recibe y paga en su fecha, y lo variable repartido entre los días.
+     *
+     * @param list<array{fecha:string, monto:float}> $eventos positivo = recibe; negativo = paga
+     * @param array<string, array{desde:string, ingreso:float, gasto:float}> $diario período => lo variable de cada día, desde ese día
+     * @return array{corto:?array{fecha:string, falta:float}, libre:float}
+     *         corto = primer día sin dinero y lo máximo que faltaría; libre = lo que puede gastar sin llegar a eso, sin confiar en ingresos aproximados
+     */
+    public static function caja(float $saldo, string $hoy, string $hasta, array $eventos, array $diario): array
+    {
+        $dia = [];
+        foreach ($eventos as $e) {
+            $dia[$e['fecha']] = ($dia[$e['fecha']] ?? 0) + $e['monto'];
+        }
+        $seguro = $saldo;
+        $min = $minSeguro = null;
+        $corto = null;
+        for ($f = $hoy; $f <= $hasta; $f = date('Y-m-d', strtotime($f . ' +1 day'))) {
+            $v = $diario[substr($f, 0, 7)] ?? null;
+            $v = $v && $f >= $v['desde'] ? $v : ['ingreso' => 0.0, 'gasto' => 0.0];
+            $saldo += ($dia[$f] ?? 0) + $v['ingreso'] - $v['gasto'];
+            $seguro += ($dia[$f] ?? 0) - $v['gasto'];
+            if ($saldo < -0.005 && $corto === null) {
+                $corto = $f;
+            }
+            $min = min($min ?? $saldo, $saldo);
+            $minSeguro = min($minSeguro ?? $seguro, $seguro);
+        }
+        return ['corto' => $corto !== null ? ['fecha' => $corto, 'falta' => round(-$min, 2)] : null, 'libre' => round(max(0.0, (float) $minSeguro), 2)];
     }
 
     // ─── ¿Qué pasa si…? ────────────────────────────────────────────────────

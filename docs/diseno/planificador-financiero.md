@@ -80,12 +80,12 @@ Cualquier documento enlazado se puede excluir.
 | Factura cobrada | Ingreso, en la fecha y por el monto del **cobro** |
 | Factura pendiente | **Ingreso esperado** en su vencimiento; no cuenta como dinero disponible |
 | Cobro parcial | Lo cobrado es ingreso; el saldo queda como esperado |
-| IVA de la venta | No es ingreso del usuario: se descuenta en proporción a lo cobrado |
+| IVA de la venta | No es ingreso del usuario: se descuenta en proporción a lo cobrado, salvo que active «con IVA» (`mf_perfil.con_iva`) |
 | Retención o nota de crédito | No es dinero recibido: baja lo que falta por cobrar |
 | Compra pagada | Gasto, en la fecha del pago |
 | Compra pendiente | **Pago por vencer** |
 | Compra personal | Valor completo, con IVA |
-| Compra del negocio | Sin IVA cuando da crédito tributario |
+| Compra del negocio | Sin IVA cuando da crédito tributario, salvo que active «con IVA» |
 | Documento anulado o eliminado | Desaparece solo |
 
 ### 3.4 Reglas
@@ -222,13 +222,34 @@ Fases: el plan de deudas va en la 1; las ideas de ingresos por ventas, en la 2; 
 Reutiliza `app/Services/Ia/` y los créditos existentes. PHP calcula y la IA explica. Se pide permiso antes
 de enviar datos y no se mandan cédula, clientes ni proveedores. El módulo funciona completo sin IA.
 
+### Ingresos seguros y posibles (hecho, 27-12-2026)
+
+El mes típico usa solo el ingreso seguro: fijos, sueldo del rol y clientes «Contar siempre». Lo demás cuenta en su mes o se
+muestra aparte. Sin ingresos seguros se usa la mediana de lo recibido. Lo posible es un recordatorio `cobrar`, sin tabla nueva.
+
+### Propuesta: «¿Qué pasa si…?» con unir deudas e IA (27-12-2026, por aprobar)
+
+**Parte 1, sin IA: opción «Unir mis deudas en un préstamo».** Se marcan las deudas a cancelar y se escriben monto, tasa,
+meses, gastos del préstamo nuevo y costo de cancelar antes. PHP compara seguir como hoy contra unirlas: cuota mensual, interés y
+gastos hasta terminar, fecha final, semáforo y meses cortos. Veredicto: conviene (baja la cuota y el costo total), alivia el
+mes pero cuesta más, o no conviene. Además da la tasa máxima y el plazo máximo con los que sigue conviniendo.
+
+**Parte 2, con IA: escribirlo con sus palabras.** La IA identifica qué quiere hacer, pregunta lo que falte, pide el cálculo a
+PHP con herramientas de solo lectura (`IaProviderHerramientasInterface`) y explica el resultado.
+- La IA no calcula ni registra nada; las cifras de la pantalla las pone PHP, no el texto de la IA.
+- Se envía: ingresos y gastos del mes por categoría, y saldo, tasa y cuota de cada deuda como «Deuda 1», «Deuda 2». No se envía
+  nombre, cédula, correo, bancos, clientes ni proveedores. Permiso previo, que se puede retirar.
+- Clave de CaMaGaRe, no la de la empresa: así el empleador no ve nada. La conversación no se guarda; del consumo solo queda el costo.
+- Tope de consultas por persona y tope mensual en dólares, como el asistente de Estados Financieros.
+
 ## 6. Datos
 
 Tablas nuevas, por `id_usuario`, con los campos de auditoría de CLAUDE.md §5:
 
 | Tabla | Guarda |
 |---|---|
-| `mf_perfil` | Ahorros disponibles (opcional). En la fase 4, el permiso de IA |
+| `mf_perfil` | En la fase 4, el permiso de IA. `reserva` ya no se usa: pasó a `mf_cuentas` |
+| `mf_cuentas` | Lo que tiene hoy en cada cuenta: para gastar o de ahorro. Sin números de cuenta |
 | `mf_categorias` | Generales (`id_usuario` vacío) y propias, con tipo: fija, ajustable o prescindible |
 | `mf_movimientos` | Ingresos, gastos y pagos de deudas |
 | `mf_fijos` | Los que se repiten cada mes |

@@ -17,7 +17,7 @@ use PDO;
  * Mis Finanzas — enlaces con ventas, compras y rol de pagos. SOLO LEE esos documentos: nunca los modifica.
  *
  * Una «fuente» es un enlace vigente con sus permisos ya resueltos por MisFinanzasEnlacesService:
- *   id_empresa, empresa, tipo (ventas|compras|rol), modo, alcance, desde, id_empleado,
+ *   id_empresa, empresa, tipo (ventas|compras|rol), modo, alcance, desde, id_empleado, con_iva (cómo quiere ver los valores),
  *   docs => [FACTURA|RECIBO|COMPRA|LIQUIDACION => bool solo_propios]
  * Los enteros y las fechas de las fuentes se interpolan ya tipados: salen de la base, no de la petición.
  */
@@ -45,6 +45,20 @@ class MisFinanzasEnlacesRepository extends BaseRepository
     public function conFijos(): bool
     {
         return $this->conFijos ??= $this->tablaExiste('mf_enlaces_fijos');
+    }
+
+    private ?bool $conOpcionIva = null;
+
+    /** ¿Ya se aplicó database/2027-01-03_mis_finanzas_con_iva.sql? Sin ella todo se cuenta sin IVA, como antes. */
+    public function conOpcionIva(): bool
+    {
+        return $this->conOpcionIva ??= $this->columnaExiste('mf_perfil', 'con_iva');
+    }
+
+    /** ¿El usuario quiere sus ventas y compras con IVA? null = todavía no se puede elegir. */
+    public function conIva(int $idUsuario): ?bool
+    {
+        return $this->conOpcionIva() ? !empty($this->filas('SELECT con_iva FROM mf_perfil WHERE id_usuario = :u AND eliminado = false', [':u' => $idUsuario])[0]['con_iva']) : null;
     }
 
     private function filas(string $sql, array $p = []): array
@@ -106,9 +120,12 @@ class MisFinanzasEnlacesRepository extends BaseRepository
 
     // ─── Piezas SQL ────────────────────────────────────────────────────────
 
-    /** Documento del que sale el dinero: tabla, IVA, vigencia y quién lo creó. $a = alias. */
-    private function doc(string $documento, string $a): array
+    /** Documento del que sale el dinero: tabla, IVA, vigencia y quién lo creó. $a = alias; $conIva = contar el valor completo. */
+    private function doc(string $documento, string $a, bool $conIva = false): array
     {
+        if ($conIva) {
+            return ['factor' => '1'] + $this->doc($documento, $a);
+        }
         $iva = "GREATEST(0, {$a}.importe_total - {$a}.total_sin_impuestos - COALESCE({$a}.total_ice, 0) - COALESCE({$a}.propina, 0)";
         $sinIva = "(CASE WHEN {$a}.importe_total > 0 THEN 1 - {$iva}) / {$a}.importe_total ELSE 1 END)";
         $num = "{$a}.establecimiento || '-' || {$a}.punto_emision || '-' || {$a}.secuencial";
@@ -201,6 +218,7 @@ class MisFinanzasEnlacesRepository extends BaseRepository
 
     /**
      * SELECT con las mismas columnas de mf_movimientos que usan el listado y los cálculos, más el origen.
+     * estable = llega todos los meses: el sueldo del rol y los clientes marcados «Contar siempre».
      * Vacío si no hay nada enlazado.
      */
     public function sqlMovimientos(array $fuentes, int $idUsuario, array $cat): string
@@ -215,12 +233,12 @@ class MisFinanzasEnlacesRepository extends BaseRepository
                 continue;
             }
             foreach (array_keys($f['docs']) as $documento) {
-                $d = $this->doc($documento, 'v');
+                $d = $this->doc($documento, 'v', !empty($f['con_iva']));
                 $ing = $f['tipo'] === 'ventas';
                 $partes[] = "SELECT -m0.id AS id, '" . ($ing ? 'ingreso' : 'gasto') . "'::varchar AS tipo, " . self::categoria($documento, 'v', $cat) . " AS id_categoria, NULL::int AS id_fijo, NULL::int AS id_deuda,
                                     m0.fecha, date_trunc('month', m0.fecha)::date AS periodo, ROUND(COALESCE(m0.monto_pleno, m0.monto_linea) * {$d['factor']}, 2) AS monto,
                                     NULL::numeric AS capital, NULL::numeric AS interes, LEFT(COALESCE({$d['nombre']}, '') || ' · ' || {$d['num']}, 200) AS descripcion,
-                                    '{$f['tipo']}'::varchar AS origen, '{$documento}'::varchar AS documento, v.id AS id_documento, {$emp} AS id_empresa, {$nombre}::varchar AS empresa
+                                    '{$f['tipo']}'::varchar AS origen, '{$documento}'::varchar AS documento, v.id AS id_documento, {$emp} AS id_empresa, {$nombre}::varchar AS empresa, (fj.id IS NOT NULL) AS estable
                                FROM (" . self::dinero($ing, $emp, $desde, "'{$documento}'") . ") m0
                                JOIN {$d['tabla']} v ON v.id = m0.id_doc
                                {$d['tercero']}
@@ -244,7 +262,7 @@ class MisFinanzasEnlacesRepository extends BaseRepository
                    FROM novedades n WHERE n.id_empleado = {$idEmpleado} AND n.id_empresa = {$emp} AND n.tipo_codigo::text IN ('3', '15') AND n.eliminado = false AND COALESCE(n.tipo_ambiente, '2') = '2'";
         return "SELECT -m0.id AS id, 'ingreso'::varchar AS tipo, {$cat['sueldo']} AS id_categoria, NULL::int AS id_fijo, NULL::int AS id_deuda, m0.fecha, date_trunc('month', m0.fecha)::date AS periodo,
                        ROUND(COALESCE(m0.monto_pleno, m0.monto_linea), 2) AS monto, NULL::numeric AS capital, NULL::numeric AS interes, LEFT(s.d || ' · ' || {$nombre}, 200) AS descripcion,
-                       'rol'::varchar AS origen, s.t::varchar AS documento, s.id AS id_documento, {$emp} AS id_empresa, {$nombre}::varchar AS empresa
+                       'rol'::varchar AS origen, s.t::varchar AS documento, s.id AS id_documento, {$emp} AS id_empresa, {$nombre}::varchar AS empresa, (s.t IN ('ROL', 'ANTICIPO')) AS estable
                   FROM (" . self::dinero(false, $emp, $desde, "'ROL','DECIMO_TERCERO','DECIMO_CUARTO','UTILIDADES','ANTICIPO'") . ") m0
                   JOIN ({$docs}) s ON s.t = m0.tipo_documento AND s.id = m0.id_doc";
     }
@@ -264,7 +282,7 @@ class MisFinanzasEnlacesRepository extends BaseRepository
 
     /**
      * Documentos enlazados con saldo, emitidos desde la fecha del enlace. Mismo saldo que Cuentas por
-     * cobrar y Cuentas por pagar; «neto» es la parte que cuenta para el usuario (sin IVA si corresponde).
+     * cobrar y Cuentas por pagar; «neto» es la parte que cuenta para el usuario (sin IVA, salvo que el usuario pida verlo con IVA).
      */
     public function pendientes(array $f, int $idUsuario, array $cat): array
     {
@@ -272,7 +290,7 @@ class MisFinanzasEnlacesRepository extends BaseRepository
         $emp = (int) $f['id_empresa'];
         $desde = date('Y-m-d', strtotime($f['desde']));
         foreach (array_keys($f['docs'] ?? []) as $documento) {
-            $d = $this->doc($documento, 'v');
+            $d = $this->doc($documento, 'v', !empty($f['con_iva']));
             $where = $this->whereDoc($f, $documento, $d, 'v', $idUsuario) . ' AND ' . self::incluido($f, $documento, 'v') . " AND v.fecha_emision >= '{$desde}'";
             $extraCol = match ($documento) {
                 'FACTURA' => ', v.id_empresa, ' . AbonosVentaSql::numFactura('v') . ' AS num_norm',

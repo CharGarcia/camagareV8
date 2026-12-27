@@ -91,6 +91,8 @@ class MisFinanzasController extends BaseModuloController
             'anticipacion' => MisFinanzasRules::ANTICIPACION,
             'posponer'    => MisFinanzasRules::POSPONER,
             'conSeguros'  => $disponible && $this->service->conSeguros(),
+            'conCuentas'  => $disponible && $this->service->conCuentas(),
+            'usosCuenta'  => MisFinanzasRules::USOS_CUENTA,
             'conCategorias' => $disponible && $this->service->conCategorias(),
             'categorias'  => $disponible ? $this->service->categorias($this->idUsuario()) : [],
             'tiposDeuda'  => MisFinanzasRules::TIPOS_DEUDA,
@@ -248,6 +250,13 @@ class MisFinanzasController extends BaseModuloController
         });
     }
 
+    public function guardarCuentasAjax(): void
+    {
+        $this->requireCrear();
+        $this->requireActualizar();
+        $this->responder(fn (): array => ['diferencia' => $this->service->guardarCuentas($this->idUsuario(), $this->idEmpresa(), $_POST, !empty($this->getPermisos()['eliminar']))]);
+    }
+
     public function guardarReservaAjax(): void
     {
         $this->requireCrear();
@@ -351,6 +360,16 @@ class MisFinanzasController extends BaseModuloController
     {
         $this->requireLeer();
         $this->responder(fn (): array => ['data' => $this->enlaces->configuracion($this->idUsuario())]);
+    }
+
+    /** Cómo quiere ver sus propios valores: basta con poder ver el módulo. */
+    public function conIvaAjax(): void
+    {
+        $this->requireLeer();
+        $this->responder(function (): array {
+            $this->enlaces->guardarConIva($this->idUsuario(), !empty($_POST['activo']));
+            return [];
+        });
     }
 
     public function documentosAjax(): void

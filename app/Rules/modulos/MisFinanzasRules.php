@@ -10,6 +10,7 @@ class MisFinanzasRules
     public const MONTO_MAX = 9999999.99;
     public const PLAZO_MAX = 360;
 
+    public const USOS_CUENTA = ['diario' => 'Para gastar', 'ahorro' => 'Ahorro para emergencias'];
     public const TIPOS_DEUDA = ['prestamo' => 'Préstamo', 'tarjeta' => 'Tarjeta de crédito', 'compra' => 'Compra a cuotas'];
     public const CLASES      = ['fija' => 'No la puedo bajar', 'ajustable' => 'La puedo bajar un poco', 'prescindible' => 'Puedo vivir sin ella'];
     public const TIPOS_SIMULACION = [

@@ -14,6 +14,8 @@
  * @var array<int,string> $posponer
  * @var array $categorias
  * @var bool $conSeguros
+ * @var bool $conCuentas
+ * @var array<string,string> $usosCuenta
  * @var bool $conCategorias
  * @var array<string,string> $tiposDeuda
  * @var array<string,string> $clases
@@ -290,13 +292,21 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                 <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
-                <input type="hidden" name="id"><input type="hidden" name="tipo"><input type="hidden" name="id_recordatorio"><input type="hidden" name="fecha_recordatorio">
+                <input type="hidden" name="id"><input type="hidden" name="tipo"><input type="hidden" name="id_recordatorio"><input type="hidden" name="fecha_recordatorio"><input type="hidden" name="ya_en_saldo">
+                <div class="mb-3 d-none" id="mfMovClase">
+                    <div class="btn-group btn-group-sm w-100" role="group" aria-label="Qué ingreso es">
+                        <?php foreach (['recibi' => 'Ya lo recibí', 'fijo' => 'Fijo cada mes'] + ($conRecordatorios ? ['puede' => 'Puede que lo reciba'] : []) as $k => $t): ?>
+                        <input type="radio" class="btn-check" name="clase" id="mfMovClase-<?= $k ?>" value="<?= $k ?>"<?= $k === 'recibi' ? ' checked' : '' ?>><label class="btn btn-outline-success" for="mfMovClase-<?= $k ?>"><?= $t ?></label>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="form-text" id="mfMovClaseNota"></div>
+                </div>
                 <div class="row g-2">
                     <div class="col-6"><label class="<?= $lbl ?>" for="mfMovMonto">Valor *</label>
                         <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfMovMonto" name="monto" type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control" required></div></div>
-                    <div class="col-6"><label class="<?= $lbl ?>" for="mfMovFecha">Fecha *</label>
+                    <div class="col-6"><label class="<?= $lbl ?>" for="mfMovFecha" id="mfMovFechaLbl">Fecha *</label>
                         <input id="mfMovFecha" name="fecha" type="date" max="<?= date('Y-m-d') ?>" class="form-control form-control-sm" required></div>
-                    <div class="col-12"><label class="<?= $lbl ?>" for="mfMovCat" id="mfMovCatLbl"></label>
+                    <div class="col-12" id="mfMovCatCaja"><label class="<?= $lbl ?>" for="mfMovCat" id="mfMovCatLbl"></label>
                         <select id="mfMovCat" name="id_categoria" class="form-select form-select-sm" required></select></div>
                     <div class="col-12 d-none" id="mfCatNueva"><div class="border rounded p-2 bg-light">
                         <div class="row g-2 align-items-end">
@@ -305,7 +315,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                                 <select id="mfCatClase" class="form-select form-select-sm"><?php foreach ($clases as $k => $t): ?><option value="<?= $e($k) ?>"<?= $k === 'ajustable' ? ' selected' : '' ?>><?= $e($t) ?></option><?php endforeach; ?></select></div>
                             <div class="col-auto"><button type="button" class="btn btn-outline-primary btn-sm" data-mf="crear-categoria">Crear</button></div>
                         </div></div></div>
-                    <div class="col-12"><label class="<?= $lbl ?>" for="mfMovDesc">Descripción</label>
+                    <div class="col-12"><label class="<?= $lbl ?>" for="mfMovDesc" id="mfMovDescLbl">Descripción</label>
                         <input id="mfMovDesc" name="descripcion" class="form-control form-control-sm" maxlength="200" placeholder="Opcional"></div>
                     <div class="col-12" id="mfMovTarjetaCaja"><label class="<?= $lbl ?>" for="mfMovTarjeta">¿Con qué lo pagó?</label>
                         <select id="mfMovTarjeta" name="id_tarjeta" class="form-select form-select-sm"></select></div>
@@ -439,6 +449,36 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
             </div>
         </form></div>
     </div>
+
+    <?php if ($conCuentas): ?>
+    <!-- Mis cuentas -->
+    <div class="modal fade" id="mfModalCuentas" tabindex="-1" data-bs-backdrop="static" aria-labelledby="mfCuentasTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><form class="modal-content shadow-lg border-0" id="mfCuentasForm" autocomplete="off">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fw-bold" id="mfCuentasTitulo"><i class="bi bi-bank me-2 text-success"></i>Mis cuentas</h5>
+                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2">Escriba cuánto tiene <strong>hoy</strong> en cada una, también en efectivo. No escriba números de cuenta ni claves.</p>
+                <div id="mfCuentasFilas"></div>
+                <button type="button" class="btn btn-outline-primary btn-sm" data-mf="agregar-cuenta"><i class="bi bi-plus-lg me-1"></i>Agregar otra</button>
+                <div class="d-flex justify-content-between fw-bold border-top pt-2 mt-3"><span>Total</span><span id="mfCuentasTotal"></span></div>
+                <div class="form-text mb-0" id="mfCuentasNota"></div>
+                <template id="mfCuentaFila">
+                    <div class="row g-2 align-items-end mb-2 mf-cuenta">
+                        <div class="col-12 col-sm-5"><label class="<?= $lbl ?>">Nombre *</label><input class="form-control form-control-sm" data-cta="nombre" maxlength="60" placeholder="Banco, cooperativa o efectivo" aria-label="Nombre de la cuenta" required></div>
+                        <div class="col-6 col-sm-3"><label class="<?= $lbl ?>">Para qué es</label><select class="form-select form-select-sm" data-cta="uso" aria-label="Para qué es"><?php foreach ($usosCuenta as $k => $t): ?><option value="<?= $e($k) ?>"><?= $e($t) ?></option><?php endforeach; ?></select></div>
+                        <div class="col-6 col-sm-4 d-flex gap-1 align-items-end"><div class="flex-grow-1"><label class="<?= $lbl ?>">Tiene hoy *</label><input type="number" class="form-control form-control-sm" data-cta="saldo" step="0.01" min="0" inputmode="decimal" aria-label="Cuánto tiene hoy" required></div>
+                            <button type="button" class="btn btn-outline-danger btn-sm" data-mf="quitar-cuenta" title="Quitar" aria-label="Quitar cuenta"><i class="bi bi-trash3"></i></button></div>
+                    </div>
+                </template>
+            </div>
+            <div class="modal-footer justify-content-end bg-light border-top p-2">
+                <button type="submit" class="btn btn-primary btn-sm px-4 shadow-sm"><i class="bi bi-check2-circle me-1"></i>Guardar</button>
+            </div>
+        </form></div>
+    </div>
+    <?php endif; ?>
 
     <!-- Deuda -->
     <div class="modal fade" id="mfModalDeuda" tabindex="-1" data-bs-backdrop="static" aria-labelledby="mfDeudaTitulo" aria-hidden="true">

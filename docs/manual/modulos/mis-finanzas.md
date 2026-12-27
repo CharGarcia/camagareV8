@@ -5,8 +5,8 @@ categoria: Finanzas personales
 ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
-etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tabla de amortizacion, prestamo hipotecario, biess, seguro de desgravamen, capital reducido, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, quien me debe, lista de deudores, clientes que me deben, correo diario, confirmar pago, recomendaciones, consejos, saldo a favor, saldo en contra, que hago con lo que me sobra
-version: 1.29
+etiquetas: con iva, sin iva, ingresos fijos, ingresos variables, honorarios, ingresos extra, finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tabla de amortizacion, prestamo hipotecario, biess, seguro de desgravamen, capital reducido, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, quien me debe, lista de deudores, clientes que me deben, correo diario, confirmar pago, recomendaciones, consejos, saldo a favor, saldo en contra, que hago con lo que me sobra
+version: 1.32
 orden: 1
 estado: activo
 ---
@@ -28,7 +28,8 @@ No hay que configurar nada ni llenar meses anteriores: anote **de hoy en adelant
 
 1. Presione **+ Ingreso** o **+ Gasto**.
 2. Escriba el valor y elija de dónde viene o en qué lo gastó.
-3. En **¿Se repite?** elija **Cada mes** (arriendo) o **Cada quincena** (sueldo o empleada que se paga dos veces).
+3. En un gasto, en **¿Se repite?** elija **Cada mes** (arriendo) o **Cada quincena** (empleada que se paga dos veces). En un
+   ingreso, elija arriba cuál es: vea **Ingresos fijos y otros ingresos**.
 
 **Cada quincena**: escriba el valor de **una** quincena. Con fecha 15 se repite el 15 y el último día del mes; con otra
 fecha, ese día y quince días después o antes. Quedan dos registros en **Se repiten cada mes**, uno por pago: cada
@@ -42,6 +43,27 @@ mes**. Puede ser hasta dentro de dos años.
 
 Todo se recalcula con cada registro, también si corrige, elimina o anota algo con fecha pasada.
 
+## Ingresos fijos y otros ingresos
+
+Al presionar **+ Ingreso** elija una opción:
+
+| Opción | Para qué | Cómo cuenta |
+|---|---|---|
+| **Ya lo recibí** | Un servicio que le pagaron, una venta | Solo en su mes |
+| **Fijo cada mes** | Sueldo, honorarios, arriendo que cobra | Todos los meses. Es la base del semáforo |
+| **Puede que lo reciba** | Un servicio que se puede dar o no | No se suma hasta que marque **Ya lo recibí** |
+
+**Ejemplo**: gana 1.000 de honorarios fijos, gasta 1.150, ya cobró 200 por un servicio y espera 300 de otro. En **Su mes** y
+en **Mi mes** verá tres líneas: solo con lo fijo le faltan 150; con lo que ya recibió le quedan 50; si además recibe lo que
+espera, le quedarían 350.
+
+- **Lo que puede darse** está en **Mi mes → Puede que lo reciba**. Presione el visto cuando lo reciba, o la **x** para quitarlo
+  o pasarlo al mes siguiente. También queda como recordatorio de cobro, y le avisa ese día.
+- **El semáforo, Próximos meses y ¿Qué pasa si…?** usan solo sus ingresos fijos, para no comprometer dinero que no es seguro.
+  Lo que suele recibir de otros ingresos se muestra aparte, cuando ya tiene un mes completo.
+- **También cuentan como fijos** el sueldo de su rol enlazado y las ventas de clientes marcados con **Contar siempre** en **Enlaces**.
+- **Si no tiene ningún ingreso fijo**, se usa lo que suele recibir en un mes.
+
 ## Qué muestra Mi situación
 
 | Lo que ha registrado | Qué muestra |
@@ -50,7 +72,7 @@ Todo se recalcula con cada registro, también si corrige, elimina o anota algo c
 | Primer mes con ingresos y gastos | Semáforo y valores sugeridos **preliminares** |
 | Un mes completo o más | Semáforo y valores sugeridos con el promedio de sus meses |
 
-La tarjeta de arriba queda siempre visible, con el resumen del mes, lo que debe y sus ahorros. A la derecha
+La tarjeta de arriba queda siempre visible, con el resumen del mes, lo que debe y lo que tiene hoy. A la derecha
 del resumen están los botones **Ingreso** y **Gasto**.
 
 - **Cómo está hoy**: el semáforo y sus gráficos. Tres medidores con el valor ideal de cada uno; en qué se va su dinero en
@@ -73,22 +95,45 @@ del resumen están los botones **Ingreso** y **Gasto**.
     solas al registrar el pago en CaMaGaRe.
 - **Ventas por cobrar**: lo que le deben sus ventas enlazadas. **Ver quiénes** abre la lista de clientes, primero los más
   vencidos; presione uno para ver sus facturas y recibos. Puede buscar o ver solo lo vencido. La lista muestra lo que
-  debe cobrar, con IVA; la tarjeta, solo la parte que cuenta para usted.
+  debe cobrar, con IVA; la tarjeta, con IVA o sin IVA, según **Ver mis ventas y compras con IVA**.
 - **Próximos meses**: una tarjeta por mes con lo que entra, sale, le queda y va acumulando. Elija ver 3, 6, 12 o
   24. Son los mismos valores de la pestaña **Próximos meses**.
 - **Recordatorios**: los que debe atender hoy, los vencidos y los que pidió con anticipación.
+
+## Mis cuentas: cuánto tengo y si me alcanza
+
+En **Mi situación → Mis cuentas** presione **Agregar** y escriba cuánto tiene hoy en cada una: banco, cooperativa o
+efectivo. Indique si es **Para gastar** o **Ahorro para emergencias**. Solo pide un nombre y un valor: no escriba números de
+cuenta ni claves.
+
+| Qué ve | Cómo se calcula |
+|---|---|
+| **Tiene para gastar hoy** | El saldo que escribió, más lo que anotó después. No incluye los ahorros |
+| **Cerraría el mes con** | Lo anterior, más lo que falta recibir, menos lo que falta pagar y lo que suele gastar |
+| **No le alcanzaría** | El primer día, de los próximos 30, en que se quedaría sin dinero, y cuánto le faltaría |
+| **Puede gastar hasta** | Lo que puede usar sin quedarse corto en 30 días, aparte de lo previsto. No cuenta los ingresos aproximados |
+
+- **Actualizar**: hágalo una vez por semana. No tiene que decir de qué cuenta salió cada gasto. Después de 7 días le recuerda
+  revisar los saldos.
+- **Si el saldo no coincide** con lo que anotó, le dice cuánto falta o sobra y puede anotarlo ahí mismo, sin que cambie el
+  saldo.
+- Comprar con **tarjeta de crédito** no baja el saldo; pagarla, sí.
+- **Ventas y compras enlazadas**: se suman sin IVA o con IVA, como lo haya elegido en **Enlaces**. Las cobradas o pagadas el mismo día en que actualizó se dan por incluidas.
+- Lo que tenía en **Ahorros** pasó a ser una cuenta de ahorro. Los ahorros se usan en el semáforo y en los consejos.
+- **Próximos meses** parte de lo que tendría al cerrar este mes, más sus ahorros.
+- El sistema no se conecta con su banco ni mueve dinero.
 
 ## Mi mes: lo que entra y lo que sale
 
 En la pestaña **Mi mes** está todo lo que compone el mes, en dos listas: **Entra** y **Sale**. Cada línea dice si ya lo
 **recibió o pagó**, si **falta** y cuándo, o si es **aproximado** según sus meses anteriores.
 
-- **Falta algo**: presione **Agregar** si ya ocurrió. Si todavía no, use **Falta pagar** o **Me deben**. Para lo que se
+- **Falta algo**: presione **Agregar** si ya ocurrió. Si todavía no, use **Falta pagar** o **Puede que reciba**. Para lo que se
   repite, en **Agregar** elija cada mes o cada quincena.
 - **Sobra algo**: presione la **x**. Si se repite, elija **Solo este mes** o **Ya no se repite**. Lo que quitó solo este mes
   queda en **Quitados este mes**, con **Volver a contar**.
 - **Ya ocurrió**: presione el visto, o el lápiz si el valor o la fecha cambiaron.
-- **Podría entrar si le pagan**: lo que le deben y vence este mes. No se suma, pero le dice cómo cerraría si lo cobra.
+- **Puede que lo reciba**: lo que espera o le deben este mes, y lo que suele recibir aparte. No se suma, pero le dice cómo cerraría si lo cobra.
 - **Compras con tarjeta que ya se contaron**: contaron al comprarlas, así que se restan del pago de la tarjeta.
 
 ### Ver un mes futuro
@@ -96,8 +141,7 @@ En la pestaña **Mi mes** está todo lo que compone el mes, en dos listas: **Ent
 Arriba de **Mi mes** elija el mes en la lista o avance con las flechas, hasta 24 meses. También puede presionar el nombre
 de un mes en **Próximos meses**. Verá lo que se repite, sus cuotas, sus recordatorios de pago y lo que suele gastar.
 
-- **Agregar**: use **Se repite** para algo de cada mes o quincena, **Una sola vez** para un pago único y **Me deben** para
-  lo que espera cobrar.
+- **Agregar**: en **Sale** use **Se repite** o **Una sola vez**; en **Entra**, **Fijo** o **Puede que reciba**.
 - **Quitar**: presione la **x** y elija **Solo ese mes** o **Desde ese mes ya no**. Lo verá en **Quitados de ese mes**, con
   **Volver a contar**.
 - **Cambiar**: el lápiz cambia el valor o el día en todos los meses que faltan, no solo en el que está viendo.
@@ -111,6 +155,8 @@ cambian con cada registro.
 | Su caso | Qué le recomienda |
 |---|---|
 | Gasta más de lo que gana | Qué gastos bajar y a cuánto, cobrar sus ventas vencidas y no tomar otra deuda. Si ni así alcanza, cuánto le falta |
+| Sus ingresos fijos no cubren sus gastos | Cuánto necesita de otros ingresos cada mes y no comprometerlos en una cuota |
+| Lo fijo le alcanza y recibió algo aparte | Usarlo para una deuda o para emergencias |
 | Le sobra y tiene deudas | Primero juntar un mes de gastos; después, cuánto pagar de más y en cuál deuda |
 | Le sobra y no tiene deudas | Guardar hasta tener 3 meses de gastos; después, separar para una meta |
 | Le queda menos del 10 % | Además, qué bajar para llegar a ese ahorro |
@@ -127,10 +173,10 @@ registros.
 | Lo que se va en cuotas y tarjetas | Hasta 30 % | De 30 a 40 % | Más de 40 % |
 | Ahorros para emergencias | 3 meses de gastos o más | De 1 a 3 meses | Menos de 1 mes |
 
-Manda el peor de los tres. Los ahorros solo cuentan si los anota.
+Manda el peor de los tres. Los ahorros solo cuentan si los anota en **Mis cuentas**.
 
-Usa un **mes normal**: sus ingresos y gastos fijos, sus cuotas y el promedio de lo variable en los últimos
-6 meses completos. Si sus ingresos cambian, toma el valor del medio, para que un mes muy bueno no engañe.
+Usa un **mes normal**: sus ingresos y gastos fijos, sus cuotas y el promedio de lo que gasta en lo variable en los últimos
+6 meses completos. Si no tiene ingresos fijos, toma el valor del medio de lo que recibió cada mes, para que un mes muy bueno no engañe.
 
 ## Cómo se sugieren los valores
 
@@ -194,7 +240,7 @@ Necesita el interés de todas sus deudas; si falta alguno, se lo pide.
 Está en la pestaña **Próximos meses**, junto a **Mi situación**.
 
 Repite un mes normal suyo durante 3, 6, 12 o 24 meses y descuenta cada deuda hasta que termina. Muestra cuánto
-le quedaría o le faltaría cada mes, cuándo termina cada deuda y, si anotó sus ahorros, cuándo se acabarían.
+le quedaría o le faltaría cada mes, cuándo termina cada deuda y, si anotó lo que tiene, cuándo se acabaría.
 
 Los pagos de sus **recordatorios** se suman en su mes. Si uno se repite cada mes, solo se suma lo que pase de lo que ya
 suele gastar en esa categoría, para no contarlo dos veces.
@@ -263,15 +309,29 @@ nombre en **Siempre se cuentan**: lo que ya se contaba se mantiene.
 El mes es el de **emisión** del documento, pero el dinero suma en el mes en que se cobró o se pagó. La fecha
 indica desde cuándo se toman los cobros y pagos; puede ser hasta 12 meses atrás.
 
-- **Ventas** (facturas y recibos): cuenta lo **cobrado**, sin IVA. Lo que le deben sale aparte, en **Ventas por
+- **Ventas** (facturas y recibos): cuenta lo **cobrado**, sin IVA salvo que elija verlo con IVA. Lo que le deben sale aparte, en **Ventas por
   cobrar**, y no se suma a su dinero.
 - **Compras** (y liquidaciones): cuenta lo **pagado**. En las de gasto personal, con IVA; en las del negocio,
-  sin IVA. Las que vencen este mes o ya vencieron se suman a lo que le falta pagar.
+  sin IVA salvo que elija verlo con IVA. Las que vencen este mes o ya vencieron se suman a lo que le falta pagar.
 - No cuentan los documentos anulados ni de pruebas, ni lo pagado con formas que no mueven dinero (anticipos
   y cruces).
 - Si se corrige o anula el documento en su módulo, aquí cambia solo. **Mis Finanzas nunca modifica una
   factura, compra, cobro o pago.**
 - Solo entran documentos que usted puede ver. Si pierde el acceso a la empresa, dejan de contar.
+
+### Ver los valores con IVA o sin IVA
+
+Active o apague **Ver mis ventas y compras con IVA** en **Enlaces** o en la tarjeta **Ventas por cobrar**. Empieza apagado.
+Vale para todas sus empresas y cambia todo a la vez: ingresos, gastos, semáforo, por cobrar y próximos meses, también en meses
+anteriores. Las facturas y compras no se modifican, y puede cambiarlo cuando quiera.
+
+| | Cobra una factura de 100 más 15 de IVA | Cuando paga el IVA al SRI |
+|---|---|---|
+| **Sin IVA** | Suma 100, lo que es suyo | No lo anote como gasto: ya está descontado |
+| **Con IVA** | Suma 115, lo que entró a su banco | Anótelo como gasto, o parecerá que tiene más |
+
+- **Sin IVA** es mejor para saber cuánto gana. **Con IVA** coincide con lo que ve en su banco.
+- Las compras de **gasto personal** siempre van con IVA. Lo que anota a mano queda como lo escribió.
 
 Si la empresa es una **sociedad**, lo que vende es de la empresa, no suyo: anote mejor su sueldo o utilidades.
 
@@ -374,6 +434,9 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.32** — **Ver mis ventas y compras con IVA**: elige si lo enlazado se cuenta con IVA o sin IVA.
+- **1.31** — **Ingresos fijos y otros**: al anotar un ingreso elige si ya lo recibió, si es fijo o si puede que lo reciba. El semáforo, los próximos meses y las consultas usan solo lo fijo.
+- **1.30** — **Mis cuentas**: cuánto tiene hoy, con cuánto cerraría el mes, si se quedaría corto y cuánto puede gastar. Reemplaza a **Ahorros**.
 - **1.29** — En **Deudas** se puede cambiar el tipo de una deuda ya registrada.
 - **1.28** — **Mi mes** muestra también los meses futuros, para agregar o quitar con tiempo. **Próximos meses** suma los pagos de sus recordatorios.
 - **1.27** — Pestaña **Mi mes** con todo lo que entra y sale, para agregar, confirmar o quitar.
