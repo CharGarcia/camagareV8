@@ -6,7 +6,7 @@ ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
 etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, correo diario, confirmar pago
-version: 1.17
+version: 1.18
 orden: 1
 estado: activo
 ---
@@ -49,7 +49,8 @@ Todo se recalcula con cada registro, también si corrige, elimina o anota algo c
 | Primer mes con ingresos y gastos | Semáforo y valores sugeridos **preliminares** |
 | Un mes completo o más | Semáforo y valores sugeridos con el promedio de sus meses |
 
-La tarjeta de arriba queda siempre visible, con el resumen del mes, lo que debe y sus ahorros.
+La tarjeta de arriba queda siempre visible, con el resumen del mes, lo que debe y sus ahorros. A la derecha
+del resumen están los botones **Ingreso** y **Gasto**.
 
 - **Su mes**: lo que entra, lo que sale y cuánto puede gastar hasta fin de mes. Incluye lo que falta por
   recibir y por pagar.
@@ -306,6 +307,7 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.18** — Los botones **Ingreso** y **Gasto** pasan al pie de la tarjeta, a la derecha.
 - **1.17** — Marcar como pagado o recibido desde **Se repiten cada mes**.
 - **1.16** — En Deudas, botón **Marcar pagado** y aviso de lo ya pagado este mes.
 - **1.15** — Personalizar las opciones de gastos e ingresos, y eliminar lo que se repite.

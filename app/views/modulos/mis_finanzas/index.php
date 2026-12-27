@@ -58,18 +58,13 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
         <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
             <h5 class="mb-0 fw-bold"><i class="bi bi-wallet2 me-2 text-success"></i>Mis Finanzas
                 <i class="bi bi-lock-fill text-muted small ms-1" title="Solo usted ve esta información. Ni el administrador ni el superadministrador la ven en el sistema." role="img" aria-label="Información privada"></i></h5>
-            <?php if ($disponible && ($perm['crear'] || $perm['actualizar'])): ?>
-            <div class="d-flex gap-2">
-                <?php if ($conCategorias && $perm['actualizar']): ?><button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" data-mf="personalizar-cat" title="Cambiar, agregar o esconder las opciones de gastos e ingresos"><i class="bi bi-sliders me-1"></i>Opciones</button><?php endif; ?>
-                <?php if ($perm['crear']): ?>
-                <button type="button" class="btn btn-success btn-sm px-3 shadow-sm" data-mf="nuevo" data-tipo="ingreso"><i class="bi bi-plus-lg me-1"></i>Ingreso</button>
-                <button type="button" class="btn btn-danger btn-sm px-3 shadow-sm" data-mf="nuevo" data-tipo="gasto"><i class="bi bi-plus-lg me-1"></i>Gasto</button>
-                <?php endif; ?>
-            </div>
+            <?php if ($conCategorias && $perm['actualizar']): ?>
+            <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" data-mf="personalizar-cat" title="Cambiar, agregar o esconder las opciones de gastos e ingresos"><i class="bi bi-sliders me-1"></i>Opciones</button>
             <?php endif; ?>
         </div>
         <?php if ($disponible): ?>
         <div class="card-footer bg-white border-top-0 py-2 px-3">
+            <div class="cmg-control-card__pie">
             <div class="cmg-control-card__stats">
                 <?php foreach ([
                     ['estado', 'bi-speedometer2', 'secondary', 'Cómo está'],
@@ -87,6 +82,13 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                     </div>
                 </div>
                 <?php endforeach; ?>
+            </div>
+            <?php if ($perm['crear']): ?>
+            <div class="cmg-control-card__acciones">
+                <button type="button" class="btn btn-success btn-sm px-3 shadow-sm" data-mf="nuevo" data-tipo="ingreso"><i class="bi bi-plus-lg me-1"></i>Ingreso</button>
+                <button type="button" class="btn btn-danger btn-sm px-3 shadow-sm" data-mf="nuevo" data-tipo="gasto"><i class="bi bi-plus-lg me-1"></i>Gasto</button>
+            </div>
+            <?php endif; ?>
             </div>
         </div>
         <?php endif; ?>
