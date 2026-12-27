@@ -401,8 +401,25 @@ class MisFinanzasService
         }
         $datos = ['nombre' => $nombre, 'saldo_inicial' => $saldo, 'tasa_anual' => $tasa, 'cuota' => $cuota, 'primer_pago' => $pago];
         if ($id <= 0) {
-            return $this->crearUnaVez($idUsuario, $idEmpresa, (string) ($d['token_guardado'] ?? ''), 'deuda',
-                fn (): array => ['CREAR', 'mf_deudas', $this->repo->crearDeuda($idUsuario, $datos + ['tipo' => $tipo])]);
+            // «Ya pagué la cuota de este mes»: se registra el pago y se conserva lo que dijo que debe hoy.
+            $pagado = null;
+            if (!empty($d['ya_pago'])) {
+                $monto = trim((string) ($d['pago_monto'] ?? '')) !== '' ? $this->rules->monto($d['pago_monto'], 'lo que pagó') : $cuota;
+                $fecha = $this->rules->fechaOcurrida($d['pago_fecha'] ?? '', $this->hoy);
+                if (substr($fecha, 0, 7) !== $p) {
+                    throw new \InvalidArgumentException('La fecha en que pagó la cuota debe ser de este mes.');
+                }
+                $interes = Calc::interesPagado($saldo, $tasa, $monto);
+                $pagado = ['tipo' => 'pago', 'fecha' => $fecha, 'periodo' => $p . '-01', 'monto' => $monto, 'interes' => $interes, 'capital' => round($monto - $interes, 2)];
+                $datos['saldo_inicial'] = round($saldo + $pagado['capital'], 2);
+            }
+            return $this->crearUnaVez($idUsuario, $idEmpresa, (string) ($d['token_guardado'] ?? ''), 'deuda', function () use ($idUsuario, $datos, $tipo, $pagado): array {
+                $nueva = $this->repo->crearDeuda($idUsuario, $datos + ['tipo' => $tipo]);
+                if ($pagado) {
+                    $this->log->registrar($idUsuario, null, 'CREAR', 'mf_movimientos', $this->repo->crearMovimiento($idUsuario, $pagado + ['id_deuda' => $nueva]));
+                }
+                return ['CREAR', 'mf_deudas', $nueva];
+            });
         }
         return $this->escribir($idUsuario, function () use ($idUsuario, $id, $tipo, $saldo, $datos): array {
             $a = $this->repo->deuda($id, $idUsuario) ?? self::noExiste();

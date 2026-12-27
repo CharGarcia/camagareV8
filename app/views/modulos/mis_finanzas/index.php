@@ -376,6 +376,15 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                         <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfDeudaCuota" name="cuota" type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control"></div></div>
                     <div class="col-6" id="mfDeudaPlazoCaja"><label class="<?= $lbl ?>" for="mfDeudaPlazo">o cuotas que faltan</label><input id="mfDeudaPlazo" name="plazo" type="number" min="1" max="360" inputmode="numeric" class="form-control form-control-sm"></div>
                     <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaPago">Próximo pago *</label><input id="mfDeudaPago" name="proximo_pago" type="date" class="form-control form-control-sm" required></div>
+                    <div class="col-12" id="mfDeudaYaCaja"><div class="form-check form-switch mt-1">
+                        <input class="form-check-input" type="checkbox" role="switch" id="mfDeudaYa" name="ya_pago" value="1">
+                        <label class="form-check-label small" for="mfDeudaYa">Ya pagué la cuota de este mes</label></div>
+                        <div class="row g-2 mt-0 d-none" id="mfDeudaYaDatos">
+                            <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaYaMonto">¿Cuánto pagó?</label>
+                                <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfDeudaYaMonto" name="pago_monto" type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control" placeholder="La cuota"></div></div>
+                            <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaYaFecha">¿Cuándo? *</label><input id="mfDeudaYaFecha" name="pago_fecha" type="date" min="<?= date('Y-m-01') ?>" max="<?= date('Y-m-d') ?>" class="form-control form-control-sm"></div>
+                            <div class="col-12 form-text mt-1">En «¿Cuánto debe hoy?» escriba lo que debe con esa cuota ya pagada.</div>
+                        </div></div>
                 </div>
                 <div class="form-text mt-2" id="mfDeudaNota"></div>
             </div>

@@ -629,8 +629,19 @@
         $('mfDeudaPago').value = v.proximo_pago || C.hoy;
         $('mfDeudaEliminar')?.classList.toggle('d-none', !v.id);
         $('mfDeudaForm').querySelector('[type=submit]').classList.toggle('d-none', !!v.id && !C.perm.actualizar);
+        $('mfDeudaYaCaja').classList.toggle('d-none', !!v.id);
+        $('mfDeudaYaFecha').value = C.hoy;
+        ajustarYaPago();
         ajustarDeuda();
         modal('mfModalDeuda').show();
+    }
+
+    function ajustarYaPago() {
+        const si = $('mfDeudaYa').checked;
+        $('mfDeudaYaDatos').classList.toggle('d-none', !si);
+        $('mfDeudaYaFecha').required = si;
+        // Si este mes ya está pagado, lo próximo es el mes que viene.
+        if (si && $('mfDeudaPago').value.slice(0, 7) === P) $('mfDeudaPago').value = mesSiguiente();
     }
 
     /** Mismo día del mes siguiente (el 31 pasa al último día). */
@@ -848,6 +859,7 @@
         }
         if (ev.target.id === 'mfMovCat') $('mfCatNueva').classList.toggle('d-none', ev.target.value !== 'nueva');
         if (ev.target.id === 'mfMovFecha' || ev.target.id === 'mfMovRepetir') ajustarFuturo();
+        if (ev.target.id === 'mfDeudaYa') ajustarYaPago();
         if (ev.target.id === 'mfDeudaTipo') ajustarDeuda();
         if (ev.target.id === 'mfSimTipo') ajustarSim();
         if (ev.target.id === 'mfRecTipo') ajustarRec();

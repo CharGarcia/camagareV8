@@ -41,6 +41,13 @@ final class MisFinanzasCalculo
         return $periodo . '-' . sprintf('%02d', max(1, min($dia, $ultimo)));
     }
 
+    /** Interés que incluía una cuota ya pagada, a partir de lo que se debe DESPUÉS de pagarla. */
+    public static function interesPagado(float $saldoDespues, ?float $tasa, float $pago): float
+    {
+        $i = (float) $tasa / 1200;
+        return round(($saldoDespues + $pago) * $i / (1 + $i), 2);
+    }
+
     /**
      * Los dos días del mes de algo quincenal, según la fecha del primero. El 15 va con el fin de mes (31 = último día).
      *
