@@ -44,6 +44,19 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
     .mfin-luz { width:48px; height:48px; border-radius:50%; flex:0 0 48px; display:flex; align-items:center; justify-content:center; font-size:1.4rem; }
     .mfin-fila { cursor:pointer; }
     .mfin-barra { height:6px; }
+    /* Gráficos de «Cómo está hoy» */
+    .mfin-medidor { position:relative; display:flex; gap:2px; height:8px; margin:12px 0 4px; }
+    .mfin-medidor > span { border-radius:2px; }
+    .mfin-medidor > i { position:absolute; top:-9px; width:0; height:0; margin-left:-6px; border:6px solid transparent; border-top:8px solid #212529; border-bottom:0; }
+    .mfin-reparto { position:relative; display:flex; gap:2px; height:22px; }
+    .mfin-reparto > span { border-radius:4px; min-width:3px; }
+    .mfin-reparto > i { position:absolute; top:-4px; bottom:-4px; border-left:2px dashed #212529; }
+    .mfin-punto { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:.35rem; }
+    .mfin-columnas { display:flex; gap:4px; }
+    .mfin-columnas > div { flex:1 1 0; min-width:0; text-align:center; font-size:.7rem; border-radius:4px; padding:2px 0; }
+    .mfin-columnas > div:hover, .mfin-columnas > div:focus { background:#f1f3f5; outline:0; }
+    .mfin-columnas .mfin-par { display:flex; align-items:flex-end; justify-content:center; gap:2px; height:110px; border-bottom:1px solid #ced4da; }
+    .mfin-columnas .mfin-par > span { width:38%; max-width:22px; border-radius:4px 4px 0 0; }
     .mfin-num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
     @media (max-width: 767.98px) {
         .mfin-tabs { flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; }
@@ -222,6 +235,23 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
     </div>
 
     <?php if ($conEnlaces): ?>
+    <!-- Quiénes le deben -->
+    <div class="modal fade" id="mfModalDeben" tabindex="-1" aria-labelledby="mfDebenTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable"><div class="modal-content shadow-lg border-0">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fw-bold"><i class="bi bi-people me-2 text-primary"></i><span id="mfDebenTitulo">Quiénes le deben</span></h5>
+                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+                    <div class="input-group input-group-sm" style="max-width:320px;"><span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span><input type="search" id="mfDebenBuscar" class="form-control shadow-none" maxlength="100" placeholder="Buscar por cliente o número" aria-label="Buscar quién le debe"></div>
+                    <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" role="switch" id="mfDebenVencido"><label class="form-check-label small" for="mfDebenVencido">Solo lo vencido</label></div>
+                </div>
+                <div id="mfDebenLista"></div>
+            </div>
+            <div class="modal-footer bg-light border-top p-2"><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"><i class="fa-solid fa-xmark me-1"></i>Cerrar</button></div>
+        </div></div>
+    </div>
     <!-- Documentos de un enlace -->
     <div class="modal fade" id="mfModalDocs" tabindex="-1" aria-labelledby="mfDocsTitulo" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable"><div class="modal-content shadow-lg border-0">

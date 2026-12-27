@@ -5,8 +5,8 @@ categoria: Finanzas personales
 ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
-etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tabla de amortizacion, prestamo hipotecario, biess, seguro de desgravamen, capital reducido, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, correo diario, confirmar pago, recomendaciones, consejos, saldo a favor, saldo en contra, que hago con lo que me sobra
-version: 1.23
+etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tabla de amortizacion, prestamo hipotecario, biess, seguro de desgravamen, capital reducido, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, quien me debe, lista de deudores, clientes que me deben, correo diario, confirmar pago, recomendaciones, consejos, saldo a favor, saldo en contra, que hago con lo que me sobra
+version: 1.25
 orden: 1
 estado: activo
 ---
@@ -53,6 +53,9 @@ Todo se recalcula con cada registro, también si corrige, elimina o anota algo c
 La tarjeta de arriba queda siempre visible, con el resumen del mes, lo que debe y sus ahorros. A la derecha
 del resumen están los botones **Ingreso** y **Gasto**.
 
+- **Cómo está hoy**: el semáforo y sus gráficos. Tres medidores con el valor ideal de cada uno; en qué se va su dinero en
+  un mes normal (gastos, cuotas y lo que le queda); y, desde el segundo mes, lo que entró y salió cada mes. Pase el
+  mouse o toque una barra para ver los valores.
 - **Su mes**: cómo va y cómo cerraría el mes. **Hasta hoy** es lo registrado; **Falta**, lo que está por confirmar
   más lo que suele recibir y gastar según sus meses anteriores (desde que complete un mes); **Aproximado del mes**, la
   suma. En cada gasto verá cuánto pagó y cuánto falta. En la tarjeta de arriba, los valores no incluyen esa estimación.
@@ -67,6 +70,9 @@ del resumen están los botones **Ingreso** y **Gasto**.
   - **Cuota de una deuda**: se sigue debiendo, así que le ofrece cambiar la fecha del próximo pago.
   - Mientras no lo confirme ni lo rechace, el sistema supone que sí ocurre. Las compras enlazadas se marcan
     solas al registrar el pago en CaMaGaRe.
+- **Ventas por cobrar**: lo que le deben sus ventas enlazadas. **Ver quiénes** abre la lista de clientes, primero los más
+  vencidos; presione uno para ver sus facturas y recibos. Puede buscar o ver solo lo vencido. La lista muestra lo que
+  debe cobrar, con IVA; la tarjeta, solo la parte que cuenta para usted.
 - **Próximos meses**: una tarjeta por mes con lo que entra, sale, le queda y va acumulando. Elija ver 3, 6, 12 o
   24. Son los mismos valores de la pestaña **Próximos meses**.
 - **Recordatorios**: los que debe atender hoy, los vencidos y los que pidió con anticipación.
@@ -337,6 +343,8 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.25** — **Ventas por cobrar** muestra la lista de quiénes le deben.
+- **1.24** — Gráficos en **Cómo está hoy**.
 - **1.23** — Tarjeta **Qué le recomendamos** al inicio de **Mi situación**.
 - **1.22** — El ícono de la barra muestra la lista de avisos, y **Mi situación** los reúne en **Para atender hoy**.
 - **1.21** — **Su mes** muestra lo que va, lo que falta y el aproximado del mes.

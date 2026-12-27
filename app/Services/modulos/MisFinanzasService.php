@@ -1086,6 +1086,32 @@ class MisFinanzasService
         return $r;
     }
 
+    /**
+     * Quiénes le deben, según sus ventas enlazadas: primero quien más debe vencido. «saldo» es lo que hay que cobrar
+     * (con IVA) y «neto» la parte que cuenta en Mis Finanzas.
+     *
+     * @return list<array{nombre:string, saldo:float, neto:float, vencido:float, docs:list<array>}>
+     */
+    public function quienesDeben(int $idUsuario): array
+    {
+        $r = [];
+        foreach ($this->enlaces->pendientes($idUsuario)['ventas'] as $d) {
+            $k = mb_strtolower(trim($d['nombre']));
+            $r[$k] ??= ['nombre' => trim($d['nombre']) ?: 'Sin nombre', 'saldo' => 0.0, 'neto' => 0.0, 'vencido' => 0.0, 'docs' => []];
+            $dias = (int) round((strtotime($this->hoy . ' UTC') - strtotime($d['vence'] . ' UTC')) / 86400);
+            $r[$k]['saldo'] = round($r[$k]['saldo'] + $d['saldo'], 2);
+            $r[$k]['neto'] = round($r[$k]['neto'] + $d['neto'], 2);
+            $r[$k]['vencido'] = round($r[$k]['vencido'] + ($dias > 0 ? $d['saldo'] : 0), 2);
+            $r[$k]['docs'][] = ['documento' => $d['documento'] === 'FACTURA' ? 'Factura' : 'Recibo', 'numero' => $d['numero'], 'empresa' => $d['empresa'], 'vence' => $d['vence'], 'dias' => $dias, 'saldo' => $d['saldo']];
+        }
+        foreach ($r as &$c) {
+            usort($c['docs'], static fn (array $a, array $b): int => $a['vence'] <=> $b['vence']);
+        }
+        unset($c);
+        usort($r, static fn (array $a, array $b): int => [$b['vencido'], $b['saldo']] <=> [$a['vencido'], $a['saldo']]);
+        return $r;
+    }
+
     /** Saldos enlazados: lo vencido y lo que vence en cada mes. */
     private function porMes(array $docs): array
     {

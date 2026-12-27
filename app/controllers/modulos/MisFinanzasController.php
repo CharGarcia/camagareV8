@@ -319,6 +319,12 @@ class MisFinanzasController extends BaseModuloController
 
     // ─── Enlaces e ideas ───────────────────────────────────────────────────
 
+    public function porCobrarAjax(): void
+    {
+        $this->requireLeer();
+        $this->responder(fn (): array => ['data' => $this->service->quienesDeben($this->idUsuario())]);
+    }
+
     public function ideasAjax(): void
     {
         $this->requireLeer();
