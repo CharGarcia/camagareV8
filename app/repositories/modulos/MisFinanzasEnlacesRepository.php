@@ -39,6 +39,14 @@ class MisFinanzasEnlacesRepository extends BaseRepository
         return $this->tablaExiste('mf_vinculos_rol');
     }
 
+    private ?bool $conFijos = null;
+
+    /** ¿Ya se aplicó database/2026-12-29_mis_finanzas_fijos.sql? Sin ella todo sigue igual, sin clientes ni proveedores fijos. */
+    public function conFijos(): bool
+    {
+        return $this->conFijos ??= $this->tablaExiste('mf_enlaces_fijos');
+    }
+
     private function filas(string $sql, array $p = []): array
     {
         $st = $this->db->prepare($sql);
@@ -136,33 +144,42 @@ class MisFinanzasEnlacesRepository extends BaseRepository
             . ($f['docs'][$documento] ? " AND {$a}.{$doc['propio']} = {$idUsuario}" : '');
     }
 
-    /** ¿Entra según el enlace y lo que el usuario marcó? x = mf_enlaces_documentos. */
+    /** ¿Entra? Manda lo que el usuario marcó (x = mf_enlaces_documentos); luego, si es de un cliente o proveedor fijo (fj); luego, el enlace. */
     private static function incluido(array $f, string $documento, string $a): string
     {
         $auto = $f['modo'] !== 'auto' ? 'false'
             : ($f['alcance'] === 'personal' ? ($documento === 'COMPRA' ? "COALESCE({$a}.deducible = 'gasto_personal', false)" : ($documento === 'LIQUIDACION' ? 'false' : 'true')) : 'true');
-        return "COALESCE(x.incluido, {$auto})";
+        return "COALESCE(x.incluido, fj.id IS NOT NULL OR {$auto})";
     }
 
-    private static function joinMarca(string $documento, string $a, int $idUsuario): string
+    private function joinMarca(string $documento, string $a, int $idUsuario): string
     {
-        return "LEFT JOIN mf_enlaces_documentos x ON x.id_usuario = {$idUsuario} AND x.documento = '{$documento}' AND x.id_documento = {$a}.id AND x.eliminado = false";
+        $tipo = self::TIPO_FUENTE[$documento];
+        $fijo = $this->conFijos()
+            ? "LEFT JOIN mf_enlaces_fijos fj ON fj.id_usuario = {$idUsuario} AND fj.id_empresa = {$a}.id_empresa AND fj.tipo = '{$tipo}' AND fj.id_tercero = {$a}." . self::tercero($documento) . ' AND fj.eliminado = false '
+            : 'LEFT JOIN (SELECT NULL::int AS id, NULL::int AS id_categoria) fj ON false ';
+        return $fijo . "LEFT JOIN mf_enlaces_documentos x ON x.id_usuario = {$idUsuario} AND x.documento = '{$documento}' AND x.id_documento = {$a}.id AND x.eliminado = false";
+    }
+
+    private static function tercero(string $documento): string
+    {
+        return self::TIPO_FUENTE[$documento] === 'ventas' ? 'id_cliente' : 'id_proveedor';
     }
 
     /** @param array<string,int> $cat código => id de las categorías generales */
     private static function categoria(string $documento, string $a, array $cat): string
     {
         if (self::TIPO_FUENTE[$documento] === 'ventas') {
-            return "COALESCE(x.id_categoria, {$cat['ventas']})";
+            return "COALESCE(x.id_categoria, fj.id_categoria, {$cat['ventas']})";
         }
         if ($documento === 'LIQUIDACION') {
-            return "COALESCE(x.id_categoria, {$cat['negocio']})";
+            return "COALESCE(x.id_categoria, fj.id_categoria, {$cat['negocio']})";
         }
         $casos = '';
         foreach (self::RUBROS as $rubro => $codigo) {
             $casos .= " WHEN '{$rubro}' THEN {$cat[$codigo]}";
         }
-        return "COALESCE(x.id_categoria, CASE WHEN {$a}.deducible = 'gasto_personal' THEN (CASE {$a}.rubro_gasto_personal{$casos} ELSE {$cat['otro_gasto']} END) ELSE {$cat['negocio']} END)";
+        return "COALESCE(x.id_categoria, fj.id_categoria, CASE WHEN {$a}.deducible = 'gasto_personal' THEN (CASE {$a}.rubro_gasto_personal{$casos} ELSE {$cat['otro_gasto']} END) ELSE {$cat['negocio']} END)";
     }
 
     /** Líneas de ingreso o egreso vigentes, con el dinero real (sin la parte pagada con formas no monetarias). */
@@ -207,7 +224,7 @@ class MisFinanzasEnlacesRepository extends BaseRepository
                                FROM (" . self::dinero($ing, $emp, $desde, "'{$documento}'") . ") m0
                                JOIN {$d['tabla']} v ON v.id = m0.id_doc
                                {$d['tercero']}
-                               " . self::joinMarca($documento, 'v', $idUsuario) . '
+                               " . $this->joinMarca($documento, 'v', $idUsuario) . '
                               WHERE ' . $this->whereDoc($f, $documento, $d, 'v', $idUsuario) . ' AND ' . self::incluido($f, $documento, 'v');
             }
         }
@@ -295,7 +312,7 @@ class MisFinanzasEnlacesRepository extends BaseRepository
             $sql = "WITH docs AS MATERIALIZED (
                         SELECT v.id, v.importe_total, {$d['factor']} AS factor, {$d['vence']} AS vence, " . self::categoria($documento, 'v', $cat) . " AS id_categoria,
                                COALESCE({$d['nombre']}, '') AS nombre, {$d['num']} AS num{$extraCol}
-                          FROM {$d['tabla']} v {$d['tercero']} " . self::joinMarca($documento, 'v', $idUsuario) . "
+                          FROM {$d['tabla']} v {$d['tercero']} " . $this->joinMarca($documento, 'v', $idUsuario) . "
                          WHERE {$where}
                     ), pag AS ({$pagado}){$ctes}
                     SELECT * FROM (
@@ -314,8 +331,8 @@ class MisFinanzasEnlacesRepository extends BaseRepository
 
     // ─── Elegir documentos ─────────────────────────────────────────────────
 
-    /** Documentos de una fuente para incluir, excluir o cambiar de categoría. Con $id, solo ese (valida el acceso). */
-    public function documentos(array $f, int $idUsuario, array $cat, string $buscar, ?string $documento = null, ?int $id = null): array
+    /** Los que el usuario puede ver, desde 12 meses antes del enlace, con lo que hoy cuenta. '' si no hay ninguno que mirar. */
+    private function sqlDocumentos(array $f, int $idUsuario, array $cat, ?string $documento = null, ?int $id = null): string
     {
         $partes = [];
         $desde = date('Y-m-d', strtotime($f['desde'] . ' -12 months'));
@@ -325,18 +342,113 @@ class MisFinanzasEnlacesRepository extends BaseRepository
             }
             $d = $this->doc($doc, 'v');
             $partes[] = "SELECT '{$doc}' AS documento, v.id, v.fecha_emision::date AS fecha, {$d['num']} AS numero, COALESCE({$d['nombre']}, '') AS nombre, v.importe_total AS total,
-                                " . self::incluido($f, $doc, 'v') . ' AS incluido, ' . self::categoria($doc, 'v', $cat) . " AS id_categoria
-                           FROM {$d['tabla']} v {$d['tercero']} " . self::joinMarca($doc, 'v', $idUsuario) . '
+                                v." . self::tercero($doc) . ' AS id_tercero, (fj.id IS NOT NULL) AS fijo, ' . self::incluido($f, $doc, 'v') . ' AS incluido, ' . self::categoria($doc, 'v', $cat) . " AS id_categoria
+                           FROM {$d['tabla']} v {$d['tercero']} " . $this->joinMarca($doc, 'v', $idUsuario) . '
                           WHERE ' . $this->whereDoc($f, $doc, $d, 'v', $idUsuario) . ($id !== null ? ' AND v.id = ' . $id : " AND v.fecha_emision >= '{$desde}'");
         }
-        if (!$partes) {
+        return implode(' UNION ALL ', $partes);
+    }
+
+    /** Solo los emitidos en ese mes (AAAA-MM). */
+    private static function delMes(string $mes, array &$p): string
+    {
+        $p[':m1'] = $p[':m2'] = $mes . '-01';
+        return "q.fecha >= CAST(:m1 AS date) AND q.fecha < CAST(:m2 AS date) + INTERVAL '1 month'";
+    }
+
+    /**
+     * Documentos de una fuente para incluir, excluir o cambiar de categoría. Con $id, solo ese (valida el acceso).
+     * @param string $mes AAAA-MM o '' = todos
+     */
+    public function documentos(array $f, int $idUsuario, array $cat, string $buscar, ?string $documento = null, ?int $id = null, string $mes = ''): array
+    {
+        $sql = $this->sqlDocumentos($f, $idUsuario, $cat, $documento, $id);
+        if ($sql === '') {
             return [];
         }
         $p = [];
-        $cond = trim($buscar) !== '' ? FiltrosBusqueda::condicionTexto(['q.nombre', 'q.numero'], trim($buscar), $p, 'doc') : '';
-        $rows = $this->filas('SELECT q.* FROM (' . implode(' UNION ALL ', $partes) . ') q' . ($cond !== '' ? ' WHERE ' . $cond : '') . ' ORDER BY q.fecha DESC, q.id DESC LIMIT 60', $p);
+        $cond = array_filter([$mes !== '' ? self::delMes($mes, $p) : '',
+            trim($buscar) !== '' ? FiltrosBusqueda::condicionTexto(['q.nombre', 'q.numero'], trim($buscar), $p, 'doc') : '']);
+        $rows = $this->filas('SELECT q.* FROM (' . $sql . ') q' . ($cond ? ' WHERE ' . implode(' AND ', $cond) : '') . ' ORDER BY q.fecha DESC, q.id DESC LIMIT ' . ($mes !== '' ? 300 : 60), $p);
         return array_map(static fn (array $r): array => ['id' => (int) $r['id'], 'total' => (float) $r['total'], 'id_categoria' => (int) $r['id_categoria'],
-            'incluido' => in_array($r['incluido'], [true, 't', 1, '1'], true)] + $r, $rows);
+            'id_tercero' => (int) $r['id_tercero'], 'fijo' => in_array($r['fijo'], [true, 't', 1, '1'], true), 'incluido' => in_array($r['incluido'], [true, 't', 1, '1'], true)] + $r, $rows);
+    }
+
+    /** @return list<array{mes:string, n:int, marcados:int, total:float, contado:float}> por mes de emisión, el más reciente primero */
+    public function mesesDocumentos(array $f, int $idUsuario, array $cat): array
+    {
+        $sql = $this->sqlDocumentos($f, $idUsuario, $cat);
+        $rows = $sql === '' ? [] : $this->filas("SELECT to_char(q.fecha, 'YYYY-MM') AS mes, COUNT(*) AS n, COUNT(*) FILTER (WHERE q.incluido) AS marcados,
+                                                          COALESCE(SUM(q.total), 0) AS total, COALESCE(SUM(q.total) FILTER (WHERE q.incluido), 0) AS contado
+                                                     FROM ({$sql}) q GROUP BY 1 ORDER BY 1 DESC");
+        return array_map(static fn (array $r): array => ['mes' => $r['mes'], 'n' => (int) $r['n'], 'marcados' => (int) $r['marcados'],
+            'total' => (float) $r['total'], 'contado' => (float) $r['contado']], $rows);
+    }
+
+    /** Incluye o excluye de una vez los documentos de un mes. Conserva la categoría elegida. Devuelve cuántos cambiaron. */
+    public function marcarMes(array $f, int $idUsuario, array $cat, string $mes, bool $incluido): int
+    {
+        $sql = $this->sqlDocumentos($f, $idUsuario, $cat);
+        if ($sql === '') {
+            return 0;
+        }
+        $valor = $incluido ? 'true' : 'false';
+        $p = [];
+        $where = self::delMes($mes, $p);
+        $st = $this->db->prepare("INSERT INTO mf_enlaces_documentos (id_usuario, id_empresa, documento, id_documento, incluido, created_by)
+                                  SELECT {$idUsuario}, " . (int) $f['id_empresa'] . ", q.documento, q.id, {$valor}, {$idUsuario} FROM ({$sql}) q
+                                   WHERE {$where} AND q.incluido <> {$valor}
+                                  ON CONFLICT (id_usuario, documento, id_documento) WHERE eliminado = false
+                                  DO UPDATE SET incluido = EXCLUDED.incluido, updated_at = CURRENT_TIMESTAMP, updated_by = EXCLUDED.created_by");
+        $st->execute($p);
+        return $st->rowCount();
+    }
+
+    // ─── Clientes y proveedores fijos ──────────────────────────────────────
+
+    /** @return list<array{id:int, nombre:string}> */
+    public function fijos(int $idUsuario, int $idEmpresa, string $tipo): array
+    {
+        if (!$this->conFijos()) {
+            return [];
+        }
+        [$tabla, $col] = $tipo === 'ventas' ? ['clientes', 'nombre'] : ['proveedores', 'razon_social'];
+        return $this->filas("SELECT f.id, COALESCE(t.{$col}, '') AS nombre FROM mf_enlaces_fijos f LEFT JOIN {$tabla} t ON t.id = f.id_tercero
+                              WHERE f.id_usuario = :u AND f.id_empresa = :e AND f.tipo = :t AND f.eliminado = false ORDER BY 2, 1", [':u' => $idUsuario, ':e' => $idEmpresa, ':t' => $tipo]);
+    }
+
+    /** Cuenta siempre los documentos de ese cliente o proveedor, también los que estaban sin marcar. */
+    public function fijar(array $f, int $idUsuario, array $cat, int $idTercero, int $idCategoria): int
+    {
+        $st = $this->db->prepare('INSERT INTO mf_enlaces_fijos (id_usuario, id_empresa, tipo, id_tercero, id_categoria, created_by) VALUES (:u, :e, :t, :ter, :cat, :c)
+                                  ON CONFLICT (id_usuario, id_empresa, tipo, id_tercero) WHERE eliminado = false
+                                  DO UPDATE SET id_categoria = EXCLUDED.id_categoria, updated_at = CURRENT_TIMESTAMP, updated_by = EXCLUDED.created_by RETURNING id');
+        $st->execute([':u' => $idUsuario, ':e' => $f['id_empresa'], ':t' => $f['tipo'], ':ter' => $idTercero, ':cat' => $idCategoria, ':c' => $idUsuario]);
+        $id = (int) $st->fetchColumn();
+        $this->db->prepare('UPDATE mf_enlaces_documentos d SET incluido = NULL, updated_at = CURRENT_TIMESTAMP, updated_by = :c
+                              FROM (' . $this->sqlDocumentos($f, $idUsuario, $cat) . ') q
+                             WHERE d.id_usuario = :u AND d.eliminado = false AND d.incluido = false AND d.documento = q.documento AND d.id_documento = q.id AND q.id_tercero = :ter')
+            ->execute([':c' => $idUsuario, ':u' => $idUsuario, ':ter' => $idTercero]);
+        return $id;
+    }
+
+    /** Deja de contar los próximos. Los que ya contaban quedan marcados, para no cambiar los meses pasados. */
+    public function quitarFijo(array $f, int $idUsuario, array $cat, int $id): bool
+    {
+        $st = $this->db->prepare('SELECT id_tercero FROM mf_enlaces_fijos WHERE id = :id AND id_usuario = :u AND id_empresa = :e AND tipo = :t AND eliminado = false');
+        $st->execute([':id' => $id, ':u' => $idUsuario, ':e' => $f['id_empresa'], ':t' => $f['tipo']]);
+        $ter = $st->fetchColumn();
+        if ($ter === false) {
+            return false;
+        }
+        $this->db->prepare("INSERT INTO mf_enlaces_documentos (id_usuario, id_empresa, documento, id_documento, incluido, id_categoria, created_by)
+                            SELECT {$idUsuario}, " . (int) $f['id_empresa'] . ", q.documento, q.id, q.incluido, q.id_categoria, {$idUsuario} FROM (" . $this->sqlDocumentos($f, $idUsuario, $cat) . ') q
+                             WHERE q.id_tercero = :ter AND q.incluido
+                            ON CONFLICT (id_usuario, documento, id_documento) WHERE eliminado = false
+                            DO UPDATE SET incluido = EXCLUDED.incluido, id_categoria = EXCLUDED.id_categoria, updated_at = CURRENT_TIMESTAMP, updated_by = EXCLUDED.created_by')
+            ->execute([':ter' => (int) $ter]);
+        $this->db->prepare('UPDATE mf_enlaces_fijos SET eliminado = true, deleted_at = CURRENT_TIMESTAMP, deleted_by = :u WHERE id = :id')->execute([':u' => $idUsuario, ':id' => $id]);
+        return true;
     }
 
     /** Compras de cada cliente en 24 meses (facturas que el usuario puede ver), para las ideas de ingresos. */

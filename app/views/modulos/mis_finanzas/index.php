@@ -7,6 +7,11 @@
  * @var string $rutaModulo
  * @var bool $disponible      false si aún no se aplicó el SQL
  * @var bool $conEnlaces      false si falta el SQL de la fase 2
+ * @var bool $conRecordatorios false si falta el SQL de los recordatorios
+ * @var array<string,string> $tiposRecordatorio
+ * @var array<string,string> $repite
+ * @var array<int,string> $anticipacion
+ * @var array<int,string> $posponer
  * @var array $categorias
  * @var array<string,string> $tiposDeuda
  * @var array<string,string> $clases
@@ -54,8 +59,8 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                 <i class="bi bi-lock-fill text-muted small ms-1" title="Solo usted ve esta información. Ni el administrador ni el superadministrador la ven en el sistema." role="img" aria-label="Información privada"></i></h5>
             <?php if ($disponible && $perm['crear']): ?>
             <div class="d-flex gap-2">
-                <button type="button" class="btn btn-primary btn-sm px-3 shadow-sm" data-mf="nuevo" data-tipo="ingreso"><i class="bi bi-plus-lg me-1"></i>Ingreso</button>
-                <button type="button" class="btn btn-primary btn-sm px-3 shadow-sm" data-mf="nuevo" data-tipo="gasto"><i class="bi bi-plus-lg me-1"></i>Gasto</button>
+                <button type="button" class="btn btn-success btn-sm px-3 shadow-sm" data-mf="nuevo" data-tipo="ingreso"><i class="bi bi-plus-lg me-1"></i>Ingreso</button>
+                <button type="button" class="btn btn-danger btn-sm px-3 shadow-sm" data-mf="nuevo" data-tipo="gasto"><i class="bi bi-plus-lg me-1"></i>Gasto</button>
             </div>
             <?php endif; ?>
         </div>
@@ -87,7 +92,8 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
         <div class="alert alert-warning shadow-sm rounded-3"><i class="bi bi-exclamation-triangle me-2"></i>Falta aplicar en la base de datos el archivo <code>database/2026-12-27_mis_finanzas.sql</code>.</div>
     <?php else: ?>
     <ul class="nav nav-tabs mfin-tabs mb-3" id="mfTabs" role="tablist">
-        <?php $pestanas = ['situacion' => ['bi-speedometer2', 'Mi situación'], 'movimientos' => ['bi-list-ul', 'Movimientos'], 'deudas' => ['bi-credit-card', 'Deudas'],
+        <?php $pestanas = ['situacion' => ['bi-speedometer2', 'Mi situación'], 'movimientos' => ['bi-list-ul', 'Movimientos'], 'deudas' => ['bi-credit-card', 'Deudas']]
+            + ($conRecordatorios ? ['recordatorios' => ['bi-alarm', 'Recordatorios']] : []) + [
             'simulador' => ['bi-question-circle', '¿Qué pasa si…?'], 'proximos' => ['bi-graph-up', 'Próximos meses']] + ($conEnlaces ? ['enlaces' => ['bi-link-45deg', 'Enlaces']] : []);
         foreach ($pestanas as $k => [$ico, $t]): ?>
         <li class="nav-item" role="presentation">
@@ -155,6 +161,10 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
 
         <div class="tab-pane fade" id="mfPane-deudas" role="tabpanel" aria-labelledby="mfTab-deudas"></div>
 
+        <?php if ($conRecordatorios): ?>
+        <div class="tab-pane fade" id="mfPane-recordatorios" role="tabpanel" aria-labelledby="mfTab-recordatorios"></div>
+        <?php endif; ?>
+
         <div class="tab-pane fade" id="mfPane-simulador" role="tabpanel" aria-labelledby="mfTab-simulador">
             <div class="row g-3">
                 <div class="col-lg-4">
@@ -213,8 +223,8 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
             </div>
             <div class="modal-body">
                 <div class="input-group input-group-sm mb-2"><span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span><input type="search" id="mfDocsBuscar" class="form-control shadow-none" maxlength="100" placeholder="Buscar por nombre o número" aria-label="Buscar documento"></div>
-                <div class="mfin-scroll border rounded"><table class="table table-sm table-hover mfin-tabla"><thead class="table-light"><tr><th>Cuenta</th><th>Fecha</th><th>Documento</th><th class="text-end">Total</th><th>Categoría</th></tr></thead><tbody id="mfDocsFilas"></tbody></table></div>
-                <div class="form-text">Se muestran los 60 más recientes. Use el buscador para encontrar otros.</div>
+                <div id="mfDocsLista"></div>
+                <div class="form-text" id="mfDocsNota"></div>
             </div>
             <div class="modal-footer bg-light border-top p-2"><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"><i class="fa-solid fa-xmark me-1"></i>Cerrar</button></div>
         </div></div>
@@ -230,7 +240,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                 <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
-                <input type="hidden" name="id"><input type="hidden" name="tipo">
+                <input type="hidden" name="id"><input type="hidden" name="tipo"><input type="hidden" name="id_recordatorio"><input type="hidden" name="fecha_recordatorio">
                 <div class="row g-2">
                     <div class="col-6"><label class="<?= $lbl ?>" for="mfMovMonto">Valor *</label>
                         <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfMovMonto" name="monto" type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control" required></div></div>
@@ -263,6 +273,45 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
             </div>
         </form></div>
     </div>
+
+    <?php if ($conRecordatorios): ?>
+    <!-- Recordatorio -->
+    <div class="modal fade" id="mfModalRec" tabindex="-1" data-bs-backdrop="static" aria-labelledby="mfRecTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><form class="modal-content shadow-lg border-0" id="mfRecForm" autocomplete="off">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fw-bold"><i class="bi bi-alarm me-2 text-primary"></i><span id="mfRecTitulo"></span></h5>
+                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="id">
+                <div class="row g-2">
+                    <div class="col-5"><label class="<?= $lbl ?>" for="mfRecTipo">Tipo *</label>
+                        <select id="mfRecTipo" name="tipo" class="form-select form-select-sm"><?php foreach ($tiposRecordatorio as $k => $t): ?><option value="<?= $e($k) ?>"><?= $e($t) ?></option><?php endforeach; ?></select></div>
+                    <div class="col-7"><label class="<?= $lbl ?>" for="mfRecQue">¿Qué? *</label>
+                        <input id="mfRecQue" name="titulo" class="form-control form-control-sm" maxlength="120" required></div>
+                    <div class="col-7"><label class="<?= $lbl ?>" for="mfRecQuien">¿A quién?</label>
+                        <input id="mfRecQuien" name="a_quien" class="form-control form-control-sm" maxlength="120" placeholder="Opcional"></div>
+                    <div class="col-5"><label class="<?= $lbl ?>" for="mfRecMonto">Valor</label>
+                        <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfRecMonto" name="monto" type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control" placeholder="Opcional"></div></div>
+                    <div class="col-4"><label class="<?= $lbl ?>" for="mfRecFecha">Fecha *</label>
+                        <input id="mfRecFecha" name="fecha" type="date" class="form-control form-control-sm" required></div>
+                    <div class="col-4"><label class="<?= $lbl ?>" for="mfRecRepite">Se repite</label>
+                        <select id="mfRecRepite" name="repite" class="form-select form-select-sm"><?php foreach ($repite as $k => $t): ?><option value="<?= $e($k) ?>"><?= $e($t) ?></option><?php endforeach; ?></select></div>
+                    <div class="col-4"><label class="<?= $lbl ?>" for="mfRecAntes">Avisarme</label>
+                        <select id="mfRecAntes" name="anticipacion" class="form-select form-select-sm"><?php foreach ($anticipacion as $k => $t): ?><option value="<?= $e($k) ?>"><?= $e($t) ?></option><?php endforeach; ?></select></div>
+                </div>
+                <div class="form-text" id="mfRecNota"></div>
+            </div>
+            <div class="modal-footer justify-content-between bg-light border-top p-2">
+                <div><?php if ($perm['eliminar']): ?><button type="button" class="btn btn-outline-danger btn-sm px-3" id="mfRecEliminar" data-mf="eliminar-rec"><i class="bi bi-trash3 me-1"></i>Eliminar</button><?php endif; ?></div>
+                <div>
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"><i class="fa-solid fa-xmark me-1"></i>Cancelar</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-4 shadow-sm"><i class="bi bi-check2-circle me-1"></i>Guardar</button>
+                </div>
+            </div>
+        </form></div>
+    </div>
+    <?php endif; ?>
 
     <!-- Confirmar un pendiente o registrar un pago -->
     <div class="modal fade" id="mfModalPago" tabindex="-1" data-bs-backdrop="static" aria-labelledby="mfPagoTitulo" aria-hidden="true">
@@ -344,6 +393,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
         'url' => $url, 'hoy' => date('Y-m-d'), 'categorias' => $categorias, 'orden' => json_decode($ordenJson, true),
         'perm' => ['crear' => (bool) $perm['crear'], 'actualizar' => (bool) $perm['actualizar'], 'eliminar' => (bool) $perm['eliminar']],
         'tipos' => $tipos, 'tiposDeuda' => $tiposDeuda, 'enlaces' => $conEnlaces,
+        'recordatorios' => $conRecordatorios, 'repite' => $repite, 'posponer' => (object) $posponer,
         'filtros' => $filtrosMf, 'fijables' => json_decode(PreferenciasHelper::fijablesFiltros($rutaModulo), true),
     ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;</script>
     <script src="<?= $base ?>/js/modulos/mis_finanzas.js?v=<?= asset_ver('/js/modulos/mis_finanzas.js') ?>"></script>

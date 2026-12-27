@@ -96,12 +96,101 @@ class MisFinanzasRepository extends BaseRepository
 
     public function guardarReserva(int $idUsuario, ?float $reserva): int
     {
+        return $this->guardarPerfil($idUsuario, ['reserva' => $reserva]);
+    }
+
+    private function guardarPerfil(int $idUsuario, array $datos): int
+    {
         $r = $this->fila('SELECT id FROM mf_perfil WHERE id_usuario = :u AND eliminado = false', [':u' => $idUsuario]);
         if ($r) {
-            $this->actualizar('mf_perfil', (int) $r['id'], $idUsuario, ['reserva' => $reserva]);
+            $this->actualizar('mf_perfil', (int) $r['id'], $idUsuario, $datos);
             return (int) $r['id'];
         }
-        return $this->insertar('mf_perfil', $idUsuario, ['reserva' => $reserva]);
+        return $this->insertar('mf_perfil', $idUsuario, $datos);
+    }
+
+    // ─── Recordatorios ─────────────────────────────────────────────────────
+
+    /** ¿Ya se aplicó database/2026-12-30_mis_finanzas_recordatorios.sql? */
+    public function conRecordatorios(): bool
+    {
+        return $this->tablaExiste('mf_recordatorios');
+    }
+
+    /** Los pendientes. «avisa» = ya se debe mostrar en los avisos de hoy. */
+    public function recordatorios(int $idUsuario, string $hoy): array
+    {
+        return $this->filas("SELECT id, tipo, titulo, a_quien, monto, fecha, repite, anticipacion, recordar_desde, id_categoria,
+                                    COALESCE(recordar_desde, fecha - anticipacion) <= :hoy AS avisa
+                               FROM mf_recordatorios
+                              WHERE id_usuario = :u AND eliminado = false AND estado = 'pendiente'
+                              ORDER BY fecha, id", [':u' => $idUsuario, ':hoy' => $hoy]);
+    }
+
+    public function recordatorio(int $id, int $idUsuario): ?array
+    {
+        return $this->fila("SELECT id, tipo, titulo, a_quien, monto, fecha, dia, repite, anticipacion, recordar_desde, id_categoria
+                              FROM mf_recordatorios
+                             WHERE id = :id AND id_usuario = :u AND eliminado = false AND estado = 'pendiente'", [':id' => $id, ':u' => $idUsuario]);
+    }
+
+    public function crearRecordatorio(int $idUsuario, array $datos): int
+    {
+        return $this->insertar('mf_recordatorios', $idUsuario, $datos);
+    }
+
+    public function actualizarRecordatorio(int $id, int $idUsuario, array $datos): bool
+    {
+        return $this->actualizar('mf_recordatorios', $id, $idUsuario, $datos);
+    }
+
+    public function eliminarRecordatorio(int $id, int $idUsuario): bool
+    {
+        return $this->eliminar('mf_recordatorios', $id, $idUsuario);
+    }
+
+    /** ¿Tiene algo que pueda generar un aviso? Evita calcular la situación de quien no usa el módulo. */
+    public function usaAvisos(int $idUsuario): bool
+    {
+        $partes = [];
+        foreach (['mf_fijos', 'mf_deudas', 'mf_enlaces', 'mf_recordatorios'] as $t) {
+            if ($this->tablaExiste($t)) {
+                $partes[] = "EXISTS (SELECT 1 FROM {$t} WHERE id_usuario = :u AND eliminado = false)";
+            }
+        }
+        // :u se repite: un solo valor en una subconsulta evita los marcadores repetidos de PDO.
+        $sql = 'SELECT (' . str_replace(':u', 'q.u', implode(' OR ', $partes)) . ') AS usa FROM (SELECT CAST(:u AS int) AS u) q';
+        return $partes !== [] && !empty($this->fila($sql, [':u' => $idUsuario])['usa']);
+    }
+
+    /** Correo del usuario y si pidió el aviso diario. */
+    public function avisoCorreo(int $idUsuario): array
+    {
+        $r = $this->fila('SELECT u.mail, COALESCE(p.avisar_correo, false) AS activo FROM usuarios u
+                              LEFT JOIN mf_perfil p ON p.id_usuario = u.id AND p.eliminado = false WHERE u.id = :u', [':u' => $idUsuario]);
+        return ['correo' => trim((string) ($r['mail'] ?? '')), 'activo' => !empty($r['activo'])];
+    }
+
+    /** Al activarlo se da por revisado el día: el primer correo sale al día siguiente. */
+    public function guardarAvisoCorreo(int $idUsuario, bool $activo, string $hoy): int
+    {
+        return $this->guardarPerfil($idUsuario, ['avisar_correo' => $activo ? 'true' : 'false', 'correo_ultimo' => $hoy]);
+    }
+
+    /**
+     * Aparta a quienes les toca el correo de hoy y los marca como revisados en la misma sentencia, así
+     * ninguno recibe dos aunque el cron se cruce o falle el envío.
+     *
+     * @return array<int, array{id_usuario:int, mail:string, nombre:string, nivel:int}>
+     */
+    public function apartarCorreosDelDia(string $hoy): array
+    {
+        return $this->filas("UPDATE mf_perfil p SET correo_ultimo = :hoy
+                                FROM usuarios u
+                               WHERE u.id = p.id_usuario AND u.eliminado = false AND u.estado = 1
+                                 AND p.eliminado = false AND p.avisar_correo = true
+                                 AND (p.correo_ultimo IS NULL OR p.correo_ultimo < :hoy2)
+                           RETURNING p.id_usuario, u.mail, u.nombre, u.nivel", [':hoy' => $hoy, ':hoy2' => $hoy]);
     }
 
     /** Generales + propias del usuario. */

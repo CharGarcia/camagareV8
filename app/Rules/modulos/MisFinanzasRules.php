@@ -21,6 +21,11 @@ class MisFinanzasRules
         'menos_ingreso' => 'Gano menos',
     ];
 
+    public const TIPOS_RECORDATORIO = ['pagar' => 'Pagar', 'cobrar' => 'Cobrar', 'facturar' => 'Facturar', 'otro' => 'Otro'];
+    public const REPITE       = ['no' => 'Una sola vez', 'mes' => 'Cada mes', 'anio' => 'Cada año'];
+    public const ANTICIPACION = [0 => 'El mismo día', 1 => 'Un día antes', 3 => 'Tres días antes', 7 => 'Una semana antes'];
+    public const POSPONER     = [1 => 'Mañana', 3 => 'En tres días', 7 => 'En una semana'];
+
     public function monto(mixed $v, string $campo = 'el valor', bool $permiteCero = false): float
     {
         $v = is_string($v) ? str_replace(' ', '', trim($v)) : $v;

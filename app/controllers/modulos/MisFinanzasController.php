@@ -85,6 +85,11 @@ class MisFinanzasController extends BaseModuloController
             'rutaModulo'  => $this->getRutaModulo(),
             'disponible'  => $disponible,
             'conEnlaces'  => $disponible && $this->enlaces->disponible(),
+            'conRecordatorios' => $disponible && $this->service->conRecordatorios(),
+            'tiposRecordatorio' => MisFinanzasRules::TIPOS_RECORDATORIO,
+            'repite'      => MisFinanzasRules::REPITE,
+            'anticipacion' => MisFinanzasRules::ANTICIPACION,
+            'posponer'    => MisFinanzasRules::POSPONER,
             'categorias'  => $disponible ? $this->service->categorias($this->idUsuario()) : [],
             'tiposDeuda'  => MisFinanzasRules::TIPOS_DEUDA,
             'clases'      => MisFinanzasRules::CLASES,
@@ -225,6 +230,51 @@ class MisFinanzasController extends BaseModuloController
         });
     }
 
+    // ─── Recordatorios ─────────────────────────────────────────────────────
+
+    public function guardarRecordatorioAjax(): void
+    {
+        $this->requireGuardar();
+        $this->responder(fn (): array => ['id' => $this->service->guardarRecordatorio($this->idUsuario(), $this->idEmpresa(), $_POST)]);
+    }
+
+    public function recordatorioHechoAjax(): void
+    {
+        $this->requireCrear();
+        $this->responder(function (): array {
+            $this->service->recordatorioHecho($this->idUsuario(), $_POST);
+            return [];
+        });
+    }
+
+    public function posponerRecordatorioAjax(): void
+    {
+        $this->requireCrear();
+        $this->responder(function (): array {
+            $this->service->posponerRecordatorio($this->idUsuario(), $_POST);
+            return [];
+        });
+    }
+
+    public function eliminarRecordatorioAjax(): void
+    {
+        $this->requireEliminar();
+        $this->responder(function (): array {
+            $this->service->eliminarRecordatorio($this->idUsuario(), (int) ($_POST['id'] ?? 0));
+            return [];
+        });
+    }
+
+    /** Su propio correo: basta con poder ver el módulo, para que siempre pueda apagarlo. */
+    public function avisoCorreoAjax(): void
+    {
+        $this->requireLeer();
+        $this->responder(function (): array {
+            $this->service->guardarAvisoCorreo($this->idUsuario(), !empty($_POST['activo']));
+            return [];
+        });
+    }
+
     // ─── Enlaces e ideas ───────────────────────────────────────────────────
 
     public function ideasAjax(): void
@@ -242,7 +292,14 @@ class MisFinanzasController extends BaseModuloController
     public function documentosAjax(): void
     {
         $this->requireLeer();
-        $this->responder(fn (): array => ['rows' => $this->enlaces->documentos($this->idUsuario(), (string) ($_POST['tipo'] ?? ''), (int) ($_POST['id_empresa'] ?? 0), (string) ($_POST['b'] ?? ''))]);
+        $this->responder(fn (): array => ['rows' => $this->enlaces->documentos($this->idUsuario(), (string) ($_POST['tipo'] ?? ''), (int) ($_POST['id_empresa'] ?? 0), (string) ($_POST['b'] ?? ''), (string) ($_POST['mes'] ?? ''))]);
+    }
+
+    public function mesesDocumentosAjax(): void
+    {
+        $this->requireLeer();
+        $de = [$this->idUsuario(), (string) ($_POST['tipo'] ?? ''), (int) ($_POST['id_empresa'] ?? 0)];
+        $this->responder(fn (): array => ['rows' => $this->enlaces->mesesDocumentos(...$de), 'fijos' => $this->enlaces->fijos(...$de)]);
     }
 
     /** Acciones de escritura de los enlaces: todas exigen permiso de crear. */
@@ -263,6 +320,21 @@ class MisFinanzasController extends BaseModuloController
     public function marcarDocumentoAjax(): void
     {
         $this->accionEnlace(fn () => $this->enlaces->marcarDocumento($this->idUsuario(), $_POST));
+    }
+
+    public function marcarMesAjax(): void
+    {
+        $this->accionEnlace(fn () => $this->enlaces->marcarMes($this->idUsuario(), $_POST));
+    }
+
+    public function fijarAjax(): void
+    {
+        $this->accionEnlace(fn () => $this->enlaces->fijar($this->idUsuario(), $_POST));
+    }
+
+    public function quitarFijoAjax(): void
+    {
+        $this->accionEnlace(fn () => $this->enlaces->quitarFijo($this->idUsuario(), $_POST));
     }
 
     public function rolCodigoAjax(): void

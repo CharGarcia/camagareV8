@@ -55,6 +55,16 @@ try {
     echo "[" . date('Y-m-d H:i:s') . "] Error en tareas (vencidas/recordatorio): " . $e->getMessage() . "\n";
 }
 
+// ── Mis Finanzas: correo diario a quien lo activó (un envío por persona y día, desde las 06:00) ──
+try {
+    $avMf = (new \App\Services\modulos\MisFinanzasAvisoService())->ejecutarSiCorresponde();
+    if ($avMf['correos'] > 0) {
+        echo "[" . date('Y-m-d H:i:s') . "] Mis Finanzas: {$avMf['correos']} correo(s).\n";
+    }
+} catch (\Throwable $e) {
+    echo "[" . date('Y-m-d H:i:s') . "] Error en el correo de Mis Finanzas: " . get_class($e) . "\n";
+}
+
 // ── Chat de soporte: archivar conversaciones cerradas (FIJO, 1 vez al día) ────
 //    Archivar NO borra: solo saca de la bandeja las conversaciones cerradas que
 //    ya cumplieron soporte_config.dias_archivar_cerradas. Se autolimita con una

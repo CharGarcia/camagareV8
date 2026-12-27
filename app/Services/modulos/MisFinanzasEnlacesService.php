@@ -65,6 +65,7 @@ class MisFinanzasEnlacesService
             }
             $this->repo->commit();
             unset($this->fuentes[$idUsuario]);
+            \App\Services\ContadoresNavbarService::invalidarMisFinanzas($idUsuario);
             return (int) $id;
         } catch (\Throwable $e) {
             $this->repo->rollBack();
@@ -240,9 +241,67 @@ class MisFinanzasEnlacesService
         throw new \InvalidArgumentException('Primero enlace esos documentos.');
     }
 
-    public function documentos(int $idUsuario, string $tipo, int $idEmpresa, string $buscar): array
+    private static function mes(string $v): string
     {
-        return $this->repo->documentos($this->fuente($idUsuario, $tipo, $idEmpresa), $idUsuario, $this->categorias($idUsuario), $buscar);
+        if (!preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $v)) {
+            throw new \InvalidArgumentException('Elija un mes de la lista.');
+        }
+        return $v;
+    }
+
+    /** @param string $mes AAAA-MM o '' = todos */
+    public function documentos(int $idUsuario, string $tipo, int $idEmpresa, string $buscar, string $mes = ''): array
+    {
+        return $this->repo->documentos($this->fuente($idUsuario, $tipo, $idEmpresa), $idUsuario, $this->categorias($idUsuario), $buscar, null, null, $mes === '' ? '' : self::mes($mes));
+    }
+
+    /** Cuántos documentos hay en cada mes y cuántos se cuentan. */
+    public function mesesDocumentos(int $idUsuario, string $tipo, int $idEmpresa): array
+    {
+        return $this->repo->mesesDocumentos($this->fuente($idUsuario, $tipo, $idEmpresa), $idUsuario, $this->categorias($idUsuario));
+    }
+
+    /** Clientes o proveedores que se cuentan siempre. null = falta aplicar su SQL. */
+    public function fijos(int $idUsuario, string $tipo, int $idEmpresa): ?array
+    {
+        $this->fuente($idUsuario, $tipo, $idEmpresa);
+        return $this->repo->conFijos() ? $this->repo->fijos($idUsuario, $idEmpresa, $tipo) : null;
+    }
+
+    /** Deja fijo al cliente o proveedor de un documento que el usuario puede ver, con la categoría que tiene ese documento. */
+    public function fijar(int $idUsuario, array $d): void
+    {
+        $doc = $this->rules->opcion($d['documento'] ?? '', self::RUTAS['ventas'] + self::RUTAS['compras'], 'Documento no válido.');
+        $f = $this->fuente($idUsuario, isset(self::RUTAS['ventas'][$doc]) ? 'ventas' : 'compras', (int) ($d['id_empresa'] ?? 0));
+        $cat = $this->categorias($idUsuario);
+        $id = (int) ($d['id_documento'] ?? 0);
+        $fila = $id > 0 && $this->repo->conFijos() ? ($this->repo->documentos($f, $idUsuario, $cat, '', $doc, $id)[0] ?? null) : null;
+        if (!$fila || $fila['id_tercero'] <= 0) {
+            throw new \InvalidArgumentException('No se encontró el documento.');
+        }
+        $this->escribir($idUsuario, fn (): array => ['ACTUALIZAR', 'mf_enlaces_fijos', $this->repo->fijar($f, $idUsuario, $cat, $fila['id_tercero'], $fila['id_categoria'])]);
+    }
+
+    public function quitarFijo(int $idUsuario, array $d): void
+    {
+        $f = $this->fuente($idUsuario, (string) ($d['tipo'] ?? ''), (int) ($d['id_empresa'] ?? 0));
+        $cat = $this->categorias($idUsuario);
+        $id = (int) ($d['id'] ?? 0);
+        $this->escribir($idUsuario, function () use ($f, $idUsuario, $cat, $id): array {
+            if (!$this->repo->conFijos() || !$this->repo->quitarFijo($f, $idUsuario, $cat, $id)) {
+                throw new \InvalidArgumentException('Ya no estaba fijo.');
+            }
+            return ['ELIMINAR', 'mf_enlaces_fijos', $id];
+        });
+    }
+
+    /** Incluye o excluye todos los documentos de un mes. Nunca los modifica en su módulo. */
+    public function marcarMes(int $idUsuario, array $d): void
+    {
+        $mes = self::mes((string) ($d['mes'] ?? ''));
+        $f = $this->fuente($idUsuario, (string) ($d['tipo'] ?? ''), (int) ($d['id_empresa'] ?? 0));
+        $cat = $this->categorias($idUsuario);
+        $this->escribir($idUsuario, fn (): array => [$this->repo->marcarMes($f, $idUsuario, $cat, $mes, !empty($d['incluido'])) ? 'ACTUALIZAR' : null, 'mf_enlaces', (int) $f['id']]);
     }
 
     /** Incluye, excluye o cambia la categoría de un documento. Nunca lo modifica en su módulo. */

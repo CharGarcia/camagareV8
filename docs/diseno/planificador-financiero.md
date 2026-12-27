@@ -127,6 +127,12 @@ coincide, le ofrece registrar solo su sueldo. Al aceptar:
   figura como creador de las marcaciones de asistencia.
 - Mientras tanto el sueldo se anota a mano. Al enlazar, se avisa si uno anotado coincide con uno del rol.
 
+### Cliente o proveedor fijo (27-12-2026)
+
+`mf_enlaces_fijos` (`database/2026-12-29_mis_finanzas_fijos.sql`): cuenta siempre los documentos de ese tercero, con una
+categoría. Orden: lo marcado en el documento, luego el fijo, luego el enlace. Al quitarlo, lo ya contado queda marcado
+para no cambiar meses pasados. Sin su SQL, el módulo funciona igual y la opción no aparece.
+
 ## 4. Cálculo
 
 Matemática pura en PHP, sin base de datos, como `PronosticoCalculo`, con prueba propia.
@@ -262,3 +268,89 @@ No incluye las pruebas del usuario ni la revisión de las tiendas.
 3. Compras: por defecto, solo las marcadas como gasto personal.
 4. Enlace apagado hasta que el usuario lo active.
 5. Umbrales del semáforo.
+
+## 10. Cuenta personal desde la app (PROPUESTA, sin aprobar ni programar)
+
+Decidido por el usuario el 27-12-2026: las personas nuevas se registran en la app, reciben solo Mis Finanzas y
+es **gratis**. Descartado: agregarles un superadministrador para pasar la regla de equipos de Apple (CLAUDE.md §13).
+
+### Registro e ingreso
+
+1. En la pantalla de ingreso, «Crear cuenta personal»: nombre, correo y clave (mínimo 8), aceptación de la
+   política de privacidad y declaración de ser mayor de edad.
+2. Código de 6 dígitos al correo (10 minutos, 5 intentos, límite de envíos por correo e IP). La cuenta se crea
+   al confirmar el código, no antes.
+3. **No se pide cédula**: es única en `usuarios`, así que cualquiera podría ocupar la de otra persona e impedir
+   que su empresa la invite. La cuenta entra con su **correo**; las de empresa siguen entrando con su cédula.
+4. Si el correo ya existe, la pantalla responde igual y el aviso va al correo, para no revelar quién tiene cuenta.
+5. «Olvidé mi clave» con el mismo código.
+
+### Cuenta y permisos
+
+- `usuarios.cuenta_personal` (boolean): nivel 1, sin `empresa_asignada`, con `puede_app_movil`. Precedente:
+  `solo_red`.
+- Lista blanca en la API: con `cuenta_personal` y sin empresa solo responden `auth` y `mis-finanzas`. El permiso
+  de Mis Finanzas sale de la marca, no de `modulos_asignados` (que exige empresa).
+- Al inicio funciona solo en la app; en la web el ingreso lo explica.
+- Sin empresa no se muestran los enlaces con ventas, compras y rol.
+- Si una empresa la invita después, conserva la misma cuenta y sus datos, y desde ahí rigen las reglas de empresa,
+  incluida la de equipos en iPhone. Revisar el flujo de invitación: el correo también es único.
+- No se muestran precios, planes ni invitaciones a contratar.
+
+### Eliminar la cuenta
+
+- Dentro de la app, con confirmación y clave, y en una página web pública (Google pide también un enlace web).
+- Borra **físicamente** las filas `mf_*` y deja el usuario anónimo e inactivo. Es una excepción a la eliminación
+  lógica (CLAUDE.md §5) que requiere aprobación: las tiendas exigen borrar los datos, no solo ocultarlos.
+- Solo aplica a cuentas personales sin empresa.
+
+### Tiendas
+
+- `validarEquipoRealParaIOS()` no se toca: una cuenta personal no tiene empresa que validar. Ese caso se permite
+  de forma expresa solo para `mis-finanzas`.
+- Android primero. En iPhone, el registro va en una versión enviada a revisión y explicada en las notas; no se
+  activa después desde el servidor ni con una actualización directa.
+- Faltan: política de privacidad pública que cubra datos financieros personales, y las declaraciones de datos en
+  App Store Connect y Play Console.
+
+### Orden
+
+| Paso | Entrega |
+|---|---|
+| 3a | API y pantallas de Mis Finanzas en la app, para los usuarios actuales |
+| 3b | Cuenta personal: registro, ingreso con correo, recuperar clave y eliminar cuenta |
+| 3c | Publicación en Android y luego envío a Apple |
+
+### Por aprobar
+
+1. Entrar con correo y no pedir cédula.
+2. Borrado definitivo de los datos al eliminar la cuenta.
+3. Cuenta personal solo en la app al inicio.
+
+## 11. Recordatorios (HECHO el 27-12-2026)
+
+Código: `mf_recordatorios` (`database/2026-12-30_mis_finanzas_recordatorios.sql`), `MisFinanzasService`
+(sección Recordatorios), `MisFinanzasAvisoService` (correo) y `ContadoresNavbarService::contadorMisFinanzas()`.
+Lo decidido al programar: el aviso de la barra solo sale en empresas donde el usuario puede abrir el módulo; las
+ventas enlazadas vencidas cuentan como un solo aviso; la barra y el correo usan el mismo número (`avisosHoy()`);
+«Hecho» con registro reutiliza `guardarMovimiento()` en la misma transacción.
+
+Pedido del usuario el 27-12-2026: recordar que debe facturar a un cliente el próximo mes, cobrar a alguien o pagar.
+
+- **Tipos**: facturar, cobrar, pagar y otro. Datos: qué, a quién (texto libre), valor opcional, fecha, repetición
+  (una vez, cada mes, cada año) y días de anticipación (0, 1, 3 o 7).
+- **Al cumplirlo**: «Hecho». En cobrar y pagar pregunta si registra el ingreso o el gasto, con el valor y la fecha
+  reales. Si se repite, pasa solo a la siguiente fecha. También «Recordar después» y «Eliminar».
+- **Facturar** solo recuerda: no crea ni emite la factura.
+- **Cálculo**: igual que lo enlazado. Lo pendiente de pagar suma en lo que sale del mes; lo pendiente de cobrar se
+  muestra, pero no es dinero disponible. Facturar no suma.
+- **Sin duplicar**: los fijos, las cuotas y las compras y ventas enlazadas ya tienen fecha y entran al mismo aviso;
+  no hay que crearles un recordatorio.
+- **Dónde**: pestaña «Recordatorios», tarjeta en «Mi situación» y aviso en la barra superior con los vencidos y los
+  de hoy. Es personal, sin importar la empresa activa.
+- **Correo**: apagado hasta que el usuario lo active. Uno al día, por `cron_runner.php`, al estilo de
+  `TareaRecordatorioService`. Dice cuántos tiene, **sin nombres ni valores**: sale de un buzón de CaMaGaRe que
+  otras personas pueden leer.
+- **App**: las notificaciones del celular van con la fase 3 (piden permiso nuevo y `expo-notifications`).
+- **Datos**: tabla `mf_recordatorios`, por `id_usuario`, y la preferencia de correo en `mf_perfil`. SQL nuevo.
+- No se usa Tareas y Obligaciones: se comparte con responsables y clientes, y esto es privado.

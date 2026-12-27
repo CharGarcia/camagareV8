@@ -544,6 +544,12 @@ $tituloVideos = $videosModulo ? 'Video de ayuda de esta pantalla' : 'Videos de a
                         <a class="dropdown-item text-center small text-primary py-2" href="<?= $base ?>/config/tareas-obligaciones">Ver todas las tareas</a>
                     </div>
                 </div>
+
+                <!-- Mis Finanzas: recordatorios, cuotas y pagos personales que tocan hoy o ya vencieron. -->
+                <a href="<?= $base ?>/modulos/mis-finanzas" onclick="sessionStorage.setItem('mf_tab','situacion')" class="text-white text-decoration-none position-relative d-none mis-finanzas-icon" title="Mis Finanzas: lo que debe atender hoy">
+                    <i class="bi bi-wallet2" style="font-size: 1.1rem;"></i>
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger mis-finanzas-badge" style="font-size: 0.6rem; padding: 0.25em 0.5em;">0</span>
+                </a>
             </div>
 
             <!-- Grupo 2 · PENDIENTES: documentos a medias que esperan al usuario. -->
@@ -787,6 +793,11 @@ $tituloVideos = $videosModulo ? 'Video de ayuda de esta pantalla' : 'Videos de a
                     <i class="bi bi-bell-fill"></i>
                     <span class="position-absolute badge rounded-pill bg-danger tareas-alertas-badge">0</span>
                     <small>Tareas</small>
+                </a>
+                <a class="cmg-icon-update mis-finanzas-icon d-none" href="<?= $base ?>/modulos/mis-finanzas" onclick="sessionStorage.setItem('mf_tab','situacion')">
+                    <i class="bi bi-wallet2"></i>
+                    <span class="position-absolute badge rounded-pill bg-danger mis-finanzas-badge">0</span>
+                    <small>Finanzas</small>
                 </a>
                 <a class="cmg-icon-update pedidos-pendientes-icon d-none" href="<?= $base ?>/modulos/pedidos">
                     <i class="bi bi-cart3"></i>
@@ -1038,6 +1049,7 @@ $tituloVideos = $videosModulo ? 'Video de ayuda de esta pantalla' : 'Videos de a
         // Mapa: clave JSON del contador => selectores del icono/enlace y de su badge.
         const CMG_CONTADORES_MAP = {
             tareas_alertas:               { icon: '.tareas-alertas-link',               badge: '.tareas-alertas-badge' },
+            mis_finanzas:                 { icon: '.mis-finanzas-icon',                 badge: '.mis-finanzas-badge' },
             pedidos_pendientes:           { icon: '.pedidos-pendientes-icon',           badge: '.pedidos-pendientes-badge' },
             facturas_borrador:            { icon: '.facturas-borrador-icon',            badge: '.facturas-borrador-badge' },
             liquidaciones_borrador:       { icon: '.liquidaciones-borrador-icon',       badge: '.liquidaciones-borrador-badge' },

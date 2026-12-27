@@ -6,6 +6,7 @@ namespace App\Services\modulos;
 
 use App\repositories\modulos\MisFinanzasRepository;
 use App\Rules\modulos\MisFinanzasRules;
+use App\Services\ContadoresNavbarService;
 use App\Services\GuardadoUnicoService;
 use App\Services\LogSistemaService;
 use App\Services\modulos\MisFinanzasCalculo as Calc;
@@ -62,6 +63,7 @@ class MisFinanzasService
                 $this->log->registrar($idUsuario, null, $accion, $tabla, $id);
             }
             $this->repo->commit();
+            ContadoresNavbarService::invalidarMisFinanzas($idUsuario);
             return $id;
         } catch (\Throwable $e) {
             $this->repo->rollBack();
@@ -144,7 +146,10 @@ class MisFinanzasService
         return $id;
     }
 
-    /** Crea o modifica un ingreso o un gasto. Con «repetir» queda además como fijo de cada mes. */
+    /**
+     * Crea o modifica un ingreso o un gasto. Con «repetir» queda además como fijo de cada mes. Con
+     * «id_recordatorio» (y su fecha) registra lo que recordaba y lo deja hecho, todo junto.
+     */
     public function guardarMovimiento(int $idUsuario, int $idEmpresa, array $d): int
     {
         $id    = (int) ($d['id'] ?? 0);
@@ -180,6 +185,10 @@ class MisFinanzasService
                         'monto' => $monto, 'dia' => (int) substr($fecha, 8, 2), 'desde' => $datos['periodo'],
                     ]);
                 }
+            }
+            if (!$antes && (int) ($d['id_recordatorio'] ?? 0) > 0) {
+                $rec = $this->completar($idUsuario, $d['id_recordatorio'], $d['fecha_recordatorio'] ?? '', (int) $cat['id'], $tipo);
+                $this->log->registrar($idUsuario, null, 'ACTUALIZAR', 'mf_recordatorios', $rec);
             }
             if ($antes) {
                 $this->repo->actualizarMovimiento($id, $idUsuario, $datos);
@@ -260,6 +269,103 @@ class MisFinanzasService
             $this->repo->actualizarFijo($id, $idUsuario, ['hasta' => $hasta . '-01']);
             return ['ACTUALIZAR', 'mf_fijos', $id];
         });
+    }
+
+    // ─── Recordatorios ─────────────────────────────────────────────────────
+
+    public function conRecordatorios(): bool
+    {
+        return $this->repo->conRecordatorios();
+    }
+
+    public function guardarRecordatorio(int $idUsuario, int $idEmpresa, array $d): int
+    {
+        $id    = (int) ($d['id'] ?? 0);
+        $fecha = $this->rules->fecha($d['fecha'] ?? '');
+        $datos = [
+            'tipo'         => $this->rules->opcion($d['tipo'] ?? '', MisFinanzasRules::TIPOS_RECORDATORIO, 'Elija qué quiere recordar.'),
+            'titulo'       => $this->rules->texto($d['titulo'] ?? null, 120) ?? throw new \InvalidArgumentException('Escriba qué hay que recordar.'),
+            'a_quien'      => $this->rules->texto($d['a_quien'] ?? null, 120),
+            'monto'        => trim((string) ($d['monto'] ?? '')) === '' ? null : $this->rules->monto($d['monto']),
+            'repite'       => $this->rules->opcion($d['repite'] ?? 'no', MisFinanzasRules::REPITE, 'Indique si se repite.'),
+            'anticipacion' => (int) $this->rules->opcion($d['anticipacion'] ?? '0', MisFinanzasRules::ANTICIPACION, 'Elija cuándo avisarle.'),
+        ];
+        $nueva = function () use ($fecha): array {
+            if ($fecha < Calc::fechaEn(Calc::sumarMeses($this->periodoActual(), -12), 1) || $fecha > Calc::fechaEn(Calc::sumarMeses($this->periodoActual(), 60), 31)) {
+                throw new \InvalidArgumentException('La fecha debe estar entre hace un año y dentro de cinco.');
+            }
+            return ['fecha' => $fecha, 'dia' => (int) substr($fecha, 8, 2), 'recordar_desde' => null];
+        };
+        if ($id <= 0) {
+            return $this->crearUnaVez($idUsuario, $idEmpresa, (string) ($d['token_guardado'] ?? ''), 'recordar',
+                fn (): array => ['CREAR', 'mf_recordatorios', $this->repo->crearRecordatorio($idUsuario, $datos + $nueva())]);
+        }
+        return $this->escribir($idUsuario, function () use ($idUsuario, $id, $datos, $fecha, $nueva): array {
+            $a = $this->repo->recordatorio($id, $idUsuario) ?? self::noExiste();
+            // Si no cambió la fecha conserva su día (el 31 que hoy cae 28) y lo pospuesto.
+            $this->repo->actualizarRecordatorio($id, $idUsuario, $datos + ($a['fecha'] === $fecha ? [] : $nueva())
+                + ($a['tipo'] === $datos['tipo'] ? [] : ['id_categoria' => null]));
+            return ['ACTUALIZAR', 'mf_recordatorios', $id];
+        });
+    }
+
+    /** Deja hecho el de esa fecha; si se repite, pasa a la siguiente. Exige la transacción abierta. */
+    private function completar(int $idUsuario, mixed $id, mixed $fecha, ?int $idCategoria = null, ?string $tipoMov = null): int
+    {
+        $r = $this->repo->recordatorio((int) $id, $idUsuario);
+        // La fecha evita completar dos veces: tras el primer clic ya es la del mes siguiente.
+        if (!$r || $r['fecha'] !== (string) $fecha) {
+            throw new \InvalidArgumentException('Este recordatorio ya estaba hecho o cambió. Actualice la página.');
+        }
+        if ($tipoMov !== null && $tipoMov !== (['cobrar' => 'ingreso', 'pagar' => 'gasto'][$r['tipo']] ?? null)) {
+            throw new \InvalidArgumentException('Este recordatorio no corresponde a ese registro.');
+        }
+        $datos = $idCategoria ? ['id_categoria' => $idCategoria] : [];
+        $datos += $r['repite'] === 'no' ? ['estado' => 'hecho'] : [
+            'fecha' => Calc::fechaEn(Calc::sumarMeses(substr($r['fecha'], 0, 7), $r['repite'] === 'mes' ? 1 : 12), (int) $r['dia']),
+            'recordar_desde' => null,
+        ];
+        $this->repo->actualizarRecordatorio((int) $r['id'], $idUsuario, $datos);
+        return (int) $r['id'];
+    }
+
+    public function recordatorioHecho(int $idUsuario, array $d): void
+    {
+        $this->escribir($idUsuario, fn (): array => ['ACTUALIZAR', 'mf_recordatorios', $this->completar($idUsuario, $d['id'] ?? 0, $d['fecha'] ?? '')]);
+    }
+
+    /** «Recordar después»: deja de avisar unos días; la fecha en que vence no cambia. */
+    public function posponerRecordatorio(int $idUsuario, array $d): void
+    {
+        $dias = (int) $this->rules->opcion($d['dias'] ?? '', MisFinanzasRules::POSPONER, 'Elija cuándo recordárselo.');
+        $this->escribir($idUsuario, function () use ($idUsuario, $d, $dias): array {
+            $id = (int) ($d['id'] ?? 0);
+            $this->repo->recordatorio($id, $idUsuario) ?? self::noExiste();
+            $this->repo->actualizarRecordatorio($id, $idUsuario, ['recordar_desde' => date('Y-m-d', strtotime("{$this->hoy} +{$dias} days"))]);
+            return ['ACTUALIZAR', 'mf_recordatorios', $id];
+        });
+    }
+
+    public function eliminarRecordatorio(int $idUsuario, int $id): void
+    {
+        $this->escribir($idUsuario, function () use ($idUsuario, $id): array {
+            $this->repo->eliminarRecordatorio($id, $idUsuario) || self::noExiste();
+            return ['ELIMINAR', 'mf_recordatorios', $id];
+        });
+    }
+
+    public function guardarAvisoCorreo(int $idUsuario, bool $activo): void
+    {
+        if ($activo && !filter_var($this->repo->avisoCorreo($idUsuario)['correo'], FILTER_VALIDATE_EMAIL)) {
+            throw new \InvalidArgumentException('Su usuario no tiene un correo válido. Corríjalo primero en su perfil.');
+        }
+        $this->escribir($idUsuario, fn (): array => ['ACTUALIZAR', 'mf_perfil', $this->repo->guardarAvisoCorreo($idUsuario, $activo, $this->hoy)]);
+    }
+
+    /** Cuántas cosas pide atender hoy; la barra superior y el correo usan este mismo número. */
+    public function avisosHoy(int $idUsuario): int
+    {
+        return $this->disponible() && $this->repo->usaAvisos($idUsuario) ? $this->situacion($idUsuario)['avisos_hoy'] : 0;
     }
 
     // ─── Deudas ────────────────────────────────────────────────────────────
@@ -437,6 +543,25 @@ class MisFinanzasService
                 $pend[] = ['que' => 'compra', 'id' => $c['id'], 'tipo' => 'gasto', 'nombre' => $c['nombre'], 'icono' => 'bi-link-45deg', 'monto' => $c['neto'], 'periodo' => $P, 'fecha' => $c['vence']];
             }
         }
+        // Recordatorios de pago: suman en lo que sale. Lo que falta cobrar se muestra, pero no es dinero disponible.
+        $recordar = $this->conRecordatorios() ? $this->repo->recordatorios($idUsuario, $this->hoy) : [];
+        $recPagar = $recCobrar = 0.0;
+        $otros = (int) (array_column($cats, 'id', 'codigo')['otro_gasto'] ?? 0);
+        foreach ($recordar as &$x) {
+            $x = ['id' => (int) $x['id'], 'monto' => $x['monto'] !== null ? (float) $x['monto'] : null, 'anticipacion' => (int) $x['anticipacion'],
+                'avisa' => (bool) $x['avisa'], 'vencido' => $x['fecha'] < $this->hoy] + $x;
+            if (substr($x['fecha'], 0, 7) > $P || $x['monto'] === null) {
+                continue;
+            }
+            if ($x['tipo'] === 'pagar') {
+                $c = (int) ($x['id_categoria'] ?? $otros);
+                $mes[$P]['gastos'][$c] = ($mes[$P]['gastos'][$c] ?? 0) + $x['monto'];
+                $recPagar += $x['monto'];
+            } elseif ($x['tipo'] === 'cobrar') {
+                $recCobrar += $x['monto'];
+            }
+        }
+        unset($x);
         $lista = [];
         foreach ($deudas as $d) {
             $id = (int) $d['id'];
@@ -522,19 +647,26 @@ class MisFinanzasService
         $falta = $sug['meta'] === 'equilibrio' ? $sug['falta'] : 0.0;
 
         return [
-            'vacio'      => $inicio === null && !$deudas && !$fijos && !$fuentes,
+            'vacio'      => $inicio === null && !$deudas && !$fijos && !$fuentes && !$recordar,
             'preliminar' => $base['meses'] === 0,
             'dias'       => $inicio !== null ? (int) ((strtotime($this->hoy) - strtotime($inicio)) / 86400) + 1 : 0,
             'meses_base' => $base['meses'],
             'semaforo'   => $sem,
             'mes'        => [
                 'periodo' => $P, 'ingresos' => round($act['ingresos'], 2), 'por_recibir' => round($porRecibir, 2), 'salidas' => round($salidas, 2),
-                'por_pagar' => round(array_sum(array_map(static fn (array $x): float => $x['tipo'] !== 'ingreso' && $x['periodo'] === $P ? $x['monto'] : 0.0, $pend)), 2),
+                'por_pagar' => round(array_sum(array_map(static fn (array $x): float => $x['tipo'] !== 'ingreso' && $x['periodo'] === $P ? $x['monto'] : 0.0, $pend)) + $recPagar, 2),
                 'resultado' => round($act['ingresos'] - $salidas, 2),
             ],
             'tipico'     => ['ingreso' => $base['ingreso'], 'salidas' => $base['salidas'], 'cuotas' => $base['cuotas'], 'resultado' => $sem['resultado']],
             'gastos'     => $gastos,
             'pendientes' => $pend,
+            'recordatorios' => $recordar,
+            'recordado'  => (object) $this->recordadoPorMes($recordar),
+            'por_cobrar_recordado' => round($recCobrar, 2),
+            'avisos_hoy' => count(array_filter($recordar, static fn (array $x): bool => $x['avisa']))
+                + count(array_filter($pend, fn (array $x): bool => $x['fecha'] <= $this->hoy))
+                + (array_filter($porCobrarPagar['ventas'], fn (array $v): bool => $v['vence'] < $this->hoy) ? 1 : 0),   // todas las ventas vencidas, un aviso
+            'aviso_correo' => $this->conRecordatorios() ? $this->repo->avisoCorreo($idUsuario) : null,
             'reserva'    => $reserva,
             'historia'   => $hist,
             'sugerencia' => ['meta' => $sug['meta'], 'falta' => $sug['falta'], 'total' => $sug['total'],
@@ -678,6 +810,33 @@ class MisFinanzasService
             $l[] = ['id' => $d['id'], 'nombre' => $d['nombre'], 'saldo' => $saldo, 'tasa' => $d['tasa'], 'cuota' => $d['cuota'], 'compras' => $compras, 'desde' => substr($d['proximo_pago'], 0, 7)];
         }
         return Calc::proyectar($base['ingreso'], array_sum($base['gastos']), $l, (float) $reserva, Calc::sumarMeses($P, 1), self::MESES_PROXIMOS);
+    }
+
+    /**
+     * Lo que recuerda pagar o cobrar en cada mes futuro, repitiendo lo que se repite.
+     *
+     * @return array<string, array{pagar?:float, cobrar?:float}>
+     */
+    private function recordadoPorMes(array $recordatorios): array
+    {
+        $P = $this->periodoActual();
+        $fin = Calc::sumarMeses($P, self::MESES_PROXIMOS);
+        $r = [];
+        foreach ($recordatorios as $x) {
+            if ($x['monto'] === null || !in_array($x['tipo'], ['pagar', 'cobrar'], true)) {
+                continue;
+            }
+            $paso = ['no' => 0, 'mes' => 1, 'anio' => 12][$x['repite']];
+            for ($p = substr($x['fecha'], 0, 7); $p <= $fin; $p = Calc::sumarMeses($p, $paso)) {
+                if ($p > $P) {
+                    $r[$p][$x['tipo']] = round(($r[$p][$x['tipo']] ?? 0) + $x['monto'], 2);
+                }
+                if ($paso === 0) {
+                    break;
+                }
+            }
+        }
+        return $r;
     }
 
     /** Saldos enlazados: lo vencido y lo que vence en cada mes. */

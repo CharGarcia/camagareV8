@@ -53,6 +53,7 @@
             await pedir(accion, datos);
             if (idModal) modal(idModal).hide();
             listo(ok);
+            document.dispatchEvent(new Event('cmg:contadores'));   // aviso de la barra superior
             await Promise.all([cargarSituacion(), listar(pagina)]);
             return true;
         } catch (e) {
@@ -74,6 +75,7 @@
             pintarIndicadores();
             pintarSituacion();
             pintarDeudas();
+            pintarRecordatorios();
             pintarProximos();
             ideasListas = false;
             if ($('mfPane-proximos').classList.contains('active')) cargarIdeas();
@@ -152,8 +154,24 @@
             const cuando = x.vencido ? '<span class="text-danger">' + (entra ? 'Debió recibirlo' : 'Venció') + ' el ' + fecha(x.fecha) + '</span>' : (entra ? 'Lo recibe' : 'Vence') + ' el ' + fecha(x.fecha);
             return '<div class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom"><div class="small"><div class="fw-medium"><i class="bi ' + esc(x.icono) + ' me-1 text-muted"></i>' + esc(x.nombre) + '</div><div class="text-muted">' + cuando
                 + '</div></div><div class="d-flex align-items-center gap-2"><span class="mfin-num fw-bold text-' + (entra ? 'success' : 'body') + '">' + dinero(x.monto) + '</span>'
-                + (x.que === 'compra' ? '<span class="badge bg-light text-muted border" title="Se marca sola cuando registre el pago en CaMaGaRe">Enlazada</span>' : C.perm.crear ? '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="confirmar" data-i="' + i + '">' + (entra ? 'Ya lo recibí' : 'Ya lo pagué') + '</button>' : '') + '</div></div>';
+                + (x.que === 'compra' ? '<span class="badge bg-light text-muted border" title="Se marca sola cuando registre el pago en CaMaGaRe">Enlazada</span>' : C.perm.crear ? '<button type="button" class="btn btn-outline-primary btn-sm py-0 text-nowrap" data-mf="confirmar-ya" data-i="' + i + '" title="Confirmar con este valor">' + (entra ? 'Ya lo recibí' : 'Ya lo pagué') + '</button><button type="button" class="btn btn-outline-secondary btn-sm py-0" data-mf="confirmar" data-i="' + i + '" title="Cambiar el valor o la fecha' + (x.que === 'fijo' ? ', o marcar que este mes no' : '') + '" aria-label="Cambiar el valor o la fecha"><i class="bi bi-pencil"></i></button>' : '') + '</div></div>';
         }).join('');
+    }
+
+    /** Tarjetas con la proyección; el usuario elige cuántos meses. Los valores son los de «Próximos meses». */
+    function pintarFuturo() {
+        const titulo = '<i class="bi bi-graph-up me-2 text-primary"></i>Próximos meses', n = Number(sessionStorage.getItem('mf_meses')) || 3;
+        if (!S.proximos) return tarjeta(titulo, '<p class="small text-muted mb-0">Anote al menos un ingreso y sus gastos para ver los próximos meses.</p>');
+        const linea = (t, v, c) => '<div class="d-flex justify-content-between"><span class="text-muted">' + t + '</span><span class="mfin-num' + (c || '') + '">' + v + '</span></div>';
+        const h = S.proximos.meses.slice(0, n).map(m => {
+            const r = S.recordado[m.periodo] || {}, mal = m.resultado < 0;
+            return '<div class="col-sm-6 col-xl-4"><div class="border border-' + (mal ? 'danger' : 'success') + ' border-opacity-25 rounded-3 p-2 h-100 small"><div class="fw-bold mb-1">' + mesTxt(m.periodo) + '</div>'
+                + linea('Entra', dinero(m.ingreso)) + linea('Sale', dinero(m.gastos + m.cuotas)) + linea(mal ? 'Le falta' : 'Le queda', dinero(Math.abs(m.resultado)), ' fw-bold text-' + (mal ? 'danger' : 'success')) + linea('Acumulado', dinero(m.acumulado), m.acumulado < 0 ? ' text-danger' : '')
+                + (r.pagar ? '<div class="border-top mt-1 pt-1">Recordatorio: pagar ' + dinero(r.pagar) + '</div>' : '') + (r.cobrar ? '<div class="border-top mt-1 pt-1">Recordatorio: cobrar ' + dinero(r.cobrar) + '</div>' : '')
+                + (m.terminan.length ? '<div class="text-success mt-1"><i class="bi bi-check-circle me-1"></i>Termina ' + m.terminan.map(esc).join(', ') + '</div>' : '') + '</div></div>';
+        }).join('');
+        return tarjeta(titulo, '<div class="row g-2">' + h + '</div><div class="form-text mb-0">' + (S.preliminar ? 'Es preliminar: mejora cuando complete un mes. ' : '') + 'Repite un mes normal suyo y descuenta sus deudas hasta que terminan.' + (Object.keys(S.recordado).length ? ' Los recordatorios se muestran aparte, sin sumarlos.' : '') + '</div>',
+            '<div class="btn-group btn-group-sm" role="group" aria-label="Cuántos meses ver">' + [3, 6, 12, 24].map(k => '<button type="button" class="btn btn-outline-primary py-0' + (k === n ? ' active' : '') + '" data-mf="ver-meses" data-n="' + k + '">' + k + '</button>').join('') + '</div>');
     }
 
     function pintarPorCobrar() {
@@ -190,7 +208,7 @@
         if (S.vacio) {
             caja.innerHTML = '<div class="card border-0 shadow-sm rounded-3"><div class="card-body text-center py-5"><i class="bi bi-wallet2 fs-3 text-success"></i><h6 class="fw-bold mt-3">Empiece hoy, sin configurar nada</h6>'
                 + '<p class="text-muted mb-3">Anote lo que recibe y lo que gasta. Con cada registro, el sistema recalcula cómo está y qué puede mejorar.</p>'
-                + (C.perm.crear ? '<button type="button" class="btn btn-primary btn-sm px-3 me-2 shadow-sm" data-mf="nuevo" data-tipo="ingreso"><i class="bi bi-plus-lg me-1"></i>Ingreso</button><button type="button" class="btn btn-primary btn-sm px-3 shadow-sm" data-mf="nuevo" data-tipo="gasto"><i class="bi bi-plus-lg me-1"></i>Gasto</button>' : '')
+                + (C.perm.crear ? '<button type="button" class="btn btn-success btn-sm px-3 me-2 shadow-sm" data-mf="nuevo" data-tipo="ingreso"><i class="bi bi-plus-lg me-1"></i>Ingreso</button><button type="button" class="btn btn-danger btn-sm px-3 shadow-sm" data-mf="nuevo" data-tipo="gasto"><i class="bi bi-plus-lg me-1"></i>Gasto</button>' : '')
                 + '<p class="small text-muted mt-3 mb-0"><i class="bi bi-lock-fill me-1"></i>Solo usted ve esta información.</p></div></div>';
             return;
         }
@@ -200,8 +218,41 @@
         const hist = S.historia.length > 1 ? tarjetaTabla('<i class="bi bi-calendar3 me-2 text-primary"></i>Cómo le ha ido', TABLA + '<tr><th>Mes</th><th class="text-end">Entró</th><th class="text-end">Salió</th><th class="text-end">Resultado</th></tr></thead><tbody>'
             + S.historia.slice().reverse().map(h => '<tr><td>' + mesTxt(h.periodo) + (h.periodo === P ? ' <span class="text-muted">(en curso)</span>' : '') + '</td><td class="mfin-num">' + dinero(h.ingresos) + '</td><td class="mfin-num">' + dinero(h.salidas)
                 + '</td><td class="mfin-num fw-bold text-' + (h.resultado < 0 ? 'danger' : 'success') + '">' + dinero(h.resultado) + '</td></tr>').join('') + '</tbody></table>') : '';
-        caja.innerHTML = pintarAvisos() + '<div class="row g-3"><div class="col-lg-7">' + tarjeta('<i class="bi bi-speedometer2 me-2 text-primary"></i>Cómo está hoy', pintarSemaforo()) + tarjeta('<i class="bi bi-calendar-check me-2 text-primary"></i>Su mes: ' + mesTxt(S.mes.periodo), pintarMes()) + hist + '</div><div class="col-lg-5">'
-            + (S.pendientes.length ? tarjeta('<i class="bi bi-bell me-2 text-primary"></i>Por confirmar', pintarPendientes()) : '') + pintarSugeridos() + pintarPorCobrar() + tarjeta('<i class="bi bi-piggy-bank me-2 text-success"></i>Ahorros', reserva) + '</div></div>';
+        caja.innerHTML = pintarAvisos() + '<div class="row g-3"><div class="col-lg-7">' + tarjeta('<i class="bi bi-speedometer2 me-2 text-primary"></i>Cómo está hoy', pintarSemaforo()) + tarjeta('<i class="bi bi-calendar-check me-2 text-primary"></i>Su mes: ' + mesTxt(S.mes.periodo), pintarMes()) + pintarFuturo() + hist + '</div><div class="col-lg-5">'
+            + (S.pendientes.length ? tarjeta('<i class="bi bi-bell me-2 text-primary"></i>Por confirmar', pintarPendientes()) : '') + pintarRecordar() + pintarSugeridos() + pintarPorCobrar() + tarjeta('<i class="bi bi-piggy-bank me-2 text-success"></i>Ahorros', reserva) + '</div></div>';
+    }
+
+    // ── Recordatorios ──
+    const ICONO_REC = { facturar: 'bi-receipt', cobrar: 'bi-arrow-down-circle', pagar: 'bi-arrow-up-circle', otro: 'bi-pin-angle' };
+    const VERBO_REC = { facturar: 'Facturar', cobrar: 'Cobrar', pagar: 'Pagar', otro: '' };
+    const cuandoRec = x => (x.vencido ? '<span class="text-danger">Venció el ' + fecha(x.fecha) + '</span>' : x.fecha === C.hoy ? '<span class="text-danger fw-bold">Hoy</span>' : fecha(x.fecha))
+        + (x.recordar_desde && x.recordar_desde > C.hoy ? ' <span class="text-muted">· Se lo recordamos el ' + fecha(x.recordar_desde) + '</span>' : '');
+    const queRec = x => '<div class="fw-medium"><i class="bi ' + ICONO_REC[x.tipo] + ' me-1 text-muted"></i>' + (VERBO_REC[x.tipo] ? VERBO_REC[x.tipo] + ': ' : '') + esc(x.titulo) + '</div>' + (x.a_quien ? '<div class="text-muted">' + esc(x.a_quien) + '</div>' : '');
+    const botonesRec = x => C.perm.crear ? '<div class="d-inline-flex gap-1"><button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="hecho-rec" data-id="' + x.id + '">Hecho</button>'
+        + (x.avisa ? '<button type="button" class="btn btn-outline-secondary btn-sm py-0" data-mf="posponer-rec" data-id="' + x.id + '" title="Recordar después" aria-label="Recordar después"><i class="bi bi-clock-history"></i></button>' : '') + '</div>' : '';
+
+    /** Tarjeta de «Mi situación»: los que ya avisan. */
+    function pintarRecordar() {
+        const l = S.recordatorios.filter(x => x.avisa);
+        if (!l.length) return '';
+        return tarjeta('<i class="bi bi-alarm me-2 text-primary"></i>Recordatorios', l.map(x => '<div class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom"><div class="small">' + queRec(x) + '<div class="text-muted">' + cuandoRec(x) + '</div></div><div class="d-flex align-items-center gap-2">'
+            + (x.monto !== null ? '<span class="mfin-num fw-bold text-' + (x.tipo === 'cobrar' ? 'success' : 'body') + '">' + dinero(x.monto) + '</span>' : '') + botonesRec(x) + '</div></div>').join('')
+            + (S.por_cobrar_recordado ? '<div class="form-text mb-0">Por cobrar hasta fin de mes: ' + dinero(S.por_cobrar_recordado) + '. No cuenta como dinero disponible hasta que lo cobre.</div>' : ''));
+    }
+
+    function pintarRecordatorios() {
+        const caja = $('mfPane-recordatorios');
+        if (!caja) return;
+        const l = S.recordatorios, a = S.aviso_correo, nuevo = C.perm.crear ? '<button type="button" class="btn btn-primary btn-sm shadow-sm" data-mf="nuevo-rec"><i class="bi bi-plus-lg me-1"></i>Agregar</button>' : '';
+        const titulo = '<i class="bi bi-alarm me-2 text-primary"></i>Mis recordatorios';
+        const lista = !l.length ? tarjeta(titulo, '<p class="text-muted text-center py-3 mb-0">Anote a quién debe facturar, cobrar o pagar, y le avisamos ese día.</p>', nuevo)
+            : tarjetaTabla(titulo, TABLA + '<tr><th>Qué</th><th>Cuándo</th><th>Se repite</th><th class="text-end">Valor</th><th></th></tr></thead><tbody>'
+                + l.map(x => '<tr class="mfin-fila" tabindex="0" data-mf="abrir-rec" data-id="' + x.id + '"><td>' + queRec(x) + '</td><td>' + cuandoRec(x) + '</td><td>' + esc(C.repite[x.repite]) + '</td><td class="mfin-num">' + (x.monto !== null ? dinero(x.monto) : '') + '</td><td class="text-end">' + botonesRec(x) + '</td></tr>').join('')
+                + '</tbody></table>', { extra: nuevo, pie: 'Lo que debe pagar este mes ya está restado en «Mi situación». Lo que le deben no se suma hasta que lo cobre.' });
+        const correo = tarjeta('<i class="bi bi-envelope me-2 text-primary"></i>Aviso por correo', '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="mfAvisoCorreo"' + (a.activo ? ' checked' : '') + '><label class="form-check-label small" for="mfAvisoCorreo">Enviarme un correo los días que tenga algo pendiente</label></div>'
+            + '<div class="form-text mb-0">' + (a.correo ? 'Llega en la mañana a ' + esc(a.correo) + ', desde el día siguiente de activarlo. ' : '') + 'Solo dice cuántos avisos tiene, sin nombres ni valores.</div>')
+            + tarjeta('<i class="bi bi-info-circle me-2 text-primary"></i>No hace falta anotar todo', '<p class="small mb-0">Sus cuotas, lo que se repite cada mes y lo que tiene enlazado ya entran en los avisos. Si les crea un recordatorio, se contarían dos veces.</p>');
+        caja.innerHTML = '<div class="row g-3"><div class="col-lg-8">' + lista + '</div><div class="col-lg-4">' + correo + '</div></div>';
     }
 
     // ── Deudas ──
@@ -357,16 +408,40 @@
         return bien;
     }
 
-    let docsDe = null, turnoDocs = 0, docs = [];
+    // Ventana «Revisar»: primero los meses; al abrir uno, o al buscar, los documentos.
+    let docsDe = null, turnoDocs = 0, docs = [], mesesDocs = [], mesDoc = '', fijosDocs = null;
+    const fuenteDocs = () => ({ tipo: docsDe.tipo, id_empresa: docsDe.id_empresa });
+    const casilla = (datos, titulo, marcada) => '<input type="checkbox" class="form-check-input" ' + datos + ' aria-label="' + esc(titulo) + '" title="' + esc(titulo) + '"' + (marcada ? ' checked' : '') + (C.perm.crear ? '' : ' disabled') + '>';
+    const tablaDocs = (titulos, filas, vacio) => '<div class="mfin-scroll border rounded">' + TABLA + '<tr>' + titulos + '</tr></thead><tbody>' + (filas || '<tr><td colspan="6" class="text-center py-5 text-muted">' + vacio + '</td></tr>') + '</tbody></table></div>';
+    const siempreDoc = (d, i) => d.fijo ? ' · <span class="text-primary"><i class="bi bi-pin-angle-fill me-1"></i>Siempre se cuenta</span>'
+        : fijosDocs && d.id_tercero && C.perm.crear ? ' · <button type="button" class="btn btn-link btn-sm p-0 align-baseline" style="font-size:inherit" data-mf="fijar-enl" data-i="' + i + '"><i class="bi bi-pin-angle me-1"></i>Contar siempre</button>' : '';
     async function listarDocs() {
-        const n = ++turnoDocs;
+        const n = ++turnoDocs, b = $('mfDocsBuscar').value.trim(), caja = $('mfDocsLista');
         try {
-            const j = await pedir('documentosAjax', { tipo: docsDe.tipo, id_empresa: docsDe.id_empresa, b: $('mfDocsBuscar').value });
+            const j = b || mesDoc ? await pedir('documentosAjax', { ...fuenteDocs(), b, mes: mesDoc }) : await pedir('mesesDocumentosAjax', fuenteDocs());
             if (n !== turnoDocs) return;
+            const venta = docsDe.tipo === 'ventas', regla = 'Cada ' + (venta ? 'cobro' : 'pago') + ' suma en el mes en que se hizo, desde el ' + fecha(docsDe.desde) + '.';
+            if (!b && !mesDoc) {
+                mesesDocs = j.rows;
+                fijosDocs = j.fijos;
+                const siempre = !fijosDocs ? '' : '<div class="small mb-2"><i class="bi bi-pin-angle-fill me-1 text-primary"></i><strong>Siempre se cuentan:</strong> ' + (fijosDocs.map(f => '<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 me-1 mb-1 text-wrap">' + esc(f.nombre)
+                    + (C.perm.crear ? ' <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" data-mf="quitar-fijo-enl" data-id="' + f.id + '" title="Dejar de contar siempre" aria-label="Dejar de contar siempre a ' + esc(f.nombre) + '"><i class="bi bi-x-lg"></i></button>' : '') + '</span>').join('')
+                    || '<span class="text-muted">ninguno. Abra un mes o busque ' + (venta ? 'al cliente' : 'al proveedor') + ' y presione «Contar siempre».</span>') + '</div>';
+                caja.innerHTML = siempre + tablaDocs('<th>Contar</th><th>Mes de emisión</th><th class="text-end">Documentos</th><th class="text-end">Total</th><th class="text-end">Se cuenta</th><th></th>', mesesDocs.map(m =>
+                    '<tr class="mfin-fila" data-mf="mes-docs" data-mes="' + m.mes + '"><td data-mf="casilla">' + casilla('data-doc-mes="' + m.mes + '"', 'Contar todo ' + mesTxt(m.mes), m.marcados === m.n) + '</td><td class="text-capitalize fw-medium">' + mesTxt(m.mes) + '</td><td class="mfin-num">' + m.marcados + ' de ' + m.n
+                    + '</td><td class="mfin-num">' + dinero(m.total) + '</td><td class="mfin-num">' + dinero(m.contado) + '</td><td class="text-end"><button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="mes-docs" data-mes="' + m.mes + '">Ver</button></td></tr>').join(''), 'No hay documentos en los últimos meses.');
+                caja.querySelectorAll('[data-doc-mes]').forEach((c, i) => { c.indeterminate = mesesDocs[i].marcados > 0 && mesesDocs[i].marcados < mesesDocs[i].n; });
+                $('mfDocsNota').textContent = 'Marque un mes para contar todos sus documentos o ábralo para elegir uno por uno. ' + regla;
+                return;
+            }
             docs = j.rows;
-            const cats = categorias.filter(c => c.tipo === (docsDe.tipo === 'ventas' ? 'ingreso' : 'gasto')), no = C.perm.crear ? '' : ' disabled';
-            $('mfDocsFilas').innerHTML = docs.map((d, i) => '<tr><td><input type="checkbox" class="form-check-input" data-doc="incluido" data-i="' + i + '" aria-label="Contar este documento"' + (d.incluido ? ' checked' : '') + no + '></td><td class="text-nowrap">' + fecha(d.fecha) + '</td><td>' + esc(d.nombre) + '<div class="text-muted">' + esc(d.numero) + '</div></td><td class="mfin-num">' + dinero(d.total)
-                + '</td><td><select class="form-select form-select-sm" data-doc="id_categoria" data-i="' + i + '" aria-label="Categoría"' + no + '>' + cats.map(c => '<option value="' + c.id + '"' + (c.id == d.id_categoria ? ' selected' : '') + '>' + esc(c.nombre) + '</option>').join('') + '</select></td></tr>').join('') || '<tr><td colspan="5" class="text-center text-muted py-4">No hay documentos.</td></tr>';
+            const cats = categorias.filter(c => c.tipo === (venta ? 'ingreso' : 'gasto')), no = C.perm.crear ? '' : ' disabled';
+            const m = mesDoc ? mesesDocs.find(x => x.mes === mesDoc) : null;
+            caja.innerHTML = '<div class="d-flex align-items-center gap-2 mb-2"><button type="button" class="btn btn-outline-secondary btn-sm" data-mf="mes-docs" data-mes=""><i class="bi bi-arrow-left me-1"></i>Meses</button><span class="mfin-titulo text-capitalize">' + (mesDoc ? mesTxt(mesDoc) : 'Todos los meses') + '</span></div>'
+                + tablaDocs('<th>Contar</th><th>Fecha</th><th>Documento</th><th class="text-end">Total</th><th>Categoría</th>', docs.map((d, i) => '<tr><td>' + casilla('data-doc="incluido" data-i="' + i + '"', 'Contar este documento', d.incluido) + '</td><td class="text-nowrap">' + fecha(d.fecha) + '</td><td>' + esc(d.nombre) + '<div class="text-muted">' + esc(d.numero) + siempreDoc(d, i) + '</div></td><td class="mfin-num">' + dinero(d.total)
+                + '</td><td><select class="form-select form-select-sm shadow-none" data-doc="id_categoria" data-i="' + i + '" aria-label="Categoría"' + no + '>' + cats.map(c => '<option value="' + c.id + '"' + (c.id == d.id_categoria ? ' selected' : '') + '>' + esc(c.nombre) + '</option>').join('') + '</select></td></tr>').join(''), 'No se encontraron documentos.');
+            const corte = mesDoc ? (!b && m && m.n > docs.length ? 'Se muestran los ' + docs.length + ' más recientes de ' + m.n + '. ' : '') : (docs.length >= 60 ? 'Se muestran los 60 más recientes. ' : '');
+            $('mfDocsNota').textContent = corte + regla;
         } catch (e) { if (n === turnoDocs) falla(e); }
     }
 
@@ -431,6 +506,7 @@
         nuevoToken();
         campo('mfMovForm', 'id').value = r ? r.id : '';
         campo('mfMovForm', 'tipo').value = tipo;
+        campo('mfMovForm', 'id_recordatorio').value = campo('mfMovForm', 'fecha_recordatorio').value = '';
         $('mfMovTitulo').textContent = (r ? 'Modificar ' : 'Nuevo ') + tipo;
         $('mfMovCatLbl').textContent = tipo === 'ingreso' ? '¿De dónde viene? *' : '¿En qué? *';
         $('mfMovFecha').value = r ? r.fecha : C.hoy;
@@ -446,6 +522,43 @@
         $('mfMovEliminar')?.classList.toggle('d-none', !r);
         f.querySelector('[type=submit]').classList.toggle('d-none', !!r && !C.perm.actualizar);
         modal('mfModalMov').show();
+    }
+
+    /** Registrar lo que recordaba: el mismo formulario de ingreso o gasto, que al guardar lo deja hecho. */
+    function abrirMovRec(x) {
+        abrirMov(x.tipo === 'cobrar' ? 'ingreso' : 'gasto');
+        campo('mfMovForm', 'id_recordatorio').value = x.id;
+        campo('mfMovForm', 'fecha_recordatorio').value = x.fecha;
+        $('mfMovMonto').value = x.monto !== null ? x.monto.toFixed(2) : '';
+        $('mfMovDesc').value = x.titulo + (x.a_quien ? ' - ' + x.a_quien : '');
+        if (x.id_categoria) opcionesCategoria(x.tipo === 'cobrar' ? 'ingreso' : 'gasto', x.id_categoria);
+        $('mfMovRepetirCaja').classList.add('d-none');
+    }
+
+    function ajustarRec() {
+        const t = $('mfRecTipo').value;
+        $('mfRecQue').placeholder = { facturar: 'Servicio mensual', cobrar: 'Préstamo', pagar: 'Seguro del auto', otro: 'Renovar la licencia' }[t];
+        $('mfRecNota').textContent = { facturar: 'Solo le recuerda. La factura la hace usted en su módulo.', cobrar: 'Al marcarlo como hecho puede registrar el ingreso.', pagar: 'Al marcarlo como hecho puede registrar el gasto.', otro: '' }[t];
+    }
+
+    function abrirRec(x) {
+        $('mfRecForm').reset();
+        nuevoToken();
+        campo('mfRecForm', 'id').value = x ? x.id : '';
+        $('mfRecTitulo').textContent = x ? 'Modificar recordatorio' : 'Nuevo recordatorio';
+        $('mfRecFecha').value = x ? x.fecha : C.hoy;
+        if (x) {
+            $('mfRecTipo').value = x.tipo;
+            $('mfRecQue').value = x.titulo;
+            $('mfRecQuien').value = x.a_quien || '';
+            $('mfRecMonto').value = x.monto !== null ? x.monto : '';
+            $('mfRecRepite').value = x.repite;
+            $('mfRecAntes').value = x.anticipacion;
+        }
+        $('mfRecEliminar')?.classList.toggle('d-none', !x);
+        $('mfRecForm').querySelector('[type=submit]').classList.toggle('d-none', !!x && !C.perm.actualizar);
+        ajustarRec();
+        modal('mfModalRec').show();
     }
 
     async function verPago(r) {
@@ -559,6 +672,8 @@
         }
     }
 
+    const recordatorio = b => S.recordatorios.find(x => x.id == b.dataset.id);
+
     // ── Acciones ──
     const ACCIONES = {
         nuevo: b => abrirMov(b.dataset.tipo),
@@ -575,6 +690,13 @@
                 $('mfCatNombre').value = '';
             } catch (e) { falla(e); } finally { ocupado = false; }
         },
+        'confirmar-ya': b => {
+            if (ocupado) return;
+            const x = S.pendientes[b.dataset.i];
+            nuevoToken();
+            guardar(x.que === 'deuda' ? 'pagarDeudaAjax' : 'confirmarFijoAjax', { id: x.id, periodo: x.periodo, monto: x.monto.toFixed(2), fecha: x.fecha < C.hoy ? x.fecha : C.hoy, token_guardado: token }, null, x.nombre + ': ' + dinero(x.monto) + ' confirmado');
+        },
+        'ver-meses': b => { sessionStorage.setItem('mf_meses', b.dataset.n); pintarSituacion(); },
         confirmar: b => abrirPago(S.pendientes[b.dataset.i]),
         pagar: b => {
             const d = S.deudas.find(x => x.id == b.dataset.id);
@@ -604,13 +726,27 @@
         'ver-empresas': () => { verTodas = true; pintarEnlaces(true); },
         docs: b => {
             const e = E.empresas[b.dataset.i];
-            docsDe = { tipo: b.dataset.tipo, id_empresa: e.id_empresa };
+            docsDe = { tipo: b.dataset.tipo, id_empresa: e.id_empresa, desde: e[b.dataset.tipo].desde };
+            mesDoc = '';
             $('mfDocsTitulo').textContent = (docsDe.tipo === 'ventas' ? 'Ventas de ' : 'Compras de ') + e.empresa;
             $('mfDocsBuscar').value = '';
-            $('mfDocsFilas').innerHTML = '';
+            $('mfDocsLista').innerHTML = '';
+            $('mfDocsNota').textContent = '';
             modal('mfModalDocs').show();
             listarDocs();
         },
+        'fijar-enl': async b => {
+            const d = docs[b.dataset.i], v = docsDe.tipo === 'ventas', c = categorias.find(x => x.id == d.id_categoria);
+            if (!await preguntar('¿Contar siempre a ' + d.nombre + '?', 'Todas sus ' + (v ? 'ventas' : 'compras') + ', las anteriores y las próximas, se contarán solas en «' + (c ? c.nombre : '') + '». Puede quitar una sin afectar a las demás.', 'Sí, contar siempre')) return;
+            await guardar('fijarAjax', { documento: d.documento, id_documento: d.id, id_empresa: docsDe.id_empresa }, null, 'Se contará siempre');
+            listarDocs();
+        },
+        'quitar-fijo-enl': async b => {
+            if (!await preguntar('¿Dejar de contarlo siempre?', 'Lo que ya se contaba se mantiene. Los próximos documentos ya no entrarán por esta opción.', 'Sí, quitar')) return;
+            await guardar('quitarFijoAjax', { ...fuenteDocs(), id: b.dataset.id }, null, 'Quitado');
+            listarDocs();
+        },
+        'mes-docs': b => { mesDoc = b.dataset.mes; $('mfDocsBuscar').value = ''; listarDocs(); },
         'rol-codigo': async b => {
             const id = b.dataset.id;
             if (!await enlazar('rolCodigoAjax', { id_empleado: id }, 'Código enviado')) return;
@@ -620,6 +756,25 @@
         },
         'rol-solicitar': async b => { if (await preguntar('¿Pedir aprobación a la empresa?', 'Quien administra los empleados verá su nombre, cédula y correo. No verá sus finanzas.', 'Sí, pedir')) enlazar('rolSolicitarAjax', { id_empleado: b.dataset.id }, 'Solicitud enviada'); },
         'rol-quitar': async b => { if (await preguntar('¿Quitar el enlace con su rol?', 'Sus pagos dejarán de aparecer aquí. Para volver a enlazarlo hará falta otro código.', 'Sí, quitar')) enlazar('rolQuitarAjax', { id_empleado: b.dataset.id }, 'Enlace quitado'); },
+        'nuevo-rec': () => abrirRec(),
+        'abrir-rec': b => $('mfModalRec') && abrirRec(recordatorio(b)),
+        'eliminar-rec': async () => { if (await preguntar('¿Eliminar este recordatorio?', 'Ya no se le avisará. Lo que haya registrado se conserva.', 'Sí, eliminar')) guardar('eliminarRecordatorioAjax', { id: campo('mfRecForm', 'id').value }, 'mfModalRec', 'Eliminado'); },
+        'hecho-rec': async b => {
+            const x = recordatorio(b), sigue = x.repite === 'no' ? '' : 'Volverá a avisarle ' + (x.repite === 'mes' ? 'el próximo mes.' : 'el próximo año.');
+            const hecho = () => guardar('recordatorioHechoAjax', { id: x.id, fecha: x.fecha }, null, 'Hecho');
+            if (x.tipo !== 'cobrar' && x.tipo !== 'pagar') {
+                if (await preguntar('¿Ya lo hizo?', x.titulo + (sigue ? '. ' + sigue : ''), 'Sí, hecho')) hecho();
+                return;
+            }
+            const r = await Swal.fire({ icon: 'question', title: x.tipo === 'cobrar' ? '¿Registra el ingreso?' : '¿Registra el gasto?', text: 'Si ya lo anotó, elija «Solo marcar como hecho» para no contarlo dos veces. ' + sigue,
+                showDenyButton: true, showCancelButton: true, confirmButtonText: 'Sí, registrar', denyButtonText: 'Solo marcar como hecho', denyButtonColor: '#6c757d', cancelButtonText: 'Cancelar' });
+            if (r.isConfirmed) abrirMovRec(x);
+            else if (r.isDenied) hecho();
+        },
+        'posponer-rec': async b => {
+            const r = await Swal.fire({ title: '¿Cuándo se lo recordamos?', text: 'La fecha en que vence no cambia.', input: 'select', inputOptions: C.posponer, inputValue: '1', showCancelButton: true, confirmButtonText: 'Guardar', cancelButtonText: 'Cancelar' });
+            if (r.isConfirmed) guardar('posponerRecordatorioAjax', { id: b.dataset.id, dias: r.value }, null, 'Se lo recordaremos después');
+        },
         'sim-no': limpiarSim,
         'sim-si': () => abrirDeuda(JSON.parse($('mfSimResultado').dataset.deuda)),
         pagina: b => { const p = pagina + Number(b.dataset.paso); if (p >= 1 && p <= ultima) listar(p); }
@@ -640,6 +795,7 @@
         if (f.id === 'mfSimForm') return simular();
         if (f.id === 'mfMovForm') return guardar('guardarMovimientoAjax', d, 'mfModalMov', 'Guardado');
         if (f.id === 'mfDeudaForm') return guardar('guardarDeudaAjax', d, 'mfModalDeuda', 'Deuda guardada').then(ok => { if (ok) limpiarSim(); });
+        if (f.id === 'mfRecForm') return guardar('guardarRecordatorioAjax', d, 'mfModalRec', 'Guardado');
         if (f.id === 'mfFijoForm') return guardar('guardarFijoAjax', d, 'mfModalFijo', 'Guardado');
         if (f.id === 'mfPagoForm') return guardar(pagoDe.que === 'deuda' ? 'pagarDeudaAjax' : 'confirmarFijoAjax', d, 'mfModalPago', 'Guardado');
     });
@@ -653,6 +809,10 @@
             enlazar('guardarEnlaceAjax', { id_empresa: e.id_empresa, tipo: caja.dataset.tipo, modo: v('modo'), alcance: v('alcance') || a.alcance, desde: v('desde') || a.desde }, 'Guardado');
         }
         if (x.rolDesde) enlazar('rolDesdeAjax', { id_empleado: x.rolDesde, desde: ev.target.value }, 'Guardado');
+        if (x.docMes) {
+            await guardar('marcarMesAjax', { ...fuenteDocs(), mes: x.docMes, incluido: ev.target.checked ? 1 : 0 }, null, 'Guardado');
+            listarDocs();
+        }
         if (x.doc) {
             const d = docs[x.i];
             const ok = await guardar('marcarDocumentoAjax', { documento: d.documento, id_documento: d.id, id_empresa: docsDe.id_empresa, [x.doc]: x.doc === 'incluido' ? (ev.target.checked ? 1 : 0) : ev.target.value }, null, 'Guardado');
@@ -661,6 +821,8 @@
         if (ev.target.id === 'mfMovCat') $('mfCatNueva').classList.toggle('d-none', ev.target.value !== 'nueva');
         if (ev.target.id === 'mfDeudaTipo') ajustarDeuda();
         if (ev.target.id === 'mfSimTipo') ajustarSim();
+        if (ev.target.id === 'mfRecTipo') ajustarRec();
+        if (ev.target.id === 'mfAvisoCorreo' && !await guardar('avisoCorreoAjax', { activo: ev.target.checked ? 1 : 0 }, null, ev.target.checked ? 'Correo activado' : 'Correo apagado')) pintarRecordatorios();
     });
     let espera;
     raiz.addEventListener('input', ev => { if (ev.target.id === 'mfEmpBuscar') { buscaEmpresa = ev.target.value; pintarEnlaces(true); } });

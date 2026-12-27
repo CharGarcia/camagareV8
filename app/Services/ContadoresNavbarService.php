@@ -388,7 +388,7 @@ class ContadoresNavbarService
         $rutas = array_unique(array_merge(
             array_values(self::RUTAS_MODULO),
             array_values(self::NOVEDAD_RUTAS),
-            [self::RUTA_EMPRESA, self::RUTA_SUSCRIPCIONES, self::RUTA_CONTROL_BANCARIO, self::RUTA_BANDEJA_SOCIAL, self::RUTA_CRM]
+            [self::RUTA_EMPRESA, self::RUTA_SUSCRIPCIONES, self::RUTA_CONTROL_BANCARIO, self::RUTA_BANDEJA_SOCIAL, self::RUTA_CRM, self::RUTA_MIS_FINANZAS]
         ));
         $perms = [];
         foreach ($rutas as $ruta) {
@@ -396,6 +396,36 @@ class ContadoresNavbarService
         }
         Cache::set(self::clavePermisos($idEmpresa, $idUsuario), $perms, self::TTL_PERMISOS);
         return $perms;
+    }
+
+    private const RUTA_MIS_FINANZAS = 'modulos/mis-finanzas';
+    /** Los avisos de Mis Finanzas cambian al guardar (se invalida) o al cambiar el día. */
+    private const TTL_MIS_FINANZAS = 300;
+
+    private static function claveMisFinanzas(int $idUsuario): string
+    {
+        return 'cmg_conteos_mf_' . date('Ymd') . '_' . $idUsuario;
+    }
+
+    public static function invalidarMisFinanzas(int $idUsuario): void
+    {
+        Cache::delete(self::claveMisFinanzas($idUsuario));
+    }
+
+    /** Avisos personales de hoy en Mis Finanzas: solo la cantidad, y solo la del propio usuario. */
+    private function contadorMisFinanzas(int $idUsuario): int
+    {
+        $n = Cache::get(self::claveMisFinanzas($idUsuario));
+        if (is_int($n)) {
+            return $n;
+        }
+        try {
+            $n = \App\Services\modulos\MisFinanzasService::crear()->avisosHoy($idUsuario);
+        } catch (\Throwable $e) {
+            $n = 0;
+        }
+        Cache::set(self::claveMisFinanzas($idUsuario), $n, self::TTL_MIS_FINANZAS);
+        return $n;
     }
 
     /** TTL del aviso «empresas sin controladora / sin suscripción» (consulta sobre todas las empresas). */
@@ -520,6 +550,11 @@ class ContadoresNavbarService
             // excepción del chat de soporte).
             if (!empty($permRuta[self::RUTA_WHATSAPP])) {
                 $out['whatsapp_acceso'] = true;
+            }
+
+            // Mis Finanzas: el número es de la persona y no cambia con la empresa; se muestra donde puede abrir el módulo.
+            if (!empty($permRuta[self::RUTA_MIS_FINANZAS])) {
+                $out['mis_finanzas'] = $this->contadorMisFinanzas($idUsuario);
             }
 
             // Novedades SRI por tipo (solo módulos permitidos)

@@ -5,8 +5,8 @@ categoria: Finanzas personales
 ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
-etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa
-version: 1.2
+etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, correo diario, confirmar pago
+version: 1.5
 orden: 1
 estado: activo
 ---
@@ -45,8 +45,12 @@ La tarjeta de arriba queda siempre visible, con el resumen del mes, lo que debe 
 - **Su mes**: lo que entra, lo que sale y cuánto puede gastar hasta fin de mes. Incluye lo que falta por
   recibir y por pagar.
 - **Por confirmar**: sueldos, gastos fijos y cuotas que tocan. Presione **Ya lo pagué** o **Ya lo recibí** y
-  corrija el valor si fue distinto. Si ese mes no ocurrió, use **Este mes no**. Mientras no lo confirme, el
-  sistema supone que sí ocurre.
+  queda registrado con ese valor, sin abrir otra ventana. Si el valor o la fecha fueron distintos, o ese mes no
+  ocurrió, presione el lápiz. Mientras no lo confirme, el
+  sistema supone que sí ocurre. Las compras enlazadas se marcan solas al registrar el pago en CaMaGaRe.
+- **Próximos meses**: una tarjeta por mes con lo que entra, sale, le queda y va acumulando. Elija ver 3, 6, 12 o
+  24. Son los mismos valores de la pestaña **Próximos meses**.
+- **Recordatorios**: los que debe atender hoy, los vencidos y los que pidió con anticipación.
 
 ## Cómo se calcula el semáforo
 
@@ -104,6 +108,30 @@ le quedaría o le faltaría cada mes, cuándo termina cada deuda y, si anotó su
 **Por cobrar** y **Compras por pagar** salen solo de referencia, según su vencimiento: no se suman, porque
 ya están en sus promedios.
 
+## Recordatorios de facturar, cobrar y pagar
+
+En **Recordatorios**, presione **Agregar**:
+
+1. Elija el tipo: **Pagar**, **Cobrar**, **Facturar** u **Otro**.
+2. Escriba qué es, a quién (opcional), el valor (opcional) y la fecha.
+3. Indique si se repite cada mes o cada año, y con cuántos días de anticipación avisarle.
+
+El aviso aparece en **Mi situación** y en la barra superior, en el ícono de billetera, en las empresas donde tiene
+este módulo. El número suma sus recordatorios, lo que falta confirmar hasta hoy y, como un solo aviso, sus ventas
+enlazadas vencidas.
+
+- **Hecho**: en pagar y cobrar puede registrar de una vez el gasto o el ingreso, con el valor y la fecha reales.
+  Si ya lo anotó, elija **Solo marcar como hecho**. Si se repite, pasa solo a la siguiente fecha.
+- **Recordar después** (el reloj): deja de avisarle uno, tres o siete días. La fecha en que vence no cambia.
+- **Facturar** solo le recuerda: no crea la factura.
+- Lo que debe **pagar** este mes, o ya venció, se resta en **Su mes**. Lo que le deben se muestra, pero no se suma
+  hasta que lo cobre.
+- No cree recordatorios de sus cuotas, de lo que se repite cada mes ni de lo enlazado: ya avisan solos y se
+  contarían dos veces.
+
+**Aviso por correo**: está apagado. Si lo activa, recibirá en la mañana un correo los días que tenga algo
+pendiente. Solo dice cuántos avisos tiene, sin nombres ni valores.
+
 ## Ideas para mejorar sus ingresos
 
 En **Próximos meses** verá cuánto le falta al mes y por semana para no gastar más de lo que gana o para
@@ -127,7 +155,18 @@ Así no anota dos veces lo que ya está en CaMaGaRe. Empieza apagado; se activa 
 Si tiene varias empresas, búsquela por nombre o RUC. Con más de cinco, al abrir se muestran solo las que ya
 enlazó.
 
-Con **Elegir** o **Revisar** ve los documentos, quita los que no son suyos y cambia la categoría. La fecha
+Con **Elegir** o **Revisar** ve sus ventas o compras **por mes**:
+
+- Marque la casilla de un mes para contar todos sus documentos, o quítela para no contar ninguno.
+- Presione **Ver** para abrir el mes, elegir uno por uno y cambiar la categoría.
+- El buscador encuentra documentos por nombre o número: en todos los meses o, si abrió uno, solo en ese.
+
+Si le cobra al mismo cliente cada mes, o le compra siempre al mismo proveedor, abra uno de sus documentos y
+presione **Contar siempre**. Desde ahí sus documentos, los anteriores y los próximos, se cuentan solos y en la
+misma categoría. Puede quitar uno sin afectar a los demás. Para dejar de hacerlo, presione la **x** junto a su
+nombre en **Siempre se cuentan**: lo que ya se contaba se mantiene.
+
+El mes es el de **emisión** del documento, pero el dinero suma en el mes en que se cobró o se pagó. La fecha
 indica desde cuándo se toman los cobros y pagos; puede ser hasta 12 meses atrás.
 
 - **Ventas** (facturas y recibos): cuenta lo **cobrado**, sin IVA. Lo que le deben sale aparte, en **Ventas por
@@ -172,9 +211,9 @@ o descripción. El PDF y el Excel salen con los mismos filtros.
 | Permiso | Qué permite |
 |---|---|
 | Ver | Abrir el módulo y consultar |
-| Crear | Anotar ingresos, gastos, deudas, pagos y ahorros; activar y quitar enlaces |
-| Modificar | Corregir registros y dejar de repetir un fijo |
-| Eliminar | Eliminar registros y deudas |
+| Crear | Anotar ingresos, gastos, deudas, pagos, ahorros y recordatorios; marcarlos como hechos; activar y quitar enlaces |
+| Modificar | Corregir registros y recordatorios, y dejar de repetir un fijo |
+| Eliminar | Eliminar registros, deudas y recordatorios |
 
 **Acceso total** no cambia nada aquí: nadie ve los datos de otra persona.
 
@@ -186,6 +225,8 @@ Compra**, **Ingresos**, **Egresos** y **Roles de Pago**. No crea ni cambia nada 
 ## Errores frecuentes
 
 - **No aparece la pestaña Enlaces**: falta aplicar en la base `2026-12-28_mis_finanzas_enlaces.sql`.
+- **No aparece la pestaña Recordatorios**: falta aplicar en la base `2026-12-30_mis_finanzas_recordatorios.sql`.
+- **«Este recordatorio ya estaba hecho o cambió»**: ya se marcó antes, quizá en otra ventana. Actualice la página.
 - **Mi venta enlazada no aparece**: revise que tenga un cobro registrado en Ingresos, desde la fecha del enlace.
 - **«El código es incorrecto o ya venció»**: pida otro. Se envían hasta 3 por hora.
 - **«La empresa no aprobó su solicitud»**: hable con quien administra los empleados, o use el código.
@@ -200,6 +241,9 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.5** — Recordatorios de facturar, cobrar y pagar, con aviso en la barra superior y correo opcional. En Mi situación, confirmar con un clic y tarjetas de los próximos meses.
+- **1.4** — En Enlaces, **Contar siempre** a un cliente o proveedor.
+- **1.3** — En Enlaces, elegir las ventas y compras por mes completo.
 - **1.2** — Pantallas con el mismo diseño de los demás módulos, buscador con filtros en Movimientos y buscador de empresas en Enlaces.
 - **1.1** — Enlace con ventas, compras y rol de pagos; próximos meses, ideas para mejorar los ingresos y avisos de registros repetidos.
 - **1.0** — Versión inicial: registro, deudas, situación, valores sugeridos y consultas antes de comprar.
