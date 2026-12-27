@@ -114,7 +114,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
         <div class="tab-pane fade" id="mfPane-movimientos" role="tabpanel" aria-labelledby="mfTab-movimientos">
             <div class="card border-0 shadow-sm rounded-3 mb-3 d-none" id="mfFijosCard">
                 <div class="card-header bg-white border-bottom py-2 px-3 mfin-titulo"><i class="bi bi-arrow-repeat me-2 text-primary"></i>Se repiten cada mes</div>
-                <div class="card-body p-0"><div class="mfin-scroll"><table class="table table-sm table-hover mfin-tabla" data-sin-cabecera-fija><thead class="table-light"><tr><th>Concepto</th><th>Tipo</th><th>Día</th><th class="text-end">Valor</th><?php if ($perm['eliminar']): ?><th></th><?php endif; ?></tr></thead><tbody id="mfFijos"></tbody></table></div></div>
+                <div class="card-body p-0"><div class="mfin-scroll"><table class="table table-sm table-hover mfin-tabla" data-sin-cabecera-fija><thead class="table-light"><tr><th>Concepto</th><th>Tipo</th><th>Día</th><th class="text-end">Valor</th><th>Este mes</th><?php if ($perm['eliminar']): ?><th></th><?php endif; ?></tr></thead><tbody id="mfFijos"></tbody></table></div></div>
             </div>
             <div class="card border-0 shadow-sm rounded-3">
                 <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -330,6 +330,9 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                 <div class="mb-2"><label class="<?= $lbl ?>" for="mfPagoMonto">Valor *</label>
                     <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfPagoMonto" name="monto" type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control" required></div></div>
                 <div><label class="<?= $lbl ?>" for="mfPagoFecha">Fecha *</label><input id="mfPagoFecha" name="fecha" type="date" max="<?= date('Y-m-d') ?>" class="form-control form-control-sm" required></div>
+                <div class="form-check form-switch mt-2" id="mfPagoYaCaja">
+                    <input class="form-check-input" type="checkbox" role="switch" id="mfPagoYa" name="ya_descontado" value="1">
+                    <label class="form-check-label small" for="mfPagoYa">El saldo que anoté ya tiene descontado este pago</label></div>
                 <div class="form-text" id="mfPagoNota"></div>
             </div>
             <div class="modal-footer justify-content-between bg-light border-top p-2">
@@ -413,6 +416,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                         <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfDeudaCuota" name="cuota" type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control"></div></div>
                     <div class="col-6" id="mfDeudaPlazoCaja"><label class="<?= $lbl ?>" for="mfDeudaPlazo">o cuotas que faltan</label><input id="mfDeudaPlazo" name="plazo" type="number" min="1" max="360" inputmode="numeric" class="form-control form-control-sm"></div>
                     <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaPago">Próximo pago *</label><input id="mfDeudaPago" name="proximo_pago" type="date" class="form-control form-control-sm" required></div>
+                    <div class="col-12 small text-success d-none" id="mfDeudaYaHecho"><i class="bi bi-check-circle me-1"></i>El pago de este mes ya está registrado. Para otro pago, use el botón Abonar.</div>
                     <div class="col-12" id="mfDeudaYaCaja"><div class="form-check form-switch mt-1">
                         <input class="form-check-input" type="checkbox" role="switch" id="mfDeudaYa" name="ya_pago" value="1">
                         <label class="form-check-label small" for="mfDeudaYa">Ya pagué la cuota de este mes</label></div>

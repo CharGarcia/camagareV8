@@ -417,6 +417,13 @@ class MisFinanzasRepository extends BaseRepository
         return $this->eliminar('mf_fijos', $id, $idUsuario);
     }
 
+    /** @return array<int, float> lo registrado de cada fijo en ese mes; 0 = «este mes no» */
+    public function fijosDelMes(int $idUsuario, string $periodo): array
+    {
+        return array_map('floatval', array_column($this->filas('SELECT id_fijo, SUM(monto) AS monto FROM mf_movimientos
+             WHERE id_usuario = :u AND periodo = :p AND id_fijo IS NOT NULL AND eliminado = false GROUP BY id_fijo', [':u' => $idUsuario, ':p' => $periodo . '-01']), 'monto', 'id_fijo'));
+    }
+
     /** Al eliminar un fijo: sus registros se eliminan también, o quedan sueltos. Los «este mes no» siempre se van. */
     public function soltarMovimientosDeFijo(int $idFijo, int $idUsuario, bool $eliminar): void
     {

@@ -271,7 +271,10 @@ class MisFinanzasService
     public function fijos(int $idUsuario): array
     {
         $p = $this->periodoActual();
-        return array_values(array_filter($this->repo->fijos($idUsuario), static fn (array $f): bool => $f['hasta'] === null || $f['hasta'] >= $p));
+        $mes = $this->repo->fijosDelMes($idUsuario, $p);
+        $r = array_filter($this->repo->fijos($idUsuario), static fn (array $f): bool => $f['hasta'] === null || $f['hasta'] >= $p);
+        // este_mes: null = falta confirmarlo; 0 = «este mes no»; otro = lo registrado.
+        return array_values(array_map(static fn (array $f): array => $f + ['este_mes' => $mes[(int) $f['id']] ?? null], $r));
     }
 
     /** Confirma el fijo de un mes. $d['omitir'] = «este mes no». */
@@ -466,11 +469,7 @@ class MisFinanzasService
                 throw new \InvalidArgumentException('La fecha en que pagó la cuota debe ser de este mes.');
             }
             // En una tarjeta, lo comprado este mes y el anterior todavía no paga interés (ver interesDeuda).
-            $reciente = 0.0;
-            foreach ($tipo === 'tarjeta' && $id > 0 ? $this->tarjetas($idUsuario)[$id]['gasto'] ?? [] : [] as $m => $v) {
-                $reciente += $m >= Calc::sumarMeses($p, -1) ? $v : 0;
-            }
-            $interes = Calc::interesPagado($saldo - $reciente, $tasa, $monto);
+            $interes = Calc::interesPagado($saldo - $this->comprasRecientes($idUsuario, ['id' => $id, 'tipo' => $tipo], $p), $tasa, $monto);
             $pagado = ['tipo' => 'pago', 'fecha' => $fecha, 'periodo' => $p . '-01', 'monto' => $monto, 'interes' => $interes, 'capital' => round($monto - $interes, 2)];
             $datos['saldo_inicial'] = round($saldo + $pagado['capital'], 2);
         }
@@ -494,7 +493,7 @@ class MisFinanzasService
             // La persona corrige lo que debe HOY; se ajusta el inicial para que sus pagos sigan cuadrando.
             $datos['saldo_inicial'] = round((float) $a['saldo_inicial'] + $datos['saldo_inicial'] - (float) $a['saldo'], 2);
             if ($pagado && isset($this->repo->mesesPagados($idUsuario)[$id][$p])) {
-                throw new \InvalidArgumentException('Ya hay un pago de esta deuda registrado este mes. Si hizo otro, use «Pagar».');
+                throw new \InvalidArgumentException('Ya hay un pago de esta deuda registrado este mes. Si hizo otro, use «Abonar».');
             }
             $registrarPago($id);
             $this->repo->actualizarDeuda($id, $idUsuario, $datos);
@@ -527,6 +526,16 @@ class MisFinanzasService
         return Calc::interesMes($saldo, $d['tasa_anual'] !== null ? (float) $d['tasa_anual'] : null);
     }
 
+    /** Lo comprado con la tarjeta en ese mes y el anterior, que todavía no paga interés. */
+    private function comprasRecientes(int $idUsuario, array $deuda, string $periodo): float
+    {
+        $r = 0.0;
+        foreach ($deuda['tipo'] === 'tarjeta' && $deuda['id'] > 0 ? $this->tarjetas($idUsuario)[(int) $deuda['id']]['gasto'] ?? [] : [] as $m => $v) {
+            $r += $m >= Calc::sumarMeses($periodo, -1) ? $v : 0;
+        }
+        return $r;
+    }
+
     public function pagarDeuda(int $idUsuario, int $idEmpresa, array $d): int
     {
         $periodo = $this->rules->periodo($d['periodo'] ?? '', $this->periodoActual());
@@ -535,15 +544,22 @@ class MisFinanzasService
         return $this->crearUnaVez($idUsuario, $idEmpresa, (string) ($d['token_guardado'] ?? ''), 'pago', function () use ($idUsuario, $d, $periodo, $monto, $fecha): array {
             $x = $this->repo->deuda((int) ($d['id'] ?? 0), $idUsuario) ?? self::noExiste();
             $saldo = (float) $x['saldo'];
+            // «El saldo ya tiene descontado este pago»: se registra el pago y lo que debe queda igual.
+            $descontado = !empty($d['ya_descontado']);
             if ($saldo <= 0) {
                 throw new \InvalidArgumentException('Esta deuda ya está pagada.');
             }
             // Un segundo pago en el mismo mes es un abono: va completo al capital.
+            $saldo += $descontado ? $monto : 0.0;
             $interes = isset($this->repo->mesesPagados($idUsuario)[(int) $x['id']][$periodo]) ? 0.0
                 : $this->interesDeuda($x, $saldo, $periodo, $this->tarjetas($idUsuario)[(int) $x['id']]['gasto'] ?? []);
             $total = round($saldo + $interes, 2);
             if ($monto > $total) {
                 throw new \InvalidArgumentException('Con $' . number_format($total, 2) . ' queda pagada. Si debe más, corrija primero lo que debe.');
+            }
+            if ($descontado) {
+                $interes = $interes > 0 ? Calc::interesPagado($saldo - $monto - $this->comprasRecientes($idUsuario, $x, $periodo), $x['tasa_anual'] !== null ? (float) $x['tasa_anual'] : null, $monto) : 0.0;
+                $this->repo->actualizarDeuda((int) $x['id'], $idUsuario, ['saldo_inicial' => round((float) $x['saldo_inicial'] + $monto - $interes, 2)]);
             }
             return ['CREAR', 'mf_movimientos', $this->repo->crearMovimiento($idUsuario, [
                 'tipo' => 'pago', 'id_deuda' => (int) $x['id'], 'fecha' => $fecha, 'periodo' => $periodo . '-01',

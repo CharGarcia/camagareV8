@@ -300,9 +300,9 @@
     function pintarDeudas() {
         const tituloDeudas = '<i class="bi bi-credit-card me-2 text-primary"></i>Préstamos, tarjetas y compras a cuotas';
         const vivas = S.deudas.filter(d => d.saldo > 0), nueva = C.perm.crear ? '<button type="button" class="btn btn-primary btn-sm py-0" data-mf="nueva-deuda"><i class="bi bi-plus-lg me-1"></i>Agregar</button>' : '';
-        const f = S.deudas.map(d => '<tr class="mfin-fila" role="button" tabindex="0" data-mf="editar-deuda" data-id="' + d.id + '"><td><div class="fw-medium">' + esc(d.nombre) + '</div><div class="text-muted">' + esc(C.tiposDeuda[d.tipo]) + '</div></td><td class="mfin-num fw-bold">' + dinero(d.saldo) + '</td><td class="mfin-num">'
+        const f = S.deudas.map(d => '<tr class="mfin-fila" role="button" tabindex="0" data-mf="editar-deuda" data-id="' + d.id + '"><td><div class="fw-medium">' + esc(d.nombre) + '</div><div class="text-muted">' + esc(C.tiposDeuda[d.tipo]) + '</div>' + (d.pagado_mes ? '<div class="text-success"><i class="bi bi-check-circle me-1"></i>Pagado este mes</div>' : '') + '</td><td class="mfin-num fw-bold">' + dinero(d.saldo) + '</td><td class="mfin-num">'
             + dinero(d.cuota) + '</td><td class="mfin-num">' + (d.tasa === null ? '<span class="text-warning">Falta</span>' : num(d.tasa, 2) + ' %') + '</td><td class="text-nowrap">' + (d.saldo <= 0 ? '<span class="text-success">Sin deuda</span>' : d.meses === null ? sinFin(d) : mesTxt(d.termina))
-            + '</td><td class="text-end">' + (d.saldo > 0 && C.perm.crear ? '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="pagar" data-id="' + d.id + '">Pagar</button>' : '') + '</td></tr>').join('');
+            + '</td><td class="text-end">' + (d.saldo > 0 && C.perm.crear ? '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="pagar" data-id="' + d.id + '">' + (d.pagado_mes ? 'Abonar' : 'Marcar pagado') + '</button>' : '') + '</td></tr>').join('');
         $('mfPane-deudas').innerHTML = '<div class="row g-3"><div class="col-lg-7">' + (S.deudas.length
             ? tarjetaTabla(tituloDeudas, TABLA + '<tr><th>Deuda</th><th class="text-end">Debe</th><th class="text-end">Paga al mes</th><th class="text-end">Interés anual</th><th>Termina</th><th></th></tr></thead><tbody>' + f + '</tbody>'
                 + (vivas.length > 1 ? '<tfoot class="table-light"><tr class="fw-bold"><td>Total</td><td class="mfin-num">' + dinero(S.plan.total) + '</td><td class="mfin-num">' + dinero(vivas.reduce((a, d) => a + d.cuota, 0)) + '</td><td colspan="3"></td></tr></tfoot>' : '') + '</table>', { extra: nueva })
@@ -466,6 +466,14 @@
 
     // ── Movimientos ──
     const filtros = () => ({ b: $('mfBuscar').value.trim(), orden: window.CMG_ordenParam ? window.CMG_ordenParam(orden) : '' });
+    /** Cómo va ese fijo en el mes actual, o el botón para marcarlo. */
+    function esteMes(x, i) {
+        const entra = x.tipo === 'ingreso';
+        if (x.desde > P) return '<span class="text-muted">Todavía no</span>';
+        if (x.este_mes === null) return C.perm.crear ? '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="pagar-fijo" data-i="' + i + '">Marcar ' + (entra ? 'recibido' : 'pagado') + '</button>' : '<span class="text-muted">Pendiente</span>';
+        return Number(x.este_mes) > 0 ? '<span class="text-success"><i class="bi bi-check-circle me-1"></i>' + (entra ? 'Recibido' : 'Pagado') + '</span>' : '<span class="text-muted">Este mes no</span>';
+    }
+
     let turnoLista = 0;
     async function listar(p) {
         const n = ++turnoLista, f = filtros();
@@ -494,7 +502,7 @@
             $('mfExcel').href = C.url + '/export-excel?' + q;
             $('mfFijosCard').classList.toggle('d-none', !fijos.length);
             $('mfFijos').innerHTML = fijos.map((x, i) => '<tr' + (C.perm.actualizar ? ' class="mfin-fila" role="button" tabindex="0" data-mf="abrir-fijo" data-i="' + i + '"' : '') + '><td><i class="bi ' + esc(x.icono) + ' me-1 text-muted"></i>' + esc(x.descripcion || x.categoria) + (x.tarjeta ? ' <span class="text-muted">· ' + esc(x.tarjeta) + '</span>' : '') + (x.desde > C.hoy.slice(0, 7) ? ' <span class="badge bg-light text-muted border">Desde ' + mesTxt(x.desde) + '</span>' : '')
-                + '</td><td>' + insignia(x.tipo) + '</td><td>' + x.dia + '</td><td class="mfin-num fw-medium text-' + (x.tipo === 'ingreso' ? 'success' : 'body') + '">' + (x.tipo === 'ingreso' ? '' : '-') + dinero(parseFloat(x.monto)) + '</td>' + (C.perm.eliminar ? '<td class="text-end"><button type="button" class="btn btn-outline-danger btn-sm py-0" data-mf="eliminar-fijo" data-i="' + i + '" title="Eliminar" aria-label="Eliminar ' + esc(x.descripcion || x.categoria) + '"><i class="bi bi-trash3"></i></button></td>' : '') + '</tr>').join('');
+                + '</td><td>' + insignia(x.tipo) + '</td><td>' + x.dia + '</td><td class="mfin-num fw-medium text-' + (x.tipo === 'ingreso' ? 'success' : 'body') + '">' + (x.tipo === 'ingreso' ? '' : '-') + dinero(parseFloat(x.monto)) + '</td><td class="text-nowrap">' + esteMes(x, i) + '</td>' + (C.perm.eliminar ? '<td class="text-end"><button type="button" class="btn btn-outline-danger btn-sm py-0" data-mf="eliminar-fijo" data-i="' + i + '" title="Eliminar" aria-label="Eliminar ' + esc(x.descripcion || x.categoria) + '"><i class="bi bi-trash3"></i></button></td>' : '') + '</tr>').join('');
         } catch (e) {
             if (n === turnoLista) $('mfFilas').innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">' + esc(e.message) + '</td></tr>';
         }
@@ -641,12 +649,20 @@
         $('mfPagoForm').reset();
         campo('mfPagoForm', 'id').value = x.id;
         campo('mfPagoForm', 'periodo').value = x.periodo;
-        $('mfPagoTitulo').textContent = x.nombre;
+        $('mfPagoTitulo').textContent = x.nombre + ' · ' + mesTxt(x.periodo);
         $('mfPagoMonto').value = x.monto.toFixed(2);
         $('mfPagoFecha').value = x.fecha < C.hoy ? x.fecha : C.hoy;
-        $('mfPagoNota').textContent = x.que === 'deuda' ? 'El interés del mes se calcula solo; el resto baja la deuda.' : '';
+        $('mfPagoYaCaja').classList.toggle('d-none', x.que !== 'deuda');
+        ajustarPago();
         $('mfPagoOmitir').classList.toggle('d-none', x.que !== 'fijo');
         modal('mfModalPago').show();
+    }
+
+    /** Dice cómo queda lo que debe según si el saldo ya tenía descontado el pago. */
+    function ajustarPago() {
+        const d = pagoDe.que === 'deuda' && S.deudas.find(x => x.id === pagoDe.id);
+        $('mfPagoNota').textContent = !d ? '' : $('mfPagoYa').checked ? 'Seguirá debiendo ' + dinero(d.saldo) + '; solo se registra el pago.'
+            : 'Hoy debe ' + dinero(d.saldo) + '. El interés del mes se calcula solo; el resto baja la deuda.';
     }
 
     function ajustarDeuda() {
@@ -697,6 +713,7 @@
         $('mfDeudaEliminar')?.classList.toggle('d-none', !v.id);
         $('mfDeudaForm').querySelector('[type=submit]').classList.toggle('d-none', !!v.id && !C.perm.actualizar);
         $('mfDeudaYaCaja').classList.toggle('d-none', !!v.pagado_mes || !C.perm.crear);
+        $('mfDeudaYaHecho').classList.toggle('d-none', !v.pagado_mes);
         $('mfDeudaYaFecha').value = C.hoy;
         ajustarYaPago();
         ajustarDeuda();
@@ -844,6 +861,11 @@
             $('mfFijoDesc').value = x.descripcion || '';
             modal('mfModalFijo').show();
         },
+        'pagar-fijo': b => {
+            const x = fijos[b.dataset.i], [a, m] = P.split('-');
+            abrirPago({ que: 'fijo', id: Number(x.id), tipo: x.tipo, nombre: x.descripcion || x.categoria, monto: parseFloat(x.monto), periodo: P,
+                fecha: P + '-' + String(Math.min(x.dia, new Date(a, m, 0).getDate())).padStart(2, '0') });
+        },
         'eliminar-fijo': async b => {
             const x = fijos[b.dataset.i], n = Number(x.registrados);
             const res = await Swal.fire({ icon: 'warning', titleText: '¿Eliminar «' + (x.descripcion || x.categoria) + '»?', showCancelButton: true, confirmButtonText: 'Sí, eliminar', confirmButtonColor: '#dc3545', cancelButtonText: 'Cancelar',
@@ -964,6 +986,7 @@
         }
         if (ev.target.dataset.cat) catEditada(ev.target);
         if (ev.target.id === 'mfMovFecha' || ev.target.id === 'mfMovRepetir') ajustarFuturo();
+        if (ev.target.id === 'mfPagoYa') ajustarPago();
         if (ev.target.id === 'mfDeudaYa') ajustarYaPago();
         if (ev.target.id === 'mfDeudaTipo') ajustarDeuda();
         if (ev.target.id === 'mfSimTipo') ajustarSim();

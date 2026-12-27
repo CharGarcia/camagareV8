@@ -6,7 +6,7 @@ ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
 etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, correo diario, confirmar pago
-version: 1.15
+version: 1.17
 orden: 1
 estado: activo
 ---
@@ -95,9 +95,12 @@ En **Deudas**, presione **Agregar** y escriba el **saldo total que le falta paga
   ese total y deje el interés vacío, porque ya lo incluye.
 - **Cuota mensual o cuotas que faltan**: llene solo una; la otra se bloquea y se calcula. Para cambiar, borre la
   que llenó.
-- **Si ya pagó la cuota de este mes**, active **Ya pagué la cuota de este mes** al agregar la deuda o al abrirla para
+- **Marcar pagado**: el botón de cada deuda registra el pago de este mes. Si el saldo que anotó **ya tenía descontado**
+  ese pago, actívelo ahí y lo que debe no cambia. Después la deuda dice **Pagado este mes** y el botón pasa a ser
+  **Abonar**, para otro pago.
+- **Si ya pagó la cuota de este mes**, también puede activar **Ya pagué la cuota de este mes** al agregar la deuda o al abrirla para
   modificarla, y escriba cuánto debe con esa cuota ya pagada. El pago queda en **Movimientos** y suma en este mes, sin cambiar lo que escribió que
-  debe. La opción no sale si ya registró un pago de esa deuda este mes.
+  debe.
 - **Pagos**: el interés del mes se calcula solo y el resto baja la deuda. Un segundo pago en el mismo mes es
   un abono y baja la deuda completo.
 - **Tarjetas**: al anotar un gasto elija con qué tarjeta lo pagó. La compra sube la deuda, y al pagar la
@@ -225,6 +228,13 @@ anote como deuda, porque ya se resta de su sueldo.
 - **Se repite cada mes y además está enlazado**: marque el sueldo o la venta fija como **Ya no se repite**.
 - **También lo anotó el mes pasado**: con **Sí, repetir** queda como fijo.
 
+## Marcar lo que se repite como pagado
+
+En **Movimientos → Se repiten cada mes**, la columna **Este mes** dice cómo va cada uno en el mes actual. Si falta,
+presione **Marcar pagado** o **Marcar recibido**, revise el valor y la fecha, y guarde. Si ese mes no ocurre, use
+**Este mes no** en la misma ventana. Es lo mismo que confirmarlo en **Por confirmar**. Lo pendiente de meses
+anteriores se confirma ahí.
+
 ## Eliminar algo que se repite
 
 En **Movimientos → Se repiten cada mes**:
@@ -296,6 +306,8 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.17** — Marcar como pagado o recibido desde **Se repiten cada mes**.
+- **1.16** — En Deudas, botón **Marcar pagado** y aviso de lo ya pagado este mes.
 - **1.15** — Personalizar las opciones de gastos e ingresos, y eliminar lo que se repite.
 - **1.14** — En Deudas, el saldo se explica mejor y se llena solo la cuota o las cuotas que faltan.
 - **1.13** — En Deudas, explica por qué no se puede calcular cuándo termina y avisa al escribir los datos.
