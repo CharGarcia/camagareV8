@@ -473,8 +473,8 @@
             $('mfFilas').innerHTML = filas.map((r, i) => {
                 const omitido = parseFloat(r.monto) === 0;
                 return '<tr class="mfin-fila' + (omitido ? ' text-muted' : '') + '" role="button" tabindex="0" data-mf="abrir-mov" data-i="' + i + '"><td class="text-nowrap" data-col="fecha">' + fecha(r.fecha) + '</td><td data-col="tipo">' + insignia(r.tipo) + '</td><td data-col="categoria">'
-                    + esc(r.categoria) + (r.id_fijo ? ' <i class="bi bi-arrow-repeat text-muted" title="Se repite cada mes"></i>' : '') + (r.origen ? ' <i class="bi bi-link-45deg text-primary" title="Enlazado desde CaMaGaRe"></i>' : '') + '</td><td data-col="descripcion" class="text-truncate" style="max-width:260px;">' + esc(omitido ? 'Este mes no' : r.descripcion) + '</td><td data-col="tarjeta">' + esc(r.tarjeta) + '</td><td class="mfin-num fw-medium text-' + (r.tipo === 'ingreso' ? 'success' : 'body') + '" data-col="monto">' + (r.tipo === 'ingreso' ? '' : '-') + dinero(parseFloat(r.monto)) + '</td></tr>';
-            }).join('') || '<tr><td colspan="6" class="text-center text-muted py-5"><i class="bi bi-inbox fs-3 d-block mb-2"></i>No se encontraron movimientos.</td></tr>';
+                    + esc(r.categoria) + (r.id_fijo ? ' <i class="bi bi-arrow-repeat text-muted" title="Se repite cada mes"></i>' : '') + (r.origen ? ' <i class="bi bi-link-45deg text-primary" title="Enlazado desde CaMaGaRe"></i>' : '') + '</td><td data-col="descripcion" class="text-truncate" style="max-width:260px;">' + esc(omitido ? 'Este mes no' : r.descripcion) + '</td><td data-col="proviene" class="text-truncate' + (r.origen ? '' : ' text-muted') + '" style="max-width:240px;" title="' + esc(r.proviene) + '">' + esc(r.proviene) + '</td><td data-col="tarjeta">' + esc(r.tarjeta) + '</td><td class="mfin-num fw-medium text-' + (r.tipo === 'ingreso' ? 'success' : 'body') + '" data-col="monto">' + (r.tipo === 'ingreso' ? '' : '-') + dinero(parseFloat(r.monto)) + '</td></tr>';
+            }).join('') || '<tr><td colspan="7" class="text-center text-muted py-5"><i class="bi bi-inbox fs-3 d-block mb-2"></i>No se encontraron movimientos.</td></tr>';
             const desde = j.total ? (p - 1) * j.perPage + 1 : 0;
             $('mfInfo').textContent = desde + '-' + Math.min(p * j.perPage, j.total) + '/' + j.total;
             const b = document.querySelectorAll('#paginationContainer [data-paso]');
@@ -488,7 +488,7 @@
             $('mfFijos').innerHTML = fijos.map((x, i) => '<tr' + (C.perm.actualizar ? ' class="mfin-fila" role="button" tabindex="0" data-mf="abrir-fijo" data-i="' + i + '"' : '') + '><td><i class="bi ' + esc(x.icono) + ' me-1 text-muted"></i>' + esc(x.descripcion || x.categoria) + (x.tarjeta ? ' <span class="text-muted">· ' + esc(x.tarjeta) + '</span>' : '')
                 + '</td><td>' + insignia(x.tipo) + '</td><td>' + x.dia + '</td><td class="mfin-num fw-medium text-' + (x.tipo === 'ingreso' ? 'success' : 'body') + '">' + (x.tipo === 'ingreso' ? '' : '-') + dinero(parseFloat(x.monto)) + '</td></tr>').join('');
         } catch (e) {
-            if (n === turnoLista) $('mfFilas').innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">' + esc(e.message) + '</td></tr>';
+            if (n === turnoLista) $('mfFilas').innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">' + esc(e.message) + '</td></tr>';
         }
     }
 
@@ -801,14 +801,15 @@
     });
     raiz.addEventListener('submit', ev => {
         ev.preventDefault();
-        const f = ev.target, d = new FormData(f);
+        // No usar f.id: los formularios tienen un campo llamado «id» y el navegador devuelve ese campo.
+        const f = ev.target, cual = f.getAttribute('id'), d = new FormData(f);
         d.append('token_guardado', token);
-        if (f.id === 'mfSimForm') return simular();
-        if (f.id === 'mfMovForm') return guardar('guardarMovimientoAjax', d, 'mfModalMov', 'Guardado');
-        if (f.id === 'mfDeudaForm') return guardar('guardarDeudaAjax', d, 'mfModalDeuda', 'Deuda guardada').then(ok => { if (ok) limpiarSim(); });
-        if (f.id === 'mfRecForm') return guardar('guardarRecordatorioAjax', d, 'mfModalRec', 'Guardado');
-        if (f.id === 'mfFijoForm') return guardar('guardarFijoAjax', d, 'mfModalFijo', 'Guardado');
-        if (f.id === 'mfPagoForm') return guardar(pagoDe.que === 'deuda' ? 'pagarDeudaAjax' : 'confirmarFijoAjax', d, 'mfModalPago', 'Guardado');
+        if (cual === 'mfSimForm') return simular();
+        if (cual === 'mfMovForm') return guardar('guardarMovimientoAjax', d, 'mfModalMov', 'Guardado');
+        if (cual === 'mfDeudaForm') return guardar('guardarDeudaAjax', d, 'mfModalDeuda', 'Deuda guardada').then(ok => { if (ok) limpiarSim(); });
+        if (cual === 'mfRecForm') return guardar('guardarRecordatorioAjax', d, 'mfModalRec', 'Guardado');
+        if (cual === 'mfFijoForm') return guardar('guardarFijoAjax', d, 'mfModalFijo', 'Guardado');
+        if (cual === 'mfPagoForm') return guardar(pagoDe.que === 'deuda' ? 'pagarDeudaAjax' : 'confirmarFijoAjax', d, 'mfModalPago', 'Guardado');
     });
     raiz.addEventListener('change', async ev => {
         if (ev.target.id === 'mfExtra') {

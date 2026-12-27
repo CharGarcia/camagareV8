@@ -6,7 +6,7 @@ ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
 etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, correo diario, confirmar pago
-version: 1.6
+version: 1.9
 orden: 1
 estado: activo
 ---
@@ -106,6 +106,8 @@ Necesita el interés de todas sus deudas; si falta alguno, se lo pide.
 **Solo era una consulta**.
 
 ## Próximos meses
+
+Está en la pestaña **Próximos meses**, junto a **Mi situación**.
 
 Repite un mes normal suyo durante 3, 6, 12 o 24 meses y descuenta cada deuda hasta que termina. Muestra cuánto
 le quedaría o le faltaría cada mes, cuándo termina cada deuda y, si anotó sus ahorros, cuándo se acabarían.
@@ -209,7 +211,10 @@ anote como deuda, porque ya se resta de su sueldo.
 ## Buscar movimientos
 
 En **Movimientos**, escriba en el buscador o presione el embudo para filtrar por fecha, valor, tipo, categoría
-o descripción. El PDF y el Excel salen con los mismos filtros.
+o descripción, o por el nombre de una empresa. El PDF y el Excel salen con los mismos filtros.
+
+La columna **Proviene de** dice si el registro es de una **Venta**, una **Compra** o su **Rol de pagos**, y de qué
+empresa. Lo que usted escribió sale como **Anotado por usted**.
 
 ## Permisos
 
@@ -246,6 +251,9 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.9** — La pestaña **Próximos meses** queda junto a **Mi situación**.
+- **1.8** — Corregido: el botón **Guardar** no hacía nada en deudas, movimientos, pagos, fijos y recordatorios.
+- **1.7** — En Movimientos, columna **Proviene de**, también en el PDF y el Excel.
 - **1.6** — En Por confirmar, rechazar desde la misma tarjeta.
 - **1.5** — Recordatorios de facturar, cobrar y pagar, con aviso en la barra superior y correo opcional. En Mi situación, confirmar con un clic y tarjetas de los próximos meses.
 - **1.4** — En Enlaces, **Contar siempre** a un cliente o proveedor.

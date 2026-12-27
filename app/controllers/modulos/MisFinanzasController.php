@@ -371,6 +371,7 @@ class MisFinanzasController extends BaseModuloController
             'tipo'        => self::TIPOS[$r['tipo']] ?? $r['tipo'],
             'categoria'   => (string) $r['categoria'],
             'descripcion' => (string) $r['descripcion'],
+            'proviene'    => (string) $r['proviene'],
             'tarjeta'     => (string) $r['tarjeta'],
             'ingreso'     => $r['tipo'] === 'ingreso' ? (float) $r['monto'] : null,
             'salida'      => $r['tipo'] !== 'ingreso' ? (float) $r['monto'] : null,
@@ -398,8 +399,8 @@ class MisFinanzasController extends BaseModuloController
         $this->requireLeer();
         try {
             [$filas, $filtros] = $this->datosExportar();
-            (new ReportService())->exportToExcel('Mis_finanzas', ['Fecha', 'Tipo', 'Categoría', 'Descripción', 'Tarjeta', 'Ingreso', 'Salida'],
-                array_map('array_values', $filas), 'Movimientos', 'Mis Finanzas', $filtros, [6 => '#,##0.00', 7 => '#,##0.00']);
+            (new ReportService())->exportToExcel('Mis_finanzas', ['Fecha', 'Tipo', 'Categoría', 'Descripción', 'Proviene de', 'Tarjeta', 'Ingreso', 'Salida'],
+                array_map('array_values', $filas), 'Movimientos', 'Mis Finanzas', $filtros, [7 => '#,##0.00', 8 => '#,##0.00']);
         } catch (\Throwable $e) {
             $this->registrarError($e);
             $this->json(['ok' => false, 'error' => 'No se pudo generar el Excel.'], 500);
@@ -425,7 +426,8 @@ class MisFinanzasController extends BaseModuloController
         $dinero = static fn (float $v): string => '$' . number_format($v, 2);
         $pt = 8.0;
         $cols = [];
-        foreach (['fecha' => ['Fecha', 11], 'tipo' => ['Tipo', 13], 'categoria' => ['Categoría', 20], 'descripcion' => ['Descripción', 26], 'tarjeta' => ['Tarjeta', 10], 'ingreso' => ['Ingreso', 10], 'salida' => ['Salida', 10]] as $k => [$lbl, $w]) {
+        foreach (['fecha' => ['Fecha', 9], 'tipo' => ['Tipo', 11], 'categoria' => ['Categoría', 15], 'descripcion' => ['Descripción', 20], 'proviene' => ['Proviene de', 18],
+            'tarjeta' => ['Tarjeta', 9], 'ingreso' => ['Ingreso', 9], 'salida' => ['Salida', 9]] as $k => [$lbl, $w]) {
             $num = in_array($k, ['ingreso', 'salida'], true);
             $c = ['lbl' => $lbl, 'w' => $w, 'cls' => $num ? 'text-end' : ''];
             $c['val'] = $num

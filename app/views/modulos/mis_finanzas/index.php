@@ -26,7 +26,7 @@ use App\Helpers\PreferenciasHelper;
 $e   = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES);
 $url = rtrim($base, '/') . '/' . $rutaModulo;
 $lbl = 'form-label small fw-bold mb-1 d-block text-muted';
-$columnas = ['fecha' => 'Fecha', 'tipo' => 'Tipo', 'categoria' => 'Categoría', 'descripcion' => 'Descripción', 'tarjeta' => 'Tarjeta', 'monto' => 'Valor'];
+$columnas = ['fecha' => 'Fecha', 'tipo' => 'Tipo', 'categoria' => 'Categoría', 'descripcion' => 'Descripción', 'proviene' => 'Proviene de', 'tarjeta' => 'Tarjeta', 'monto' => 'Valor'];
 $puedeGuardar = $perm['crear'] || $perm['actualizar'];
 ?>
 <script>document.body.classList.add('cmg-no-app-shell');</script>
@@ -92,9 +92,9 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
         <div class="alert alert-warning shadow-sm rounded-3"><i class="bi bi-exclamation-triangle me-2"></i>Falta aplicar en la base de datos el archivo <code>database/2026-12-27_mis_finanzas.sql</code>.</div>
     <?php else: ?>
     <ul class="nav nav-tabs mfin-tabs mb-3" id="mfTabs" role="tablist">
-        <?php $pestanas = ['situacion' => ['bi-speedometer2', 'Mi situación'], 'movimientos' => ['bi-list-ul', 'Movimientos'], 'deudas' => ['bi-credit-card', 'Deudas']]
+        <?php $pestanas = ['situacion' => ['bi-speedometer2', 'Mi situación'], 'proximos' => ['bi-graph-up', 'Próximos meses'], 'movimientos' => ['bi-list-ul', 'Movimientos'], 'deudas' => ['bi-credit-card', 'Deudas']]
             + ($conRecordatorios ? ['recordatorios' => ['bi-alarm', 'Recordatorios']] : []) + [
-            'simulador' => ['bi-question-circle', '¿Qué pasa si…?'], 'proximos' => ['bi-graph-up', 'Próximos meses']] + ($conEnlaces ? ['enlaces' => ['bi-link-45deg', 'Enlaces']] : []);
+            'simulador' => ['bi-question-circle', '¿Qué pasa si…?']] + ($conEnlaces ? ['enlaces' => ['bi-link-45deg', 'Enlaces']] : []);
         foreach ($pestanas as $k => [$ico, $t]): ?>
         <li class="nav-item" role="presentation">
             <button type="button" class="nav-link<?= $k === 'situacion' ? ' active' : '' ?>" id="mfTab-<?= $k ?>" data-bs-toggle="tab" data-bs-target="#mfPane-<?= $k ?>" data-mf-tab="<?= $k ?>" role="tab" aria-controls="mfPane-<?= $k ?>"><i class="bi <?= $ico ?> me-1"></i><?= $t ?></button>
@@ -125,6 +125,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                             ['tab' => $tM, 'key' => 'tipo', 'label' => 'Tipo', 'icon' => 'bi-tag', 'type' => 'select', 'grupo' => 'Movimiento', 'col' => 4, 'options' => $opciones($tipos)],
                             ['tab' => $tM, 'key' => 'categoria', 'label' => 'Categoría', 'icon' => 'bi-list-ul', 'type' => 'select', 'grupo' => 'Movimiento', 'col' => 4, 'options' => $opciones(array_combine($nombres, $nombres))],
                             ['tab' => $tM, 'key' => 'descripcion', 'label' => 'Descripción', 'icon' => 'bi-card-text', 'type' => 'text', 'grupo' => 'Movimiento', 'col' => 4],
+                            ['tab' => $tM, 'key' => 'proviene', 'label' => 'Proviene de (empresa, venta, compra o rol)', 'icon' => 'bi-building', 'type' => 'text', 'grupo' => 'Movimiento', 'col' => 6],
                         ];
                         ?>
                         <link rel="stylesheet" href="<?= $base ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
