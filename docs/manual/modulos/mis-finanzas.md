@@ -6,7 +6,7 @@ ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
 etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, correo diario, confirmar pago
-version: 1.18
+version: 1.19
 orden: 1
 estado: activo
 ---
@@ -94,7 +94,7 @@ En **Deudas**, presione **Agregar** y escriba el **saldo total que le falta paga
 - **Saldo total que le falta pagar**: todo lo que falta para terminar la deuda, no solo la cuota del mes ni lo
   vencido. En el banco aparece como *saldo de capital*. Si solo sabe cuánto suman las cuotas que faltan, escriba
   ese total y deje el interés vacío, porque ya lo incluye.
-- **Cuota mensual o cuotas que faltan**: llene solo una; la otra se bloquea y se calcula. Para cambiar, borre la
+- **Cuota mensual o cuotas que faltan**: la cuota es la que paga completa, con capital e interés. Llene solo una; la otra se bloquea y se calcula. Para cambiar, borre la
   que llenó.
 - **Marcar pagado**: el botón de cada deuda registra el pago de este mes. Si el saldo que anotó **ya tenía descontado**
   ese pago, actívelo ahí y lo que debe no cambia. Después la deuda dice **Pagado este mes** y el botón pasa a ser
@@ -307,6 +307,7 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.19** — El aviso de la cuota dice hasta cuánto puede ser el saldo de capital.
 - **1.18** — Los botones **Ingreso** y **Gasto** pasan al pie de la tarjeta, a la derecha.
 - **1.17** — Marcar como pagado o recibido desde **Se repiten cada mes**.
 - **1.16** — En Deudas, botón **Marcar pagado** y aviso de lo ya pagado este mes.

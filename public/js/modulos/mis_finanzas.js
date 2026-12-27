@@ -671,7 +671,7 @@
         if (tarj) $('mfDeudaPlazo').value = '';
         $('mfDeudaCuotaLbl').textContent = tarj ? '¿Cuánto paga al mes? *' : 'Cuota mensual';
         $('mfDeudaNota').textContent = tarj ? 'Lo que compre con esta tarjeta y anote como gasto se suma solo a la deuda. Al pagarla no se cuenta otra vez.'
-            : 'Llene solo uno: la cuota mensual o las cuotas que faltan. El otro se calcula. Para cambiar de uno a otro, borre el que llenó.';
+            : 'Llene solo uno: la cuota mensual completa (capital e interés) o las cuotas que faltan. El otro se calcula. Para cambiar de uno a otro, borre el que llenó.';
         $('mfDeudaSaldoNota').textContent = tarj ? 'Todo lo que debe en la tarjeta a la fecha, no solo el pago mínimo ni lo vencido.'
             : 'Todo lo que le falta para terminar de pagar, no solo la cuota de este mes ni lo vencido. En el banco aparece como «saldo de capital».';
         unoDeDos();
@@ -692,7 +692,7 @@
     function revisarDeuda() {
         const n = id => parseFloat($(id).value) || 0, i = interesMes(n('mfDeudaSaldo'), n('mfDeudaTasa')), c = n('mfDeudaCuota'), mal = c > 0 && c <= i + 0.005;
         $('mfDeudaAviso').classList.toggle('d-none', !mal);
-        if (mal) $('mfDeudaAviso').textContent = 'Con ' + num(n('mfDeudaTasa'), 2) + ' % anual, el interés sería ' + dinero(i) + ' al mes, y la cuota de ' + dinero(c) + ' no lo cubre. Revise que el interés sea el porcentaje anual de su contrato (no el valor en dólares) y que la cuota sea la de todo el mes.';
+        if (mal) $('mfDeudaAviso').textContent = 'Revise el saldo. Con ' + num(n('mfDeudaTasa'), 2) + ' % anual, ' + dinero(n('mfDeudaSaldo')) + ' generan ' + dinero(i) + ' de interés al mes, más que la cuota completa de ' + dinero(c) + ' (capital e interés). Para esa cuota, el saldo de capital debe ser menor que ' + dinero(c * 1200 / n('mfDeudaTasa')) + '. Si el saldo que escribió es la suma de las cuotas que faltan, ya incluye los intereses: deje vacío el interés anual.';
     }
 
     function abrirDeuda(d) {
