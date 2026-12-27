@@ -112,6 +112,16 @@ class MisFinanzasController extends BaseModuloController
         $this->responder(fn (): array => ['data' => $this->service->situacion($this->idUsuario())]);
     }
 
+    /** Lista del ícono de la barra; se pide solo al abrirla. */
+    public function avisosAjax(): void
+    {
+        $this->requireLeer();
+        $this->responder(function (): array {
+            \App\Services\ContadoresNavbarService::invalidarMisFinanzas($this->idUsuario());   // que el número salga igual a la lista
+            return ['avisos' => $this->service->listaAvisos($this->idUsuario())];
+        });
+    }
+
     public function planAjax(): void
     {
         $this->requireLeer();

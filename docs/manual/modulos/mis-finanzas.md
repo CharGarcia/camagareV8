@@ -6,7 +6,7 @@ ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
 etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tabla de amortizacion, prestamo hipotecario, biess, seguro de desgravamen, capital reducido, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, correo diario, confirmar pago
-version: 1.21
+version: 1.22
 orden: 1
 estado: activo
 ---
@@ -56,6 +56,8 @@ del resumen están los botones **Ingreso** y **Gasto**.
 - **Su mes**: cómo va y cómo cerraría el mes. **Hasta hoy** es lo registrado; **Falta**, lo que está por confirmar
   más lo que suele recibir y gastar según sus meses anteriores (desde que complete un mes); **Aproximado del mes**, la
   suma. En cada gasto verá cuánto pagó y cuánto falta. En la tarjeta de arriba, los valores no incluyen esa estimación.
+- **Para atender hoy**: lo que toca hoy o ya venció: por confirmar, recordatorios y ventas enlazadas vencidas. Son los
+  mismos avisos que cuenta el ícono de la barra. Lo que vence después sale en **Por confirmar más adelante**.
 - **Por confirmar**: sueldos, gastos fijos y cuotas que tocan. Presione **Ya lo pagué** o **Ya lo recibí** y
   queda registrado con ese valor, sin abrir otra ventana. Si el valor o la fecha fueron distintos, presione el
   lápiz. Para rechazarlo, presione la **x**:
@@ -155,8 +157,8 @@ En **Recordatorios**, presione **Agregar**:
 2. Escriba qué es, a quién (opcional), el valor (opcional) y la fecha.
 3. Indique si se repite cada mes o cada año, y con cuántos días de anticipación avisarle.
 
-El aviso aparece en **Mi situación** y en la barra superior, en el ícono de billetera, en las empresas donde tiene
-este módulo. El número suma sus recordatorios, lo que falta confirmar hasta hoy y, como un solo aviso, sus ventas
+El aviso aparece en **Mi situación → Para atender hoy** y en la barra superior, en el ícono de billetera, en las empresas
+donde tiene este módulo. Presione el ícono para ver cuáles son. El número suma sus recordatorios, lo que falta confirmar hasta hoy y, como un solo aviso, sus ventas
 enlazadas vencidas.
 
 - **Hecho**: en pagar y cobrar puede registrar de una vez el gasto o el ingreso, con el valor y la fecha reales.
@@ -319,6 +321,7 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.22** — El ícono de la barra muestra la lista de avisos, y **Mi situación** los reúne en **Para atender hoy**.
 - **1.21** — **Su mes** muestra lo que va, lo que falta y el aproximado del mes.
 - **1.20** — Agregar un préstamo copiando una fila de la tabla del banco, y seguros dentro de la cuota.
 - **1.19** — El aviso de la cuota dice hasta cuánto puede ser el saldo de capital.

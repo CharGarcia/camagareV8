@@ -157,8 +157,10 @@
     }
 
     const TIT_RECHAZO = { fijo: 'Rechazar: este mes no', compra: 'Rechazar: no contar esta compra', deuda: 'Rechazar: no toca este pago' };
-    function pintarPendientes() {
+    /** Con «hoy» en true, los que tocan hoy o ya vencieron; si no, los que vienen. */
+    function pintarPendientes(hoy) {
         return S.pendientes.map((x, i) => {
+            if ((x.fecha <= C.hoy) !== hoy) return '';
             const entra = x.tipo === 'ingreso';
             const cuando = x.vencido ? '<span class="text-danger">' + (entra ? 'Debió recibirlo' : 'Venció') + ' el ' + fecha(x.fecha) + '</span>' : (entra ? 'Lo recibe' : 'Vence') + ' el ' + fecha(x.fecha);
             return '<div class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom"><div class="small"><div class="fw-medium"><i class="bi ' + esc(x.icono) + ' me-1 text-muted"></i>' + esc(x.nombre) + '</div><div class="text-muted">' + cuando
@@ -228,8 +230,9 @@
         const hist = S.historia.length > 1 ? tarjetaTabla('<i class="bi bi-calendar3 me-2 text-primary"></i>Cómo le ha ido', TABLA + '<tr><th>Mes</th><th class="text-end">Entró</th><th class="text-end">Salió</th><th class="text-end">Resultado</th></tr></thead><tbody>'
             + S.historia.slice().reverse().map(h => '<tr><td>' + mesTxt(h.periodo) + (h.periodo === P ? ' <span class="text-muted">(en curso)</span>' : '') + '</td><td class="mfin-num">' + dinero(h.ingresos) + '</td><td class="mfin-num">' + dinero(h.salidas)
                 + '</td><td class="mfin-num fw-bold text-' + (h.resultado < 0 ? 'danger' : 'success') + '">' + dinero(h.resultado) + '</td></tr>').join('') + '</tbody></table>') : '';
-        caja.innerHTML = pintarAvisos() + '<div class="row g-3"><div class="col-lg-7">' + tarjeta('<i class="bi bi-speedometer2 me-2 text-primary"></i>Cómo está hoy', pintarSemaforo()) + tarjeta('<i class="bi bi-calendar-check me-2 text-primary"></i>Su mes: ' + mesTxt(S.mes.periodo), pintarMes()) + pintarFuturo() + hist + '</div><div class="col-lg-5">'
-            + (S.pendientes.length ? tarjeta('<i class="bi bi-bell me-2 text-primary"></i>Por confirmar', pintarPendientes()) : '') + pintarRecordar() + pintarSugeridos() + pintarPorCobrar() + tarjeta('<i class="bi bi-piggy-bank me-2 text-success"></i>Ahorros', reserva) + '</div></div>';
+        const luego = pintarPendientes(false);
+        caja.innerHTML = pintarAtender() + pintarAvisos() + '<div class="row g-3"><div class="col-lg-7">' + tarjeta('<i class="bi bi-speedometer2 me-2 text-primary"></i>Cómo está hoy', pintarSemaforo()) + tarjeta('<i class="bi bi-calendar-check me-2 text-primary"></i>Su mes: ' + mesTxt(S.mes.periodo), pintarMes()) + pintarFuturo() + hist + '</div><div class="col-lg-5">'
+            + (luego ? tarjeta('<i class="bi bi-bell me-2 text-primary"></i>Por confirmar más adelante', luego) : '') + pintarSugeridos() + pintarPorCobrar() + tarjeta('<i class="bi bi-piggy-bank me-2 text-success"></i>Ahorros', reserva) + '</div></div>';
     }
 
     // ── Recordatorios ──
@@ -241,11 +244,13 @@
     const botonesRec = x => C.perm.crear ? '<div class="d-inline-flex gap-1"><button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="hecho-rec" data-id="' + x.id + '">Hecho</button>'
         + (x.avisa ? '<button type="button" class="btn btn-outline-secondary btn-sm py-0" data-mf="posponer-rec" data-id="' + x.id + '" title="Recordar después" aria-label="Recordar después"><i class="bi bi-clock-history"></i></button>' : '') + '</div>' : '';
 
-    /** Tarjeta de «Mi situación»: los que ya avisan. */
-    function pintarRecordar() {
-        const l = S.recordatorios.filter(x => x.avisa);
-        if (!l.length) return '';
-        return tarjeta('<i class="bi bi-alarm me-2 text-primary"></i>Recordatorios', l.map(x => '<div class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom"><div class="small">' + queRec(x) + '<div class="text-muted">' + cuandoRec(x) + '</div></div><div class="d-flex align-items-center gap-2">'
+    /** Todo lo que cuenta el ícono de la barra, en una sola tarjeta: por confirmar, recordatorios y ventas vencidas. */
+    function pintarAtender() {
+        const l = S.recordatorios.filter(x => x.avisa), v = S.atender.find(x => x.que === 'ventas');
+        if (!S.atender.length) return '';
+        return tarjeta('<i class="bi bi-bell-fill me-2 text-danger"></i>Para atender hoy <span class="badge rounded-pill bg-danger ms-1">' + S.atender.length + '</span>', pintarPendientes(true)
+            + (v ? '<div class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom"><div class="small"><div class="fw-medium"><i class="bi ' + esc(v.icono) + ' me-1 text-muted"></i>' + esc(v.nombre) + '</div><div class="text-muted">' + esc(v.texto) + '. Deja de avisar cuando las cobre en CaMaGaRe.</div></div><span class="mfin-num fw-bold text-success">' + dinero(v.monto) + '</span></div>' : '')
+            + l.map(x => '<div class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom"><div class="small">' + queRec(x) + '<div class="text-muted">' + cuandoRec(x) + '</div></div><div class="d-flex align-items-center gap-2">'
             + (x.monto !== null ? '<span class="mfin-num fw-bold text-' + (x.tipo === 'cobrar' ? 'success' : 'body') + '">' + dinero(x.monto) + '</span>' : '') + botonesRec(x) + '</div></div>').join('')
             + (S.por_cobrar_recordado ? '<div class="form-text mb-0">Por cobrar hasta fin de mes: ' + dinero(S.por_cobrar_recordado) + '. No cuenta como dinero disponible hasta que lo cobre.</div>' : ''));
     }

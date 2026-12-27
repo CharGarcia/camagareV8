@@ -451,7 +451,43 @@ class MisFinanzasService
     /** Cuántas cosas pide atender hoy; la barra superior y el correo usan este mismo número. */
     public function avisosHoy(int $idUsuario): int
     {
-        return $this->disponible() && $this->repo->usaAvisos($idUsuario) ? $this->situacion($idUsuario)['avisos_hoy'] : 0;
+        return count($this->listaAvisos($idUsuario));
+    }
+
+    /** Los mismos avisos que cuenta el ícono de la barra. */
+    public function listaAvisos(int $idUsuario): array
+    {
+        return $this->disponible() && $this->repo->usaAvisos($idUsuario) ? $this->situacion($idUsuario)['atender'] : [];
+    }
+
+    /**
+     * Lo que toca hoy o ya venció. El número de la barra es el tamaño de esta lista: así nunca dice una cantidad que no se pueda ver.
+     *
+     * @return list<array{que:string, nombre:string, texto:string, icono:string, monto:?float, entra:bool, fecha:string, vencido:bool}>
+     */
+    private function paraAtender(array $recordar, array $pend, array $ventas): array
+    {
+        $l = [];
+        foreach ($pend as $x) {
+            if ($x['fecha'] <= $this->hoy) {
+                $l[] = ['que' => 'pendiente', 'nombre' => $x['nombre'], 'texto' => $x['tipo'] === 'ingreso' ? 'Confirme si ya lo recibió' : 'Confirme si ya lo pagó',
+                    'icono' => $x['icono'], 'monto' => $x['monto'], 'entra' => $x['tipo'] === 'ingreso', 'fecha' => $x['fecha'], 'vencido' => $x['vencido']];
+            }
+        }
+        foreach ($recordar as $x) {
+            if ($x['avisa']) {
+                $l[] = ['que' => 'recordatorio', 'nombre' => $x['titulo'], 'texto' => 'Recordatorio: ' . mb_strtolower(MisFinanzasRules::TIPOS_RECORDATORIO[$x['tipo']] ?? $x['tipo']),
+                    'icono' => 'bi-alarm', 'monto' => $x['monto'], 'entra' => $x['tipo'] === 'cobrar', 'fecha' => $x['fecha'], 'vencido' => $x['vencido']];
+            }
+        }
+        usort($l, static fn (array $a, array $b): int => $a['fecha'] <=> $b['fecha']);
+        // Todas las ventas vencidas, un solo aviso.
+        $v = array_filter($ventas, fn (array $v): bool => $v['vence'] < $this->hoy);
+        if ($v) {
+            $l[] = ['que' => 'ventas', 'nombre' => count($v) === 1 ? '1 venta vencida por cobrar' : count($v) . ' ventas vencidas por cobrar', 'texto' => 'De sus ventas enlazadas, sin IVA',
+                'icono' => 'bi-hourglass-split', 'monto' => round(array_sum(array_column($v, 'neto')), 2), 'entra' => true, 'fecha' => min(array_column($v, 'vence')), 'vencido' => true];
+        }
+        return $l;
     }
 
     // ─── Deudas ────────────────────────────────────────────────────────────
@@ -815,9 +851,8 @@ class MisFinanzasService
             'recordatorios' => $recordar,
             'recordado'  => (object) $this->recordadoPorMes($recordar),
             'por_cobrar_recordado' => round($recCobrar, 2),
-            'avisos_hoy' => count(array_filter($recordar, static fn (array $x): bool => $x['avisa']))
-                + count(array_filter($pend, fn (array $x): bool => $x['fecha'] <= $this->hoy))
-                + (array_filter($porCobrarPagar['ventas'], fn (array $v): bool => $v['vence'] < $this->hoy) ? 1 : 0),   // todas las ventas vencidas, un aviso
+            'atender'    => $atender = $this->paraAtender($recordar, $pend, $porCobrarPagar['ventas']),
+            'avisos_hoy' => count($atender),
             'aviso_correo' => $this->conRecordatorios() ? $this->repo->avisoCorreo($idUsuario) : null,
             'reserva'    => $reserva,
             'historia'   => $hist,

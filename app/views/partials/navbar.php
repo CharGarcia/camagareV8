@@ -545,11 +545,19 @@ $tituloVideos = $videosModulo ? 'Video de ayuda de esta pantalla' : 'Videos de a
                     </div>
                 </div>
 
-                <!-- Mis Finanzas: recordatorios, cuotas y pagos personales que tocan hoy o ya vencieron. -->
-                <a href="<?= $base ?>/modulos/mis-finanzas" onclick="sessionStorage.setItem('mf_tab','situacion')" class="text-white text-decoration-none position-relative d-none mis-finanzas-icon" title="Mis Finanzas: lo que debe atender hoy">
-                    <i class="bi bi-wallet2" style="font-size: 1.1rem;"></i>
-                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger mis-finanzas-badge" style="font-size: 0.6rem; padding: 0.25em 0.5em;">0</span>
-                </a>
+                <!-- Mis Finanzas: recordatorios, cuotas y pagos personales que tocan hoy o ya vencieron.
+                     La lista se pide al abrirla (CMG_cargarAvisosFinanzas) y es solo del propio usuario. -->
+                <div class="dropdown d-none mis-finanzas-icon cmg-finanzas-wrap">
+                    <a class="text-white text-decoration-none position-relative" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" title="Mis Finanzas: lo que debe atender hoy" data-navbar-link="true">
+                        <i class="bi bi-wallet2" style="font-size: 1.1rem;"></i>
+                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger mis-finanzas-badge" style="font-size: 0.6rem; padding: 0.25em 0.5em;">0</span>
+                    </a>
+                    <div class="dropdown-menu dropdown-menu-end shadow-sm p-0 overflow-hidden" style="width: 360px; max-width: 92vw; z-index: 5065;">
+                        <h6 class="dropdown-header text-danger border-bottom py-2"><i class="bi bi-wallet2 me-1"></i>Mis Finanzas: para atender hoy</h6>
+                        <div class="cmg-finanzas-lista" style="max-height: 60vh; overflow-y: auto;"></div>
+                        <a class="dropdown-item text-center small text-primary py-2" href="<?= $base ?>/modulos/mis-finanzas" onclick="sessionStorage.setItem('mf_tab','situacion')">Abrir Mis Finanzas</a>
+                    </div>
+                </div>
             </div>
 
             <!-- Grupo 2 · PENDIENTES: documentos a medias que esperan al usuario. -->
@@ -1540,8 +1548,33 @@ $tituloVideos = $videosModulo ? 'Video de ayuda de esta pantalla' : 'Videos de a
                 .finally(function() { CMG_tareasListaEnVuelo = false; });
         }
 
+        // Avisos personales de Mis Finanzas: los mismos que cuenta el ícono.
+        function CMG_cargarAvisosFinanzas() {
+            const lista = document.querySelector('.cmg-finanzas-lista');
+            if (!lista) return;
+            const aviso = function(t, c) { lista.innerHTML = '<div class="text-center text-' + c + ' small py-4 px-3">' + t + '</div>'; };
+            aviso('<span class="spinner-border spinner-border-sm me-2"></span>Cargando…', 'muted');
+            fetch('<?= $base ?>/modulos/mis-finanzas/avisosAjax', { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    if (!d || !d.ok) throw new Error('sin datos');
+                    const l = d.avisos || [];
+                    document.querySelectorAll('.mis-finanzas-badge').forEach(function(b) { b.textContent = l.length > 99 ? '99+' : l.length; });
+                    if (!l.length) return aviso('No tiene nada por atender hoy.', 'muted');
+                    lista.innerHTML = l.map(function(x) {
+                        const fecha = String(x.fecha).split('-').reverse().join('-'); // d-m-Y
+                        return '<a class="dropdown-item d-flex justify-content-between align-items-start gap-2 border-bottom py-2 small" style="white-space:normal;" href="<?= $base ?>/modulos/mis-finanzas" onclick="sessionStorage.setItem(\'mf_tab\',\'situacion\')">'
+                            + '<span><span class="d-block fw-semibold"><i class="bi ' + escapeHtmlNav(x.icono) + ' me-1 text-muted"></i>' + escapeHtmlNav(x.nombre) + '</span><span class="d-block text-muted">' + escapeHtmlNav(x.texto) + '</span></span>'
+                            + '<span class="text-end text-nowrap">' + (x.monto === null ? '' : '<span class="d-block fw-semibold text-' + (x.entra ? 'success' : 'body') + '">$' + Number(x.monto).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</span>')
+                            + '<span class="d-block text-' + (x.vencido ? 'danger' : 'muted') + '">' + (x.vencido ? 'Venció ' : '') + fecha + '</span></span></a>';
+                    }).join('');
+                })
+                .catch(function() { aviso('No se pudo cargar la lista. Abra Mis Finanzas para verla.', 'danger'); });
+        }
+
         // Se recarga en cada apertura, así nunca muestra una tarea ya atendida.
         document.addEventListener('show.bs.dropdown', function(e) {
+            if (e.target && e.target.closest && e.target.closest('.cmg-finanzas-wrap')) CMG_cargarAvisosFinanzas();
             if (e.target && e.target.closest && e.target.closest('.cmg-tareas-alertas-wrap')) CMG_cargarTareasAlertas();
         });
         const modalTareasAlertas = document.getElementById('modalTareasAlertas');
