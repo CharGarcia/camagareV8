@@ -136,6 +136,32 @@
             + '</div><div class="small">' + esc(textoMotivo(s)) + '</div></div></div><div class="row g-2">' + ind + '</div>';
     }
 
+    /** Hasta tres pasos concretos; el servidor elige cuáles y con qué valores. */
+    const PASO = {
+        bajar: x => ['bi-scissors', x.meta === 'equilibrio' ? 'Baje ' + dinero(x.total) + ' de gastos al mes' : 'Baje ' + dinero(x.total) + ' al mes para llegar a ahorrar el 10 %',
+            x.lineas.map(l => esc(l.nombre) + ' de ' + dinero(l.hoy) + ' a <strong>' + dinero(l.sugerido) + '</strong>').join('; ') + '.' + (x.mas ? ' El resto está en «Valores sugeridos por mes».' : '')],
+        falta: x => ['bi-graph-up-arrow', (x.solo ? 'Le faltan ' : 'Aún le faltarían ') + dinero(x.monto) + ' al mes', 'Bajar gastos no alcanza: necesita ganar más' + (x.cuotas ? ' o pedir que le amplíen el plazo de sus deudas, antes de atrasarse' : '') + '. En «Próximos meses» hay ideas.'],
+        cobrar: x => ['bi-cash-coin', 'Cobre lo que ya venció: ' + dinero(x.monto), 'Son ventas enlazadas que ya debieron pagarle, sin IVA.'],
+        no_deuda: () => ['bi-sign-stop', 'No tome otra deuda ni compre a cuotas', 'Mientras gaste más de lo que gana, cada cuota nueva aumenta lo que le falta.'],
+        este_mes: x => ['bi-calendar-x', 'Este mes le faltarían ' + dinero(x.monto), 'En un mes normal le alcanza. Deje para el próximo lo que pueda esperar.'],
+        guardar: x => ['bi-piggy-bank', 'Guarde ' + dinero(x.monto) + ' cada mes', 'Hasta juntar ' + dinero(x.objetivo) + ' para emergencias, es decir, ' + (x.gastos === 1 ? 'un mes' : x.gastos + ' meses') + ' de sus gastos. Lo lograría en ' + meses(x.meses) + '.'
+            + (x.luego ? ' Después, use ese dinero para adelantar pagos de <strong>' + esc(x.luego) + '</strong>.' : '') + (x.sin_anotar ? ' Si ya tiene ahorros, anótelos en «Ahorros» y ajustamos este consejo.' : '')],
+        tasa: x => ['bi-percent', 'Anote el interés de sus deudas', 'Falta en <strong>' + x.deudas.map(esc).join(', ') + '</strong>. Con eso le decimos cuál conviene pagar primero.'],
+        deuda: x => ['bi-credit-card', 'Pague ' + dinero(x.monto) + ' más cada mes en ' + esc(x.nombre), (x.antes > 0 ? 'Terminaría sus deudas ' + meses(x.antes) + ' antes' + (x.ahorra >= 1 ? ' y ahorraría ' + dinero(x.ahorra) + ' en intereses' : '') + '.' : 'Es la que conviene terminar primero.') + ' Pida que el pago adicional se abone al capital.'],
+        meta: x => ['bi-flag', 'Separe ' + dinero(x.monto) + ' cada mes para una meta', 'Ya tiene ahorros para 3 meses de gastos. Apártelo apenas cobre, para no gastarlo sin darse cuenta.'],
+        cuotas: x => ['bi-hourglass-bottom', 'Evite nuevas cuotas', 'Ya se llevan el ' + pct(x.pct) + ' de lo que gana. Lo recomendable es hasta el 30 %.']
+    };
+    function pintarRecomendado() {
+        const l = S.recomendado || [], r = S.tipico.resultado;
+        if (!l.length) return '';
+        return tarjeta('<i class="bi bi-lightbulb-fill me-2 text-warning"></i>Qué le recomendamos', '<div class="small mb-2">En un mes normal ' + (r < 0 ? 'le faltan <strong class="text-danger">' + dinero(-r) : 'le quedan <strong class="text-success">' + dinero(r)) + '</strong>.'
+            + (S.preliminar ? ' <span class="text-muted">Es preliminar: mejora cuando complete un mes.</span>' : '') + '</div>'
+            + l.map((x, i) => {
+                const [icono, titulo, texto] = PASO[x.que](x);
+                return '<div class="d-flex gap-2 py-2 border-top"><span class="badge rounded-pill bg-primary align-self-start">' + (i + 1) + '</span><div class="small"><div class="fw-bold"><i class="bi ' + icono + ' me-1 text-muted"></i>' + titulo + '</div>' + texto + '</div></div>';
+            }).join(''));
+    }
+
     /** Cómo va el mes y cómo cerraría: lo registrado, lo que falta y la suma aproximada. */
     function pintarMes() {
         const m = S.mes, entra = m.ingresos + m.ingresos_estimado, sale = m.salidas + m.salidas_estimado, r0 = m.ingresos_hecho - m.salidas_hecho, r = entra - sale;
@@ -231,7 +257,7 @@
             + S.historia.slice().reverse().map(h => '<tr><td>' + mesTxt(h.periodo) + (h.periodo === P ? ' <span class="text-muted">(en curso)</span>' : '') + '</td><td class="mfin-num">' + dinero(h.ingresos) + '</td><td class="mfin-num">' + dinero(h.salidas)
                 + '</td><td class="mfin-num fw-bold text-' + (h.resultado < 0 ? 'danger' : 'success') + '">' + dinero(h.resultado) + '</td></tr>').join('') + '</tbody></table>') : '';
         const luego = pintarPendientes(false);
-        caja.innerHTML = pintarAtender() + pintarAvisos() + '<div class="row g-3"><div class="col-lg-7">' + tarjeta('<i class="bi bi-speedometer2 me-2 text-primary"></i>Cómo está hoy', pintarSemaforo()) + tarjeta('<i class="bi bi-calendar-check me-2 text-primary"></i>Su mes: ' + mesTxt(S.mes.periodo), pintarMes()) + pintarFuturo() + hist + '</div><div class="col-lg-5">'
+        caja.innerHTML = pintarRecomendado() + pintarAtender() + pintarAvisos() + '<div class="row g-3"><div class="col-lg-7">' + tarjeta('<i class="bi bi-speedometer2 me-2 text-primary"></i>Cómo está hoy', pintarSemaforo()) + tarjeta('<i class="bi bi-calendar-check me-2 text-primary"></i>Su mes: ' + mesTxt(S.mes.periodo), pintarMes()) + pintarFuturo() + hist + '</div><div class="col-lg-5">'
             + (luego ? tarjeta('<i class="bi bi-bell me-2 text-primary"></i>Por confirmar más adelante', luego) : '') + pintarSugeridos() + pintarPorCobrar() + tarjeta('<i class="bi bi-piggy-bank me-2 text-success"></i>Ahorros', reserva) + '</div></div>';
     }
 

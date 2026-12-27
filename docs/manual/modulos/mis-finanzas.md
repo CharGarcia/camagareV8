@@ -5,8 +5,8 @@ categoria: Finanzas personales
 ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
-etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tabla de amortizacion, prestamo hipotecario, biess, seguro de desgravamen, capital reducido, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, correo diario, confirmar pago
-version: 1.22
+etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tabla de amortizacion, prestamo hipotecario, biess, seguro de desgravamen, capital reducido, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, correo diario, confirmar pago, recomendaciones, consejos, saldo a favor, saldo en contra, que hago con lo que me sobra
+version: 1.23
 orden: 1
 estado: activo
 ---
@@ -70,6 +70,22 @@ del resumen están los botones **Ingreso** y **Gasto**.
 - **Próximos meses**: una tarjeta por mes con lo que entra, sale, le queda y va acumulando. Elija ver 3, 6, 12 o
   24. Son los mismos valores de la pestaña **Próximos meses**.
 - **Recordatorios**: los que debe atender hoy, los vencidos y los que pidió con anticipación.
+
+## Qué le recomendamos
+
+Al inicio de **Mi situación** verá hasta tres pasos con valores. Aparecen cuando hay al menos un ingreso y un gasto, y
+cambian con cada registro.
+
+| Su caso | Qué le recomienda |
+|---|---|
+| Gasta más de lo que gana | Qué gastos bajar y a cuánto, cobrar sus ventas vencidas y no tomar otra deuda. Si ni así alcanza, cuánto le falta |
+| Le sobra y tiene deudas | Primero juntar un mes de gastos; después, cuánto pagar de más y en cuál deuda |
+| Le sobra y no tiene deudas | Guardar hasta tener 3 meses de gastos; después, separar para una meta |
+| Le queda menos del 10 % | Además, qué bajar para llegar a ese ahorro |
+| Este mes no le alcanza, aunque lo normal es que sí | Cuánto le faltaría y dejar para después lo que pueda esperar |
+
+Lo que sobra va a un solo lugar a la vez. Son sugerencias según lo que anotó: el sistema no mueve dinero ni cambia sus
+registros.
 
 ## Cómo se calcula el semáforo
 
@@ -321,6 +337,7 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.23** — Tarjeta **Qué le recomendamos** al inicio de **Mi situación**.
 - **1.22** — El ícono de la barra muestra la lista de avisos, y **Mi situación** los reúne en **Para atender hoy**.
 - **1.21** — **Su mes** muestra lo que va, lo que falta y el aproximado del mes.
 - **1.20** — Agregar un préstamo copiando una fila de la tabla del banco, y seguros dentro de la cuota.

@@ -831,7 +831,7 @@ class MisFinanzasService
         $sug = Calc::sugerir($base['ingreso'], $lineas);
         $falta = $sug['meta'] === 'equilibrio' ? $sug['falta'] : 0.0;
 
-        return [
+        $s = [
             'vacio'      => $inicio === null && !$deudas && !$fijos && !$fuentes && !$recordar,
             'preliminar' => $base['meses'] === 0,
             'dias'       => $inicio !== null ? (int) ((strtotime($this->hoy) - strtotime($inicio)) / 86400) + 1 : 0,
@@ -867,6 +867,7 @@ class MisFinanzasService
             'etapa'      => array_filter($lista, static fn (array $d): bool => $d['saldo'] > 0) && $sem['estado'] !== null
                 ? Calc::etapaDeudas($sem['resultado'], $falta, $reserva, $base['salidas']) : null,
         ];
+        return $s + ['recomendado' => Calc::recomendar($s)];
     }
 
     /**

@@ -280,6 +280,88 @@ final class MisFinanzasCalculo
         return ($reserva === null || $reserva < $salidas * self::RESERVA_ROJO) ? 'proteger' : 'atacar';
     }
 
+    /**
+     * Qué hacer ahora: hasta tres pasos con valores, del más importante al menos. Solo ordena lo ya calculado
+     * en la situación; con los mismos datos siempre dice lo mismo. Sin ingreso o sin gastos no recomienda nada.
+     *
+     * @param array $s la situación completa de MisFinanzasService::situacion()
+     * @return list<array<string,mixed>> cada paso con su clave «que»
+     */
+    public static function recomendar(array $s): array
+    {
+        if ($s['semaforo']['estado'] === null) {
+            return [];
+        }
+        $t = $s['tipico'];
+        $bajar = [];
+        foreach ($s['sugerencia']['lineas'] as $l) {
+            if ($l['hoy'] - $l['sugerido'] >= 1) {
+                $bajar[] = $l + ['menos' => round($l['hoy'] - $l['sugerido'], 2)];
+            }
+        }
+        usort($bajar, static fn (array $a, array $b): int => $b['menos'] <=> $a['menos']);
+        $paso = $bajar ? ['que' => 'bajar', 'meta' => $s['sugerencia']['meta'], 'lineas' => array_slice($bajar, 0, 3), 'mas' => max(0, count($bajar) - 3),
+            'total' => round(array_sum(array_column($bajar, 'menos')), 2)] : null;
+        $p = [];
+
+        if ($t['resultado'] < 0) {
+            $paso && $p[] = $paso;
+            if ($s['sugerencia']['falta'] > 0) {
+                $p[] = ['que' => 'falta', 'monto' => (float) $s['sugerencia']['falta'], 'cuotas' => $t['cuotas'] > 0, 'solo' => $paso === null];
+            }
+            if ($s['por_cobrar']['vencido'] > 0) {
+                $p[] = ['que' => 'cobrar', 'monto' => $s['por_cobrar']['vencido']];
+            }
+            $p[] = ['que' => 'no_deuda'];
+            return array_slice($p, 0, 3);
+        }
+
+        // Un mes normal le alcanza, pero este no.
+        $m = $s['mes'];
+        $cierre = round($m['resultado'] + $m['ingresos_estimado'] - $m['salidas_estimado'], 2);
+        if ($cierre < 0) {
+            $p[] = ['que' => 'este_mes', 'monto' => -$cierre];
+        }
+        $sobra = floor($t['resultado']);
+        if ($sobra >= 1) {
+            $p[] = self::destinoSobrante($s, $sobra);
+        }
+        $paso && $p[] = $paso;
+        if ($s['semaforo']['indicadores']['cuotas']['estado'] !== 'verde') {
+            $p[] = ['que' => 'cuotas', 'pct' => $s['semaforo']['indicadores']['cuotas']['valor']];
+        }
+        return array_slice($p, 0, 3);
+    }
+
+    /** Lo que sobra va a un solo lugar a la vez: un mes de ahorros, la deuda, y luego tres meses de ahorros. */
+    private static function destinoSobrante(array $s, float $sobra): array
+    {
+        $salidas = $s['tipico']['salidas'];
+        $reserva = (float) $s['reserva'];
+        $plan = $s['plan'];
+        $op = $plan['opciones'];
+        $primera = $op['interes']['orden'][0] ?? null;
+        $guardar = static fn (float $meses, ?string $luego): array => ['que' => 'guardar', 'monto' => $sobra, 'objetivo' => round($salidas * $meses, 2), 'gastos' => $meses,
+            'meses' => (int) ceil(($salidas * $meses - $reserva) / $sobra - 1e-9), 'luego' => $luego, 'sin_anotar' => $s['reserva'] === null];
+        if ($plan['total'] > 0) {
+            if ($reserva < $salidas * self::RESERVA_ROJO) {
+                return $guardar(self::RESERVA_ROJO, $primera);
+            }
+            if ($plan['sin_tasa']) {
+                return ['que' => 'tasa', 'deudas' => $plan['sin_tasa']];
+            }
+            $antes = $op['actual'];
+            $con = $op['interes'];
+            $ahorra = $antes['interes'] !== null && $con['interes'] !== null ? round($antes['interes'] - $con['interes'], 2) : null;
+            // Sin interés que ahorrar no hay apuro en adelantar pagos.
+            if ($ahorra === null || $ahorra >= 1 || $reserva >= $salidas * self::RESERVA_VERDE) {
+                return ['que' => 'deuda', 'monto' => $sobra, 'nombre' => $primera, 'ahorra' => $ahorra,
+                    'antes' => $antes['meses'] !== null && $con['meses'] !== null ? $antes['meses'] - $con['meses'] : null];
+            }
+        }
+        return $reserva < $salidas * self::RESERVA_VERDE ? $guardar(self::RESERVA_VERDE, null) : ['que' => 'meta', 'monto' => $sobra];
+    }
+
     // ─── Próximos meses ────────────────────────────────────────────────────
 
     /**
