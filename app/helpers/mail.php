@@ -1284,8 +1284,9 @@ if (!function_exists('enviar_correo_reporte')) {
      *
      * @param string[] $destinatarios
      * @param array    $adjuntos [rutaArchivo => nombreVisible]
+     * @param string   $responderA correo al que llegan las respuestas (opcional)
      */
-    function enviar_correo_reporte(array $destinatarios, string $asunto, string $cuerpoHtml, array $adjuntos = []): bool
+    function enviar_correo_reporte(array $destinatarios, string $asunto, string $cuerpoHtml, array $adjuntos = [], string $responderA = ''): bool
     {
         $destinatarios = array_values(array_filter(
             array_map('trim', $destinatarios),
@@ -1332,6 +1333,9 @@ if (!function_exists('enviar_correo_reporte')) {
 
             $mail->setFrom($base['emisor'], $base['empresa']);
             foreach ($destinatarios as $c) { $mail->addAddress($c); }
+            if ($responderA !== '' && filter_var($responderA, FILTER_VALIDATE_EMAIL)) {
+                $mail->addReplyTo($responderA);
+            }
             $mail->Subject = $asunto;
             $mail->Body = $cuerpoHtml;
             $mail->isHTML(true);
