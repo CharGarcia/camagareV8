@@ -225,6 +225,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                                 <label class="<?= $lbl ?>" for="mfSimMonto" id="mfSimMontoLbl">¿Cuánto cuesta?</label>
                                 <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfSimMonto" name="monto" type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control" required></div>
                                 <div class="form-text" data-sim="unir">Vacío: lo justo para cancelarlas.</div>
+                                <div class="form-text" data-sim="cobro" id="mfSimDeben"></div>
                             </div>
                             <div class="row g-2 mb-2" data-sim="compra prestamo unir">
                                 <div class="col-6"><label class="<?= $lbl ?>" for="mfSimPlazo">Cuotas (meses)</label>

@@ -465,6 +465,83 @@ final class MisFinanzasCalculo
         return ['corto' => $corto !== null ? ['fecha' => $corto, 'falta' => round(-$min, 2)] : null, 'libre' => round(max(0.0, (float) $minSeguro), 2)];
     }
 
+    // ─── Cobrar lo pendiente ───────────────────────────────────────────────
+
+    /** Un pago único a las deudas, primero la de más interés; las que no cobran interés no se adelantan. */
+    private static function adelantar(array $deudas, float $monto): array
+    {
+        $deudas = array_filter($deudas, static fn (array $d): bool => $d['saldo'] > 0 && (float) $d['tasa'] > 0);
+        usort($deudas, static fn (array $a, array $b): int => [$b['tasa'], $a['saldo']] <=> [$a['tasa'], $b['saldo']]);
+        $r = [];
+        foreach ($deudas as $d) {
+            $pago = round(min($monto, $d['saldo']), 2);
+            if ($pago < 0.01) {
+                break;
+            }
+            $a = self::amortizar($d['saldo'], $d['tasa'], $d['cuota'], (float) ($d['seguros'] ?? 0));
+            $b = $pago >= $d['saldo'] ? ['meses' => 0, 'interes' => 0.0] : self::amortizar(round($d['saldo'] - $pago, 2), $d['tasa'], $d['cuota'], (float) ($d['seguros'] ?? 0));
+            $sabe = $a['meses'] !== null && $b['meses'] !== null;
+            $r[] = ['que' => 'deuda', 'nombre' => $d['nombre'], 'monto' => $pago, 'termina' => $pago >= $d['saldo'],
+                'ahorra' => $sabe ? round($a['interes'] - $b['interes'], 2) : null, 'antes' => $sabe ? $a['meses'] - $b['meses'] : null];
+            $monto = round($monto - $pago, 2);
+        }
+        return $r;
+    }
+
+    /**
+     * Qué cambia si cobra lo que le deben. Es dinero de una sola vez: mejora este mes, no los meses normales.
+     * El orden para usarlo es el de destinoSobrante(): el mes, un mes de ahorros, la deuda y tres meses de ahorros.
+     *
+     * @param array $s la situación completa de MisFinanzasService::situacion()
+     */
+    public static function cobro(array $s, float $monto): array
+    {
+        $m = $s['mes'];
+        // Lo que ya está en el mes como aproximado no se suma otra vez.
+        $repetido = round(min($monto, $s['tipico']['seguro'] ? $m['cobrar_ya_contado'] : $m['ingresos_estimado']), 2);
+        $nuevo = round($monto - $repetido, 2);
+        $antes = round($m['ingresos'] + $m['ingresos_estimado'] - $m['salidas'] - $m['salidas_estimado'], 2);
+        $caja = $s['cuentas']['cierre'] ?? null;
+
+        $pasos = [];
+        $resto = $nuevo;
+        $usar = static function (string $que, float $hasta, array $x = []) use (&$pasos, &$resto): void {
+            $v = round(min($resto, max(0.0, $hasta)), 2);
+            if ($v >= 0.01) {
+                $pasos[] = ['que' => $que, 'monto' => $v] + $x;
+                $resto = round($resto - $v, 2);
+            }
+        };
+        $usar('mes', -($caja ?? $antes));
+        $salidas = $s['tipico']['salidas'];
+        $reserva = (float) $s['reserva'];
+        $vivas = array_filter($s['deudas'], static fn (array $d): bool => $d['saldo'] > 0);
+        if ($vivas) {
+            $usar('guardar', $salidas * self::RESERVA_ROJO - $reserva, ['gastos' => self::RESERVA_ROJO]);
+            $reserva = max($reserva, $salidas * self::RESERVA_ROJO);
+            foreach (self::adelantar($s['deudas'], $resto) as $x) {
+                if ($x['ahorra'] === null || $x['ahorra'] >= 1) {
+                    $usar('deuda', $x['monto'], $x);
+                }
+            }
+        }
+        $usar('guardar', $salidas * self::RESERVA_VERDE - $reserva, ['gastos' => self::RESERVA_VERDE]);
+        $usar('libre', $resto);
+
+        $sin = null;
+        foreach ($s['proximos']['meses'] ?? [] as $x) {
+            if ($x['acumulado'] + $nuevo < 0) {
+                $sin = $x['periodo'];
+                break;
+            }
+        }
+        return ['monto' => $monto, 'repetido' => $repetido, 'nuevo' => $nuevo, 'antes' => $antes, 'despues' => round($antes + $nuevo, 2),
+            'caja' => $caja === null ? null : [$caja, round($caja + $nuevo, 2)], 'normal' => $s['tipico']['resultado'], 'pasos' => $pasos,
+            'todo_deuda' => self::adelantar($s['deudas'], $nuevo), 'sin_tasa' => array_values(array_column(array_filter($vivas, static fn (array $d): bool => $d['tasa'] === null), 'nombre')),
+            // Solo si dijo cuánto tiene; sin ese dato la fecha no dice nada.
+            'sin_dinero' => $s['proximos'] !== null && ($caja !== null || $s['reserva'] !== null) ? [$s['proximos']['sin_dinero'], $sin] : null];
+    }
+
     // ─── Unir deudas en un préstamo ────────────────────────────────────────
 
     /** Interés más seguros y otros cargos hasta terminar; null si con esas cuotas no se termina. */

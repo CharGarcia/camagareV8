@@ -6,7 +6,7 @@ ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
 etiquetas: con iva, sin iva, ingresos fijos, ingresos variables, honorarios, ingresos extra, finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tabla de amortizacion, prestamo hipotecario, biess, seguro de desgravamen, capital reducido, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, quien me debe, lista de deudores, clientes que me deben, correo diario, confirmar pago, recomendaciones, consejos, saldo a favor, saldo en contra, que hago con lo que me sobra
-version: 1.36
+version: 1.38
 orden: 1
 estado: activo
 ---
@@ -243,12 +243,24 @@ Necesita el interés de todas sus deudas; si falta alguno, se lo pide.
 **Nada se guarda.** Si decide hacerlo, presione **Sí, la compré** y guarde la deuda con sus cuotas. Si no,
 **Solo era una consulta**.
 
+## Qué pasa si cobro lo que me deben
+
+1. En **¿Qué pasa si…?** elija **Cobro lo que me deben**, o presione **¿Y si lo cobro?** en **Ventas por cobrar** o en
+   **Puede que lo reciba**.
+2. Deje el valor vacío para cobrar todo, o escriba solo una parte. Cuenta sus ventas por cobrar y sus recordatorios de cobrar.
+3. Presione **Ver qué pasaría**.
+
+Muestra cómo cerraría el mes, cuánto tendría en sus cuentas y en qué conviene usarlo: primero lo que falta este mes, luego
+un mes de ahorros, después la deuda de más interés y al final hasta tres meses de ahorros. **Es dinero de una sola vez**: no
+cambia lo que le queda en un mes normal. **Nada se guarda**: el cobro se registra como siempre.
+
 ## Me conviene unir mis deudas en un préstamo
 
 Compara seguir pagando sus deudas como hoy con cancelarlas con un solo préstamo.
 
 1. En **¿Qué pasa si…?** elija **Uno mis deudas en un préstamo**, o en **Deudas** presione **¿Me conviene unirlas?**
-2. Marque las deudas que cancelaría. Todas deben tener su **interés anual**; si una no cobra interés, ponga 0.
+2. Marque las deudas que cancelaría. Si a una le falta el **interés anual**, escríbalo ahí mismo (0 si no
+   le cobran): vale solo para esta consulta.
 3. Escriba los meses y el interés anual que le ofrecen. Deje vacío **¿Cuánto le prestan?** para pedir lo justo.
 4. En **Datos del banco** escriba, si los sabe, la cuota final, los costos del préstamo y lo que cobran por cancelar antes.
 5. Presione **Ver qué pasaría**.
@@ -464,6 +476,9 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.38** — **Uno mis deudas en un préstamo**: la lista de deudas ya no queda vacía al recargar la página, y el interés que falte se
+  escribe ahí mismo.
+- **1.37** — **¿Qué pasa si…?** incluye **Cobro lo que me deben**.
 - **1.36** — **Enlaces → Revisar**: la casilla de un mes solo se marca o se desmarca (ya no queda en «-») y puede tocar varias
   seguidas sin que se pierda ninguna.
 - **1.35** — **¿Qué pasa si…?** compara unir sus deudas en un préstamo. Columna **Fijo mensual** en **Mi mes → Entra**. Correcciones:

@@ -72,6 +72,8 @@
             const j = await pedir('situacionAjax', null, true);
             if (n !== turno) return;
             S = j.data;
+            if ($('mfSimTipo').value === 'unir') simDeudas();
+            if ($('mfSimTipo').value === 'cobro') notaDeben();
             pintarIndicadores();
             pintarSituacion();
             pintarDeudas();
@@ -416,7 +418,7 @@
         const podria = !hay ? '' : tarjeta(TIT_PODRIA, cobros.map(recMes).join('')
             + (ventas > 0 ? lineaMes('bi-receipt', 'Ventas por cobrar', 'Vencidas y las que vencen este mes, ' + ivaTxt(), dinero(ventas), '<button type="button" class="btn btn-outline-primary btn-sm py-0 text-nowrap" data-mf="quienes-deben">Ver quiénes</button>') : '')
             + (suele > 0 ? lineaMes('bi-graph-up', 'Otros ingresos que suele tener', 'Aproximado, según sus meses anteriores', dinero(suele), '', true) : '')
-            + '<div class="small pt-2">' + (repetido >= 0.01 ? 'De esto, ' + dinero(repetido) + ' ya está arriba como aproximado; el resto no se suma porque no es seguro.' : 'No está sumado arriba, porque no es seguro.') + ' Si recibe todo, el mes cerraría con <strong class="text-' + (entra + porEntrar - sale < 0 ? 'danger' : 'success') + '">' + dinero(entra + porEntrar - sale) + '</strong>.</div>');
+            + '<div class="small pt-2">' + (repetido >= 0.01 ? 'De esto, ' + dinero(repetido) + ' ya está arriba como aproximado; el resto no se suma porque no es seguro.' : 'No está sumado arriba, porque no es seguro.') + ' Si recibe todo, el mes cerraría con <strong class="text-' + (entra + porEntrar - sale < 0 ? 'danger' : 'success') + '">' + dinero(entra + porEntrar - sale) + '</strong>.</div>', ventas + cobros.length > 0 ? botonCobro(ventas + cobros.reduce((a, x) => a + x.monto, 0)) : '');
         const quitados = mesFilas.map((r, i) => parseFloat(r.monto) !== 0 ? '' : lineaMes(r.icono || 'bi-tag', r.descripcion || r.categoria, 'Marcó que este mes no ocurre', '', C.perm.eliminar ? '<button type="button" class="btn btn-outline-secondary btn-sm py-0" data-mf="restaurar-mes" data-i="' + i + '">Volver a contar</button>' : '', true)).join('');
         caja.innerHTML = tarjeta(TIT_MES + mesTxt(P), resumenMes().replace('mb-3', 'mb-0'), elegirMes())
             + '<div class="row g-3"><div class="col-lg-6">' + tarjeta(TIT_ENTRA, entraMes(lista('ingreso').map(x => ({ fijo: x[3], monto: x[1], html: x[2] }))) + pieMes('Aproximado del mes', entra, 'success'), agregarMes('ingreso', 'Agregar', 'cobrar', 'Puede que reciba')) + podria + '</div><div class="col-lg-6">'
@@ -470,12 +472,13 @@
     const opcionIva = id => typeof S?.con_iva !== 'boolean' ? '' : '<div class="form-check form-switch mt-2 mb-0"><input class="form-check-input" type="checkbox" role="switch" data-iva id="' + id + '"' + (S.con_iva ? ' checked' : '') + '><label class="form-check-label small" for="' + id + '">Ver mis ventas y compras con IVA</label></div>';
     const notaIva = () => S.con_iva ? 'Incluye el IVA que después paga al SRI: cuando lo pague, anótelo como gasto.' : 'El IVA de sus ventas no cuenta como suyo: no anote el pago al SRI como gasto.';
 
+    const botonCobro = v => '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="probar-cobro" data-monto="' + CMG_r2(v).toFixed(2) + '">¿Y si lo cobro?</button>';
     function pintarPorCobrar() {
         const c = S.por_cobrar;
         if (!c.total) return '';
         return tarjeta('<i class="bi bi-hourglass-split me-2 text-primary"></i>Ventas por cobrar', '<div class="d-flex justify-content-between small"><span>Le deben</span><strong>' + dinero(c.total) + '</strong></div>'
             + (c.vencido ? '<div class="d-flex justify-content-between small text-danger"><span>Ya vencido (' + c.n_vencidos + ')</span><strong>' + dinero(c.vencido) + '</strong></div>' : '') + '<div class="form-text mb-0">' + (S.con_iva ? 'Con' : 'Sin') + ' IVA. No cuenta como dinero disponible hasta que lo cobre.</div>' + opcionIva('mfIvaCobrar'),
-            '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="quienes-deben">Ver quiénes</button>');
+            '<div class="d-flex gap-1">' + botonCobro(c.total) + '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="quienes-deben">Ver quiénes</button></div>');
     }
 
     let deben = null;   // null: cargando
@@ -1214,10 +1217,11 @@
     function ajustarSim() {
         const t = $('mfSimTipo').value;
         document.querySelectorAll('[data-sim]').forEach(x => x.classList.toggle('d-none', !x.dataset.sim.split(' ').includes(t)));
-        $('mfSimMontoLbl').textContent = { compra: '¿Cuánto cuesta?', prestamo: '¿Cuánto le prestan?', mas_gasto: '¿Cuánto gastaría al mes?', menos_gasto: '¿Cuánto menos al mes?', mas_ingreso: '¿Cuánto más al mes?', menos_ingreso: '¿Cuánto menos al mes?', unir: '¿Cuánto le prestan? (opcional)' }[t];
-        const unir = t === 'unir';
+        $('mfSimMontoLbl').textContent = { compra: '¿Cuánto cuesta?', prestamo: '¿Cuánto le prestan?', mas_gasto: '¿Cuánto gastaría al mes?', menos_gasto: '¿Cuánto menos al mes?', mas_ingreso: '¿Cuánto más al mes?', menos_ingreso: '¿Cuánto menos al mes?', unir: '¿Cuánto le prestan? (opcional)', cobro: '¿Cuánto cobraría?' }[t];
+        const unir = t === 'unir', cobro = t === 'cobro';
+        if (cobro) { $('mfSimIngresoCaja').classList.add('d-none'); notaDeben(); }
         $('mfSimNombre').placeholder = t === 'prestamo' ? 'Banco' : 'Bicicleta';
-        $('mfSimMonto').required = !unir;
+        $('mfSimMonto').required = !unir && !cobro;
         $('mfSimTasa').required = $('mfSimPlazo').required = unir;
         $('mfSimTasa').placeholder = unir ? '' : '0';
         if (unir) {
@@ -1226,10 +1230,20 @@
         }
         limpiarSim();
     }
+    /** Todo lo que tiene anotado por cobrar: ventas enlazadas y recordatorios de cobrar. */
+    const meDeben = () => S ? CMG_r2(S.por_cobrar.total + S.recordatorios.reduce((a, x) => a + (x.tipo === 'cobrar' ? x.monto || 0 : 0), 0)) : 0;
+    function notaDeben() {
+        const v = meDeben();
+        $('mfSimDeben').textContent = v > 0 ? 'Le deben ' + dinero(v) + (S.por_cobrar.total > 0 ? ' (ventas ' + ivaTxt() + ')' : '') + '. Vacío: todo. También puede escribir solo una parte.' : 'No tiene nada anotado por cobrar. Escriba cuánto cobraría.';
+    }
     /** Las deudas que puede unir; conserva las que desmarcó. */
     function simDeudas() {
-            const l = S ? S.deudas.filter(d => d.saldo > 0) : [], no = [...document.querySelectorAll('#mfSimDeudas input:not(:checked)')].map(x => x.value);
-            $('mfSimDeudas').innerHTML = l.map(d => '<div class="form-check small"><input class="form-check-input" type="checkbox" name="deudas[]" value="' + d.id + '" id="mfSimD' + d.id + '"' + (no.includes(String(d.id)) ? '' : ' checked') + '><label class="form-check-label d-flex justify-content-between gap-2" for="mfSimD' + d.id + '"><span class="text-break">' + esc(d.nombre) + (d.tasa === null ? ' <span class="text-danger">(falta su interés)</span>' : ' <span class="text-muted">' + pct(d.tasa) + '</span>') + '</span><span class="mfin-num">' + dinero(d.saldo) + '</span></label></div>').join('')
+            const l = S ? S.deudas.filter(d => d.saldo > 0) : [],
+                no = [...document.querySelectorAll('#mfSimDeudas [type=checkbox]:not(:checked)')].map(x => x.value),
+                tasas = Object.fromEntries([...document.querySelectorAll('#mfSimDeudas [name^=tasa_deuda]')].map(x => [x.name.replace(/\D/g, ''), x.value]));
+            if (!S) { $('mfSimDeudas').innerHTML = '<div class="small text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Cargando sus deudas…</div>'; return; }
+            $('mfSimDeudas').innerHTML = l.map(d => '<div class="form-check small"><input class="form-check-input" type="checkbox" name="deudas[]" value="' + d.id + '" id="mfSimD' + d.id + '"' + (no.includes(String(d.id)) ? '' : ' checked') + '><label class="form-check-label d-flex justify-content-between gap-2" for="mfSimD' + d.id + '"><span class="text-break">' + esc(d.nombre) + (d.tasa === null ? '' : ' <span class="text-muted">' + pct(d.tasa) + '</span>') + '</span><span class="mfin-num">' + dinero(d.saldo) + '</span></label>'
+                + (d.tasa === null ? '<div class="input-group input-group-sm my-1"><span class="input-group-text">Interés anual %</span><input type="number" step="0.01" min="0" max="100" inputmode="decimal" class="form-control" name="tasa_deuda[' + d.id + ']" value="' + esc(tasas[d.id] || '') + '" aria-label="Interés anual de ' + esc(d.nombre) + '" placeholder="Si no le cobran, 0"></div>' : '') + '</div>').join('')
                 || '<div class="small text-muted">No tiene deudas anotadas. Agréguelas primero en <strong>Deudas</strong>.</div>';
     }
     function limpiarSim() {
@@ -1237,11 +1251,36 @@
         $('mfSimResultado').innerHTML = '<div class="card border-0 shadow-sm rounded-3"><div class="card-body text-center text-muted py-5"><i class="bi bi-question-circle fs-3 d-block mb-2"></i>Escriba el valor y vea qué pasaría con sus finanzas.</div></div>';
     }
 
+    /** Resultado de cobrar lo pendiente: cómo cierra el mes y en qué conviene usarlo. */
+    function pintarCobro(r) {
+        const bien = r.despues >= 0, color = v => v < 0 ? 'danger' : 'success', queda = v => '<span class="text-' + color(v) + '">' + dinero(v) + '</span>';
+        const fila = (t, x, y) => '<tr><td>' + t + '</td><td class="mfin-num">' + x + '</td><td class="mfin-num fw-bold">' + y + '</td></tr>';
+        const ahorro = x => (x.termina ? ' La termina de pagar' : x.antes > 0 ? ' Termina ' + meses(x.antes) + ' antes' : '') + (x.ahorra >= 1 ? (x.termina || x.antes > 0 ? ' y ahorra ' : ' Ahorra ') + dinero(x.ahorra) + ' de intereses' : '') + (x.termina || x.antes > 0 || x.ahorra >= 1 ? '.' : '');
+        const PASO = {
+            mes: () => ['Cubra lo que le falta este mes', ''],
+            guardar: x => ['Guárdelo para emergencias', 'La meta es tener ' + (x.gastos === 1 ? 'un mes' : x.gastos + ' meses') + ' de sus gastos.'],
+            deuda: x => ['Adelante a ' + x.nombre, ahorro(x).trim()],
+            libre: () => ['Le queda libre', 'Para ahorrar o para una meta.']
+        };
+        const enDeuda = l => l.reduce((a, x) => a + (x.que === 'deuda' ? x.monto : 0), 0), notas = [];
+        if (r.repetido >= 0.01) notas.push('De los ' + dinero(r.monto) + ', ' + dinero(r.repetido) + ' ya estaban contados en su mes como aproximado. No se suman dos veces.');
+        if (r.normal !== null) notas.push('Es dinero de una sola vez: ' + (r.normal < 0 ? 'en un mes normal le seguirán faltando ' + dinero(-r.normal) + (r.nuevo >= -r.normal ? '. Lo cobrado cubre eso por ' + meses(Math.floor(r.nuevo / -r.normal)) : '') + '.' : 'no cambia lo que le queda en un mes normal.'));
+        if (enDeuda(r.todo_deuda) - enDeuda(r.pasos) >= 1) { const x = r.todo_deuda[0]; notas.push('Si prefiere usarlo en deudas, empiece por <strong>' + esc(x.nombre) + '</strong> con ' + dinero(x.monto) + '.' + ahorro(x)); }
+        if (r.sin_tasa.length) notas.push('Falta el interés de <strong>' + r.sin_tasa.map(esc).join(', ') + '</strong>: sin ese dato no se puede saber si conviene adelantarla.');
+        const sd = r.sin_dinero, mesO = p => p ? mesTxt(p) : 'No se acaba en 24 meses';
+        $('mfSimResultado').innerHTML = '<div class="card border-0 shadow-sm rounded-3">' + cabecera('<i class="bi bi-calculator me-2 text-primary"></i>Resultado') + '<div class="card-body p-3"><div class="d-flex align-items-center gap-3 mb-3">' + luz(bien ? 'success' : 'warning', bien ? 'bi-check-lg' : 'bi-exclamation-lg') + '<div><div class="fw-bold fs-6">' + (bien ? 'Este mes le quedarían ' + dinero(r.despues) : 'Este mes todavía le faltarían ' + dinero(-r.despues)) + '</div><div class="small">Si cobra ' + dinero(r.monto) + (r.antes < 0 ? '. Sin cobrarlos, le faltarían ' + dinero(-r.antes) + '.' : '. Sin cobrarlos, le quedarían ' + dinero(r.antes) + '.') + '</div></div></div>'
+            + '<div class="mfin-scroll border rounded mb-3">' + TABLA + '<tr><th></th><th class="text-end">Sin cobrar</th><th class="text-end">Si cobra</th></tr></thead><tbody>' + fila('Cómo cierra este mes', queda(r.antes), queda(r.despues))
+            + (r.caja ? fila('Dinero en sus cuentas a fin de mes', queda(r.caja[0]), queda(r.caja[1])) : '') + (sd && sd[0] ? fila('Su dinero se acabaría en', mesO(sd[0]), mesO(sd[1])) : '') + '</tbody></table></div>'
+            + (r.pasos.length ? '<div class="fw-bold small mb-1">En qué le conviene usarlo, en este orden</div><ol class="small ps-3 mb-3">' + r.pasos.map(x => { const [t, d] = PASO[x.que](x); return '<li class="mb-1"><strong>' + dinero(x.monto) + '</strong> · ' + esc(t) + (d ? '<div class="text-muted">' + d + '</div>' : '') + '</li>'; }).join('') + '</ol>' : '')
+            + (notas.length ? '<ul class="small ps-3 mb-2">' + notas.map(t => '<li class="mb-1">' + t + '</li>').join('') + '</ul>' : '')
+            + (r.sin_gastos ? '<p class="small text-warning-emphasis mb-0"><i class="bi bi-exclamation-triangle me-1"></i>Todavía no ha anotado gastos, así que este resultado es demasiado optimista.</p>' : r.preliminar ? '<p class="small text-muted mb-0">Es preliminar: se calcula con lo que ha registrado hasta hoy.</p>' : '') + '</div></div>';
+    }
+
     /** Resultado de unir deudas: hoy contra el préstamo nuevo, y qué hacer. */
     function pintarUnir(r) {
         const caja = $('mfSimResultado');
         if (r.falta === 'tasa') {
-            caja.innerHTML = '<div class="alert alert-warning shadow-sm rounded-3 small"><i class="bi bi-exclamation-triangle me-2"></i>Falta el interés anual de <strong>' + r.nombres.map(esc).join(', ') + '</strong>. Sin ese dato no se puede saber si le conviene. Escríbalo en <strong>Deudas</strong>; si no le cobran interés, ponga 0.</div>';
+            caja.innerHTML = '<div class="alert alert-warning shadow-sm rounded-3 small"><i class="bi bi-exclamation-triangle me-2"></i>Falta el interés anual de <strong>' + r.nombres.map(esc).join(', ') + '</strong>. Escríbalo en la lista, debajo de esa deuda; si no le cobran interés, ponga 0. Vale solo para esta consulta.</div>';
             return;
         }
         const v = r.veredicto, h = r.hoy, a = r.antes, d = r.despues, baja = CMG_r2(h.cuota - r.cuota), nunca = h.costo === null, sabe = d.estado !== null;
@@ -1282,6 +1321,7 @@
             const r = (await pedir('simularAjax', new FormData($('mfSimForm')))).data;
             if (n !== turnoSim) return;
             if (tipo === 'unir') return pintarUnir(r);
+            if (tipo === 'cobro') return pintarCobro(r);
             if (r.falta === 'ingreso') {
                 $('mfSimIngresoCaja').classList.remove('d-none');
                 $('mfSimIngreso').focus();
@@ -1479,6 +1519,7 @@
         },
         'hacer-fijo': b => guardar('hacerFijoAjax', { id: b.dataset.id }, null, 'Se repetirá cada mes'),
         alcance: b => { alcance = Number(b.dataset.n); pintarProximos(); },
+        'probar-cobro': b => { bootstrap.Tab.getOrCreateInstance($('mfTab-simulador')).show(); $('mfSimTipo').value = 'cobro'; $('mfSimMonto').value = b.dataset.monto; ajustarSim(); simular(); },
         'probar-unir': () => { bootstrap.Tab.getOrCreateInstance($('mfTab-simulador')).show(); $('mfSimTipo').value = 'unir'; $('mfSimMonto').value = ''; $('mfSimTasa').value = ''; $('mfSimPlazo').value = ''; ajustarSim(); },
         'probar-ingreso': b => { bootstrap.Tab.getOrCreateInstance($('mfTab-simulador')).show(); $('mfSimTipo').value = 'mas_ingreso'; ajustarSim(); $('mfSimMonto').value = b.dataset.monto; simular(); },
         'ver-empresas': () => { verTodas = true; pintarEnlaces(true); },
@@ -1564,7 +1605,11 @@
         // No usar f.id: los formularios tienen un campo llamado «id» y el navegador devuelve ese campo.
         const f = ev.target, cual = f.getAttribute('id'), d = new FormData(f);
         d.append('token_guardado', token);
-        if (cual === 'mfSimForm') return simular();
+        if (cual === 'mfSimForm') return simular().then(() => {
+            // En el celular el resultado queda debajo del formulario.
+            const c = $('mfSimResultado');
+            if (c.scrollIntoView && c.getBoundingClientRect().top > window.innerHeight * 0.7) c.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
         if (cual === 'mfMovForm' && claseIngreso() === 'puede') {
             return guardar('guardarRecordatorioAjax', { tipo: 'cobrar', titulo: $('mfMovDesc').value, monto: $('mfMovMonto').value, fecha: $('mfMovFecha').value, repite: 'no', anticipacion: 0, token_guardado: token }, 'mfModalMov', 'Anotado como posible');
         }
@@ -1634,6 +1679,7 @@
             if (b.dataset.mfTab === 'proximos') cargarIdeas();
             if (b.dataset.mfTab === 'enlaces') cargarEnlaces();
             if (b.dataset.mfTab === 'simulador' && $('mfSimTipo').value === 'unir') simDeudas();
+            if (b.dataset.mfTab === 'simulador' && $('mfSimTipo').value === 'cobro') notaDeben();
         }));
         const t = document.querySelector('#mfTabs [data-mf-tab="' + (sessionStorage.getItem('mf_tab') || '').replace(/[^a-z]/g, '') + '"]');
         if (t) bootstrap.Tab.getOrCreateInstance(t).show();

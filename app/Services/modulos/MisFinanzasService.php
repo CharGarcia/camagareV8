@@ -1631,6 +1631,20 @@ class MisFinanzasService
         if ($tipo === 'unir') {
             return $this->unirDeudas($idUsuario, $d);
         }
+        if ($tipo === 'cobro') {
+            $s = $this->situacion($idUsuario);
+            $deben = $s['por_cobrar']['total'];
+            foreach ($s['recordatorios'] as $x) {
+                $deben += $x['tipo'] === 'cobrar' ? (float) $x['monto'] : 0;
+            }
+            $deben = round($deben, 2);
+            if (trim((string) ($d['monto'] ?? '')) !== '') {
+                $monto = $this->rules->monto($d['monto'], 'cuánto cobraría');
+            } elseif (($monto = $deben) < 0.01) {
+                throw new \InvalidArgumentException('No tiene nada anotado por cobrar. Escriba cuánto cobraría.');
+            }
+            return Calc::cobro($s, $monto) + ['falta' => null, 'deben' => $deben, 'preliminar' => $s['preliminar'], 'sin_gastos' => $s['tipico']['salidas'] <= 0];
+        }
         $cambio = ['tipo' => $tipo, 'monto' => $this->rules->monto($d['monto'] ?? null)];
         if (in_array($tipo, ['compra', 'prestamo'], true)) {
             $cambio['cuotas'] = $this->rules->plazo($d['plazo'] ?? 1);
@@ -1660,7 +1674,17 @@ class MisFinanzasService
             throw new \InvalidArgumentException('Escriba el interés anual del préstamo nuevo.');
         }
         $P = $this->periodoActual();
-        $s = $this->situacion($idUsuario, null, function (array $lista, array $base, callable $proyectar) use ($ids, $n, $P): array {
+        // Interés escrito aquí para una deuda que no lo tiene: vale solo para esta consulta.
+        $tasas = array_filter(array_map(fn (mixed $v): ?float => is_scalar($v) ? $this->rules->tasa($v) : null, (array) ($d['tasa_deuda'] ?? [])), static fn (?float $v): bool => $v !== null);
+        $s = $this->situacion($idUsuario, null, function (array $lista, array $base, callable $proyectar) use ($ids, $n, $P, $tasas): array {
+            foreach ($lista as &$x) {
+                if ($x['tasa'] === null && isset($tasas[$x['id']]) && $x['saldo'] > 0) {
+                    $x['tasa'] = $tasas[$x['id']];
+                    $m = Calc::amortizar($x['saldo'], $x['tasa'], $x['cuota'], $x['seguros'])['meses'];
+                    $x['termina'] = $m ? Calc::sumarMeses(substr($x['proximo_pago'], 0, 7), $m - 1) : null;
+                }
+            }
+            unset($x);
             $unir = array_values(array_filter($lista, static fn (array $x): bool => $x['saldo'] > 0 && in_array($x['id'], $ids, true)));
             if (!$unir) {
                 throw new \InvalidArgumentException('Elija al menos una deuda para cancelar con el préstamo.');
