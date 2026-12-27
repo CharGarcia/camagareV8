@@ -188,6 +188,9 @@ class MisFinanzasController extends BaseModuloController
     public function guardarDeudaAjax(): void
     {
         $this->requireGuardar();
+        if (!empty($_POST['ya_pago'])) {
+            $this->requireCrear();   // además registra un pago
+        }
         $this->responder(fn (): array => ['id' => $this->service->guardarDeuda($this->idUsuario(), $this->idEmpresa(), $_POST)]);
     }
 

@@ -45,7 +45,7 @@ final class MisFinanzasCalculo
     public static function interesPagado(float $saldoDespues, ?float $tasa, float $pago): float
     {
         $i = (float) $tasa / 1200;
-        return round(($saldoDespues + $pago) * $i / (1 + $i), 2);
+        return round(max(0.0, $saldoDespues + $pago) * $i / (1 + $i), 2);
     }
 
     /**

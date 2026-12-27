@@ -196,7 +196,7 @@
 
     function pintarAvisos() {
         const texto = {
-            cuota_corta: a => 'Con ' + dinero(a.cuota) + ' al mes nunca terminará de pagar <strong>' + esc(a.nombre) + '</strong>: el interés es mayor que la cuota.',
+            cuota_corta: a => 'Con los datos anotados de <strong>' + esc(a.nombre) + '</strong>, ' + dinero(a.cuota) + ' al mes no alcanzan para terminar de pagarla. Revise en «Deudas» lo que debe, la cuota y el interés anual.',
             gasto_alto: a => 'Este mes lleva ' + dinero(a.monto) + ' en <strong>' + esc(a.nombre) + '</strong>, ' + a.pct + ' % más que lo normal (' + dinero(a.normal) + ').',
             fijo_doble: a => '<strong>' + esc(a.nombre) + '</strong> se repite cada mes y además ' + (a.origen === 'rol' ? 'su rol de pagos está enlazado' : 'sus ventas están enlazadas') + '. Si es el mismo dinero, en «Movimientos» márquelo como «Ya no se repite».',
             doble: a => 'Parece contado dos veces: <strong>' + esc(a.nombre) + '</strong> por ' + dinero(a.monto) + ' del ' + fecha(a.fecha) + ' también llegó enlazado (' + esc(a.enlazado) + '). Si es el mismo, elimine el que anotó a mano.',
@@ -289,11 +289,19 @@
             + (msg ? '<p class="small mb-1">' + msg + '</p>' : '') + '<p class="small text-muted mb-0">Es una estimación: supone que las tasas no cambian y que no compra más con las tarjetas.</p>';
     }
 
+    const interesMes = (saldo, tasa) => saldo * (tasa || 0) / 1200;
+    /** Por qué no se puede decir cuándo termina, con los valores para que la persona vea cuál revisar. */
+    function sinFin(d) {
+        const i = interesMes(d.saldo, d.tasa);
+        return d.cuota <= i + 0.005 ? '<div class="text-danger fw-medium">Revise los datos</div><div class="text-muted text-wrap" style="min-width:150px;">El interés sería ' + dinero(i) + ' al mes y paga ' + dinero(d.cuota) + '</div>'
+            : '<span class="text-danger">En más de 50 años</span>';
+    }
+
     function pintarDeudas() {
         const tituloDeudas = '<i class="bi bi-credit-card me-2 text-primary"></i>Préstamos, tarjetas y compras a cuotas';
         const vivas = S.deudas.filter(d => d.saldo > 0), nueva = C.perm.crear ? '<button type="button" class="btn btn-primary btn-sm py-0" data-mf="nueva-deuda"><i class="bi bi-plus-lg me-1"></i>Agregar</button>' : '';
         const f = S.deudas.map(d => '<tr class="mfin-fila" role="button" tabindex="0" data-mf="editar-deuda" data-id="' + d.id + '"><td><div class="fw-medium">' + esc(d.nombre) + '</div><div class="text-muted">' + esc(C.tiposDeuda[d.tipo]) + '</div></td><td class="mfin-num fw-bold">' + dinero(d.saldo) + '</td><td class="mfin-num">'
-            + dinero(d.cuota) + '</td><td class="mfin-num">' + (d.tasa === null ? '<span class="text-warning">Falta</span>' : num(d.tasa, 2) + ' %') + '</td><td class="text-nowrap">' + (d.saldo <= 0 ? '<span class="text-success">Sin deuda</span>' : d.meses === null ? '<span class="text-danger">Nunca, con esa cuota</span>' : mesTxt(d.termina))
+            + dinero(d.cuota) + '</td><td class="mfin-num">' + (d.tasa === null ? '<span class="text-warning">Falta</span>' : num(d.tasa, 2) + ' %') + '</td><td class="text-nowrap">' + (d.saldo <= 0 ? '<span class="text-success">Sin deuda</span>' : d.meses === null ? sinFin(d) : mesTxt(d.termina))
             + '</td><td class="text-end">' + (d.saldo > 0 && C.perm.crear ? '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="pagar" data-id="' + d.id + '">Pagar</button>' : '') + '</td></tr>').join('');
         $('mfPane-deudas').innerHTML = '<div class="row g-3"><div class="col-lg-7">' + (S.deudas.length
             ? tarjetaTabla(tituloDeudas, TABLA + '<tr><th>Deuda</th><th class="text-end">Debe</th><th class="text-end">Paga al mes</th><th class="text-end">Interés anual</th><th>Termina</th><th></th></tr></thead><tbody>' + f + '</tbody>'
@@ -610,6 +618,14 @@
         $('mfDeudaCuotaLbl').textContent = tarj ? '¿Cuánto paga al mes? *' : 'Cuota mensual';
         $('mfDeudaNota').textContent = tarj ? 'Lo que compre con esta tarjeta y anote como gasto se suma solo a la deuda. Al pagarla no se cuenta otra vez.'
             : 'Escriba la cuota o cuántas faltan. Si solo pone cuántas faltan, la cuota se calcula.';
+        revisarDeuda();
+    }
+
+    /** Avisa al escribir si la cuota no cubre el interés: casi siempre es un dato mal puesto. */
+    function revisarDeuda() {
+        const n = id => parseFloat($(id).value) || 0, i = interesMes(n('mfDeudaSaldo'), n('mfDeudaTasa')), c = n('mfDeudaCuota'), mal = c > 0 && c <= i + 0.005;
+        $('mfDeudaAviso').classList.toggle('d-none', !mal);
+        if (mal) $('mfDeudaAviso').textContent = 'Con ' + num(n('mfDeudaTasa'), 2) + ' % anual, el interés sería ' + dinero(i) + ' al mes, y la cuota de ' + dinero(c) + ' no lo cubre. Revise que el interés sea el porcentaje anual de su contrato (no el valor en dólares) y que la cuota sea la de todo el mes.';
     }
 
     function abrirDeuda(d) {
@@ -629,7 +645,7 @@
         $('mfDeudaPago').value = v.proximo_pago || C.hoy;
         $('mfDeudaEliminar')?.classList.toggle('d-none', !v.id);
         $('mfDeudaForm').querySelector('[type=submit]').classList.toggle('d-none', !!v.id && !C.perm.actualizar);
-        $('mfDeudaYaCaja').classList.toggle('d-none', !!v.id);
+        $('mfDeudaYaCaja').classList.toggle('d-none', !!v.pagado_mes || !C.perm.crear);
         $('mfDeudaYaFecha').value = C.hoy;
         ajustarYaPago();
         ajustarDeuda();
@@ -641,12 +657,12 @@
         $('mfDeudaYaDatos').classList.toggle('d-none', !si);
         $('mfDeudaYaFecha').required = si;
         // Si este mes ya está pagado, lo próximo es el mes que viene.
-        if (si && $('mfDeudaPago').value.slice(0, 7) === P) $('mfDeudaPago').value = mesSiguiente();
+        if (si && $('mfDeudaPago').value.slice(0, 7) === P) $('mfDeudaPago').value = mesSiguiente($('mfDeudaPago').value);
     }
 
     /** Mismo día del mes siguiente (el 31 pasa al último día). */
-    function mesSiguiente() {
-        const [a, m, d] = C.hoy.split('-').map(Number), y = m === 12 ? a + 1 : a, n = m === 12 ? 1 : m + 1;
+    function mesSiguiente(desde) {
+        const [a, m, d] = (desde || C.hoy).split('-').map(Number), y = m === 12 ? a + 1 : a, n = m === 12 ? 1 : m + 1;
         return y + '-' + String(n).padStart(2, '0') + '-' + String(Math.min(d, new Date(y, n, 0).getDate())).padStart(2, '0');
     }
 
@@ -866,7 +882,7 @@
         if (ev.target.id === 'mfAvisoCorreo' && !await guardar('avisoCorreoAjax', { activo: ev.target.checked ? 1 : 0 }, null, ev.target.checked ? 'Correo activado' : 'Correo apagado')) pintarRecordatorios();
     });
     let espera;
-    raiz.addEventListener('input', ev => { if (ev.target.id === 'mfEmpBuscar') { buscaEmpresa = ev.target.value; pintarEnlaces(true); } });
+    raiz.addEventListener('input', ev => { if (['mfDeudaSaldo', 'mfDeudaTasa', 'mfDeudaCuota'].includes(ev.target.id)) revisarDeuda(); if (ev.target.id === 'mfEmpBuscar') { buscaEmpresa = ev.target.value; pintarEnlaces(true); } });
     $('mfDocsBuscar')?.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(listarDocs, 350); });
 
     document.addEventListener('DOMContentLoaded', () => {

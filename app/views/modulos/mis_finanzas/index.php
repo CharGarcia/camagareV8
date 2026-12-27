@@ -386,6 +386,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                             <div class="col-12 form-text mt-1">En «¿Cuánto debe hoy?» escriba lo que debe con esa cuota ya pagada.</div>
                         </div></div>
                 </div>
+                <div class="alert alert-warning small py-2 px-3 mt-2 mb-0 d-none" id="mfDeudaAviso" role="status"></div>
                 <div class="form-text mt-2" id="mfDeudaNota"></div>
             </div>
             <div class="modal-footer justify-content-between bg-light border-top p-2">

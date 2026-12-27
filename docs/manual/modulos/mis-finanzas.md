@@ -6,7 +6,7 @@ ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
 etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, correo diario, confirmar pago
-version: 1.12
+version: 1.13
 orden: 1
 estado: activo
 ---
@@ -90,9 +90,9 @@ servicios) y nunca lo fijo (arriendo, salud, educación, cuotas). Si ni así alc
 En **Deudas**, presione **Agregar** y escriba cuánto debe hoy, el interés anual y la cuota o cuántas cuotas
 faltan. Verá cuándo termina, cuánto pagará de interés y su siguiente paso.
 
-- **Si ya pagó la cuota de este mes**, active **Ya pagué la cuota de este mes** al agregarla y escriba cuánto debe
-  con esa cuota ya pagada. El pago queda en **Movimientos** y suma en este mes, sin cambiar lo que escribió que
-  debe. Si la deuda ya está creada, use **Pagar** y, si hace falta, corrija después lo que debe hoy.
+- **Si ya pagó la cuota de este mes**, active **Ya pagué la cuota de este mes** al agregar la deuda o al abrirla para
+  modificarla, y escriba cuánto debe con esa cuota ya pagada. El pago queda en **Movimientos** y suma en este mes, sin cambiar lo que escribió que
+  debe. La opción no sale si ya registró un pago de esa deuda este mes.
 - **Pagos**: el interés del mes se calcula solo y el resto baja la deuda. Un segundo pago en el mismo mes es
   un abono y baja la deuda completo.
 - **Tarjetas**: al anotar un gasto elija con qué tarjeta lo pagó. La compra sube la deuda, y al pagar la
@@ -258,13 +258,17 @@ Compra**, **Ingresos**, **Egresos** y **Roles de Pago**. No crea ni cambia nada 
 - **«Con $… queda pagada»**: el pago es mayor que la deuda. Si debe más, corrija primero lo que debe.
 - **«Hay gastos que se repiten cada mes con esta tarjeta»**: en **Movimientos**, abra ese gasto en *Se repiten
   cada mes* y presione **Ya no se repite**; después elimine la tarjeta.
-- **«Nunca, con esa cuota»**: la cuota no cubre ni el interés. Hay que pagar más o renegociar.
+- **«Revise los datos»** en la columna Termina: con lo anotado, la cuota no cubre ni el interés del mes, así que la
+  deuda no bajaría. Casi siempre es un dato mal puesto: el interés debe ser el **porcentaje anual** (no mensual ni en
+  dólares), la cuota debe ser la de **todo el mes** y lo que debe, el saldo de hoy. Si no sabe el interés, déjelo vacío.
+  Si todo está bien, hay que pagar más o renegociar.
 
 Los resultados son una guía con los datos que usted anota; no reemplazan la asesoría de un profesional.
 
 ## Historial de cambios
 
-- **1.12** — Al agregar una deuda, indicar que la cuota de este mes ya se pagó.
+- **1.13** — En Deudas, explica por qué no se puede calcular cuándo termina y avisa al escribir los datos.
+- **1.12** — Al agregar o modificar una deuda, indicar que la cuota de este mes ya se pagó.
 - **1.11** — Gastos e ingresos **cada quincena**.
 - **1.10** — Gastos e ingresos fijos con fecha futura.
 - **1.9** — La pestaña **Próximos meses** queda junto a **Mi situación**.
