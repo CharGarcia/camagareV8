@@ -6,7 +6,7 @@ ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
 etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, correo diario, confirmar pago
-version: 1.13
+version: 1.15
 orden: 1
 estado: activo
 ---
@@ -87,9 +87,14 @@ servicios) y nunca lo fijo (arriendo, salud, educación, cuotas). Si ni así alc
 
 ## Cómo registro mis deudas
 
-En **Deudas**, presione **Agregar** y escriba cuánto debe hoy, el interés anual y la cuota o cuántas cuotas
-faltan. Verá cuándo termina, cuánto pagará de interés y su siguiente paso.
+En **Deudas**, presione **Agregar** y escriba el **saldo total que le falta pagar**, el interés anual y la cuota
+**o** cuántas cuotas faltan. Verá cuándo termina, cuánto pagará de interés y su siguiente paso.
 
+- **Saldo total que le falta pagar**: todo lo que falta para terminar la deuda, no solo la cuota del mes ni lo
+  vencido. En el banco aparece como *saldo de capital*. Si solo sabe cuánto suman las cuotas que faltan, escriba
+  ese total y deje el interés vacío, porque ya lo incluye.
+- **Cuota mensual o cuotas que faltan**: llene solo una; la otra se bloquea y se calcula. Para cambiar, borre la
+  que llenó.
 - **Si ya pagó la cuota de este mes**, active **Ya pagué la cuota de este mes** al agregar la deuda o al abrirla para
   modificarla, y escriba cuánto debe con esa cuota ya pagada. El pago queda en **Movimientos** y suma en este mes, sin cambiar lo que escribió que
   debe. La opción no sale si ya registró un pago de esa deuda este mes.
@@ -97,7 +102,7 @@ faltan. Verá cuándo termina, cuánto pagará de interés y su siguiente paso.
   un abono y baja la deuda completo.
 - **Tarjetas**: al anotar un gasto elija con qué tarjeta lo pagó. La compra sube la deuda, y al pagar la
   tarjeta no se cuenta otra vez.
-- **Si el saldo no coincide con el del banco**, abra la deuda y corrija lo que debe hoy.
+- **Si el saldo no coincide con el del banco**, abra la deuda y corrija el saldo total.
 
 ## Qué deuda pagar primero
 
@@ -220,6 +225,28 @@ anote como deuda, porque ya se resta de su sueldo.
 - **Se repite cada mes y además está enlazado**: marque el sueldo o la venta fija como **Ya no se repite**.
 - **También lo anotó el mes pasado**: con **Sí, repetir** queda como fijo.
 
+## Eliminar algo que se repite
+
+En **Movimientos → Se repiten cada mes**:
+
+- **Lo anotó por error**: presione el **basurero** rojo. Si ya registró algún pago con él, puede marcar que se elimine
+  también; si no, ese pago se conserva como un registro suelto.
+- **Era correcto, pero ya terminó**: haga clic en la fila y presione **Ya no se repite**. Lo registrado se conserva.
+
+Lo quincenal tiene dos filas: elimine las dos.
+
+## Personalizar las opciones de gastos e ingresos
+
+Presione **Opciones**, arriba, o elija **Personalizar opciones…** en la lista al registrar un gasto o ingreso.
+
+- **Nombre**: escríbalo como prefiera. Si borra el nombre de una opción del sistema, vuelve al original.
+- **Este gasto…**: si lo puede bajar o no. Con eso se calculan los valores sugeridos.
+- **Usar**: desmarque las que no necesita. No salen al registrar, pero lo ya registrado se conserva.
+- **Agregar otra**: crea una opción nueva, como *Empleada de casa*.
+
+Los cambios son solo suyos; se aplican también a lo ya registrado, al PDF y al Excel. Quedan al presionar
+**Guardar**; las que agrega se guardan en el momento.
+
 ## Buscar movimientos
 
 En **Movimientos**, escriba en el buscador o presione el embudo para filtrar por fecha, valor, tipo, categoría
@@ -234,8 +261,8 @@ empresa. Lo que usted escribió sale como **Anotado por usted**.
 |---|---|
 | Ver | Abrir el módulo y consultar |
 | Crear | Anotar ingresos, gastos, deudas, pagos, ahorros y recordatorios; marcarlos como hechos; activar y quitar enlaces |
-| Modificar | Corregir registros y recordatorios, y dejar de repetir un fijo |
-| Eliminar | Eliminar registros, deudas y recordatorios |
+| Modificar | Corregir registros y recordatorios, dejar de repetir un fijo y personalizar las opciones |
+| Eliminar | Eliminar registros, lo que se repite, deudas y recordatorios |
 
 **Acceso total** no cambia nada aquí: nadie ve los datos de otra persona.
 
@@ -247,6 +274,8 @@ Compra**, **Ingresos**, **Egresos** y **Roles de Pago**. No crea ni cambia nada 
 ## Errores frecuentes
 
 - **No aparece la pestaña Enlaces**: falta aplicar en la base `2026-12-28_mis_finanzas_enlaces.sql`.
+- **No aparece el botón Opciones**: falta aplicar en la base `2026-12-31_mis_finanzas_categorias.sql`, o su
+  usuario no tiene permiso de modificar.
 - **No aparece la pestaña Recordatorios**: falta aplicar en la base `2026-12-30_mis_finanzas_recordatorios.sql`.
 - **«Este recordatorio ya estaba hecho o cambió»**: ya se marcó antes, quizá en otra ventana. Actualice la página.
 - **Mi venta enlazada no aparece**: revise que tenga un cobro registrado en Ingresos, desde la fecha del enlace.
@@ -260,13 +289,15 @@ Compra**, **Ingresos**, **Egresos** y **Roles de Pago**. No crea ni cambia nada 
   cada mes* y presione **Ya no se repite**; después elimine la tarjeta.
 - **«Revise los datos»** en la columna Termina: con lo anotado, la cuota no cubre ni el interés del mes, así que la
   deuda no bajaría. Casi siempre es un dato mal puesto: el interés debe ser el **porcentaje anual** (no mensual ni en
-  dólares), la cuota debe ser la de **todo el mes** y lo que debe, el saldo de hoy. Si no sabe el interés, déjelo vacío.
+  dólares), la cuota debe ser la de **todo el mes** y el saldo, todo lo que falta pagar. Si no sabe el interés, déjelo vacío.
   Si todo está bien, hay que pagar más o renegociar.
 
 Los resultados son una guía con los datos que usted anota; no reemplazan la asesoría de un profesional.
 
 ## Historial de cambios
 
+- **1.15** — Personalizar las opciones de gastos e ingresos, y eliminar lo que se repite.
+- **1.14** — En Deudas, el saldo se explica mejor y se llena solo la cuota o las cuotas que faltan.
 - **1.13** — En Deudas, explica por qué no se puede calcular cuándo termina y avisa al escribir los datos.
 - **1.12** — Al agregar o modificar una deuda, indicar que la cuota de este mes ya se pagó.
 - **1.11** — Gastos e ingresos **cada quincena**.

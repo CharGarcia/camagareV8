@@ -90,6 +90,7 @@ class MisFinanzasController extends BaseModuloController
             'repite'      => MisFinanzasRules::REPITE,
             'anticipacion' => MisFinanzasRules::ANTICIPACION,
             'posponer'    => MisFinanzasRules::POSPONER,
+            'conCategorias' => $disponible && $this->service->conCategorias(),
             'categorias'  => $disponible ? $this->service->categorias($this->idUsuario()) : [],
             'tiposDeuda'  => MisFinanzasRules::TIPOS_DEUDA,
             'clases'      => MisFinanzasRules::CLASES,
@@ -176,6 +177,15 @@ class MisFinanzasController extends BaseModuloController
         });
     }
 
+    public function eliminarFijoAjax(): void
+    {
+        $this->requireEliminar();
+        $this->responder(function (): array {
+            $this->service->eliminarFijo($this->idUsuario(), (int) ($_POST['id'] ?? 0), !empty($_POST['con_registros']));
+            return [];
+        });
+    }
+
     public function terminarFijoAjax(): void
     {
         $this->requireActualizar();
@@ -222,6 +232,15 @@ class MisFinanzasController extends BaseModuloController
     {
         $this->requireCrear();
         $this->responder(fn (): array => ['id' => $this->service->crearCategoria($this->idUsuario(), $_POST), 'categorias' => $this->service->categorias($this->idUsuario())]);
+    }
+
+    public function personalizarCategoriasAjax(): void
+    {
+        $this->requireActualizar();
+        $this->responder(function (): array {
+            $this->service->personalizarCategorias($this->idUsuario(), $_POST['cambios'] ?? '');
+            return ['categorias' => $this->service->categorias($this->idUsuario())];
+        });
     }
 
     public function hacerFijoAjax(): void

@@ -13,6 +13,7 @@
  * @var array<int,string> $anticipacion
  * @var array<int,string> $posponer
  * @var array $categorias
+ * @var bool $conCategorias
  * @var array<string,string> $tiposDeuda
  * @var array<string,string> $clases
  * @var array<string,string> $consultas
@@ -57,10 +58,13 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
         <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
             <h5 class="mb-0 fw-bold"><i class="bi bi-wallet2 me-2 text-success"></i>Mis Finanzas
                 <i class="bi bi-lock-fill text-muted small ms-1" title="Solo usted ve esta información. Ni el administrador ni el superadministrador la ven en el sistema." role="img" aria-label="Información privada"></i></h5>
-            <?php if ($disponible && $perm['crear']): ?>
+            <?php if ($disponible && ($perm['crear'] || $perm['actualizar'])): ?>
             <div class="d-flex gap-2">
+                <?php if ($conCategorias && $perm['actualizar']): ?><button type="button" class="btn btn-outline-secondary btn-sm shadow-sm" data-mf="personalizar-cat" title="Cambiar, agregar o esconder las opciones de gastos e ingresos"><i class="bi bi-sliders me-1"></i>Opciones</button><?php endif; ?>
+                <?php if ($perm['crear']): ?>
                 <button type="button" class="btn btn-success btn-sm px-3 shadow-sm" data-mf="nuevo" data-tipo="ingreso"><i class="bi bi-plus-lg me-1"></i>Ingreso</button>
                 <button type="button" class="btn btn-danger btn-sm px-3 shadow-sm" data-mf="nuevo" data-tipo="gasto"><i class="bi bi-plus-lg me-1"></i>Gasto</button>
+                <?php endif; ?>
             </div>
             <?php endif; ?>
         </div>
@@ -110,7 +114,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
         <div class="tab-pane fade" id="mfPane-movimientos" role="tabpanel" aria-labelledby="mfTab-movimientos">
             <div class="card border-0 shadow-sm rounded-3 mb-3 d-none" id="mfFijosCard">
                 <div class="card-header bg-white border-bottom py-2 px-3 mfin-titulo"><i class="bi bi-arrow-repeat me-2 text-primary"></i>Se repiten cada mes</div>
-                <div class="card-body p-0"><div class="mfin-scroll"><table class="table table-sm table-hover mfin-tabla" data-sin-cabecera-fija><thead class="table-light"><tr><th>Concepto</th><th>Tipo</th><th>Día</th><th class="text-end">Valor</th></tr></thead><tbody id="mfFijos"></tbody></table></div></div>
+                <div class="card-body p-0"><div class="mfin-scroll"><table class="table table-sm table-hover mfin-tabla" data-sin-cabecera-fija><thead class="table-light"><tr><th>Concepto</th><th>Tipo</th><th>Día</th><th class="text-end">Valor</th><?php if ($perm['eliminar']): ?><th></th><?php endif; ?></tr></thead><tbody id="mfFijos"></tbody></table></div></div>
             </div>
             <div class="card border-0 shadow-sm rounded-3">
                 <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -335,6 +339,38 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
         </form></div>
     </div>
 
+    <?php if ($conCategorias): ?>
+    <!-- Opciones de gastos e ingresos -->
+    <div class="modal fade" id="mfModalCat" tabindex="-1" data-bs-backdrop="static" aria-labelledby="mfCatTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"><div class="modal-content shadow-lg border-0">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fw-bold" id="mfCatTitulo"><i class="bi bi-sliders me-2 text-primary"></i>Opciones de gastos e ingresos</h5>
+                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="btn-group btn-group-sm mb-2" role="group" aria-label="Tipo">
+                    <button type="button" class="btn btn-outline-primary" id="mfCatVer-gasto" data-mf="ver-cat" data-tipo="gasto">Gastos</button>
+                    <button type="button" class="btn btn-outline-primary" id="mfCatVer-ingreso" data-mf="ver-cat" data-tipo="ingreso">Ingresos</button>
+                </div>
+                <div id="mfCatLista"></div>
+                <?php if ($perm['crear']): ?>
+                <div class="border rounded p-2 bg-light mt-2"><div class="row g-2 align-items-end">
+                    <div class="col-sm"><label class="<?= $lbl ?>" for="mfCatOtra">Agregar otra</label><input id="mfCatOtra" class="form-control form-control-sm" maxlength="60" placeholder="Por ejemplo: Empleada de casa"></div>
+                    <div class="col-sm" id="mfCatOtraClaseCaja"><label class="<?= $lbl ?>" for="mfCatOtraClase">Este gasto…</label>
+                        <select id="mfCatOtraClase" class="form-select form-select-sm"><?php foreach ($clases as $k => $t): ?><option value="<?= $e($k) ?>"<?= $k === 'ajustable' ? ' selected' : '' ?>><?= $e($t) ?></option><?php endforeach; ?></select></div>
+                    <div class="col-auto"><button type="button" class="btn btn-outline-primary btn-sm" data-mf="agregar-cat">Agregar</button></div>
+                </div></div>
+                <?php endif; ?>
+                <div class="form-text">Las que desmarque no salen al registrar, pero lo ya registrado se conserva. Si borra el nombre de una opción del sistema, vuelve al original.</div>
+            </div>
+            <div class="modal-footer bg-light border-top p-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"><i class="fa-solid fa-xmark me-1"></i>Cancelar</button>
+                <button type="button" class="btn btn-primary btn-sm px-4 shadow-sm" data-mf="guardar-cat"><i class="bi bi-check2-circle me-1"></i>Guardar</button>
+            </div>
+        </div></div>
+    </div>
+    <?php endif; ?>
+
     <!-- Fijo de cada mes -->
     <div class="modal fade" id="mfModalFijo" tabindex="-1" data-bs-backdrop="static" aria-labelledby="mfFijoTitulo" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-sm"><form class="modal-content shadow-lg border-0" id="mfFijoForm" autocomplete="off">
@@ -369,9 +405,10 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                     <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaTipo">Tipo *</label>
                         <select id="mfDeudaTipo" name="tipo" class="form-select form-select-sm"><?php foreach ($tiposDeuda as $k => $t): ?><option value="<?= $e($k) ?>"><?= $e($t) ?></option><?php endforeach; ?></select></div>
                     <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaNombre">Nombre *</label><input id="mfDeudaNombre" name="nombre" class="form-control form-control-sm" maxlength="80" placeholder="Banco, tarjeta o almacén" required></div>
-                    <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaSaldo">¿Cuánto debe hoy? *</label>
+                    <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaSaldo">Saldo total que le falta pagar *</label>
                         <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfDeudaSaldo" name="saldo" type="number" step="0.01" min="0" inputmode="decimal" class="form-control" required></div></div>
                     <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaTasa">Interés anual %</label><input id="mfDeudaTasa" name="tasa" type="number" step="0.01" min="0" max="100" inputmode="decimal" class="form-control form-control-sm" placeholder="Si no lo sabe, déjelo vacío"></div>
+                    <div class="col-12 form-text mt-1" id="mfDeudaSaldoNota"></div>
                     <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaCuota" id="mfDeudaCuotaLbl">Cuota mensual</label>
                         <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfDeudaCuota" name="cuota" type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control"></div></div>
                     <div class="col-6" id="mfDeudaPlazoCaja"><label class="<?= $lbl ?>" for="mfDeudaPlazo">o cuotas que faltan</label><input id="mfDeudaPlazo" name="plazo" type="number" min="1" max="360" inputmode="numeric" class="form-control form-control-sm"></div>
@@ -383,7 +420,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                             <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaYaMonto">¿Cuánto pagó?</label>
                                 <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfDeudaYaMonto" name="pago_monto" type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control" placeholder="La cuota"></div></div>
                             <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaYaFecha">¿Cuándo? *</label><input id="mfDeudaYaFecha" name="pago_fecha" type="date" min="<?= date('Y-m-01') ?>" max="<?= date('Y-m-d') ?>" class="form-control form-control-sm"></div>
-                            <div class="col-12 form-text mt-1">En «¿Cuánto debe hoy?» escriba lo que debe con esa cuota ya pagada.</div>
+                            <div class="col-12 form-text mt-1">El saldo total debe ser el que quedó después de pagar esa cuota.</div>
                         </div></div>
                 </div>
                 <div class="alert alert-warning small py-2 px-3 mt-2 mb-0 d-none" id="mfDeudaAviso" role="status"></div>
@@ -403,6 +440,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
     <script>window.MIS_FINANZAS = <?= json_encode([
         'url' => $url, 'hoy' => date('Y-m-d'), 'categorias' => $categorias, 'orden' => json_decode($ordenJson, true),
         'perm' => ['crear' => (bool) $perm['crear'], 'actualizar' => (bool) $perm['actualizar'], 'eliminar' => (bool) $perm['eliminar']],
+        'clases' => $clases, 'personalizar' => $conCategorias && $perm['actualizar'],
         'tipos' => $tipos, 'tiposDeuda' => $tiposDeuda, 'enlaces' => $conEnlaces,
         'recordatorios' => $conRecordatorios, 'repite' => $repite, 'posponer' => (object) $posponer,
         'filtros' => $filtrosMf, 'fijables' => json_decode(PreferenciasHelper::fijablesFiltros($rutaModulo), true),

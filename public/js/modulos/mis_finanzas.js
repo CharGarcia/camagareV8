@@ -37,7 +37,7 @@
         return j;
     }
     const nuevoToken = () => { token = window.CMG_nuevoTokenGuardado ? window.CMG_nuevoTokenGuardado() : ''; };
-    const abierto = () => document.querySelector('.modal.show') || document.body;
+    const abierto = () => document.querySelector('#mfModalCat.show') || document.querySelector('.modal.show') || document.body;
     const falla = e => Swal.fire({ icon: 'warning', title: 'Revise', text: e.message, target: abierto() });
     const listo = t => Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: t, timer: 2000, showConfirmButton: false });
     const preguntar = (title, text, si) => Swal.fire({ icon: /^Sí, (eliminar|quitar)/.test(si) ? 'warning' : 'question', title, text, showCancelButton: true, confirmButtonText: si, confirmButtonColor: /^Sí, (eliminar|quitar)/.test(si) ? '#dc3545' : '#0d6efd', cancelButtonText: 'Cancelar', target: abierto() }).then(r => r.isConfirmed);
@@ -196,7 +196,7 @@
 
     function pintarAvisos() {
         const texto = {
-            cuota_corta: a => 'Con los datos anotados de <strong>' + esc(a.nombre) + '</strong>, ' + dinero(a.cuota) + ' al mes no alcanzan para terminar de pagarla. Revise en «Deudas» lo que debe, la cuota y el interés anual.',
+            cuota_corta: a => 'Con los datos anotados de <strong>' + esc(a.nombre) + '</strong>, ' + dinero(a.cuota) + ' al mes no alcanzan para terminar de pagarla. Revise en «Deudas» el saldo total, la cuota y el interés anual.',
             gasto_alto: a => 'Este mes lleva ' + dinero(a.monto) + ' en <strong>' + esc(a.nombre) + '</strong>, ' + a.pct + ' % más que lo normal (' + dinero(a.normal) + ').',
             fijo_doble: a => '<strong>' + esc(a.nombre) + '</strong> se repite cada mes y además ' + (a.origen === 'rol' ? 'su rol de pagos está enlazado' : 'sus ventas están enlazadas') + '. Si es el mismo dinero, en «Movimientos» márquelo como «Ya no se repite».',
             doble: a => 'Parece contado dos veces: <strong>' + esc(a.nombre) + '</strong> por ' + dinero(a.monto) + ' del ' + fecha(a.fecha) + ' también llegó enlazado (' + esc(a.enlazado) + '). Si es el mismo, elimine el que anotó a mano.',
@@ -445,11 +445,11 @@
                 return;
             }
             docs = j.rows;
-            const cats = categorias.filter(c => c.tipo === (venta ? 'ingreso' : 'gasto')), no = C.perm.crear ? '' : ' disabled';
+            const cats = categorias.filter(c => c.tipo === (venta ? 'ingreso' : 'gasto')), sirven = d => cats.filter(c => !c.oculta || c.id == d.id_categoria), no = C.perm.crear ? '' : ' disabled';
             const m = mesDoc ? mesesDocs.find(x => x.mes === mesDoc) : null;
             caja.innerHTML = '<div class="d-flex align-items-center gap-2 mb-2"><button type="button" class="btn btn-outline-secondary btn-sm" data-mf="mes-docs" data-mes=""><i class="bi bi-arrow-left me-1"></i>Meses</button><span class="mfin-titulo text-capitalize">' + (mesDoc ? mesTxt(mesDoc) : 'Todos los meses') + '</span></div>'
                 + tablaDocs('<th>Contar</th><th>Fecha</th><th>Documento</th><th class="text-end">Total</th><th>Categoría</th>', docs.map((d, i) => '<tr><td>' + casilla('data-doc="incluido" data-i="' + i + '"', 'Contar este documento', d.incluido) + '</td><td class="text-nowrap">' + fecha(d.fecha) + '</td><td>' + esc(d.nombre) + '<div class="text-muted">' + esc(d.numero) + siempreDoc(d, i) + '</div></td><td class="mfin-num">' + dinero(d.total)
-                + '</td><td><select class="form-select form-select-sm shadow-none" data-doc="id_categoria" data-i="' + i + '" aria-label="Categoría"' + no + '>' + cats.map(c => '<option value="' + c.id + '"' + (c.id == d.id_categoria ? ' selected' : '') + '>' + esc(c.nombre) + '</option>').join('') + '</select></td></tr>').join(''), 'No se encontraron documentos.');
+                + '</td><td><select class="form-select form-select-sm shadow-none" data-doc="id_categoria" data-i="' + i + '" aria-label="Categoría"' + no + '>' + sirven(d).map(c => '<option value="' + c.id + '"' + (c.id == d.id_categoria ? ' selected' : '') + '>' + esc(c.nombre) + '</option>').join('') + '</select></td></tr>').join(''), 'No se encontraron documentos.');
             const corte = mesDoc ? (!b && m && m.n > docs.length ? 'Se muestran los ' + docs.length + ' más recientes de ' + m.n + '. ' : '') : (docs.length >= 60 ? 'Se muestran los 60 más recientes. ' : '');
             $('mfDocsNota').textContent = corte + regla;
         } catch (e) { if (n === turnoDocs) falla(e); }
@@ -494,7 +494,7 @@
             $('mfExcel').href = C.url + '/export-excel?' + q;
             $('mfFijosCard').classList.toggle('d-none', !fijos.length);
             $('mfFijos').innerHTML = fijos.map((x, i) => '<tr' + (C.perm.actualizar ? ' class="mfin-fila" role="button" tabindex="0" data-mf="abrir-fijo" data-i="' + i + '"' : '') + '><td><i class="bi ' + esc(x.icono) + ' me-1 text-muted"></i>' + esc(x.descripcion || x.categoria) + (x.tarjeta ? ' <span class="text-muted">· ' + esc(x.tarjeta) + '</span>' : '') + (x.desde > C.hoy.slice(0, 7) ? ' <span class="badge bg-light text-muted border">Desde ' + mesTxt(x.desde) + '</span>' : '')
-                + '</td><td>' + insignia(x.tipo) + '</td><td>' + x.dia + '</td><td class="mfin-num fw-medium text-' + (x.tipo === 'ingreso' ? 'success' : 'body') + '">' + (x.tipo === 'ingreso' ? '' : '-') + dinero(parseFloat(x.monto)) + '</td></tr>').join('');
+                + '</td><td>' + insignia(x.tipo) + '</td><td>' + x.dia + '</td><td class="mfin-num fw-medium text-' + (x.tipo === 'ingreso' ? 'success' : 'body') + '">' + (x.tipo === 'ingreso' ? '' : '-') + dinero(parseFloat(x.monto)) + '</td>' + (C.perm.eliminar ? '<td class="text-end"><button type="button" class="btn btn-outline-danger btn-sm py-0" data-mf="eliminar-fijo" data-i="' + i + '" title="Eliminar" aria-label="Eliminar ' + esc(x.descripcion || x.categoria) + '"><i class="bi bi-trash3"></i></button></td>' : '') + '</tr>').join('');
         } catch (e) {
             if (n === turnoLista) $('mfFilas').innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">' + esc(e.message) + '</td></tr>';
         }
@@ -503,11 +503,49 @@
     // ── Formularios ──
     const campo = (f, n) => $(f).elements.namedItem(n);
     function opcionesCategoria(tipo, valor) {
-        $('mfMovCat').innerHTML = '<option value="">Elija…</option>' + categorias.filter(c => c.tipo === tipo).map(c => '<option value="' + c.id + '">' + esc(c.nombre) + '</option>').join('')
-            + (C.perm.crear ? '<option value="nueva">+ Otra categoría…</option>' : '');
+        $('mfMovCat').innerHTML = '<option value="">Elija…</option>' + categorias.filter(c => c.tipo === tipo && (!c.oculta || c.id == valor)).map(c => '<option value="' + c.id + '">' + esc(c.nombre) + '</option>').join('')
+            + (C.perm.crear ? '<option value="nueva">+ Otra categoría…</option>' : '') + (C.personalizar ? '<option value="personalizar">Personalizar opciones…</option>' : '');
         $('mfMovCat').value = valor || '';
         $('mfCatNueva').classList.add('d-none');
         $('mfCatClaseCaja').classList.toggle('d-none', tipo !== 'gasto');
+    }
+
+    // ── Opciones de gastos e ingresos ──
+    let cats = [], catTipo = 'gasto';   // copia que se edita; se guarda completa con el botón Guardar
+    const copiaCat = c => ({ ...c, cambio: false });
+    function abrirCat(tipo) {
+        cats = categorias.map(copiaCat);
+        verCat(tipo);
+        const el = $('mfModalCat');
+        // Puede abrirse sobre el formulario de un gasto: app.css fija el mismo z-index para todos los modales.
+        el.style.setProperty('z-index', '5080', 'important');
+        modal('mfModalCat').show();
+        const fondos = document.querySelectorAll('.modal-backdrop');
+        if (fondos.length) fondos[fondos.length - 1].style.setProperty('z-index', '5075', 'important');
+    }
+
+    function verCat(tipo) {
+        catTipo = tipo;
+        const g = tipo === 'gasto';
+        ['gasto', 'ingreso'].forEach(t => $('mfCatVer-' + t).classList.toggle('active', t === tipo));
+        $('mfCatOtraClaseCaja')?.classList.toggle('d-none', !g);
+        $('mfCatLista').innerHTML = '<div class="table-responsive"><table class="table table-sm align-middle small mb-0" data-sin-cabecera-fija><thead class="table-light"><tr><th>Usar</th><th>Nombre</th>' + (g ? '<th>Este gasto…</th>' : '') + '</tr></thead><tbody>'
+            + cats.map((c, i) => c.tipo !== tipo ? '' : '<tr><td><input type="checkbox" class="form-check-input" data-cat="oculta" data-i="' + i + '"' + (c.oculta ? '' : ' checked') + ' aria-label="Usar ' + esc(c.nombre) + '"></td><td><div class="input-group input-group-sm"><span class="input-group-text"><i class="bi ' + esc(c.icono) + '"></i></span><input class="form-control" maxlength="60" data-cat="nombre" data-i="' + i + '" value="' + esc(c.nombre) + '" placeholder="' + esc(c.propia ? '' : c.original) + '" aria-label="Nombre"></div></td>'
+                + (g ? '<td><select class="form-select form-select-sm" data-cat="clase" data-i="' + i + '" aria-label="Qué tanto puede bajarlo">' + Object.entries(C.clases).map(([k, t]) => '<option value="' + k + '"' + (k === c.clase ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></td>' : '') + '</tr>').join('') + '</tbody></table></div>';
+    }
+
+    function catEditada(el) {
+        const c = cats[el.dataset.i];
+        c[el.dataset.cat] = el.dataset.cat === 'oculta' ? !el.checked : el.value;
+        c.cambio = true;
+    }
+
+    /** Pone las opciones nuevas en el formulario abierto y en el filtro, sin perder lo elegido. */
+    function usarCategorias(l) {
+        categorias = l;
+        if ($('mfModalMov')?.classList.contains('show')) opcionesCategoria(campo('mfMovForm', 'tipo').value, $('mfMovCat').value);
+        const f = (C.filtros || []).find(x => x.key === 'categoria');
+        if (f && Array.isArray(f.options)) f.options.splice(0, f.options.length, ...[...new Set(l.map(c => c.nombre))].map(n => ({ v: n, l: n })));
     }
 
     function abrirMov(tipo, r) {
@@ -617,8 +655,21 @@
         if (tarj) $('mfDeudaPlazo').value = '';
         $('mfDeudaCuotaLbl').textContent = tarj ? '¿Cuánto paga al mes? *' : 'Cuota mensual';
         $('mfDeudaNota').textContent = tarj ? 'Lo que compre con esta tarjeta y anote como gasto se suma solo a la deuda. Al pagarla no se cuenta otra vez.'
-            : 'Escriba la cuota o cuántas faltan. Si solo pone cuántas faltan, la cuota se calcula.';
+            : 'Llene solo uno: la cuota mensual o las cuotas que faltan. El otro se calcula. Para cambiar de uno a otro, borre el que llenó.';
+        $('mfDeudaSaldoNota').textContent = tarj ? 'Todo lo que debe en la tarjeta a la fecha, no solo el pago mínimo ni lo vencido.'
+            : 'Todo lo que le falta para terminar de pagar, no solo la cuota de este mes ni lo vencido. En el banco aparece como «saldo de capital».';
+        unoDeDos();
         revisarDeuda();
+    }
+
+    /** Cuota mensual o cuotas que faltan: con una llena, la otra se bloquea. */
+    function unoDeDos() {
+        const c = $('mfDeudaCuota'), p = $('mfDeudaPlazo'), tarj = $('mfDeudaTipo').value === 'tarjeta';
+        if (c.value && p.value) p.value = '';
+        c.disabled = !tarj && !!p.value;
+        p.disabled = !!c.value;
+        c.placeholder = c.disabled ? 'Se calcula' : '';
+        p.placeholder = p.disabled ? 'Se calcula' : '';
     }
 
     /** Avisa al escribir si la cuota no cubre el interés: casi siempre es un dato mal puesto. */
@@ -724,13 +775,40 @@
         nuevo: b => abrirMov(b.dataset.tipo),
         'abrir-mov': b => { const r = filas[b.dataset.i]; r.origen ? verEnlazado(r) : r.tipo === 'pago' || parseFloat(r.monto) === 0 ? verPago(r) : ($('mfModalMov') && abrirMov(r.tipo, r)); },
         'eliminar-mov': async () => { if (await preguntar('¿Eliminar este registro?', 'Sus resultados se calcularán de nuevo.', 'Sí, eliminar')) guardar('eliminarMovimientoAjax', { id: campo('mfMovForm', 'id').value }, 'mfModalMov', 'Eliminado'); },
+        'personalizar-cat': () => abrirCat('gasto'),
+        'ver-cat': b => verCat(b.dataset.tipo),
+        'agregar-cat': async () => {
+            if (ocupado) return;
+            ocupado = true;
+            try {
+                const j = await pedir('crearCategoriaAjax', { tipo: catTipo, nombre: $('mfCatOtra').value, clase: $('mfCatOtraClase').value });
+                usarCategorias(j.categorias);
+                const c = copiaCat(j.categorias.find(x => x.id == j.id)), i = cats.findIndex(x => x.id == j.id);   // lo editado sin guardar se conserva
+                if (i < 0) cats.push(c); else cats[i].oculta = false;
+                $('mfCatOtra').value = '';
+                verCat(catTipo);
+                listo('Agregada');
+            } catch (e) { falla(e); } finally { ocupado = false; }
+        },
+        'guardar-cat': async b => {
+            const l = cats.filter(c => c.cambio).map(c => ({ id: c.id, nombre: c.nombre, clase: c.clase, oculta: c.oculta ? 1 : 0 }));
+            if (!l.length) return modal('mfModalCat').hide();
+            if (ocupado) return;
+            ocupado = b.disabled = true;
+            try {
+                usarCategorias((await pedir('personalizarCategoriasAjax', { cambios: JSON.stringify(l) })).categorias);
+                modal('mfModalCat').hide();
+                listo('Opciones guardadas');
+                await Promise.all([cargarSituacion(), listar(pagina)]);
+            } catch (e) { falla(e); } finally { ocupado = b.disabled = false; }
+        },
         'crear-categoria': async () => {
             if (ocupado) return;
             ocupado = true;
             try {
                 const tipo = campo('mfMovForm', 'tipo').value;
                 const j = await pedir('crearCategoriaAjax', { tipo, nombre: $('mfCatNombre').value, clase: $('mfCatClase').value });
-                categorias = j.categorias;
+                usarCategorias(j.categorias);
                 opcionesCategoria(tipo, j.id);
                 $('mfCatNombre').value = '';
             } catch (e) { falla(e); } finally { ocupado = false; }
@@ -765,6 +843,13 @@
             $('mfFijoDia').value = x.dia;
             $('mfFijoDesc').value = x.descripcion || '';
             modal('mfModalFijo').show();
+        },
+        'eliminar-fijo': async b => {
+            const x = fijos[b.dataset.i], n = Number(x.registrados);
+            const res = await Swal.fire({ icon: 'warning', titleText: '¿Eliminar «' + (x.descripcion || x.categoria) + '»?', showCancelButton: true, confirmButtonText: 'Sí, eliminar', confirmButtonColor: '#dc3545', cancelButtonText: 'Cancelar',
+                text: n ? 'Ya no se repetirá ni saldrá en «Por confirmar».' : 'Ya no se repetirá ni saldrá en «Por confirmar». No tiene nada registrado.',
+                ...(n ? { input: 'checkbox', inputValue: 0, inputPlaceholder: n === 1 ? 'Eliminar también lo que ya registró' : 'Eliminar también los ' + n + ' registros que ya hizo' } : {}) });
+            if (res.isConfirmed) guardar('eliminarFijoAjax', { id: x.id, con_registros: n && res.value ? 1 : 0 }, null, 'Eliminado');
         },
         'terminar-fijo': async () => { if (await preguntar('¿Ya no se repite?', 'Lo que ya registró se conserva.', 'Sí, dejar de repetir')) guardar('terminarFijoAjax', { id: campo('mfFijoForm', 'id').value }, 'mfModalFijo', 'Ya no se repetirá'); },
         'nueva-deuda': () => abrirDeuda(),
@@ -873,7 +958,11 @@
             const ok = await guardar('marcarDocumentoAjax', { documento: d.documento, id_documento: d.id, id_empresa: docsDe.id_empresa, [x.doc]: x.doc === 'incluido' ? (ev.target.checked ? 1 : 0) : ev.target.value }, null, 'Guardado');
             if (!ok) listarDocs();
         }
-        if (ev.target.id === 'mfMovCat') $('mfCatNueva').classList.toggle('d-none', ev.target.value !== 'nueva');
+        if (ev.target.id === 'mfMovCat') {
+            if (ev.target.value === 'personalizar') { ev.target.value = ''; abrirCat(campo('mfMovForm', 'tipo').value); }
+            $('mfCatNueva').classList.toggle('d-none', ev.target.value !== 'nueva');
+        }
+        if (ev.target.dataset.cat) catEditada(ev.target);
         if (ev.target.id === 'mfMovFecha' || ev.target.id === 'mfMovRepetir') ajustarFuturo();
         if (ev.target.id === 'mfDeudaYa') ajustarYaPago();
         if (ev.target.id === 'mfDeudaTipo') ajustarDeuda();
@@ -882,7 +971,7 @@
         if (ev.target.id === 'mfAvisoCorreo' && !await guardar('avisoCorreoAjax', { activo: ev.target.checked ? 1 : 0 }, null, ev.target.checked ? 'Correo activado' : 'Correo apagado')) pintarRecordatorios();
     });
     let espera;
-    raiz.addEventListener('input', ev => { if (['mfDeudaSaldo', 'mfDeudaTasa', 'mfDeudaCuota'].includes(ev.target.id)) revisarDeuda(); if (ev.target.id === 'mfEmpBuscar') { buscaEmpresa = ev.target.value; pintarEnlaces(true); } });
+    raiz.addEventListener('input', ev => { if (['mfDeudaSaldo', 'mfDeudaTasa', 'mfDeudaCuota'].includes(ev.target.id)) revisarDeuda(); if (['mfDeudaCuota', 'mfDeudaPlazo'].includes(ev.target.id)) unoDeDos(); if (ev.target.id === 'mfEmpBuscar') { buscaEmpresa = ev.target.value; pintarEnlaces(true); } });
     $('mfDocsBuscar')?.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(listarDocs, 350); });
 
     document.addEventListener('DOMContentLoaded', () => {

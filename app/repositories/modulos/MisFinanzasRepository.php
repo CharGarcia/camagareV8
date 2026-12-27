@@ -198,25 +198,55 @@ class MisFinanzasRepository extends BaseRepository
     }
 
     /** Generales + propias del usuario. */
+    /** ¿Ya se aplicó database/2026-12-31_mis_finanzas_categorias.sql? */
+    public function conCategorias(): bool
+    {
+        return $this->tablaExiste('mf_categorias_ajustes');
+    }
+
+    /** Las categorías como las ve la persona: las generales con sus cambios y las propias. Se usa como tabla. */
+    private function sqlCategorias(int $idUsuario): string
+    {
+        $cols = 'k.id, k.id_usuario, k.codigo, k.tipo, k.icono, k.orden, k.nombre AS original, k.clase AS clase_original';
+        return $this->conCategorias()
+            ? "(SELECT {$cols}, COALESCE(j.nombre, k.nombre) AS nombre, COALESCE(j.clase, k.clase) AS clase, COALESCE(j.oculta, false) AS oculta
+                  FROM mf_categorias k LEFT JOIN mf_categorias_ajustes j ON j.id_categoria = k.id AND j.id_usuario = {$idUsuario} AND j.eliminado = false
+                 WHERE (k.id_usuario IS NULL OR k.id_usuario = {$idUsuario}) AND k.eliminado = false)"
+            : "(SELECT {$cols}, k.nombre, k.clase, false AS oculta
+                  FROM mf_categorias k WHERE (k.id_usuario IS NULL OR k.id_usuario = {$idUsuario}) AND k.eliminado = false)";
+    }
+
     public function categorias(int $idUsuario): array
     {
-        return $this->filas('SELECT id, codigo, tipo, clase, nombre, icono, (id_usuario IS NOT NULL) AS propia
-                               FROM mf_categorias
-                              WHERE (id_usuario IS NULL OR id_usuario = :u) AND eliminado = false
-                              ORDER BY tipo, orden, nombre', [':u' => $idUsuario]);
+        return $this->filas('SELECT c.id, c.codigo, c.tipo, c.clase, c.nombre, c.icono, c.oculta, c.original, (c.id_usuario IS NOT NULL) AS propia
+                               FROM ' . $this->sqlCategorias($idUsuario) . ' c ORDER BY c.tipo, c.orden, c.nombre', []);
+    }
+
+    /** Guarda los cambios de la persona: en su propia categoría, o aparte si es una general. */
+    public function guardarCategoria(int $idUsuario, array $c, string $nombre, ?string $clase, bool $oculta): void
+    {
+        if ($c['propia']) {
+            $this->actualizar('mf_categorias', (int) $c['id'], $idUsuario, ['nombre' => $nombre, 'clase' => $clase]);
+        }
+        $st = $this->db->prepare('INSERT INTO mf_categorias_ajustes (id_usuario, id_categoria, nombre, clase, oculta, created_by)
+                                   SELECT :u, k.id, CASE WHEN k.id_usuario IS NULL THEN NULLIF(CAST(:n AS varchar), k.nombre) END,
+                                          CASE WHEN k.id_usuario IS NULL THEN NULLIF(CAST(:c AS varchar), k.clase) END, CAST(:o AS boolean), :u2
+                                     FROM mf_categorias k WHERE k.id = :id
+                                   ON CONFLICT (id_usuario, id_categoria) WHERE eliminado = false
+                                   DO UPDATE SET nombre = EXCLUDED.nombre, clase = EXCLUDED.clase, oculta = EXCLUDED.oculta,
+                                                 updated_at = CURRENT_TIMESTAMP, updated_by = EXCLUDED.created_by');
+        $st->execute([':u' => $idUsuario, ':n' => $nombre, ':c' => $clase, ':o' => $oculta ? 't' : 'f', ':u2' => $idUsuario, ':id' => (int) $c['id']]);
     }
 
     public function categoria(int $id, int $idUsuario): ?array
     {
-        return $this->fila('SELECT id, codigo, tipo, clase, nombre FROM mf_categorias
-                             WHERE id = :id AND (id_usuario IS NULL OR id_usuario = :u) AND eliminado = false', [':id' => $id, ':u' => $idUsuario]);
+        return $this->fila('SELECT c.id, c.codigo, c.tipo, c.clase, c.nombre FROM ' . $this->sqlCategorias($idUsuario) . ' c WHERE c.id = :id', [':id' => $id]);
     }
 
     public function categoriaPorNombre(string $tipo, string $nombre, int $idUsuario): ?array
     {
-        return $this->fila('SELECT id FROM mf_categorias WHERE tipo = :t AND lower(nombre) = lower(:n)
-                               AND (id_usuario IS NULL OR id_usuario = :u) AND eliminado = false LIMIT 1',
-            [':t' => $tipo, ':n' => $nombre, ':u' => $idUsuario]);
+        return $this->fila('SELECT c.id, c.nombre, c.clase, c.oculta, (c.id_usuario IS NOT NULL) AS propia FROM ' . $this->sqlCategorias($idUsuario) . ' c
+                             WHERE c.tipo = :t AND lower(c.nombre) = lower(:n) LIMIT 1', [':t' => $tipo, ':n' => $nombre]);
     }
 
     public function crearCategoria(int $idUsuario, array $datos): int
@@ -327,7 +357,7 @@ class MisFinanzasRepository extends BaseRepository
     {
         [$where, $p] = $this->whereListado($idUsuario, $buscar, $mes, $tipo);
         $desde = 'FROM ' . $this->origen() . '
-                  LEFT JOIN mf_categorias c ON c.id = m.id_categoria
+                  LEFT JOIN ' . $this->sqlCategorias($idUsuario) . ' c ON c.id = m.id_categoria
                   LEFT JOIN mf_deudas d ON d.id = m.id_deuda ' . $where;
         $tot = $this->fila("SELECT COUNT(*) AS n,
                                    COALESCE(SUM(m.monto) FILTER (WHERE m.tipo = 'ingreso'), 0) AS ingresos,
@@ -350,22 +380,26 @@ class MisFinanzasRepository extends BaseRepository
 
     // ─── Fijos ─────────────────────────────────────────────────────────────
 
-    private const SQL_FIJO = "SELECT f.id, f.tipo, f.id_categoria, f.id_deuda, f.descripcion, f.monto, f.dia,
+    private function sqlFijo(int $idUsuario): string
+    {
+        return "SELECT f.id, f.tipo, f.id_categoria, f.id_deuda, f.descripcion, f.monto, f.dia,
                                      to_char(f.desde, 'YYYY-MM') AS desde, to_char(f.hasta, 'YYYY-MM') AS hasta,
-                                     c.nombre AS categoria, c.icono, c.clase, d.nombre AS tarjeta
+                                     c.nombre AS categoria, c.icono, c.clase, d.nombre AS tarjeta,
+                                     (SELECT count(*) FROM mf_movimientos mm WHERE mm.id_fijo = f.id AND mm.id_usuario = f.id_usuario AND mm.eliminado = false AND mm.monto > 0) AS registrados
                                 FROM mf_fijos f
-                                JOIN mf_categorias c ON c.id = f.id_categoria
+                                JOIN {$this->sqlCategorias($idUsuario)} c ON c.id = f.id_categoria
                                 LEFT JOIN mf_deudas d ON d.id = f.id_deuda
                                WHERE f.id_usuario = :u AND f.eliminado = false";
+    }
 
     public function fijos(int $idUsuario): array
     {
-        return $this->filas(self::SQL_FIJO . ' ORDER BY f.tipo DESC, f.dia, f.id', [':u' => $idUsuario]);
+        return $this->filas($this->sqlFijo($idUsuario) . ' ORDER BY f.tipo DESC, f.dia, f.id', [':u' => $idUsuario]);
     }
 
     public function fijo(int $id, int $idUsuario): ?array
     {
-        return $this->fila(self::SQL_FIJO . ' AND f.id = :id', [':u' => $idUsuario, ':id' => $id]);
+        return $this->fila($this->sqlFijo($idUsuario) . ' AND f.id = :id', [':u' => $idUsuario, ':id' => $id]);
     }
 
     public function crearFijo(int $idUsuario, array $datos): int
@@ -381,6 +415,16 @@ class MisFinanzasRepository extends BaseRepository
     public function eliminarFijo(int $id, int $idUsuario): bool
     {
         return $this->eliminar('mf_fijos', $id, $idUsuario);
+    }
+
+    /** Al eliminar un fijo: sus registros se eliminan también, o quedan sueltos. Los «este mes no» siempre se van. */
+    public function soltarMovimientosDeFijo(int $idFijo, int $idUsuario, bool $eliminar): void
+    {
+        $p = ['usr' => $idUsuario, 'f' => $idFijo, 'u' => $idUsuario];
+        $this->db->prepare('UPDATE mf_movimientos SET eliminado = true, deleted_at = CURRENT_TIMESTAMP, deleted_by = :usr
+                              WHERE id_fijo = :f AND id_usuario = :u AND eliminado = false' . ($eliminar ? '' : ' AND monto = 0'))->execute($p);
+        $this->db->prepare('UPDATE mf_movimientos SET id_fijo = NULL, updated_at = CURRENT_TIMESTAMP, updated_by = :usr
+                              WHERE id_fijo = :f AND id_usuario = :u AND eliminado = false')->execute($p);
     }
 
     public function fijoRegistrado(int $idFijo, int $idUsuario, string $periodo): bool

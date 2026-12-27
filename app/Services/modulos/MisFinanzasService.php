@@ -105,9 +105,56 @@ class MisFinanzasService
         return $this->escribir($idUsuario, function () use ($idUsuario, $tipo, $nombre, $clase): array {
             // Ya existe con ese nombre (general o propia): se usa esa.
             if ($c = $this->repo->categoriaPorNombre($tipo, $nombre, $idUsuario)) {
+                if ($c['oculta']) {
+                    $this->repo->guardarCategoria($idUsuario, $c, $c['nombre'], $c['clase'], false);
+                    return ['ACTUALIZAR', 'mf_categorias', (int) $c['id']];
+                }
                 return [null, '', (int) $c['id']];
             }
             return ['CREAR', 'mf_categorias', $this->repo->crearCategoria($idUsuario, ['tipo' => $tipo, 'clase' => $clase, 'nombre' => $nombre, 'icono' => 'bi-tag'])];
+        });
+    }
+
+    public function conCategorias(): bool
+    {
+        return $this->repo->conCategorias();
+    }
+
+    /** Personaliza varias opciones a la vez: nombre (vacío = el original), clase y si se ofrece al registrar. */
+    public function personalizarCategorias(int $idUsuario, mixed $cambios): void
+    {
+        $cambios = is_array($cambios) ? $cambios : json_decode((string) $cambios, true);
+        if (!is_array($cambios) || !$cambios) {
+            throw new \InvalidArgumentException('No hay cambios que guardar.');
+        }
+        $this->escribir($idUsuario, function () use ($idUsuario, $cambios): array {
+            $cats = array_column($this->repo->categorias($idUsuario), null, 'id');
+            $tocadas = [];
+            foreach ($cambios as $x) {
+                $id = (int) ($x['id'] ?? 0);
+                $c = $cats[$id] ?? self::noExiste();
+                $n = trim((string) ($x['nombre'] ?? ''));
+                $cats[$id]['nombre'] = $n === '' && !$c['propia'] ? $c['original'] : $this->rules->nombre($n, 60);
+                $cats[$id]['clase']  = $c['tipo'] === 'gasto' ? $this->rules->opcion($x['clase'] ?? '', MisFinanzasRules::CLASES, 'Indique si es un gasto que se puede bajar.') : null;
+                $cats[$id]['oculta'] = !empty($x['oculta']);
+                $tocadas[$id] = true;
+            }
+            $nombres = $visibles = [];
+            foreach ($cats as $c) {
+                $k = $c['tipo'] . '|' . mb_strtolower($c['nombre']);
+                if (isset($nombres[$k])) {
+                    throw new \InvalidArgumentException('Hay dos opciones con el nombre «' . $c['nombre'] . '»' . ($c['oculta'] || $nombres[$k] ? ' (una está escondida)' : '') . '. Cambie una.');
+                }
+                $nombres[$k] = (bool) $c['oculta'];
+                $visibles[$c['tipo']] = ($visibles[$c['tipo']] ?? 0) + ($c['oculta'] ? 0 : 1);
+            }
+            if (in_array(0, $visibles, true)) {
+                throw new \InvalidArgumentException('Deje al menos una opción de gastos y una de ingresos.');
+            }
+            foreach (array_keys($tocadas) as $id) {
+                $this->repo->guardarCategoria($idUsuario, $cats[$id], $cats[$id]['nombre'], $cats[$id]['clase'], $cats[$id]['oculta']);
+            }
+            return ['ACTUALIZAR', 'mf_categorias', (int) array_key_first($tocadas)];
         });
     }
 
@@ -262,6 +309,16 @@ class MisFinanzasService
         $this->escribir($idUsuario, function () use ($idUsuario, $id, $monto, $dia, $d): array {
             $this->repo->actualizarFijo($id, $idUsuario, ['monto' => $monto, 'dia' => $dia, 'descripcion' => $this->rules->texto($d['descripcion'] ?? null, 200)]) || self::noExiste();
             return ['ACTUALIZAR', 'mf_fijos', $id];
+        });
+    }
+
+    /** Lo anotó por error: desaparece de los fijos, con o sin lo que ya registró. */
+    public function eliminarFijo(int $idUsuario, int $id, bool $conRegistros): void
+    {
+        $this->escribir($idUsuario, function () use ($idUsuario, $id, $conRegistros): array {
+            $this->repo->eliminarFijo($id, $idUsuario) || self::noExiste();
+            $this->repo->soltarMovimientosDeFijo($id, $idUsuario, $conRegistros);
+            return ['ELIMINAR', 'mf_fijos', $id];
         });
     }
 
