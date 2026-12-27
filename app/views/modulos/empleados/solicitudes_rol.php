@@ -10,10 +10,10 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES);
 ?>
 <div class="modal fade" id="modalSolicitudesRol" tabindex="-1" aria-labelledby="solicitudesRolTitulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
-        <div class="modal-content">
-            <div class="modal-header py-2">
-                <h6 class="modal-title fw-bold" id="solicitudesRolTitulo">Solicitudes para ver el rol de pagos</h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        <div class="modal-content shadow-lg border-0">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fw-bold" id="solicitudesRolTitulo"><i class="bi bi-person-check me-2 text-primary"></i>Solicitudes para ver el rol de pagos</h5>
+                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
                 <p class="small text-muted">Apruebe solo si está seguro de que el usuario es ese empleado: podrá ver los pagos que la empresa le hace.</p>
@@ -31,6 +31,7 @@ $h = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES);
                 </div>
                 <?php endforeach; ?>
             </div>
+            <div class="modal-footer bg-light border-top p-2"><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"><i class="fa-solid fa-xmark me-1"></i>Cerrar</button></div>
         </div>
     </div>
 </div>

@@ -26,32 +26,65 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
 ?>
 <script>document.body.classList.add('cmg-no-app-shell');</script>
 <style>
-    .mfin-tabs { flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; }
-    .mfin-tabs .nav-link { font-weight:600; font-size:.9rem; white-space:nowrap; }
+    #modulo-mis-finanzas .mfin-scroll { overflow-x:auto; }
+    #modulo-mis-finanzas .mfin-scroll thead th { background:#f8f9fa; box-shadow:0 1px 0 #dee2e6; white-space:nowrap; }
+    .mfin-tabla { font-size:.82rem; margin-bottom:0; vertical-align:middle; }
+    .mfin-tabla > * > tr > :first-child { padding-left:1rem; }
+    .mfin-tabla > * > tr > :last-child { padding-right:1rem; }
+    .mfin-tabs .nav-link { font-weight:600; font-size:.85rem; white-space:nowrap; }
     .mfin-tabs .nav-link.active { border-bottom:3px solid var(--bs-primary); }
-    #modulo-mis-finanzas .mfin-scroll { overflow-x:auto; max-height:none !important; height:auto !important; overflow-y:visible !important; }
-    .mfin-luz { width:56px; height:56px; border-radius:50%; flex:0 0 56px; display:flex; align-items:center; justify-content:center; font-size:1.6rem; color:#fff; }
-    .mfin-cifra { font-size:1.35rem; font-weight:700; line-height:1.2; }
+    .mfin-titulo { font-size:.95rem; font-weight:700; }
+    .mfin-luz { width:48px; height:48px; border-radius:50%; flex:0 0 48px; display:flex; align-items:center; justify-content:center; font-size:1.4rem; }
     .mfin-fila { cursor:pointer; }
-    .mfin-barra { height:7px; }
+    .mfin-barra { height:6px; }
     .mfin-num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    @media (max-width: 767.98px) {
+        .mfin-tabs { flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; }
+        #modulo-mis-finanzas .mfin-scroll { max-height:none !important; height:auto !important; overflow-y:visible !important; }
+    }
 </style>
 <?= PreferenciasHelper::renderEstilosColumnasOcultas($vistaConfig) ?>
 
-<div class="container-fluid pt-0 pb-4 px-2 px-md-3" id="modulo-mis-finanzas">
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-        <h5 class="mb-0 fw-bold"><i class="bi bi-wallet2 me-2 text-success"></i>Mis Finanzas
-            <i class="bi bi-lock-fill text-muted small ms-1" title="Solo usted ve esta información. Ni el administrador ni el superadministrador la ven en el sistema." role="img" aria-label="Información privada"></i></h5>
-        <?php if ($disponible && $perm['crear']): ?>
-        <div class="d-flex gap-2">
-            <button type="button" class="btn btn-success btn-sm px-3" data-mf="nuevo" data-tipo="ingreso"><i class="bi bi-plus-lg me-1"></i>Ingreso</button>
-            <button type="button" class="btn btn-danger btn-sm px-3" data-mf="nuevo" data-tipo="gasto"><i class="bi bi-dash-lg me-1"></i>Gasto</button>
+<div class="container-fluid pt-0 pb-3 px-0 px-md-3" id="modulo-mis-finanzas">
+
+    <!-- ── Tarjeta de control fija (título, botones e indicadores del mes) ── -->
+    <div class="card cmg-control-card border-0 shadow-sm rounded-3 mb-3">
+        <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="mb-0 fw-bold"><i class="bi bi-wallet2 me-2 text-success"></i>Mis Finanzas
+                <i class="bi bi-lock-fill text-muted small ms-1" title="Solo usted ve esta información. Ni el administrador ni el superadministrador la ven en el sistema." role="img" aria-label="Información privada"></i></h5>
+            <?php if ($disponible && $perm['crear']): ?>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-primary btn-sm px-3 shadow-sm" data-mf="nuevo" data-tipo="ingreso"><i class="bi bi-plus-lg me-1"></i>Ingreso</button>
+                <button type="button" class="btn btn-primary btn-sm px-3 shadow-sm" data-mf="nuevo" data-tipo="gasto"><i class="bi bi-plus-lg me-1"></i>Gasto</button>
+            </div>
+            <?php endif; ?>
+        </div>
+        <?php if ($disponible): ?>
+        <div class="card-footer bg-white border-top-0 py-2 px-3">
+            <div class="cmg-control-card__stats">
+                <?php foreach ([
+                    ['estado', 'bi-speedometer2', 'secondary', 'Cómo está'],
+                    ['entra', 'bi-arrow-down-circle', 'success', 'Entra este mes'],
+                    ['sale', 'bi-arrow-up-circle', 'danger', 'Sale este mes'],
+                    ['queda', 'bi-wallet2', 'primary', 'Puede gastar'],
+                    ['debe', 'bi-credit-card', 'warning', 'Debe'],
+                    ['ahorros', 'bi-piggy-bank', 'info', 'Ahorros'],
+                ] as [$k, $icono, $color, $texto]): ?>
+                <div class="cmg-control-card__stat">
+                    <i class="bi <?= $icono ?> bg-<?= $color ?> bg-opacity-10 text-<?= $color ?>" id="mfKpiIco-<?= $k ?>"></i>
+                    <div>
+                        <div class="cmg-control-card__stat-value" id="mfKpi-<?= $k ?>">—</div>
+                        <div class="cmg-control-card__stat-label" id="mfKpiLbl-<?= $k ?>"><?= $texto ?></div>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
         </div>
         <?php endif; ?>
     </div>
 
     <?php if (!$disponible): ?>
-        <div class="alert alert-warning">Falta aplicar en la base de datos el archivo <code>database/2026-12-27_mis_finanzas.sql</code>.</div>
+        <div class="alert alert-warning shadow-sm rounded-3"><i class="bi bi-exclamation-triangle me-2"></i>Falta aplicar en la base de datos el archivo <code>database/2026-12-27_mis_finanzas.sql</code>.</div>
     <?php else: ?>
     <ul class="nav nav-tabs mfin-tabs mb-3" id="mfTabs" role="tablist">
         <?php $pestanas = ['situacion' => ['bi-speedometer2', 'Mi situación'], 'movimientos' => ['bi-list-ul', 'Movimientos'], 'deudas' => ['bi-credit-card', 'Deudas'],
@@ -70,22 +103,32 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
 
         <div class="tab-pane fade" id="mfPane-movimientos" role="tabpanel" aria-labelledby="mfTab-movimientos">
             <div class="card border-0 shadow-sm rounded-3 mb-3 d-none" id="mfFijosCard">
-                <div class="card-header bg-white py-2 px-3 fw-bold small"><i class="bi bi-arrow-repeat me-1 text-primary"></i>Se repiten cada mes</div>
-                <div class="card-body p-0"><div class="mfin-scroll"><table class="table table-sm table-hover mb-0 small"><tbody id="mfFijos"></tbody></table></div></div>
+                <div class="card-header bg-white border-bottom py-2 px-3 mfin-titulo"><i class="bi bi-arrow-repeat me-2 text-primary"></i>Se repiten cada mes</div>
+                <div class="card-body p-0"><div class="mfin-scroll"><table class="table table-sm table-hover mfin-tabla" data-sin-cabecera-fija><thead class="table-light"><tr><th>Concepto</th><th>Tipo</th><th>Día</th><th class="text-end">Valor</th></tr></thead><tbody id="mfFijos"></tbody></table></div></div>
             </div>
             <div class="card border-0 shadow-sm rounded-3">
-                <div class="card-header bg-white py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div class="d-flex flex-wrap gap-2 align-items-center">
-                        <input type="search" id="mfBuscar" class="form-control form-control-sm" style="width:240px;" maxlength="200" placeholder="Buscar categoría o descripción" aria-label="Buscar">
-                        <select id="mfMes" class="form-select form-select-sm" style="width:155px;" aria-label="Mes"><option value="">Todos los meses</option></select>
-                        <select id="mfTipo" class="form-select form-select-sm" style="width:150px;" aria-label="Tipo">
-                            <option value="">Todos</option>
-                            <?php foreach ($tipos as $k => $t): ?><option value="<?= $e($k) ?>"><?= $e($t) ?></option><?php endforeach; ?>
-                        </select>
-                        <div class="btn-group btn-group-sm">
+                        <?php // Buscador estándar (FiltrosModal). Las claves deben existir en MisFinanzasRepository::whereListado().
+                        $opciones = static fn (array $l): array => array_map(static fn ($v, $t): array => ['v' => (string) $v, 'l' => $t], array_keys($l), $l);
+                        $nombres = array_values(array_unique(array_column($categorias, 'nombre')));
+                        $tM = 'Movimiento';
+                        $filtrosMf = [
+                            ['tab' => $tM, 'key' => 'fecha', 'label' => 'Fecha', 'icon' => 'bi-calendar-event', 'type' => 'date_range', 'grupo' => 'Movimiento', 'col' => 6, 'atajos' => true],
+                            ['tab' => $tM, 'key' => 'monto', 'label' => 'Valor', 'icon' => 'bi-currency-dollar', 'type' => 'number_range', 'grupo' => 'Movimiento', 'col' => 6],
+                            ['tab' => $tM, 'key' => 'tipo', 'label' => 'Tipo', 'icon' => 'bi-tag', 'type' => 'select', 'grupo' => 'Movimiento', 'col' => 4, 'options' => $opciones($tipos)],
+                            ['tab' => $tM, 'key' => 'categoria', 'label' => 'Categoría', 'icon' => 'bi-list-ul', 'type' => 'select', 'grupo' => 'Movimiento', 'col' => 4, 'options' => $opciones(array_combine($nombres, $nombres))],
+                            ['tab' => $tM, 'key' => 'descripcion', 'label' => 'Descripción', 'icon' => 'bi-card-text', 'type' => 'text', 'grupo' => 'Movimiento', 'col' => 4],
+                        ];
+                        ?>
+                        <link rel="stylesheet" href="<?= $base ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
+                        <script src="<?= $base ?>/js/components/filtros_modal.js?v=<?= asset_ver('/js/components/filtros_modal.js') ?>"></script>
+                        <div id="fmBuscadorMF"></div>
+                        <input type="hidden" id="mfBuscar" value="">
+                        <div id="fmExtraMF" class="btn-group btn-group-sm">
                             <?= PreferenciasHelper::renderDropdownColumnas($columnas, $vistaConfig, $rutaModulo) ?>
-                            <a id="mfPdf" href="<?= $e($url) ?>/export-pdf" class="btn btn-outline-danger" title="Descargar PDF"><i class="bi bi-file-earmark-pdf"></i></a>
-                            <a id="mfExcel" href="<?= $e($url) ?>/export-excel" class="btn btn-outline-success" title="Descargar Excel"><i class="bi bi-file-earmark-spreadsheet"></i></a>
+                            <a id="mfPdf" href="<?= $e($url) ?>/export-pdf" class="btn btn-outline-danger" title="Descargar PDF"><i class="bi bi-file-earmark-pdf"></i><span class="d-none d-md-inline"> PDF</span></a>
+                            <a id="mfExcel" href="<?= $e($url) ?>/export-excel" class="btn btn-outline-success" title="Descargar Excel"><i class="bi bi-file-earmark-spreadsheet"></i><span class="d-none d-md-inline"> Excel</span></a>
                         </div>
                     </div>
                     <div class="d-flex align-items-center gap-3">
@@ -97,16 +140,16 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                     </div>
                 </div>
                 <div class="card-body p-0"><div class="mfin-scroll">
-                    <table class="table table-hover table-sm mb-0" style="font-size:.85rem;">
+                    <table class="table table-hover table-sm mfin-tabla">
                         <thead class="table-light"><tr>
                             <?php foreach ($columnas as $k => $t): ?>
-                            <th class="sortable-header text-nowrap<?= $k === 'monto' ? ' text-end pe-3' : '' ?><?= $k === 'fecha' ? ' ps-3' : '' ?>" role="button" data-sort="<?= $k ?>" data-col="<?= $k ?>"><?= $t ?> <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                            <th class="sortable-header text-nowrap<?= $k === 'monto' ? ' text-end' : '' ?>" role="button" data-sort="<?= $k ?>" data-col="<?= $k ?>"><?= $t ?> <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
                             <?php endforeach; ?>
                         </tr></thead>
                         <tbody id="mfFilas"></tbody>
                     </table>
                 </div></div>
-                <div class="card-footer bg-white small d-flex flex-wrap gap-3 px-3 py-2" id="mfTotales"></div>
+                <div class="card-footer bg-white border-top small d-flex flex-wrap gap-3 px-3 py-2" id="mfTotales"></div>
             </div>
         </div>
 
@@ -116,10 +159,11 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
             <div class="row g-3">
                 <div class="col-lg-4">
                     <form id="mfSimForm" class="card border-0 shadow-sm rounded-3" autocomplete="off">
-                        <div class="card-body">
+                        <div class="card-header bg-white border-bottom py-2 px-3 mfin-titulo"><i class="bi bi-question-circle me-2 text-primary"></i>¿Qué pasa si…?</div>
+                        <div class="card-body p-3">
                             <p class="small text-muted mb-3">Consulte antes de decidir. Nada se guarda mientras usted no lo confirme.</p>
                             <div class="mb-2">
-                                <label class="<?= $lbl ?>" for="mfSimTipo">¿Qué pasa si…?</label>
+                                <label class="<?= $lbl ?>" for="mfSimTipo">Consulta</label>
                                 <select id="mfSimTipo" name="tipo" class="form-select form-select-sm">
                                     <?php foreach ($consultas as $k => $t): ?><option value="<?= $e($k) ?>"><?= $e($t) ?></option><?php endforeach; ?>
                                 </select>
@@ -143,7 +187,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                                 <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfSimIngreso" name="ingreso" type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control"></div>
                                 <div class="form-text">Aún no ha anotado sus ingresos. Se usa solo para esta consulta.</div>
                             </div>
-                            <button type="submit" class="btn btn-primary btn-sm w-100 mt-2"><i class="bi bi-calculator me-1"></i>Ver qué pasaría</button>
+                            <button type="submit" class="btn btn-primary btn-sm w-100 mt-2 shadow-sm"><i class="bi bi-calculator me-1"></i>Ver qué pasaría</button>
                         </div>
                     </form>
                 </div>
@@ -162,22 +206,29 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
     <?php if ($conEnlaces): ?>
     <!-- Documentos de un enlace -->
     <div class="modal fade" id="mfModalDocs" tabindex="-1" aria-labelledby="mfDocsTitulo" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable"><div class="modal-content">
-            <div class="modal-header py-2"><h6 class="modal-title fw-bold" id="mfDocsTitulo"></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable"><div class="modal-content shadow-lg border-0">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fw-bold"><i class="bi bi-link-45deg me-2 text-primary"></i><span id="mfDocsTitulo"></span></h5>
+                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
             <div class="modal-body">
-                <input type="search" id="mfDocsBuscar" class="form-control form-control-sm mb-2" maxlength="100" placeholder="Buscar por nombre o número" aria-label="Buscar documento">
-                <div class="mfin-scroll"><table class="table table-sm small mb-0 align-middle"><thead><tr><th>Cuenta</th><th>Fecha</th><th>Documento</th><th class="text-end">Total</th><th>Categoría</th></tr></thead><tbody id="mfDocsFilas"></tbody></table></div>
+                <div class="input-group input-group-sm mb-2"><span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span><input type="search" id="mfDocsBuscar" class="form-control shadow-none" maxlength="100" placeholder="Buscar por nombre o número" aria-label="Buscar documento"></div>
+                <div class="mfin-scroll border rounded"><table class="table table-sm table-hover mfin-tabla"><thead class="table-light"><tr><th>Cuenta</th><th>Fecha</th><th>Documento</th><th class="text-end">Total</th><th>Categoría</th></tr></thead><tbody id="mfDocsFilas"></tbody></table></div>
                 <div class="form-text">Se muestran los 60 más recientes. Use el buscador para encontrar otros.</div>
             </div>
+            <div class="modal-footer bg-light border-top p-2"><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"><i class="fa-solid fa-xmark me-1"></i>Cerrar</button></div>
         </div></div>
     </div>
     <?php endif; ?>
 
     <?php if ($puedeGuardar): ?>
     <!-- Ingreso o gasto -->
-    <div class="modal fade" id="mfModalMov" tabindex="-1" aria-labelledby="mfMovTitulo" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered"><form class="modal-content" id="mfMovForm" autocomplete="off">
-            <div class="modal-header py-2"><h6 class="modal-title fw-bold" id="mfMovTitulo"></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal fade" id="mfModalMov" tabindex="-1" data-bs-backdrop="static" aria-labelledby="mfMovTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><form class="modal-content shadow-lg border-0" id="mfMovForm" autocomplete="off">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fw-bold"><i class="bi bi-cash-stack me-2 text-primary"></i><span id="mfMovTitulo"></span></h5>
+                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
             <div class="modal-body">
                 <input type="hidden" name="id"><input type="hidden" name="tipo">
                 <div class="row g-2">
@@ -203,17 +254,23 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                         <label class="form-check-label small" for="mfMovRepetir">Se repite cada mes</label></div></div>
                 </div>
             </div>
-            <div class="modal-footer py-2 justify-content-between">
-                <div><?php if ($perm['eliminar']): ?><button type="button" class="btn btn-outline-danger btn-sm" id="mfMovEliminar" data-mf="eliminar-mov"><i class="bi bi-trash me-1"></i>Eliminar</button><?php endif; ?></div>
-                <div class="d-flex gap-2"><button type="button" class="btn btn-light border btn-sm" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary btn-sm">Guardar</button></div>
+            <div class="modal-footer justify-content-between bg-light border-top p-2">
+                <div><?php if ($perm['eliminar']): ?><button type="button" class="btn btn-outline-danger btn-sm px-3" id="mfMovEliminar" data-mf="eliminar-mov"><i class="bi bi-trash3 me-1"></i>Eliminar</button><?php endif; ?></div>
+                <div>
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"><i class="fa-solid fa-xmark me-1"></i>Cancelar</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-4 shadow-sm"><i class="bi bi-check2-circle me-1"></i>Guardar</button>
+                </div>
             </div>
         </form></div>
     </div>
 
     <!-- Confirmar un pendiente o registrar un pago -->
-    <div class="modal fade" id="mfModalPago" tabindex="-1" aria-labelledby="mfPagoTitulo" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-sm"><form class="modal-content" id="mfPagoForm" autocomplete="off">
-            <div class="modal-header py-2"><h6 class="modal-title fw-bold" id="mfPagoTitulo"></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal fade" id="mfModalPago" tabindex="-1" data-bs-backdrop="static" aria-labelledby="mfPagoTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm"><form class="modal-content shadow-lg border-0" id="mfPagoForm" autocomplete="off">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fw-bold"><i class="bi bi-check2-square me-2 text-primary"></i><span id="mfPagoTitulo"></span></h5>
+                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
             <div class="modal-body">
                 <input type="hidden" name="id"><input type="hidden" name="periodo">
                 <div class="mb-2"><label class="<?= $lbl ?>" for="mfPagoMonto">Valor *</label>
@@ -221,17 +278,20 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                 <div><label class="<?= $lbl ?>" for="mfPagoFecha">Fecha *</label><input id="mfPagoFecha" name="fecha" type="date" max="<?= date('Y-m-d') ?>" class="form-control form-control-sm" required></div>
                 <div class="form-text" id="mfPagoNota"></div>
             </div>
-            <div class="modal-footer py-2 justify-content-between">
+            <div class="modal-footer justify-content-between bg-light border-top p-2">
                 <button type="button" class="btn btn-outline-secondary btn-sm" id="mfPagoOmitir" data-mf="omitir">Este mes no</button>
-                <button type="submit" class="btn btn-primary btn-sm ms-auto">Guardar</button>
+                <button type="submit" class="btn btn-primary btn-sm px-4 shadow-sm ms-auto"><i class="bi bi-check2-circle me-1"></i>Guardar</button>
             </div>
         </form></div>
     </div>
 
     <!-- Fijo de cada mes -->
-    <div class="modal fade" id="mfModalFijo" tabindex="-1" aria-labelledby="mfFijoTitulo" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-sm"><form class="modal-content" id="mfFijoForm" autocomplete="off">
-            <div class="modal-header py-2"><h6 class="modal-title fw-bold" id="mfFijoTitulo"></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal fade" id="mfModalFijo" tabindex="-1" data-bs-backdrop="static" aria-labelledby="mfFijoTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm"><form class="modal-content shadow-lg border-0" id="mfFijoForm" autocomplete="off">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fw-bold"><i class="bi bi-arrow-repeat me-2 text-primary"></i><span id="mfFijoTitulo"></span></h5>
+                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
             <div class="modal-body">
                 <input type="hidden" name="id">
                 <div class="mb-2"><label class="<?= $lbl ?>" for="mfFijoMonto">Valor de cada mes *</label>
@@ -239,17 +299,20 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                 <div class="mb-2"><label class="<?= $lbl ?>" for="mfFijoDia">Día del mes *</label><input id="mfFijoDia" name="dia" type="number" min="1" max="31" inputmode="numeric" class="form-control form-control-sm" required></div>
                 <div><label class="<?= $lbl ?>" for="mfFijoDesc">Descripción</label><input id="mfFijoDesc" name="descripcion" class="form-control form-control-sm" maxlength="200"></div>
             </div>
-            <div class="modal-footer py-2 justify-content-between">
+            <div class="modal-footer justify-content-between bg-light border-top p-2">
                 <button type="button" class="btn btn-outline-danger btn-sm" data-mf="terminar-fijo">Ya no se repite</button>
-                <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+                <button type="submit" class="btn btn-primary btn-sm px-4 shadow-sm"><i class="bi bi-check2-circle me-1"></i>Guardar</button>
             </div>
         </form></div>
     </div>
 
     <!-- Deuda -->
-    <div class="modal fade" id="mfModalDeuda" tabindex="-1" aria-labelledby="mfDeudaTitulo" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered"><form class="modal-content" id="mfDeudaForm" autocomplete="off">
-            <div class="modal-header py-2"><h6 class="modal-title fw-bold" id="mfDeudaTitulo"></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal fade" id="mfModalDeuda" tabindex="-1" data-bs-backdrop="static" aria-labelledby="mfDeudaTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><form class="modal-content shadow-lg border-0" id="mfDeudaForm" autocomplete="off">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fw-bold"><i class="bi bi-credit-card me-2 text-primary"></i><span id="mfDeudaTitulo"></span></h5>
+                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
             <div class="modal-body">
                 <input type="hidden" name="id">
                 <div class="row g-2">
@@ -266,9 +329,12 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                 </div>
                 <div class="form-text mt-2" id="mfDeudaNota"></div>
             </div>
-            <div class="modal-footer py-2 justify-content-between">
-                <div><?php if ($perm['eliminar']): ?><button type="button" class="btn btn-outline-danger btn-sm" id="mfDeudaEliminar" data-mf="eliminar-deuda"><i class="bi bi-trash me-1"></i>Eliminar</button><?php endif; ?></div>
-                <div class="d-flex gap-2"><button type="button" class="btn btn-light border btn-sm" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary btn-sm">Guardar</button></div>
+            <div class="modal-footer justify-content-between bg-light border-top p-2">
+                <div><?php if ($perm['eliminar']): ?><button type="button" class="btn btn-outline-danger btn-sm px-3" id="mfDeudaEliminar" data-mf="eliminar-deuda"><i class="bi bi-trash3 me-1"></i>Eliminar</button><?php endif; ?></div>
+                <div>
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"><i class="fa-solid fa-xmark me-1"></i>Cancelar</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-4 shadow-sm"><i class="bi bi-check2-circle me-1"></i>Guardar</button>
+                </div>
             </div>
         </form></div>
     </div>
@@ -278,6 +344,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
         'url' => $url, 'hoy' => date('Y-m-d'), 'categorias' => $categorias, 'orden' => json_decode($ordenJson, true),
         'perm' => ['crear' => (bool) $perm['crear'], 'actualizar' => (bool) $perm['actualizar'], 'eliminar' => (bool) $perm['eliminar']],
         'tipos' => $tipos, 'tiposDeuda' => $tiposDeuda, 'enlaces' => $conEnlaces,
+        'filtros' => $filtrosMf, 'fijables' => json_decode(PreferenciasHelper::fijablesFiltros($rutaModulo), true),
     ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;</script>
     <script src="<?= $base ?>/js/modulos/mis_finanzas.js?v=<?= asset_ver('/js/modulos/mis_finanzas.js') ?>"></script>
     <?php endif; ?>

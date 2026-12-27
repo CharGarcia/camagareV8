@@ -5,8 +5,8 @@ categoria: Finanzas personales
 ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
-etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar
-version: 1.1
+etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa
+version: 1.2
 orden: 1
 estado: activo
 ---
@@ -26,7 +26,7 @@ empresa que está usando.
 
 No hay que configurar nada ni llenar meses anteriores: anote **de hoy en adelante**.
 
-1. Presione **+ Ingreso** o **- Gasto**.
+1. Presione **+ Ingreso** o **+ Gasto**.
 2. Escriba el valor y elija de dónde viene o en qué lo gastó.
 3. Si ocurre todos los meses (sueldo, arriendo), marque **Se repite cada mes**.
 
@@ -39,6 +39,8 @@ Todo se recalcula con cada registro, también si corrige, elimina o anota algo c
 | Solo gastos | Cuánto lleva gastado. Sin semáforo, hasta que anote un ingreso |
 | Primer mes con ingresos y gastos | Semáforo y valores sugeridos **preliminares** |
 | Un mes completo o más | Semáforo y valores sugeridos con el promedio de sus meses |
+
+La tarjeta de arriba queda siempre visible, con el resumen del mes, lo que debe y sus ahorros.
 
 - **Su mes**: lo que entra, lo que sale y cuánto puede gastar hasta fin de mes. Incluye lo que falta por
   recibir y por pagar.
@@ -122,6 +124,9 @@ Así no anota dos veces lo que ya está en CaMaGaRe. Empieza apagado; se activa 
 | Elegir una por una | Solo entran los documentos que usted marque |
 | Automático | Entran todos. En compras: solo las de **gasto personal**, o **todas** |
 
+Si tiene varias empresas, búsquela por nombre o RUC. Con más de cinco, al abrir se muestran solo las que ya
+enlazó.
+
 Con **Elegir** o **Revisar** ve los documentos, quita los que no son suyos y cambia la categoría. La fecha
 indica desde cuándo se toman los cobros y pagos; puede ser hasta 12 meses atrás.
 
@@ -157,6 +162,11 @@ anote como deuda, porque ya se resta de su sueldo.
 - **Se repite cada mes y además está enlazado**: marque el sueldo o la venta fija como **Ya no se repite**.
 - **También lo anotó el mes pasado**: con **Sí, repetir** queda como fijo.
 
+## Buscar movimientos
+
+En **Movimientos**, escriba en el buscador o presione el embudo para filtrar por fecha, valor, tipo, categoría
+o descripción. El PDF y el Excel salen con los mismos filtros.
+
 ## Permisos
 
 | Permiso | Qué permite |
@@ -190,5 +200,6 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.2** — Pantallas con el mismo diseño de los demás módulos, buscador con filtros en Movimientos y buscador de empresas en Enlaces.
 - **1.1** — Enlace con ventas, compras y rol de pagos; próximos meses, ideas para mejorar los ingresos y avisos de registros repetidos.
 - **1.0** — Versión inicial: registro, deudas, situación, valores sugeridos y consultas antes de comprar.

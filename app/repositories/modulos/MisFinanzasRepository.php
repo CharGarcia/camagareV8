@@ -222,6 +222,7 @@ class MisFinanzasRepository extends BaseRepository
         }
         FiltrosBusqueda::aplicarFiltros($where, $p, $parsed['filtros'], [
             'texto'    => ['categoria' => 'c.nombre', 'descripcion' => 'm.descripcion', 'deuda' => 'd.nombre', 'tarjeta' => 'd.nombre'],
+            'exacto'   => ['tipo' => 'm.tipo'],
             'fecha'    => ['fecha' => 'm.fecha'],
             'numerico' => ['monto' => 'm.monto'],
         ]);
