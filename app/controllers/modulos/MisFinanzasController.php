@@ -210,7 +210,16 @@ class MisFinanzasController extends BaseModuloController
     {
         $this->requireActualizar();
         $this->responder(function (): array {
-            $this->service->terminarFijo($this->idUsuario(), (int) ($_POST['id'] ?? 0));
+            $this->service->terminarFijo($this->idUsuario(), (int) ($_POST['id'] ?? 0), $_POST['desde'] ?? '');
+            return [];
+        });
+    }
+
+    public function reanudarFijoAjax(): void
+    {
+        $this->requireActualizar();
+        $this->responder(function (): array {
+            $this->service->reanudarFijo($this->idUsuario(), (int) ($_POST['id'] ?? 0));
             return [];
         });
     }
@@ -318,6 +327,13 @@ class MisFinanzasController extends BaseModuloController
     }
 
     // ─── Enlaces e ideas ───────────────────────────────────────────────────
+
+    public function mesAjax(): void
+    {
+        $this->requireLeer();
+        $mes = (string) ($_GET['mes'] ?? '');
+        $this->responder(fn (): array => $mes === '' ? ['rows' => $this->service->registradoDelMes($this->idUsuario())] : ['rows' => [], 'detalle' => $this->service->mesFuturo($this->idUsuario(), $mes)]);
+    }
 
     public function porCobrarAjax(): void
     {

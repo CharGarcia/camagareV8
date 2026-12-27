@@ -333,6 +333,8 @@ class MisFinanzasRepository extends BaseRepository
         if ($mes !== '') {
             $where .= ' AND m.periodo = :mes';
             $p[':mes'] = $mes . '-01';
+        } else {
+            $where .= ' AND NOT (m.monto = 0 AND m.periodo > m.fecha)';   // «ese mes no» de un mes futuro
         }
         if ($tipo !== '') {
             $where .= ' AND m.tipo = :tipo_mov';
@@ -375,7 +377,7 @@ class MisFinanzasRepository extends BaseRepository
     /** Meses con movimientos, para el filtro. */
     public function meses(int $idUsuario): array
     {
-        return array_column($this->filas("SELECT DISTINCT to_char(m.periodo, 'YYYY-MM') AS m FROM {$this->origen()} ORDER BY 1 DESC LIMIT 36", [':u' => $idUsuario]), 'm');
+        return array_column($this->filas("SELECT DISTINCT to_char(m.periodo, 'YYYY-MM') AS m FROM {$this->origen()} WHERE NOT (m.monto = 0 AND m.periodo > m.fecha) ORDER BY 1 DESC LIMIT 36", [':u' => $idUsuario]), 'm');
     }
 
     // ─── Fijos ─────────────────────────────────────────────────────────────

@@ -6,7 +6,7 @@ ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
 etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tabla de amortizacion, prestamo hipotecario, biess, seguro de desgravamen, capital reducido, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, quien me debe, lista de deudores, clientes que me deben, correo diario, confirmar pago, recomendaciones, consejos, saldo a favor, saldo en contra, que hago con lo que me sobra
-version: 1.25
+version: 1.29
 orden: 1
 estado: activo
 ---
@@ -55,7 +55,8 @@ del resumen están los botones **Ingreso** y **Gasto**.
 
 - **Cómo está hoy**: el semáforo y sus gráficos. Tres medidores con el valor ideal de cada uno; en qué se va su dinero en
   un mes normal (gastos, cuotas y lo que le queda); y, desde el segundo mes, lo que entró y salió cada mes. Pase el
-  mouse o toque una barra para ver los valores.
+  mouse o toque una barra para ver los valores. En la lista de cada gráfico elija el tipo: barras o velocímetros; una
+  barra, dona o barras separadas; columnas, líneas o solo lo que quedó. Se recuerda en ese navegador.
 - **Su mes**: cómo va y cómo cerraría el mes. **Hasta hoy** es lo registrado; **Falta**, lo que está por confirmar
   más lo que suele recibir y gastar según sus meses anteriores (desde que complete un mes); **Aproximado del mes**, la
   suma. En cada gasto verá cuánto pagó y cuánto falta. En la tarjeta de arriba, los valores no incluyen esa estimación.
@@ -76,6 +77,31 @@ del resumen están los botones **Ingreso** y **Gasto**.
 - **Próximos meses**: una tarjeta por mes con lo que entra, sale, le queda y va acumulando. Elija ver 3, 6, 12 o
   24. Son los mismos valores de la pestaña **Próximos meses**.
 - **Recordatorios**: los que debe atender hoy, los vencidos y los que pidió con anticipación.
+
+## Mi mes: lo que entra y lo que sale
+
+En la pestaña **Mi mes** está todo lo que compone el mes, en dos listas: **Entra** y **Sale**. Cada línea dice si ya lo
+**recibió o pagó**, si **falta** y cuándo, o si es **aproximado** según sus meses anteriores.
+
+- **Falta algo**: presione **Agregar** si ya ocurrió. Si todavía no, use **Falta pagar** o **Me deben**. Para lo que se
+  repite, en **Agregar** elija cada mes o cada quincena.
+- **Sobra algo**: presione la **x**. Si se repite, elija **Solo este mes** o **Ya no se repite**. Lo que quitó solo este mes
+  queda en **Quitados este mes**, con **Volver a contar**.
+- **Ya ocurrió**: presione el visto, o el lápiz si el valor o la fecha cambiaron.
+- **Podría entrar si le pagan**: lo que le deben y vence este mes. No se suma, pero le dice cómo cerraría si lo cobra.
+- **Compras con tarjeta que ya se contaron**: contaron al comprarlas, así que se restan del pago de la tarjeta.
+
+### Ver un mes futuro
+
+Arriba de **Mi mes** elija el mes en la lista o avance con las flechas, hasta 24 meses. También puede presionar el nombre
+de un mes en **Próximos meses**. Verá lo que se repite, sus cuotas, sus recordatorios de pago y lo que suele gastar.
+
+- **Agregar**: use **Se repite** para algo de cada mes o quincena, **Una sola vez** para un pago único y **Me deben** para
+  lo que espera cobrar.
+- **Quitar**: presione la **x** y elija **Solo ese mes** o **Desde ese mes ya no**. Lo verá en **Quitados de ese mes**, con
+  **Volver a contar**.
+- **Cambiar**: el lápiz cambia el valor o el día en todos los meses que faltan, no solo en el que está viendo.
+- Un mes futuro no se confirma: cuando llegue, saldrá en **Por confirmar**.
 
 ## Qué le recomendamos
 
@@ -141,6 +167,8 @@ tabla. Si ya pagó la cuota de este mes, use esa fila y active **Ya pagué la cu
   un abono y baja la deuda completo.
 - **Tarjetas**: al anotar un gasto elija con qué tarjeta lo pagó. La compra sube la deuda, y al pagar la
   tarjeta no se cuenta otra vez.
+- **Cambiar el tipo**: abra la deuda y elija otro en **Tipo**. Lo que debe y sus pagos se conservan. Una tarjeta con gastos
+  anotados no puede pasar a otro tipo: primero quíteles la tarjeta en **Movimientos** y elimine los que se repiten con ella.
 - **Si el saldo no coincide con el del banco**, abra la deuda y corrija el saldo total.
 
 ## Qué deuda pagar primero
@@ -167,6 +195,9 @@ Está en la pestaña **Próximos meses**, junto a **Mi situación**.
 
 Repite un mes normal suyo durante 3, 6, 12 o 24 meses y descuenta cada deuda hasta que termina. Muestra cuánto
 le quedaría o le faltaría cada mes, cuándo termina cada deuda y, si anotó sus ahorros, cuándo se acabarían.
+
+Los pagos de sus **recordatorios** se suman en su mes. Si uno se repite cada mes, solo se suma lo que pase de lo que ya
+suele gastar en esa categoría, para no contarlo dos veces.
 
 **Por cobrar** y **Compras por pagar** salen solo de referencia, según su vencimiento: no se suman, porque
 ya están en sus promedios.
@@ -343,6 +374,10 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.29** — En **Deudas** se puede cambiar el tipo de una deuda ya registrada.
+- **1.28** — **Mi mes** muestra también los meses futuros, para agregar o quitar con tiempo. **Próximos meses** suma los pagos de sus recordatorios.
+- **1.27** — Pestaña **Mi mes** con todo lo que entra y sale, para agregar, confirmar o quitar.
+- **1.26** — En **Cómo está hoy** se elige el tipo de cada gráfico.
 - **1.25** — **Ventas por cobrar** muestra la lista de quiénes le deben.
 - **1.24** — Gráficos en **Cómo está hoy**.
 - **1.23** — Tarjeta **Qué le recomendamos** al inicio de **Mi situación**.

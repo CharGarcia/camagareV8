@@ -371,10 +371,11 @@ final class MisFinanzasCalculo
      * @param list<array{id:int, nombre:string, saldo:float, tasa:?float, cuota:float, seguros?:float, compras:float, desde:string}> $deudas
      *        compras = lo que sigue comprando cada mes con esa tarjeta; desde = período del próximo pago
      * @param array<string, array{ingreso:float, gastos:float, compras:array<int,float>}> $etapas nuevo mes típico desde ese período
-     * @return array{meses:list<array{periodo:string, ingreso:float, gastos:float, cuotas:float, resultado:float, acumulado:float, deuda:float, terminan:list<string>}>, sin_dinero:?string}
+     * @param array<string,float> $extra gastos de un solo mes, por período
+     * @return array{meses:list<array{periodo:string, ingreso:float, gastos:float, cuotas:float, cuotas_de:array<int,float>, resultado:float, acumulado:float, deuda:float, terminan:list<string>}>, sin_dinero:?string}
      *         sin_dinero = primer mes en que los ahorros ya no alcanzan
      */
-    public static function proyectar(float $ingreso, float $gastos, array $deudas, float $ahorros, string $primero, int $n, array $etapas = []): array
+    public static function proyectar(float $ingreso, float $gastos, array $deudas, float $ahorros, string $primero, int $n, array $etapas = [], array $extra = []): array
     {
         $out = [];
         $sin = null;
@@ -389,7 +390,7 @@ final class MisFinanzasCalculo
                 unset($d);
             }
             $cuotas = 0.0;
-            $terminan = [];
+            $terminan = $de = [];
             foreach ($deudas as &$d) {
                 if ($d['saldo'] <= 0 && $d['compras'] <= 0) {
                     continue;
@@ -402,18 +403,20 @@ final class MisFinanzasCalculo
                     $pago = self::pagoMes($d['cuota'], round($debe + $d['compras'], 2));
                 }
                 $d['saldo'] = round($debe + $d['compras'] - $pago, 2);
-                $cuotas += max(0.0, $pago - $d['compras']);   // lo comprado ya está en los gastos
+                $de[$d['id']] = round(max(0.0, $pago - $d['compras']), 2);   // lo comprado ya está en los gastos
+                $cuotas += $de[$d['id']];
                 if ($habia && $d['saldo'] <= 0) {
                     $terminan[] = $d['nombre'];
                 }
             }
             unset($d);
-            $res = round($ingreso - $gastos - $cuotas, 2);
+            $gasta = $gastos + ($extra[$p] ?? 0.0);
+            $res = round($ingreso - $gasta - $cuotas, 2);
             $acum = round($acum + $res, 2);
             if ($acum < 0 && $sin === null) {
                 $sin = $p;
             }
-            $out[] = ['periodo' => $p, 'ingreso' => round($ingreso, 2), 'gastos' => round($gastos, 2), 'cuotas' => round($cuotas, 2), 'resultado' => $res,
+            $out[] = ['periodo' => $p, 'ingreso' => round($ingreso, 2), 'gastos' => round($gasta, 2), 'cuotas' => round($cuotas, 2), 'cuotas_de' => $de, 'resultado' => $res,
                 'acumulado' => $acum, 'deuda' => round(array_sum(array_column($deudas, 'saldo')), 2), 'terminan' => $terminan];
         }
         return ['meses' => $out, 'sin_dinero' => $sin];

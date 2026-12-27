@@ -56,6 +56,14 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
     .mfin-columnas > div { flex:1 1 0; min-width:0; text-align:center; font-size:.7rem; border-radius:4px; padding:2px 0; }
     .mfin-columnas > div:hover, .mfin-columnas > div:focus { background:#f1f3f5; outline:0; }
     .mfin-columnas .mfin-par { display:flex; align-items:flex-end; justify-content:center; gap:2px; height:110px; border-bottom:1px solid #ced4da; }
+    .mfin-tipo.form-select { width:auto; height:26px; padding-top:0; padding-bottom:0; font-size:.75rem; }
+    .mfin-lineas { position:relative; }
+    .mfin-lineas > svg { position:absolute; left:0; top:2px; width:100%; height:110px; pointer-events:none; }
+    .mfin-lineas .mfin-columnas { gap:0; }
+    .mfin-columnas .mfin-par.mfin-suelto { display:block; position:relative; }
+    .mfin-columnas .mfin-suelto > b { position:absolute; left:50%; width:10px; height:10px; margin:0 0 -5px -5px; border-radius:50%; border:2px solid #fff; }
+    .mfin-columnas .mfin-suelto > em { position:absolute; left:50%; width:22px; margin-left:-11px; }
+    .mfin-columnas .mfin-suelto > u { position:absolute; left:0; right:0; border-top:1px solid #868e96; }
     .mfin-columnas .mfin-par > span { width:38%; max-width:22px; border-radius:4px 4px 0 0; }
     .mfin-num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
     @media (max-width: 767.98px) {
@@ -112,7 +120,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
         <div class="alert alert-warning shadow-sm rounded-3"><i class="bi bi-exclamation-triangle me-2"></i>Falta aplicar en la base de datos el archivo <code>database/2026-12-27_mis_finanzas.sql</code>.</div>
     <?php else: ?>
     <ul class="nav nav-tabs mfin-tabs mb-3" id="mfTabs" role="tablist">
-        <?php $pestanas = ['situacion' => ['bi-speedometer2', 'Mi situación'], 'proximos' => ['bi-graph-up', 'Próximos meses'], 'movimientos' => ['bi-list-ul', 'Movimientos'], 'deudas' => ['bi-credit-card', 'Deudas']]
+        <?php $pestanas = ['situacion' => ['bi-speedometer2', 'Mi situación'], 'mes' => ['bi-calendar-check', 'Mi mes'], 'proximos' => ['bi-graph-up', 'Próximos meses'], 'movimientos' => ['bi-list-ul', 'Movimientos'], 'deudas' => ['bi-credit-card', 'Deudas']]
             + ($conRecordatorios ? ['recordatorios' => ['bi-alarm', 'Recordatorios']] : []) + [
             'simulador' => ['bi-question-circle', '¿Qué pasa si…?']] + ($conEnlaces ? ['enlaces' => ['bi-link-45deg', 'Enlaces']] : []);
         foreach ($pestanas as $k => [$ico, $t]): ?>
@@ -124,6 +132,10 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
 
     <div class="tab-content">
         <div class="tab-pane fade show active" id="mfPane-situacion" role="tabpanel" aria-labelledby="mfTab-situacion" aria-live="polite">
+            <div class="text-center text-muted py-5"><span class="spinner-border spinner-border-sm me-2"></span>Calculando…</div>
+        </div>
+
+        <div class="tab-pane fade" id="mfPane-mes" role="tabpanel" aria-labelledby="mfTab-mes" aria-live="polite">
             <div class="text-center text-muted py-5"><span class="spinner-border spinner-border-sm me-2"></span>Calculando…</div>
         </div>
 
