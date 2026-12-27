@@ -13,6 +13,7 @@
  * @var array<int,string> $anticipacion
  * @var array<int,string> $posponer
  * @var array $categorias
+ * @var bool $conSeguros
  * @var bool $conCategorias
  * @var array<string,string> $tiposDeuda
  * @var array<string,string> $clases
@@ -410,13 +411,33 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                     <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaTipo">Tipo *</label>
                         <select id="mfDeudaTipo" name="tipo" class="form-select form-select-sm"><?php foreach ($tiposDeuda as $k => $t): ?><option value="<?= $e($k) ?>"><?= $e($t) ?></option><?php endforeach; ?></select></div>
                     <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaNombre">Nombre *</label><input id="mfDeudaNombre" name="nombre" class="form-control form-control-sm" maxlength="80" placeholder="Banco, tarjeta o almacén" required></div>
-                    <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaSaldo">Saldo total que le falta pagar *</label>
+                    <?php if ($conSeguros): ?>
+                    <div class="col-12 mt-3" id="mfDeudaModo">
+                        <div class="btn-group btn-group-sm w-100" role="group" aria-label="Cómo quiere llenarlo">
+                            <input type="radio" class="btn-check" name="modo" id="mfDeudaModoBanco" value="banco"><label class="btn btn-outline-primary" for="mfDeudaModoBanco"><i class="bi bi-table me-1"></i>Tengo la tabla del banco</label>
+                            <input type="radio" class="btn-check" name="modo" id="mfDeudaModoManual" value="manual"><label class="btn btn-outline-primary" for="mfDeudaModoManual"><i class="bi bi-pencil me-1"></i>No la tengo</label>
+                        </div></div>
+                    <div class="col-12 d-none" id="mfDeudaBanco"><div class="border rounded p-2 bg-light">
+                        <p class="small mb-2">En su <strong>tabla de amortización</strong> busque la <strong>última cuota que ya pagó</strong> (suele decir <em>Cancelado</em> o <em>Pagado</em>) y copie estos cuatro valores de esa fila:</p>
+                        <div class="row g-2">
+                            <?php foreach ([['Capital', 'Capital'], ['Interes', 'Interés'], ['Total', 'Total de la cuota'], ['Queda', 'Saldo o capital reducido']] as [$k, $t]): ?>
+                            <div class="col-6"><label class="<?= $lbl ?>" for="mfTabla<?= $k ?>"><?= $t ?> *</label>
+                                <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfTabla<?= $k ?>" type="number" step="0.01" min="0" inputmode="decimal" class="form-control mf-tabla"></div></div>
+                            <?php endforeach; ?>
+                        </div>
+                        <div class="small mt-2" id="mfTablaNota" role="status"></div></div></div>
+                    <?php endif; ?>
+                    <div class="col-6 mf-manual"><label class="<?= $lbl ?>" for="mfDeudaSaldo">Saldo total que le falta pagar *</label>
                         <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfDeudaSaldo" name="saldo" type="number" step="0.01" min="0" inputmode="decimal" class="form-control" required></div></div>
-                    <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaTasa">Interés anual %</label><input id="mfDeudaTasa" name="tasa" type="number" step="0.01" min="0" max="100" inputmode="decimal" class="form-control form-control-sm" placeholder="Si no lo sabe, déjelo vacío"></div>
-                    <div class="col-12 form-text mt-1" id="mfDeudaSaldoNota"></div>
-                    <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaCuota" id="mfDeudaCuotaLbl">Cuota mensual</label>
+                    <div class="col-6 mf-manual"><label class="<?= $lbl ?>" for="mfDeudaTasa">Interés anual %</label><input id="mfDeudaTasa" name="tasa" type="number" step="0.01" min="0" max="100" inputmode="decimal" class="form-control form-control-sm" placeholder="Si no lo sabe, déjelo vacío"></div>
+                    <div class="col-12 form-text mt-1 mf-manual" id="mfDeudaSaldoNota"></div>
+                    <div class="col-6 mf-manual"><label class="<?= $lbl ?>" for="mfDeudaCuota" id="mfDeudaCuotaLbl">Cuota mensual</label>
                         <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfDeudaCuota" name="cuota" type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control"></div></div>
-                    <div class="col-6" id="mfDeudaPlazoCaja"><label class="<?= $lbl ?>" for="mfDeudaPlazo">o cuotas que faltan</label><input id="mfDeudaPlazo" name="plazo" type="number" min="1" max="360" inputmode="numeric" class="form-control form-control-sm"></div>
+                    <div class="col-6 mf-manual" id="mfDeudaPlazoCaja"><label class="<?= $lbl ?>" for="mfDeudaPlazo">o cuotas que faltan</label><input id="mfDeudaPlazo" name="plazo" type="number" min="1" max="360" inputmode="numeric" class="form-control form-control-sm"></div>
+                    <?php if ($conSeguros): ?>
+                    <div class="col-6 mf-manual" id="mfDeudaSegurosCaja"><label class="<?= $lbl ?>" for="mfDeudaSeguros">De la cuota, seguros y otros cargos</label>
+                        <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfDeudaSeguros" name="seguros" type="number" step="0.01" min="0" inputmode="decimal" class="form-control" placeholder="Si no tiene, vacío"></div></div>
+                    <?php endif; ?>
                     <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaPago">Próximo pago *</label><input id="mfDeudaPago" name="proximo_pago" type="date" class="form-control form-control-sm" required></div>
                     <div class="col-12 small text-success d-none" id="mfDeudaYaHecho"><i class="bi bi-check-circle me-1"></i>El pago de este mes ya está registrado. Para otro pago, use el botón Abonar.</div>
                     <div class="col-12" id="mfDeudaYaCaja"><div class="form-check form-switch mt-1">
@@ -426,11 +447,12 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                             <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaYaMonto">¿Cuánto pagó?</label>
                                 <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfDeudaYaMonto" name="pago_monto" type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control" placeholder="La cuota"></div></div>
                             <div class="col-6"><label class="<?= $lbl ?>" for="mfDeudaYaFecha">¿Cuándo? *</label><input id="mfDeudaYaFecha" name="pago_fecha" type="date" min="<?= date('Y-m-01') ?>" max="<?= date('Y-m-d') ?>" class="form-control form-control-sm"></div>
-                            <div class="col-12 form-text mt-1">El saldo total debe ser el que quedó después de pagar esa cuota.</div>
+                            <div class="col-12 form-text mt-1">El saldo debe ser el que quedó después de pagar esa cuota. Con la tabla del banco, use la fila de esa cuota.</div>
                         </div></div>
                 </div>
                 <div class="alert alert-warning small py-2 px-3 mt-2 mb-0 d-none" id="mfDeudaAviso" role="status"></div>
-                <div class="form-text mt-2" id="mfDeudaNota"></div>
+                <div class="alert alert-success small py-2 px-3 mt-2 mb-0 d-none" id="mfDeudaFin" role="status"></div>
+                <div class="form-text mt-2 mf-manual" id="mfDeudaNota"></div>
             </div>
             <div class="modal-footer justify-content-between bg-light border-top p-2">
                 <div><?php if ($perm['eliminar']): ?><button type="button" class="btn btn-outline-danger btn-sm px-3" id="mfDeudaEliminar" data-mf="eliminar-deuda"><i class="bi bi-trash3 me-1"></i>Eliminar</button><?php endif; ?></div>

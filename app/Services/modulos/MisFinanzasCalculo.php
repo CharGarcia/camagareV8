@@ -41,11 +41,12 @@ final class MisFinanzasCalculo
         return $periodo . '-' . sprintf('%02d', max(1, min($dia, $ultimo)));
     }
 
-    /** Interés que incluía una cuota ya pagada, a partir de lo que se debe DESPUÉS de pagarla. */
-    public static function interesPagado(float $saldoDespues, ?float $tasa, float $pago): float
+    /** Interés y seguros que incluía una cuota ya pagada, a partir de lo que se debe DESPUÉS de pagarla. */
+    public static function interesPagado(float $saldoDespues, ?float $tasa, float $pago, float $seguros = 0.0): float
     {
         $i = (float) $tasa / 1200;
-        return round(max(0.0, $saldoDespues + $pago) * $i / (1 + $i), 2);
+        $seguros = min($seguros, $pago);
+        return round(max(0.0, $saldoDespues + $pago - $seguros) * $i / (1 + $i) + $seguros, 2);
     }
 
     /**
@@ -71,6 +72,12 @@ final class MisFinanzasCalculo
         return $saldo > 0 ? round($saldo * (float) $tasa / 1200, 2) : 0.0;
     }
 
+    /** Lo que se paga este mes. Si al final sobra hasta el 1 % de una cuota (redondeos), va en la última, como hace el banco. */
+    public static function pagoMes(float $cuota, float $debe): float
+    {
+        return $debe <= $cuota * 1.01 ? $debe : $cuota;
+    }
+
     /** Cuota mensual fija para terminar en $n meses, hacia arriba al centavo para no dejar saldo. */
     public static function cuotaFija(float $monto, ?float $tasa, int $n): float
     {
@@ -84,9 +91,9 @@ final class MisFinanzasCalculo
      *
      * @return array{meses:?int, interes:?float} null si con esa cuota no se termina nunca
      */
-    public static function amortizar(float $saldo, ?float $tasa, float $cuota): array
+    public static function amortizar(float $saldo, ?float $tasa, float $cuota, float $seguros = 0.0): array
     {
-        $r = self::planDeudas([['id' => 0, 'saldo' => $saldo, 'tasa' => (float) $tasa, 'cuota' => $cuota]], 0.0, null);
+        $r = self::planDeudas([['id' => 0, 'saldo' => $saldo, 'tasa' => (float) $tasa, 'cuota' => $cuota, 'seguros' => $seguros]], 0.0, null);
         return ['meses' => $r['meses'], 'interes' => $r['interes']];
     }
 
@@ -94,7 +101,8 @@ final class MisFinanzasCalculo
      * Simula el pago de todas las deudas. Cada mes se paga la cuota de cada una y, si hay
      * método, el extra (más las cuotas de las ya terminadas) va a la primera de la fila.
      *
-     * @param list<array{id:int, saldo:float, tasa:float, cuota:float}> $deudas
+     * @param list<array{id:int, saldo:float, tasa:float, cuota:float, seguros?:float}> $deudas
+     *        seguros = parte de la cuota que no baja la deuda (seguros y otros cargos); no se suma al interés
      * @param string|null $metodo 'interes' (mayor tasa primero) | 'saldo' (menor saldo primero) | null (solo las cuotas)
      * @return array{meses:?int, interes:?float, fin:array<int,int>, orden:list<int>}
      */
@@ -122,8 +130,9 @@ final class MisFinanzasCalculo
                 }
                 $i = self::interesMes($d['saldo'], $d['tasa']);
                 $interes += $i;
-                $pago = min($d['cuota'], round($d['saldo'] + $i, 2));
-                $d['saldo'] = round($d['saldo'] + $i - $pago, 2);
+                $debe = round($d['saldo'] + $i + ($d['seguros'] ?? 0), 2);
+                $pago = self::pagoMes($d['cuota'], $debe);
+                $d['saldo'] = round($debe - $pago, 2);
                 $disponible -= $pago;
             }
             unset($d);
@@ -277,7 +286,7 @@ final class MisFinanzasCalculo
      * Repite el mes típico $n veces y paga las deudas mes a mes: al terminar una, su cuota queda libre.
      *
      * @param float $gastos lo que gasta al mes SIN las cuotas (incluye lo que compra con tarjeta)
-     * @param list<array{id:int, nombre:string, saldo:float, tasa:?float, cuota:float, compras:float, desde:string}> $deudas
+     * @param list<array{id:int, nombre:string, saldo:float, tasa:?float, cuota:float, seguros?:float, compras:float, desde:string}> $deudas
      *        compras = lo que sigue comprando cada mes con esa tarjeta; desde = período del próximo pago
      * @param array<string, array{ingreso:float, gastos:float, compras:array<int,float>}> $etapas nuevo mes típico desde ese período
      * @return array{meses:list<array{periodo:string, ingreso:float, gastos:float, cuotas:float, resultado:float, acumulado:float, deuda:float, terminan:list<string>}>, sin_dinero:?string}
@@ -307,7 +316,8 @@ final class MisFinanzasCalculo
                 $pago = 0.0;
                 $debe = round($d['saldo'] + self::interesMes($d['saldo'], $d['tasa']), 2);
                 if ($p >= $d['desde']) {
-                    $pago = min($d['cuota'], round($debe + $d['compras'], 2));
+                    $debe = round($debe + ($habia ? $d['seguros'] ?? 0 : 0), 2);
+                    $pago = self::pagoMes($d['cuota'], round($debe + $d['compras'], 2));
                 }
                 $d['saldo'] = round($debe + $d['compras'] - $pago, 2);
                 $cuotas += max(0.0, $pago - $d['compras']);   // lo comprado ya está en los gastos

@@ -440,6 +440,11 @@ class MisFinanzasService
 
     // ─── Deudas ────────────────────────────────────────────────────────────
 
+    public function conSeguros(): bool
+    {
+        return $this->repo->conSeguros();
+    }
+
     public function guardarDeuda(int $idUsuario, int $idEmpresa, array $d): int
     {
         $id     = (int) ($d['id'] ?? 0);
@@ -452,14 +457,21 @@ class MisFinanzasService
         if ($pago < $p . '-01' || substr($pago, 0, 7) > Calc::sumarMeses($p, 12)) {
             throw new \InvalidArgumentException('El próximo pago debe ser de este mes en adelante, hasta un año.');
         }
+        // Parte de la cuota que no baja la deuda. Las tarjetas no la piden.
+        $seguros = $tipo !== 'tarjeta' && $this->repo->conSeguros() && trim((string) ($d['seguros'] ?? '')) !== ''
+            ? $this->rules->monto($d['seguros'], 'los seguros y otros cargos', true) : 0.0;
         if (trim((string) ($d['cuota'] ?? '')) !== '') {
             $cuota = $this->rules->monto($d['cuota'], 'lo que paga al mes');
         } elseif ($tipo !== 'tarjeta' && trim((string) ($d['plazo'] ?? '')) !== '') {
-            $cuota = max(0.01, Calc::cuotaFija($saldo, $tasa, $this->rules->plazo($d['plazo'])));
+            $cuota = max(0.01, Calc::cuotaFija($saldo, $tasa, $this->rules->plazo($d['plazo']))) + $seguros;
         } else {
             throw new \InvalidArgumentException($tipo === 'tarjeta' ? 'Escriba cuánto paga al mes por la tarjeta.' : 'Escriba la cuota mensual o cuántas cuotas faltan.');
         }
-        $datos = ['nombre' => $nombre, 'saldo_inicial' => $saldo, 'tasa_anual' => $tasa, 'cuota' => $cuota, 'primer_pago' => $pago];
+        if ($seguros >= $cuota) {
+            throw new \InvalidArgumentException('Los seguros y otros cargos deben ser menores que la cuota: son solo una parte de ella.');
+        }
+        $datos = ['nombre' => $nombre, 'saldo_inicial' => $saldo, 'tasa_anual' => $tasa, 'cuota' => round($cuota, 2), 'primer_pago' => $pago]
+            + ($this->repo->conSeguros() ? ['seguros' => $seguros] : []);
         // «Ya pagué la cuota de este mes»: se registra el pago y se conserva lo que dijo que debe hoy.
         $pagado = null;
         if (!empty($d['ya_pago'])) {
@@ -469,7 +481,7 @@ class MisFinanzasService
                 throw new \InvalidArgumentException('La fecha en que pagó la cuota debe ser de este mes.');
             }
             // En una tarjeta, lo comprado este mes y el anterior todavía no paga interés (ver interesDeuda).
-            $interes = Calc::interesPagado($saldo - $this->comprasRecientes($idUsuario, ['id' => $id, 'tipo' => $tipo], $p), $tasa, $monto);
+            $interes = Calc::interesPagado($saldo - $this->comprasRecientes($idUsuario, ['id' => $id, 'tipo' => $tipo], $p), $tasa, $monto, $seguros);
             $pagado = ['tipo' => 'pago', 'fecha' => $fecha, 'periodo' => $p . '-01', 'monto' => $monto, 'interes' => $interes, 'capital' => round($monto - $interes, 2)];
             $datos['saldo_inicial'] = round($saldo + $pagado['capital'], 2);
         }
@@ -513,7 +525,7 @@ class MisFinanzasService
     }
 
     /**
-     * Interés estimado del mes. En una tarjeta, lo comprado este mes y el anterior todavía no paga
+     * Interés estimado del mes, más los seguros de la cuota: lo que no baja la deuda. En una tarjeta, lo comprado este mes y el anterior todavía no paga
      * interés: quien cancela el total cada mes no debe quedar con un saldo por intereses.
      */
     private function interesDeuda(array $d, float $saldo, string $periodo, array $compras): float
@@ -523,7 +535,7 @@ class MisFinanzasService
                 $saldo -= $mes >= Calc::sumarMeses($periodo, -1) ? $v : 0;
             }
         }
-        return Calc::interesMes($saldo, $d['tasa_anual'] !== null ? (float) $d['tasa_anual'] : null);
+        return round(Calc::interesMes($saldo, $d['tasa_anual'] !== null ? (float) $d['tasa_anual'] : null) + (float) $d['seguros'], 2);
     }
 
     /** Lo comprado con la tarjeta en ese mes y el anterior, que todavía no paga interés. */
@@ -558,7 +570,7 @@ class MisFinanzasService
                 throw new \InvalidArgumentException('Con $' . number_format($total, 2) . ' queda pagada. Si debe más, corrija primero lo que debe.');
             }
             if ($descontado) {
-                $interes = $interes > 0 ? Calc::interesPagado($saldo - $monto - $this->comprasRecientes($idUsuario, $x, $periodo), $x['tasa_anual'] !== null ? (float) $x['tasa_anual'] : null, $monto) : 0.0;
+                $interes = $interes > 0 ? Calc::interesPagado($saldo - $monto - $this->comprasRecientes($idUsuario, $x, $periodo), $x['tasa_anual'] !== null ? (float) $x['tasa_anual'] : null, $monto, (float) $x['seguros']) : 0.0;
                 $this->repo->actualizarDeuda((int) $x['id'], $idUsuario, ['saldo_inicial' => round((float) $x['saldo_inicial'] + $monto - $interes, 2)]);
             }
             return ['CREAR', 'mf_movimientos', $this->repo->crearMovimiento($idUsuario, [
@@ -687,7 +699,7 @@ class MisFinanzasService
                     continue;
                 }
                 $i = $this->interesDeuda($d, $resta, $p, $tarj[$id]['gasto'] ?? []);
-                $v = min($cuota, round($resta + $i, 2));
+                $v = Calc::pagoMes($cuota, round($resta + $i, 2));
                 $resta = round($resta + $i - $v, 2);
                 $pend[] = ['que' => 'deuda', 'id' => $id, 'tipo' => 'pago', 'nombre' => $d['nombre'], 'icono' => 'bi-credit-card',
                     'monto' => $v, 'periodo' => $p, 'fecha' => Calc::fechaEn($p, (int) substr($d['primer_pago'], 8, 2))];
@@ -701,9 +713,9 @@ class MisFinanzasService
             while (isset($pagados[$id][$prox])) {
                 $prox = Calc::sumarMeses($prox, 1);
             }
-            $am = $saldo > 0 ? Calc::amortizar($saldo, (float) $d['tasa_anual'], $cuota) : ['meses' => 0, 'interes' => 0.0];
+            $am = $saldo > 0 ? Calc::amortizar($saldo, (float) $d['tasa_anual'], $cuota, (float) $d['seguros']) : ['meses' => 0, 'interes' => 0.0];
             $lista[] = [
-                'id' => $id, 'tipo' => $d['tipo'], 'nombre' => $d['nombre'], 'saldo' => $saldo, 'cuota' => $cuota,
+                'id' => $id, 'tipo' => $d['tipo'], 'nombre' => $d['nombre'], 'saldo' => $saldo, 'cuota' => $cuota, 'seguros' => (float) $d['seguros'],
                 'tasa' => $d['tasa_anual'] !== null ? (float) $d['tasa_anual'] : null,
                 'proximo_pago' => Calc::fechaEn($prox, (int) substr($d['primer_pago'], 8, 2)),
                 'meses' => $am['meses'], 'interes' => $am['interes'], 'pagado_mes' => isset($pagados[$id][$P]),
@@ -861,7 +873,7 @@ class MisFinanzasService
             if ($d['saldo'] <= 0 || substr($d['proximo_pago'], 0, 7) > Calc::sumarMeses($P, 1)) {
                 continue;
             }
-            $c = min($d['cuota'], round($d['saldo'] + Calc::interesMes($d['saldo'], $d['tasa']), 2));
+            $c = Calc::pagoMes($d['cuota'], round($d['saldo'] + Calc::interesMes($d['saldo'], $d['tasa']) + $d['seguros'], 2));
             $cuotas += $c;
             // Tarjeta: lo que se compra con ella ya está en los gastos.
             $extra = $d['tipo'] === 'tarjeta' ? max(0.0, $c - ($compras[$d['id']] ?? 0)) : $c;
@@ -938,9 +950,10 @@ class MisFinanzasService
             $saldo = $d['saldo'];
             // La cuota de este mes que aún no se paga ya no estará el próximo.
             if ($saldo > 0 && substr($d['proximo_pago'], 0, 7) <= $P) {
-                $saldo = round($saldo + Calc::interesMes($saldo, $d['tasa']) - min($d['cuota'], $saldo + Calc::interesMes($saldo, $d['tasa'])), 2);
+                $debe = round($saldo + Calc::interesMes($saldo, $d['tasa']) + $d['seguros'], 2);
+                $saldo = round($debe - Calc::pagoMes($d['cuota'], $debe), 2);
             }
-            $l[] = ['id' => $d['id'], 'nombre' => $d['nombre'], 'saldo' => $saldo, 'tasa' => $d['tasa'], 'cuota' => $d['cuota'], 'compras' => $compras, 'desde' => substr($d['proximo_pago'], 0, 7)];
+            $l[] = ['id' => $d['id'], 'nombre' => $d['nombre'], 'saldo' => $saldo, 'tasa' => $d['tasa'], 'cuota' => $d['cuota'], 'seguros' => $d['seguros'], 'compras' => $compras, 'desde' => substr($d['proximo_pago'], 0, 7)];
         }
         return Calc::proyectar($base['ingreso'], array_sum($base['gastos']), $l, (float) $reserva, Calc::sumarMeses($P, 1), self::MESES_PROXIMOS, $etapas);
     }

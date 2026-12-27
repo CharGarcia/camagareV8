@@ -90,6 +90,7 @@ class MisFinanzasController extends BaseModuloController
             'repite'      => MisFinanzasRules::REPITE,
             'anticipacion' => MisFinanzasRules::ANTICIPACION,
             'posponer'    => MisFinanzasRules::POSPONER,
+            'conSeguros'  => $disponible && $this->service->conSeguros(),
             'conCategorias' => $disponible && $this->service->conCategorias(),
             'categorias'  => $disponible ? $this->service->categorias($this->idUsuario()) : [],
             'tiposDeuda'  => MisFinanzasRules::TIPOS_DEUDA,

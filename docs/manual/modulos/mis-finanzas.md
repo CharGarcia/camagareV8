@@ -5,8 +5,8 @@ categoria: Finanzas personales
 ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
-etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, correo diario, confirmar pago
-version: 1.19
+etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tabla de amortizacion, prestamo hipotecario, biess, seguro de desgravamen, capital reducido, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, correo diario, confirmar pago
+version: 1.20
 orden: 1
 estado: activo
 ---
@@ -88,21 +88,30 @@ servicios) y nunca lo fijo (arriendo, salud, educación, cuotas). Si ni así alc
 
 ## Cómo registro mis deudas
 
-En **Deudas**, presione **Agregar** y escriba el **saldo total que le falta pagar**, el interés anual y la cuota
+En **Deudas**, presione **Agregar**. Para un préstamo hay dos formas de llenarlo:
+
+**Tengo la tabla del banco** (la más segura). En su tabla de amortización busque la **última cuota que ya pagó** y
+copie cuatro valores de esa fila: **capital**, **interés**, **total de la cuota** y **saldo o capital reducido**. El
+sistema calcula el interés anual y los seguros, y le dice cuántas cuotas faltan y cuándo termina: compárelo con su
+tabla. Si ya pagó la cuota de este mes, use esa fila y active **Ya pagué la cuota de este mes**.
+
+**No la tengo**. Escriba el **saldo total que le falta pagar**, el interés anual y la cuota
 **o** cuántas cuotas faltan. Verá cuándo termina, cuánto pagará de interés y su siguiente paso.
 
 - **Saldo total que le falta pagar**: todo lo que falta para terminar la deuda, no solo la cuota del mes ni lo
   vencido. En el banco aparece como *saldo de capital*. Si solo sabe cuánto suman las cuotas que faltan, escriba
   ese total y deje el interés vacío, porque ya lo incluye.
-- **Cuota mensual o cuotas que faltan**: la cuota es la que paga completa, con capital e interés. Llene solo una; la otra se bloquea y se calcula. Para cambiar, borre la
+- **Cuota mensual o cuotas que faltan**: la cuota es la que paga completa, con capital, interés y seguros. Llene solo una; la otra se bloquea y se calcula. Para cambiar, borre la
   que llenó.
+- **Seguros y otros cargos**: la parte de la cuota que no es capital ni interés, como el seguro de desgravamen o de
+  incendio. No baja la deuda; si no la separa, el sistema creerá que termina antes.
 - **Marcar pagado**: el botón de cada deuda registra el pago de este mes. Si el saldo que anotó **ya tenía descontado**
   ese pago, actívelo ahí y lo que debe no cambia. Después la deuda dice **Pagado este mes** y el botón pasa a ser
   **Abonar**, para otro pago.
 - **Si ya pagó la cuota de este mes**, también puede activar **Ya pagué la cuota de este mes** al agregar la deuda o al abrirla para
   modificarla, y escriba cuánto debe con esa cuota ya pagada. El pago queda en **Movimientos** y suma en este mes, sin cambiar lo que escribió que
   debe.
-- **Pagos**: el interés del mes se calcula solo y el resto baja la deuda. Un segundo pago en el mismo mes es
+- **Pagos**: el interés del mes y los seguros se descuentan solos y el resto baja la deuda. Un segundo pago en el mismo mes es
   un abono y baja la deuda completo.
 - **Tarjetas**: al anotar un gasto elija con qué tarjeta lo pagó. La compra sube la deuda, y al pagar la
   tarjeta no se cuenta otra vez.
@@ -285,6 +294,7 @@ Compra**, **Ingresos**, **Egresos** y **Roles de Pago**. No crea ni cambia nada 
 ## Errores frecuentes
 
 - **No aparece la pestaña Enlaces**: falta aplicar en la base `2026-12-28_mis_finanzas_enlaces.sql`.
+- **No aparece «Tengo la tabla del banco»**: falta aplicar en la base `2027-01-01_mis_finanzas_seguros.sql`.
 - **No aparece el botón Opciones**: falta aplicar en la base `2026-12-31_mis_finanzas_categorias.sql`, o su
   usuario no tiene permiso de modificar.
 - **No aparece la pestaña Recordatorios**: falta aplicar en la base `2026-12-30_mis_finanzas_recordatorios.sql`.
@@ -307,6 +317,7 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.20** — Agregar un préstamo copiando una fila de la tabla del banco, y seguros dentro de la cuota.
 - **1.19** — El aviso de la cuota dice hasta cuánto puede ser el saldo de capital.
 - **1.18** — Los botones **Ingreso** y **Gasto** pasan al pie de la tarjeta, a la derecha.
 - **1.17** — Marcar como pagado o recibido desde **Se repiten cada mes**.

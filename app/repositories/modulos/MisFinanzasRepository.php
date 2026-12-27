@@ -452,14 +452,27 @@ class MisFinanzasRepository extends BaseRepository
                                              GROUP BY m.id_deuda) s ON s.id_deuda = d.id
                                 WHERE d.id_usuario = :u AND d.eliminado = false";
 
+    /** ¿Ya está la columna de seguros (2027-01-01_mis_finanzas_seguros.sql)? */
+    public function conSeguros(): bool
+    {
+        return $this->conSeguros ??= (bool) $this->fila("SELECT 1 AS x FROM pg_attribute WHERE attrelid = to_regclass('mf_deudas') AND attname = 'seguros' AND NOT attisdropped", []);
+    }
+
+    private ?bool $conSeguros = null;
+
+    private function sqlDeuda(): string
+    {
+        return str_replace('d.cuota,', 'd.cuota, ' . ($this->conSeguros() ? 'd.seguros' : '0') . ' AS seguros,', self::SQL_DEUDA);
+    }
+
     public function deudas(int $idUsuario): array
     {
-        return $this->filas(self::SQL_DEUDA . ' ORDER BY d.id', [':u' => $idUsuario, ':u2' => $idUsuario]);
+        return $this->filas($this->sqlDeuda() . ' ORDER BY d.id', [':u' => $idUsuario, ':u2' => $idUsuario]);
     }
 
     public function deuda(int $id, int $idUsuario): ?array
     {
-        return $this->fila(self::SQL_DEUDA . ' AND d.id = :id', [':u' => $idUsuario, ':u2' => $idUsuario, ':id' => $id]);
+        return $this->fila($this->sqlDeuda() . ' AND d.id = :id', [':u' => $idUsuario, ':u2' => $idUsuario, ':id' => $id]);
     }
 
     public function crearDeuda(int $idUsuario, array $datos): int

@@ -292,8 +292,8 @@
     const interesMes = (saldo, tasa) => saldo * (tasa || 0) / 1200;
     /** Por qué no se puede decir cuándo termina, con los valores para que la persona vea cuál revisar. */
     function sinFin(d) {
-        const i = interesMes(d.saldo, d.tasa);
-        return d.cuota <= i + 0.005 ? '<div class="text-danger fw-medium">Revise los datos</div><div class="text-muted text-wrap" style="min-width:150px;">El interés sería ' + dinero(i) + ' al mes y paga ' + dinero(d.cuota) + '</div>'
+        const i = interesMes(d.saldo, d.tasa) + d.seguros;
+        return d.cuota <= i + 0.005 ? '<div class="text-danger fw-medium">Revise los datos</div><div class="text-muted text-wrap" style="min-width:150px;">El interés' + (d.seguros > 0 ? ' y los seguros serían ' : ' sería ') + dinero(i) + ' al mes y paga ' + dinero(d.cuota) + '</div>'
             : '<span class="text-danger">En más de 50 años</span>';
     }
 
@@ -637,7 +637,7 @@
         const cero = parseFloat(r.monto) === 0;
         const res = await Swal.fire({
             titleText: cero ? 'Este mes no' : 'Pago de ' + r.categoria,
-            html: cero ? 'Marcó que «' + esc(r.descripcion || r.categoria) + '» no ocurrió ese mes.' : fecha(r.fecha) + ' · <strong>' + dinero(parseFloat(r.monto)) + '</strong><br><span class="small text-muted">Interés estimado ' + dinero(parseFloat(r.interes)) + ' · Bajó la deuda ' + dinero(parseFloat(r.capital)) + '</span>',
+            html: cero ? 'Marcó que «' + esc(r.descripcion || r.categoria) + '» no ocurrió ese mes.' : fecha(r.fecha) + ' · <strong>' + dinero(parseFloat(r.monto)) + '</strong><br><span class="small text-muted">Interés estimado y seguros ' + dinero(parseFloat(r.interes)) + ' · Bajó la deuda ' + dinero(parseFloat(r.capital)) + '</span>',
             showDenyButton: C.perm.eliminar, denyButtonText: cero ? 'Deshacer' : 'Eliminar', confirmButtonText: 'Cerrar'
         });
         if (res.isDenied) guardar('eliminarMovimientoAjax', { id: r.id }, null, cero ? 'Vuelve a estar pendiente' : 'Pago eliminado');
@@ -662,18 +662,19 @@
     function ajustarPago() {
         const d = pagoDe.que === 'deuda' && S.deudas.find(x => x.id === pagoDe.id);
         $('mfPagoNota').textContent = !d ? '' : $('mfPagoYa').checked ? 'Seguirá debiendo ' + dinero(d.saldo) + '; solo se registra el pago.'
-            : 'Hoy debe ' + dinero(d.saldo) + '. El interés del mes se calcula solo; el resto baja la deuda.';
+            : 'Hoy debe ' + dinero(d.saldo) + '. El interés del mes' + (d.seguros > 0 ? ' y los seguros se descuentan solos' : ' se calcula solo') + '; el resto baja la deuda.';
     }
 
     function ajustarDeuda() {
         const t = $('mfDeudaTipo').value, tarj = t === 'tarjeta';
-        $('mfDeudaPlazoCaja').classList.toggle('d-none', tarj);
         if (tarj) $('mfDeudaPlazo').value = '';
+        if (tarj && $('mfDeudaSeguros')) $('mfDeudaSeguros').value = '';
+        verModo();
         $('mfDeudaCuotaLbl').textContent = tarj ? '¿Cuánto paga al mes? *' : 'Cuota mensual';
         $('mfDeudaNota').textContent = tarj ? 'Lo que compre con esta tarjeta y anote como gasto se suma solo a la deuda. Al pagarla no se cuenta otra vez.'
-            : 'Llene solo uno: la cuota mensual completa (capital e interés) o las cuotas que faltan. El otro se calcula. Para cambiar de uno a otro, borre el que llenó.';
+            : 'Llene solo uno: la cuota mensual completa (capital, interés y seguros) o las cuotas que faltan. El otro se calcula. Para cambiar de uno a otro, borre el que llenó.';
         $('mfDeudaSaldoNota').textContent = tarj ? 'Todo lo que debe en la tarjeta a la fecha, no solo el pago mínimo ni lo vencido.'
-            : 'Todo lo que le falta para terminar de pagar, no solo la cuota de este mes ni lo vencido. En el banco aparece como «saldo de capital».';
+            : 'Todo lo que le falta para terminar de pagar, no solo la cuota de este mes ni lo vencido. En el banco aparece como «saldo de capital» o «capital reducido».';
         unoDeDos();
         revisarDeuda();
     }
@@ -688,11 +689,51 @@
         p.placeholder = p.disabled ? 'Se calcula' : '';
     }
 
-    /** Avisa al escribir si la cuota no cubre el interés: casi siempre es un dato mal puesto. */
+    const deLaTabla = () => $('mfDeudaTipo').value !== 'tarjeta' && !!$('mfDeudaModoBanco')?.checked;
+
+    /** Con la tabla del banco se copian cuatro valores de una fila; sin ella, se llena a mano. */
+    function verModo() {
+        const tarj = $('mfDeudaTipo').value === 'tarjeta', banco = deLaTabla();
+        $('mfDeudaModo')?.classList.toggle('d-none', tarj);
+        $('mfDeudaBanco')?.classList.toggle('d-none', !banco);
+        $('mfDeudaForm').querySelectorAll('.mf-manual').forEach(x => x.classList.toggle('d-none', banco));
+        if (tarj) ['mfDeudaPlazoCaja', 'mfDeudaSegurosCaja'].forEach(x => $(x)?.classList.add('d-none'));
+        // Un campo obligatorio escondido impediría guardar sin decir por qué.
+        $('mfDeudaSaldo').required = !banco;
+        $('mfDeudaForm').querySelectorAll('.mf-tabla').forEach(x => { x.required = banco; });
+    }
+
+    /** Saca de la fila del banco el saldo, el interés anual, la cuota y los seguros. */
+    function leerTabla() {
+        const v = ['Capital', 'Interes', 'Total', 'Queda'].map(k => $('mfTabla' + k).value);
+        const nota = (t, mal) => { $('mfTablaNota').className = 'small mt-2 ' + (mal ? 'text-danger' : 'text-success'); $('mfTablaNota').textContent = t; };
+        ['mfDeudaSaldo', 'mfDeudaTasa', 'mfDeudaCuota', 'mfDeudaPlazo', 'mfDeudaSeguros'].forEach(x => { $(x).value = ''; });
+        if (v.some(x => x === '')) return nota('');
+        const [cap, int, tot, queda] = v.map(Number), otros = CMG_r2(tot - cap - int), tasa = CMG_r2(int * 1200 / (queda + cap));
+        if (otros < 0) return nota('El total de la cuota debe ser igual o mayor que el capital más el interés. Revise que sean de la misma fila.', true);
+        if (queda <= 0) return nota('Si ya no queda saldo, la deuda está pagada y no hace falta anotarla.', true);
+        if (!(cap > 0) || tasa > 100) return nota('Revise los valores: el capital y el interés no corresponden a ese saldo.', true);
+        $('mfDeudaSaldo').value = queda;
+        $('mfDeudaTasa').value = tasa;
+        $('mfDeudaCuota').value = tot;
+        $('mfDeudaSeguros').value = otros || '';
+        nota('Calculado: interés ' + num(tasa, 2) + ' % anual' + (otros > 0 ? ' y ' + dinero(otros) + ' al mes de seguros y otros cargos.' : ', sin otros cargos.'));
+    }
+
+    /** Dice cuándo terminaría, para comparar con el banco, o avisa si la cuota no cubre el interés: casi siempre es un dato mal puesto. */
     function revisarDeuda() {
-        const n = id => parseFloat($(id).value) || 0, i = interesMes(n('mfDeudaSaldo'), n('mfDeudaTasa')), c = n('mfDeudaCuota'), mal = c > 0 && c <= i + 0.005;
+        const n = id => parseFloat($(id)?.value) || 0, s = n('mfDeudaSaldo'), t = n('mfDeudaTasa'), i = interesMes(s, t), c = n('mfDeudaCuota'), sg = n('mfDeudaSeguros'), neta = c - sg;
+        const mal = c > 0 && neta <= i + 0.005, r = t / 1200;
         $('mfDeudaAviso').classList.toggle('d-none', !mal);
-        if (mal) $('mfDeudaAviso').textContent = 'Revise el saldo. Con ' + num(n('mfDeudaTasa'), 2) + ' % anual, ' + dinero(n('mfDeudaSaldo')) + ' generan ' + dinero(i) + ' de interés al mes, más que la cuota completa de ' + dinero(c) + ' (capital e interés). Para esa cuota, el saldo de capital debe ser menor que ' + dinero(c * 1200 / n('mfDeudaTasa')) + '. Si el saldo que escribió es la suma de las cuotas que faltan, ya incluye los intereses: deje vacío el interés anual.';
+        if (mal) $('mfDeudaAviso').textContent = neta <= 0 ? 'Los seguros y otros cargos son solo una parte de la cuota: deben ser menores que ella.'
+            : 'Revise el saldo. Con ' + num(t, 2) + ' % anual, ' + dinero(s) + ' generan ' + dinero(i) + ' de interés al mes, y de su cuota quedan ' + dinero(neta) + ' para capital e interés. Para esa cuota, el saldo de capital debe ser menor que ' + dinero(neta * 1200 / t) + '. Si el saldo que escribió es la suma de las cuotas que faltan, ya incluye los intereses: deje vacío el interés anual.';
+        // Mismo criterio del servidor: un resto de hasta el 1 % de la cuota va en la última.
+        const m = mal || !(c > 0) || !(s > 0) ? 0 : Math.max(1, Math.ceil((r > 0 ? -Math.log(1 - s * r / neta) / Math.log(1 + r) : s / neta) - 0.01));
+        $('mfDeudaFin').classList.toggle('d-none', !m || m > 600 || $('mfDeudaTipo').value === 'tarjeta');
+        if (m) {
+            const [a, q] = ($('mfDeudaPago').value || C.hoy).split('-').map(Number), f = new Date(a, q - 1 + m - 1, 1);
+            $('mfDeudaFin').textContent = 'Con estos datos ' + (m === 1 ? 'le falta 1 cuota' : 'le faltan ' + m + ' cuotas') + ' y termina en ' + mesTxt(f.getFullYear() + '-' + (f.getMonth() + 1)) + '. Compárelo con lo que dice el banco' + (t > 0 ? '.' : '; si no coincide, falta el interés anual.');
+        }
     }
 
     function abrirDeuda(d) {
@@ -708,6 +749,11 @@
         $('mfDeudaTasa').value = v.tasa != null ? v.tasa : '';
         $('mfDeudaCuota').value = v.cuota || '';
         $('mfDeudaPlazo').value = v.plazo || '';
+        if ($('mfDeudaSeguros')) {
+            $('mfDeudaSeguros').value = v.seguros || '';
+            $(d ? 'mfDeudaModoManual' : 'mfDeudaModoBanco').checked = true;
+            $('mfTablaNota').textContent = '';
+        }
         $('mfDeudaPago').min = P + '-01';
         $('mfDeudaPago').value = v.proximo_pago || C.hoy;
         $('mfDeudaEliminar')?.classList.toggle('d-none', !v.id);
@@ -726,6 +772,7 @@
         $('mfDeudaYaFecha').required = si;
         // Si este mes ya está pagado, lo próximo es el mes que viene.
         if (si && $('mfDeudaPago').value.slice(0, 7) === P) $('mfDeudaPago').value = mesSiguiente($('mfDeudaPago').value);
+        revisarDeuda();
     }
 
     /** Mismo día del mes siguiente (el 31 pasa al último día). */
@@ -988,13 +1035,14 @@
         if (ev.target.id === 'mfMovFecha' || ev.target.id === 'mfMovRepetir') ajustarFuturo();
         if (ev.target.id === 'mfPagoYa') ajustarPago();
         if (ev.target.id === 'mfDeudaYa') ajustarYaPago();
-        if (ev.target.id === 'mfDeudaTipo') ajustarDeuda();
+        if (['mfDeudaTipo', 'mfDeudaModoBanco', 'mfDeudaModoManual'].includes(ev.target.id)) ajustarDeuda();
+        if (ev.target.id === 'mfDeudaPago') revisarDeuda();
         if (ev.target.id === 'mfSimTipo') ajustarSim();
         if (ev.target.id === 'mfRecTipo') ajustarRec();
         if (ev.target.id === 'mfAvisoCorreo' && !await guardar('avisoCorreoAjax', { activo: ev.target.checked ? 1 : 0 }, null, ev.target.checked ? 'Correo activado' : 'Correo apagado')) pintarRecordatorios();
     });
     let espera;
-    raiz.addEventListener('input', ev => { if (['mfDeudaSaldo', 'mfDeudaTasa', 'mfDeudaCuota'].includes(ev.target.id)) revisarDeuda(); if (['mfDeudaCuota', 'mfDeudaPlazo'].includes(ev.target.id)) unoDeDos(); if (ev.target.id === 'mfEmpBuscar') { buscaEmpresa = ev.target.value; pintarEnlaces(true); } });
+    raiz.addEventListener('input', ev => { if (ev.target.classList?.contains('mf-tabla')) { leerTabla(); unoDeDos(); revisarDeuda(); } if (['mfDeudaSaldo', 'mfDeudaTasa', 'mfDeudaCuota', 'mfDeudaSeguros'].includes(ev.target.id)) revisarDeuda(); if (['mfDeudaCuota', 'mfDeudaPlazo'].includes(ev.target.id)) unoDeDos(); if (ev.target.id === 'mfEmpBuscar') { buscaEmpresa = ev.target.value; pintarEnlaces(true); } });
     $('mfDocsBuscar')?.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(listarDocs, 350); });
 
     document.addEventListener('DOMContentLoaded', () => {
