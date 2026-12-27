@@ -325,6 +325,17 @@
             + flecha(1, 'bi-chevron-right', 'Mes siguiente', mesVer >= sumarMes(P, MESES_FUTUROS)) + '</div>';
     };
     const listaMes = (filas, vacio) => filas.join('') || '<p class="small text-muted text-center py-3 mb-0">' + vacio + '</p>';
+    /** Los ingresos en dos grupos con su total: los de todos los meses y los que solo entraron en ese. l = [{fijo, monto, html}] */
+    function entraMes(l, futuro) {
+        const grupo = (fijo, icono, t, nota, nada) => {
+            const g = l.filter(x => x.fijo === fijo);
+            return '<div class="d-flex justify-content-between align-items-center bg-light rounded px-2 py-1 small' + (fijo ? '' : ' mt-3') + '"><div><i class="bi ' + icono + ' me-1 text-success"></i><strong>' + t + '</strong><div class="text-muted">' + nota + '</div></div><strong class="mfin-num text-success">' + dinero(CMG_r2(g.reduce((a, x) => a + x.monto, 0))) + '</strong></div>'
+                + (g.map(x => x.html).join('') || '<p class="small text-muted px-2 py-2 mb-0">' + nada + '</p>');
+        };
+        return grupo(true, 'bi-arrow-repeat', 'Ingresos fijos', 'Los recibe todos los meses', 'No tiene ingresos fijos.' + (C.perm.crear ? ' Agregue uno con «Fijo cada mes».' : ''))
+            + (futuro && !l.some(x => !x.fijo) ? '' : grupo(false, 'bi-lightning-charge', 'Otros ingresos', futuro ? 'Cambian de un mes a otro' : 'Solo entraron este mes', 'Este mes no ha recibido otros ingresos.'))
+            + (!futuro && l.some(x => x.cambiable) ? '<div class="form-text mb-0">¿Alguno lo recibe siempre? Presione el lápiz y en «¿Se repite?» elija <strong>Cada mes</strong>.</div>' : '');
+    }
     const pieMes = (t, v, c) => '<div class="d-flex justify-content-between fw-bold pt-2"><span>' + t + '</span><span class="mfin-num text-' + c + '">' + dinero(v) + '</span></div>';
     const agregarMes = (tipo, texto, rec, t) => !C.perm.crear ? '' : '<div class="d-flex gap-1"><button type="button" class="btn btn-' + (tipo === 'ingreso' ? 'success' : 'danger') + ' btn-sm py-0" data-mf="nuevo" data-tipo="' + tipo + '"><i class="bi bi-plus-lg me-1"></i>' + texto + '</button>'
         + ($('mfModalRec') ? '<button type="button" class="btn btn-outline-secondary btn-sm py-0" ' + (rec === 'cobrar' ? 'data-mf="nuevo" data-tipo="ingreso" data-clase="puede"' : 'data-mf="nuevo-rec" data-tipo="' + rec + '"') + '>' + t + '</button>' : '') + '</div>';
@@ -344,50 +355,50 @@
                 : (x.tipo === 'ingreso' ? 'Lo recibe' : 'Vence') + ' el ' + fecha(x.fecha) + (x.que === 'recordatorio' ? ' · recordatorio' : x.que === 'fijo' ? ' · se repite' : x.tarjeta ? ' · sin contar las compras de ese mes' : ' · cuota');
             return lineaMes(x.icono || ICONO_REC.pagar, x.nombre, nota, dinero(x.monto), '<div class="d-inline-flex gap-1">' + b + '</div>', x.que === 'aprox');
         };
-        const lado = ing => listaMes(d.filas.map((x, i) => (x.tipo === 'ingreso') === ing ? linea(x, i) : ''), 'No hay nada previsto.');
+        const salidas = listaMes(d.filas.map((x, i) => x.tipo === 'ingreso' ? '' : linea(x, i)), 'No hay nada previsto.');
         const sale = t.gastos + t.cuotas, mal = t.resultado < 0, ventas = S.por_cobrar.meses[mesVer] || 0, compras = S.por_pagar_enlazado.meses[mesVer] || 0;
         const cifra = (n, v, c) => '<div class="col-4"><div class="small text-muted">' + n + '</div><div class="mfin-num fw-bold text-' + c + '">' + dinero(v) + '</div></div>';
         const quitados = d.quitados.map((x, i) => lineaMes(x.icono, x.nombre, x.hasta ? 'Se repite solo hasta ' + mesTxt(x.hasta) : 'Marcó que ese mes no ocurre', dinero(x.monto),
             (x.hasta ? C.perm.actualizar : C.perm.eliminar) ? '<button type="button" class="btn btn-outline-secondary btn-sm py-0 text-nowrap" data-mf="restaurar-fut" data-i="' + i + '">Volver a contar</button>' : '', true)).join('');
         caja.innerHTML = tarjeta(TIT_MES + mesTxt(mesVer), '<div class="row g-2 text-center">' + cifra('Entraría', t.ingreso, 'success') + cifra('Saldría', sale, 'danger') + cifra(mal ? 'Le faltaría' : 'Le quedaría', Math.abs(t.resultado), mal ? 'danger' : 'success') + '</div>'
             + '<div class="form-text mb-0">Es una proyección' + (S.preliminar ? ' preliminar: mejora cuando complete un mes' : '') + '. Con los meses anteriores acumularía <strong>' + dinero(t.acumulado) + '</strong>.' + (t.terminan.length ? ' Ese mes termina de pagar ' + t.terminan.map(esc).join(', ') + '.' : '') + '</div>', elegirMes())
-            + '<div class="row g-3"><div class="col-lg-6">' + tarjeta(TIT_ENTRA, lado(true) + pieMes('Total previsto', t.ingreso, 'success'), agregarMes('ingreso', 'Fijo', 'cobrar', 'Puede que reciba'))
+            + '<div class="row g-3"><div class="col-lg-6">' + tarjeta(TIT_ENTRA, entraMes(d.filas.map((x, i) => ({ x, i })).filter(({ x }) => x.tipo === 'ingreso').map(({ x, i }) => ({ fijo: x.que !== 'aprox' || S.tipico.seguro, monto: x.monto, html: linea(x, i) })), true) + pieMes('Total previsto', t.ingreso, 'success'), agregarMes('ingreso', 'Fijo', 'cobrar', 'Puede que reciba'))
             + (d.cobrar.length || ventas > 0 || d.suele > 0 ? tarjeta(TIT_PODRIA, d.cobrar.map(x => lineaMes(ICONO_REC.cobrar, x.titulo + (x.a_quien ? ' - ' + x.a_quien : ''), fecha(x.fecha) + ' · recordatorio', dinero(x.monto), C.perm.actualizar ? boton('abrir-rec', 'data-id="' + x.id + '"', 'bi-pencil', 'Modificar o eliminar') : '')).join('')
                 + (ventas > 0 ? lineaMes('bi-receipt', 'Ventas por cobrar', 'Vencen ese mes, ' + ivaTxt() + '. Pueden ser parte de lo que suele recibir', dinero(ventas), '<button type="button" class="btn btn-outline-primary btn-sm py-0 text-nowrap" data-mf="quienes-deben">Ver quiénes</button>') : '')
                 + (d.suele > 0 ? lineaMes('bi-graph-up', 'Otros ingresos que suele tener', 'Aproximado, según sus meses anteriores. Puede incluir lo de esta lista', dinero(d.suele), '', true) : '')
                 + '<div class="small pt-2">No está sumado arriba, porque no es seguro.</div>') : '')
-            + '</div><div class="col-lg-6">' + tarjeta(TIT_SALE, lado(false) + pieMes('Total previsto', sale, 'danger') + (compras > 0 ? '<div class="form-text mb-0">Tiene compras enlazadas por ' + dinero(compras) + ' que vencen ese mes. No se suman: ya están en lo que suele gastar.</div>' : ''), agregarMes('gasto', 'Se repite', 'pagar', 'Una sola vez'))
+            + '</div><div class="col-lg-6">' + tarjeta(TIT_SALE, salidas + pieMes('Total previsto', sale, 'danger') + (compras > 0 ? '<div class="form-text mb-0">Tiene compras enlazadas por ' + dinero(compras) + ' que vencen ese mes. No se suman: ya están en lo que suele gastar.</div>' : ''), agregarMes('gasto', 'Se repite', 'pagar', 'Una sola vez'))
             + (quitados ? tarjeta('<i class="bi bi-slash-circle me-2 text-muted"></i>Quitados de ese mes', quitados) : '') + '</div></div>';
     }
     const boton = (accion, datos, icono, texto, c = 'secondary') => '<button type="button" class="btn btn-outline-' + c + ' btn-sm py-0" data-mf="' + accion + '" ' + datos + ' title="' + texto + '" aria-label="' + texto + '"><i class="bi ' + icono + '"></i></button>';
 
     function pintarMiMes() {
         const caja = $('mfPane-mes'), m = S.mes, entra = m.ingresos + m.ingresos_estimado, sale = m.salidas + m.salidas_estimado;
-        const lados = { ingreso: [], sale: [] };   // [fecha, valor, html]
-        const poner = (ing, f, v, html) => lados[ing ? 'ingreso' : 'sale'].push([f, v, html]);
+        const lados = { ingreso: [], sale: [] };   // [fecha, valor, html, ¿ingreso fijo?, ¿se puede volver fijo?]
+        const poner = (ing, f, v, html, fijo, cambiable) => lados[ing ? 'ingreso' : 'sale'].push([f, v, html, !!fijo, !!cambiable]);
         mesFilas.forEach((r, i) => {
             const v = parseFloat(r.monto), ing = r.tipo === 'ingreso';
             if (v === 0) return;
             poner(ing, r.fecha, v, lineaMes(r.icono || 'bi-credit-card', r.descripcion || r.categoria, '<span class="text-success"><i class="bi bi-check-circle me-1"></i>' + (ing ? 'Recibido' : 'Pagado') + ' el ' + fecha(r.fecha) + '</span>'
-                + (r.tarjeta ? ' · con ' + esc(r.tarjeta) : '') + (r.origen ? ' · enlazado' : ''), dinero(v), boton('abrir-mes', 'data-i="' + i + '"', r.origen ? 'bi-eye' : 'bi-pencil', r.origen ? 'Ver' : 'Modificar o eliminar')));
+                + (r.tarjeta ? ' · con ' + esc(r.tarjeta) : '') + (r.origen ? ' · enlazado' : ''), dinero(v), boton('abrir-mes', 'data-i="' + i + '"', r.origen ? 'bi-eye' : 'bi-pencil', r.origen ? 'Ver' : 'Modificar o eliminar')), !!r.id_fijo || !!r.estable, ing && !r.id_fijo && !r.origen && C.perm.actualizar);
         });
         S.pendientes.forEach((x, i) => {
             if (x.periodo !== P) return;
             const ing = x.tipo === 'ingreso', b = !C.perm.crear ? '' : (x.que === 'compra' ? '' : boton('confirmar-ya', 'data-i="' + i + '"', 'bi-check-lg', ing ? 'Ya lo recibí' : 'Ya lo pagué', 'success') + boton('confirmar', 'data-i="' + i + '"', 'bi-pencil', 'Confirmar con otro valor o fecha'))
                 + boton('quitar-mes', 'data-i="' + i + '"', 'bi-x-lg', 'Quitar', 'danger');
-            poner(ing, x.fecha, x.monto, lineaMes(x.icono, x.nombre, (x.vencido ? '<span class="text-danger">Falta: ' + (ing ? 'debió recibirlo' : 'venció') + ' el ' + fecha(x.fecha) + '</span>' : 'Falta: ' + (ing ? 'lo recibe' : 'vence') + ' el ' + fecha(x.fecha)) + (x.que === 'compra' ? ' · enlazado' : ''), dinero(x.monto), '<div class="d-inline-flex gap-1">' + b + '</div>'));
+            poner(ing, x.fecha, x.monto, lineaMes(x.icono, x.nombre, (x.vencido ? '<span class="text-danger">Falta: ' + (ing ? 'debió recibirlo' : 'venció') + ' el ' + fecha(x.fecha) + '</span>' : 'Falta: ' + (ing ? 'lo recibe' : 'vence') + ' el ' + fecha(x.fecha)) + (x.que === 'compra' ? ' · enlazado' : ''), dinero(x.monto), '<div class="d-inline-flex gap-1">' + b + '</div>'), true);
         });
         const tocaMes = x => x.monto !== null && x.fecha.slice(0, 7) <= P;
         const recMes = x => lineaMes(ICONO_REC[x.tipo], x.titulo + (x.a_quien ? ' - ' + x.a_quien : ''), x.tipo === 'cobrar' ? (x.vencido ? 'Lo esperaba el ' : 'Podría ser el ') + fecha(x.fecha) : 'Falta: ' + cuandoRec(x) + ' · recordatorio', dinero(x.monto), '<div class="d-inline-flex gap-1">' + (C.perm.crear ? boton('hecho-rec', 'data-id="' + x.id + '"', 'bi-check-lg', x.tipo === 'cobrar' ? 'Ya lo recibí' : 'Hecho', 'success') : '')
             + (x.tipo === 'cobrar' && x.repite === 'no' && (C.perm.actualizar || C.perm.eliminar) ? boton('no-se-dio', 'data-id="' + x.id + '"', 'bi-x-lg', 'No se dio', 'danger') : '') + (C.perm.actualizar ? boton('abrir-rec', 'data-id="' + x.id + '"', 'bi-pencil', 'Modificar o eliminar') : '') + '</div>');
         S.recordatorios.filter(x => x.tipo === 'pagar' && tocaMes(x)).forEach(x => poner(false, x.fecha, x.monto, recMes(x)));
         const fin = P + '-99';   // lo aproximado, al final
-        if (m.ingresos_estimado > 0) poner(true, fin, m.ingresos_estimado, lineaMes('bi-graph-up', S.tipico.seguro ? 'Rol de pagos y clientes fijos' : 'Otros ingresos que suele tener', 'Aproximado, según sus meses anteriores', dinero(m.ingresos_estimado), '', true));
+        if (m.ingresos_estimado > 0) poner(true, fin, m.ingresos_estimado, lineaMes('bi-graph-up', S.tipico.seguro ? 'Rol de pagos y clientes fijos' : 'Otros ingresos que suele tener', 'Aproximado, según sus meses anteriores', dinero(m.ingresos_estimado), '', true), S.tipico.seguro);
         S.gastos.filter(g => g.estimado > 0).forEach(g => poner(false, fin, g.estimado, lineaMes(g.icono, g.nombre + ': lo que suele gastar', 'Aproximado. Baja solo a medida que anote', dinero(g.estimado), '', true)));
         // Pagar la tarjeta no es otro gasto si la compra ya está en la lista.
         const doble = lados.sale.reduce((a, x) => a + x[1], 0) - sale;
         if (doble > 0.009) poner(false, fin, -doble, lineaMes('bi-credit-card', 'Compras con tarjeta que ya se contaron', 'Contaron al comprarlas; se restan del pago para no contarlas dos veces', '-' + dinero(doble), '', true));
-        const NADA = 'Todavía no hay nada este mes.', lista = k => lados[k].sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0).map(x => x[2]);
+        const NADA = 'Todavía no hay nada este mes.', lista = k => lados[k].sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 
         // Lo que le deben no se suma hasta cobrarlo; aquí se ve cuánto cambiaría el mes.
         const { cobros, ventas, suele, total: porEntrar } = puedeEntrar();
@@ -397,8 +408,8 @@
             + '<div class="small pt-2">No está sumado arriba, porque no es seguro. Si recibe todo, el mes cerraría con <strong class="text-' + (entra + porEntrar - sale < 0 ? 'danger' : 'success') + '">' + dinero(entra + porEntrar - sale) + '</strong>.</div>');
         const quitados = mesFilas.map((r, i) => parseFloat(r.monto) !== 0 ? '' : lineaMes(r.icono || 'bi-tag', r.descripcion || r.categoria, 'Marcó que este mes no ocurre', '', C.perm.eliminar ? '<button type="button" class="btn btn-outline-secondary btn-sm py-0" data-mf="restaurar-mes" data-i="' + i + '">Volver a contar</button>' : '', true)).join('');
         caja.innerHTML = tarjeta(TIT_MES + mesTxt(P), resumenMes().replace('mb-3', 'mb-0'), elegirMes())
-            + '<div class="row g-3"><div class="col-lg-6">' + tarjeta(TIT_ENTRA, listaMes(lista('ingreso'), NADA) + pieMes('Aproximado del mes', entra, 'success'), agregarMes('ingreso', 'Agregar', 'cobrar', 'Puede que reciba')) + podria + '</div><div class="col-lg-6">'
-            + tarjeta(TIT_SALE, listaMes(lista('sale'), NADA) + pieMes('Aproximado del mes', sale, 'danger'), agregarMes('gasto', 'Agregar', 'pagar', 'Falta pagar')) + (quitados ? tarjeta('<i class="bi bi-slash-circle me-2 text-muted"></i>Quitados este mes', quitados) : '') + '</div></div>';
+            + '<div class="row g-3"><div class="col-lg-6">' + tarjeta(TIT_ENTRA, entraMes(lista('ingreso').map(x => ({ fijo: x[3], monto: x[1], html: x[2], cambiable: x[4] }))) + pieMes('Aproximado del mes', entra, 'success'), agregarMes('ingreso', 'Agregar', 'cobrar', 'Puede que reciba')) + podria + '</div><div class="col-lg-6">'
+            + tarjeta(TIT_SALE, listaMes(lista('sale').map(x => x[2]), NADA) + pieMes('Aproximado del mes', sale, 'danger'), agregarMes('gasto', 'Agregar', 'pagar', 'Falta pagar')) + (quitados ? tarjeta('<i class="bi bi-slash-circle me-2 text-muted"></i>Quitados este mes', quitados) : '') + '</div></div>';
     }
     function abrirFijo(x) {
         campo('mfFijoForm', 'id').value = x.id;

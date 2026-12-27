@@ -426,7 +426,7 @@ class MisFinanzasRepository extends BaseRepository
         $orderBy = OrdenListado::clausula($orden, self::MAPA_ORDEN, 'm.fecha', 'm.id DESC');
         $limite = $porPagina > 0 ? ' LIMIT ' . $porPagina . ' OFFSET ' . max(0, ($pagina - 1) * $porPagina) : '';
         $rows = $this->filas("SELECT m.id, m.tipo, m.id_categoria, m.id_fijo, m.id_deuda, m.fecha, m.monto, m.capital, m.interes, m.descripcion,
-                                     m.origen, m.documento, m.id_documento, m.id_empresa, m.empresa, " . self::SQL_PROVIENE . " AS proviene,
+                                     m.origen, m.documento, m.id_documento, m.id_empresa, m.empresa, m.estable, " . self::SQL_PROVIENE . " AS proviene,
                                      COALESCE(c.nombre, d.nombre) AS categoria, c.icono,
                                      CASE WHEN m.tipo = 'gasto' THEN d.nombre END AS tarjeta {$desde} {$orderBy}{$limite}", $p);
         return ['rows' => $rows, 'total' => (int) $tot['n'], 'ingresos' => (float) $tot['ingresos'], 'gastos' => (float) $tot['gastos'], 'pagos' => (float) $tot['pagos']];

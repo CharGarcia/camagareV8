@@ -6,7 +6,7 @@ ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
 etiquetas: con iva, sin iva, ingresos fijos, ingresos variables, honorarios, ingresos extra, finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tabla de amortizacion, prestamo hipotecario, biess, seguro de desgravamen, capital reducido, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, quien me debe, lista de deudores, clientes que me deben, correo diario, confirmar pago, recomendaciones, consejos, saldo a favor, saldo en contra, que hago con lo que me sobra
-version: 1.32
+version: 1.33
 orden: 1
 estado: activo
 ---
@@ -128,6 +128,9 @@ cuenta ni claves.
 En la pestaña **Mi mes** está todo lo que compone el mes, en dos listas: **Entra** y **Sale**. Cada línea dice si ya lo
 **recibió o pagó**, si **falta** y cuándo, o si es **aproximado** según sus meses anteriores.
 
+- **Entra** separa los **Ingresos fijos**, que recibe todos los meses, de los **Otros ingresos**, que solo entraron ese mes. Cada
+  grupo tiene su total. Si uno de los otros lo recibe siempre, presione el lápiz y en **¿Se repite?** elija **Cada mes**; si es de
+  una venta enlazada, use **Contar siempre** en **Enlaces**.
 - **Falta algo**: presione **Agregar** si ya ocurrió. Si todavía no, use **Falta pagar** o **Puede que reciba**. Para lo que se
   repite, en **Agregar** elija cada mes o cada quincena.
 - **Sobra algo**: presione la **x**. Si se repite, elija **Solo este mes** o **Ya no se repite**. Lo que quitó solo este mes
@@ -434,6 +437,7 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.33** — **Mi mes → Entra** separa los **ingresos fijos** de los **otros ingresos**, cada grupo con su total.
 - **1.32** — **Ver mis ventas y compras con IVA**: elige si lo enlazado se cuenta con IVA o sin IVA.
 - **1.31** — **Ingresos fijos y otros**: al anotar un ingreso elige si ya lo recibió, si es fijo o si puede que lo reciba. El semáforo, los próximos meses y las consultas usan solo lo fijo.
 - **1.30** — **Mis cuentas**: cuánto tiene hoy, con cuánto cerraría el mes, si se quedaría corto y cuánto puede gastar. Reemplaza a **Ahorros**.
