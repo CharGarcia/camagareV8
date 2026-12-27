@@ -1632,6 +1632,9 @@ class MisFinanzasService
         if ($tipo === 'unir') {
             return $this->unirDeudas($idUsuario, $d);
         }
+        if ($tipo === 'cuanto') {
+            return $this->cuantoPedir($idUsuario, $d);
+        }
         if ($tipo === 'cobro') {
             $s = $this->situacion($idUsuario);
             $deben = $s['por_cobrar']['total'];
@@ -1664,6 +1667,64 @@ class MisFinanzasService
                 'seguro' => $s['tipico']['seguro'], 'otros' => $s['tipico']['otros']];
     }
 
+    /** Cuotas que faltan de las deudas sin interés anotado: con ellas se sabe cuánto interés hay en la cuota. Solo para la consulta. */
+    private function cuotasQueFaltan(array $d): array
+    {
+        return array_map(fn (mixed $v): int => $this->rules->plazo($v), array_filter((array) ($d['faltan'] ?? []), static fn (mixed $v): bool => is_scalar($v) && trim((string) $v) !== ''));
+    }
+
+    /** @return array{0:array, 1:list<array>, 2:list<array>, 3:list<string>} todas, las que se cancelan, intereses hallados y las que ya lo incluyen */
+    private function deudasElegidas(array $lista, array $ids, array $faltan): array
+    {
+        $halladas = [];
+        foreach ($lista as &$x) {
+            if ($x['tasa'] === null && isset($faltan[$x['id']]) && $x['saldo'] > 0 && in_array($x['id'], $ids, true)) {
+                $x['tasa'] = Calc::tasaDe($x['saldo'], $x['cuota'] - $x['seguros'], $faltan[$x['id']])
+                    ?? throw new \InvalidArgumentException('Revise las cuotas que faltan de ' . $x['nombre'] . ': para lo que debe, sumarían demasiado interés.');
+                if ($x['tasa'] > 0) {
+                    $halladas[] = ['nombre' => $x['nombre'], 'tasa' => $x['tasa']];
+                }
+                $m = Calc::amortizar($x['saldo'], $x['tasa'], $x['cuota'], $x['seguros'])['meses'];
+                $x['termina'] = $m ? Calc::sumarMeses(substr($x['proximo_pago'], 0, 7), $m - 1) : null;
+            }
+        }
+        unset($x);
+        $unir = array_values(array_filter($lista, static fn (array $x): bool => $x['saldo'] > 0 && in_array($x['id'], $ids, true)));
+        if (!$unir) {
+            throw new \InvalidArgumentException('Elija al menos una deuda para cancelar con el préstamo.');
+        }
+        // Sin interés, lo que debe es la suma de las cuotas que faltan: ya lo incluye.
+        $incluidas = array_column(array_filter($unir, static fn (array $x): bool => (float) $x['tasa'] <= 0), 'nombre');
+        return [$lista, $unir, $halladas, $incluidas];
+    }
+
+    /** Cuánto préstamo se necesita para dejar una sola deuda. El interés del préstamo es opcional. */
+    private function cuantoPedir(int $idUsuario, array $d): array
+    {
+        $ids = array_map('intval', (array) ($d['deudas'] ?? []));
+        $costo = fn (string $k, string $campo): float => trim((string) ($d[$k] ?? '')) === '' ? 0.0 : $this->rules->monto($d[$k], $campo, true);
+        $gastos = $costo('gastos', 'los costos del préstamo');
+        $cancelar = $costo('cancelar', 'el costo por cancelar antes');
+        $tasa = $this->rules->tasa($d['tasa'] ?? null);
+        $faltan = $this->cuotasQueFaltan($d);
+        $s = $this->situacion($idUsuario, null, function (array $lista, array $base) use ($ids, $tasa, $gastos, $cancelar, $faltan): array {
+            [, $unir, $halladas, $incluidas] = $this->deudasElegidas($lista, $ids, $faltan);
+            $sinEsas = $base['salidas'];
+            foreach ($unir as $x) {
+                $sinEsas -= $base['deudas'][$x['id']]['monto'] ?? 0;
+            }
+            return Calc::cuanto($unir, $tasa, $gastos, $cancelar) + ['deudas' => array_map(static fn (array $x): array => ['nombre' => $x['nombre'], 'saldo' => $x['saldo'], 'cuota' => $x['cuota']], $unir),
+                'halladas' => $halladas, 'incluidas' => $incluidas, 'sin_esas' => round($sinEsas, 2)];
+        });
+        $r = $s['consulta'];
+        $t = $s['tipico'];
+        // Lo que queda en un mes normal sin esas cuotas: hasta ahí alcanza para la nueva.
+        $hay = Calc::semaforo($t['ingreso'], $t['salidas'], $t['cuotas'], $s['reserva'])['estado'] !== null;
+        $r['alcanza'] = $hay ? round($t['ingreso'] - $r['sin_esas'], 2) : null;
+        unset($r['sin_esas']);
+        return $r + ['falta' => null, 'preliminar' => $s['preliminar'], 'seguro' => $t['seguro']];
+    }
+
     /** ¿Conviene cancelar varias deudas con un solo préstamo? No guarda nada. */
     private function unirDeudas(int $idUsuario, array $d): array
     {
@@ -1675,28 +1736,9 @@ class MisFinanzasService
             throw new \InvalidArgumentException('Escriba el interés anual del préstamo nuevo.');
         }
         $P = $this->periodoActual();
-        // Cuotas que faltan de una deuda sin interés anotado: con ellas se sabe cuánto interés hay en la cuota. Solo para esta consulta.
-        $faltan = array_map(fn (mixed $v): int => $this->rules->plazo($v), array_filter((array) ($d['faltan'] ?? []), static fn (mixed $v): bool => is_scalar($v) && trim((string) $v) !== ''));
+        $faltan = $this->cuotasQueFaltan($d);
         $s = $this->situacion($idUsuario, null, function (array $lista, array $base, callable $proyectar) use ($ids, $n, $P, $faltan): array {
-            $halladas = [];
-            foreach ($lista as &$x) {
-                if ($x['tasa'] === null && isset($faltan[$x['id']]) && $x['saldo'] > 0 && in_array($x['id'], $ids, true)) {
-                    $x['tasa'] = Calc::tasaDe($x['saldo'], $x['cuota'] - $x['seguros'], $faltan[$x['id']])
-                        ?? throw new \InvalidArgumentException('Revise las cuotas que faltan de ' . $x['nombre'] . ': para lo que debe, sumarían demasiado interés.');
-                    if ($x['tasa'] > 0) {
-                        $halladas[] = ['nombre' => $x['nombre'], 'tasa' => $x['tasa']];
-                    }
-                    $m = Calc::amortizar($x['saldo'], $x['tasa'], $x['cuota'], $x['seguros'])['meses'];
-                    $x['termina'] = $m ? Calc::sumarMeses(substr($x['proximo_pago'], 0, 7), $m - 1) : null;
-                }
-            }
-            unset($x);
-            $unir = array_values(array_filter($lista, static fn (array $x): bool => $x['saldo'] > 0 && in_array($x['id'], $ids, true)));
-            if (!$unir) {
-                throw new \InvalidArgumentException('Elija al menos una deuda para cancelar con el préstamo.');
-            }
-            // Sin interés, lo que debe es la suma de las cuotas que faltan: ya lo incluye.
-            $incluidas = array_column(array_filter($unir, static fn (array $x): bool => (float) $x['tasa'] <= 0), 'nombre');
+            [$lista, $unir, $halladas, $incluidas] = $this->deudasElegidas($lista, $ids, $faltan);
             $r = Calc::unir($unir, $n);
             // El mes normal con el préstamo en lugar de esas deudas. Lo que compra con una tarjeta sigue en sus gastos.
             $salidas = $base['salidas'] + $r['cuota'];

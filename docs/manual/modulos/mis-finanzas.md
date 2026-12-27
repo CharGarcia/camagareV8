@@ -5,8 +5,8 @@ categoria: Finanzas personales
 ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
-etiquetas: con iva, sin iva, ingresos fijos, ingresos variables, honorarios, ingresos extra, finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tabla de amortizacion, prestamo hipotecario, biess, seguro de desgravamen, capital reducido, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, quien me debe, lista de deudores, clientes que me deben, correo diario, confirmar pago, recomendaciones, consejos, saldo a favor, saldo en contra, que hago con lo que me sobra
-version: 1.39
+etiquetas: consolidar deudas, una sola deuda, cuanto prestamo necesito, con iva, sin iva, ingresos fijos, ingresos variables, honorarios, ingresos extra, finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tabla de amortizacion, prestamo hipotecario, biess, seguro de desgravamen, capital reducido, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, quien me debe, lista de deudores, clientes que me deben, correo diario, confirmar pago, recomendaciones, consejos, saldo a favor, saldo en contra, que hago con lo que me sobra
+version: 1.40
 orden: 1
 estado: activo
 ---
@@ -255,6 +255,24 @@ Muestra cómo cerraría el mes, cuánto tendría en sus cuentas y en qué convie
 un mes de ahorros, después la deuda de más interés y al final hasta tres meses de ahorros. **Es dinero de una sola vez**: no
 cambia lo que le queda en un mes normal. **Nada se guarda**: el cobro se registra como siempre.
 
+## Cuánto préstamo necesito para tener una sola deuda
+
+1. En **¿Qué pasa si…?** elija **Quiero una sola deuda: ¿cuánto pido?**
+2. Marque las deudas que quiere cancelar.
+3. Si el banco ya le dijo el **interés anual**, escríbalo. Es opcional.
+4. En **Datos del banco** agregue los costos del préstamo y lo que cobran por cancelar antes, si los sabe.
+5. Presione **Ver qué pasaría**.
+
+Le muestra:
+
+- **El préstamo que necesita**: la suma de esas deudas más los costos.
+- **Su única cuota** en varios plazos. Sin el interés, es solo el capital y dice hasta qué interés pagaría menos que hoy. Con el
+  interés, dice también si paga más o menos en total y cuánto le queda al mes.
+
+**¿Me conviene?**, junto a cada plazo, abre la comparación completa con esos mismos datos. **Nada se guarda.**
+
+Pida a cada banco el **valor para cancelar hoy**: si lo que anotó ya incluye los intereses, suele ser menos y necesitaría un préstamo menor.
+
 ## Me conviene unir mis deudas en un préstamo
 
 Compara seguir pagando sus deudas como hoy con cancelarlas con un solo préstamo.
@@ -477,6 +495,7 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.40** — Nueva consulta **Quiero una sola deuda: ¿cuánto pido?**: el préstamo que necesita y la cuota según los meses.
 - **1.39** — Ya no se pide el interés de las deudas: vacío significa que lo que debe **ya lo incluye**. Al unir deudas puede escribir
   cuántas cuotas faltan para que el sistema lo calcule.
 - **1.38** — **Uno mis deudas en un préstamo**: la lista de deudas ya no queda vacía al recargar la página.

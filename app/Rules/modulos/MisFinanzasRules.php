@@ -17,6 +17,7 @@ class MisFinanzasRules
         'compra'        => 'Compro algo',
         'prestamo'      => 'Pido un préstamo',
         'cobro'         => 'Cobro lo que me deben',
+        'cuanto'        => 'Quiero una sola deuda: ¿cuánto pido?',
         'unir'          => 'Uno mis deudas en un préstamo',
         'mas_gasto'     => 'Tengo un gasto nuevo cada mes',
         'menos_gasto'   => 'Bajo mis gastos',

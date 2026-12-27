@@ -72,7 +72,7 @@
             const j = await pedir('situacionAjax', null, true);
             if (n !== turno) return;
             S = j.data;
-            if ($('mfSimTipo').value === 'unir') simDeudas();
+            if (['unir', 'cuanto'].includes($('mfSimTipo').value)) simDeudas();
             if ($('mfSimTipo').value === 'cobro') notaDeben();
             pintarIndicadores();
             pintarSituacion();
@@ -1213,14 +1213,17 @@
     function ajustarSim() {
         const t = $('mfSimTipo').value;
         document.querySelectorAll('[data-sim]').forEach(x => x.classList.toggle('d-none', !x.dataset.sim.split(' ').includes(t)));
-        $('mfSimMontoLbl').textContent = { compra: '¿Cuánto cuesta?', prestamo: '¿Cuánto le prestan?', mas_gasto: '¿Cuánto gastaría al mes?', menos_gasto: '¿Cuánto menos al mes?', mas_ingreso: '¿Cuánto más al mes?', menos_ingreso: '¿Cuánto menos al mes?', unir: '¿Cuánto le prestan? (opcional)', cobro: '¿Cuánto cobraría?' }[t];
-        const unir = t === 'unir', cobro = t === 'cobro';
+        $('mfSimMontoLbl').textContent = { compra: '¿Cuánto cuesta?', prestamo: '¿Cuánto le prestan?', mas_gasto: '¿Cuánto gastaría al mes?', menos_gasto: '¿Cuánto menos al mes?', mas_ingreso: '¿Cuánto más al mes?', menos_ingreso: '¿Cuánto menos al mes?', unir: '¿Cuánto le prestan? (opcional)', cobro: '¿Cuánto cobraría?' }[t] || '';
+        const unir = t === 'unir', cobro = t === 'cobro', cuanto = t === 'cuanto';
+        $('mfSimMontoCaja').classList.toggle('d-none', cuanto);
+        $('mfSimTasaCaja').className = cuanto ? 'col-12' : 'col-6';
+        $('mfSimTasaLbl').textContent = cuanto ? 'Interés anual que le ofrecen % (opcional)' : 'Interés anual %';
         if (cobro) { $('mfSimIngresoCaja').classList.add('d-none'); notaDeben(); }
         $('mfSimNombre').placeholder = t === 'prestamo' ? 'Banco' : 'Bicicleta';
-        $('mfSimMonto').required = !unir && !cobro;
+        $('mfSimMonto').required = !unir && !cobro && !cuanto;
         $('mfSimTasa').required = $('mfSimPlazo').required = unir;
-        $('mfSimTasa').placeholder = unir ? '' : '0';
-        if (unir) {
+        $('mfSimTasa').placeholder = unir ? '' : cuanto ? 'Si no lo sabe, vacío' : '0';
+        if (unir || cuanto) {
             $('mfSimIngresoCaja').classList.add('d-none');
             simDeudas();
         }
@@ -1311,6 +1314,28 @@
         caja.dataset.deuda = JSON.stringify({ tipo: 'prestamo', nombre: '', saldo: r.monto, cuota: r.cuota, seguros: r.seguros || '', tasa: r.tasa, proximo_pago: mesSiguiente() });
     }
 
+    /** Cuánto pedir para quedar con una sola deuda, y la cuota según los meses. */
+    function pintarCuanto(r) {
+        const conTasa = r.tasa !== null, una = r.deudas.length === 1, hayTope = !conTasa && r.opciones.some(o => o.tasa_total !== null), sabe = r.alcanza !== null, num2 = t => '<td class="mfin-num">' + t + '</td>', ideas = [];
+        const fila = (t, v, c) => '<tr class="' + (c || '') + '"><td>' + t + '</td>' + num2(v) + '</tr>';
+        const signo = v => '<td class="mfin-num ' + (v < 0 ? 'text-danger' : 'text-success') + '">' + (v < 0 ? '-' : '') + dinero(Math.abs(v)) + '</td>';
+        const ops = r.opciones.map(o => '<tr><td class="text-nowrap">' + meses(o.plazo) + '</td><td class="mfin-num fw-bold">' + dinero(o.cuota) + '</td>' + (conTasa ? num2(o.ahorra === null ? '-' : '<span class="text-' + (o.ahorra < 0 ? 'danger">Paga ' + dinero(-o.ahorra) + ' más' : 'success">Ahorra ' + dinero(o.ahorra)) + '</span>') + (sabe ? signo(CMG_r2(r.alcanza - o.cuota)) : '')
+            : hayTope ? num2(o.tasa_total === null ? 'Ninguno' : 'hasta ' + pct(o.tasa_total)) : '') + '<td class="text-end"><button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="cuanto-unir" data-plazo="' + o.plazo + '">¿Me conviene?</button></td></tr>').join('');
+        const buena = conTasa ? r.opciones.filter(o => o.veredicto === 'conviene' && (!sabe || r.alcanza >= o.cuota)).pop() : null;
+        if (buena) ideas.push('De estos plazos, le conviene <strong>' + meses(buena.plazo) + '</strong>: pagaría menos en total y su cuota no sube.');
+        else if (conTasa) ideas.push('Con ese interés, ninguno de estos plazos baja a la vez la cuota y el total que paga' + (sabe ? ' y le alcanza' : '') + '. Pruebe con un interés menor o pregunte a cada banco cuánto le cobra por cancelar hoy.');
+        else ideas.push('A esa cuota le falta sumar el interés del préstamo. Cuando el banco se lo diga, escríbalo y verá la cuota completa.');
+        if (sabe) ideas.push(r.alcanza > 0 ? 'Sin las cuotas de hoy le quedarían ' + dinero(r.alcanza) + ' al mes' + (r.seguro ? ', contando solo sus ingresos fijos' : '') + ': la nueva cuota no debe pasar de ahí.' : 'Aun sin esas cuotas, sus gastos se llevan todo lo que gana. Antes de pedir el préstamo, baje sus gastos.');
+        if (r.incluidas.length) ideas.push('En <strong>' + r.incluidas.map(esc).join(', ') + '</strong> lo que debe ya incluye los intereses. Pregunte cuánto le cobran por cancelar hoy: suele ser menos, y podría pedir menos.');
+        if (r.halladas.length) ideas.push('Interés anual que hoy va en sus cuotas: ' + r.halladas.map(x => '<strong>' + esc(x.nombre) + '</strong> ' + pct(x.tasa)).join(', ') + '.');
+        if (!r.gastos && !r.cancelar) ideas.push('Falta sumar los costos del préstamo y de cancelar antes, si le cobran. Escríbalos en <strong>Datos del banco</strong>.');
+        $('mfSimResultado').innerHTML = '<div class="card border-0 shadow-sm rounded-3">' + cabecera('<i class="bi bi-calculator me-2 text-primary"></i>Resultado') + '<div class="card-body p-3"><div class="d-flex align-items-center gap-3 mb-3">' + luz('primary', 'bi-cash-stack') + '<div><div class="fw-bold fs-6">Necesita un préstamo de ' + dinero(r.necesita) + '</div><div class="small">'
+            + (una ? 'Con eso cancela esa deuda y se queda con el préstamo.' : 'Con eso cancela ' + r.deudas.length + ' deudas y se queda con una sola.') + ' Hoy paga ' + dinero(r.hoy.cuota) + ' al mes por ' + (una ? 'ella' : 'ellas') + '.</div></div></div>'
+            + '<div class="mfin-scroll border rounded mb-3">' + TABLA + '<tr><th>Para cancelar</th><th class="text-end">Valor</th></tr></thead><tbody>' + r.deudas.map(d => fila(esc(d.nombre), dinero(d.saldo))).join('') + (r.cancelar ? fila('Costo por cancelar antes', dinero(r.cancelar)) : '') + (r.gastos ? fila('Costos del préstamo', dinero(r.gastos)) : '') + fila('Préstamo que necesita', dinero(r.necesita), 'fw-bold table-light') + '</tbody></table></div>'
+            + '<div class="fw-medium small mb-1">' + (conTasa ? 'Su única cuota, con ' + pct(r.tasa) + ' anual' : 'Su única cuota, todavía sin el interés') + '</div><div class="mfin-scroll border rounded mb-3">' + TABLA + '<tr><th>Plazo</th><th class="text-end">Cuota al mes</th>' + (conTasa ? '<th class="text-end">En total, frente a hoy</th>' + (sabe ? '<th class="text-end">Le queda al mes</th>' : '') : hayTope ? '<th class="text-end">Interés para pagar menos que hoy</th>' : '') + '<th></th></tr></thead><tbody>' + ops + '</tbody></table></div>'
+            + '<ul class="small ps-3 mb-0">' + ideas.map(t => '<li class="mb-1">' + t + '</li>').join('') + '</ul>' + (r.preliminar && sabe ? '<p class="small text-muted mb-0 mt-2">Es preliminar: se calcula con lo que ha registrado hasta hoy.</p>' : '') + '</div></div>';
+    }
+
     async function simular() {
         const n = ++turnoSim, tipo = $('mfSimTipo').value;
         try {
@@ -1318,6 +1343,7 @@
             if (n !== turnoSim) return;
             if (tipo === 'unir') return pintarUnir(r);
             if (tipo === 'cobro') return pintarCobro(r);
+            if (tipo === 'cuanto') return pintarCuanto(r);
             if (r.falta === 'ingreso') {
                 $('mfSimIngresoCaja').classList.remove('d-none');
                 $('mfSimIngreso').focus();
@@ -1516,6 +1542,12 @@
         'hacer-fijo': b => guardar('hacerFijoAjax', { id: b.dataset.id }, null, 'Se repetirá cada mes'),
         alcance: b => { alcance = Number(b.dataset.n); pintarProximos(); },
         'probar-cobro': b => { bootstrap.Tab.getOrCreateInstance($('mfTab-simulador')).show(); $('mfSimTipo').value = 'cobro'; $('mfSimMonto').value = b.dataset.monto; ajustarSim(); simular(); },
+        /** Del plazo elegido al análisis completo, con las mismas deudas y costos. */
+        'cuanto-unir': b => {
+            $('mfSimTipo').value = 'unir'; $('mfSimMonto').value = ''; $('mfSimPlazo').value = b.dataset.plazo;
+            ajustarSim();
+            if ($('mfSimTasa').value) simular(); else $('mfSimTasa').focus();
+        },
         'probar-unir': () => { bootstrap.Tab.getOrCreateInstance($('mfTab-simulador')).show(); $('mfSimTipo').value = 'unir'; $('mfSimMonto').value = ''; $('mfSimTasa').value = ''; $('mfSimPlazo').value = ''; ajustarSim(); },
         'probar-ingreso': b => { bootstrap.Tab.getOrCreateInstance($('mfTab-simulador')).show(); $('mfSimTipo').value = 'mas_ingreso'; ajustarSim(); $('mfSimMonto').value = b.dataset.monto; simular(); },
         'ver-empresas': () => { verTodas = true; pintarEnlaces(true); },
@@ -1674,7 +1706,7 @@
             if (b.dataset.mfTab === 'mes' && S && !mesFilas) cargarMes();
             if (b.dataset.mfTab === 'proximos') cargarIdeas();
             if (b.dataset.mfTab === 'enlaces') cargarEnlaces();
-            if (b.dataset.mfTab === 'simulador' && $('mfSimTipo').value === 'unir') simDeudas();
+            if (b.dataset.mfTab === 'simulador' && ['unir', 'cuanto'].includes($('mfSimTipo').value)) simDeudas();
             if (b.dataset.mfTab === 'simulador' && $('mfSimTipo').value === 'cobro') notaDeben();
         }));
         const t = document.querySelector('#mfTabs [data-mf-tab="' + (sessionStorage.getItem('mf_tab') || '').replace(/[^a-z]/g, '') + '"]');

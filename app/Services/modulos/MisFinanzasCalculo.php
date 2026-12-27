@@ -648,6 +648,23 @@ final class MisFinanzasCalculo
         ];
     }
 
+    /**
+     * Cuánto hay que pedir para cancelar esas deudas y qué cuota quedaría en varios plazos.
+     * Sin el interés del préstamo, la cuota es solo el capital y se dice hasta qué interés cuesta menos que hoy.
+     *
+     * @return array{opciones: list<array{plazo:int, cuota:float, ahorra:?float, veredicto:?string, tasa_total:?float}>}
+     */
+    public static function cuanto(array $deudas, ?float $tasa, float $gastos, float $cancelar): array
+    {
+        $opciones = [];
+        $meses = self::planDeudas($deudas, 0.0, null)['meses'];
+        foreach ($meses !== null && $meses > 60 ? [36, 60, 84, 120, 180, 240] : [12, 24, 36, 48, 60] as $plazo) {
+            $r = self::unir($deudas, ['monto' => null, 'tasa' => $tasa ?? 0.0, 'plazo' => $plazo, 'cuota' => null, 'gastos' => $gastos, 'cancelar' => $cancelar]);
+            $opciones[] = ['plazo' => $plazo, 'cuota' => $r['cuota'], 'ahorra' => $tasa === null ? null : $r['ahorra'], 'veredicto' => $tasa === null ? null : $r['veredicto'], 'tasa_total' => $r['hoy']['costo'] === null ? null : $r['tasa_max']];
+        }
+        return ['saldo' => $r['saldo'], 'necesita' => $r['necesita'], 'gastos' => $gastos, 'cancelar' => $cancelar, 'tasa' => $tasa, 'hoy' => $r['hoy'], 'opciones' => $opciones];
+    }
+
     // ─── ¿Qué pasa si…? ────────────────────────────────────────────────────
 
     /**

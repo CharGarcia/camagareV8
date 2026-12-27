@@ -217,26 +217,26 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                                 <label class="<?= $lbl ?>" for="mfSimNombre">¿Qué es?</label>
                                 <input id="mfSimNombre" class="form-control form-control-sm" maxlength="80" placeholder="Bicicleta">
                             </div>
-                            <div class="mb-2" data-sim="unir">
+                            <div class="mb-2" data-sim="unir cuanto">
                                 <div class="<?= $lbl ?>">Deudas que cancelaría</div>
                                 <div id="mfSimDeudas"></div>
                             </div>
-                            <div class="mb-2">
+                            <div class="mb-2" id="mfSimMontoCaja">
                                 <label class="<?= $lbl ?>" for="mfSimMonto" id="mfSimMontoLbl">¿Cuánto cuesta?</label>
                                 <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfSimMonto" name="monto" type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control" required></div>
                                 <div class="form-text" data-sim="unir">Vacío: lo justo para cancelarlas.</div>
                                 <div class="form-text" data-sim="cobro" id="mfSimDeben"></div>
                             </div>
-                            <div class="row g-2 mb-2" data-sim="compra prestamo unir">
-                                <div class="col-6"><label class="<?= $lbl ?>" for="mfSimPlazo">Cuotas (meses)</label>
+                            <div class="row g-2 mb-2" data-sim="compra prestamo unir cuanto">
+                                <div class="col-6" data-sim="compra prestamo unir"><label class="<?= $lbl ?>" for="mfSimPlazo">Cuotas (meses)</label>
                                     <input id="mfSimPlazo" name="plazo" type="number" min="1" max="360" value="6" inputmode="numeric" class="form-control form-control-sm"></div>
-                                <div class="col-6"><label class="<?= $lbl ?>" for="mfSimTasa">Interés anual %</label>
+                                <div class="col-6" id="mfSimTasaCaja"><label class="<?= $lbl ?>" for="mfSimTasa" id="mfSimTasaLbl">Interés anual %</label>
                                     <input id="mfSimTasa" name="tasa" type="number" step="0.01" min="0" max="100" inputmode="decimal" class="form-control form-control-sm" placeholder="0"></div>
                             </div>
-                            <details class="mb-2" data-sim="unir">
+                            <details class="mb-2" data-sim="unir cuanto">
                                 <summary class="small text-primary">Datos del banco (opcional, da un resultado más exacto)</summary>
                                 <?php foreach (['cuota_banco' => ['mfSimCuota', 'Cuota que le ofrecen', 'La que pagaría cada mes, con seguros.'], 'gastos' => ['mfSimGastos', 'Costos del préstamo', 'Lo que se paga una sola vez: avalúo, notaría, trámites.'], 'cancelar' => ['mfSimCancelar', 'Costo por cancelar antes', 'Si sus deudas actuales cobran por terminarlas antes.']] as $k => [$id, $t, $nota]): ?>
-                                <div class="mt-2"><label class="<?= $lbl ?>" for="<?= $id ?>"><?= $t ?></label>
+                                <div class="mt-2"<?= $k === 'cuota_banco' ? ' data-sim="unir"' : '' ?>><label class="<?= $lbl ?>" for="<?= $id ?>"><?= $t ?></label>
                                     <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="<?= $id ?>" name="<?= $k ?>" type="number" step="0.01" min="0" inputmode="decimal" class="form-control"></div>
                                     <div class="form-text"><?= $nota ?></div></div>
                                 <?php endforeach; ?>
