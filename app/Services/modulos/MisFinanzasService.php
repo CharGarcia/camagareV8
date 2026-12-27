@@ -147,7 +147,7 @@ class MisFinanzasService
     }
 
     /**
-     * Crea o modifica un ingreso o un gasto. Con «repetir» queda además como fijo de cada mes. Con
+     * Crea o modifica un ingreso o un gasto. Con «repetir» queda además como fijo de cada mes («quincena»: dos fijos, uno por pago). Con
      * «id_recordatorio» (y su fecha) registra lo que recordaba y lo deja hecho, todo junto.
      */
     public function guardarMovimiento(int $idUsuario, int $idEmpresa, array $d): int
@@ -155,9 +155,12 @@ class MisFinanzasService
         $id    = (int) ($d['id'] ?? 0);
         $tipo  = $this->rules->opcion($d['tipo'] ?? '', ['ingreso' => 1, 'gasto' => 1], 'Indique si es un ingreso o un gasto.');
         $monto = $this->rules->monto($d['monto'] ?? null);
-        $fecha = $this->rules->fechaOcurrida($d['fecha'] ?? '', $this->hoy);
-        $desc  = $this->rules->texto($d['descripcion'] ?? null, 200);
         $repetir = !empty($d['repetir']);
+        // Solo algo nuevo que se repite puede empezar en el futuro: se programa y no se registra como ocurrido.
+        $fecha = $repetir && $id === 0 && (int) ($d['id_recordatorio'] ?? 0) === 0
+            ? $this->rules->fechaPrimera($d['fecha'] ?? '', $this->hoy)
+            : $this->rules->fechaOcurrida($d['fecha'] ?? '', $this->hoy);
+        $desc  = $this->rules->texto($d['descripcion'] ?? null, 200);
 
         $guardar = function () use ($id, $idUsuario, $tipo, $monto, $fecha, $desc, $repetir, $d): array {
             $cat = $this->repo->categoria((int) ($d['id_categoria'] ?? 0), $idUsuario);
@@ -180,10 +183,17 @@ class MisFinanzasService
             if (!$antes || !$antes['id_fijo']) {
                 $datos['periodo'] = substr($fecha, 0, 7) . '-01';
                 if ($repetir) {
-                    $datos['id_fijo'] = $this->repo->crearFijo($idUsuario, [
-                        'tipo' => $tipo, 'id_categoria' => (int) $cat['id'], 'id_deuda' => $tarjeta, 'descripcion' => $desc,
-                        'monto' => $monto, 'dia' => (int) substr($fecha, 8, 2), 'desde' => $datos['periodo'],
-                    ]);
+                    $fijo = ['tipo' => $tipo, 'id_categoria' => (int) $cat['id'], 'id_deuda' => $tarjeta, 'descripcion' => $desc,
+                        'monto' => $monto, 'dia' => (int) substr($fecha, 8, 2), 'desde' => $datos['periodo']];
+                    if ($d['repetir'] === 'quincena') {
+                        [$fijo['dia'], $otroDia, $otroMes] = Calc::quincena($fecha);
+                        $otro = $this->repo->crearFijo($idUsuario, ['dia' => $otroDia, 'desde' => $otroMes . '-01'] + $fijo);
+                        $this->log->registrar($idUsuario, null, 'CREAR', 'mf_fijos', $otro);
+                    }
+                    $datos['id_fijo'] = $this->repo->crearFijo($idUsuario, $fijo);
+                    if ($fecha > $this->hoy) {
+                        return ['CREAR', 'mf_fijos', $datos['id_fijo']];
+                    }
                 }
             }
             if (!$antes && (int) ($d['id_recordatorio'] ?? 0) > 0) {
@@ -675,7 +685,7 @@ class MisFinanzasService
             'avisos'     => array_merge($this->avisos($registrado, $base, $cats, $lista), $this->avisosEnlaces($movs, $fijos, $fuentes, $cats)),
             'por_cobrar' => $this->porMes($porCobrarPagar['ventas']),
             'por_pagar_enlazado' => $this->porMes($porCobrarPagar['compras']),
-            'proximos'   => $this->proximos($base, $lista, $reserva),
+            'proximos'   => $this->proximos($base, $this->etapasFijos($movs, $fijos, $lista, $inicio), $lista, $reserva),
             'deudas'     => $lista,
             'plan'       => $this->plan($lista, max(0.0, floor($sem['resultado']))),
             'etapa'      => array_filter($lista, static fn (array $d): bool => $d['saldo'] > 0) && $sem['estado'] !== null
@@ -690,10 +700,11 @@ class MisFinanzasService
      *
      * @return array{ingreso:float, salidas:float, cuotas:float, gastos:array<int,float>, deudas:array<int,array>, promedio:array<int,float>, meses:int}
      */
-    private function mesTipico(array $movs, array $fijos, array $deudas, ?string $inicio): array
+    private function mesTipico(array $movs, array $fijos, array $deudas, ?string $inicio, ?string $vigencia = null): array
     {
         $P = $this->periodoActual();
-        $vigentes = array_filter($fijos, static fn (array $f): bool => $f['desde'] <= $P && ($f['hasta'] === null || $f['hasta'] >= $P));
+        $vigencia ??= $P;   // mes cuyos fijos se cuentan
+        $vigentes = array_filter($fijos, static fn (array $f): bool => $f['desde'] <= $vigencia && ($f['hasta'] === null || $f['hasta'] >= $vigencia));
 
         // Un mes cuenta como completo si se empezó a registrar en su primera semana y tiene algo anotado.
         $primero = $inicio === null ? null : ((int) substr($inicio, 8, 2) <= 7 ? substr($inicio, 0, 7) : Calc::sumarMeses(substr($inicio, 0, 7), 1));
@@ -793,10 +804,29 @@ class MisFinanzasService
     /** Meses que se proyectan; la pantalla muestra 3, 6, 12 o 24. */
     private const MESES_PROXIMOS = 24;
 
-    /** El mes típico repetido, con las deudas terminando a su tiempo. null si falta el ingreso o los gastos. */
-    private function proximos(array $base, array $deudas, ?float $reserva): ?array
+    /**
+     * Cómo cambia el mes típico cuando empieza cada fijo programado para más adelante.
+     *
+     * @return array<string, array{ingreso:float, gastos:float, compras:array<int,float>}> por mes en que empieza
+     */
+    private function etapasFijos(array $movs, array $fijos, array $deudas, ?string $inicio): array
     {
-        if ($base['ingreso'] <= 0 || $base['salidas'] <= 0) {
+        $P = $this->periodoActual();
+        $r = [];
+        foreach ($fijos as $f) {
+            if ($f['desde'] > $P && !isset($r[$f['desde']])) {
+                $b = $this->mesTipico($movs, $fijos, $deudas, $inicio, $f['desde']);
+                $r[$f['desde']] = ['ingreso' => $b['ingreso'], 'gastos' => array_sum($b['gastos']), 'compras' => $b['compras']];
+            }
+        }
+        ksort($r);
+        return $r;
+    }
+
+    /** El mes típico repetido, con los fijos que empiezan y las deudas que terminan a su tiempo. null si falta el ingreso o los gastos. */
+    private function proximos(array $base, array $etapas, array $deudas, ?float $reserva): ?array
+    {
+        if (max($base['ingreso'], 0, ...array_column($etapas, 'ingreso')) <= 0 || max($base['salidas'], 0, ...array_column($etapas, 'gastos')) <= 0) {
             return null;
         }
         $P = $this->periodoActual();
@@ -810,7 +840,7 @@ class MisFinanzasService
             }
             $l[] = ['id' => $d['id'], 'nombre' => $d['nombre'], 'saldo' => $saldo, 'tasa' => $d['tasa'], 'cuota' => $d['cuota'], 'compras' => $compras, 'desde' => substr($d['proximo_pago'], 0, 7)];
         }
-        return Calc::proyectar($base['ingreso'], array_sum($base['gastos']), $l, (float) $reserva, Calc::sumarMeses($P, 1), self::MESES_PROXIMOS);
+        return Calc::proyectar($base['ingreso'], array_sum($base['gastos']), $l, (float) $reserva, Calc::sumarMeses($P, 1), self::MESES_PROXIMOS, $etapas);
     }
 
     /**

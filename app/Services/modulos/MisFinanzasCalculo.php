@@ -41,6 +41,22 @@ final class MisFinanzasCalculo
         return $periodo . '-' . sprintf('%02d', max(1, min($dia, $ultimo)));
     }
 
+    /**
+     * Los dos días del mes de algo quincenal, según la fecha del primero. El 15 va con el fin de mes (31 = último día).
+     *
+     * @return array{0:int, 1:int, 2:string} día de esa fecha, el otro día y el mes en que empieza el otro
+     */
+    public static function quincena(string $fecha): array
+    {
+        $dia = (int) substr($fecha, 8, 2);
+        $p = substr($fecha, 0, 7);
+        if ($dia <= 15) {
+            return [$dia, $dia === 15 ? 31 : $dia + 15, $p];
+        }
+        $fin = $dia === (int) date('t', strtotime($fecha));
+        return [$fin ? 31 : $dia, $fin ? 15 : min(15, $dia - 15), self::sumarMeses($p, 1)];
+    }
+
     // ─── Deudas ────────────────────────────────────────────────────────────
 
     public static function interesMes(float $saldo, ?float $tasa): float
@@ -256,16 +272,24 @@ final class MisFinanzasCalculo
      * @param float $gastos lo que gasta al mes SIN las cuotas (incluye lo que compra con tarjeta)
      * @param list<array{id:int, nombre:string, saldo:float, tasa:?float, cuota:float, compras:float, desde:string}> $deudas
      *        compras = lo que sigue comprando cada mes con esa tarjeta; desde = período del próximo pago
+     * @param array<string, array{ingreso:float, gastos:float, compras:array<int,float>}> $etapas nuevo mes típico desde ese período
      * @return array{meses:list<array{periodo:string, ingreso:float, gastos:float, cuotas:float, resultado:float, acumulado:float, deuda:float, terminan:list<string>}>, sin_dinero:?string}
      *         sin_dinero = primer mes en que los ahorros ya no alcanzan
      */
-    public static function proyectar(float $ingreso, float $gastos, array $deudas, float $ahorros, string $primero, int $n): array
+    public static function proyectar(float $ingreso, float $gastos, array $deudas, float $ahorros, string $primero, int $n, array $etapas = []): array
     {
         $out = [];
         $sin = null;
         $acum = $ahorros;
         for ($i = 0; $i < $n; $i++) {
             $p = self::sumarMeses($primero, $i);
+            if (isset($etapas[$p])) {
+                ['ingreso' => $ingreso, 'gastos' => $gastos] = $etapas[$p];
+                foreach ($deudas as &$d) {
+                    $d['compras'] = round((float) ($etapas[$p]['compras'][$d['id']] ?? 0), 2);
+                }
+                unset($d);
+            }
             $cuotas = 0.0;
             $terminan = [];
             foreach ($deudas as &$d) {

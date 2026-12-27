@@ -399,7 +399,7 @@
         $('mfPane-enlaces').innerHTML = '<div class="row g-3"><div class="col-lg-7">' + tarjeta('<i class="bi bi-link-45deg me-2 text-primary"></i>Ventas y compras', '<p class="small text-muted">Lo que cobre o pague en CaMaGaRe entra solo aquí, sin anotarlo otra vez. Las facturas y compras no se modifican.</p>'
             + (E.empresas.length > 1 ? '<div class="input-group input-group-sm mb-3"><span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span><input type="search" id="mfEmpBuscar" class="form-control shadow-none" maxlength="100" placeholder="Buscar empresa por nombre o RUC" aria-label="Buscar empresa" autocomplete="off" value="' + esc(buscaEmpresa) + '"></div>' : '')
             + '<div id="mfEmpresas">' + lista + '</div>') + '</div><div class="col-lg-5">'
-            + tarjeta('<i class="bi bi-cash-coin me-2 text-success"></i>Rol de pagos', rol || '<p class="small text-muted mb-0">No encontramos un empleado activo con su cédula. Anote su sueldo como ingreso y marque «Se repite cada mes».</p>') + '</div></div>';
+            + tarjeta('<i class="bi bi-cash-coin me-2 text-success"></i>Rol de pagos', rol || '<p class="small text-muted mb-0">No encontramos un empleado activo con su cédula. Anote su sueldo como ingreso y en «¿Se repite?» elija «Cada mes» o «Cada quincena».</p>') + '</div></div>';
     }
 
     /** Escribe un cambio de enlace y vuelve a pintar todo lo que depende de él. */
@@ -485,7 +485,7 @@
             $('mfPdf').href = C.url + '/export-pdf?' + q;
             $('mfExcel').href = C.url + '/export-excel?' + q;
             $('mfFijosCard').classList.toggle('d-none', !fijos.length);
-            $('mfFijos').innerHTML = fijos.map((x, i) => '<tr' + (C.perm.actualizar ? ' class="mfin-fila" role="button" tabindex="0" data-mf="abrir-fijo" data-i="' + i + '"' : '') + '><td><i class="bi ' + esc(x.icono) + ' me-1 text-muted"></i>' + esc(x.descripcion || x.categoria) + (x.tarjeta ? ' <span class="text-muted">· ' + esc(x.tarjeta) + '</span>' : '')
+            $('mfFijos').innerHTML = fijos.map((x, i) => '<tr' + (C.perm.actualizar ? ' class="mfin-fila" role="button" tabindex="0" data-mf="abrir-fijo" data-i="' + i + '"' : '') + '><td><i class="bi ' + esc(x.icono) + ' me-1 text-muted"></i>' + esc(x.descripcion || x.categoria) + (x.tarjeta ? ' <span class="text-muted">· ' + esc(x.tarjeta) + '</span>' : '') + (x.desde > C.hoy.slice(0, 7) ? ' <span class="badge bg-light text-muted border">Desde ' + mesTxt(x.desde) + '</span>' : '')
                 + '</td><td>' + insignia(x.tipo) + '</td><td>' + x.dia + '</td><td class="mfin-num fw-medium text-' + (x.tipo === 'ingreso' ? 'success' : 'body') + '">' + (x.tipo === 'ingreso' ? '' : '-') + dinero(parseFloat(x.monto)) + '</td></tr>').join('');
         } catch (e) {
             if (n === turnoLista) $('mfFilas').innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">' + esc(e.message) + '</td></tr>';
@@ -521,9 +521,24 @@
         $('mfMovTarjeta').value = r && r.id_deuda ? r.id_deuda : '';
         $('mfMovTarjetaCaja').classList.toggle('d-none', tipo !== 'gasto' || !tarjetas.length);
         $('mfMovRepetirCaja').classList.toggle('d-none', !!(r && r.id_fijo));
+        $('mfMovFecha').max = r ? C.hoy : '';
+        ajustarFuturo();
         $('mfMovEliminar')?.classList.toggle('d-none', !r);
         f.querySelector('[type=submit]').classList.toggle('d-none', !!r && !C.perm.actualizar);
         modal('mfModalMov').show();
+    }
+
+    /** Con fecha futura solo se puede programar algo que se repite. */
+    const esFuturo = () => !$('mfMovFecha').max && $('mfMovFecha').value > C.hoy;
+    function ajustarFuturo() {
+        const si = esFuturo(), rep = $('mfMovRepetir');
+        if (si && !rep.value) rep.value = 'mes';
+        const dia = Number($('mfMovFecha').value.slice(8)), [a, m] = $('mfMovFecha').value.split('-'), fin = dia > 15 && dia === new Date(a, m, 0).getDate();
+        // Los mismos días que calcula el servidor (MisFinanzasCalculo::quincena).
+        const otro = dia === 15 ? 'el último día' : fin ? 'el 15' : 'el ' + (dia < 15 ? dia + 15 : Math.min(15, dia - 15));
+        const nota = !dia ? '' : rep.value === 'quincena' ? 'El valor es el de cada quincena. Se repite ' + (fin ? 'el último día' : 'el ' + dia) + ' y ' + otro + ' de cada mes. ' : '';
+        $('mfMovFuturo').classList.toggle('d-none', !si && !nota);
+        $('mfMovFuturo').textContent = nota + (!si ? '' : 'Queda programado desde el ' + fecha($('mfMovFecha').value) + '. Todavía no se registra como ' + (campo('mfMovForm', 'tipo').value === 'ingreso' ? 'recibido' : 'pagado') + ': ese mes saldrá en «Por confirmar».');
     }
 
     /** Registrar lo que recordaba: el mismo formulario de ingreso o gasto, que al guardar lo deja hecho. */
@@ -535,6 +550,7 @@
         $('mfMovDesc').value = x.titulo + (x.a_quien ? ' - ' + x.a_quien : '');
         if (x.id_categoria) opcionesCategoria(x.tipo === 'cobrar' ? 'ingreso' : 'gasto', x.id_categoria);
         $('mfMovRepetirCaja').classList.add('d-none');
+        $('mfMovFecha').max = C.hoy;
     }
 
     function ajustarRec() {
@@ -805,7 +821,7 @@
         const f = ev.target, cual = f.getAttribute('id'), d = new FormData(f);
         d.append('token_guardado', token);
         if (cual === 'mfSimForm') return simular();
-        if (cual === 'mfMovForm') return guardar('guardarMovimientoAjax', d, 'mfModalMov', 'Guardado');
+        if (cual === 'mfMovForm') return guardar('guardarMovimientoAjax', d, 'mfModalMov', esFuturo() ? 'Quedó programado' : 'Guardado');
         if (cual === 'mfDeudaForm') return guardar('guardarDeudaAjax', d, 'mfModalDeuda', 'Deuda guardada').then(ok => { if (ok) limpiarSim(); });
         if (cual === 'mfRecForm') return guardar('guardarRecordatorioAjax', d, 'mfModalRec', 'Guardado');
         if (cual === 'mfFijoForm') return guardar('guardarFijoAjax', d, 'mfModalFijo', 'Guardado');
@@ -831,6 +847,7 @@
             if (!ok) listarDocs();
         }
         if (ev.target.id === 'mfMovCat') $('mfCatNueva').classList.toggle('d-none', ev.target.value !== 'nueva');
+        if (ev.target.id === 'mfMovFecha' || ev.target.id === 'mfMovRepetir') ajustarFuturo();
         if (ev.target.id === 'mfDeudaTipo') ajustarDeuda();
         if (ev.target.id === 'mfSimTipo') ajustarSim();
         if (ev.target.id === 'mfRecTipo') ajustarRec();

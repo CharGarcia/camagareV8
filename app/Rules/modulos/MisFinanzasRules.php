@@ -78,7 +78,17 @@ class MisFinanzasRules
     {
         $f = $this->fecha($v);
         if ($f > $hoy) {
-            throw new \InvalidArgumentException('La fecha no puede ser posterior a hoy. Si es algo que se repite, marque «Se repite cada mes».');
+            throw new \InvalidArgumentException('La fecha no puede ser posterior a hoy. Si es algo nuevo que se repite, elija «Cada mes» o «Cada quincena».');
+        }
+        return $f;
+    }
+
+    /** Primer pago o cobro de algo que se repite: puede ser futuro, hasta dos años. */
+    public function fechaPrimera(mixed $v, string $hoy): string
+    {
+        $f = $this->fecha($v);
+        if ($f > date('Y-m-d', strtotime($hoy . ' +2 years'))) {
+            throw new \InvalidArgumentException('Elija una fecha dentro de los próximos dos años.');
         }
         return $f;
     }

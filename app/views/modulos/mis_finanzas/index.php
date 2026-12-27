@@ -260,9 +260,9 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                         <input id="mfMovDesc" name="descripcion" class="form-control form-control-sm" maxlength="200" placeholder="Opcional"></div>
                     <div class="col-12" id="mfMovTarjetaCaja"><label class="<?= $lbl ?>" for="mfMovTarjeta">¿Con qué lo pagó?</label>
                         <select id="mfMovTarjeta" name="id_tarjeta" class="form-select form-select-sm"></select></div>
-                    <div class="col-12" id="mfMovRepetirCaja"><div class="form-check form-switch mt-1">
-                        <input class="form-check-input" type="checkbox" role="switch" id="mfMovRepetir" name="repetir" value="1">
-                        <label class="form-check-label small" for="mfMovRepetir">Se repite cada mes</label></div></div>
+                    <div class="col-12" id="mfMovRepetirCaja"><label class="<?= $lbl ?>" for="mfMovRepetir">¿Se repite?</label>
+                        <select id="mfMovRepetir" name="repetir" class="form-select form-select-sm"><option value="">No, solo esta vez</option><option value="mes">Cada mes</option><option value="quincena">Cada quincena</option></select>
+                        <div class="form-text d-none" id="mfMovFuturo"></div></div>
                 </div>
             </div>
             <div class="modal-footer justify-content-between bg-light border-top p-2">

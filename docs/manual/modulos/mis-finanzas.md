@@ -6,7 +6,7 @@ ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
 etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, correo diario, confirmar pago
-version: 1.9
+version: 1.11
 orden: 1
 estado: activo
 ---
@@ -28,7 +28,16 @@ No hay que configurar nada ni llenar meses anteriores: anote **de hoy en adelant
 
 1. Presione **+ Ingreso** o **+ Gasto**.
 2. Escriba el valor y elija de dónde viene o en qué lo gastó.
-3. Si ocurre todos los meses (sueldo, arriendo), marque **Se repite cada mes**.
+3. En **¿Se repite?** elija **Cada mes** (arriendo) o **Cada quincena** (sueldo o empleada que se paga dos veces).
+
+**Cada quincena**: escriba el valor de **una** quincena. Con fecha 15 se repite el 15 y el último día del mes; con otra
+fecha, ese día y quince días después o antes. Quedan dos registros en **Se repiten cada mes**, uno por pago: cada
+uno se confirma, se modifica o se deja de repetir por separado. Si cambia el valor, cámbielo en los dos.
+
+**Algo que empieza después**: si elige una **fecha futura**, por ejemplo el próximo 15, se elige **Cada mes**
+solo (puede cambiarlo a **Cada quincena**) y el registro queda **programado**, sin contarse todavía como pagado o recibido. Cuando llegue ese mes saldrá
+en **Por confirmar**, y desde ese mes se suma en **Próximos meses**. Lo verá en **Movimientos → Se repiten cada
+mes**. Puede ser hasta dentro de dos años.
 
 Todo se recalcula con cada registro, también si corrige, elimina o anota algo con fecha pasada.
 
@@ -241,7 +250,8 @@ Compra**, **Ingresos**, **Egresos** y **Roles de Pago**. No crea ni cambia nada 
 - **«El código es incorrecto o ya venció»**: pida otro. Se envían hasta 3 por hora.
 - **«La empresa no aprobó su solicitud»**: hable con quien administra los empleados, o use el código.
 - **«Falta aplicar en la base de datos el archivo…»**: el administrador del sistema debe ejecutar ese archivo.
-- **«La fecha no puede ser posterior a hoy»**: se anota lo que ya ocurrió. Para lo futuro use **Se repite cada mes**.
+- **«La fecha no puede ser posterior a hoy»**: un gasto o ingreso suelto se anota cuando ya ocurrió. Lo futuro debe
+  tener **Cada mes** o **Cada quincena** en **¿Se repite?**; para algo de una sola vez, use un **Recordatorio**.
 - **«Con $… queda pagada»**: el pago es mayor que la deuda. Si debe más, corrija primero lo que debe.
 - **«Hay gastos que se repiten cada mes con esta tarjeta»**: en **Movimientos**, abra ese gasto en *Se repiten
   cada mes* y presione **Ya no se repite**; después elimine la tarjeta.
@@ -251,6 +261,8 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.11** — Gastos e ingresos **cada quincena**.
+- **1.10** — Gastos e ingresos fijos con fecha futura.
 - **1.9** — La pestaña **Próximos meses** queda junto a **Mi situación**.
 - **1.8** — Corregido: el botón **Guardar** no hacía nada en deudas, movimientos, pagos, fijos y recordatorios.
 - **1.7** — En Movimientos, columna **Proviene de**, también en el PDF y el Excel.
