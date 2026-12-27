@@ -435,6 +435,13 @@ class MisFinanzasEnlacesRepository extends BaseRepository
                               WHERE f.id_usuario = :u AND f.id_empresa = :e AND f.tipo = :t AND f.eliminado = false ORDER BY 2, 1", [':u' => $idUsuario, ':e' => $idEmpresa, ':t' => $tipo]);
     }
 
+    /** El fijo de ese cliente o proveedor; 0 si no lo es. */
+    public function idFijo(int $idUsuario, int $idEmpresa, string $tipo, int $idTercero): int
+    {
+        return (int) ($this->filas('SELECT id FROM mf_enlaces_fijos WHERE id_usuario = :u AND id_empresa = :e AND tipo = :t AND id_tercero = :ter AND eliminado = false',
+            [':u' => $idUsuario, ':e' => $idEmpresa, ':t' => $tipo, ':ter' => $idTercero])[0]['id'] ?? 0);
+    }
+
     /** Cuenta siempre los documentos de ese cliente o proveedor, también los que estaban sin marcar. */
     public function fijar(array $f, int $idUsuario, array $cat, int $idTercero, int $idCategoria): int
     {

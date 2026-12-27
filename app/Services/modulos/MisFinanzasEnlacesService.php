@@ -299,11 +299,21 @@ class MisFinanzasEnlacesService
         $this->escribir($idUsuario, fn (): array => ['ACTUALIZAR', 'mf_enlaces_fijos', $this->repo->fijar($f, $idUsuario, $cat, $fila['id_tercero'], $fila['id_categoria'])]);
     }
 
+    /** Se indica por su id o por uno de sus documentos (documento + id_documento). */
     public function quitarFijo(int $idUsuario, array $d): void
     {
+        $doc = (string) ($d['documento'] ?? '');
+        if ($doc !== '') {
+            $this->rules->opcion($doc, self::RUTAS['ventas'] + self::RUTAS['compras'], 'Documento no válido.');
+            $d['tipo'] = isset(self::RUTAS['ventas'][$doc]) ? 'ventas' : 'compras';
+        }
         $f = $this->fuente($idUsuario, (string) ($d['tipo'] ?? ''), (int) ($d['id_empresa'] ?? 0));
         $cat = $this->categorias($idUsuario);
         $id = (int) ($d['id'] ?? 0);
+        if ($doc !== '' && $this->repo->conFijos()) {
+            $fila = (int) ($d['id_documento'] ?? 0) > 0 ? ($this->repo->documentos($f, $idUsuario, $cat, '', $doc, (int) $d['id_documento'])[0] ?? null) : null;
+            $id = $fila ? $this->repo->idFijo($idUsuario, (int) $f['id_empresa'], $f['tipo'], $fila['id_tercero']) : 0;
+        }
         $this->escribir($idUsuario, function () use ($f, $idUsuario, $cat, $id): array {
             if (!$this->repo->conFijos() || !$this->repo->quitarFijo($f, $idUsuario, $cat, $id)) {
                 throw new \InvalidArgumentException('Ya no estaba fijo.');

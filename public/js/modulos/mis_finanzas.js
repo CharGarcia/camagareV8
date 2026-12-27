@@ -333,8 +333,7 @@
                 + (g.map(x => x.html).join('') || '<p class="small text-muted px-2 py-2 mb-0">' + nada + '</p>');
         };
         return grupo(true, 'bi-arrow-repeat', 'Ingresos fijos', 'Los recibe todos los meses', 'No tiene ingresos fijos.' + (C.perm.crear ? ' Agregue uno con «Fijo cada mes».' : ''))
-            + (futuro && !l.some(x => !x.fijo) ? '' : grupo(false, 'bi-lightning-charge', 'Otros ingresos', futuro ? 'Cambian de un mes a otro' : 'Solo entraron este mes', 'Este mes no ha recibido otros ingresos.'))
-            + (!futuro && l.some(x => x.cambiable) ? '<div class="form-text mb-0">¿Alguno lo recibe siempre? Presione el lápiz y en «¿Se repite?» elija <strong>Cada mes</strong>.</div>' : '');
+            + (futuro && !l.some(x => !x.fijo) ? '' : grupo(false, 'bi-lightning-charge', 'Otros ingresos', futuro ? 'Cambian de un mes a otro' : 'Solo entraron este mes', 'Este mes no ha recibido otros ingresos.'));
     }
     const pieMes = (t, v, c) => '<div class="d-flex justify-content-between fw-bold pt-2"><span>' + t + '</span><span class="mfin-num text-' + c + '">' + dinero(v) + '</span></div>';
     const agregarMes = (tipo, texto, rec, t) => !C.perm.crear ? '' : '<div class="d-flex gap-1"><button type="button" class="btn btn-' + (tipo === 'ingreso' ? 'success' : 'danger') + ' btn-sm py-0" data-mf="nuevo" data-tipo="' + tipo + '"><i class="bi bi-plus-lg me-1"></i>' + texto + '</button>'
@@ -374,13 +373,19 @@
 
     function pintarMiMes() {
         const caja = $('mfPane-mes'), m = S.mes, entra = m.ingresos + m.ingresos_estimado, sale = m.salidas + m.salidas_estimado;
-        const lados = { ingreso: [], sale: [] };   // [fecha, valor, html, ¿ingreso fijo?, ¿se puede volver fijo?]
-        const poner = (ing, f, v, html, fijo, cambiable) => lados[ing ? 'ingreso' : 'sale'].push([f, v, html, !!fijo, !!cambiable]);
+        const lados = { ingreso: [], sale: [] };   // [fecha, valor, html, ¿ingreso fijo?]
+        /** Marcar o quitar como fijo, en la misma línea. El rol siempre es fijo: no se elige. */
+        const marcaFijo = (r, i) => {
+            const fijo = !!r.id_fijo || !!r.estable, si = r.origen === 'rol' ? false : r.origen ? C.perm.crear : fijo ? C.perm.actualizar || C.perm.eliminar : C.perm.actualizar;
+            return !si ? '' : '<div><button type="button" class="btn btn-link btn-sm p-0" style="font-size:inherit" data-mf="' + (fijo ? 'no-es-fijo' : 'es-fijo') + '" data-i="' + i + '"><i class="bi ' + (fijo ? 'bi-x-circle' : 'bi-arrow-repeat') + ' me-1"></i>' + (fijo ? 'No es fijo' : 'Marcar como fijo') + '</button></div>';
+        };
+        const botonFila = (r, i) => '<button type="button" class="btn btn-outline-secondary btn-sm py-0 text-nowrap" data-mf="abrir-mes" data-i="' + i + '"><i class="bi ' + (r.origen ? 'bi-eye' : 'bi-pencil') + ' me-1"></i>' + (r.origen ? 'Ver' : 'Editar') + '</button>';
+        const poner = (ing, f, v, html, fijo) => lados[ing ? 'ingreso' : 'sale'].push([f, v, html, !!fijo]);
         mesFilas.forEach((r, i) => {
             const v = parseFloat(r.monto), ing = r.tipo === 'ingreso';
             if (v === 0) return;
             poner(ing, r.fecha, v, lineaMes(r.icono || 'bi-credit-card', r.descripcion || r.categoria, '<span class="text-success"><i class="bi bi-check-circle me-1"></i>' + (ing ? 'Recibido' : 'Pagado') + ' el ' + fecha(r.fecha) + '</span>'
-                + (r.tarjeta ? ' · con ' + esc(r.tarjeta) : '') + (r.origen ? ' · enlazado' : ''), dinero(v), boton('abrir-mes', 'data-i="' + i + '"', r.origen ? 'bi-eye' : 'bi-pencil', r.origen ? 'Ver' : 'Modificar o eliminar')), !!r.id_fijo || !!r.estable, ing && !r.id_fijo && !r.origen && C.perm.actualizar);
+                + (r.tarjeta ? ' · con ' + esc(r.tarjeta) : '') + (r.origen ? ' · enlazado' : '') + (ing ? marcaFijo(r, i) : ''), dinero(v), botonFila(r, i)), !!r.id_fijo || !!r.estable);
         });
         S.pendientes.forEach((x, i) => {
             if (x.periodo !== P) return;
@@ -408,7 +413,7 @@
             + '<div class="small pt-2">No está sumado arriba, porque no es seguro. Si recibe todo, el mes cerraría con <strong class="text-' + (entra + porEntrar - sale < 0 ? 'danger' : 'success') + '">' + dinero(entra + porEntrar - sale) + '</strong>.</div>');
         const quitados = mesFilas.map((r, i) => parseFloat(r.monto) !== 0 ? '' : lineaMes(r.icono || 'bi-tag', r.descripcion || r.categoria, 'Marcó que este mes no ocurre', '', C.perm.eliminar ? '<button type="button" class="btn btn-outline-secondary btn-sm py-0" data-mf="restaurar-mes" data-i="' + i + '">Volver a contar</button>' : '', true)).join('');
         caja.innerHTML = tarjeta(TIT_MES + mesTxt(P), resumenMes().replace('mb-3', 'mb-0'), elegirMes())
-            + '<div class="row g-3"><div class="col-lg-6">' + tarjeta(TIT_ENTRA, entraMes(lista('ingreso').map(x => ({ fijo: x[3], monto: x[1], html: x[2], cambiable: x[4] }))) + pieMes('Aproximado del mes', entra, 'success'), agregarMes('ingreso', 'Agregar', 'cobrar', 'Puede que reciba')) + podria + '</div><div class="col-lg-6">'
+            + '<div class="row g-3"><div class="col-lg-6">' + tarjeta(TIT_ENTRA, entraMes(lista('ingreso').map(x => ({ fijo: x[3], monto: x[1], html: x[2] }))) + pieMes('Aproximado del mes', entra, 'success'), agregarMes('ingreso', 'Agregar', 'cobrar', 'Puede que reciba')) + podria + '</div><div class="col-lg-6">'
             + tarjeta(TIT_SALE, listaMes(lista('sale').map(x => x[2]), NADA) + pieMes('Aproximado del mes', sale, 'danger'), agregarMes('gasto', 'Agregar', 'pagar', 'Falta pagar')) + (quitados ? tarjeta('<i class="bi bi-slash-circle me-2 text-muted"></i>Quitados este mes', quitados) : '') + '</div></div>';
     }
     function abrirFijo(x) {
@@ -1265,6 +1270,28 @@
         },
         'abrir-mov': b => abrirFila(filas[b.dataset.i]),
         'abrir-mes': b => abrirFila(mesFilas[b.dataset.i]),
+        'es-fijo': async b => {
+            const r = mesFilas[b.dataset.i], n = r.descripcion || r.categoria;
+            if (r.origen) {
+                const c = n.split(' · ')[0];
+                if (await preguntar('¿Es un cliente fijo?', 'Todas las ventas a ' + c + ', las anteriores y las próximas, se contarán solas como ingreso fijo.', 'Sí, es fijo')) guardar('fijarAjax', { documento: r.documento, id_documento: r.id_documento, id_empresa: r.id_empresa }, null, 'Marcado como fijo');
+                return;
+            }
+            // Si ya hay uno fijo parecido sin recibir, marcar este lo contaría dos veces.
+            const ya = S.pendientes.find(x => x.que === 'fijo' && x.tipo === 'ingreso' && x.periodo === P && (x.nombre === n || x.nombre === r.categoria || Math.abs(x.monto - r.monto) < 0.01));
+            if (await preguntar('¿Lo recibe todos los meses?', '«' + n + '» se repetirá cada mes por ' + dinero(parseFloat(r.monto)) + '.' + (ya ? ' Ojo: ya tiene fijo «' + ya.nombre + '» por ' + dinero(ya.monto) + ', que falta recibir. Si es el mismo, cancele y elimine este registro; después marque aquel como recibido.' : ''), 'Sí, es fijo')) guardar('hacerFijoAjax', { id: r.id }, null, 'Marcado como fijo');
+        },
+        'no-es-fijo': async b => {
+            const r = mesFilas[b.dataset.i], n = r.descripcion || r.categoria;
+            if (r.origen) {
+                if (await preguntar('¿Ya no es un cliente fijo?', 'Lo que ya se contaba de ' + n.split(' · ')[0] + ' se mantiene, en «Otros ingresos».', 'Sí, pasar a otros')) guardar('quitarFijoAjax', { documento: r.documento, id_documento: r.id_documento, id_empresa: r.id_empresa }, null, 'Pasó a otros ingresos');
+                return;
+            }
+            const res = await Swal.fire({ icon: 'question', titleText: '¿«' + n + '» ya no es fijo?', text: 'Nunca fue fijo: pasa a «Otros ingresos», también en los meses anteriores. Lo recibió hasta este mes: queda como fijo y deja de repetirse desde el próximo.', showCancelButton: true, cancelButtonText: 'Cancelar',
+                showConfirmButton: C.perm.eliminar, confirmButtonText: 'Nunca fue fijo', showDenyButton: C.perm.actualizar, denyButtonText: 'Hasta este mes', denyButtonColor: '#6c757d' });
+            if (res.isConfirmed) guardar('eliminarFijoAjax', { id: r.id_fijo, con_registros: 0 }, null, 'Pasó a otros ingresos');
+            else if (res.isDenied) guardar('terminarFijoAjax', { id: r.id_fijo }, null, 'Dejará de repetirse');
+        },
         'restaurar-mes': b => guardar('eliminarMovimientoAjax', { id: mesFilas[b.dataset.i].id }, null, 'Vuelve a contarse'),
         'quitar-mes': async b => {
             const x = S.pendientes[b.dataset.i];
