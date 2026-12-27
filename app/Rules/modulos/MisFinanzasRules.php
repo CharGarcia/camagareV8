@@ -16,6 +16,7 @@ class MisFinanzasRules
     public const TIPOS_SIMULACION = [
         'compra'        => 'Compro algo',
         'prestamo'      => 'Pido un préstamo',
+        'unir'          => 'Uno mis deudas en un préstamo',
         'mas_gasto'     => 'Tengo un gasto nuevo cada mes',
         'menos_gasto'   => 'Bajo mis gastos',
         'mas_ingreso'   => 'Gano más',

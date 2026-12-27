@@ -219,6 +219,7 @@ class MisFinanzasEnlacesRepository extends BaseRepository
     /**
      * SELECT con las mismas columnas de mf_movimientos que usan el listado y los cálculos, más el origen.
      * estable = llega todos los meses: el sueldo del rol y los clientes marcados «Contar siempre».
+     * total = lo que se movió en el banco, siempre con IVA; monto = lo que cuenta para el usuario.
      * Vacío si no hay nada enlazado.
      */
     public function sqlMovimientos(array $fuentes, int $idUsuario, array $cat): string
@@ -238,7 +239,8 @@ class MisFinanzasEnlacesRepository extends BaseRepository
                 $partes[] = "SELECT -m0.id AS id, '" . ($ing ? 'ingreso' : 'gasto') . "'::varchar AS tipo, " . self::categoria($documento, 'v', $cat) . " AS id_categoria, NULL::int AS id_fijo, NULL::int AS id_deuda,
                                     m0.fecha, date_trunc('month', m0.fecha)::date AS periodo, ROUND(COALESCE(m0.monto_pleno, m0.monto_linea) * {$d['factor']}, 2) AS monto,
                                     NULL::numeric AS capital, NULL::numeric AS interes, LEFT(COALESCE({$d['nombre']}, '') || ' · ' || {$d['num']}, 200) AS descripcion,
-                                    '{$f['tipo']}'::varchar AS origen, '{$documento}'::varchar AS documento, v.id AS id_documento, {$emp} AS id_empresa, {$nombre}::varchar AS empresa, (fj.id IS NOT NULL) AS estable
+                                    '{$f['tipo']}'::varchar AS origen, '{$documento}'::varchar AS documento, v.id AS id_documento, {$emp} AS id_empresa, {$nombre}::varchar AS empresa, (fj.id IS NOT NULL) AS estable,
+                                    ROUND(COALESCE(m0.monto_pleno, m0.monto_linea), 2) AS total
                                FROM (" . self::dinero($ing, $emp, $desde, "'{$documento}'") . ") m0
                                JOIN {$d['tabla']} v ON v.id = m0.id_doc
                                {$d['tercero']}
@@ -262,7 +264,7 @@ class MisFinanzasEnlacesRepository extends BaseRepository
                    FROM novedades n WHERE n.id_empleado = {$idEmpleado} AND n.id_empresa = {$emp} AND n.tipo_codigo::text IN ('3', '15') AND n.eliminado = false AND COALESCE(n.tipo_ambiente, '2') = '2'";
         return "SELECT -m0.id AS id, 'ingreso'::varchar AS tipo, {$cat['sueldo']} AS id_categoria, NULL::int AS id_fijo, NULL::int AS id_deuda, m0.fecha, date_trunc('month', m0.fecha)::date AS periodo,
                        ROUND(COALESCE(m0.monto_pleno, m0.monto_linea), 2) AS monto, NULL::numeric AS capital, NULL::numeric AS interes, LEFT(s.d || ' · ' || {$nombre}, 200) AS descripcion,
-                       'rol'::varchar AS origen, s.t::varchar AS documento, s.id AS id_documento, {$emp} AS id_empresa, {$nombre}::varchar AS empresa, (s.t IN ('ROL', 'ANTICIPO')) AS estable
+                       'rol'::varchar AS origen, s.t::varchar AS documento, s.id AS id_documento, {$emp} AS id_empresa, {$nombre}::varchar AS empresa, (s.t IN ('ROL', 'ANTICIPO')) AS estable, ROUND(COALESCE(m0.monto_pleno, m0.monto_linea), 2) AS total
                   FROM (" . self::dinero(false, $emp, $desde, "'ROL','DECIMO_TERCERO','DECIMO_CUARTO','UTILIDADES','ANTICIPO'") . ") m0
                   JOIN ({$docs}) s ON s.t = m0.tipo_documento AND s.id = m0.id_doc";
     }
@@ -329,19 +331,19 @@ class MisFinanzasEnlacesRepository extends BaseRepository
             $filtro = $documento === 'LIQUIDACION' ? ' AND NOT q.pagada_antes' : '';
             $sql = "WITH docs AS MATERIALIZED (
                         SELECT v.id, v.importe_total, {$d['factor']} AS factor, {$d['vence']} AS vence, " . self::categoria($documento, 'v', $cat) . " AS id_categoria,
-                               COALESCE({$d['nombre']}, '') AS nombre, {$d['num']} AS num{$extraCol}
+                               COALESCE({$d['nombre']}, '') AS nombre, {$d['num']} AS num, (fj.id IS NOT NULL) AS fijo{$extraCol}
                           FROM {$d['tabla']} v {$d['tercero']} " . $this->joinMarca($documento, 'v', $idUsuario) . "
                          WHERE {$where}
                     ), pag AS ({$pagado}){$ctes}
                     SELECT * FROM (
-                        SELECT docs.id, docs.nombre, docs.num, to_char(docs.vence, 'YYYY-MM-DD') AS vence, docs.id_categoria" . ($documento === 'LIQUIDACION' ? ', docs.pagada_antes' : '') . ",
+                        SELECT docs.id, docs.nombre, docs.num, docs.fijo, to_char(docs.vence, 'YYYY-MM-DD') AS vence, docs.id_categoria" . ($documento === 'LIQUIDACION' ? ', docs.pagada_antes' : '') . ",
                                ROUND(docs.importe_total - COALESCE(pag.v, 0) {$ajuste}, 2) AS saldo,
                                ROUND((docs.importe_total - COALESCE(pag.v, 0) {$ajuste}) * docs.factor, 2) AS neto
                           FROM docs LEFT JOIN pag ON pag.id = docs.id {$joins}
                     ) q WHERE q.saldo > 0.01{$filtro} ORDER BY q.vence";
             foreach ($this->filas($sql) as $r) {
                 $out[] = ['documento' => $documento, 'id' => (int) $r['id'], 'nombre' => $r['nombre'], 'numero' => $r['num'], 'vence' => $r['vence'],
-                    'id_categoria' => (int) $r['id_categoria'], 'saldo' => (float) $r['saldo'], 'neto' => (float) $r['neto'], 'empresa' => $f['empresa'], 'id_empresa' => $emp];
+                    'id_categoria' => (int) $r['id_categoria'], 'saldo' => (float) $r['saldo'], 'neto' => (float) $r['neto'], 'fijo' => in_array($r['fijo'], [true, 't', 1, '1'], true), 'empresa' => $f['empresa'], 'id_empresa' => $emp];
             }
         }
         return $out;

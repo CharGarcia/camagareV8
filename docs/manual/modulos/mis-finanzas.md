@@ -6,7 +6,7 @@ ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
 etiquetas: con iva, sin iva, ingresos fijos, ingresos variables, honorarios, ingresos extra, finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tabla de amortizacion, prestamo hipotecario, biess, seguro de desgravamen, capital reducido, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, quien me debe, lista de deudores, clientes que me deben, correo diario, confirmar pago, recomendaciones, consejos, saldo a favor, saldo en contra, que hago con lo que me sobra
-version: 1.34
+version: 1.36
 orden: 1
 estado: activo
 ---
@@ -128,6 +128,7 @@ cuenta ni claves.
 En la pestaña **Mi mes** está todo lo que compone el mes, en dos listas: **Entra** y **Sale**. Cada línea dice si ya lo
 **recibió o pagó**, si **falta** y cuándo, o si es **aproximado** según sus meses anteriores.
 
+- En **Entra**, la columna **Fijo mensual** muestra un **visto verde** si el ingreso es fijo y una **x roja** si no lo es.
 - **Entra** separa los **Ingresos fijos**, que recibe todos los meses, de los **Otros ingresos**, que solo entraron ese mes. Cada
   grupo tiene su total. En cada ingreso puede:
   - **Marcar como fijo**: se repetirá cada mes por ese valor. Si es de una venta enlazada, deja fijo al cliente, con todas sus
@@ -241,6 +242,28 @@ Necesita el interés de todas sus deudas; si falta alguno, se lo pide.
 
 **Nada se guarda.** Si decide hacerlo, presione **Sí, la compré** y guarde la deuda con sus cuotas. Si no,
 **Solo era una consulta**.
+
+## Me conviene unir mis deudas en un préstamo
+
+Compara seguir pagando sus deudas como hoy con cancelarlas con un solo préstamo.
+
+1. En **¿Qué pasa si…?** elija **Uno mis deudas en un préstamo**, o en **Deudas** presione **¿Me conviene unirlas?**
+2. Marque las deudas que cancelaría. Todas deben tener su **interés anual**; si una no cobra interés, ponga 0.
+3. Escriba los meses y el interés anual que le ofrecen. Deje vacío **¿Cuánto le prestan?** para pedir lo justo.
+4. En **Datos del banco** escriba, si los sabe, la cuota final, los costos del préstamo y lo que cobran por cancelar antes.
+5. Presione **Ver qué pasaría**.
+
+| Resultado | Qué significa |
+|---|---|
+| Le conviene | Paga menos en total y la cuota no sube |
+| Le conviene, si puede pagar una cuota mayor | Paga menos en total, pero la cuota sube |
+| Pagaría menos cada mes, pero más en total | Sirve solo si hoy no le alcanza para sus cuotas |
+| Hay una opción mejor | Pagar esa misma cuota a sus deudas de hoy le cuesta menos que el préstamo |
+| Cuesta menos, pero no le alcanza | Le faltaría dinero cada mes o se iría demasiado en cuotas |
+| No le conviene | Paga más en total y su cuota no baja |
+
+También dice hasta qué interés y cuántos meses le sigue conviniendo. **Nada se guarda.** Si ya pidió el préstamo,
+presione **Ya lo pedí** para agregarlo y después elimine en **Deudas** las que canceló.
 
 ## Próximos meses
 
@@ -441,6 +464,11 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.36** — **Enlaces → Revisar**: la casilla de un mes solo se marca o se desmarca (ya no queda en «-») y puede tocar varias
+  seguidas sin que se pierda ninguna.
+- **1.35** — **¿Qué pasa si…?** compara unir sus deudas en un préstamo. Columna **Fijo mensual** en **Mi mes → Entra**. Correcciones:
+  lo que le debe un cliente fijo ya no se suma dos veces; un ingreso anotado antes de marcarlo como fijo ya no cuenta también
+  como otro ingreso; **Mis cuentas** usa siempre el valor completo que llega al banco, aunque vea sus ventas sin IVA.
 - **1.34** — **Mi mes → Entra**: en cada ingreso, **Marcar como fijo**, **No es fijo** y **Editar**.
 - **1.33** — **Mi mes → Entra** separa los **ingresos fijos** de los **otros ingresos**, cada grupo con su total.
 - **1.32** — **Ver mis ventas y compras con IVA**: elige si lo enlazado se cuenta con IVA o sin IVA.

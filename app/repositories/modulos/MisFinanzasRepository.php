@@ -130,11 +130,11 @@ class MisFinanzasRepository extends BaseRepository
 
     /**
      * Lo que entró menos lo que salió desde que dijo sus saldos. Comprar con tarjeta no saca dinero; pagarla, sí.
-     * Lo enlazado de ese mismo día se da por incluido en el saldo.
+     * Lo enlazado de ese mismo día se da por incluido en el saldo. Va con IVA aunque lo vea sin IVA: es lo que llegó al banco.
      */
     public function movidoDesde(int $idUsuario, string $fecha, int $ultimoMov): float
     {
-        return (float) $this->fila("SELECT COALESCE(SUM(CASE WHEN m.tipo = 'ingreso' THEN m.monto WHEN m.tipo = 'pago' OR m.id_deuda IS NULL THEN -m.monto ELSE 0 END), 0) AS v
+        return (float) $this->fila("SELECT COALESCE(SUM(CASE WHEN m.tipo = 'ingreso' THEN m.total WHEN m.tipo = 'pago' OR m.id_deuda IS NULL THEN -m.total ELSE 0 END), 0) AS v
                                       FROM {$this->origen()} WHERE m.fecha > :f OR (m.fecha = :f2 AND m.origen IS NULL AND m.id > :m)",
             [':u' => $idUsuario, ':f' => $fecha, ':f2' => $fecha, ':m' => $ultimoMov])['v'];
     }
@@ -323,7 +323,7 @@ class MisFinanzasRepository extends BaseRepository
     private function origen(): string
     {
         $propios = "SELECT id, tipo, id_categoria, id_fijo, id_deuda, fecha, periodo, monto, capital, interes, descripcion,
-                           NULL::varchar AS origen, NULL::varchar AS documento, NULL::int AS id_documento, NULL::int AS id_empresa, NULL::varchar AS empresa, false AS estable
+                           NULL::varchar AS origen, NULL::varchar AS documento, NULL::int AS id_documento, NULL::int AS id_empresa, NULL::varchar AS empresa, false AS estable, monto AS total
                       FROM mf_movimientos WHERE id_usuario = :u AND eliminado = false";
         return '(' . $propios . ($this->enlazados !== '' ? " UNION ALL {$this->enlazados}" : '') . ') m';
     }

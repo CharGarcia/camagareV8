@@ -813,8 +813,11 @@ class MisFinanzasService
 
     // ─── Situación ─────────────────────────────────────────────────────────
 
-    /** Todo lo que muestra «Mi situación» y «Deudas». Con $detalleDe agrega, línea por línea, ese mes futuro. */
-    public function situacion(int $idUsuario, ?string $detalleDe = null): array
+    /**
+     * Todo lo que muestra «Mi situación» y «Deudas». Con $detalleDe agrega, línea por línea, ese mes futuro.
+     * $consulta(deudas, mes típico, proyectar): cálculo adicional con los mismos datos; su respuesta va en «consulta».
+     */
+    public function situacion(int $idUsuario, ?string $detalleDe = null, ?\Closure $consulta = null): array
     {
         $P       = $this->periodoActual();
         $fuentes = $this->enlaces->fuentes($idUsuario);
@@ -1006,6 +1009,7 @@ class MisFinanzasService
         foreach ($movs as $m) {
             $otrosHecho += $m['tipo'] === 'ingreso' && $m['periodo'] === $P && !$m['id_fijo'] && !$m['estable'] ? (float) $m['monto'] : 0;
         }
+        $cobrarFijo = round(array_sum(array_map(static fn (array $v): float => $v['fijo'] && substr($v['vence'], 0, 7) <= $P ? $v['neto'] : 0.0, $porCobrarPagar['ventas'])), 2);
         $estSal = round(array_sum(array_column($gastos, 'estimado')), 2);
         // Con cuánto cuenta: los próximos meses parten de lo que tendría al cerrar este.
         $cuentas = $this->dinero($idUsuario, $this->repo->cuentas($idUsuario));
@@ -1036,6 +1040,8 @@ class MisFinanzasService
                 'ingresos_hecho' => round($registrado['ingresos'], 2), 'salidas_hecho' => round(array_sum(array_column($gastos, 'hecho')), 2),
                 'ingresos_estimado' => $estIng, 'salidas_estimado' => $estSal,
                 'otros_hecho' => round($otrosHecho, 2), 'suele_posible' => $estimado['posible'],
+                // Por cobrar a clientes fijos, y cuánto de eso ya está en ingresos_estimado.
+                'cobrar_fijo' => $cobrarFijo, 'cobrar_ya_contado' => round(min($cobrarFijo, $estimado['clientes']), 2),
             ],
             'tipico'     => ['ingreso' => $base['ingreso'], 'salidas' => $base['salidas'], 'cuotas' => $base['cuotas'], 'resultado' => $sem['resultado'],
                 // seguro: el ingreso es solo el fijo; otros: lo que además suele recibir, si ya hay un mes completo.
@@ -1067,23 +1073,28 @@ class MisFinanzasService
         if ($detalleDe !== null) {
             $s['detalle'] = $this->detalleMes($detalleDe, $movs, $fijos, $lista, $inicio, $recordar, $otros, $cats, $proximos);
         }
+        if ($consulta) {
+            $etapas = $this->etapasFijos($movs, $fijos, $lista, $inicio);
+            $s['consulta'] = $consulta($lista, $base, fn (array $l): ?array => $this->proximos($base, $etapas, $l, $tiene, $recordar, $otros));
+        }
         return $s + ['recomendado' => Calc::recomendar($s)];
     }
 
     /**
      * Lo variable que suele tener en un mes y todavía no llega en este. Sin un mes completo no se estima nada.
      *
-     * @return array{ingresos:float, posible:float, gastos:array<int,float>} posible = otros ingresos que suele tener, aparte porque no son seguros
+     * @return array{ingresos:float, posible:float, clientes:float, gastos:array<int,float>} posible = otros ingresos que suele tener, aparte porque no son seguros;
+     *         clientes = parte de «ingresos» que se espera de clientes fijos
      */
     private function faltaVariable(array $movs, array $fijos, array $fijoHecho, array $base, array $act): array
     {
         if ($base['meses'] === 0) {
-            return ['ingresos' => 0.0, 'posible' => 0.0, 'gastos' => []];
+            return ['ingresos' => 0.0, 'posible' => 0.0, 'clientes' => 0.0, 'gastos' => []];
         }
         $P = $this->periodoActual();
         // De lo que ya cuenta en el mes se quita lo fijo: queda lo variable, registrado o por pagar.
         $ingresos = $act['ingresos'];
-        $estable = 0.0;
+        $estable = $clientes = 0.0;
         $gastos = $act['gastos'];
         $quitar = static function (array $x) use (&$ingresos, &$gastos): void {
             if ($x['tipo'] === 'ingreso') {
@@ -1094,7 +1105,10 @@ class MisFinanzasService
         };
         foreach ($movs as $m) {
             $m['periodo'] === $P && $m['id_fijo'] && $quitar($m);
-            $estable += $m['periodo'] === $P && $m['estable'] && $m['tipo'] === 'ingreso' ? (float) $m['monto'] : 0;
+            if ($m['periodo'] === $P && $m['estable'] && $m['tipo'] === 'ingreso') {
+                $estable += (float) $m['monto'];
+                $clientes += $m['origen'] === 'ventas' ? (float) $m['monto'] : 0;
+            }
         }
         foreach ($fijos as $f) {
             $P >= $f['desde'] && ($f['hasta'] === null || $P <= $f['hasta']) && !isset($fijoHecho[(int) $f['id']][$P]) && $quitar($f);
@@ -1108,7 +1122,8 @@ class MisFinanzasService
         }
         $faltaEstable = round(max(0.0, $base['ingreso_estable'] - $estable), 2);
         $falta = round(max(0.0, $base['ingreso_variable'] - max(0.0, $ingresos - $estable)), 2);
-        return ['ingresos' => $base['seguro'] ? $faltaEstable : $falta, 'posible' => $base['seguro'] ? $falta : 0.0, 'gastos' => $r];
+        return ['ingresos' => $base['seguro'] ? $faltaEstable : $falta, 'posible' => $base['seguro'] ? $falta : 0.0,
+            'clientes' => $base['seguro'] ? round(min($faltaEstable, max(0.0, $base['ingreso_clientes'] - $clientes)), 2) : 0.0, 'gastos' => $r];
     }
 
     /**
@@ -1117,7 +1132,7 @@ class MisFinanzasService
      * ninguno, la mediana de los otros, para que un mes excepcional no engañe. Sin
      * meses completos usa lo que va del mes, y el resultado se muestra como preliminar.
      *
-     * @return array{ingreso:float, salidas:float, cuotas:float, gastos:array<int,float>, deudas:array<int,array>, promedio:array<int,float>, ingreso_variable:float, ingreso_estable:float, seguro:bool, meses:int}
+     * @return array{ingreso:float, salidas:float, cuotas:float, gastos:array<int,float>, deudas:array<int,array>, promedio:array<int,float>, ingreso_variable:float, ingreso_estable:float, ingreso_clientes:float, cuotas_de:array<int,float>, seguro:bool, meses:int}
      */
     private function mesTipico(array $movs, array $fijos, array $deudas, ?string $inicio, ?string $vigencia = null): array
     {
@@ -1138,22 +1153,39 @@ class MisFinanzasService
         $usar = $completos ?: [$P => true];
 
         $clave = static fn (?string $t): string => mb_strtolower(trim((string) $t));
-        $ingresos = $estables = array_fill_keys(array_keys($usar), 0.0);
+        // Lo mismo que hoy es fijo, anotado suelto antes de marcarlo: ya está en el fijo.
+        $es = static fn (array $f, array $m, float $margen): bool => $f['tipo'] === $m['tipo'] && (int) $f['id_categoria'] === (int) $m['id_categoria'] && $f['desde'] > $m['periodo']
+            && abs((float) $m['monto'] - (float) $f['monto']) <= (float) $f['monto'] * $margen;
+        $mismos = $tomado = [];
+        foreach ([true, false] as $igual) {
+            foreach ($movs as $i => $m) {
+                if ($m['id_fijo'] || $m['tipo'] === 'pago' || isset($mismos[$i])) {
+                    continue;
+                }
+                foreach ($conocidos as $f) {
+                    $llave = $m['periodo'] . '-' . $f['id'];
+                    // «Honorarios noviembre» y «Honorarios» son el mismo ingreso: basta un valor casi igual, uno por mes y solo si lo anotó a mano.
+                    if ($igual ? $es($f, $m, 0.2) && $clave($f['descripcion']) === $clave($m['descripcion'])
+                        : $m['tipo'] === 'ingreso' && !$m['origen'] && !isset($tomado[$llave]) && $es($f, $m, 0.05)) {
+                        $mismos[$i] = $tomado[$llave] = true;
+                        continue 2;
+                    }
+                }
+            }
+        }
+        $ingresos = $estables = $clientes = array_fill_keys(array_keys($usar), 0.0);
         $gastos = $compras = [];
-        foreach ($movs as $m) {
+        foreach ($movs as $i => $m) {
             if (!isset($usar[$m['periodo']]) || $m['id_fijo'] || $m['tipo'] === 'pago') {
                 continue;
             }
             $v = (float) $m['monto'];
-            foreach ($conocidos as $f) {
-                // Lo mismo que hoy es fijo, anotado suelto antes de marcarlo: ya está en el fijo.
-                if ($f['tipo'] === $m['tipo'] && (int) $f['id_categoria'] === (int) $m['id_categoria'] && $f['desde'] > $m['periodo']
-                    && $clave($f['descripcion']) === $clave($m['descripcion']) && abs($v - (float) $f['monto']) <= (float) $f['monto'] * 0.2) {
-                    continue 2;
-                }
+            if (isset($mismos[$i])) {
+                continue;
             }
             if ($m['tipo'] === 'ingreso') {
                 $m['estable'] ? $estables[$m['periodo']] += $v : $ingresos[$m['periodo']] += $v;
+                $clientes[$m['periodo']] += $m['estable'] && $m['origen'] === 'ventas' ? $v : 0;
                 continue;
             }
             $gastos[(int) $m['id_categoria']] = ($gastos[(int) $m['id_categoria']] ?? 0) + $v / count($usar);
@@ -1179,13 +1211,13 @@ class MisFinanzasService
         $seguro = $ingreso >= 0.005;
         $ingreso = $seguro ? $ingreso : $variable;
         $cuotas = 0.0;
-        $porDeuda = [];
+        $porDeuda = $cuotasDe = [];
         foreach ($deudas as $d) {
             if ($d['saldo'] <= 0 || substr($d['proximo_pago'], 0, 7) > Calc::sumarMeses($P, 1)) {
                 continue;
             }
             $c = Calc::pagoMes($d['cuota'], round($d['saldo'] + Calc::interesMes($d['saldo'], $d['tasa']) + $d['seguros'], 2));
-            $cuotas += $c;
+            $cuotas += $cuotasDe[$d['id']] = $c;
             // Tarjeta: lo que se compra con ella ya está en los gastos.
             $extra = $d['tipo'] === 'tarjeta' ? max(0.0, $c - ($compras[$d['id']] ?? 0)) : $c;
             if ($extra > 0) {
@@ -1202,6 +1234,8 @@ class MisFinanzasService
             'promedio' => $promedio,
             'ingreso_variable' => $variable,
             'ingreso_estable'  => $estable,
+            'ingreso_clientes' => Calc::mediana(array_values($clientes)),
+            'cuotas_de' => $cuotasDe,
             'seguro'   => $seguro,
             'compras'  => $compras,
             'meses'    => count($completos),
@@ -1594,6 +1628,9 @@ class MisFinanzasService
     public function simular(int $idUsuario, array $d): array
     {
         $tipo   = $this->rules->opcion($d['tipo'] ?? '', MisFinanzasRules::TIPOS_SIMULACION, 'Elija qué quiere consultar.');
+        if ($tipo === 'unir') {
+            return $this->unirDeudas($idUsuario, $d);
+        }
         $cambio = ['tipo' => $tipo, 'monto' => $this->rules->monto($d['monto'] ?? null)];
         if (in_array($tipo, ['compra', 'prestamo'], true)) {
             $cambio['cuotas'] = $this->rules->plazo($d['plazo'] ?? 1);
@@ -1610,5 +1647,55 @@ class MisFinanzasService
         return Calc::simular(['ingreso' => $ingreso, 'salidas' => $s['tipico']['salidas'], 'cuotas' => $s['tipico']['cuotas'], 'reserva' => $s['reserva']], $cambio)
             + ['falta' => null, 'preliminar' => $s['preliminar'], 'ingreso' => $ingreso, 'sin_gastos' => $s['tipico']['salidas'] <= 0,
                 'seguro' => $s['tipico']['seguro'], 'otros' => $s['tipico']['otros']];
+    }
+
+    /** ¿Conviene cancelar varias deudas con un solo préstamo? No guarda nada. */
+    private function unirDeudas(int $idUsuario, array $d): array
+    {
+        $ids = array_map('intval', (array) ($d['deudas'] ?? []));
+        $opcional = fn (string $k, string $campo, bool $cero = true): ?float => trim((string) ($d[$k] ?? '')) === '' ? null : $this->rules->monto($d[$k], $campo, $cero);
+        $n = ['monto' => $opcional('monto', 'cuánto le prestan', false), 'tasa' => $this->rules->tasa($d['tasa'] ?? null), 'plazo' => $this->rules->plazo($d['plazo'] ?? ''),
+            'cuota' => $opcional('cuota_banco', 'la cuota que le ofrecen', false), 'gastos' => $opcional('gastos', 'los costos del préstamo') ?? 0.0, 'cancelar' => $opcional('cancelar', 'el costo por cancelar antes') ?? 0.0];
+        if ($n['tasa'] === null) {
+            throw new \InvalidArgumentException('Escriba el interés anual del préstamo nuevo.');
+        }
+        $P = $this->periodoActual();
+        $s = $this->situacion($idUsuario, null, function (array $lista, array $base, callable $proyectar) use ($ids, $n, $P): array {
+            $unir = array_values(array_filter($lista, static fn (array $x): bool => $x['saldo'] > 0 && in_array($x['id'], $ids, true)));
+            if (!$unir) {
+                throw new \InvalidArgumentException('Elija al menos una deuda para cancelar con el préstamo.');
+            }
+            $sinTasa = array_column(array_filter($unir, static fn (array $x): bool => $x['tasa'] === null), 'nombre');
+            if ($sinTasa) {
+                return ['falta' => 'tasa', 'nombres' => $sinTasa];
+            }
+            $r = Calc::unir($unir, $n);
+            // El mes normal con el préstamo en lugar de esas deudas. Lo que compra con una tarjeta sigue en sus gastos.
+            $salidas = $base['salidas'] + $r['cuota'];
+            $cuotas = $base['cuotas'] + $r['cuota'];
+            foreach ($unir as $x) {
+                $salidas -= $base['deudas'][$x['id']]['monto'] ?? 0;
+                $cuotas -= $base['cuotas_de'][$x['id']] ?? 0;
+            }
+            $nuevas = array_map(static fn (array $x): array => in_array($x['id'], array_column($unir, 'id'), true) ? ['saldo' => 0.0] + $x : $x, $lista);
+            $nuevas[] = ['id' => 0, 'nombre' => 'Préstamo nuevo', 'saldo' => $r['monto'], 'tasa' => $n['tasa'], 'cuota' => $r['cuota'], 'seguros' => $r['seguros'], 'proximo_pago' => Calc::sumarMeses($P, 1) . '-01'];
+            $cortos = static fn (?array $p): ?int => $p === null ? null : count(array_filter($p['meses'], static fn (array $m): bool => $m['resultado'] < 0));
+            return $r + ['falta' => null, 'salidas' => round($salidas, 2), 'cuotas' => round(max(0.0, $cuotas), 2), 'cortos' => [$cortos($proyectar($lista)), $cortos($proyectar($nuevas))],
+                'tarjetas' => array_column(array_filter($unir, static fn (array $x): bool => $x['tipo'] === 'tarjeta'), 'nombre'),
+                'termina' => [$r['hoy']['meses'] === null ? null : max(array_column($unir, 'termina')), Calc::sumarMeses($P, $r['plazo'])]];
+        });
+        $r = $s['consulta'];
+        if ($r['falta'] !== null) {
+            return $r;
+        }
+        $t = $s['tipico'];
+        $reserva = $s['reserva'] !== null ? max(0.0, $s['reserva'] - $r['poner']) : null;
+        $antes = Calc::semaforo($t['ingreso'], $t['salidas'], $t['cuotas'], $s['reserva']);
+        $despues = Calc::semaforo($t['ingreso'], $r['salidas'], $r['cuotas'], $reserva);
+        // Más rápido y barato, pero solo sirve si puede pagar esa cuota.
+        if ($r['veredicto'] === 'rapido' && $despues['estado'] !== null && ($despues['resultado'] < 0 || $despues['indicadores']['cuotas']['estado'] === 'rojo')) {
+            $r['veredicto'] = 'no_alcanza';
+        }
+        return $r + ['antes' => $antes, 'despues' => $despues, 'preliminar' => $s['preliminar'], 'seguro' => $t['seguro'], 'otros' => $t['otros']];
     }
 }

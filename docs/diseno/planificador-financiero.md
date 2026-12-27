@@ -227,7 +227,7 @@ de enviar datos y no se mandan cédula, clientes ni proveedores. El módulo func
 El mes típico usa solo el ingreso seguro: fijos, sueldo del rol y clientes «Contar siempre». Lo demás cuenta en su mes o se
 muestra aparte. Sin ingresos seguros se usa la mediana de lo recibido. Lo posible es un recordatorio `cobrar`, sin tabla nueva.
 
-### Propuesta: «¿Qué pasa si…?» con unir deudas e IA (27-12-2026, por aprobar)
+### Propuesta: «¿Qué pasa si…?» con unir deudas e IA (27-12-2026: parte 1 hecha; parte 2 por aprobar)
 
 **Parte 1, sin IA: opción «Unir mis deudas en un préstamo».** Se marcan las deudas a cancelar y se escriben monto, tasa,
 meses, gastos del préstamo nuevo y costo de cancelar antes. PHP compara seguir como hoy contra unirlas: cuota mensual, interés y

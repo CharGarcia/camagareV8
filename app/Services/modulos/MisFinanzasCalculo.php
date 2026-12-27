@@ -465,6 +465,94 @@ final class MisFinanzasCalculo
         return ['corto' => $corto !== null ? ['fecha' => $corto, 'falta' => round(-$min, 2)] : null, 'libre' => round(max(0.0, (float) $minSeguro), 2)];
     }
 
+    // ─── Unir deudas en un préstamo ────────────────────────────────────────
+
+    /** Interés más seguros y otros cargos hasta terminar; null si con esas cuotas no se termina. */
+    private static function costoPlan(array $deudas, array $plan): ?float
+    {
+        if ($plan['interes'] === null) {
+            return null;
+        }
+        return round($plan['interes'] + array_sum(array_map(static fn (array $d): float => (float) ($d['seguros'] ?? 0) * ($plan['fin'][$d['id']] ?? 0), $deudas)), 2);
+    }
+
+    /**
+     * Compara seguir pagando esas deudas como hoy con cancelarlas con un solo préstamo.
+     *
+     * @param list<array{id:int, saldo:float, tasa:float, cuota:float, seguros?:float}> $deudas las que se cancelan
+     * @param array{monto:?float, tasa:float, plazo:int, cuota:?float, gastos:float, cancelar:float} $n
+     *        monto null = lo justo; cuota = la que ofrece el banco, con seguros; gastos y cancelar se pagan una vez
+     * @return array veredicto: conviene (cuesta menos y la cuota no sube) | rapido (cuesta menos, pero la cuota sube)
+     *         | alivia (la cuota baja, pero cuesta más) | mejor_sin (pagar eso mismo sin préstamo cuesta menos) | no
+     */
+    public static function unir(array $deudas, array $n): array
+    {
+        $saldo = round(array_sum(array_column($deudas, 'saldo')), 2);
+        $unaVez = round($n['gastos'] + $n['cancelar'], 2);
+        $necesita = round($saldo + $unaVez, 2);
+        $monto = $n['monto'] ?? $necesita;
+        $plazo = $n['plazo'];
+        $fija = self::cuotaFija($monto, $n['tasa'], $plazo);
+        if ($n['cuota'] !== null && $n['cuota'] < $fija * 0.99) {
+            throw new \InvalidArgumentException('Con ese interés y esos meses la cuota no puede ser menor que ' . number_format($fija, 2) . '. Revise los datos que le dio el banco.');
+        }
+        $seguros = round(max(0.0, (float) $n['cuota'] - $fija), 2);
+        $cuota = round($fija + $seguros, 2);
+        $costoCon = static fn (float $tasa, int $meses): float => round((float) self::amortizar($monto, $tasa, self::cuotaFija($monto, $tasa, $meses))['interes'] + $seguros * $meses + $unaVez, 2);
+        $costo = $costoCon($n['tasa'], $plazo);
+
+        $hoy = self::planDeudas($deudas, 0.0, null);
+        $costoHoy = self::costoPlan($deudas, $hoy);
+        $cuotaHoy = round(array_sum(array_map(static fn (array $d): float => self::pagoMes($d['cuota'], round($d['saldo'] + self::interesMes($d['saldo'], $d['tasa']) + ($d['seguros'] ?? 0), 2)), $deudas)), 2);
+        // Sin préstamo, poniendo cada mes lo mismo (o lo que ya paga, si es más) y empezando por la de más interés.
+        $sin = self::planDeudas($deudas, max(0.0, $cuota - array_sum(array_column($deudas, 'cuota'))), 'interes');
+        $costoSin = self::costoPlan($deudas, $sin);
+
+        $barato = $costoHoy === null || $costoHoy - $costo >= 1;
+        $sube = $cuota > $cuotaHoy + 0.005;
+        $veredicto = match (true) {
+            $barato && !$sube => 'conviene',
+            $sube && $costoSin !== null && $costoSin <= $costo => 'mejor_sin',
+            $barato => 'rapido',
+            $cuota < $cuotaHoy - 0.005 => 'alivia',
+            default => 'no',
+        };
+
+        // Hasta dónde sigue costando menos que hoy, y desde cuántos meses la cuota no sube.
+        $tasaMax = $plazoMax = $plazoMin = null;
+        if ($costoHoy !== null) {
+            $tope = $costoHoy - 1;
+            if ($costoCon(0.0, $plazo) <= $tope) {
+                [$a, $b] = [0, 10000];
+                while ($a < $b) {
+                    $m = intdiv($a + $b + 1, 2);
+                    $costoCon($m / 100, $plazo) <= $tope ? $a = $m : $b = $m - 1;
+                }
+                $tasaMax = floor($a / 10) / 10;   // se muestra con un decimal: hacia abajo, para que siga siendo cierto
+            }
+            if ($costoCon($n['tasa'], 1) <= $tope) {
+                [$a, $b] = [1, 360];
+                while ($a < $b) {
+                    $m = intdiv($a + $b + 1, 2);
+                    $costoCon($n['tasa'], $m) <= $tope ? $a = $m : $b = $m - 1;
+                }
+                $plazoMax = $a;
+            }
+        }
+        for ($m = 1; $m <= 360 && $plazoMin === null; $m++) {
+            $plazoMin = self::cuotaFija($monto, $n['tasa'], $m) + $seguros <= $cuotaHoy + 0.005 ? $m : null;
+        }
+        return [
+            'veredicto' => $veredicto, 'saldo' => $saldo, 'monto' => $monto, 'necesita' => $necesita, 'una_vez' => $unaVez, 'plazo' => $plazo, 'tasa' => $n['tasa'],
+            'poner' => round(max(0.0, $necesita - $monto), 2), 'sobra' => round(max(0.0, $monto - $necesita), 2),
+            'cuota' => $cuota, 'seguros' => $seguros, 'costo' => $costo,
+            'hoy' => ['cuota' => $cuotaHoy, 'costo' => $costoHoy, 'meses' => $hoy['meses']],
+            'sin' => ['costo' => $costoSin, 'meses' => $sin['meses'], 'paga' => round(max($cuota, array_sum(array_column($deudas, 'cuota'))), 2)],
+            'ahorra' => $costoHoy !== null ? round($costoHoy - $costo, 2) : null,
+            'tasa_max' => $tasaMax, 'plazo_max' => $plazoMax, 'plazo_min' => $plazoMin,
+        ];
+    }
+
     // ─── ¿Qué pasa si…? ────────────────────────────────────────────────────
 
     /**

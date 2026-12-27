@@ -264,8 +264,10 @@
     /** Lo que puede darse o no este mes. Lo que suele recibir solo cuenta en lo que pasa de lo ya anotado, para no repetirlo. */
     function puedeEntrar() {
         const cobros = S.recordatorios.filter(x => x.tipo === 'cobrar' && x.monto !== null && x.fecha.slice(0, 7) <= P), ventas = S.por_cobrar.vencido + (S.por_cobrar.meses[P] || 0);
-        const anotado = CMG_r2(cobros.reduce((a, x) => a + x.monto, 0) + ventas), suele = CMG_r2(Math.max(0, S.mes.suele_posible - anotado));
-        return { cobros, ventas, suele, total: CMG_r2(anotado + suele) };
+        const m = S.mes, anotado = CMG_r2(cobros.reduce((a, x) => a + x.monto, 0) + ventas), suele = CMG_r2(Math.max(0, m.suele_posible - (anotado - m.cobrar_fijo)));
+        // Lo que ya está sumado en el mes como aproximado no se cuenta otra vez.
+        const repetido = S.tipico.seguro ? m.cobrar_ya_contado : Math.min(anotado, m.ingresos_estimado);
+        return { cobros, ventas, suele, repetido, hay: anotado + suele > 0, total: CMG_r2(anotado + suele - repetido) };
     }
     /** Cómo cierra el mes solo con lo fijo, con lo que ya recibió y con lo que espera. */
     function escalones() {
@@ -327,12 +329,16 @@
     const listaMes = (filas, vacio) => filas.join('') || '<p class="small text-muted text-center py-3 mb-0">' + vacio + '</p>';
     /** Los ingresos en dos grupos con su total: los de todos los meses y los que solo entraron en ese. l = [{fijo, monto, html}] */
     function entraMes(l, futuro) {
+        const COL = 'flex-shrink-0 d-flex align-items-center justify-content-center text-center';
+        /** La línea con su columna «Fijo mensual»: visto verde o x roja. */
+        const conFijo = x => '<div class="d-flex"><div class="flex-grow-1" style="min-width:0;">' + x.html + '</div><div class="' + COL + ' border-bottom" style="width:58px;"><i class="bi ' + (x.fijo ? 'bi-check-circle-fill text-success' : 'bi-x-circle-fill text-danger') + ' fs-6" role="img" title="' + (x.fijo ? 'Es fijo mensual' : 'No es fijo mensual') + '" aria-label="' + (x.fijo ? 'Es fijo mensual' : 'No es fijo mensual') + '"></i></div></div>';
+        const titulos = !l.length ? '' : '<div class="d-flex align-items-end small text-muted fw-bold mb-1"><div class="flex-grow-1 px-2">Ingreso</div><div class="' + COL + ' lh-sm" style="width:58px;">Fijo mensual</div></div>';
         const grupo = (fijo, icono, t, nota, nada) => {
             const g = l.filter(x => x.fijo === fijo);
             return '<div class="d-flex justify-content-between align-items-center bg-light rounded px-2 py-1 small' + (fijo ? '' : ' mt-3') + '"><div><i class="bi ' + icono + ' me-1 text-success"></i><strong>' + t + '</strong><div class="text-muted">' + nota + '</div></div><strong class="mfin-num text-success">' + dinero(CMG_r2(g.reduce((a, x) => a + x.monto, 0))) + '</strong></div>'
-                + (g.map(x => x.html).join('') || '<p class="small text-muted px-2 py-2 mb-0">' + nada + '</p>');
+                + (g.map(conFijo).join('') || '<p class="small text-muted px-2 py-2 mb-0">' + nada + '</p>');
         };
-        return grupo(true, 'bi-arrow-repeat', 'Ingresos fijos', 'Los recibe todos los meses', 'No tiene ingresos fijos.' + (C.perm.crear ? ' Agregue uno con «Fijo cada mes».' : ''))
+        return titulos + grupo(true, 'bi-arrow-repeat', 'Ingresos fijos', 'Los recibe todos los meses', 'No tiene ingresos fijos.' + (C.perm.crear ? ' Agregue uno con «Fijo cada mes».' : ''))
             + (futuro && !l.some(x => !x.fijo) ? '' : grupo(false, 'bi-lightning-charge', 'Otros ingresos', futuro ? 'Cambian de un mes a otro' : 'Solo entraron este mes', 'Este mes no ha recibido otros ingresos.'));
     }
     const pieMes = (t, v, c) => '<div class="d-flex justify-content-between fw-bold pt-2"><span>' + t + '</span><span class="mfin-num text-' + c + '">' + dinero(v) + '</span></div>';
@@ -406,11 +412,11 @@
         const NADA = 'Todavía no hay nada este mes.', lista = k => lados[k].sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 
         // Lo que le deben no se suma hasta cobrarlo; aquí se ve cuánto cambiaría el mes.
-        const { cobros, ventas, suele, total: porEntrar } = puedeEntrar();
-        const podria = porEntrar <= 0 ? '' : tarjeta(TIT_PODRIA, cobros.map(recMes).join('')
+        const { cobros, ventas, suele, repetido, hay, total: porEntrar } = puedeEntrar();
+        const podria = !hay ? '' : tarjeta(TIT_PODRIA, cobros.map(recMes).join('')
             + (ventas > 0 ? lineaMes('bi-receipt', 'Ventas por cobrar', 'Vencidas y las que vencen este mes, ' + ivaTxt(), dinero(ventas), '<button type="button" class="btn btn-outline-primary btn-sm py-0 text-nowrap" data-mf="quienes-deben">Ver quiénes</button>') : '')
             + (suele > 0 ? lineaMes('bi-graph-up', 'Otros ingresos que suele tener', 'Aproximado, según sus meses anteriores', dinero(suele), '', true) : '')
-            + '<div class="small pt-2">No está sumado arriba, porque no es seguro. Si recibe todo, el mes cerraría con <strong class="text-' + (entra + porEntrar - sale < 0 ? 'danger' : 'success') + '">' + dinero(entra + porEntrar - sale) + '</strong>.</div>');
+            + '<div class="small pt-2">' + (repetido >= 0.01 ? 'De esto, ' + dinero(repetido) + ' ya está arriba como aproximado; el resto no se suma porque no es seguro.' : 'No está sumado arriba, porque no es seguro.') + ' Si recibe todo, el mes cerraría con <strong class="text-' + (entra + porEntrar - sale < 0 ? 'danger' : 'success') + '">' + dinero(entra + porEntrar - sale) + '</strong>.</div>');
         const quitados = mesFilas.map((r, i) => parseFloat(r.monto) !== 0 ? '' : lineaMes(r.icono || 'bi-tag', r.descripcion || r.categoria, 'Marcó que este mes no ocurre', '', C.perm.eliminar ? '<button type="button" class="btn btn-outline-secondary btn-sm py-0" data-mf="restaurar-mes" data-i="' + i + '">Volver a contar</button>' : '', true)).join('');
         caja.innerHTML = tarjeta(TIT_MES + mesTxt(P), resumenMes().replace('mb-3', 'mb-0'), elegirMes())
             + '<div class="row g-3"><div class="col-lg-6">' + tarjeta(TIT_ENTRA, entraMes(lista('ingreso').map(x => ({ fijo: x[3], monto: x[1], html: x[2] }))) + pieMes('Aproximado del mes', entra, 'success'), agregarMes('ingreso', 'Agregar', 'cobrar', 'Puede que reciba')) + podria + '</div><div class="col-lg-6">'
@@ -688,7 +694,7 @@
                 + (vivas.length > 1 ? '<tfoot class="table-light"><tr class="fw-bold"><td>Total</td><td class="mfin-num">' + dinero(S.plan.total) + '</td><td class="mfin-num">' + dinero(vivas.reduce((a, d) => a + d.cuota, 0)) + '</td><td colspan="3"></td></tr></tfoot>' : '') + '</table>', { extra: nueva })
             : tarjeta(tituloDeudas, '<p class="text-muted text-center py-3 mb-0">No ha anotado deudas. Si tiene un préstamo o una tarjeta, agréguelo para saber cuándo termina y cuál pagar primero.</p>', nueva)) + '</div><div class="col-lg-5">'
             + (S.etapa ? tarjeta('<i class="bi bi-signpost me-2 text-primary"></i>Su siguiente paso', '<div class="fw-bold mb-1">' + ETAPAS[S.etapa][0] + '</div><div class="small">' + ETAPAS[S.etapa][1] + '</div>') : '')
-            + (vivas.length ? tarjeta('<i class="bi bi-trophy me-2 text-warning"></i>Cómo terminar antes', '<div id="mfPlan">' + pintarPlan(S.plan) + '</div>') : '') + '</div></div>';
+            + (vivas.length ? tarjeta('<i class="bi bi-trophy me-2 text-warning"></i>Cómo terminar antes', '<div id="mfPlan">' + pintarPlan(S.plan) + '</div>', vivas.length > 1 ? '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="probar-unir">¿Me conviene unirlas?</button>' : '') : '') + '</div></div>';
     }
 
     // ── Próximos meses ──
@@ -805,6 +811,22 @@
     const tablaDocs = (titulos, filas, vacio) => '<div class="mfin-scroll border rounded">' + TABLA + '<tr>' + titulos + '</tr></thead><tbody>' + (filas || '<tr><td colspan="6" class="text-center py-5 text-muted">' + vacio + '</td></tr>') + '</tbody></table></div>';
     const siempreDoc = (d, i) => d.fijo ? ' · <span class="text-primary"><i class="bi bi-pin-angle-fill me-1"></i>Siempre se cuenta</span>'
         : fijosDocs && d.id_tercero && C.perm.crear ? ' · <button type="button" class="btn btn-link btn-sm p-0 align-baseline" style="font-size:inherit" data-mf="fijar-enl" data-i="' + i + '"><i class="bi bi-pin-angle me-1"></i>Contar siempre</button>' : '';
+    let colaDocs = Promise.resolve(), enColaDocs = 0, recargarDocs = false;
+    /** Guarda cada casilla en el orden en que se tocó, sin perder las que se tocan mientras se guarda otra. */
+    function guardarDoc(accion, datos, recargar) {
+        enColaDocs++;
+        recargarDocs = recargarDocs || recargar;
+        if (recargar) turnoDocs++;   // una lista pedida antes de este clic ya no vale
+        colaDocs = colaDocs.then(() => pedir(accion, datos)).then(() => true, e => { recargarDocs = true; falla(e); return false; }).then(ok => {
+            if (--enColaDocs) return;
+            if (ok) listo('Guardado');
+            if (recargarDocs) listarDocs();
+            recargarDocs = false;
+            document.dispatchEvent(new Event('cmg:contadores'));
+            cargarSituacion();
+            listar(pagina);
+        });
+    }
     async function listarDocs() {
         const n = ++turnoDocs, b = $('mfDocsBuscar').value.trim(), caja = $('mfDocsLista');
         try {
@@ -818,10 +840,9 @@
                     + (C.perm.crear ? ' <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" data-mf="quitar-fijo-enl" data-id="' + f.id + '" title="Dejar de contar siempre" aria-label="Dejar de contar siempre a ' + esc(f.nombre) + '"><i class="bi bi-x-lg"></i></button>' : '') + '</span>').join('')
                     || '<span class="text-muted">ninguno. Abra un mes o busque ' + (venta ? 'al cliente' : 'al proveedor') + ' y presione «Contar siempre».</span>') + '</div>';
                 caja.innerHTML = siempre + tablaDocs('<th>Contar</th><th>Mes de emisión</th><th class="text-end">Documentos</th><th class="text-end">Total</th><th class="text-end">Se cuenta</th><th></th>', mesesDocs.map(m =>
-                    '<tr class="mfin-fila" data-mf="mes-docs" data-mes="' + m.mes + '"><td data-mf="casilla">' + casilla('data-doc-mes="' + m.mes + '"', 'Contar todo ' + mesTxt(m.mes), m.marcados === m.n) + '</td><td class="text-capitalize fw-medium">' + mesTxt(m.mes) + '</td><td class="mfin-num">' + m.marcados + ' de ' + m.n
+                    '<tr class="mfin-fila" data-mf="mes-docs" data-mes="' + m.mes + '"><td data-mf="casilla">' + casilla('data-doc-mes="' + m.mes + '"', (m.marcados ? 'No contar nada de ' : 'Contar todo ') + mesTxt(m.mes), m.marcados > 0) + '</td><td class="text-capitalize fw-medium">' + mesTxt(m.mes) + '</td><td class="mfin-num">' + m.marcados + ' de ' + m.n
                     + '</td><td class="mfin-num">' + dinero(m.total) + '</td><td class="mfin-num">' + dinero(m.contado) + '</td><td class="text-end"><button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="mes-docs" data-mes="' + m.mes + '">Ver</button></td></tr>').join(''), 'No hay documentos en los últimos meses.');
-                caja.querySelectorAll('[data-doc-mes]').forEach((c, i) => { c.indeterminate = mesesDocs[i].marcados > 0 && mesesDocs[i].marcados < mesesDocs[i].n; });
-                $('mfDocsNota').textContent = 'Marque un mes para contar todos sus documentos o ábralo para elegir uno por uno. ' + regla;
+                $('mfDocsNota').textContent = 'Marque un mes para contar todos sus documentos y desmárquelo para no contar ninguno. Si dice «3 de 5», se cuentan solo algunos: ábralo para elegir uno por uno. ' + regla;
                 return;
             }
             docs = j.rows;
@@ -1193,13 +1214,66 @@
     function ajustarSim() {
         const t = $('mfSimTipo').value;
         document.querySelectorAll('[data-sim]').forEach(x => x.classList.toggle('d-none', !x.dataset.sim.split(' ').includes(t)));
-        $('mfSimMontoLbl').textContent = { compra: '¿Cuánto cuesta?', prestamo: '¿Cuánto le prestan?', mas_gasto: '¿Cuánto gastaría al mes?', menos_gasto: '¿Cuánto menos al mes?', mas_ingreso: '¿Cuánto más al mes?', menos_ingreso: '¿Cuánto menos al mes?' }[t];
+        $('mfSimMontoLbl').textContent = { compra: '¿Cuánto cuesta?', prestamo: '¿Cuánto le prestan?', mas_gasto: '¿Cuánto gastaría al mes?', menos_gasto: '¿Cuánto menos al mes?', mas_ingreso: '¿Cuánto más al mes?', menos_ingreso: '¿Cuánto menos al mes?', unir: '¿Cuánto le prestan? (opcional)' }[t];
+        const unir = t === 'unir';
         $('mfSimNombre').placeholder = t === 'prestamo' ? 'Banco' : 'Bicicleta';
+        $('mfSimMonto').required = !unir;
+        $('mfSimTasa').required = $('mfSimPlazo').required = unir;
+        $('mfSimTasa').placeholder = unir ? '' : '0';
+        if (unir) {
+            $('mfSimIngresoCaja').classList.add('d-none');
+            simDeudas();
+        }
         limpiarSim();
+    }
+    /** Las deudas que puede unir; conserva las que desmarcó. */
+    function simDeudas() {
+            const l = S ? S.deudas.filter(d => d.saldo > 0) : [], no = [...document.querySelectorAll('#mfSimDeudas input:not(:checked)')].map(x => x.value);
+            $('mfSimDeudas').innerHTML = l.map(d => '<div class="form-check small"><input class="form-check-input" type="checkbox" name="deudas[]" value="' + d.id + '" id="mfSimD' + d.id + '"' + (no.includes(String(d.id)) ? '' : ' checked') + '><label class="form-check-label d-flex justify-content-between gap-2" for="mfSimD' + d.id + '"><span class="text-break">' + esc(d.nombre) + (d.tasa === null ? ' <span class="text-danger">(falta su interés)</span>' : ' <span class="text-muted">' + pct(d.tasa) + '</span>') + '</span><span class="mfin-num">' + dinero(d.saldo) + '</span></label></div>').join('')
+                || '<div class="small text-muted">No tiene deudas anotadas. Agréguelas primero en <strong>Deudas</strong>.</div>';
     }
     function limpiarSim() {
         turnoSim++;
         $('mfSimResultado').innerHTML = '<div class="card border-0 shadow-sm rounded-3"><div class="card-body text-center text-muted py-5"><i class="bi bi-question-circle fs-3 d-block mb-2"></i>Escriba el valor y vea qué pasaría con sus finanzas.</div></div>';
+    }
+
+    /** Resultado de unir deudas: hoy contra el préstamo nuevo, y qué hacer. */
+    function pintarUnir(r) {
+        const caja = $('mfSimResultado');
+        if (r.falta === 'tasa') {
+            caja.innerHTML = '<div class="alert alert-warning shadow-sm rounded-3 small"><i class="bi bi-exclamation-triangle me-2"></i>Falta el interés anual de <strong>' + r.nombres.map(esc).join(', ') + '</strong>. Sin ese dato no se puede saber si le conviene. Escríbalo en <strong>Deudas</strong>; si no le cobran interés, ponga 0.</div>';
+            return;
+        }
+        const v = r.veredicto, h = r.hoy, a = r.antes, d = r.despues, baja = CMG_r2(h.cuota - r.cuota), nunca = h.costo === null, sabe = d.estado !== null;
+        const [color, icono, titulo] = { conviene: ['success', 'bi-check-lg', 'Le conviene'], rapido: ['success', 'bi-check-lg', 'Le conviene, si puede pagar una cuota mayor'], alivia: ['warning', 'bi-exclamation-lg', 'Pagaría menos cada mes, pero más en total'],
+            mejor_sin: ['danger', 'bi-x-lg', 'No le conviene: hay una opción mejor'], no_alcanza: ['danger', 'bi-x-lg', 'Cuesta menos, pero no le alcanza para esa cuota'], no: ['danger', 'bi-x-lg', 'No le conviene'] }[v];
+        const menos = nunca ? 'Con las cuotas de hoy no terminaría de pagar sus deudas; con el préstamo, sí.' : 'Pagaría ' + dinero(r.ahorra) + ' menos en intereses y costos.';
+        const cuotaTxt = Math.abs(baja) < 0.01 ? 'La cuota sería la misma.' : baja > 0 ? 'La cuota bajaría ' + dinero(baja) + ' al mes.' : 'La cuota subiría ' + dinero(-baja) + ' al mes.';
+        let texto = { conviene: menos + ' ' + cuotaTxt, rapido: menos + ' ' + cuotaTxt, no_alcanza: menos + ' ' + cuotaTxt,
+            alivia: cuotaTxt + ' A cambio, ' + (r.ahorra < 0 ? 'pagaría ' + dinero(-r.ahorra) + ' más en intereses y costos.' : 'el costo total sería casi el mismo.') + (sabe && a.resultado >= 0 ? ' Hoy ya le alcanza para sus cuotas, así que no lo necesita.' : ' Sirve solo si hoy no le alcanza para sus cuotas.'),
+            mejor_sin: 'Si paga esos mismos ' + dinero(r.sin.paga) + ' cada mes a sus deudas de hoy, empezando por la de más interés, termina en ' + meses(r.sin.meses) + ' y le cuesta ' + dinero(r.sin.costo) + ', sin pedir el préstamo.',
+            no: (r.ahorra < -0.99 ? 'Pagaría ' + dinero(-r.ahorra) + ' más en intereses y costos. ' : 'No ahorraría casi nada. ') + cuotaTxt }[v];
+        if (sabe) texto += d.resultado < 0 ? ' Con el préstamo le faltarían ' + dinero(-d.resultado) + ' cada mes' + (a.resultado < 0 ? '; hoy le faltan ' + dinero(-a.resultado) + '.' : '.') : ' Le quedarían ' + dinero(d.resultado) + ' cada mes.';
+        if (r.seguro) texto += ' Se calcula solo con sus ingresos fijos.';
+        const fila = (t, x, y) => '<tr><td>' + t + '</td><td class="mfin-num">' + x + '</td><td class="mfin-num fw-bold">' + y + '</td></tr>', cuotas = s => s.indicadores.cuotas ? pct(s.indicadores.cuotas.valor) : '-';
+        const queda = x => (x < 0 ? '-' : '') + dinero(Math.abs(x)), punto = t => '<li class="mb-1">' + t + '</li>', ideas = [];
+        if (r.plazo_max && r.plazo_min && r.plazo_min <= r.plazo_max) ideas.push('Con ese interés, le conviene entre <strong>' + r.plazo_min + ' y ' + meses(r.plazo_max) + '</strong>: con menos sube la cuota y con más paga de más.');
+        else if (r.plazo_max) ideas.push('Con ese interés, pagaría menos en total hasta en <strong>' + meses(r.plazo_max) + '</strong>, pero con una cuota mayor que la de hoy.');
+        if (r.tasa_max !== null) ideas.push('Con ' + meses(r.plazo) + ', busque un interés de hasta <strong>' + pct(r.tasa_max) + '</strong> anual para no pagar más que hoy.');
+        else if (!nunca) ideas.push('Con ' + meses(r.plazo) + ', ningún interés le haría pagar menos que hoy.');
+        if ((v === 'conviene' || v === 'rapido') && r.sin.costo !== null && r.sin.costo < r.costo) ideas.push('Sin préstamo le costaría todavía menos: pague ' + dinero(r.sin.paga) + ' cada mes hasta terminar y, cuando acabe una deuda, pase su cuota a la siguiente.');
+        if (r.sobra > 0) ideas.push('Le sobrarían ' + dinero(r.sobra) + '. También pagaría interés por eso: pida solo lo que necesita.');
+        if (r.poner > 0) ideas.push('Tendría que poner ' + dinero(r.poner) + ' de su dinero para cancelarlas todas.');
+        if (r.tarjetas.length) ideas.push('Si vuelve a deber en <strong>' + r.tarjetas.map(esc).join(', ') + '</strong>, tendría el préstamo y otra vez la tarjeta.');
+        if (r.una_vez === 0 && !r.seguros) ideas.push('Falta sumar seguros y costos. Pida al banco la cuota final y escríbala en <strong>Datos del banco</strong>.');
+        caja.innerHTML = '<div class="card border-0 shadow-sm rounded-3">' + cabecera('<i class="bi bi-calculator me-2 text-primary"></i>Resultado') + '<div class="card-body p-3"><div class="d-flex align-items-center gap-3 mb-3">' + luz(color, icono) + '<div><div class="fw-bold fs-6">' + titulo + '</div><div class="small">' + texto + '</div></div></div>'
+            + '<div class="mfin-scroll border rounded mb-3">' + TABLA + '<tr><th></th><th class="text-end">Como hoy</th><th class="text-end">Con el préstamo</th></tr></thead><tbody>' + fila('Cuota de estas deudas', dinero(h.cuota), dinero(r.cuota))
+            + fila('Intereses, seguros y costos', nunca ? 'No termina' : dinero(h.costo), dinero(r.costo)) + fila('Total que pagaría', nunca ? 'No termina' : dinero(r.saldo + h.costo), dinero(r.saldo + r.costo)) + fila('Termina', r.termina[0] ? mesTxt(r.termina[0]) : 'Nunca', mesTxt(r.termina[1]))
+            + (sabe ? fila('Le queda o le falta cada mes', queda(a.resultado), queda(d.resultado)) + fila('Se va en cuotas y tarjetas', cuotas(a), cuotas(d)) : '') + (r.cortos[0] === null ? '' : fila('Meses que no le alcanzaría, de los próximos 24', r.cortos[0], r.cortos[1])) + '</tbody></table></div>'
+            + '<p class="small mb-2">Préstamo de <strong>' + dinero(r.monto) + '</strong> en ' + r.plazo + ' cuotas de <strong>' + dinero(r.cuota) + '</strong>.</p>' + (ideas.length ? '<ul class="small ps-3 mb-2">' + ideas.map(punto).join('') + '</ul>' : '')
+            + (!sabe ? '<p class="small text-muted mb-2">Anote sus ingresos y gastos para saber también si le alcanza la cuota.</p>' : r.preliminar ? '<p class="small text-muted mb-2">Es preliminar: se calcula con lo que ha registrado hasta hoy.</p>' : '')
+            + (C.perm.crear ? '<div class="d-flex gap-2 flex-wrap"><button type="button" class="btn btn-outline-secondary btn-sm" data-mf="sim-no">Solo era una consulta</button><button type="button" class="btn btn-primary btn-sm" data-mf="sim-si">Ya lo pedí</button></div><div class="form-text">Si ya lo pidió, agregue el préstamo y después elimine en Deudas las que canceló: sus pagos se conservan.</div>' : '') + '</div></div>';
+        caja.dataset.deuda = JSON.stringify({ tipo: 'prestamo', nombre: '', saldo: r.monto, cuota: r.cuota, seguros: r.seguros || '', tasa: r.tasa, proximo_pago: mesSiguiente() });
     }
 
     async function simular() {
@@ -1207,6 +1281,7 @@
         try {
             const r = (await pedir('simularAjax', new FormData($('mfSimForm')))).data;
             if (n !== turnoSim) return;
+            if (tipo === 'unir') return pintarUnir(r);
             if (r.falta === 'ingreso') {
                 $('mfSimIngresoCaja').classList.remove('d-none');
                 $('mfSimIngreso').focus();
@@ -1404,6 +1479,7 @@
         },
         'hacer-fijo': b => guardar('hacerFijoAjax', { id: b.dataset.id }, null, 'Se repetirá cada mes'),
         alcance: b => { alcance = Number(b.dataset.n); pintarProximos(); },
+        'probar-unir': () => { bootstrap.Tab.getOrCreateInstance($('mfTab-simulador')).show(); $('mfSimTipo').value = 'unir'; $('mfSimMonto').value = ''; $('mfSimTasa').value = ''; $('mfSimPlazo').value = ''; ajustarSim(); },
         'probar-ingreso': b => { bootstrap.Tab.getOrCreateInstance($('mfTab-simulador')).show(); $('mfSimTipo').value = 'mas_ingreso'; ajustarSim(); $('mfSimMonto').value = b.dataset.monto; simular(); },
         'ver-empresas': () => { verTodas = true; pintarEnlaces(true); },
         docs: b => {
@@ -1510,13 +1586,11 @@
         }
         if (x.rolDesde) enlazar('rolDesdeAjax', { id_empleado: x.rolDesde, desde: ev.target.value }, 'Guardado');
         if (x.docMes) {
-            await guardar('marcarMesAjax', { ...fuenteDocs(), mes: x.docMes, incluido: ev.target.checked ? 1 : 0 }, null, 'Guardado');
-            listarDocs();
+            guardarDoc('marcarMesAjax', { ...fuenteDocs(), mes: x.docMes, incluido: ev.target.checked ? 1 : 0 }, true);
         }
         if (x.doc) {
             const d = docs[x.i];
-            const ok = await guardar('marcarDocumentoAjax', { documento: d.documento, id_documento: d.id, id_empresa: docsDe.id_empresa, [x.doc]: x.doc === 'incluido' ? (ev.target.checked ? 1 : 0) : ev.target.value }, null, 'Guardado');
-            if (!ok) listarDocs();
+            guardarDoc('marcarDocumentoAjax', { documento: d.documento, id_documento: d.id, id_empresa: docsDe.id_empresa, [x.doc]: x.doc === 'incluido' ? (ev.target.checked ? 1 : 0) : ev.target.value }, false);
         }
         if (ev.target.id === 'mfMovCat') {
             if (ev.target.value === 'personalizar') { ev.target.value = ''; abrirCat(campo('mfMovForm', 'tipo').value); }
@@ -1559,6 +1633,7 @@
             if (b.dataset.mfTab === 'mes' && S && !mesFilas) cargarMes();
             if (b.dataset.mfTab === 'proximos') cargarIdeas();
             if (b.dataset.mfTab === 'enlaces') cargarEnlaces();
+            if (b.dataset.mfTab === 'simulador' && $('mfSimTipo').value === 'unir') simDeudas();
         }));
         const t = document.querySelector('#mfTabs [data-mf-tab="' + (sessionStorage.getItem('mf_tab') || '').replace(/[^a-z]/g, '') + '"]');
         if (t) bootstrap.Tab.getOrCreateInstance(t).show();
