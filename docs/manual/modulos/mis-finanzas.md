@@ -6,7 +6,7 @@ ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
 etiquetas: con iva, sin iva, ingresos fijos, ingresos variables, honorarios, ingresos extra, finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tabla de amortizacion, prestamo hipotecario, biess, seguro de desgravamen, capital reducido, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, quien me debe, lista de deudores, clientes que me deben, correo diario, confirmar pago, recomendaciones, consejos, saldo a favor, saldo en contra, que hago con lo que me sobra
-version: 1.38
+version: 1.39
 orden: 1
 estado: activo
 ---
@@ -232,7 +232,8 @@ tabla. Si ya pagó la cuota de este mes, use esa fila y active **Ya pagué la cu
 - **Primero la de más interés**: la que menos le cuesta.
 - **Primero la más pequeña**: termina antes la primera deuda, aunque puede costar un poco más.
 
-Necesita el interés de todas sus deudas; si falta alguno, se lo pide.
+Si a una deuda no le anotó el interés, se toma que lo que debe **ya lo incluye**: adelantarla no ahorra intereses, salvo que el
+banco se los descuente al cancelar antes.
 
 ## Cómo consulto antes de comprar
 
@@ -259,8 +260,8 @@ cambia lo que le queda en un mes normal. **Nada se guarda**: el cobro se registr
 Compara seguir pagando sus deudas como hoy con cancelarlas con un solo préstamo.
 
 1. En **¿Qué pasa si…?** elija **Uno mis deudas en un préstamo**, o en **Deudas** presione **¿Me conviene unirlas?**
-2. Marque las deudas que cancelaría. Si a una le falta el **interés anual**, escríbalo ahí mismo (0 si no
-   le cobran): vale solo para esta consulta.
+2. Marque las deudas que cancelaría. Si a una no le anotó el interés, escriba **cuántas cuotas le
+   faltan** y el sistema calcula el que ya va en la cuota. Es opcional y vale solo para esta consulta: vacío, se toma que lo que debe ya lo incluye.
 3. Escriba los meses y el interés anual que le ofrecen. Deje vacío **¿Cuánto le prestan?** para pedir lo justo.
 4. En **Datos del banco** escriba, si los sabe, la cuota final, los costos del préstamo y lo que cobran por cancelar antes.
 5. Presione **Ver qué pasaría**.
@@ -476,8 +477,9 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
-- **1.38** — **Uno mis deudas en un préstamo**: la lista de deudas ya no queda vacía al recargar la página, y el interés que falte se
-  escribe ahí mismo.
+- **1.39** — Ya no se pide el interés de las deudas: vacío significa que lo que debe **ya lo incluye**. Al unir deudas puede escribir
+  cuántas cuotas faltan para que el sistema lo calcule.
+- **1.38** — **Uno mis deudas en un préstamo**: la lista de deudas ya no queda vacía al recargar la página.
 - **1.37** — **¿Qué pasa si…?** incluye **Cobro lo que me deben**.
 - **1.36** — **Enlaces → Revisar**: la casilla de un mes solo se marca o se desmarca (ya no queda en «-») y puede tocar varias
   seguidas sin que se pierda ninguna.

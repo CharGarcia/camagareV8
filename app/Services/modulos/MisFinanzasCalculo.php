@@ -357,9 +357,6 @@ final class MisFinanzasCalculo
             if ($reserva < $salidas * self::RESERVA_ROJO) {
                 return $guardar(self::RESERVA_ROJO, $primera);
             }
-            if ($plan['sin_tasa']) {
-                return ['que' => 'tasa', 'deudas' => $plan['sin_tasa']];
-            }
             $antes = $op['actual'];
             $con = $op['interes'];
             $ahorra = $antes['interes'] !== null && $con['interes'] !== null ? round($antes['interes'] - $con['interes'], 2) : null;
@@ -465,6 +462,23 @@ final class MisFinanzasCalculo
         return ['corto' => $corto !== null ? ['fecha' => $corto, 'falta' => round(-$min, 2)] : null, 'libre' => round(max(0.0, (float) $minSeguro), 2)];
     }
 
+    /** Interés anual con el que ese saldo se termina en $n cuotas. 0 si las cuotas solo suman el saldo; null si pasaría del 100 %. */
+    public static function tasaDe(float $saldo, float $cuota, int $n): ?float
+    {
+        if ($cuota * $n <= $saldo * 1.005) {
+            return 0.0;
+        }
+        if (self::cuotaFija($saldo, 100.0, $n) < $cuota) {
+            return null;
+        }
+        [$a, $b] = [0.0, 100.0];
+        for ($i = 0; $i < 40; $i++) {
+            $m = ($a + $b) / 2;
+            self::cuotaFija($saldo, $m, $n) < $cuota ? $a = $m : $b = $m;
+        }
+        return round($b, 2);
+    }
+
     // ─── Cobrar lo pendiente ───────────────────────────────────────────────
 
     /** Un pago único a las deudas, primero la de más interés; las que no cobran interés no se adelantan. */
@@ -535,7 +549,11 @@ final class MisFinanzasCalculo
                 break;
             }
         }
-        return ['monto' => $monto, 'repetido' => $repetido, 'nuevo' => $nuevo, 'antes' => $antes, 'despues' => round($antes + $nuevo, 2),
+        // Terminar una deuda deja libre su cuota: la que más cuota libera por cada dólar.
+        $caben = array_filter($vivas, static fn (array $d): bool => $d['saldo'] <= $nuevo && $d['cuota'] > 0);
+        usort($caben, static fn (array $a, array $b): int => $b['cuota'] / $b['saldo'] <=> $a['cuota'] / $a['saldo']);
+        $libera = $caben ? ['nombre' => $caben[0]['nombre'], 'saldo' => $caben[0]['saldo'], 'cuota' => $caben[0]['cuota']] : null;
+        return ['libera' => $libera, 'monto' => $monto, 'repetido' => $repetido, 'nuevo' => $nuevo, 'antes' => $antes, 'despues' => round($antes + $nuevo, 2),
             'caja' => $caja === null ? null : [$caja, round($caja + $nuevo, 2)], 'normal' => $s['tipico']['resultado'], 'pasos' => $pasos,
             'todo_deuda' => self::adelantar($s['deudas'], $nuevo), 'sin_tasa' => array_values(array_column(array_filter($vivas, static fn (array $d): bool => $d['tasa'] === null), 'nombre')),
             // Solo si dijo cuánto tiene; sin ese dato la fecha no dice nada.

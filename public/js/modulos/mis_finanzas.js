@@ -247,7 +247,6 @@
         este_mes: x => ['bi-calendar-x', 'Este mes le faltarían ' + dinero(x.monto), 'En un mes normal le alcanza. Deje para el próximo lo que pueda esperar.'],
         guardar: x => ['bi-piggy-bank', 'Guarde ' + dinero(x.monto) + ' cada mes', 'Hasta juntar ' + dinero(x.objetivo) + ' para emergencias, es decir, ' + (x.gastos === 1 ? 'un mes' : x.gastos + ' meses') + ' de sus gastos. Lo lograría en ' + meses(x.meses) + '.'
             + (x.luego ? ' Después, use ese dinero para adelantar pagos de <strong>' + esc(x.luego) + '</strong>.' : '') + (x.sin_anotar ? ' Si ya tiene ahorros, anótelos en «Mis cuentas» y ajustamos este consejo.' : '')],
-        tasa: x => ['bi-percent', 'Anote el interés de sus deudas', 'Falta en <strong>' + x.deudas.map(esc).join(', ') + '</strong>. Con eso le decimos cuál conviene pagar primero.'],
         deuda: x => ['bi-credit-card', 'Pague ' + dinero(x.monto) + ' más cada mes en ' + esc(x.nombre), (x.antes > 0 ? 'Terminaría sus deudas ' + meses(x.antes) + ' antes' + (x.ahorra >= 1 ? ' y ahorraría ' + dinero(x.ahorra) + ' en intereses' : '') + '.' : 'Es la que conviene terminar primero.') + ' Pida que el pago adicional se abone al capital.'],
         meta: x => ['bi-flag', 'Separe ' + dinero(x.monto) + ' cada mes para una meta', 'Ya tiene ahorros para 3 meses de gastos. Apártelo apenas cobre, para no gastarlo sin darse cuenta.'],
         cuotas: x => ['bi-hourglass-bottom', 'Evite nuevas cuotas', 'Ya se llevan el ' + pct(x.pct) + ' de lo que gana. Lo recomendable es hasta el 30 %.']
@@ -655,16 +654,13 @@
     };
 
     function pintarPlan(plan) {
-        if (plan.sin_tasa.length) {
-            return '<p class="small mb-0"><i class="bi bi-info-circle me-1"></i>Para decirle cuál pagar primero falta el interés de: <strong>' + plan.sin_tasa.map(esc).join(', ') + '</strong>. Lo encuentra en el contrato o en el estado de cuenta.</p>';
-        }
         const o = plan.opciones, act = o.actual, una = o.interes.orden.length === 1, con = plan.extra > 0;
         const col = [['actual', 'Como paga hoy']].concat(!con ? [] : una ? [['interes', 'Con ' + dinero(plan.extra) + ' más']] : [['interes', 'Primero la de más interés'], ['saldo', 'Primero la más pequeña']]);
         const celda = (k, f) => col.map(c => '<td class="mfin-num">' + f(o[c[0]]) + '</td>').join('');
         let msg = '';
         if (con && o.interes.meses !== null) {
             if (act.meses === null) msg = 'Como paga hoy no terminaría nunca. Con ' + dinero(plan.extra) + ' más al mes termina en ' + meses(o.interes.meses) + '.';
-            else msg = 'Con ' + dinero(plan.extra) + ' más al mes termina ' + meses(act.meses - o.interes.meses) + ' antes y ahorra ' + dinero(act.interes - o.interes.interes) + ' en intereses.';
+            else msg = 'Con ' + dinero(plan.extra) + ' más al mes termina ' + meses(act.meses - o.interes.meses) + ' antes' + (act.interes - o.interes.interes >= 0.01 ? ' y ahorra ' + dinero(act.interes - o.interes.interes) + ' en intereses.' : '.');
             if (!una && o.saldo.meses !== null) {
                 const dif = o.saldo.interes - o.interes.interes;
                 msg += ' Empiece por <strong>' + esc(o.interes.orden[0]) + '</strong>.' + (o.interes.orden[0] !== o.saldo.orden[0]
@@ -673,9 +669,9 @@
         }
         return '<div class="d-flex align-items-center gap-2 mb-2 small"><label for="mfExtra">Si paga cada mes</label><div class="input-group input-group-sm" style="width:130px;"><span class="input-group-text">$</span><input id="mfExtra" type="number" min="0" step="1" inputmode="decimal" class="form-control" value="' + plan.extra + '"></div><span>adicionales:</span></div>'
             + '<div class="mfin-scroll border rounded mb-2">' + TABLA + '<tr><th></th>' + col.map(c => '<th class="text-end">' + c[1] + '</th>').join('') + '</tr></thead><tbody>'
-            + '<tr><td>Termina en</td>' + celda('meses', x => x.meses === null ? 'Nunca' : meses(x.meses)) + '</tr><tr><td>Interés total</td>' + celda('interes', x => x.interes === null ? '—' : dinero(x.interes)) + '</tr>'
+            + '<tr><td>Termina en</td>' + celda('meses', x => x.meses === null ? 'Nunca' : meses(x.meses)) + '</tr><tr><td>' + (plan.sin_tasa.length ? 'Interés que se suma' : 'Interés total') + '</td>' + celda('interes', x => x.interes === null ? '—' : dinero(x.interes)) + '</tr>'
             + (una ? '' : '<tr><td>Primera que termina</td>' + celda('primera', x => x.primera ? esc(x.primera.nombre) + ' (mes ' + x.primera.mes + ')' : '—') + '</tr>') + '</tbody></table></div>'
-            + (msg ? '<p class="small mb-1">' + msg + '</p>' : '') + '<p class="small text-muted mb-0">Es una estimación: supone que las tasas no cambian y que no compra más con las tarjetas.</p>';
+            + (msg ? '<p class="small mb-1">' + msg + '</p>' : '') + '<p class="small text-muted mb-0">Es una estimación: supone que las tasas no cambian y que no compra más con las tarjetas.' + (plan.sin_tasa.length ? ' En las deudas sin interés anotado, se toma que lo que debe ya lo incluye.' : '') + '</p>';
     }
 
     const interesMes = (saldo, tasa) => saldo * (tasa || 0) / 1200;
@@ -690,7 +686,7 @@
         const tituloDeudas = '<i class="bi bi-credit-card me-2 text-primary"></i>Préstamos, tarjetas y compras a cuotas';
         const vivas = S.deudas.filter(d => d.saldo > 0), nueva = C.perm.crear ? '<button type="button" class="btn btn-primary btn-sm py-0" data-mf="nueva-deuda"><i class="bi bi-plus-lg me-1"></i>Agregar</button>' : '';
         const f = S.deudas.map(d => '<tr class="mfin-fila" role="button" tabindex="0" data-mf="editar-deuda" data-id="' + d.id + '"><td><div class="fw-medium">' + esc(d.nombre) + '</div><div class="text-muted">' + esc(C.tiposDeuda[d.tipo]) + '</div>' + (d.pagado_mes ? '<div class="text-success"><i class="bi bi-check-circle me-1"></i>Pagado este mes</div>' : '') + '</td><td class="mfin-num fw-bold">' + dinero(d.saldo) + '</td><td class="mfin-num">'
-            + dinero(d.cuota) + '</td><td class="mfin-num">' + (d.tasa === null ? '<span class="text-warning">Falta</span>' : num(d.tasa, 2) + ' %') + '</td><td class="text-nowrap">' + (d.saldo <= 0 ? '<span class="text-success">Sin deuda</span>' : d.meses === null ? sinFin(d) : mesTxt(d.termina))
+            + dinero(d.cuota) + '</td><td class="mfin-num">' + (d.tasa === null ? '<span class="text-muted" title="Lo que debe ya incluye el interés">Incluido</span>' : num(d.tasa, 2) + ' %') + '</td><td class="text-nowrap">' + (d.saldo <= 0 ? '<span class="text-success">Sin deuda</span>' : d.meses === null ? sinFin(d) : mesTxt(d.termina))
             + '</td><td class="text-end">' + (d.saldo > 0 && C.perm.crear ? '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="pagar" data-id="' + d.id + '">' + (d.pagado_mes ? 'Abonar' : 'Marcar pagado') + '</button>' : '') + '</td></tr>').join('');
         $('mfPane-deudas').innerHTML = '<div class="row g-3"><div class="col-lg-7">' + (S.deudas.length
             ? tarjetaTabla(tituloDeudas, TABLA + '<tr><th>Deuda</th><th class="text-end">Debe</th><th class="text-end">Paga al mes</th><th class="text-end">Interés anual</th><th>Termina</th><th></th></tr></thead><tbody>' + f + '</tbody>'
@@ -1240,10 +1236,11 @@
     function simDeudas() {
             const l = S ? S.deudas.filter(d => d.saldo > 0) : [],
                 no = [...document.querySelectorAll('#mfSimDeudas [type=checkbox]:not(:checked)')].map(x => x.value),
-                tasas = Object.fromEntries([...document.querySelectorAll('#mfSimDeudas [name^=tasa_deuda]')].map(x => [x.name.replace(/\D/g, ''), x.value]));
+                faltan = Object.fromEntries([...document.querySelectorAll('#mfSimDeudas [name^=faltan]')].map(x => [x.name.replace(/\D/g, ''), x.value]));
             if (!S) { $('mfSimDeudas').innerHTML = '<div class="small text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Cargando sus deudas…</div>'; return; }
             $('mfSimDeudas').innerHTML = l.map(d => '<div class="form-check small"><input class="form-check-input" type="checkbox" name="deudas[]" value="' + d.id + '" id="mfSimD' + d.id + '"' + (no.includes(String(d.id)) ? '' : ' checked') + '><label class="form-check-label d-flex justify-content-between gap-2" for="mfSimD' + d.id + '"><span class="text-break">' + esc(d.nombre) + (d.tasa === null ? '' : ' <span class="text-muted">' + pct(d.tasa) + '</span>') + '</span><span class="mfin-num">' + dinero(d.saldo) + '</span></label>'
-                + (d.tasa === null ? '<div class="input-group input-group-sm my-1"><span class="input-group-text">Interés anual %</span><input type="number" step="0.01" min="0" max="100" inputmode="decimal" class="form-control" name="tasa_deuda[' + d.id + ']" value="' + esc(tasas[d.id] || '') + '" aria-label="Interés anual de ' + esc(d.nombre) + '" placeholder="Si no le cobran, 0"></div>' : '') + '</div>').join('')
+                + (d.tasa === null ? '<div class="input-group input-group-sm my-1"><span class="input-group-text">Cuotas que faltan</span><input type="number" step="1" min="1" max="360" inputmode="numeric" class="form-control" name="faltan[' + d.id + ']" value="' + esc(faltan[d.id] || '') + '" aria-label="Cuotas que faltan de ' + esc(d.nombre) + '" placeholder="Opcional"><span class="input-group-text">de ' + dinero(d.cuota) + '</span></div>' : '') + '</div>').join('')
+                + (l.some(d => d.tasa === null) ? '<div class="form-text">Si escribe cuántas cuotas faltan, el sistema calcula el interés que ya va en la cuota.</div>' : '')
                 || '<div class="small text-muted">No tiene deudas anotadas. Agréguelas primero en <strong>Deudas</strong>.</div>';
     }
     function limpiarSim() {
@@ -1260,13 +1257,14 @@
             mes: () => ['Cubra lo que le falta este mes', ''],
             guardar: x => ['Guárdelo para emergencias', 'La meta es tener ' + (x.gastos === 1 ? 'un mes' : x.gastos + ' meses') + ' de sus gastos.'],
             deuda: x => ['Adelante a ' + x.nombre, ahorro(x).trim()],
-            libre: () => ['Le queda libre', 'Para ahorrar o para una meta.']
+            libre: () => ['Le queda libre', 'Para ahorrar, una meta o terminar una deuda.']
         };
         const enDeuda = l => l.reduce((a, x) => a + (x.que === 'deuda' ? x.monto : 0), 0), notas = [];
         if (r.repetido >= 0.01) notas.push('De los ' + dinero(r.monto) + ', ' + dinero(r.repetido) + ' ya estaban contados en su mes como aproximado. No se suman dos veces.');
         if (r.normal !== null) notas.push('Es dinero de una sola vez: ' + (r.normal < 0 ? 'en un mes normal le seguirán faltando ' + dinero(-r.normal) + (r.nuevo >= -r.normal ? '. Lo cobrado cubre eso por ' + meses(Math.floor(r.nuevo / -r.normal)) : '') + '.' : 'no cambia lo que le queda en un mes normal.'));
         if (enDeuda(r.todo_deuda) - enDeuda(r.pasos) >= 1) { const x = r.todo_deuda[0]; notas.push('Si prefiere usarlo en deudas, empiece por <strong>' + esc(x.nombre) + '</strong> con ' + dinero(x.monto) + '.' + ahorro(x)); }
-        if (r.sin_tasa.length) notas.push('Falta el interés de <strong>' + r.sin_tasa.map(esc).join(', ') + '</strong>: sin ese dato no se puede saber si conviene adelantarla.');
+        if (r.libera) notas.push('Con ' + dinero(r.libera.saldo) + ' termina <strong>' + esc(r.libera.nombre) + '</strong> y deja de pagar ' + dinero(r.libera.cuota) + ' cada mes.');
+        if (r.sin_tasa.length) notas.push('En las deudas sin interés anotado, lo que debe ya lo incluye. Antes de adelantarlas, pregunte si le descuentan los intereses que faltan: solo así ahorra.');
         const sd = r.sin_dinero, mesO = p => p ? mesTxt(p) : 'No se acaba en 24 meses';
         $('mfSimResultado').innerHTML = '<div class="card border-0 shadow-sm rounded-3">' + cabecera('<i class="bi bi-calculator me-2 text-primary"></i>Resultado') + '<div class="card-body p-3"><div class="d-flex align-items-center gap-3 mb-3">' + luz(bien ? 'success' : 'warning', bien ? 'bi-check-lg' : 'bi-exclamation-lg') + '<div><div class="fw-bold fs-6">' + (bien ? 'Este mes le quedarían ' + dinero(r.despues) : 'Este mes todavía le faltarían ' + dinero(-r.despues)) + '</div><div class="small">Si cobra ' + dinero(r.monto) + (r.antes < 0 ? '. Sin cobrarlos, le faltarían ' + dinero(-r.antes) + '.' : '. Sin cobrarlos, le quedarían ' + dinero(r.antes) + '.') + '</div></div></div>'
             + '<div class="mfin-scroll border rounded mb-3">' + TABLA + '<tr><th></th><th class="text-end">Sin cobrar</th><th class="text-end">Si cobra</th></tr></thead><tbody>' + fila('Cómo cierra este mes', queda(r.antes), queda(r.despues))
@@ -1279,10 +1277,6 @@
     /** Resultado de unir deudas: hoy contra el préstamo nuevo, y qué hacer. */
     function pintarUnir(r) {
         const caja = $('mfSimResultado');
-        if (r.falta === 'tasa') {
-            caja.innerHTML = '<div class="alert alert-warning shadow-sm rounded-3 small"><i class="bi bi-exclamation-triangle me-2"></i>Falta el interés anual de <strong>' + r.nombres.map(esc).join(', ') + '</strong>. Escríbalo en la lista, debajo de esa deuda; si no le cobran interés, ponga 0. Vale solo para esta consulta.</div>';
-            return;
-        }
         const v = r.veredicto, h = r.hoy, a = r.antes, d = r.despues, baja = CMG_r2(h.cuota - r.cuota), nunca = h.costo === null, sabe = d.estado !== null;
         const [color, icono, titulo] = { conviene: ['success', 'bi-check-lg', 'Le conviene'], rapido: ['success', 'bi-check-lg', 'Le conviene, si puede pagar una cuota mayor'], alivia: ['warning', 'bi-exclamation-lg', 'Pagaría menos cada mes, pero más en total'],
             mejor_sin: ['danger', 'bi-x-lg', 'No le conviene: hay una opción mejor'], no_alcanza: ['danger', 'bi-x-lg', 'Cuesta menos, pero no le alcanza para esa cuota'], no: ['danger', 'bi-x-lg', 'No le conviene'] }[v];
@@ -1301,6 +1295,8 @@
         if (r.tasa_max !== null) ideas.push('Con ' + meses(r.plazo) + ', busque un interés de hasta <strong>' + pct(r.tasa_max) + '</strong> anual para no pagar más que hoy.');
         else if (!nunca) ideas.push('Con ' + meses(r.plazo) + ', ningún interés le haría pagar menos que hoy.');
         if ((v === 'conviene' || v === 'rapido') && r.sin.costo !== null && r.sin.costo < r.costo) ideas.push('Sin préstamo le costaría todavía menos: pague ' + dinero(r.sin.paga) + ' cada mes hasta terminar y, cuando acabe una deuda, pase su cuota a la siguiente.');
+        if (r.halladas.length) ideas.push('Interés anual que hoy va en sus cuotas: ' + r.halladas.map(x => '<strong>' + esc(x.nombre) + '</strong> ' + pct(x.tasa)).join(', ') + '.');
+        if (r.incluidas.length) ideas.unshift('En <strong>' + r.incluidas.map(esc).join(', ') + '</strong> se toma que lo que debe ya incluye los intereses. Al cancelar antes suelen cobrar menos: pregunte ese valor o escriba cuántas cuotas le faltan, porque el resultado puede mejorar.');
         if (r.sobra > 0) ideas.push('Le sobrarían ' + dinero(r.sobra) + '. También pagaría interés por eso: pida solo lo que necesita.');
         if (r.poner > 0) ideas.push('Tendría que poner ' + dinero(r.poner) + ' de su dinero para cancelarlas todas.');
         if (r.tarjetas.length) ideas.push('Si vuelve a deber en <strong>' + r.tarjetas.map(esc).join(', ') + '</strong>, tendría el préstamo y otra vez la tarjeta.');

@@ -1601,9 +1601,10 @@ class MisFinanzasService
         $activas = array_values(array_filter($lista, static fn (array $d): bool => $d['saldo'] > 0));
         $sinTasa = array_values(array_map(static fn (array $d): string => $d['nombre'], array_filter($activas, static fn (array $d): bool => $d['tasa'] === null)));
         $plan = ['extra' => $extra, 'sin_tasa' => $sinTasa, 'total' => round(array_sum(array_column($activas, 'saldo')), 2), 'opciones' => []];
-        if (!$activas || $sinTasa) {
-            return $plan;   // sin el interés no se puede comparar, y no se supone
+        if (!$activas) {
+            return $plan;
         }
+        // Sin interés anotado, lo que debe ya lo incluye: se paga tal cual, sin sumar más.
         $nombres = array_column($activas, 'nombre', 'id');
         foreach (['actual' => null, 'interes' => 'interes', 'saldo' => 'saldo'] as $k => $metodo) {
             $r = Calc::planDeudas($activas, $metodo === null ? 0.0 : $extra, $metodo);
@@ -1674,12 +1675,17 @@ class MisFinanzasService
             throw new \InvalidArgumentException('Escriba el interés anual del préstamo nuevo.');
         }
         $P = $this->periodoActual();
-        // Interés escrito aquí para una deuda que no lo tiene: vale solo para esta consulta.
-        $tasas = array_filter(array_map(fn (mixed $v): ?float => is_scalar($v) ? $this->rules->tasa($v) : null, (array) ($d['tasa_deuda'] ?? [])), static fn (?float $v): bool => $v !== null);
-        $s = $this->situacion($idUsuario, null, function (array $lista, array $base, callable $proyectar) use ($ids, $n, $P, $tasas): array {
+        // Cuotas que faltan de una deuda sin interés anotado: con ellas se sabe cuánto interés hay en la cuota. Solo para esta consulta.
+        $faltan = array_map(fn (mixed $v): int => $this->rules->plazo($v), array_filter((array) ($d['faltan'] ?? []), static fn (mixed $v): bool => is_scalar($v) && trim((string) $v) !== ''));
+        $s = $this->situacion($idUsuario, null, function (array $lista, array $base, callable $proyectar) use ($ids, $n, $P, $faltan): array {
+            $halladas = [];
             foreach ($lista as &$x) {
-                if ($x['tasa'] === null && isset($tasas[$x['id']]) && $x['saldo'] > 0) {
-                    $x['tasa'] = $tasas[$x['id']];
+                if ($x['tasa'] === null && isset($faltan[$x['id']]) && $x['saldo'] > 0 && in_array($x['id'], $ids, true)) {
+                    $x['tasa'] = Calc::tasaDe($x['saldo'], $x['cuota'] - $x['seguros'], $faltan[$x['id']])
+                        ?? throw new \InvalidArgumentException('Revise las cuotas que faltan de ' . $x['nombre'] . ': para lo que debe, sumarían demasiado interés.');
+                    if ($x['tasa'] > 0) {
+                        $halladas[] = ['nombre' => $x['nombre'], 'tasa' => $x['tasa']];
+                    }
                     $m = Calc::amortizar($x['saldo'], $x['tasa'], $x['cuota'], $x['seguros'])['meses'];
                     $x['termina'] = $m ? Calc::sumarMeses(substr($x['proximo_pago'], 0, 7), $m - 1) : null;
                 }
@@ -1689,10 +1695,8 @@ class MisFinanzasService
             if (!$unir) {
                 throw new \InvalidArgumentException('Elija al menos una deuda para cancelar con el préstamo.');
             }
-            $sinTasa = array_column(array_filter($unir, static fn (array $x): bool => $x['tasa'] === null), 'nombre');
-            if ($sinTasa) {
-                return ['falta' => 'tasa', 'nombres' => $sinTasa];
-            }
+            // Sin interés, lo que debe es la suma de las cuotas que faltan: ya lo incluye.
+            $incluidas = array_column(array_filter($unir, static fn (array $x): bool => (float) $x['tasa'] <= 0), 'nombre');
             $r = Calc::unir($unir, $n);
             // El mes normal con el préstamo en lugar de esas deudas. Lo que compra con una tarjeta sigue en sus gastos.
             $salidas = $base['salidas'] + $r['cuota'];
@@ -1704,14 +1708,11 @@ class MisFinanzasService
             $nuevas = array_map(static fn (array $x): array => in_array($x['id'], array_column($unir, 'id'), true) ? ['saldo' => 0.0] + $x : $x, $lista);
             $nuevas[] = ['id' => 0, 'nombre' => 'Préstamo nuevo', 'saldo' => $r['monto'], 'tasa' => $n['tasa'], 'cuota' => $r['cuota'], 'seguros' => $r['seguros'], 'proximo_pago' => Calc::sumarMeses($P, 1) . '-01'];
             $cortos = static fn (?array $p): ?int => $p === null ? null : count(array_filter($p['meses'], static fn (array $m): bool => $m['resultado'] < 0));
-            return $r + ['falta' => null, 'salidas' => round($salidas, 2), 'cuotas' => round(max(0.0, $cuotas), 2), 'cortos' => [$cortos($proyectar($lista)), $cortos($proyectar($nuevas))],
+            return $r + ['incluidas' => $incluidas, 'halladas' => $halladas, 'salidas' => round($salidas, 2), 'cuotas' => round(max(0.0, $cuotas), 2), 'cortos' => [$cortos($proyectar($lista)), $cortos($proyectar($nuevas))],
                 'tarjetas' => array_column(array_filter($unir, static fn (array $x): bool => $x['tipo'] === 'tarjeta'), 'nombre'),
                 'termina' => [$r['hoy']['meses'] === null ? null : max(array_column($unir, 'termina')), Calc::sumarMeses($P, $r['plazo'])]];
         });
-        $r = $s['consulta'];
-        if ($r['falta'] !== null) {
-            return $r;
-        }
+        $r = $s['consulta'] + ['falta' => null];
         $t = $s['tipico'];
         $reserva = $s['reserva'] !== null ? max(0.0, $s['reserva'] - $r['poner']) : null;
         $antes = Calc::semaforo($t['ingreso'], $t['salidas'], $t['cuotas'], $s['reserva']);

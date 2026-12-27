@@ -525,7 +525,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                     <?php endif; ?>
                     <div class="col-6 mf-manual"><label class="<?= $lbl ?>" for="mfDeudaSaldo">Saldo total que le falta pagar *</label>
                         <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfDeudaSaldo" name="saldo" type="number" step="0.01" min="0" inputmode="decimal" class="form-control" required></div></div>
-                    <div class="col-6 mf-manual"><label class="<?= $lbl ?>" for="mfDeudaTasa">Interés anual %</label><input id="mfDeudaTasa" name="tasa" type="number" step="0.01" min="0" max="100" inputmode="decimal" class="form-control form-control-sm" placeholder="Si no lo sabe, déjelo vacío"></div>
+                    <div class="col-6 mf-manual"><label class="<?= $lbl ?>" for="mfDeudaTasa">Interés anual %</label><input id="mfDeudaTasa" name="tasa" type="number" step="0.01" min="0" max="100" inputmode="decimal" class="form-control form-control-sm" placeholder="Vacío: ya está en lo que debe"></div>
                     <div class="col-12 form-text mt-1 mf-manual" id="mfDeudaSaldoNota"></div>
                     <div class="col-6 mf-manual"><label class="<?= $lbl ?>" for="mfDeudaCuota" id="mfDeudaCuotaLbl">Cuota mensual</label>
                         <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="mfDeudaCuota" name="cuota" type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control"></div></div>
