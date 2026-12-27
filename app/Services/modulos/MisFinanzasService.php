@@ -540,7 +540,8 @@ class MisFinanzasService
         foreach ($porCobrarPagar['compras'] as $c) {
             if (substr($c['vence'], 0, 7) <= $P) {
                 $mes[$P]['gastos'][$c['id_categoria']] = ($mes[$P]['gastos'][$c['id_categoria']] ?? 0) + $c['neto'];
-                $pend[] = ['que' => 'compra', 'id' => $c['id'], 'tipo' => 'gasto', 'nombre' => $c['nombre'], 'icono' => 'bi-link-45deg', 'monto' => $c['neto'], 'periodo' => $P, 'fecha' => $c['vence']];
+                $pend[] = ['que' => 'compra', 'id' => $c['id'], 'tipo' => 'gasto', 'nombre' => $c['nombre'], 'icono' => 'bi-link-45deg', 'monto' => $c['neto'], 'periodo' => $P, 'fecha' => $c['vence'],
+                    'documento' => $c['documento'], 'id_empresa' => $c['id_empresa']];
             }
         }
         // Recordatorios de pago: suman en lo que sale. Lo que falta cobrar se muestra, pero no es dinero disponible.

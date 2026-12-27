@@ -148,13 +148,15 @@
         return h;
     }
 
+    const TIT_RECHAZO = { fijo: 'Rechazar: este mes no', compra: 'Rechazar: no contar esta compra', deuda: 'Rechazar: no toca este pago' };
     function pintarPendientes() {
         return S.pendientes.map((x, i) => {
             const entra = x.tipo === 'ingreso';
             const cuando = x.vencido ? '<span class="text-danger">' + (entra ? 'Debió recibirlo' : 'Venció') + ' el ' + fecha(x.fecha) + '</span>' : (entra ? 'Lo recibe' : 'Vence') + ' el ' + fecha(x.fecha);
             return '<div class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom"><div class="small"><div class="fw-medium"><i class="bi ' + esc(x.icono) + ' me-1 text-muted"></i>' + esc(x.nombre) + '</div><div class="text-muted">' + cuando
                 + '</div></div><div class="d-flex align-items-center gap-2"><span class="mfin-num fw-bold text-' + (entra ? 'success' : 'body') + '">' + dinero(x.monto) + '</span>'
-                + (x.que === 'compra' ? '<span class="badge bg-light text-muted border" title="Se marca sola cuando registre el pago en CaMaGaRe">Enlazada</span>' : C.perm.crear ? '<button type="button" class="btn btn-outline-primary btn-sm py-0 text-nowrap" data-mf="confirmar-ya" data-i="' + i + '" title="Confirmar con este valor">' + (entra ? 'Ya lo recibí' : 'Ya lo pagué') + '</button><button type="button" class="btn btn-outline-secondary btn-sm py-0" data-mf="confirmar" data-i="' + i + '" title="Cambiar el valor o la fecha' + (x.que === 'fijo' ? ', o marcar que este mes no' : '') + '" aria-label="Cambiar el valor o la fecha"><i class="bi bi-pencil"></i></button>' : '') + '</div></div>';
+                + (x.que === 'compra' ? '<span class="badge bg-light text-muted border" title="Se marca sola cuando registre el pago en CaMaGaRe">Enlazada</span>' : C.perm.crear ? '<button type="button" class="btn btn-outline-primary btn-sm py-0 text-nowrap" data-mf="confirmar-ya" data-i="' + i + '" title="Confirmar con este valor">' + (entra ? 'Ya lo recibí' : 'Ya lo pagué') + '</button><button type="button" class="btn btn-outline-secondary btn-sm py-0" data-mf="confirmar" data-i="' + i + '" title="Cambiar el valor o la fecha" aria-label="Cambiar el valor o la fecha"><i class="bi bi-pencil"></i></button>' : '')
+                + (C.perm.crear ? '<button type="button" class="btn btn-outline-danger btn-sm py-0" data-mf="rechazar" data-i="' + i + '" title="' + TIT_RECHAZO[x.que] + '" aria-label="' + TIT_RECHAZO[x.que] + '"><i class="bi bi-x-lg"></i></button>' : '') + '</div></div>';
         }).join('');
     }
 
@@ -695,6 +697,15 @@
             const x = S.pendientes[b.dataset.i];
             nuevoToken();
             guardar(x.que === 'deuda' ? 'pagarDeudaAjax' : 'confirmarFijoAjax', { id: x.id, periodo: x.periodo, monto: x.monto.toFixed(2), fecha: x.fecha < C.hoy ? x.fecha : C.hoy, token_guardado: token }, null, x.nombre + ': ' + dinero(x.monto) + ' confirmado');
+        },
+        rechazar: async b => {
+            if (ocupado) return;
+            const x = S.pendientes[b.dataset.i];
+            if (x.que === 'fijo') return guardar('confirmarFijoAjax', { id: x.id, periodo: x.periodo, omitir: 1 }, null, x.nombre + ': este mes no');
+            if (x.que === 'compra') return guardar('marcarDocumentoAjax', { documento: x.documento, id_documento: x.id, id_empresa: x.id_empresa, incluido: 0 }, null, 'Ya no se cuenta aquí');
+            // Una cuota no desaparece por rechazarla: se sigue debiendo. Lo que se corrige es cuándo toca.
+            if (!C.perm.actualizar) return falla(new Error('Esta cuota se sigue debiendo. Si no toca este mes, pida el permiso de modificar para cambiar la fecha del próximo pago.'));
+            if (await preguntar('¿Este pago no toca?', 'Mientras tenga saldo, la cuota se sigue debiendo. Si la fecha es otra, cambie el próximo pago de la deuda.', 'Cambiar la fecha')) abrirDeuda(S.deudas.find(d => d.id === x.id));
         },
         'ver-meses': b => { sessionStorage.setItem('mf_meses', b.dataset.n); pintarSituacion(); },
         confirmar: b => abrirPago(S.pendientes[b.dataset.i]),

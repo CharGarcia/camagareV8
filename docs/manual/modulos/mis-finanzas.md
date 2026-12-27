@@ -6,7 +6,7 @@ ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
 etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, correo diario, confirmar pago
-version: 1.5
+version: 1.6
 orden: 1
 estado: activo
 ---
@@ -45,9 +45,14 @@ La tarjeta de arriba queda siempre visible, con el resumen del mes, lo que debe 
 - **Su mes**: lo que entra, lo que sale y cuánto puede gastar hasta fin de mes. Incluye lo que falta por
   recibir y por pagar.
 - **Por confirmar**: sueldos, gastos fijos y cuotas que tocan. Presione **Ya lo pagué** o **Ya lo recibí** y
-  queda registrado con ese valor, sin abrir otra ventana. Si el valor o la fecha fueron distintos, o ese mes no
-  ocurrió, presione el lápiz. Mientras no lo confirme, el
-  sistema supone que sí ocurre. Las compras enlazadas se marcan solas al registrar el pago en CaMaGaRe.
+  queda registrado con ese valor, sin abrir otra ventana. Si el valor o la fecha fueron distintos, presione el
+  lápiz. Para rechazarlo, presione la **x**:
+  - **Sueldo o gasto fijo**: ese mes no ocurre. Para deshacerlo, abra ese registro en **Movimientos**.
+  - **Compra enlazada**: deja de contarse aquí; la compra no cambia. Para volver a contarla, márquela en
+    **Enlaces → Revisar**.
+  - **Cuota de una deuda**: se sigue debiendo, así que le ofrece cambiar la fecha del próximo pago.
+  - Mientras no lo confirme ni lo rechace, el sistema supone que sí ocurre. Las compras enlazadas se marcan
+    solas al registrar el pago en CaMaGaRe.
 - **Próximos meses**: una tarjeta por mes con lo que entra, sale, le queda y va acumulando. Elija ver 3, 6, 12 o
   24. Son los mismos valores de la pestaña **Próximos meses**.
 - **Recordatorios**: los que debe atender hoy, los vencidos y los que pidió con anticipación.
@@ -241,6 +246,7 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.6** — En Por confirmar, rechazar desde la misma tarjeta.
 - **1.5** — Recordatorios de facturar, cobrar y pagar, con aviso en la barra superior y correo opcional. En Mi situación, confirmar con un clic y tarjetas de los próximos meses.
 - **1.4** — En Enlaces, **Contar siempre** a un cliente o proveedor.
 - **1.3** — En Enlaces, elegir las ventas y compras por mes completo.

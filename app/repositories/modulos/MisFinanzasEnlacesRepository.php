@@ -323,7 +323,7 @@ class MisFinanzasEnlacesRepository extends BaseRepository
                     ) q WHERE q.saldo > 0.01{$filtro} ORDER BY q.vence";
             foreach ($this->filas($sql) as $r) {
                 $out[] = ['documento' => $documento, 'id' => (int) $r['id'], 'nombre' => $r['nombre'], 'numero' => $r['num'], 'vence' => $r['vence'],
-                    'id_categoria' => (int) $r['id_categoria'], 'saldo' => (float) $r['saldo'], 'neto' => (float) $r['neto'], 'empresa' => $f['empresa']];
+                    'id_categoria' => (int) $r['id_categoria'], 'saldo' => (float) $r['saldo'], 'neto' => (float) $r['neto'], 'empresa' => $f['empresa'], 'id_empresa' => $emp];
             }
         }
         return $out;
