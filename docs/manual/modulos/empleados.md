@@ -5,8 +5,8 @@ categoria: Nómina
 ruta_modulo: modulos/empleados
 tipo: modulo
 visibilidad: todos
-etiquetas: empleados, vacaciones mensualizadas, provision de vacaciones, desahucio, provision de desahucio, no provisionar, pestaña contable, cuentas contables del empleado, asiento personalizado, asiento general, cuenta propia del empleado, fondos de reserva, decimo tercero, decimo cuarto, mensualiza, acumula, planilla iess, empleado, personal, trabajadores, nomina, ficha, cedula, sueldo, contratacion, credencial, qr personal, asistencia, marcar, rostro, reconocimiento facial, probar rostro, no me reconoce, vacaciones del empleado, periodos de vacaciones, saldo de vacaciones, vacaciones tomadas, vacaciones pagadas, empleados de otro sistema, horario, turno, asignar turno, punto de servicio, atrasos, tratamiento de atrasos, descuento por atrasos, solicitud de vacaciones, solicitar vacaciones, enviar solicitud por correo, aprobar vacaciones, detalle de vacaciones pdf, cedula falsa, cedula invalida, cedula incorrecta, ruc invalido, digito verificador, validar cedula, comprobar cedula, sueldo neto, cuanto gana, liquido a recibir, resumen de sueldo, imprimir, impresora, pestaña informacion, quien creo el empleado, quien modifico el empleado, historial de cambios del empleado, pdf de empleados, listado de empleados pdf, exportar empleados, descargar empleados, buscar empleado, buscador, filtros, filtrar empleados, empleados inactivos, empleados por cargo, empleados por departamento, empleados por sueldo, chips, relacion de trabajo iess, jornada parcial, codigo sectorial, carga de empleados, importar desde el iess
-version: 1.21
+etiquetas: empleados, vacaciones mensualizadas, provision de vacaciones, desahucio, provision de desahucio, no provisionar, pestaña contable, cuentas contables del empleado, asiento personalizado, asiento general, cuenta propia del empleado, fondos de reserva, decimo tercero, decimo cuarto, mensualiza, acumula, planilla iess, empleado, personal, trabajadores, nomina, ficha, cedula, sueldo, contratacion, credencial, qr personal, asistencia, marcar, rostro, reconocimiento facial, probar rostro, no me reconoce, vacaciones del empleado, periodos de vacaciones, saldo de vacaciones, vacaciones tomadas, vacaciones pagadas, empleados de otro sistema, horario, turno, asignar turno, punto de servicio, atrasos, tratamiento de atrasos, descuento por atrasos, solicitud de vacaciones, solicitar vacaciones, enviar solicitud por correo, aprobar vacaciones, detalle de vacaciones pdf, cedula falsa, cedula invalida, cedula incorrecta, ruc invalido, digito verificador, validar cedula, comprobar cedula, sueldo neto, cuanto gana, liquido a recibir, resumen de sueldo, imprimir, impresora, pestaña informacion, quien creo el empleado, quien modifico el empleado, historial de cambios del empleado, pdf de empleados, listado de empleados pdf, exportar empleados, descargar empleados, buscar empleado, buscador, filtros, filtrar empleados, empleados inactivos, empleados por cargo, empleados por departamento, empleados por sueldo, chips, relacion de trabajo iess, jornada parcial, codigo sectorial, carga de empleados, importar desde el iess, solicitudes, aprobar rol de pagos, mis finanzas
+version: 1.22
 orden: 10
 estado: activo
 ---
@@ -415,6 +415,16 @@ ingreso y su región) y, de los que ya existen, muestra las diferencias para que
 usted elija cuáles actualizar. Al terminar, el listado se actualiza solo. Detalle
 completo en el artículo *Carga de Empleados*.
 
+## Solicitudes para ver el rol de pagos
+
+Un empleado que usa **Mis Finanzas** puede pedir que sus pagos entren solos en sus finanzas personales. Si no
+puede usar el correo de su ficha, la solicitud llega aquí: aparece el botón **Solicitudes** junto al título.
+
+Compare el usuario con el empleado y presione **Aprobar** solo si está seguro de que es la misma persona:
+podrá ver los pagos que la empresa le hace. La empresa no ve sus finanzas. Nadie aprueba su propia solicitud.
+
+El botón solo sale a quien tiene **Modificar** y **Acceso total** en Empleados, cuando hay solicitudes.
+
 ## Un catálogo por empresa
 
 Los empleados pertenecen a una empresa. A diferencia de los comprobantes
@@ -446,6 +456,7 @@ producción**: es un catálogo maestro, siempre el mismo.
 
 ## Historial de cambios
 
+- **1.22** — Botón **Solicitudes** para aprobar que un empleado vea su rol de pagos en Mis Finanzas.
 - **1.21** — Nuevas opciones **Vacaciones** (*Provisiona*, *Mensualiza (en rol)*, *No se provisiona*) y **Desahucio** (*Provisiona*, *No se provisiona*) en la pestaña Laboral. Antes el rol provisionaba ambos a todos los empleados. También salen en los filtros del listado y en el PDF y Excel de la ficha.
 - **1.20** — Nuevo campo **Relación de Trabajo IESS** en la pestaña Puesto. El botón **Importar** abre ahora la misma carga del módulo **Carga de Empleados**: acepta el rol de empleados del IESS además de la plantilla, pide fecha de ingreso y región por empleado y compara con los que ya existen (antes solo creaba).
 - **1.19** — El empleado con cuentas personalizadas siempre tiene su propio asiento del rol. Para los que usan la General, la opción un solo asiento / uno por empleado pasa de Configuración de Empresa a Configuración Contable → Nómina.

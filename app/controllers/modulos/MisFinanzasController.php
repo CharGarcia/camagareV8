@@ -9,6 +9,7 @@ use App\Helpers\PreferenciasHelper;
 use App\Helpers\ReportePdf;
 use App\Rules\modulos\MisFinanzasRules;
 use App\Services\ErrorLogService;
+use App\Services\modulos\MisFinanzasEnlacesService;
 use App\Services\modulos\MisFinanzasService;
 use App\Services\ReportService;
 
@@ -23,6 +24,7 @@ class MisFinanzasController extends BaseModuloController
     private const TIPOS = ['ingreso' => 'Ingreso', 'gasto' => 'Gasto', 'pago' => 'Pago de deuda'];
 
     private MisFinanzasService $service;
+    private MisFinanzasEnlacesService $enlaces;
 
     protected function getRutaModulo(): string
     {
@@ -33,6 +35,7 @@ class MisFinanzasController extends BaseModuloController
     {
         parent::__construct();
         $this->service = MisFinanzasService::crear();
+        $this->enlaces = MisFinanzasEnlacesService::crear();
     }
 
     private function idUsuario(): int
@@ -81,6 +84,7 @@ class MisFinanzasController extends BaseModuloController
             'perm'        => $this->getPermisos(),
             'rutaModulo'  => $this->getRutaModulo(),
             'disponible'  => $disponible,
+            'conEnlaces'  => $disponible && $this->enlaces->disponible(),
             'categorias'  => $disponible ? $this->service->categorias($this->idUsuario()) : [],
             'tiposDeuda'  => MisFinanzasRules::TIPOS_DEUDA,
             'clases'      => MisFinanzasRules::CLASES,
@@ -210,6 +214,80 @@ class MisFinanzasController extends BaseModuloController
     {
         $this->requireCrear();
         $this->responder(fn (): array => ['id' => $this->service->crearCategoria($this->idUsuario(), $_POST), 'categorias' => $this->service->categorias($this->idUsuario())]);
+    }
+
+    public function hacerFijoAjax(): void
+    {
+        $this->requireActualizar();
+        $this->responder(function (): array {
+            $this->service->hacerFijo($this->idUsuario(), (int) ($_POST['id'] ?? 0));
+            return [];
+        });
+    }
+
+    // ─── Enlaces e ideas ───────────────────────────────────────────────────
+
+    public function ideasAjax(): void
+    {
+        $this->requireLeer();
+        $this->responder(fn (): array => ['data' => $this->service->ideas($this->idUsuario())]);
+    }
+
+    public function enlacesAjax(): void
+    {
+        $this->requireLeer();
+        $this->responder(fn (): array => ['data' => $this->enlaces->configuracion($this->idUsuario())]);
+    }
+
+    public function documentosAjax(): void
+    {
+        $this->requireLeer();
+        $this->responder(fn (): array => ['rows' => $this->enlaces->documentos($this->idUsuario(), (string) ($_POST['tipo'] ?? ''), (int) ($_POST['id_empresa'] ?? 0), (string) ($_POST['b'] ?? ''))]);
+    }
+
+    /** Acciones de escritura de los enlaces: todas exigen permiso de crear. */
+    private function accionEnlace(callable $fn): void
+    {
+        $this->requireCrear();
+        $this->responder(static function () use ($fn): array {
+            $fn();
+            return [];
+        });
+    }
+
+    public function guardarEnlaceAjax(): void
+    {
+        $this->accionEnlace(fn () => $this->enlaces->guardarEnlace($this->idUsuario(), $_POST));
+    }
+
+    public function marcarDocumentoAjax(): void
+    {
+        $this->accionEnlace(fn () => $this->enlaces->marcarDocumento($this->idUsuario(), $_POST));
+    }
+
+    public function rolCodigoAjax(): void
+    {
+        $this->accionEnlace(fn () => $this->enlaces->enviarCodigo($this->idUsuario(), $_POST['id_empleado'] ?? 0));
+    }
+
+    public function rolVerificarAjax(): void
+    {
+        $this->accionEnlace(fn () => $this->enlaces->verificarCodigo($this->idUsuario(), $_POST['id_empleado'] ?? 0, $_POST['codigo'] ?? ''));
+    }
+
+    public function rolSolicitarAjax(): void
+    {
+        $this->accionEnlace(fn () => $this->enlaces->solicitarEmpresa($this->idUsuario(), $_POST['id_empleado'] ?? 0));
+    }
+
+    public function rolDesdeAjax(): void
+    {
+        $this->accionEnlace(fn () => $this->enlaces->guardarRol($this->idUsuario(), $_POST['id_empleado'] ?? 0, $_POST['desde'] ?? ''));
+    }
+
+    public function rolQuitarAjax(): void
+    {
+        $this->accionEnlace(fn () => $this->enlaces->quitarRol($this->idUsuario(), $_POST['id_empleado'] ?? 0));
     }
 
     // ─── Exportar los movimientos ──────────────────────────────────────────

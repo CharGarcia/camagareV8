@@ -75,6 +75,7 @@ Controller → Service → Rules → Repository / Model → Base de datos
 - Son datos de la **persona**, no de la empresa: llevan `id_usuario` en lugar de `id_empresa` y toda consulta filtra por `id_usuario = (sesión)` + `eliminado = false`. No usar `getBaseWhere()` ahí.
 - **Privacidad (excepción a §6)**: nadie ve los datos de otro usuario, tampoco con acceso total ni nivel 3. No crear reportes, consultas ni pantallas que los muestren a terceros.
 - `log_sistema` registra la acción y el id **sin** datos anteriores ni nuevos, y los errores se guardan sin el mensaje de la base: ambos los lee el superadministrador.
+- Los enlaces (`MisFinanzasEnlacesService`) solo **leen** ventas, compras y rol, con los permisos vigentes del usuario. El rol exige código al correo de la ficha o aprobación de la empresa: la cédula sola no autoriza.
 - Después de tocar sus cálculos: `php tools/test_mis_finanzas.php` (debe terminar en `TODO OK`). Diseño: `docs/diseno/planificador-financiero.md`.
 
 **Ambiente SRI (pruebas `'1'` / producción `'2'`) en reportes**

@@ -50,11 +50,18 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <h5 class="mb-0 fw-bold"><i class="bi bi-people-fill me-2 text-primary"></i> <?= htmlspecialchars($titulo) ?></h5>
+    <div class="d-flex gap-2">
+    <?php if (!empty($solicitudesRol)): ?>
+        <button type="button" class="btn btn-warning btn-sm px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalSolicitudesRol">
+            <i class="bi bi-person-check me-1"></i> Solicitudes (<?= count($solicitudesRol) ?>)
+        </button>
+    <?php endif; ?>
     <?php if ($perm['crear']): ?>
         <button type="button" class="btn btn-primary btn-sm px-3 shadow-sm" onclick="abrirModalCrear()">
             <i class="bi bi-plus-lg me-1"></i> Nuevo
         </button>
     <?php endif; ?>
+    </div>
 </div>
 
 <div class="card cmg-table-card border-0 shadow-sm rounded-3">
@@ -389,3 +396,5 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
     })();
 </script>
 <?php endif; ?>
+
+<?php if (!empty($solicitudesRol)) { include __DIR__ . '/solicitudes_rol.php'; } ?>

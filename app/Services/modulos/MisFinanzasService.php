@@ -29,6 +29,7 @@ class MisFinanzasService
         private MisFinanzasRules $rules,
         private LogSistemaService $log,
         private GuardadoUnicoService $unico,
+        private MisFinanzasEnlacesService $enlaces,
         private string $hoy
     ) {
     }
@@ -36,7 +37,8 @@ class MisFinanzasService
     /** @param string|null $hoy 'Y-m-d'; solo lo fijan las pruebas */
     public static function crear(?string $hoy = null): self
     {
-        return new self(new MisFinanzasRepository(), new MisFinanzasRules(), new LogSistemaService(), new GuardadoUnicoService(), $hoy ?? date('Y-m-d'));
+        $hoy ??= date('Y-m-d');
+        return new self(new MisFinanzasRepository(), new MisFinanzasRules(), new LogSistemaService(), new GuardadoUnicoService(), MisFinanzasEnlacesService::crear($hoy), $hoy);
     }
 
     public function disponible(): bool
@@ -119,11 +121,13 @@ class MisFinanzasService
     {
         $mes  = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $mes) ? $mes : '';
         $tipo = in_array($tipo, ['ingreso', 'gasto', 'pago'], true) ? $tipo : '';
+        $this->repo->usarEnlazados($this->enlaces->sqlMovimientos($idUsuario));
         return $this->repo->listado($idUsuario, $buscar, $mes, $tipo, $orden, $pagina, $porPagina);
     }
 
     public function meses(int $idUsuario): array
     {
+        $this->repo->usarEnlazados($this->enlaces->sqlMovimientos($idUsuario));
         return $this->repo->meses($idUsuario);
     }
 
@@ -362,6 +366,9 @@ class MisFinanzasService
     public function situacion(int $idUsuario): array
     {
         $P       = $this->periodoActual();
+        $fuentes = $this->enlaces->fuentes($idUsuario);
+        $porCobrarPagar = $this->enlaces->pendientes($idUsuario);
+        $this->repo->usarEnlazados($this->enlaces->sqlMovimientos($idUsuario));
         $desde   = Calc::sumarMeses($P, -self::MESES_BASE);
         $cats    = array_column($this->repo->categorias($idUsuario), null, 'id');
         $fijos   = $this->repo->fijos($idUsuario);
@@ -370,7 +377,8 @@ class MisFinanzasService
         $tarj    = $this->tarjetas($idUsuario);
         $pagados = $this->repo->mesesPagados($idUsuario);
         $reserva = $this->repo->reserva($idUsuario);
-        $inicio  = $this->repo->inicio($idUsuario);
+        // Lo anotado a mano manda: un mes solo con ventas enlazadas, sin sus gastos, engañaría.
+        $inicio  = $this->repo->inicio($idUsuario) ?? $this->repo->inicioEnlazado();
 
         // ── 1. Lo registrado, por mes ──
         $vacio = ['ingresos' => 0.0, 'gastos' => [], 'pagos' => 0.0, 'n' => 0];
@@ -420,6 +428,13 @@ class MisFinanzasService
                         $tarj[(int) $f['id_deuda']]['gasto'][$p] = ($tarj[(int) $f['id_deuda']]['gasto'][$p] ?? 0) + $v;
                     }
                 }
+            }
+        }
+        // Compras enlazadas por pagar: las vencidas y las de este mes salen del dinero de este mes.
+        foreach ($porCobrarPagar['compras'] as $c) {
+            if (substr($c['vence'], 0, 7) <= $P) {
+                $mes[$P]['gastos'][$c['id_categoria']] = ($mes[$P]['gastos'][$c['id_categoria']] ?? 0) + $c['neto'];
+                $pend[] = ['que' => 'compra', 'id' => $c['id'], 'tipo' => 'gasto', 'nombre' => $c['nombre'], 'icono' => 'bi-link-45deg', 'monto' => $c['neto'], 'periodo' => $P, 'fecha' => $c['vence']];
             }
         }
         $lista = [];
@@ -507,7 +522,7 @@ class MisFinanzasService
         $falta = $sug['meta'] === 'equilibrio' ? $sug['falta'] : 0.0;
 
         return [
-            'vacio'      => $inicio === null && !$deudas && !$fijos,
+            'vacio'      => $inicio === null && !$deudas && !$fijos && !$fuentes,
             'preliminar' => $base['meses'] === 0,
             'dias'       => $inicio !== null ? (int) ((strtotime($this->hoy) - strtotime($inicio)) / 86400) + 1 : 0,
             'meses_base' => $base['meses'],
@@ -524,7 +539,10 @@ class MisFinanzasService
             'historia'   => $hist,
             'sugerencia' => ['meta' => $sug['meta'], 'falta' => $sug['falta'], 'total' => $sug['total'],
                 'lineas' => array_map(static fn (array $l): array => ['nombre' => $l['nombre'], 'hoy' => $l['monto'], 'sugerido' => $sug['sugerido'][$l['clave']]], $lineas)],
-            'avisos'     => $this->avisos($registrado, $base, $cats, $lista),
+            'avisos'     => array_merge($this->avisos($registrado, $base, $cats, $lista), $this->avisosEnlaces($movs, $fijos, $fuentes, $cats)),
+            'por_cobrar' => $this->porMes($porCobrarPagar['ventas']),
+            'por_pagar_enlazado' => $this->porMes($porCobrarPagar['compras']),
+            'proximos'   => $this->proximos($base, $lista, $reserva),
             'deudas'     => $lista,
             'plan'       => $this->plan($lista, max(0.0, floor($sem['resultado']))),
             'etapa'      => array_filter($lista, static fn (array $d): bool => $d['saldo'] > 0) && $sem['estado'] !== null
@@ -613,6 +631,7 @@ class MisFinanzasService
             'gastos'   => $gastos,
             'deudas'   => $porDeuda,
             'promedio' => $promedio,
+            'compras'  => $compras,
             'meses'    => count($completos),
         ];
     }
@@ -636,6 +655,142 @@ class MisFinanzasService
             }
         }
         return $out;
+    }
+
+    /** Meses que se proyectan; la pantalla muestra 3, 6, 12 o 24. */
+    private const MESES_PROXIMOS = 24;
+
+    /** El mes típico repetido, con las deudas terminando a su tiempo. null si falta el ingreso o los gastos. */
+    private function proximos(array $base, array $deudas, ?float $reserva): ?array
+    {
+        if ($base['ingreso'] <= 0 || $base['salidas'] <= 0) {
+            return null;
+        }
+        $P = $this->periodoActual();
+        $l = [];
+        foreach ($deudas as $d) {
+            $compras = round((float) ($base['compras'][$d['id']] ?? 0), 2);
+            $saldo = $d['saldo'];
+            // La cuota de este mes que aún no se paga ya no estará el próximo.
+            if ($saldo > 0 && substr($d['proximo_pago'], 0, 7) <= $P) {
+                $saldo = round($saldo + Calc::interesMes($saldo, $d['tasa']) - min($d['cuota'], $saldo + Calc::interesMes($saldo, $d['tasa'])), 2);
+            }
+            $l[] = ['id' => $d['id'], 'nombre' => $d['nombre'], 'saldo' => $saldo, 'tasa' => $d['tasa'], 'cuota' => $d['cuota'], 'compras' => $compras, 'desde' => substr($d['proximo_pago'], 0, 7)];
+        }
+        return Calc::proyectar($base['ingreso'], array_sum($base['gastos']), $l, (float) $reserva, Calc::sumarMeses($P, 1), self::MESES_PROXIMOS);
+    }
+
+    /** Saldos enlazados: lo vencido y lo que vence en cada mes. */
+    private function porMes(array $docs): array
+    {
+        $r = ['total' => 0.0, 'vencido' => 0.0, 'n_vencidos' => 0, 'meses' => []];
+        foreach ($docs as $d) {
+            $r['total'] += $d['neto'];
+            if ($d['vence'] < $this->hoy) {
+                $r['vencido'] += $d['neto'];
+                $r['n_vencidos']++;
+            } else {
+                $p = substr($d['vence'], 0, 7);
+                $r['meses'][$p] = round(($r['meses'][$p] ?? 0) + $d['neto'], 2);
+            }
+        }
+        ksort($r['meses']);
+        return ['total' => round($r['total'], 2), 'vencido' => round($r['vencido'], 2)] + $r;
+    }
+
+    /** Lo mismo contado dos veces (a mano y enlazado) y lo que se repite sin estar marcado como fijo. */
+    private function avisosEnlaces(array $movs, array $fijos, array $fuentes, array $cats): array
+    {
+        $out = [];
+        $P = $this->periodoActual();
+        $antes = Calc::sumarMeses($P, -1);
+        $propio = ['rol' => 'sueldo', 'ventas' => 'ventas'];
+        $tipos = array_column($fuentes, 'tipo', 'tipo');
+        foreach ($fijos as $f) {
+            $codigo = $cats[$f['id_categoria']]['codigo'] ?? '';
+            $tipo = array_search($codigo, $propio, true);
+            if ($tipo && isset($tipos[$tipo]) && ($f['hasta'] === null || $f['hasta'] >= $P)) {
+                $out[] = ['tipo' => 'fijo_doble', 'nombre' => $f['descripcion'] ?? $f['categoria'], 'origen' => $tipo];
+            }
+        }
+        $manual = $enlazado = $grupos = [];
+        foreach ($movs as $m) {
+            if ($m['periodo'] < $antes || $m['tipo'] === 'pago' || (float) $m['monto'] <= 0) {
+                continue;
+            }
+            if ($m['origen'] !== null) {
+                $enlazado[] = $m;
+                continue;
+            }
+            $manual[] = $m;
+            if (!$m['id_fijo']) {
+                $grupos[$m['tipo'] . '|' . $m['id_categoria'] . '|' . mb_strtolower(trim((string) $m['descripcion']))][$m['periodo']][] = $m;
+            }
+        }
+        foreach ($manual as $m) {
+            foreach ($enlazado as $k => $e) {
+                if ($e['tipo'] === $m['tipo'] && abs((float) $e['monto'] - (float) $m['monto']) <= (float) $m['monto'] * 0.01 + 0.005 && abs(strtotime($e['fecha']) - strtotime($m['fecha'])) <= 5 * 86400) {
+                    $out[] = ['tipo' => 'doble', 'nombre' => $m['descripcion'] ?? $cats[$m['id_categoria']]['nombre'] ?? '', 'monto' => (float) $m['monto'], 'fecha' => $m['fecha'], 'enlazado' => $e['descripcion']];
+                    unset($enlazado[$k]);
+                    break;
+                }
+            }
+        }
+        foreach ($grupos as $g) {
+            // Una sola vez en cada uno de los dos meses y por casi lo mismo. Solo ingresos y gastos fijos.
+            if (count($g[$antes] ?? []) === 1 && count($g[$P] ?? []) === 1) {
+                [$a, $b] = [$g[$antes][0], $g[$P][0]];
+                if (($b['tipo'] === 'ingreso' || ($cats[$b['id_categoria']]['clase'] ?? '') === 'fija') && abs((float) $a['monto'] - (float) $b['monto']) <= (float) $b['monto'] * 0.1) {
+                    $out[] = ['tipo' => 'parece_fijo', 'id' => (int) $b['id'], 'nombre' => $b['descripcion'] ?? $cats[$b['id_categoria']]['nombre'] ?? '', 'monto' => (float) $b['monto']];
+                    break;
+                }
+            }
+        }
+        return $out;
+    }
+
+    /** Un movimiento suelto pasa a repetirse cada mes. */
+    public function hacerFijo(int $idUsuario, int $id): void
+    {
+        $this->escribir($idUsuario, function () use ($idUsuario, $id): array {
+            $m = $this->repo->movimiento($id, $idUsuario) ?? self::noExiste();
+            if ($m['id_fijo'] || $m['tipo'] === 'pago') {
+                return [null, '', $id];
+            }
+            $fijo = $this->repo->crearFijo($idUsuario, ['tipo' => $m['tipo'], 'id_categoria' => (int) $m['id_categoria'], 'id_deuda' => $m['id_deuda'] !== null ? (int) $m['id_deuda'] : null,
+                'descripcion' => $m['descripcion'], 'monto' => (float) $m['monto'], 'dia' => (int) substr($m['fecha'], 8, 2), 'desde' => $m['periodo']]);
+            $this->repo->actualizarMovimiento($id, $idUsuario, ['id_fijo' => $fijo]);
+            return ['CREAR', 'mf_fijos', $fijo];
+        });
+    }
+
+    // ─── Ideas para mejorar los ingresos ───────────────────────────────────
+
+    /** Cuánto falta y de dónde podría salir. Nunca promete un ingreso. */
+    public function ideas(int $idUsuario): array
+    {
+        $s = $this->situacion($idUsuario);
+        $t = $s['tipico'];
+        $sabe = $t['ingreso'] > 0 && $t['salidas'] > 0;
+        $falta = !$sabe ? 0.0 : ($t['resultado'] < 0 ? -$t['resultado'] : max(0.0, $t['ingreso'] * Calc::AHORRO_VERDE / 100 - $t['resultado']));
+        $venc = array_values(array_filter($this->enlaces->pendientes($idUsuario)['ventas'], fn (array $d): bool => $d['vence'] < $this->hoy));
+        usort($venc, static fn (array $a, array $b): int => $b['saldo'] <=> $a['saldo']);
+
+        $dia = static fn (string $f): int => intdiv((int) strtotime($f . ' 12:00:00 UTC'), 86400);
+        $clientes = [];
+        foreach ($this->enlaces->clientes($idUsuario) as $c) {
+            $r = PronosticoCalculo::ritmoCliente(array_map($dia, $c['fechas']), $dia($this->hoy));
+            if (in_array($r['lectura'], ['dejando', 'dejo'], true)) {
+                $clientes[] = ['nombre' => $c['nombre'], 'cada' => $r['cada'], 'sin_comprar' => $r['sin_comprar'], 'compra' => round(array_sum($c['ventas']) / count($c['ventas']), 2)];
+            }
+        }
+        usort($clientes, static fn (array $a, array $b): int => $b['compra'] <=> $a['compra']);
+        return [
+            'sabe' => $sabe, 'meta' => $t['resultado'] < 0 ? 'equilibrio' : 'ahorro', 'falta' => round($falta, 2), 'semana' => (float) ceil($falta * 12 / 52),
+            'vencidas' => ['n' => count($venc), 'saldo' => round(array_sum(array_column($venc, 'saldo')), 2), 'neto' => round(array_sum(array_column($venc, 'neto')), 2), 'lista' => array_slice($venc, 0, 5)],
+            'clientes' => array_slice($clientes, 0, 5), 'n_clientes' => count($clientes),
+            'ventas' => (bool) array_filter($this->enlaces->fuentes($idUsuario), static fn (array $f): bool => $f['tipo'] === 'ventas'),
+        ];
     }
 
     // ─── Plan de deudas ────────────────────────────────────────────────────

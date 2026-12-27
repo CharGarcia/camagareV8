@@ -73,6 +73,9 @@
             S = j.data;
             pintarSituacion();
             pintarDeudas();
+            pintarProximos();
+            ideasListas = false;
+            if ($('mfPane-proximos').classList.contains('active')) cargarIdeas();
         } catch (e) {
             if (n === turno && !S) $('mfPane-situacion').innerHTML = '<div class="alert alert-warning">' + esc(e.message) + '</div>';
         }
@@ -127,8 +130,15 @@
             const cuando = x.vencido ? '<span class="text-danger">' + (entra ? 'Debió recibirlo' : 'Venció') + ' el ' + fecha(x.fecha) + '</span>' : (entra ? 'Lo recibe' : 'Vence') + ' el ' + fecha(x.fecha);
             return '<div class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom"><div class="small"><div class="fw-medium"><i class="bi ' + esc(x.icono) + ' me-1 text-muted"></i>' + esc(x.nombre) + '</div><div class="text-muted">' + cuando
                 + '</div></div><div class="d-flex align-items-center gap-2"><span class="mfin-num fw-bold text-' + (entra ? 'success' : 'body') + '">' + dinero(x.monto) + '</span>'
-                + (C.perm.crear ? '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="confirmar" data-i="' + i + '">' + (entra ? 'Ya lo recibí' : 'Ya lo pagué') + '</button>' : '') + '</div></div>';
+                + (x.que === 'compra' ? '<span class="badge bg-light text-muted border" title="Se marca sola cuando registre el pago en CaMaGaRe">Enlazada</span>' : C.perm.crear ? '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="confirmar" data-i="' + i + '">' + (entra ? 'Ya lo recibí' : 'Ya lo pagué') + '</button>' : '') + '</div></div>';
         }).join('');
+    }
+
+    function pintarPorCobrar() {
+        const c = S.por_cobrar;
+        if (!c.total) return '';
+        return tarjeta('<i class="bi bi-hourglass-split me-1 text-primary"></i>Ventas por cobrar', '<div class="d-flex justify-content-between small"><span>Le deben</span><strong>' + dinero(c.total) + '</strong></div>'
+            + (c.vencido ? '<div class="d-flex justify-content-between small text-danger"><span>Ya vencido (' + c.n_vencidos + ')</span><strong>' + dinero(c.vencido) + '</strong></div>' : '') + '<div class="form-text mb-0">Sin IVA. No cuenta como dinero disponible hasta que lo cobre.</div>');
     }
 
     function pintarSugeridos() {
@@ -144,9 +154,14 @@
     }
 
     function pintarAvisos() {
-        return S.avisos.map(a => '<div class="alert alert-warning py-2 px-3 small mb-2"><i class="bi bi-exclamation-triangle me-1"></i>' + (a.tipo === 'cuota_corta'
-            ? 'Con ' + dinero(a.cuota) + ' al mes nunca terminará de pagar <strong>' + esc(a.nombre) + '</strong>: el interés es mayor que la cuota.'
-            : 'Este mes lleva ' + dinero(a.monto) + ' en <strong>' + esc(a.nombre) + '</strong>, ' + a.pct + ' % más que lo normal (' + dinero(a.normal) + ').') + '</div>').join('');
+        const texto = {
+            cuota_corta: a => 'Con ' + dinero(a.cuota) + ' al mes nunca terminará de pagar <strong>' + esc(a.nombre) + '</strong>: el interés es mayor que la cuota.',
+            gasto_alto: a => 'Este mes lleva ' + dinero(a.monto) + ' en <strong>' + esc(a.nombre) + '</strong>, ' + a.pct + ' % más que lo normal (' + dinero(a.normal) + ').',
+            fijo_doble: a => '<strong>' + esc(a.nombre) + '</strong> se repite cada mes y además ' + (a.origen === 'rol' ? 'su rol de pagos está enlazado' : 'sus ventas están enlazadas') + '. Si es el mismo dinero, en «Movimientos» márquelo como «Ya no se repite».',
+            doble: a => 'Parece contado dos veces: <strong>' + esc(a.nombre) + '</strong> por ' + dinero(a.monto) + ' del ' + fecha(a.fecha) + ' también llegó enlazado (' + esc(a.enlazado) + '). Si es el mismo, elimine el que anotó a mano.',
+            parece_fijo: a => '<strong>' + esc(a.nombre) + '</strong> también lo anotó el mes pasado. ¿Se repite cada mes?' + (C.perm.actualizar ? ' <button type="button" class="btn btn-outline-primary btn-sm py-0 ms-1" data-mf="hacer-fijo" data-id="' + a.id + '">Sí, repetir</button>' : '')
+        };
+        return S.avisos.map(a => '<div class="alert alert-' + (a.tipo === 'parece_fijo' ? 'info' : 'warning') + ' py-2 px-3 small mb-2"><i class="bi ' + (a.tipo === 'parece_fijo' ? 'bi-arrow-repeat' : 'bi-exclamation-triangle') + ' me-1"></i>' + texto[a.tipo](a) + '</div>').join('');
     }
 
     function pintarSituacion() {
@@ -165,7 +180,7 @@
             + S.historia.slice().reverse().map(h => '<tr><td>' + mesTxt(h.periodo) + (h.periodo === P ? ' <span class="text-muted">(en curso)</span>' : '') + '</td><td class="mfin-num">' + dinero(h.ingresos) + '</td><td class="mfin-num">' + dinero(h.salidas)
                 + '</td><td class="mfin-num fw-bold text-' + (h.resultado < 0 ? 'danger' : 'success') + '">' + dinero(h.resultado) + '</td></tr>').join('') + '</tbody></table>') : '';
         caja.innerHTML = pintarAvisos() + '<div class="row g-3"><div class="col-lg-7">' + tarjeta('Cómo está hoy', pintarSemaforo()) + tarjeta('Su mes: ' + mesTxt(S.mes.periodo), pintarMes()) + hist + '</div><div class="col-lg-5">'
-            + (S.pendientes.length ? tarjeta('<i class="bi bi-bell me-1 text-primary"></i>Por confirmar', pintarPendientes()) : '') + pintarSugeridos() + tarjeta('<i class="bi bi-piggy-bank me-1 text-success"></i>Ahorros', reserva) + '</div></div>';
+            + (S.pendientes.length ? tarjeta('<i class="bi bi-bell me-1 text-primary"></i>Por confirmar', pintarPendientes()) : '') + pintarSugeridos() + pintarPorCobrar() + tarjeta('<i class="bi bi-piggy-bank me-1 text-success"></i>Ahorros', reserva) + '</div></div>';
     }
 
     // ── Deudas ──
@@ -213,6 +228,123 @@
             + (vivas.length ? tarjeta('<i class="bi bi-trophy me-1 text-warning"></i>Cómo terminar antes', '<div id="mfPlan">' + pintarPlan(S.plan) + '</div>') : '') + '</div></div>';
     }
 
+    // ── Próximos meses ──
+    let alcance = 6, ideasListas = false;
+    function pintarProximos() {
+        const p = S.proximos, caja = $('mfProximos');
+        if (!p) {
+            caja.innerHTML = tarjeta('Próximos meses', '<p class="text-muted text-center py-3 mb-0">Anote al menos un ingreso y sus gastos para ver los próximos meses.</p>');
+            return;
+        }
+        const ms = p.meses.slice(0, alcance), fin = ms[ms.length - 1], ahorro = S.reserva !== null;
+        const cobrar = S.por_cobrar.meses, pagar = S.por_pagar_enlazado.meses, hayC = ms.some(m => cobrar[m.periodo]), hayP = ms.some(m => pagar[m.periodo]);
+        const sin = p.sin_dinero && p.sin_dinero <= fin.periodo ? p.sin_dinero : null;
+        const res = fin.acumulado < 0 ? 'Si sigue igual, en ' + meses(alcance) + ' le faltarían <strong class="text-danger">' + dinero(-fin.acumulado) + '</strong>.' : 'Si sigue igual, en ' + meses(alcance) + ' tendría <strong class="text-success">' + dinero(fin.acumulado) + '</strong>' + (ahorro ? ', contando sus ahorros.' : '.');
+        const f = ms.map(m => '<tr><td class="text-nowrap">' + mesTxt(m.periodo) + (m.terminan.length ? '<div class="text-success"><i class="bi bi-check-circle me-1"></i>Termina ' + m.terminan.map(esc).join(', ') + '</div>' : '') + '</td><td class="mfin-num">' + dinero(m.ingreso) + '</td><td class="mfin-num">' + dinero(m.gastos) + '</td><td class="mfin-num">' + dinero(m.cuotas)
+            + '</td><td class="mfin-num text-' + (m.resultado < 0 ? 'danger' : 'success') + '">' + dinero(m.resultado) + '</td><td class="mfin-num fw-bold text-' + (m.acumulado < 0 ? 'danger' : 'body') + '">' + dinero(m.acumulado) + '</td>'
+            + (hayC ? '<td class="mfin-num text-muted">' + (cobrar[m.periodo] ? dinero(cobrar[m.periodo]) : '') + '</td>' : '') + (hayP ? '<td class="mfin-num text-muted">' + (pagar[m.periodo] ? dinero(pagar[m.periodo]) : '') + '</td>' : '') + '</tr>').join('');
+        caja.innerHTML = tarjeta('Próximos meses', '<p class="mb-1">' + res + (sin && ahorro && S.reserva > 0 ? ' Sus ahorros se acabarían en <strong>' + mesTxt(sin) + '</strong>.' : '') + '</p>'
+            + (S.preliminar ? '<p class="small text-muted mb-2">Es preliminar: mejora cuando complete un mes.</p>' : '')
+            + '<div class="mfin-scroll"><table class="table table-sm small mb-2"><thead><tr><th>Mes</th><th class="text-end">Entra</th><th class="text-end">Gasta</th><th class="text-end">Cuotas</th><th class="text-end">Le queda</th><th class="text-end">Acumulado</th>' + (hayC ? '<th class="text-end">Por cobrar</th>' : '') + (hayP ? '<th class="text-end">Compras por pagar</th>' : '') + '</tr></thead><tbody>' + f + '</tbody></table></div>'
+            + '<p class="small text-muted mb-0">Repite un mes normal suyo y descuenta cada deuda hasta que termina.' + (hayC || hayP ? ' Lo pendiente de cobrar y pagar es solo de referencia: ya está representado en sus promedios.' : '') + '</p>',
+            '<div class="btn-group btn-group-sm" role="group" aria-label="Meses">' + [3, 6, 12, 24].map(n => '<button type="button" class="btn btn-outline-primary py-0' + (n === alcance ? ' active' : '') + '" data-mf="alcance" data-n="' + n + '">' + n + '</button>').join('') + '</div>');
+    }
+
+    async function cargarIdeas() {
+        if (ideasListas) return;
+        ideasListas = true;
+        try {
+            const d = (await pedir('ideasAjax', null, true)).data;
+            let h = '';
+            if (!d.sabe) h = '<p class="small text-muted mb-0">Cuando anote su ingreso y sus gastos, aquí verá cuánto le falta y de dónde podría salir.</p>';
+            else if (d.falta <= 0) h = '<p class="small mb-0"><i class="bi bi-check-circle text-success me-1"></i>Hoy ya ahorra al menos el 10 % de lo que gana.</p>';
+            else h = '<p class="small mb-0">' + (d.meta === 'equilibrio' ? 'Para no gastar más de lo que gana' : 'Para ahorrar el 10 % de lo que gana') + ' le faltan <strong>' + dinero(d.falta) + '</strong> al mes: unos <strong>' + dinero(d.semana) + '</strong> por semana.</p>';
+            const v = d.vencidas;
+            if (v.n) {
+                h += '<div class="border-top pt-2 mt-2"><div class="fw-bold small">Cobre lo que ya le deben</div><p class="small mb-1">Tiene ' + v.n + (v.n === 1 ? ' venta vencida' : ' ventas vencidas') + ' por ' + dinero(v.saldo) + '.'
+                    + (d.falta > 0 ? ' Si las cobra, cubriría lo que le falta de ' + (v.neto >= d.falta ? meses(Math.floor(v.neto / d.falta)) : 'una parte de este mes') + '.' : '') + '</p><ul class="small mb-0 ps-3">'
+                    + v.lista.map(x => '<li>' + esc(x.nombre) + ' · ' + esc(x.numero) + ': ' + dinero(x.saldo) + ' <span class="text-muted">(venció el ' + fecha(x.vence) + ')</span></li>').join('') + '</ul></div>';
+            }
+            if (d.n_clientes) {
+                h += '<div class="border-top pt-2 mt-2"><div class="fw-bold small">Llame a clientes que dejaron de comprar</div><ul class="small mb-0 ps-3">'
+                    + d.clientes.map(x => '<li>' + esc(x.nombre) + ': compraba cada ' + x.cada + ' días y lleva ' + x.sin_comprar + '. Su compra normal es de ' + dinero(x.compra) + '.</li>').join('') + '</ul></div>';
+            }
+            if (d.falta > 0 && !d.ventas) {
+                h += '<div class="border-top pt-2 mt-2"><div class="fw-bold small">De dónde podría salir</div><ul class="small mb-0 ps-3"><li>Horas extra o un trabajo adicional que le deje ' + dinero(d.semana) + ' por semana.</li><li>Vender algo que ya no usa: ayuda una vez, no todos los meses.</li><li>Bajar gastos con los valores sugeridos de «Mi situación».</li></ul></div>';
+            }
+            $('mfIdeas').innerHTML = tarjeta('<i class="bi bi-lightbulb me-1 text-warning"></i>Ideas para mejorar sus ingresos', h + (d.falta > 0 ? '<button type="button" class="btn btn-outline-primary btn-sm mt-3" data-mf="probar-ingreso" data-monto="' + d.falta + '">Ver cómo quedaría</button>' : ''));
+        } catch (e) {
+            ideasListas = false;
+            $('mfIdeas').innerHTML = '';
+        }
+    }
+
+    // ── Enlaces ──
+    let E = null, enlacesListos = false;
+    async function cargarEnlaces() {
+        if (!C.enlaces || enlacesListos) return;
+        enlacesListos = true;
+        try { E = (await pedir('enlacesAjax', null, true)).data; pintarEnlaces(); } catch (e) { enlacesListos = false; $('mfPane-enlaces').innerHTML = '<div class="alert alert-warning">' + esc(e.message) + '</div>'; }
+    }
+
+    let verTodas = false;
+    function pintarEnlaces() {
+        const no = C.perm.crear ? '' : ' disabled';
+        const op = (v, act, t) => '<option value="' + v + '"' + (v === act ? ' selected' : '') + '>' + t + '</option>';
+        const bloque = (e, i, t) => {
+            const x = e[t];
+            if (!x) return '';
+            const on = x.modo !== 'no';
+            return '<div class="col-md-6"><div class="border rounded p-2 h-100"><div class="fw-bold small mb-1">' + (t === 'ventas' ? 'Mis ventas' : 'Mis compras') + '</div><div class="d-flex flex-wrap gap-2" data-i="' + i + '" data-tipo="' + t + '">'
+                + '<select class="form-select form-select-sm" style="width:auto;" data-enl="modo" aria-label="Cómo enlazar"' + no + '>' + op('no', x.modo, 'No enlazar') + op('elegir', x.modo, 'Elegir una por una') + op('auto', x.modo, 'Automático') + '</select>'
+                + (on && t === 'compras' && x.modo === 'auto' ? '<select class="form-select form-select-sm" style="width:auto;" data-enl="alcance" aria-label="Qué compras"' + no + '>' + op('personal', x.alcance, 'Solo gasto personal') + op('todas', x.alcance, 'Todas') + '</select>' : '')
+                + (on ? '<input type="date" class="form-control form-control-sm" style="width:145px;" data-enl="desde" value="' + x.desde + '" max="' + C.hoy + '" title="' + (t === 'ventas' ? 'Cobros' : 'Pagos') + ' desde esta fecha" aria-label="Desde"' + no + '><button type="button" class="btn btn-outline-primary btn-sm" data-mf="docs" data-i="' + i + '" data-tipo="' + t + '">' + (x.modo === 'elegir' ? 'Elegir' : 'Revisar') + '</button>' : '') + '</div></div></div>';
+        };
+        const activa = e => (e.ventas && e.ventas.modo !== 'no') || (e.compras && e.compras.modo !== 'no');
+        const pocas = E.empresas.length <= 5;
+        const emp = E.empresas.map((e, i) => (pocas || verTodas || activa(e)) ? '<div class="mb-3"><div class="fw-medium small mb-1"><i class="bi bi-building me-1 text-muted"></i>' + esc(e.empresa) + ' <span class="text-muted">' + esc(e.ruc) + '</span></div>'
+            + (e.sociedad && e.ventas ? '<div class="small text-warning-emphasis mb-1"><i class="bi bi-exclamation-triangle me-1"></i>Es una sociedad: lo que vende es de la empresa, no suyo. Anote mejor su sueldo o las utilidades que recibe.</div>' : '') + '<div class="row g-2">' + bloque(e, i, 'ventas') + bloque(e, i, 'compras') + '</div></div>' : '').join('');
+        const rol = E.rol.map(t => '<div class="border rounded p-2 mb-2 small"><div class="fw-medium">' + esc(t.empresa) + '</div>' + (t.estado === 'aprobado'
+            ? '<div class="text-success mb-1"><i class="bi bi-check-circle me-1"></i>Enlazado: su sueldo entra solo cuando la empresa registra el pago.</div>' + (t.prestamo ? '<div class="mb-1">Le falta por descontar <strong>' + dinero(t.prestamo) + '</strong> de préstamos de la empresa. No los anote como deuda: ya se restan de su sueldo.</div>' : '')
+                + '<div class="d-flex gap-2 align-items-center"><label>Pagos desde <input type="date" class="form-control form-control-sm d-inline-block" style="width:145px;" data-rol-desde="' + t.id_empleado + '" value="' + t.desde + '" max="' + C.hoy + '"' + no + '></label>' + (C.perm.crear ? '<button type="button" class="btn btn-outline-danger btn-sm" data-mf="rol-quitar" data-id="' + t.id_empleado + '">Quitar</button>' : '') + '</div>'
+            : t.estado === 'solicitado' ? '<div class="text-muted"><i class="bi bi-hourglass-split me-1"></i>Esperando que la empresa lo apruebe.</div>' + (t.correo && C.perm.crear ? '<button type="button" class="btn btn-link btn-sm p-0" data-mf="rol-codigo" data-id="' + t.id_empleado + '">Usar un código en su lugar</button>' : '')
+            : '<div class="mb-1">' + (t.estado === 'rechazado' ? 'La empresa no aprobó su solicitud.' : 'Hay un empleado activo con su cédula. ¿Es usted?') + '</div>' + (C.perm.crear ? '<div class="d-flex gap-2 flex-wrap">' + (t.correo ? '<button type="button" class="btn btn-primary btn-sm" data-mf="rol-codigo" data-id="' + t.id_empleado + '">Enviar código a ' + esc(t.correo) + '</button>' : '')
+                + (t.estado !== 'rechazado' ? '<button type="button" class="btn btn-outline-secondary btn-sm" data-mf="rol-solicitar" data-id="' + t.id_empleado + '">' + (t.correo ? 'No uso ese correo' : 'Pedir aprobación a la empresa') + '</button>' : '') + '</div>' : '')) + '</div>').join('');
+        $('mfPane-enlaces').innerHTML = '<div class="row g-3"><div class="col-lg-7">' + tarjeta('<i class="bi bi-link-45deg me-1 text-primary"></i>Ventas y compras', '<p class="small text-muted">Lo que cobre o pague en CaMaGaRe entra solo aquí, sin anotarlo otra vez. Las facturas y compras no se modifican.</p>'
+            + (emp || (E.empresas.length ? '' : '<p class="small mb-0">No tiene acceso a ventas ni compras en ninguna empresa.</p>')) + (!pocas && !verTodas ? '<button type="button" class="btn btn-outline-secondary btn-sm" data-mf="ver-empresas">Ver mis ' + E.empresas.length + ' empresas</button>' : '')) + '</div><div class="col-lg-5">'
+            + tarjeta('<i class="bi bi-cash-coin me-1 text-success"></i>Rol de pagos', rol || '<p class="small text-muted mb-0">No encontramos un empleado activo con su cédula. Anote su sueldo como ingreso y marque «Se repite cada mes».</p>') + '</div></div>';
+    }
+
+    /** Escribe un cambio de enlace y vuelve a pintar todo lo que depende de él. */
+    async function enlazar(accion, datos, ok) {
+        const bien = await guardar(accion, datos, null, ok);
+        enlacesListos = false;
+        await cargarEnlaces();
+        return bien;
+    }
+
+    let docsDe = null, turnoDocs = 0, docs = [];
+    async function listarDocs() {
+        const n = ++turnoDocs;
+        try {
+            const j = await pedir('documentosAjax', { tipo: docsDe.tipo, id_empresa: docsDe.id_empresa, b: $('mfDocsBuscar').value });
+            if (n !== turnoDocs) return;
+            docs = j.rows;
+            const cats = categorias.filter(c => c.tipo === (docsDe.tipo === 'ventas' ? 'ingreso' : 'gasto')), no = C.perm.crear ? '' : ' disabled';
+            $('mfDocsFilas').innerHTML = docs.map((d, i) => '<tr><td><input type="checkbox" class="form-check-input" data-doc="incluido" data-i="' + i + '" aria-label="Contar este documento"' + (d.incluido ? ' checked' : '') + no + '></td><td class="text-nowrap">' + fecha(d.fecha) + '</td><td>' + esc(d.nombre) + '<div class="text-muted">' + esc(d.numero) + '</div></td><td class="mfin-num">' + dinero(d.total)
+                + '</td><td><select class="form-select form-select-sm" data-doc="id_categoria" data-i="' + i + '" aria-label="Categoría"' + no + '>' + cats.map(c => '<option value="' + c.id + '"' + (c.id == d.id_categoria ? ' selected' : '') + '>' + esc(c.nombre) + '</option>').join('') + '</select></td></tr>').join('') || '<tr><td colspan="5" class="text-center text-muted py-4">No hay documentos.</td></tr>';
+        } catch (e) { if (n === turnoDocs) falla(e); }
+    }
+
+    async function verEnlazado(r) {
+        const conDoc = r.origen !== 'rol' && C.perm.crear;
+        const res = await Swal.fire({ titleText: r.descripcion || r.categoria, html: fecha(r.fecha) + ' · <strong>' + dinero(parseFloat(r.monto)) + '</strong><br><span class="small text-muted">' + ({ ventas: 'Cobro de una venta', compras: 'Pago de una compra', rol: 'Pago de su rol' }[r.origen]) + ' en ' + esc(r.empresa) + '. Se corrige en su módulo, no aquí.</span>',
+            showDenyButton: conDoc, denyButtonText: 'No contarlo', confirmButtonText: 'Cerrar' });
+        if (res.isDenied) {
+            await guardar('marcarDocumentoAjax', { documento: r.documento, id_documento: r.id_documento, id_empresa: r.id_empresa, incluido: 0 }, null, 'Ya no se cuenta');
+        }
+    }
+
     // ── Movimientos ──
     const filtros = () => ({ b: $('mfBuscar').value.trim(), mes: $('mfMes').value, tipo: $('mfTipo').value, orden: window.CMG_ordenParam ? window.CMG_ordenParam(orden) : '' });
     let turnoLista = 0;
@@ -230,7 +362,7 @@
             $('mfFilas').innerHTML = filas.map((r, i) => {
                 const omitido = parseFloat(r.monto) === 0;
                 return '<tr class="mfin-fila' + (omitido ? ' text-muted' : '') + '" role="button" tabindex="0" data-mf="abrir-mov" data-i="' + i + '"><td class="ps-3 text-nowrap" data-col="fecha">' + fecha(r.fecha) + '</td><td data-col="tipo"><span class="badge bg-' + color[r.tipo] + ' bg-opacity-10 text-' + color[r.tipo] + ' border border-' + color[r.tipo] + ' border-opacity-25">' + esc(C.tipos[r.tipo]) + '</span></td><td data-col="categoria">'
-                    + esc(r.categoria) + (r.id_fijo ? ' <i class="bi bi-arrow-repeat text-muted" title="Se repite cada mes"></i>' : '') + '</td><td data-col="descripcion" class="text-truncate" style="max-width:260px;">' + esc(omitido ? 'Este mes no' : r.descripcion) + '</td><td data-col="tarjeta">' + esc(r.tarjeta) + '</td><td class="mfin-num pe-3 fw-medium text-' + (r.tipo === 'ingreso' ? 'success' : 'body') + '" data-col="monto">' + (r.tipo === 'ingreso' ? '' : '-') + dinero(parseFloat(r.monto)) + '</td></tr>';
+                    + esc(r.categoria) + (r.id_fijo ? ' <i class="bi bi-arrow-repeat text-muted" title="Se repite cada mes"></i>' : '') + (r.origen ? ' <i class="bi bi-link-45deg text-primary" title="Enlazado desde CaMaGaRe"></i>' : '') + '</td><td data-col="descripcion" class="text-truncate" style="max-width:260px;">' + esc(omitido ? 'Este mes no' : r.descripcion) + '</td><td data-col="tarjeta">' + esc(r.tarjeta) + '</td><td class="mfin-num pe-3 fw-medium text-' + (r.tipo === 'ingreso' ? 'success' : 'body') + '" data-col="monto">' + (r.tipo === 'ingreso' ? '' : '-') + dinero(parseFloat(r.monto)) + '</td></tr>';
             }).join('') || '<tr><td colspan="6" class="text-center text-muted py-5"><i class="bi bi-inbox fs-3 d-block mb-2"></i>No hay movimientos.</td></tr>';
             const desde = j.total ? (p - 1) * j.perPage + 1 : 0;
             $('mfInfo').textContent = desde + '-' + Math.min(p * j.perPage, j.total) + '/' + j.total;
@@ -400,7 +532,7 @@
     // ── Acciones ──
     const ACCIONES = {
         nuevo: b => abrirMov(b.dataset.tipo),
-        'abrir-mov': b => { const r = filas[b.dataset.i]; r.tipo === 'pago' || parseFloat(r.monto) === 0 ? verPago(r) : ($('mfModalMov') && abrirMov(r.tipo, r)); },
+        'abrir-mov': b => { const r = filas[b.dataset.i]; r.origen ? verEnlazado(r) : r.tipo === 'pago' || parseFloat(r.monto) === 0 ? verPago(r) : ($('mfModalMov') && abrirMov(r.tipo, r)); },
         'eliminar-mov': async () => { if (await preguntar('¿Eliminar este registro?', 'Sus resultados se calcularán de nuevo.', 'Sí, eliminar')) guardar('eliminarMovimientoAjax', { id: campo('mfMovForm', 'id').value }, 'mfModalMov', 'Eliminado'); },
         'crear-categoria': async () => {
             if (ocupado) return;
@@ -436,6 +568,28 @@
             const r = await Swal.fire({ title: '¿Cuánto tiene ahorrado?', input: 'number', inputValue: S.reserva === null ? '' : S.reserva, inputAttributes: { min: 0, step: '0.01', inputmode: 'decimal' }, text: 'Solo el dinero que podría usar en una emergencia.', showCancelButton: true, confirmButtonText: 'Guardar', cancelButtonText: 'Cancelar' });
             if (r.isConfirmed) guardar('guardarReservaAjax', { reserva: r.value }, null, 'Guardado');
         },
+        'hacer-fijo': b => guardar('hacerFijoAjax', { id: b.dataset.id }, null, 'Se repetirá cada mes'),
+        alcance: b => { alcance = Number(b.dataset.n); pintarProximos(); },
+        'probar-ingreso': b => { bootstrap.Tab.getOrCreateInstance($('mfTab-simulador')).show(); $('mfSimTipo').value = 'mas_ingreso'; ajustarSim(); $('mfSimMonto').value = b.dataset.monto; simular(); },
+        'ver-empresas': () => { verTodas = true; pintarEnlaces(); },
+        docs: b => {
+            const e = E.empresas[b.dataset.i];
+            docsDe = { tipo: b.dataset.tipo, id_empresa: e.id_empresa };
+            $('mfDocsTitulo').textContent = (docsDe.tipo === 'ventas' ? 'Ventas de ' : 'Compras de ') + e.empresa;
+            $('mfDocsBuscar').value = '';
+            $('mfDocsFilas').innerHTML = '';
+            modal('mfModalDocs').show();
+            listarDocs();
+        },
+        'rol-codigo': async b => {
+            const id = b.dataset.id;
+            if (!await enlazar('rolCodigoAjax', { id_empleado: id }, 'Código enviado')) return;
+            const r = await Swal.fire({ title: 'Escriba el código', text: 'Lo enviamos al correo de su ficha de empleado. Vence en 10 minutos.', input: 'text', inputAttributes: { inputmode: 'numeric', maxlength: 10, autocomplete: 'one-time-code' }, showCancelButton: true, confirmButtonText: 'Verificar', cancelButtonText: 'Cancelar', allowOutsideClick: false, showLoaderOnConfirm: true,
+                preConfirm: async codigo => { try { await pedir('rolVerificarAjax', { id_empleado: id, codigo }); return true; } catch (e) { Swal.showValidationMessage(esc(e.message)); return false; } } });
+            if (r.isConfirmed) { listo('Rol enlazado'); enlacesListos = false; cargarEnlaces(); cargarSituacion(); listar(1); }
+        },
+        'rol-solicitar': async b => { if (await preguntar('¿Pedir aprobación a la empresa?', 'Quien administra los empleados verá su nombre, cédula y correo. No verá sus finanzas.', 'Sí, pedir')) enlazar('rolSolicitarAjax', { id_empleado: b.dataset.id }, 'Solicitud enviada'); },
+        'rol-quitar': async b => { if (await preguntar('¿Quitar el enlace con su rol?', 'Sus pagos dejarán de aparecer aquí. Para volver a enlazarlo hará falta otro código.', 'Sí, quitar')) enlazar('rolQuitarAjax', { id_empleado: b.dataset.id }, 'Enlace quitado'); },
         'sim-no': limpiarSim,
         'sim-si': () => abrirDeuda(JSON.parse($('mfSimResultado').dataset.deuda)),
         pagina: b => { const p = pagina + Number(b.dataset.paso); if (p >= 1 && p <= ultima) listar(p); }
@@ -463,18 +617,34 @@
         if (ev.target.id === 'mfExtra') {
             try { S.plan = (await pedir('planAjax', { extra: ev.target.value || 0 })).plan; $('mfPlan').innerHTML = pintarPlan(S.plan); } catch (e) { falla(e); }
         }
+        const x = ev.target.dataset;
+        if (x.enl) {
+            const caja = ev.target.closest('[data-tipo]'), e = E.empresas[caja.dataset.i], a = e[caja.dataset.tipo], v = c => caja.querySelector('[data-enl="' + c + '"]')?.value;
+            enlazar('guardarEnlaceAjax', { id_empresa: e.id_empresa, tipo: caja.dataset.tipo, modo: v('modo'), alcance: v('alcance') || a.alcance, desde: v('desde') || a.desde }, 'Guardado');
+        }
+        if (x.rolDesde) enlazar('rolDesdeAjax', { id_empleado: x.rolDesde, desde: ev.target.value }, 'Guardado');
+        if (x.doc) {
+            const d = docs[x.i];
+            const ok = await guardar('marcarDocumentoAjax', { documento: d.documento, id_documento: d.id, id_empresa: docsDe.id_empresa, [x.doc]: x.doc === 'incluido' ? (ev.target.checked ? 1 : 0) : ev.target.value }, null, 'Guardado');
+            if (!ok) listarDocs();
+        }
         if (ev.target.id === 'mfMovCat') $('mfCatNueva').classList.toggle('d-none', ev.target.value !== 'nueva');
         if (ev.target.id === 'mfDeudaTipo') ajustarDeuda();
         if (ev.target.id === 'mfSimTipo') ajustarSim();
         if (ev.target.id === 'mfMes' || ev.target.id === 'mfTipo') listar(1);
     });
     let espera;
+    $('mfDocsBuscar')?.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(listarDocs, 350); });
     $('mfBuscar').addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(() => listar(1), 350); });
 
     document.addEventListener('DOMContentLoaded', () => {
         window.CMG_initSort?.('mis-finanzas', (c, d, s) => { orden = s; listar(1); }, { sorts: orden, multi: true });
         // La pestaña se recuerda mientras dure la sesión del navegador (p. ej. al cambiar columnas, que recarga).
-        document.querySelectorAll('#mfTabs [data-mf-tab]').forEach(b => b.addEventListener('shown.bs.tab', () => sessionStorage.setItem('mf_tab', b.dataset.mfTab)));
+        document.querySelectorAll('#mfTabs [data-mf-tab]').forEach(b => b.addEventListener('shown.bs.tab', () => {
+            sessionStorage.setItem('mf_tab', b.dataset.mfTab);
+            if (b.dataset.mfTab === 'proximos') cargarIdeas();
+            if (b.dataset.mfTab === 'enlaces') cargarEnlaces();
+        }));
         const t = document.querySelector('#mfTabs [data-mf-tab="' + (sessionStorage.getItem('mf_tab') || '').replace(/[^a-z]/g, '') + '"]');
         if (t) bootstrap.Tab.getOrCreateInstance(t).show();
         ajustarSim();

@@ -306,7 +306,31 @@ class EmpleadosController extends BaseModuloController
             'idEmpresa'  => $idEmpresa,
             // Selects del modal de filtros: solo valores que la empresa usa en sus empleados.
             'opcionesFiltro' => $this->service->getOpcionesFiltroListado($idEmpresa),
+            // Usuarios que piden ver su rol en Mis Finanzas; los atiende quien administra a todos los empleados.
+            'solicitudesRol' => $perm['actualizar'] && !empty($perm['todo']) ? \App\Services\modulos\MisFinanzasEnlacesService::crear()->solicitudes($idEmpresa) : [],
         ] + $this->datosPanelCargaEmpleados());
+    }
+
+    /** Aprueba o rechaza que un usuario vea su rol de pagos en Mis Finanzas. */
+    public function resolverSolicitudRolAjax(): void
+    {
+        $this->requireActualizar();
+        header('Content-Type: application/json');
+        try {
+            if (empty($this->getPermisos()['todo'])) {
+                throw new \InvalidArgumentException('Esta acción necesita acceso total a los empleados.');
+            }
+            \App\Services\modulos\MisFinanzasEnlacesService::crear()->resolverSolicitud(
+                (int) $_SESSION['id_empresa'], (int) $_SESSION['id_usuario'], (int) ($_POST['id'] ?? 0), !empty($_POST['aprobar'])
+            );
+            echo json_encode(['ok' => true]);
+        } catch (\InvalidArgumentException $e) {
+            echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            echo json_encode(['ok' => false, 'error' => 'No se pudo completar la acción. Intente de nuevo.']);
+        }
+        exit;
     }
 
     public function searchAjax(): void

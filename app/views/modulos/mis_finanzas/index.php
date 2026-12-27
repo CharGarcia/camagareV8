@@ -6,6 +6,7 @@
  * @var array $perm
  * @var string $rutaModulo
  * @var bool $disponible      false si aún no se aplicó el SQL
+ * @var bool $conEnlaces      false si falta el SQL de la fase 2
  * @var array $categorias
  * @var array<string,string> $tiposDeuda
  * @var array<string,string> $clases
@@ -53,7 +54,9 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
         <div class="alert alert-warning">Falta aplicar en la base de datos el archivo <code>database/2026-12-27_mis_finanzas.sql</code>.</div>
     <?php else: ?>
     <ul class="nav nav-tabs mfin-tabs mb-3" id="mfTabs" role="tablist">
-        <?php foreach (['situacion' => ['bi-speedometer2', 'Mi situación'], 'movimientos' => ['bi-list-ul', 'Movimientos'], 'deudas' => ['bi-credit-card', 'Deudas'], 'simulador' => ['bi-question-circle', '¿Qué pasa si…?']] as $k => [$ico, $t]): ?>
+        <?php $pestanas = ['situacion' => ['bi-speedometer2', 'Mi situación'], 'movimientos' => ['bi-list-ul', 'Movimientos'], 'deudas' => ['bi-credit-card', 'Deudas'],
+            'simulador' => ['bi-question-circle', '¿Qué pasa si…?'], 'proximos' => ['bi-graph-up', 'Próximos meses']] + ($conEnlaces ? ['enlaces' => ['bi-link-45deg', 'Enlaces']] : []);
+        foreach ($pestanas as $k => [$ico, $t]): ?>
         <li class="nav-item" role="presentation">
             <button type="button" class="nav-link<?= $k === 'situacion' ? ' active' : '' ?>" id="mfTab-<?= $k ?>" data-bs-toggle="tab" data-bs-target="#mfPane-<?= $k ?>" data-mf-tab="<?= $k ?>" role="tab" aria-controls="mfPane-<?= $k ?>"><i class="bi <?= $ico ?> me-1"></i><?= $t ?></button>
         </li>
@@ -147,7 +150,28 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
                 <div class="col-lg-8" id="mfSimResultado" aria-live="polite"></div>
             </div>
         </div>
+
+        <div class="tab-pane fade" id="mfPane-proximos" role="tabpanel" aria-labelledby="mfTab-proximos">
+            <div class="row g-3"><div class="col-lg-7" id="mfProximos"></div><div class="col-lg-5" id="mfIdeas"></div></div>
+        </div>
+        <?php if ($conEnlaces): ?>
+        <div class="tab-pane fade" id="mfPane-enlaces" role="tabpanel" aria-labelledby="mfTab-enlaces"></div>
+        <?php endif; ?>
     </div>
+
+    <?php if ($conEnlaces): ?>
+    <!-- Documentos de un enlace -->
+    <div class="modal fade" id="mfModalDocs" tabindex="-1" aria-labelledby="mfDocsTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable"><div class="modal-content">
+            <div class="modal-header py-2"><h6 class="modal-title fw-bold" id="mfDocsTitulo"></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <input type="search" id="mfDocsBuscar" class="form-control form-control-sm mb-2" maxlength="100" placeholder="Buscar por nombre o número" aria-label="Buscar documento">
+                <div class="mfin-scroll"><table class="table table-sm small mb-0 align-middle"><thead><tr><th>Cuenta</th><th>Fecha</th><th>Documento</th><th class="text-end">Total</th><th>Categoría</th></tr></thead><tbody id="mfDocsFilas"></tbody></table></div>
+                <div class="form-text">Se muestran los 60 más recientes. Use el buscador para encontrar otros.</div>
+            </div>
+        </div></div>
+    </div>
+    <?php endif; ?>
 
     <?php if ($puedeGuardar): ?>
     <!-- Ingreso o gasto -->
@@ -253,7 +277,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
     <script>window.MIS_FINANZAS = <?= json_encode([
         'url' => $url, 'hoy' => date('Y-m-d'), 'categorias' => $categorias, 'orden' => json_decode($ordenJson, true),
         'perm' => ['crear' => (bool) $perm['crear'], 'actualizar' => (bool) $perm['actualizar'], 'eliminar' => (bool) $perm['eliminar']],
-        'tipos' => $tipos, 'tiposDeuda' => $tiposDeuda,
+        'tipos' => $tipos, 'tiposDeuda' => $tiposDeuda, 'enlaces' => $conEnlaces,
     ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;</script>
     <script src="<?= $base ?>/js/modulos/mis_finanzas.js?v=<?= asset_ver('/js/modulos/mis_finanzas.js') ?>"></script>
     <?php endif; ?>

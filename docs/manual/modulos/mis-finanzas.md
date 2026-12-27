@@ -5,8 +5,8 @@ categoria: Finanzas personales
 ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
-etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad
-version: 1.0
+etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar
+version: 1.1
 orden: 1
 estado: activo
 ---
@@ -94,12 +94,75 @@ Necesita el interés de todas sus deudas; si falta alguno, se lo pide.
 **Nada se guarda.** Si decide hacerlo, presione **Sí, la compré** y guarde la deuda con sus cuotas. Si no,
 **Solo era una consulta**.
 
+## Próximos meses
+
+Repite un mes normal suyo durante 3, 6, 12 o 24 meses y descuenta cada deuda hasta que termina. Muestra cuánto
+le quedaría o le faltaría cada mes, cuándo termina cada deuda y, si anotó sus ahorros, cuándo se acabarían.
+
+**Por cobrar** y **Compras por pagar** salen solo de referencia, según su vencimiento: no se suman, porque
+ya están en sus promedios.
+
+## Ideas para mejorar sus ingresos
+
+En **Próximos meses** verá cuánto le falta al mes y por semana para no gastar más de lo que gana o para
+ahorrar el 10 %. Si enlazó sus ventas, también:
+
+- Las ventas vencidas que puede cobrar.
+- Los clientes que compraban seguido y dejaron de hacerlo.
+
+Son ideas, no ingresos seguros. Para precios, productos y temporadas use el módulo **Pronósticos**.
+
+## Enlazar mis ventas y compras
+
+Así no anota dos veces lo que ya está en CaMaGaRe. Empieza apagado; se activa por empresa en **Enlaces**:
+
+| Opción | Qué hace |
+|---|---|
+| No enlazar | No toma nada |
+| Elegir una por una | Solo entran los documentos que usted marque |
+| Automático | Entran todos. En compras: solo las de **gasto personal**, o **todas** |
+
+Con **Elegir** o **Revisar** ve los documentos, quita los que no son suyos y cambia la categoría. La fecha
+indica desde cuándo se toman los cobros y pagos; puede ser hasta 12 meses atrás.
+
+- **Ventas** (facturas y recibos): cuenta lo **cobrado**, sin IVA. Lo que le deben sale aparte, en **Ventas por
+  cobrar**, y no se suma a su dinero.
+- **Compras** (y liquidaciones): cuenta lo **pagado**. En las de gasto personal, con IVA; en las del negocio,
+  sin IVA. Las que vencen este mes o ya vencieron se suman a lo que le falta pagar.
+- No cuentan los documentos anulados ni de pruebas, ni lo pagado con formas que no mueven dinero (anticipos
+  y cruces).
+- Si se corrige o anula el documento en su módulo, aquí cambia solo. **Mis Finanzas nunca modifica una
+  factura, compra, cobro o pago.**
+- Solo entran documentos que usted puede ver. Si pierde el acceso a la empresa, dejan de contar.
+
+Si la empresa es una **sociedad**, lo que vende es de la empresa, no suyo: anote mejor su sueldo o utilidades.
+
+## Enlazar mi rol de pagos
+
+Si hay un empleado activo con su cédula en una empresa de CaMaGaRe, lo verá en **Enlaces**. Como cualquiera
+puede escribir una cédula ajena, debe comprobar que es usted:
+
+1. **Enviar código**: llega al correo de su **ficha de empleado**, que puede ser distinto del de su usuario.
+   Vence en 10 minutos y admite 5 intentos.
+2. **Pedir aprobación a la empresa**: si no usa ese correo, está vacío o lo comparten varios empleados. La
+   empresa aprueba en **Empleados → Solicitudes** y nunca ve sus finanzas.
+
+Desde entonces entra solo lo que la empresa le **paga**: sueldo neto, quincenas, anticipos, décimos y
+utilidades. Un préstamo de la empresa no cuenta como ingreso; verá cuánto le falta por descontar. No lo
+anote como deuda, porque ya se resta de su sueldo.
+
+## Avisos
+
+- **Parece contado dos veces**: algo que anotó a mano también llegó enlazado. Elimine el que anotó.
+- **Se repite cada mes y además está enlazado**: marque el sueldo o la venta fija como **Ya no se repite**.
+- **También lo anotó el mes pasado**: con **Sí, repetir** queda como fijo.
+
 ## Permisos
 
 | Permiso | Qué permite |
 |---|---|
 | Ver | Abrir el módulo y consultar |
-| Crear | Anotar ingresos, gastos, deudas, pagos y ahorros |
+| Crear | Anotar ingresos, gastos, deudas, pagos y ahorros; activar y quitar enlaces |
 | Modificar | Corregir registros y dejar de repetir un fijo |
 | Eliminar | Eliminar registros y deudas |
 
@@ -107,10 +170,15 @@ Necesita el interés de todas sus deudas; si falta alguno, se lo pide.
 
 ## Integraciones con otros módulos
 
-Por ahora no se conecta con otros módulos: no crea facturas, ingresos, egresos ni asientos de la empresa.
+Solo lee, si usted lo activa: **Facturas de Venta**, **Recibos de Venta**, **Compras**, **Liquidaciones de
+Compra**, **Ingresos**, **Egresos** y **Roles de Pago**. No crea ni cambia nada en ellos.
 
 ## Errores frecuentes
 
+- **No aparece la pestaña Enlaces**: falta aplicar en la base `2026-12-28_mis_finanzas_enlaces.sql`.
+- **Mi venta enlazada no aparece**: revise que tenga un cobro registrado en Ingresos, desde la fecha del enlace.
+- **«El código es incorrecto o ya venció»**: pida otro. Se envían hasta 3 por hora.
+- **«La empresa no aprobó su solicitud»**: hable con quien administra los empleados, o use el código.
 - **«Falta aplicar en la base de datos el archivo…»**: el administrador del sistema debe ejecutar ese archivo.
 - **«La fecha no puede ser posterior a hoy»**: se anota lo que ya ocurrió. Para lo futuro use **Se repite cada mes**.
 - **«Con $… queda pagada»**: el pago es mayor que la deuda. Si debe más, corrija primero lo que debe.
@@ -122,4 +190,5 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.1** — Enlace con ventas, compras y rol de pagos; próximos meses, ideas para mejorar los ingresos y avisos de registros repetidos.
 - **1.0** — Versión inicial: registro, deudas, situación, valores sugeridos y consultas antes de comprar.

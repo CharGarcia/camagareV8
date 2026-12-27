@@ -27,6 +27,9 @@ class MisFinanzasRepository extends BaseRepository
         'monto'       => 'm.monto',
     ];
 
+    /** SELECT de los documentos enlazados (MisFinanzasEnlacesRepository::sqlMovimientos); '' = ninguno. */
+    private string $enlazados = '';
+
     public function __construct()
     {
         parent::__construct('mf_movimientos');
@@ -130,6 +133,26 @@ class MisFinanzasRepository extends BaseRepository
 
     // ─── Movimientos ───────────────────────────────────────────────────────
 
+    public function usarEnlazados(string $sql): void
+    {
+        $this->enlazados = $sql;
+    }
+
+    /** Lo anotado por la persona (:u) más lo enlazado, con las mismas columnas. Se usa como tabla «m». */
+    private function origen(): string
+    {
+        $propios = "SELECT id, tipo, id_categoria, id_fijo, id_deuda, fecha, periodo, monto, capital, interes, descripcion,
+                           NULL::varchar AS origen, NULL::varchar AS documento, NULL::int AS id_documento, NULL::int AS id_empresa, NULL::varchar AS empresa
+                      FROM mf_movimientos WHERE id_usuario = :u AND eliminado = false";
+        return '(' . $propios . ($this->enlazados !== '' ? " UNION ALL {$this->enlazados}" : '') . ') m';
+    }
+
+    /** Fecha del primer documento enlazado que cuenta, o null. */
+    public function inicioEnlazado(): ?string
+    {
+        return $this->enlazados === '' ? null : ($this->fila("SELECT MIN(z.fecha) AS f FROM ({$this->enlazados}) z", [])['f'] ?? null);
+    }
+
     public function movimiento(int $id, int $idUsuario): ?array
     {
         return $this->fila('SELECT id, tipo, id_categoria, id_fijo, id_deuda, fecha, periodo, monto, capital, interes, descripcion
@@ -161,11 +184,11 @@ class MisFinanzasRepository extends BaseRepository
     /** Movimientos de los meses desde $periodo ('YYYY-MM'), para los cálculos. */
     public function movimientosDesde(int $idUsuario, string $periodo): array
     {
-        return $this->filas("SELECT m.tipo, m.id_categoria, m.id_fijo, m.id_deuda, to_char(m.periodo, 'YYYY-MM') AS periodo,
-                                    m.monto, m.descripcion, d.tipo AS deuda_tipo
-                               FROM mf_movimientos m
+        return $this->filas("SELECT m.id, m.tipo, m.id_categoria, m.id_fijo, m.id_deuda, m.fecha, to_char(m.periodo, 'YYYY-MM') AS periodo,
+                                    m.monto, m.descripcion, d.tipo AS deuda_tipo, m.origen
+                               FROM {$this->origen()}
                                LEFT JOIN mf_deudas d ON d.id = m.id_deuda
-                              WHERE m.id_usuario = :u AND m.eliminado = false AND m.periodo >= :p",
+                              WHERE m.periodo >= :p",
             [':u' => $idUsuario, ':p' => $periodo . '-01']);
     }
 
@@ -182,7 +205,7 @@ class MisFinanzasRepository extends BaseRepository
     /** @return array{0:string, 1:array} WHERE y parámetros del listado */
     private function whereListado(int $idUsuario, string $buscar, string $mes, string $tipo): array
     {
-        $where = 'WHERE m.id_usuario = :u AND m.eliminado = false';
+        $where = 'WHERE true';
         $p = [':u' => $idUsuario];
         if ($mes !== '') {
             $where .= ' AND m.periodo = :mes';
@@ -209,7 +232,7 @@ class MisFinanzasRepository extends BaseRepository
     public function listado(int $idUsuario, string $buscar, string $mes, string $tipo, array $orden, int $pagina, int $porPagina): array
     {
         [$where, $p] = $this->whereListado($idUsuario, $buscar, $mes, $tipo);
-        $desde = 'FROM mf_movimientos m
+        $desde = 'FROM ' . $this->origen() . '
                   LEFT JOIN mf_categorias c ON c.id = m.id_categoria
                   LEFT JOIN mf_deudas d ON d.id = m.id_deuda ' . $where;
         $tot = $this->fila("SELECT COUNT(*) AS n,
@@ -219,6 +242,7 @@ class MisFinanzasRepository extends BaseRepository
         $orderBy = OrdenListado::clausula($orden, self::MAPA_ORDEN, 'm.fecha', 'm.id DESC');
         $limite = $porPagina > 0 ? ' LIMIT ' . $porPagina . ' OFFSET ' . max(0, ($pagina - 1) * $porPagina) : '';
         $rows = $this->filas("SELECT m.id, m.tipo, m.id_categoria, m.id_fijo, m.id_deuda, m.fecha, m.monto, m.capital, m.interes, m.descripcion,
+                                     m.origen, m.documento, m.id_documento, m.id_empresa, m.empresa,
                                      COALESCE(c.nombre, d.nombre) AS categoria, c.icono,
                                      CASE WHEN m.tipo = 'gasto' THEN d.nombre END AS tarjeta {$desde} {$orderBy}{$limite}", $p);
         return ['rows' => $rows, 'total' => (int) $tot['n'], 'ingresos' => (float) $tot['ingresos'], 'gastos' => (float) $tot['gastos'], 'pagos' => (float) $tot['pagos']];
@@ -227,8 +251,7 @@ class MisFinanzasRepository extends BaseRepository
     /** Meses con movimientos, para el filtro. */
     public function meses(int $idUsuario): array
     {
-        return array_column($this->filas("SELECT DISTINCT to_char(periodo, 'YYYY-MM') AS m FROM mf_movimientos
-                                           WHERE id_usuario = :u AND eliminado = false ORDER BY 1 DESC LIMIT 36", [':u' => $idUsuario]), 'm');
+        return array_column($this->filas("SELECT DISTINCT to_char(m.periodo, 'YYYY-MM') AS m FROM {$this->origen()} ORDER BY 1 DESC LIMIT 36", [':u' => $idUsuario]), 'm');
     }
 
     // ─── Fijos ─────────────────────────────────────────────────────────────

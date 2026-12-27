@@ -248,6 +248,54 @@ final class MisFinanzasCalculo
         return ($reserva === null || $reserva < $salidas * self::RESERVA_ROJO) ? 'proteger' : 'atacar';
     }
 
+    // ─── Próximos meses ────────────────────────────────────────────────────
+
+    /**
+     * Repite el mes típico $n veces y paga las deudas mes a mes: al terminar una, su cuota queda libre.
+     *
+     * @param float $gastos lo que gasta al mes SIN las cuotas (incluye lo que compra con tarjeta)
+     * @param list<array{id:int, nombre:string, saldo:float, tasa:?float, cuota:float, compras:float, desde:string}> $deudas
+     *        compras = lo que sigue comprando cada mes con esa tarjeta; desde = período del próximo pago
+     * @return array{meses:list<array{periodo:string, ingreso:float, gastos:float, cuotas:float, resultado:float, acumulado:float, deuda:float, terminan:list<string>}>, sin_dinero:?string}
+     *         sin_dinero = primer mes en que los ahorros ya no alcanzan
+     */
+    public static function proyectar(float $ingreso, float $gastos, array $deudas, float $ahorros, string $primero, int $n): array
+    {
+        $out = [];
+        $sin = null;
+        $acum = $ahorros;
+        for ($i = 0; $i < $n; $i++) {
+            $p = self::sumarMeses($primero, $i);
+            $cuotas = 0.0;
+            $terminan = [];
+            foreach ($deudas as &$d) {
+                if ($d['saldo'] <= 0 && $d['compras'] <= 0) {
+                    continue;
+                }
+                $habia = $d['saldo'] > 0;
+                $pago = 0.0;
+                $debe = round($d['saldo'] + self::interesMes($d['saldo'], $d['tasa']), 2);
+                if ($p >= $d['desde']) {
+                    $pago = min($d['cuota'], round($debe + $d['compras'], 2));
+                }
+                $d['saldo'] = round($debe + $d['compras'] - $pago, 2);
+                $cuotas += max(0.0, $pago - $d['compras']);   // lo comprado ya está en los gastos
+                if ($habia && $d['saldo'] <= 0) {
+                    $terminan[] = $d['nombre'];
+                }
+            }
+            unset($d);
+            $res = round($ingreso - $gastos - $cuotas, 2);
+            $acum = round($acum + $res, 2);
+            if ($acum < 0 && $sin === null) {
+                $sin = $p;
+            }
+            $out[] = ['periodo' => $p, 'ingreso' => round($ingreso, 2), 'gastos' => round($gastos, 2), 'cuotas' => round($cuotas, 2), 'resultado' => $res,
+                'acumulado' => $acum, 'deuda' => round(array_sum(array_column($deudas, 'saldo')), 2), 'terminan' => $terminan];
+        }
+        return ['meses' => $out, 'sin_dinero' => $sin];
+    }
+
     // ─── ¿Qué pasa si…? ────────────────────────────────────────────────────
 
     /**

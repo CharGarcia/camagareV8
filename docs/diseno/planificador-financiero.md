@@ -1,7 +1,7 @@
 # Mis Finanzas — Diseño
 
 > Documento de diseño para revisión. **No es el manual del usuario** y no se publica en
-> `/documentacion`. Fecha: 27-12-2026. Estado: **aprobado por el usuario el 27-12-2026; fase 1 (web) construida; fases 2 a 4 pendientes.**
+> `/documentacion`. Fecha: 27-12-2026. Estado: **aprobado por el usuario el 27-12-2026; fases 1 (web) y 2 (enlaces y próximos meses) construidas; fases 3 y 4 pendientes.**
 > Reemplaza la versión anterior del mismo día, que proponía una app y cuentas aparte: el usuario
 > aclaró que es **un módulo más del sistema, que también esté en la app CaMaGaRe actual**.
 
@@ -113,8 +113,8 @@ El sistema busca la **cédula del usuario** entre los empleados activos de todas
 coincide, le ofrece registrar solo su sueldo. Al aceptar:
 
 - Con cada rol **pagado** entra el neto como ingreso, en su fecha de pago; también quincenas, décimos y
-  utilidades. Los préstamos de la empresa se muestran como deuda, pero su cuota no se cuenta otra vez
-  como gasto, porque ya viene descontada del neto.
+  utilidades. De los préstamos de la empresa se muestra lo que falta por descontar, solo informativo: la
+  cuota ya viene descontada del neto.
 - **La coincidencia de cédula solo sugiere, no autoriza**: cada usuario escribe su cédula al registrarse
   y nadie la comprueba, así que otra persona podría poner la de un compañero y ver su sueldo.
 - **Confirmación**: código enviado al correo de la **ficha del empleado** (no tiene que ser igual al del
@@ -123,7 +123,8 @@ coincide, le ofrece registrar solo su sueldo. Al aceptar:
 - **Si no se puede usar ese correo** (sin acceso, vacío, equivocado o compartido por varios empleados),
   la solicitud va a la empresa: quien administra los empleados ve nombre, cédula y usuario, y aprueba o
   rechaza. La empresa nunca ve las finanzas de la persona.
-- El vínculo se guarda en `empleados.id_usuario_sistema`, que ya existe y hoy ninguna pantalla llena.
+- El vínculo se guarda en `mf_vinculos_rol`, no en `empleados.id_usuario_sistema`: ese campo cambiaría quién
+  figura como creador de las marcaciones de asistencia.
 - Mientras tanto el sueldo se anota a mano. Al enlazar, se avisa si uno anotado coincide con uno del rol.
 
 ## 4. Cálculo
@@ -226,8 +227,9 @@ Tablas nuevas, por `id_usuario`, con los campos de auditoría de CLAUDE.md §5:
 | `mf_movimientos` | Ingresos, gastos y pagos de deudas |
 | `mf_fijos` | Los que se repiten cada mes |
 | `mf_deudas` | Préstamos, tarjetas y compras a cuotas. Las cuotas y el saldo se **calculan**; no se guardan |
-| `mf_enlaces` | Fase 2. Por usuario y empresa: modo y fecha de inicio de ventas y compras |
+| `mf_enlaces` | Fase 2. Por usuario y empresa: modo y fecha de inicio de ventas, compras y rol |
 | `mf_enlaces_documentos` | Fase 2. Documento incluido o excluido y su categoría; único por usuario y documento |
+| `mf_vinculos_rol` | Fase 2. Comprobación de que el usuario es ese empleado: código o aprobación |
 
 Las metas de ahorro (`mf_metas`) se crean cuando se construya esa función.
 
