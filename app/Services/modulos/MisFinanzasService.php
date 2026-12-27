@@ -1,0 +1,691 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\modulos;
+
+use App\repositories\modulos\MisFinanzasRepository;
+use App\Rules\modulos\MisFinanzasRules;
+use App\Services\GuardadoUnicoService;
+use App\Services\LogSistemaService;
+use App\Services\modulos\MisFinanzasCalculo as Calc;
+
+/**
+ * Mis Finanzas: finanzas personales de cada usuario.
+ *
+ * - Todo se pide por $idUsuario (el de la sesión). Ningún nivel ve los datos de otra persona.
+ * - La auditoría registra la acción y el id, nunca montos ni descripciones: log_sistema lo consulta
+ *   el superadministrador.
+ * - La situación se calcula al pedirla; no se guarda ningún total. Por eso anotar algo con fecha
+ *   pasada la corrige sola.
+ */
+class MisFinanzasService
+{
+    /** Meses completos que se promedian. */
+    private const MESES_BASE = 6;
+
+    public function __construct(
+        private MisFinanzasRepository $repo,
+        private MisFinanzasRules $rules,
+        private LogSistemaService $log,
+        private GuardadoUnicoService $unico,
+        private string $hoy
+    ) {
+    }
+
+    /** @param string|null $hoy 'Y-m-d'; solo lo fijan las pruebas */
+    public static function crear(?string $hoy = null): self
+    {
+        return new self(new MisFinanzasRepository(), new MisFinanzasRules(), new LogSistemaService(), new GuardadoUnicoService(), $hoy ?? date('Y-m-d'));
+    }
+
+    public function disponible(): bool
+    {
+        return $this->repo->disponible();
+    }
+
+    private function periodoActual(): string
+    {
+        return substr($this->hoy, 0, 7);
+    }
+
+    /** Transacción + candado por persona + auditoría sin datos privados. $fn devuelve [accion, tabla, id]. */
+    private function escribir(int $idUsuario, callable $fn): int
+    {
+        $this->repo->beginTransaction();
+        try {
+            $this->repo->bloquear($idUsuario);
+            [$accion, $tabla, $id] = $fn();
+            if ($accion !== null) {
+                $this->log->registrar($idUsuario, null, $accion, $tabla, $id);
+            }
+            $this->repo->commit();
+            return $id;
+        } catch (\Throwable $e) {
+            $this->repo->rollBack();
+            throw $e;
+        }
+    }
+
+    /** Igual que escribir(), pero un reintento con la misma clave devuelve lo ya creado (CLAUDE.md §8). */
+    private function crearUnaVez(int $idUsuario, int $idEmpresa, string $token, string $que, callable $fn): int
+    {
+        return $this->escribir($idUsuario, function () use ($idUsuario, $idEmpresa, $token, $que, $fn): array {
+            $modulo = 'mis_finanzas_' . $que;
+            if ($previo = $this->unico->previo($token, $idEmpresa, $modulo)) {
+                return [null, '', $previo['id_registro']];
+            }
+            $r = $fn();
+            $this->unico->registrar($token, $idEmpresa, $modulo, $r[2], null, $idUsuario);
+            return $r;
+        });
+    }
+
+    private static function noExiste(): never
+    {
+        throw new \InvalidArgumentException('No se encontró el registro. Actualice la página.');
+    }
+
+    // ─── Catálogos ─────────────────────────────────────────────────────────
+
+    public function categorias(int $idUsuario): array
+    {
+        return $this->repo->categorias($idUsuario);
+    }
+
+    public function crearCategoria(int $idUsuario, array $d): int
+    {
+        $tipo   = $this->rules->opcion($d['tipo'] ?? '', ['ingreso' => 1, 'gasto' => 1], 'Indique si es de ingreso o de gasto.');
+        $nombre = $this->rules->nombre($d['nombre'] ?? '', 60);
+        $clase  = $tipo === 'gasto' ? $this->rules->opcion($d['clase'] ?? '', MisFinanzasRules::CLASES, 'Indique si es un gasto que se puede bajar.') : null;
+        return $this->escribir($idUsuario, function () use ($idUsuario, $tipo, $nombre, $clase): array {
+            // Ya existe con ese nombre (general o propia): se usa esa.
+            if ($c = $this->repo->categoriaPorNombre($tipo, $nombre, $idUsuario)) {
+                return [null, '', (int) $c['id']];
+            }
+            return ['CREAR', 'mf_categorias', $this->repo->crearCategoria($idUsuario, ['tipo' => $tipo, 'clase' => $clase, 'nombre' => $nombre, 'icono' => 'bi-tag'])];
+        });
+    }
+
+    public function guardarReserva(int $idUsuario, mixed $valor): void
+    {
+        $v = trim((string) $valor) === '' ? null : $this->rules->monto($valor, 'sus ahorros', true);
+        $this->escribir($idUsuario, fn (): array => ['ACTUALIZAR', 'mf_perfil', $this->repo->guardarReserva($idUsuario, $v)]);
+    }
+
+    // ─── Movimientos ───────────────────────────────────────────────────────
+
+    public function listado(int $idUsuario, string $buscar, string $mes, string $tipo, array $orden, int $pagina, int $porPagina): array
+    {
+        $mes  = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $mes) ? $mes : '';
+        $tipo = in_array($tipo, ['ingreso', 'gasto', 'pago'], true) ? $tipo : '';
+        return $this->repo->listado($idUsuario, $buscar, $mes, $tipo, $orden, $pagina, $porPagina);
+    }
+
+    public function meses(int $idUsuario): array
+    {
+        return $this->repo->meses($idUsuario);
+    }
+
+    private function tarjetaPropia(mixed $id, int $idUsuario): ?int
+    {
+        $id = (int) $id;
+        if ($id <= 0) {
+            return null;
+        }
+        $t = $this->repo->deuda($id, $idUsuario);
+        if (!$t || $t['tipo'] !== 'tarjeta') {
+            throw new \InvalidArgumentException('Elija una de sus tarjetas.');
+        }
+        return $id;
+    }
+
+    /** Crea o modifica un ingreso o un gasto. Con «repetir» queda además como fijo de cada mes. */
+    public function guardarMovimiento(int $idUsuario, int $idEmpresa, array $d): int
+    {
+        $id    = (int) ($d['id'] ?? 0);
+        $tipo  = $this->rules->opcion($d['tipo'] ?? '', ['ingreso' => 1, 'gasto' => 1], 'Indique si es un ingreso o un gasto.');
+        $monto = $this->rules->monto($d['monto'] ?? null);
+        $fecha = $this->rules->fechaOcurrida($d['fecha'] ?? '', $this->hoy);
+        $desc  = $this->rules->texto($d['descripcion'] ?? null, 200);
+        $repetir = !empty($d['repetir']);
+
+        $guardar = function () use ($id, $idUsuario, $tipo, $monto, $fecha, $desc, $repetir, $d): array {
+            $cat = $this->repo->categoria((int) ($d['id_categoria'] ?? 0), $idUsuario);
+            if (!$cat || $cat['tipo'] !== $tipo) {
+                throw new \InvalidArgumentException($tipo === 'ingreso' ? 'Elija de dónde viene el ingreso.' : 'Elija en qué lo gastó.');
+            }
+            $antes = null;
+            if ($id > 0) {
+                $antes = $this->repo->movimiento($id, $idUsuario) ?? self::noExiste();
+                if ($antes['tipo'] !== $tipo) {
+                    throw new \InvalidArgumentException('El pago de una deuda no se modifica: elimínelo y regístrelo de nuevo.');
+                }
+            }
+            // En la edición se respeta la tarjeta anterior aunque ya la haya eliminado de sus deudas.
+            $tarjeta = $tipo !== 'gasto' ? null
+                : ($antes && (int) $antes['id_deuda'] > 0 && (int) $antes['id_deuda'] === (int) ($d['id_tarjeta'] ?? 0)
+                    ? (int) $antes['id_deuda'] : $this->tarjetaPropia($d['id_tarjeta'] ?? 0, $idUsuario));
+            $datos = ['id_categoria' => (int) $cat['id'], 'id_deuda' => $tarjeta, 'fecha' => $fecha, 'monto' => $monto, 'descripcion' => $desc];
+            // El de un fijo conserva el mes que confirmó, aunque se haya pagado en otro.
+            if (!$antes || !$antes['id_fijo']) {
+                $datos['periodo'] = substr($fecha, 0, 7) . '-01';
+                if ($repetir) {
+                    $datos['id_fijo'] = $this->repo->crearFijo($idUsuario, [
+                        'tipo' => $tipo, 'id_categoria' => (int) $cat['id'], 'id_deuda' => $tarjeta, 'descripcion' => $desc,
+                        'monto' => $monto, 'dia' => (int) substr($fecha, 8, 2), 'desde' => $datos['periodo'],
+                    ]);
+                }
+            }
+            if ($antes) {
+                $this->repo->actualizarMovimiento($id, $idUsuario, $datos);
+                return ['ACTUALIZAR', 'mf_movimientos', $id];
+            }
+            return ['CREAR', 'mf_movimientos', $this->repo->crearMovimiento($idUsuario, $datos + ['tipo' => $tipo])];
+        };
+        return $id > 0
+            ? $this->escribir($idUsuario, $guardar)
+            : $this->crearUnaVez($idUsuario, $idEmpresa, (string) ($d['token_guardado'] ?? ''), 'mov', $guardar);
+    }
+
+    public function eliminarMovimiento(int $idUsuario, int $id): void
+    {
+        $this->escribir($idUsuario, function () use ($idUsuario, $id): array {
+            $this->repo->eliminarMovimiento($id, $idUsuario) || self::noExiste();
+            return ['ELIMINAR', 'mf_movimientos', $id];
+        });
+    }
+
+    // ─── Fijos ─────────────────────────────────────────────────────────────
+
+    public function fijos(int $idUsuario): array
+    {
+        $p = $this->periodoActual();
+        return array_values(array_filter($this->repo->fijos($idUsuario), static fn (array $f): bool => $f['hasta'] === null || $f['hasta'] >= $p));
+    }
+
+    /** Confirma el fijo de un mes. $d['omitir'] = «este mes no». */
+    public function confirmarFijo(int $idUsuario, array $d): int
+    {
+        $periodo = $this->rules->periodo($d['periodo'] ?? '', $this->periodoActual());
+        $omitir  = !empty($d['omitir']);
+        return $this->escribir($idUsuario, function () use ($idUsuario, $d, $periodo, $omitir): array {
+            $f = $this->repo->fijo((int) ($d['id'] ?? 0), $idUsuario) ?? self::noExiste();
+            if ($periodo < $f['desde'] || ($f['hasta'] !== null && $periodo > $f['hasta'])) {
+                throw new \InvalidArgumentException('Ese registro no corresponde a este mes.');
+            }
+            if ($this->repo->fijoRegistrado((int) $f['id'], $idUsuario, $periodo)) {
+                throw new \InvalidArgumentException('Ya estaba registrado en este mes; no se creó otro.');
+            }
+            $id = $this->repo->crearMovimiento($idUsuario, [
+                'tipo' => $f['tipo'], 'id_categoria' => (int) $f['id_categoria'], 'id_fijo' => (int) $f['id'],
+                'id_deuda' => $f['id_deuda'] !== null ? (int) $f['id_deuda'] : null,
+                'fecha' => $omitir ? $this->hoy : $this->rules->fechaOcurrida($d['fecha'] ?? $this->hoy, $this->hoy),
+                'periodo' => $periodo . '-01', 'monto' => $omitir ? 0 : $this->rules->monto($d['monto'] ?? null),
+                'descripcion' => $f['descripcion'],
+            ]);
+            return ['CREAR', 'mf_movimientos', $id];
+        });
+    }
+
+    public function guardarFijo(int $idUsuario, array $d): void
+    {
+        $monto = $this->rules->monto($d['monto'] ?? null);
+        $dia = (int) ($d['dia'] ?? 0);
+        if ($dia < 1 || $dia > 31) {
+            throw new \InvalidArgumentException('El día debe estar entre 1 y 31.');
+        }
+        $id = (int) ($d['id'] ?? 0);
+        $this->escribir($idUsuario, function () use ($idUsuario, $id, $monto, $dia, $d): array {
+            $this->repo->actualizarFijo($id, $idUsuario, ['monto' => $monto, 'dia' => $dia, 'descripcion' => $this->rules->texto($d['descripcion'] ?? null, 200)]) || self::noExiste();
+            return ['ACTUALIZAR', 'mf_fijos', $id];
+        });
+    }
+
+    /** Deja de repetirse; lo ya registrado se conserva. */
+    public function terminarFijo(int $idUsuario, int $id): void
+    {
+        $this->escribir($idUsuario, function () use ($idUsuario, $id): array {
+            $f = $this->repo->fijo($id, $idUsuario) ?? self::noExiste();
+            $p = $this->periodoActual();
+            $hasta = $this->repo->fijoRegistrado($id, $idUsuario, $p) ? $p : Calc::sumarMeses($p, -1);
+            if ($hasta < $f['desde']) {
+                $this->repo->eliminarFijo($id, $idUsuario);
+                return ['ELIMINAR', 'mf_fijos', $id];
+            }
+            $this->repo->actualizarFijo($id, $idUsuario, ['hasta' => $hasta . '-01']);
+            return ['ACTUALIZAR', 'mf_fijos', $id];
+        });
+    }
+
+    // ─── Deudas ────────────────────────────────────────────────────────────
+
+    public function guardarDeuda(int $idUsuario, int $idEmpresa, array $d): int
+    {
+        $id     = (int) ($d['id'] ?? 0);
+        $tipo   = $this->rules->opcion($d['tipo'] ?? '', MisFinanzasRules::TIPOS_DEUDA, 'Elija qué tipo de deuda es.');
+        $nombre = $this->rules->nombre($d['nombre'] ?? '', 80);
+        $saldo  = $this->rules->monto($d['saldo'] ?? null, 'lo que debe', $tipo === 'tarjeta' || $id > 0);
+        $tasa   = $this->rules->tasa($d['tasa'] ?? null);
+        $pago   = $this->rules->fecha($d['proximo_pago'] ?? '');
+        $p      = $this->periodoActual();
+        if ($pago < $p . '-01' || substr($pago, 0, 7) > Calc::sumarMeses($p, 12)) {
+            throw new \InvalidArgumentException('El próximo pago debe ser de este mes en adelante, hasta un año.');
+        }
+        if (trim((string) ($d['cuota'] ?? '')) !== '') {
+            $cuota = $this->rules->monto($d['cuota'], 'lo que paga al mes');
+        } elseif ($tipo !== 'tarjeta' && trim((string) ($d['plazo'] ?? '')) !== '') {
+            $cuota = max(0.01, Calc::cuotaFija($saldo, $tasa, $this->rules->plazo($d['plazo'])));
+        } else {
+            throw new \InvalidArgumentException($tipo === 'tarjeta' ? 'Escriba cuánto paga al mes por la tarjeta.' : 'Escriba la cuota mensual o cuántas cuotas faltan.');
+        }
+        $datos = ['nombre' => $nombre, 'saldo_inicial' => $saldo, 'tasa_anual' => $tasa, 'cuota' => $cuota, 'primer_pago' => $pago];
+        if ($id <= 0) {
+            return $this->crearUnaVez($idUsuario, $idEmpresa, (string) ($d['token_guardado'] ?? ''), 'deuda',
+                fn (): array => ['CREAR', 'mf_deudas', $this->repo->crearDeuda($idUsuario, $datos + ['tipo' => $tipo])]);
+        }
+        return $this->escribir($idUsuario, function () use ($idUsuario, $id, $tipo, $saldo, $datos): array {
+            $a = $this->repo->deuda($id, $idUsuario) ?? self::noExiste();
+            if ($a['tipo'] !== $tipo) {
+                throw new \InvalidArgumentException('El tipo de deuda no se puede cambiar.');
+            }
+            // La persona corrige lo que debe HOY; se ajusta el inicial para que sus pagos sigan cuadrando.
+            $datos['saldo_inicial'] = round((float) $a['saldo_inicial'] + $saldo - (float) $a['saldo'], 2);
+            $this->repo->actualizarDeuda($id, $idUsuario, $datos);
+            return ['ACTUALIZAR', 'mf_deudas', $id];
+        });
+    }
+
+    public function eliminarDeuda(int $idUsuario, int $id): void
+    {
+        $this->escribir($idUsuario, function () use ($idUsuario, $id): array {
+            if ($this->repo->tarjetaEnFijos($id, $idUsuario, $this->periodoActual())) {
+                throw new \InvalidArgumentException('Hay gastos que se repiten cada mes con esta tarjeta. Primero quítelos en «Se repiten cada mes».');
+            }
+            $this->repo->eliminarDeuda($id, $idUsuario) || self::noExiste();
+            return ['ELIMINAR', 'mf_deudas', $id];
+        });
+    }
+
+    /**
+     * Interés estimado del mes. En una tarjeta, lo comprado este mes y el anterior todavía no paga
+     * interés: quien cancela el total cada mes no debe quedar con un saldo por intereses.
+     */
+    private function interesDeuda(array $d, float $saldo, string $periodo, array $compras): float
+    {
+        if ($d['tipo'] === 'tarjeta') {
+            foreach ($compras as $mes => $v) {
+                $saldo -= $mes >= Calc::sumarMeses($periodo, -1) ? $v : 0;
+            }
+        }
+        return Calc::interesMes($saldo, $d['tasa_anual'] !== null ? (float) $d['tasa_anual'] : null);
+    }
+
+    public function pagarDeuda(int $idUsuario, int $idEmpresa, array $d): int
+    {
+        $periodo = $this->rules->periodo($d['periodo'] ?? '', $this->periodoActual());
+        $monto   = $this->rules->monto($d['monto'] ?? null, 'el pago');
+        $fecha   = $this->rules->fechaOcurrida($d['fecha'] ?? '', $this->hoy);
+        return $this->crearUnaVez($idUsuario, $idEmpresa, (string) ($d['token_guardado'] ?? ''), 'pago', function () use ($idUsuario, $d, $periodo, $monto, $fecha): array {
+            $x = $this->repo->deuda((int) ($d['id'] ?? 0), $idUsuario) ?? self::noExiste();
+            $saldo = (float) $x['saldo'];
+            if ($saldo <= 0) {
+                throw new \InvalidArgumentException('Esta deuda ya está pagada.');
+            }
+            // Un segundo pago en el mismo mes es un abono: va completo al capital.
+            $interes = isset($this->repo->mesesPagados($idUsuario)[(int) $x['id']][$periodo]) ? 0.0
+                : $this->interesDeuda($x, $saldo, $periodo, $this->tarjetas($idUsuario)[(int) $x['id']]['gasto'] ?? []);
+            $total = round($saldo + $interes, 2);
+            if ($monto > $total) {
+                throw new \InvalidArgumentException('Con $' . number_format($total, 2) . ' queda pagada. Si debe más, corrija primero lo que debe.');
+            }
+            return ['CREAR', 'mf_movimientos', $this->repo->crearMovimiento($idUsuario, [
+                'tipo' => 'pago', 'id_deuda' => (int) $x['id'], 'fecha' => $fecha, 'periodo' => $periodo . '-01',
+                'monto' => $monto, 'interes' => $interes, 'capital' => round($monto - $interes, 2), 'descripcion' => $this->rules->texto($d['descripcion'] ?? null, 200),
+            ])];
+        });
+    }
+
+    /** @return array<int, array{gasto?:array<string,float>, pago?:array<string,float>}> por tarjeta y mes */
+    private function tarjetas(int $idUsuario): array
+    {
+        $t = [];
+        foreach ($this->repo->movimientosTarjetas($idUsuario) as $r) {
+            $t[(int) $r['id_deuda']][$r['tipo']][$r['periodo']] = (float) $r['monto'];
+        }
+        return $t;
+    }
+
+    // ─── Situación ─────────────────────────────────────────────────────────
+
+    /** Todo lo que muestra «Mi situación» y «Deudas». */
+    public function situacion(int $idUsuario): array
+    {
+        $P       = $this->periodoActual();
+        $desde   = Calc::sumarMeses($P, -self::MESES_BASE);
+        $cats    = array_column($this->repo->categorias($idUsuario), null, 'id');
+        $fijos   = $this->repo->fijos($idUsuario);
+        $deudas  = $this->repo->deudas($idUsuario);
+        $movs    = $this->repo->movimientosDesde($idUsuario, $desde);
+        $tarj    = $this->tarjetas($idUsuario);
+        $pagados = $this->repo->mesesPagados($idUsuario);
+        $reserva = $this->repo->reserva($idUsuario);
+        $inicio  = $this->repo->inicio($idUsuario);
+
+        // ── 1. Lo registrado, por mes ──
+        $vacio = ['ingresos' => 0.0, 'gastos' => [], 'pagos' => 0.0, 'n' => 0];
+        $mes = [];
+        for ($i = 0; $i <= self::MESES_BASE; $i++) {
+            $mes[Calc::sumarMeses($desde, $i)] = $vacio;
+        }
+        $fijoHecho = [];
+        foreach ($movs as $m) {
+            if (!isset($mes[$m['periodo']])) {
+                continue;
+            }
+            $r = &$mes[$m['periodo']];
+            $r['n']++;
+            $v = (float) $m['monto'];
+            if ($m['id_fijo']) {
+                $fijoHecho[(int) $m['id_fijo']][$m['periodo']] = true;
+            }
+            if ($m['tipo'] === 'ingreso') {
+                $r['ingresos'] += $v;
+            } elseif ($m['tipo'] === 'gasto') {
+                $r['gastos'][(int) $m['id_categoria']] = ($r['gastos'][(int) $m['id_categoria']] ?? 0) + $v;
+            } elseif ($m['deuda_tipo'] !== 'tarjeta') {
+                $r['pagos'] += $v;   // los de tarjeta se cuentan abajo, sin duplicar lo comprado
+            }
+            unset($r);
+        }
+        $registrado = $mes[$P];
+
+        // ── 2. Lo que falta confirmar: fijos y cuotas ──
+        $pend = [];
+        $porRecibir = 0.0;
+        foreach ($fijos as $f) {
+            foreach (array_keys($mes) as $p) {
+                if ($p < $f['desde'] || ($f['hasta'] !== null && $p > $f['hasta']) || isset($fijoHecho[(int) $f['id']][$p])) {
+                    continue;
+                }
+                $v = (float) $f['monto'];
+                $pend[] = ['que' => 'fijo', 'id' => (int) $f['id'], 'tipo' => $f['tipo'], 'nombre' => $f['descripcion'] ?? $f['categoria'],
+                    'icono' => $f['icono'], 'monto' => $v, 'periodo' => $p, 'fecha' => Calc::fechaEn($p, (int) $f['dia'])];
+                if ($f['tipo'] === 'ingreso') {
+                    $mes[$p]['ingresos'] += $v;
+                    $porRecibir += $p === $P ? $v : 0;
+                } else {
+                    $mes[$p]['gastos'][(int) $f['id_categoria']] = ($mes[$p]['gastos'][(int) $f['id_categoria']] ?? 0) + $v;
+                    if ($f['id_deuda'] !== null) {
+                        $tarj[(int) $f['id_deuda']]['gasto'][$p] = ($tarj[(int) $f['id_deuda']]['gasto'][$p] ?? 0) + $v;
+                    }
+                }
+            }
+        }
+        $lista = [];
+        foreach ($deudas as $d) {
+            $id = (int) $d['id'];
+            $saldo = round((float) $d['saldo'], 2);
+            $cuota = (float) $d['cuota'];
+            $primero = substr($d['primer_pago'], 0, 7);
+            $resta = $saldo;
+            foreach (array_keys($mes) as $p) {
+                if ($resta <= 0 || $p < $primero || isset($pagados[$id][$p])) {
+                    continue;
+                }
+                $i = $this->interesDeuda($d, $resta, $p, $tarj[$id]['gasto'] ?? []);
+                $v = min($cuota, round($resta + $i, 2));
+                $resta = round($resta + $i - $v, 2);
+                $pend[] = ['que' => 'deuda', 'id' => $id, 'tipo' => 'pago', 'nombre' => $d['nombre'], 'icono' => 'bi-credit-card',
+                    'monto' => $v, 'periodo' => $p, 'fecha' => Calc::fechaEn($p, (int) substr($d['primer_pago'], 8, 2))];
+                if ($d['tipo'] === 'tarjeta') {
+                    $tarj[$id]['pago'][$p] = ($tarj[$id]['pago'][$p] ?? 0) + $v;
+                } else {
+                    $mes[$p]['pagos'] += $v;
+                }
+            }
+            $prox = max($P, $primero);
+            while (isset($pagados[$id][$prox])) {
+                $prox = Calc::sumarMeses($prox, 1);
+            }
+            $am = $saldo > 0 ? Calc::amortizar($saldo, (float) $d['tasa_anual'], $cuota) : ['meses' => 0, 'interes' => 0.0];
+            $lista[] = [
+                'id' => $id, 'tipo' => $d['tipo'], 'nombre' => $d['nombre'], 'saldo' => $saldo, 'cuota' => $cuota,
+                'tasa' => $d['tasa_anual'] !== null ? (float) $d['tasa_anual'] : null,
+                'proximo_pago' => Calc::fechaEn($prox, (int) substr($d['primer_pago'], 8, 2)),
+                'meses' => $am['meses'], 'interes' => $am['interes'],
+                'termina' => $am['meses'] ? Calc::sumarMeses($prox, $am['meses'] - 1) : null,
+            ];
+        }
+        foreach ($tarj as $t) {
+            foreach (Calc::pagosTarjeta($t['gasto'] ?? [], $t['pago'] ?? []) as $p => $v) {
+                if (isset($mes[$p])) {
+                    $mes[$p]['pagos'] += $v;
+                }
+            }
+        }
+        usort($pend, static fn (array $a, array $b): int => [$a['fecha'], $a['que'], $a['id']] <=> [$b['fecha'], $b['que'], $b['id']]);
+        foreach ($pend as &$x) {
+            $x['vencido'] = $x['fecha'] < $this->hoy;
+        }
+        unset($x);
+
+        // ── 3. Mes típico y semáforo ──
+        $base = $this->mesTipico($movs, $fijos, $lista, $inicio);
+        $sem  = Calc::semaforo($base['ingreso'], $base['salidas'], $base['cuotas'], $reserva);
+
+        $hist = [];
+        foreach ($mes as $p => $r) {
+            if ($p === $P || ($inicio !== null && $p >= substr($inicio, 0, 7))) {
+                $s = array_sum($r['gastos']) + $r['pagos'];
+                $hist[] = ['periodo' => $p, 'ingresos' => round($r['ingresos'], 2), 'salidas' => round($s, 2), 'resultado' => round($r['ingresos'] - $s, 2)];
+            }
+        }
+        $act = $mes[$P];
+        $gastos = [];
+        foreach ($act['gastos'] as $idCat => $v) {
+            if ($v > 0) {
+                $gastos[] = ['nombre' => $cats[$idCat]['nombre'] ?? 'Otros', 'icono' => $cats[$idCat]['icono'] ?? 'bi-tag', 'monto' => round($v, 2)];
+            }
+        }
+        if ($act['pagos'] > 0) {
+            $gastos[] = ['nombre' => 'Cuotas y tarjetas', 'icono' => 'bi-credit-card', 'monto' => round($act['pagos'], 2)];
+        }
+        usort($gastos, static fn (array $a, array $b): int => $b['monto'] <=> $a['monto']);
+        $salidas = array_sum(array_column($gastos, 'monto'));
+
+        // ── 4. Sugerencias ──
+        $lineas = [];
+        foreach ($base['gastos'] as $idCat => $v) {
+            $lineas[] = ['clave' => 'c' . $idCat, 'clase' => $cats[$idCat]['clase'] ?? 'fija', 'monto' => round($v, 2), 'nombre' => $cats[$idCat]['nombre'] ?? 'Otros'];
+        }
+        foreach ($base['deudas'] as $idD => $x) {
+            $lineas[] = ['clave' => 'd' . $idD, 'clase' => 'fija', 'monto' => round($x['monto'], 2), 'nombre' => $x['nombre']];
+        }
+        usort($lineas, static fn (array $a, array $b): int => $b['monto'] <=> $a['monto']);
+        $sug = Calc::sugerir($base['ingreso'], $lineas);
+        $falta = $sug['meta'] === 'equilibrio' ? $sug['falta'] : 0.0;
+
+        return [
+            'vacio'      => $inicio === null && !$deudas && !$fijos,
+            'preliminar' => $base['meses'] === 0,
+            'dias'       => $inicio !== null ? (int) ((strtotime($this->hoy) - strtotime($inicio)) / 86400) + 1 : 0,
+            'meses_base' => $base['meses'],
+            'semaforo'   => $sem,
+            'mes'        => [
+                'periodo' => $P, 'ingresos' => round($act['ingresos'], 2), 'por_recibir' => round($porRecibir, 2), 'salidas' => round($salidas, 2),
+                'por_pagar' => round(array_sum(array_map(static fn (array $x): float => $x['tipo'] !== 'ingreso' && $x['periodo'] === $P ? $x['monto'] : 0.0, $pend)), 2),
+                'resultado' => round($act['ingresos'] - $salidas, 2),
+            ],
+            'tipico'     => ['ingreso' => $base['ingreso'], 'salidas' => $base['salidas'], 'cuotas' => $base['cuotas'], 'resultado' => $sem['resultado']],
+            'gastos'     => $gastos,
+            'pendientes' => $pend,
+            'reserva'    => $reserva,
+            'historia'   => $hist,
+            'sugerencia' => ['meta' => $sug['meta'], 'falta' => $sug['falta'], 'total' => $sug['total'],
+                'lineas' => array_map(static fn (array $l): array => ['nombre' => $l['nombre'], 'hoy' => $l['monto'], 'sugerido' => $sug['sugerido'][$l['clave']]], $lineas)],
+            'avisos'     => $this->avisos($registrado, $base, $cats, $lista),
+            'deudas'     => $lista,
+            'plan'       => $this->plan($lista, max(0.0, floor($sem['resultado']))),
+            'etapa'      => array_filter($lista, static fn (array $d): bool => $d['saldo'] > 0) && $sem['estado'] !== null
+                ? Calc::etapaDeudas($sem['resultado'], $falta, $reserva, $base['salidas']) : null,
+        ];
+    }
+
+    /**
+     * Un mes normal de la persona: los fijos y cuotas vigentes, más el promedio de lo variable en los
+     * meses completos (ingresos variables: la mediana, para que un mes excepcional no engañe). Sin
+     * meses completos usa lo que va del mes, y el resultado se muestra como preliminar.
+     *
+     * @return array{ingreso:float, salidas:float, cuotas:float, gastos:array<int,float>, deudas:array<int,array>, promedio:array<int,float>, meses:int}
+     */
+    private function mesTipico(array $movs, array $fijos, array $deudas, ?string $inicio): array
+    {
+        $P = $this->periodoActual();
+        $vigentes = array_filter($fijos, static fn (array $f): bool => $f['desde'] <= $P && ($f['hasta'] === null || $f['hasta'] >= $P));
+
+        // Un mes cuenta como completo si se empezó a registrar en su primera semana y tiene algo anotado.
+        $primero = $inicio === null ? null : ((int) substr($inicio, 8, 2) <= 7 ? substr($inicio, 0, 7) : Calc::sumarMeses(substr($inicio, 0, 7), 1));
+        $completos = [];
+        foreach ($movs as $m) {
+            if ($primero !== null && $m['periodo'] >= $primero && $m['periodo'] < $P) {
+                $completos[$m['periodo']] = true;
+            }
+        }
+        $usar = $completos ?: [$P => true];
+
+        $clave = static fn (?string $t): string => mb_strtolower(trim((string) $t));
+        $ingresos = array_fill_keys(array_keys($usar), 0.0);
+        $gastos = $compras = [];
+        foreach ($movs as $m) {
+            if (!isset($usar[$m['periodo']]) || $m['id_fijo'] || $m['tipo'] === 'pago') {
+                continue;
+            }
+            $v = (float) $m['monto'];
+            foreach ($vigentes as $f) {
+                // Lo mismo que hoy es fijo, anotado suelto antes de marcarlo: ya está en el fijo.
+                if ($f['tipo'] === $m['tipo'] && (int) $f['id_categoria'] === (int) $m['id_categoria'] && $f['desde'] > $m['periodo']
+                    && $clave($f['descripcion']) === $clave($m['descripcion']) && abs($v - (float) $f['monto']) <= (float) $f['monto'] * 0.2) {
+                    continue 2;
+                }
+            }
+            if ($m['tipo'] === 'ingreso') {
+                $ingresos[$m['periodo']] += $v;
+                continue;
+            }
+            $gastos[(int) $m['id_categoria']] = ($gastos[(int) $m['id_categoria']] ?? 0) + $v / count($usar);
+            if ($m['id_deuda']) {
+                $compras[(int) $m['id_deuda']] = ($compras[(int) $m['id_deuda']] ?? 0) + $v / count($usar);
+            }
+        }
+        $promedio = $gastos;
+        $ingreso = Calc::mediana(array_values($ingresos));
+        foreach ($vigentes as $f) {
+            $v = (float) $f['monto'];
+            if ($f['tipo'] === 'ingreso') {
+                $ingreso += $v;
+                continue;
+            }
+            $gastos[(int) $f['id_categoria']] = ($gastos[(int) $f['id_categoria']] ?? 0) + $v;
+            if ($f['id_deuda'] !== null) {
+                $compras[(int) $f['id_deuda']] = ($compras[(int) $f['id_deuda']] ?? 0) + $v;
+            }
+        }
+        $cuotas = 0.0;
+        $porDeuda = [];
+        foreach ($deudas as $d) {
+            if ($d['saldo'] <= 0 || substr($d['proximo_pago'], 0, 7) > Calc::sumarMeses($P, 1)) {
+                continue;
+            }
+            $c = min($d['cuota'], round($d['saldo'] + Calc::interesMes($d['saldo'], $d['tasa']), 2));
+            $cuotas += $c;
+            // Tarjeta: lo que se compra con ella ya está en los gastos.
+            $extra = $d['tipo'] === 'tarjeta' ? max(0.0, $c - ($compras[$d['id']] ?? 0)) : $c;
+            if ($extra > 0) {
+                $porDeuda[$d['id']] = ['nombre' => $d['nombre'], 'monto' => $extra];
+            }
+        }
+        $gastos = array_filter($gastos, static fn (float $v): bool => $v >= 0.005);
+        return [
+            'ingreso'  => round($ingreso, 2),
+            'salidas'  => round(array_sum($gastos) + array_sum(array_column($porDeuda, 'monto')), 2),
+            'cuotas'   => round($cuotas, 2),
+            'gastos'   => $gastos,
+            'deudas'   => $porDeuda,
+            'promedio' => $promedio,
+            'meses'    => count($completos),
+        ];
+    }
+
+    /** Solo lo que merece atención; sin nada importante, lista vacía. */
+    private function avisos(array $registrado, array $base, array $cats, array $deudas): array
+    {
+        $out = [];
+        foreach ($deudas as $d) {
+            if ($d['saldo'] > 0 && $d['meses'] === null) {
+                $out[] = ['tipo' => 'cuota_corta', 'nombre' => $d['nombre'], 'cuota' => $d['cuota']];
+            }
+        }
+        if ($base['meses'] > 0) {
+            foreach ($registrado['gastos'] as $idCat => $v) {
+                $normal = $base['gastos'][$idCat] ?? 0;
+                if (isset($base['promedio'][$idCat]) && $normal > 0 && $v > $normal * 1.3 && $v - $normal >= 20) {
+                    $out[] = ['tipo' => 'gasto_alto', 'nombre' => $cats[$idCat]['nombre'] ?? 'Otros', 'monto' => round($v, 2), 'normal' => round($normal, 2),
+                        'pct' => (int) round(($v / $normal - 1) * 100)];
+                }
+            }
+        }
+        return $out;
+    }
+
+    // ─── Plan de deudas ────────────────────────────────────────────────────
+
+    private function plan(array $lista, float $extra): array
+    {
+        $activas = array_values(array_filter($lista, static fn (array $d): bool => $d['saldo'] > 0));
+        $sinTasa = array_values(array_map(static fn (array $d): string => $d['nombre'], array_filter($activas, static fn (array $d): bool => $d['tasa'] === null)));
+        $plan = ['extra' => $extra, 'sin_tasa' => $sinTasa, 'total' => round(array_sum(array_column($activas, 'saldo')), 2), 'opciones' => []];
+        if (!$activas || $sinTasa) {
+            return $plan;   // sin el interés no se puede comparar, y no se supone
+        }
+        $nombres = array_column($activas, 'nombre', 'id');
+        foreach (['actual' => null, 'interes' => 'interes', 'saldo' => 'saldo'] as $k => $metodo) {
+            $r = Calc::planDeudas($activas, $metodo === null ? 0.0 : $extra, $metodo);
+            asort($r['fin']);
+            $plan['opciones'][$k] = [
+                'meses' => $r['meses'], 'interes' => $r['interes'],
+                'primera' => $r['fin'] ? ['nombre' => $nombres[array_key_first($r['fin'])], 'mes' => reset($r['fin'])] : null,
+                'orden' => array_map(static fn (int $id): string => $nombres[$id], $r['orden']),
+            ];
+        }
+        return $plan;
+    }
+
+    public function planConExtra(int $idUsuario, mixed $extra): array
+    {
+        return $this->plan($this->situacion($idUsuario)['deudas'], $this->rules->monto($extra, 'el valor extra', true));
+    }
+
+    // ─── ¿Qué pasa si…? ────────────────────────────────────────────────────
+
+    /** No guarda nada. Si falta el ingreso, se puede enviar uno solo para la consulta. */
+    public function simular(int $idUsuario, array $d): array
+    {
+        $tipo   = $this->rules->opcion($d['tipo'] ?? '', MisFinanzasRules::TIPOS_SIMULACION, 'Elija qué quiere consultar.');
+        $cambio = ['tipo' => $tipo, 'monto' => $this->rules->monto($d['monto'] ?? null)];
+        if (in_array($tipo, ['compra', 'prestamo'], true)) {
+            $cambio['cuotas'] = $this->rules->plazo($d['plazo'] ?? 1);
+            $cambio['tasa']   = $this->rules->tasa($d['tasa'] ?? null) ?? 0.0;
+        }
+        $s = $this->situacion($idUsuario);
+        $ingreso = $s['tipico']['ingreso'];
+        if ($ingreso <= 0) {
+            if (trim((string) ($d['ingreso'] ?? '')) === '') {
+                return ['falta' => 'ingreso'];
+            }
+            $ingreso = $this->rules->monto($d['ingreso'], 'su ingreso');
+        }
+        return Calc::simular(['ingreso' => $ingreso, 'salidas' => $s['tipico']['salidas'], 'cuotas' => $s['tipico']['cuotas'], 'reserva' => $s['reserva']], $cambio)
+            + ['falta' => null, 'preliminar' => $s['preliminar'], 'ingreso' => $ingreso, 'sin_gastos' => $s['tipico']['salidas'] <= 0];
+    }
+}

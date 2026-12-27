@@ -71,6 +71,12 @@ Controller → Service → Rules → Repository / Model → Base de datos
 - Las configuraciones por empresa se almacenan en una tabla independiente con `id_empresa`; las globales en una tabla sin `id_empresa`.
 - **Helper canónico**: los repositorios de módulo extienden `App\repositories\BaseRepository` y usan `getBaseWhere($idEmpresa, $alias, $idUsuarioFiltro)`, que arma el `WHERE` aplicando automáticamente `id_empresa = :id_empresa AND eliminado = false` (y el filtro de registros propios; ver §6). Usarlo en todos los listados.
 
+**Excepción aprobada (27-12-2026): Mis Finanzas (`modulos/mis-finanzas`, tablas `mf_*`)**
+- Son datos de la **persona**, no de la empresa: llevan `id_usuario` en lugar de `id_empresa` y toda consulta filtra por `id_usuario = (sesión)` + `eliminado = false`. No usar `getBaseWhere()` ahí.
+- **Privacidad (excepción a §6)**: nadie ve los datos de otro usuario, tampoco con acceso total ni nivel 3. No crear reportes, consultas ni pantallas que los muestren a terceros.
+- `log_sistema` registra la acción y el id **sin** datos anteriores ni nuevos, y los errores se guardan sin el mensaje de la base: ambos los lee el superadministrador.
+- Después de tocar sus cálculos: `php tools/test_mis_finanzas.php` (debe terminar en `TODO OK`). Diseño: `docs/diseno/planificador-financiero.md`.
+
 **Ambiente SRI (pruebas `'1'` / producción `'2'`) en reportes**
 - **Todo reporte o consulta de solo lectura muestra únicamente documentos de PRODUCCIÓN** (`tipo_ambiente = '2'`), sin importar el ambiente en que esté configurada la empresa. Usar `App\Helpers\AmbienteReporte` (`condicion($alias)`, `literal()`, `PRODUCCION`); nunca la subconsulta `(SELECT tipo_ambiente FROM empresas …)` en un reporte nuevo.
 - **No aplica** a: los listados operativos de cada módulo (siguen el ambiente actual de la empresa para poder trabajar en pruebas); los `INSERT`/`UPDATE` (cada documento se guarda con su ambiente real); las declaraciones que guardan documento, asiento o egreso (Declaración de IVA, F103, Dividendos) y Auditoría contable; los reportes de caja/comandas (POS, Restaurante), cuyas tablas no llevan ambiente.

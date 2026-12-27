@@ -1,0 +1,329 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\repositories\modulos;
+
+use App\Helpers\FiltrosBusqueda;
+use App\Helpers\OrdenListado;
+use App\repositories\BaseRepository;
+use PDO;
+
+/**
+ * Mis Finanzas: datos personales del USUARIO (tablas mf_*).
+ *
+ * Excepción aprobada a CLAUDE.md §4 y §6: aquí el dueño del dato es la persona, no la empresa. Toda
+ * consulta filtra por id_usuario + eliminado = false, sin excepción para ningún nivel (tampoco el 3):
+ * por eso no se usa getBaseWhere() y todos los métodos exigen $idUsuario.
+ */
+class MisFinanzasRepository extends BaseRepository
+{
+    public const MAPA_ORDEN = [
+        'fecha'       => 'm.fecha',
+        'tipo'        => 'm.tipo',
+        'categoria'   => "COALESCE(c.nombre, d.nombre)",
+        'descripcion' => 'm.descripcion',
+        'tarjeta'     => "CASE WHEN m.tipo = 'gasto' THEN d.nombre END",
+        'monto'       => 'm.monto',
+    ];
+
+    public function __construct()
+    {
+        parent::__construct('mf_movimientos');
+    }
+
+    /** ¿Ya se aplicó database/2026-12-27_mis_finanzas.sql? */
+    public function disponible(): bool
+    {
+        return $this->tablaExiste('mf_movimientos');
+    }
+
+    /** Un guardado a la vez por persona (CLAUDE.md §8). Exige una transacción abierta. */
+    public function bloquear(int $idUsuario): void
+    {
+        $this->db->prepare("SELECT pg_advisory_xact_lock(hashtext('mis_finanzas:' || :u))")->execute([':u' => (string) $idUsuario]);
+    }
+
+    private function filas(string $sql, array $p): array
+    {
+        $st = $this->db->prepare($sql);
+        $st->execute($p);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    private function fila(string $sql, array $p): ?array
+    {
+        return $this->filas($sql, $p)[0] ?? null;
+    }
+
+    /** Inserta en una tabla mf_* con sus campos de auditoría. Las claves de $datos son del código, nunca del usuario. */
+    private function insertar(string $tabla, int $idUsuario, array $datos): int
+    {
+        $datos += ['id_usuario' => $idUsuario, 'created_by' => $idUsuario];
+        $cols = array_keys($datos);
+        $st = $this->db->prepare("INSERT INTO {$tabla} (" . implode(', ', $cols) . ') VALUES (:' . implode(', :', $cols) . ') RETURNING id');
+        $st->execute($datos);
+        return (int) $st->fetchColumn();
+    }
+
+    private function actualizar(string $tabla, int $id, int $idUsuario, array $datos): bool
+    {
+        $set = implode(', ', array_map(static fn (string $c): string => "{$c} = :{$c}", array_keys($datos)));
+        $st = $this->db->prepare("UPDATE {$tabla} SET {$set}, updated_at = CURRENT_TIMESTAMP, updated_by = :usr_mod
+                                   WHERE id = :id AND id_usuario = :id_usuario AND eliminado = false");
+        $st->execute($datos + ['usr_mod' => $idUsuario, 'id' => $id, 'id_usuario' => $idUsuario]);
+        return $st->rowCount() === 1;
+    }
+
+    private function eliminar(string $tabla, int $id, int $idUsuario): bool
+    {
+        $st = $this->db->prepare("UPDATE {$tabla} SET eliminado = true, deleted_at = CURRENT_TIMESTAMP, deleted_by = :usr_del
+                                   WHERE id = :id AND id_usuario = :id_usuario AND eliminado = false");
+        $st->execute(['usr_del' => $idUsuario, 'id' => $id, 'id_usuario' => $idUsuario]);
+        return $st->rowCount() === 1;
+    }
+
+    // ─── Perfil y categorías ───────────────────────────────────────────────
+
+    public function reserva(int $idUsuario): ?float
+    {
+        $r = $this->fila('SELECT reserva FROM mf_perfil WHERE id_usuario = :u AND eliminado = false', [':u' => $idUsuario]);
+        return isset($r['reserva']) ? (float) $r['reserva'] : null;
+    }
+
+    public function guardarReserva(int $idUsuario, ?float $reserva): int
+    {
+        $r = $this->fila('SELECT id FROM mf_perfil WHERE id_usuario = :u AND eliminado = false', [':u' => $idUsuario]);
+        if ($r) {
+            $this->actualizar('mf_perfil', (int) $r['id'], $idUsuario, ['reserva' => $reserva]);
+            return (int) $r['id'];
+        }
+        return $this->insertar('mf_perfil', $idUsuario, ['reserva' => $reserva]);
+    }
+
+    /** Generales + propias del usuario. */
+    public function categorias(int $idUsuario): array
+    {
+        return $this->filas('SELECT id, codigo, tipo, clase, nombre, icono, (id_usuario IS NOT NULL) AS propia
+                               FROM mf_categorias
+                              WHERE (id_usuario IS NULL OR id_usuario = :u) AND eliminado = false
+                              ORDER BY tipo, orden, nombre', [':u' => $idUsuario]);
+    }
+
+    public function categoria(int $id, int $idUsuario): ?array
+    {
+        return $this->fila('SELECT id, codigo, tipo, clase, nombre FROM mf_categorias
+                             WHERE id = :id AND (id_usuario IS NULL OR id_usuario = :u) AND eliminado = false', [':id' => $id, ':u' => $idUsuario]);
+    }
+
+    public function categoriaPorNombre(string $tipo, string $nombre, int $idUsuario): ?array
+    {
+        return $this->fila('SELECT id FROM mf_categorias WHERE tipo = :t AND lower(nombre) = lower(:n)
+                               AND (id_usuario IS NULL OR id_usuario = :u) AND eliminado = false LIMIT 1',
+            [':t' => $tipo, ':n' => $nombre, ':u' => $idUsuario]);
+    }
+
+    public function crearCategoria(int $idUsuario, array $datos): int
+    {
+        return $this->insertar('mf_categorias', $idUsuario, $datos);
+    }
+
+    // ─── Movimientos ───────────────────────────────────────────────────────
+
+    public function movimiento(int $id, int $idUsuario): ?array
+    {
+        return $this->fila('SELECT id, tipo, id_categoria, id_fijo, id_deuda, fecha, periodo, monto, capital, interes, descripcion
+                              FROM mf_movimientos WHERE id = :id AND id_usuario = :u AND eliminado = false', [':id' => $id, ':u' => $idUsuario]);
+    }
+
+    public function crearMovimiento(int $idUsuario, array $datos): int
+    {
+        return $this->insertar('mf_movimientos', $idUsuario, $datos);
+    }
+
+    public function actualizarMovimiento(int $id, int $idUsuario, array $datos): bool
+    {
+        return $this->actualizar('mf_movimientos', $id, $idUsuario, $datos);
+    }
+
+    public function eliminarMovimiento(int $id, int $idUsuario): bool
+    {
+        return $this->eliminar('mf_movimientos', $id, $idUsuario);
+    }
+
+    /** Fecha del primer registro, o null si no hay ninguno. */
+    public function inicio(int $idUsuario): ?string
+    {
+        $r = $this->fila('SELECT MIN(fecha) AS f FROM mf_movimientos WHERE id_usuario = :u AND eliminado = false', [':u' => $idUsuario]);
+        return $r['f'] ?? null;
+    }
+
+    /** Movimientos de los meses desde $periodo ('YYYY-MM'), para los cálculos. */
+    public function movimientosDesde(int $idUsuario, string $periodo): array
+    {
+        return $this->filas("SELECT m.tipo, m.id_categoria, m.id_fijo, m.id_deuda, to_char(m.periodo, 'YYYY-MM') AS periodo,
+                                    m.monto, m.descripcion, d.tipo AS deuda_tipo
+                               FROM mf_movimientos m
+                               LEFT JOIN mf_deudas d ON d.id = m.id_deuda
+                              WHERE m.id_usuario = :u AND m.eliminado = false AND m.periodo >= :p",
+            [':u' => $idUsuario, ':p' => $periodo . '-01']);
+    }
+
+    /** Compras y pagos de cada tarjeta por mes, de toda la historia (también de tarjetas eliminadas). */
+    public function movimientosTarjetas(int $idUsuario): array
+    {
+        return $this->filas("SELECT m.id_deuda, m.tipo, to_char(m.periodo, 'YYYY-MM') AS periodo, SUM(m.monto) AS monto
+                               FROM mf_movimientos m
+                               JOIN mf_deudas d ON d.id = m.id_deuda AND d.tipo = 'tarjeta'
+                              WHERE m.id_usuario = :u AND m.eliminado = false
+                              GROUP BY 1, 2, 3", [':u' => $idUsuario]);
+    }
+
+    /** @return array{0:string, 1:array} WHERE y parámetros del listado */
+    private function whereListado(int $idUsuario, string $buscar, string $mes, string $tipo): array
+    {
+        $where = 'WHERE m.id_usuario = :u AND m.eliminado = false';
+        $p = [':u' => $idUsuario];
+        if ($mes !== '') {
+            $where .= ' AND m.periodo = :mes';
+            $p[':mes'] = $mes . '-01';
+        }
+        if ($tipo !== '') {
+            $where .= ' AND m.tipo = :tipo_mov';
+            $p[':tipo_mov'] = $tipo;
+        }
+        $parsed = FiltrosBusqueda::parsear($buscar);
+        if ($parsed['texto_libre'] !== '') {
+            $cond = FiltrosBusqueda::condicionTexto(['c.nombre', 'd.nombre', 'm.descripcion'], $parsed['texto_libre'], $p, 'libre');
+            $where .= $cond !== '' ? ' AND ' . $cond : '';
+        }
+        FiltrosBusqueda::aplicarFiltros($where, $p, $parsed['filtros'], [
+            'texto'    => ['categoria' => 'c.nombre', 'descripcion' => 'm.descripcion', 'deuda' => 'd.nombre', 'tarjeta' => 'd.nombre'],
+            'fecha'    => ['fecha' => 'm.fecha'],
+            'numerico' => ['monto' => 'm.monto'],
+        ]);
+        return [$where, $p];
+    }
+
+    /** @param int $porPagina 0 = todos (exportaciones) */
+    public function listado(int $idUsuario, string $buscar, string $mes, string $tipo, array $orden, int $pagina, int $porPagina): array
+    {
+        [$where, $p] = $this->whereListado($idUsuario, $buscar, $mes, $tipo);
+        $desde = 'FROM mf_movimientos m
+                  LEFT JOIN mf_categorias c ON c.id = m.id_categoria
+                  LEFT JOIN mf_deudas d ON d.id = m.id_deuda ' . $where;
+        $tot = $this->fila("SELECT COUNT(*) AS n,
+                                   COALESCE(SUM(m.monto) FILTER (WHERE m.tipo = 'ingreso'), 0) AS ingresos,
+                                   COALESCE(SUM(m.monto) FILTER (WHERE m.tipo = 'gasto'), 0) AS gastos,
+                                   COALESCE(SUM(m.monto) FILTER (WHERE m.tipo = 'pago'), 0) AS pagos {$desde}", $p);
+        $orderBy = OrdenListado::clausula($orden, self::MAPA_ORDEN, 'm.fecha', 'm.id DESC');
+        $limite = $porPagina > 0 ? ' LIMIT ' . $porPagina . ' OFFSET ' . max(0, ($pagina - 1) * $porPagina) : '';
+        $rows = $this->filas("SELECT m.id, m.tipo, m.id_categoria, m.id_fijo, m.id_deuda, m.fecha, m.monto, m.capital, m.interes, m.descripcion,
+                                     COALESCE(c.nombre, d.nombre) AS categoria, c.icono,
+                                     CASE WHEN m.tipo = 'gasto' THEN d.nombre END AS tarjeta {$desde} {$orderBy}{$limite}", $p);
+        return ['rows' => $rows, 'total' => (int) $tot['n'], 'ingresos' => (float) $tot['ingresos'], 'gastos' => (float) $tot['gastos'], 'pagos' => (float) $tot['pagos']];
+    }
+
+    /** Meses con movimientos, para el filtro. */
+    public function meses(int $idUsuario): array
+    {
+        return array_column($this->filas("SELECT DISTINCT to_char(periodo, 'YYYY-MM') AS m FROM mf_movimientos
+                                           WHERE id_usuario = :u AND eliminado = false ORDER BY 1 DESC LIMIT 36", [':u' => $idUsuario]), 'm');
+    }
+
+    // ─── Fijos ─────────────────────────────────────────────────────────────
+
+    private const SQL_FIJO = "SELECT f.id, f.tipo, f.id_categoria, f.id_deuda, f.descripcion, f.monto, f.dia,
+                                     to_char(f.desde, 'YYYY-MM') AS desde, to_char(f.hasta, 'YYYY-MM') AS hasta,
+                                     c.nombre AS categoria, c.icono, c.clase, d.nombre AS tarjeta
+                                FROM mf_fijos f
+                                JOIN mf_categorias c ON c.id = f.id_categoria
+                                LEFT JOIN mf_deudas d ON d.id = f.id_deuda
+                               WHERE f.id_usuario = :u AND f.eliminado = false";
+
+    public function fijos(int $idUsuario): array
+    {
+        return $this->filas(self::SQL_FIJO . ' ORDER BY f.tipo DESC, f.dia, f.id', [':u' => $idUsuario]);
+    }
+
+    public function fijo(int $id, int $idUsuario): ?array
+    {
+        return $this->fila(self::SQL_FIJO . ' AND f.id = :id', [':u' => $idUsuario, ':id' => $id]);
+    }
+
+    public function crearFijo(int $idUsuario, array $datos): int
+    {
+        return $this->insertar('mf_fijos', $idUsuario, $datos);
+    }
+
+    public function actualizarFijo(int $id, int $idUsuario, array $datos): bool
+    {
+        return $this->actualizar('mf_fijos', $id, $idUsuario, $datos);
+    }
+
+    public function eliminarFijo(int $id, int $idUsuario): bool
+    {
+        return $this->eliminar('mf_fijos', $id, $idUsuario);
+    }
+
+    public function fijoRegistrado(int $idFijo, int $idUsuario, string $periodo): bool
+    {
+        return (bool) $this->fila('SELECT 1 AS x FROM mf_movimientos WHERE id_fijo = :f AND id_usuario = :u AND periodo = :p AND eliminado = false',
+            [':f' => $idFijo, ':u' => $idUsuario, ':p' => $periodo . '-01']);
+    }
+
+    // ─── Deudas ────────────────────────────────────────────────────────────
+
+    private const SQL_DEUDA = "SELECT d.id, d.tipo, d.nombre, d.saldo_inicial, d.tasa_anual, d.cuota, d.primer_pago,
+                                      to_char(d.created_at, 'YYYY-MM') AS creada,
+                                      d.saldo_inicial + COALESCE(s.neto, 0) AS saldo
+                                 FROM mf_deudas d
+                                 LEFT JOIN (SELECT m.id_deuda, SUM(CASE WHEN m.tipo = 'pago' THEN -m.capital ELSE m.monto END) AS neto
+                                              FROM mf_movimientos m
+                                             WHERE m.id_usuario = :u2 AND m.eliminado = false AND m.id_deuda IS NOT NULL
+                                             GROUP BY m.id_deuda) s ON s.id_deuda = d.id
+                                WHERE d.id_usuario = :u AND d.eliminado = false";
+
+    public function deudas(int $idUsuario): array
+    {
+        return $this->filas(self::SQL_DEUDA . ' ORDER BY d.id', [':u' => $idUsuario, ':u2' => $idUsuario]);
+    }
+
+    public function deuda(int $id, int $idUsuario): ?array
+    {
+        return $this->fila(self::SQL_DEUDA . ' AND d.id = :id', [':u' => $idUsuario, ':u2' => $idUsuario, ':id' => $id]);
+    }
+
+    public function crearDeuda(int $idUsuario, array $datos): int
+    {
+        return $this->insertar('mf_deudas', $idUsuario, $datos);
+    }
+
+    public function actualizarDeuda(int $id, int $idUsuario, array $datos): bool
+    {
+        return $this->actualizar('mf_deudas', $id, $idUsuario, $datos);
+    }
+
+    public function eliminarDeuda(int $id, int $idUsuario): bool
+    {
+        return $this->eliminar('mf_deudas', $id, $idUsuario);
+    }
+
+    /** Meses ya pagados de cada deuda: [id_deuda => ['YYYY-MM' => true]]. */
+    public function mesesPagados(int $idUsuario): array
+    {
+        $out = [];
+        foreach ($this->filas("SELECT DISTINCT id_deuda, to_char(periodo, 'YYYY-MM') AS p FROM mf_movimientos
+                                WHERE id_usuario = :u AND eliminado = false AND tipo = 'pago'", [':u' => $idUsuario]) as $r) {
+            $out[(int) $r['id_deuda']][$r['p']] = true;
+        }
+        return $out;
+    }
+
+    /** ¿Algún gasto fijo vigente se paga con esta tarjeta? */
+    public function tarjetaEnFijos(int $idDeuda, int $idUsuario, string $periodo): bool
+    {
+        return (bool) $this->fila('SELECT 1 AS x FROM mf_fijos WHERE id_deuda = :d AND id_usuario = :u AND eliminado = false
+                                      AND (hasta IS NULL OR hasta >= :p) LIMIT 1', [':d' => $idDeuda, ':u' => $idUsuario, ':p' => $periodo . '-01']);
+    }
+}

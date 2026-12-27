@@ -1,0 +1,305 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\modulos;
+
+/**
+ * Mis Finanzas — matemática pura: sin base de datos, sin sesión y sin fecha del sistema.
+ * Todo lo que el módulo afirma con números sale de aquí. Prueba: tools/test_mis_finanzas.php
+ *
+ * Los períodos son 'YYYY-MM' y las tasas, % nominal anual (interés mensual = tasa / 12).
+ */
+final class MisFinanzasCalculo
+{
+    /** Semáforo (aprobado el 27-12-2026): límites de verde y de amarillo. */
+    public const AHORRO_VERDE   = 10.0;
+    public const CUOTAS_VERDE   = 30.0;
+    public const CUOTAS_ROJO    = 40.0;
+    public const RESERVA_VERDE  = 3.0;
+    public const RESERVA_ROJO   = 1.0;
+
+    /** Hasta dónde se sugiere bajar un gasto: parte que se conserva. */
+    private const PISO = ['prescindible' => 0.20, 'ajustable' => 0.80];
+
+    /** 50 años: con más, la deuda no se termina con ese pago. */
+    private const TOPE_MESES = 600;
+
+    // ─── Meses ─────────────────────────────────────────────────────────────
+
+    public static function sumarMeses(string $periodo, int $n): string
+    {
+        [$a, $m] = array_map('intval', explode('-', $periodo));
+        $t = $a * 12 + $m - 1 + $n;
+        return sprintf('%04d-%02d', intdiv($t, 12), $t % 12 + 1);
+    }
+
+    /** Fecha de un día dentro del mes; el 31 cae en el último día de los meses cortos. */
+    public static function fechaEn(string $periodo, int $dia): string
+    {
+        $ultimo = (int) date('t', strtotime($periodo . '-01'));
+        return $periodo . '-' . sprintf('%02d', max(1, min($dia, $ultimo)));
+    }
+
+    // ─── Deudas ────────────────────────────────────────────────────────────
+
+    public static function interesMes(float $saldo, ?float $tasa): float
+    {
+        return $saldo > 0 ? round($saldo * (float) $tasa / 1200, 2) : 0.0;
+    }
+
+    /** Cuota mensual fija para terminar en $n meses, hacia arriba al centavo para no dejar saldo. */
+    public static function cuotaFija(float $monto, ?float $tasa, int $n): float
+    {
+        $i = (float) $tasa / 1200;
+        $c = $i > 0 ? $monto * $i / (1 - (1 + $i) ** -$n) : $monto / $n;
+        return ceil(round($c * 100, 6)) / 100;
+    }
+
+    /**
+     * Meses e interés que faltan pagando siempre la misma cuota.
+     *
+     * @return array{meses:?int, interes:?float} null si con esa cuota no se termina nunca
+     */
+    public static function amortizar(float $saldo, ?float $tasa, float $cuota): array
+    {
+        $r = self::planDeudas([['id' => 0, 'saldo' => $saldo, 'tasa' => (float) $tasa, 'cuota' => $cuota]], 0.0, null);
+        return ['meses' => $r['meses'], 'interes' => $r['interes']];
+    }
+
+    /**
+     * Simula el pago de todas las deudas. Cada mes se paga la cuota de cada una y, si hay
+     * método, el extra (más las cuotas de las ya terminadas) va a la primera de la fila.
+     *
+     * @param list<array{id:int, saldo:float, tasa:float, cuota:float}> $deudas
+     * @param string|null $metodo 'interes' (mayor tasa primero) | 'saldo' (menor saldo primero) | null (solo las cuotas)
+     * @return array{meses:?int, interes:?float, fin:array<int,int>, orden:list<int>}
+     */
+    public static function planDeudas(array $deudas, float $extra, ?string $metodo): array
+    {
+        $deudas = array_values(array_filter($deudas, static fn (array $d): bool => $d['saldo'] > 0));
+        usort($deudas, match ($metodo) {
+            'interes' => static fn (array $a, array $b): int => [$b['tasa'], $a['saldo']] <=> [$a['tasa'], $b['saldo']],
+            'saldo'   => static fn (array $a, array $b): int => [$a['saldo'], $b['tasa']] <=> [$b['saldo'], $a['tasa']],
+            default   => static fn (array $a, array $b): int => $a['id'] <=> $b['id'],
+        });
+        $orden = array_column($deudas, 'id');
+        $total = array_sum(array_column($deudas, 'cuota')) + max(0.0, $extra);
+        $interes = 0.0;
+        $fin = [];
+        $mes = 0;
+        while (count($fin) < count($deudas)) {
+            if (++$mes > self::TOPE_MESES) {
+                return ['meses' => null, 'interes' => null, 'fin' => $fin, 'orden' => $orden];
+            }
+            $disponible = $total;
+            foreach ($deudas as &$d) {
+                if ($d['saldo'] <= 0) {
+                    continue;
+                }
+                $i = self::interesMes($d['saldo'], $d['tasa']);
+                $interes += $i;
+                $pago = min($d['cuota'], round($d['saldo'] + $i, 2));
+                $d['saldo'] = round($d['saldo'] + $i - $pago, 2);
+                $disponible -= $pago;
+            }
+            unset($d);
+            foreach ($deudas as &$d) {
+                if ($metodo !== null && $d['saldo'] > 0 && $disponible > 0) {
+                    $pago = min($disponible, $d['saldo']);
+                    $d['saldo'] = round($d['saldo'] - $pago, 2);
+                    $disponible -= $pago;
+                }
+                if ($d['saldo'] <= 0 && !isset($fin[$d['id']])) {
+                    $fin[$d['id']] = $mes;
+                }
+            }
+            unset($d);
+        }
+        return ['meses' => $mes, 'interes' => round($interes, 2), 'fin' => $fin, 'orden' => $orden];
+    }
+
+    /**
+     * Cuánto del pago de una tarjeta cuenta en cada mes. Lo comprado con ella ya se contó como
+     * gasto al comprar, así que el pago solo suma la parte que cubre deuda anterior.
+     *
+     * @param array<string,float> $compras período => comprado con la tarjeta
+     * @param array<string,float> $pagos   período => pagado a la tarjeta
+     * @return array<string,float> período => lo que cuenta como salida
+     */
+    public static function pagosTarjeta(array $compras, array $pagos): array
+    {
+        $meses = array_unique(array_merge(array_keys($compras), array_keys($pagos)));
+        sort($meses);
+        $neto = $contado = 0.0;
+        $out = [];
+        foreach ($meses as $m) {
+            $neto += ($pagos[$m] ?? 0) - ($compras[$m] ?? 0);
+            $out[$m] = round(max(0.0, $neto - $contado), 2);
+            $contado = max($contado, $neto);
+        }
+        return $out;
+    }
+
+    // ─── Situación ─────────────────────────────────────────────────────────
+
+    public static function mediana(array $v): float
+    {
+        if (!$v) {
+            return 0.0;
+        }
+        sort($v);
+        $n = count($v);
+        $m = intdiv($n, 2);
+        return round($n % 2 ? $v[$m] : ($v[$m - 1] + $v[$m]) / 2, 2);
+    }
+
+    /**
+     * Semáforo: manda el peor indicador y se dice cuál fue.
+     *
+     * @param float      $salidas gastos + cuotas del mes
+     * @param float      $cuotas  cuotas de préstamos, tarjetas y compras a plazos
+     * @param float|null $reserva ahorros disponibles; null = no se sabe (el indicador no se usa)
+     * @return array{estado:?string, falta:?string, resultado:float, indicadores:array<string,array{valor:float,estado:string}>, motivo:?string}
+     */
+    public static function semaforo(float $ingreso, float $salidas, float $cuotas, ?float $reserva): array
+    {
+        $resultado = round($ingreso - $salidas, 2);
+        if ($ingreso <= 0 || $salidas <= 0) {
+            return ['estado' => null, 'falta' => $ingreso <= 0 ? 'ingreso' : 'gasto', 'resultado' => $resultado, 'indicadores' => [], 'motivo' => null];
+        }
+        $ahorro = $resultado / $ingreso * 100;
+        $peso   = $cuotas / $ingreso * 100;
+        // Se compara sin redondear: 40,04 % es más de 40 %.
+        $ind = [
+            'resultado' => ['valor' => round($ahorro, 1), 'estado' => $resultado < 0 ? 'rojo' : ($ahorro >= self::AHORRO_VERDE - 1e-9 ? 'verde' : 'amarillo')],
+            'cuotas'    => ['valor' => round($peso, 1), 'estado' => $peso <= self::CUOTAS_VERDE + 1e-9 ? 'verde' : ($peso <= self::CUOTAS_ROJO + 1e-9 ? 'amarillo' : 'rojo')],
+        ];
+        if ($reserva !== null) {
+            $meses = $reserva / $salidas;
+            $ind['reserva'] = ['valor' => round($meses, 1), 'estado' => $meses >= self::RESERVA_VERDE ? 'verde' : ($meses >= self::RESERVA_ROJO ? 'amarillo' : 'rojo')];
+        }
+        $estado = 'verde';
+        $motivo = null;
+        foreach (['rojo', 'amarillo'] as $e) {
+            foreach ($ind as $clave => $i) {
+                if ($i['estado'] === $e) {
+                    $estado = $e;
+                    $motivo = $clave;
+                    break 2;
+                }
+            }
+        }
+        return ['estado' => $estado, 'falta' => null, 'resultado' => $resultado, 'indicadores' => $ind, 'motivo' => $motivo];
+    }
+
+    /**
+     * Valores sugeridos: primero para no gastar más de lo que gana; si ya está en equilibrio,
+     * para ahorrar el 10 %. Baja antes lo prescindible, después lo ajustable, y nunca lo fijo.
+     *
+     * @param list<array{clave:string, clase:string, monto:float}> $lineas
+     * @return array{meta:?string, sugerido:array<string,float>, total:float, falta:float} falta > 0: ni así alcanza
+     */
+    public static function sugerir(float $ingreso, array $lineas): array
+    {
+        $sug = [];
+        $porClase = [];
+        foreach ($lineas as $l) {
+            $sug[$l['clave']] = round($l['monto'], 2);
+            $porClase[$l['clase']][$l['clave']] = (int) round($l['monto'] * 100);
+        }
+        $total = array_sum($sug);
+        $ahorro = round($ingreso * self::AHORRO_VERDE / 100, 2);
+        if ($ingreso <= 0 || $total <= 0 || $ingreso - $total >= $ahorro - 0.004) {
+            return ['meta' => null, 'sugerido' => $sug, 'total' => round($total, 2), 'falta' => 0.0];
+        }
+        $meta = $total > $ingreso + 0.004 ? 'equilibrio' : 'ahorro';
+        $bajar = (int) round(($total - $ingreso + ($meta === 'ahorro' ? $ahorro : 0)) * 100);
+        foreach (self::PISO as $clase => $piso) {
+            $margen = array_map(static fn (int $c): int => (int) floor($c * (1 - $piso) + 1e-6), $porClase[$clase] ?? []);
+            $posible = array_sum($margen);
+            if ($bajar <= 0 || $posible <= 0) {
+                continue;
+            }
+            $quitar = min($bajar, $posible);
+            $resto = $quitar;
+            foreach ($margen as $clave => $m) {
+                $q = min($resto, (int) floor($quitar * $m / $posible));
+                $margen[$clave] = $m - $q;
+                $sug[$clave] = round($sug[$clave] - $q / 100, 2);
+                $resto -= $q;
+            }
+            foreach ($margen as $clave => $m) {   // centavos del reparto
+                $q = min($resto, $m);
+                $sug[$clave] = round($sug[$clave] - $q / 100, 2);
+                $resto -= $q;
+            }
+            $bajar -= $quitar;
+        }
+        return ['meta' => $meta, 'sugerido' => $sug, 'total' => round(array_sum($sug), 2), 'falta' => $bajar / 100];
+    }
+
+    /** En qué etapa está frente a sus deudas: una sola recomendación a la vez. */
+    public static function etapaDeudas(float $resultado, float $faltaTrasAjustar, ?float $reserva, float $salidas): string
+    {
+        if ($resultado < 0) {
+            return $faltaTrasAjustar > 0 ? 'cumplir' : 'frenar';
+        }
+        return ($reserva === null || $reserva < $salidas * self::RESERVA_ROJO) ? 'proteger' : 'atacar';
+    }
+
+    // ─── ¿Qué pasa si…? ────────────────────────────────────────────────────
+
+    /**
+     * @param array{ingreso:float, salidas:float, cuotas:float, reserva:?float} $base
+     * @param array{tipo:string, monto:float, cuotas?:int, tasa?:?float} $cambio
+     *        tipo: compra | prestamo | mas_gasto | menos_gasto | mas_ingreso | menos_ingreso
+     * @return array antes, despues, veredicto ('si'|'cuidado'|'no'), cuota, plazo, costo, cuota_max, meses_ahorro
+     */
+    public static function simular(array $base, array $cambio): array
+    {
+        $antes = self::semaforo($base['ingreso'], $base['salidas'], $base['cuotas'], $base['reserva']);
+        $n = $base;
+        $monto = $cambio['monto'];
+        $cuota = null;
+        $plazo = null;
+        $costo = null;
+        $ahorroMeses = null;
+        switch ($cambio['tipo']) {
+            case 'compra':
+            case 'prestamo':
+                $plazo = max(1, (int) ($cambio['cuotas'] ?? 1));
+                $cuota = self::cuotaFija($monto, $cambio['tasa'] ?? 0, $plazo);
+                $costo = self::amortizar($monto, $cambio['tasa'] ?? 0, $cuota)['interes'];
+                $n['salidas'] += $cuota;
+                $n['cuotas']  += $cuota;
+                if ($cambio['tipo'] === 'compra' && $antes['resultado'] > 0) {
+                    $ahorroMeses = (int) ceil(round($monto / $antes['resultado'], 6));
+                }
+                break;
+            case 'mas_gasto':     $n['salidas'] += $monto; break;
+            case 'menos_gasto':   $n['salidas'] = max(0.0, $n['salidas'] - $monto); break;
+            case 'mas_ingreso':   $n['ingreso'] += $monto; break;
+            case 'menos_ingreso': $n['ingreso'] = max(0.0, $n['ingreso'] - $monto); break;
+            default: throw new \InvalidArgumentException('Elija qué quiere consultar.');
+        }
+        $despues = self::semaforo($n['ingreso'], $n['salidas'], $n['cuotas'], $n['reserva']);
+        $ind = $despues['indicadores'];
+        // La reserva no decide si conviene la compra: solo el resultado del mes y el peso de las cuotas.
+        $estados = [$ind['resultado']['estado'] ?? ($despues['resultado'] < 0 || $n['ingreso'] <= 0 ? 'rojo' : 'verde'), $ind['cuotas']['estado'] ?? 'verde'];
+        $veredicto = in_array('rojo', $estados, true) ? 'no' : (in_array('amarillo', $estados, true) ? 'cuidado' : 'si');
+        $max = min($antes['resultado'], $base['ingreso'] * self::CUOTAS_VERDE / 100 - $base['cuotas']);
+        $meses = $plazo ?? 12;
+        return [
+            'antes'        => $antes + ['acumulado' => round($antes['resultado'] * $meses, 2)],
+            'despues'      => $despues + ['acumulado' => round($despues['resultado'] * $meses, 2)],
+            'veredicto'    => $veredicto,
+            'cuota'        => $cuota,
+            'plazo'        => $plazo,
+            'meses'        => $meses,
+            'interes'      => $costo,
+            'cuota_max'    => round(max(0.0, $max), 2),
+            'meses_ahorro' => $ahorroMeses,
+        ];
+    }
+}
