@@ -187,6 +187,15 @@ class MisFinanzasController extends BaseModuloController
         });
     }
 
+    public function incluirFijoAjax(): void
+    {
+        $this->requireActualizar();
+        $this->responder(function (): array {
+            $this->service->incluirFijo($this->idUsuario(), (int) ($_POST['id'] ?? 0));
+            return [];
+        });
+    }
+
     public function terminarFijoAjax(): void
     {
         $this->requireActualizar();

@@ -136,15 +136,23 @@
             + '</div><div class="small">' + esc(textoMotivo(s)) + '</div></div></div><div class="row g-2">' + ind + '</div>';
     }
 
+    /** Cómo va el mes y cómo cerraría: lo registrado, lo que falta y la suma aproximada. */
     function pintarMes() {
-        const m = S.mes, max = S.gastos.length ? S.gastos[0].monto : 0;
-        const cifra = (t, v, c, nota) => '<div class="col-4"><div class="small text-muted">' + t + '</div><div class="fs-6 fw-bold text-' + c + '">' + dinero(v) + '</div><div class="small text-muted">' + (nota || '') + '</div></div>';
-        let h = '<div class="row g-2 mb-3">'
-            + cifra('Entra', m.ingresos, 'success', m.por_recibir ? dinero(m.por_recibir) + ' por recibir' : '')
-            + cifra('Sale', m.salidas, 'danger', m.por_pagar ? dinero(m.por_pagar) + ' por pagar' : '')
-            + (m.ingresos > 0 ? cifra(m.resultado < 0 ? 'Le falta' : 'Puede gastar', Math.abs(m.resultado), m.resultado < 0 ? 'danger' : 'primary', 'hasta fin de mes') : '') + '</div>';
-        h += S.gastos.map(g => '<div class="mb-2"><div class="d-flex justify-content-between small"><span><i class="bi ' + esc(g.icono) + ' me-1 text-muted"></i>' + esc(g.nombre) + '</span><span class="mfin-num">' + dinero(g.monto)
-            + ' <span class="text-muted">· ' + num(g.monto / m.salidas * 100, 0) + ' %</span></span></div><div class="progress mfin-barra"><div class="progress-bar bg-primary" style="width:' + (g.monto / max * 100).toFixed(1) + '%"></div></div></div>').join('');
+        const m = S.mes, entra = m.ingresos + m.ingresos_estimado, sale = m.salidas + m.salidas_estimado, r0 = m.ingresos_hecho - m.salidas_hecho, r = entra - sale;
+        const total = g => g.monto + g.estimado, max = S.gastos.length ? total(S.gastos[0]) : 0;
+        const fila = (t, hecho, todo, c) => '<tr><td>' + t + '</td><td class="mfin-num">' + dinero(hecho) + '</td><td class="mfin-num text-muted">' + dinero(Math.max(0, todo - hecho)) + '</td><td class="mfin-num fw-bold text-' + c + '">' + dinero(todo) + '</td></tr>';
+        const est = [m.ingresos_estimado > 0 ? dinero(m.ingresos_estimado) + ' de ingresos' : '', m.salidas_estimado > 0 ? dinero(m.salidas_estimado) + ' de gastos' : ''].filter(Boolean).join(' y ');
+        let h = '<div class="mfin-scroll border rounded mb-2">' + TABLA + '<tr><th></th><th class="text-end">Hasta hoy</th><th class="text-end">Falta</th><th class="text-end">Aproximado del mes</th></tr></thead><tbody>'
+            + fila('Entra', m.ingresos_hecho, entra, 'success') + fila('Sale', m.salidas_hecho, sale, 'danger') + '</tbody>'
+            + (entra > 0 ? '<tfoot class="table-light"><tr class="fw-bold"><td>' + (r < 0 ? 'Le faltaría' : 'Le quedaría') + '</td><td class="mfin-num">' + dinero(r0) + '</td><td></td><td class="mfin-num text-' + (r < 0 ? 'danger' : 'primary') + '">' + dinero(Math.abs(r)) + '</td></tr></tfoot>' : '') + '</table></div>'
+            + '<div class="form-text mt-0 mb-3">' + (S.meses_base ? 'Suma lo que falta confirmar' + (est ? ' y, según sus meses anteriores, unos ' + est + ' que suele tener y aún no anota' : '') + '.'
+                : 'Suma lo que falta confirmar. Cuando complete un mes, también lo que suele gastar en lo que no es fijo, como comida o transporte.') + '</div>';
+        h += S.gastos.map(g => {
+            const falta = total(g) - g.hecho;
+            return '<div class="mb-2"><div class="d-flex justify-content-between small"><span><i class="bi ' + esc(g.icono) + ' me-1 text-muted"></i>' + esc(g.nombre) + '</span><span class="mfin-num">' + dinero(total(g))
+                + ' <span class="text-muted">· ' + num(total(g) / sale * 100, 0) + ' %</span></span></div><div class="progress mfin-barra"><div class="progress-bar bg-primary" style="width:' + (g.hecho / max * 100).toFixed(1) + '%"></div><div class="progress-bar bg-primary bg-opacity-25" style="width:' + (falta / max * 100).toFixed(1) + '%"></div></div>'
+                + (falta > 0.004 ? '<div class="small text-muted">' + (g.hecho > 0 ? 'Pagado ' + dinero(g.hecho) + ' · falta ' : 'Falta ') + dinero(falta) + (g.estimado > 0 ? ' (aproximado)' : '') + '</div>' : '') + '</div>';
+        }).join('');
         return h;
     }
 
@@ -469,7 +477,8 @@
     /** Cómo va ese fijo en el mes actual, o el botón para marcarlo. */
     function esteMes(x, i) {
         const entra = x.tipo === 'ingreso';
-        if (x.desde > P) return '<span class="text-muted">Todavía no</span>';
+        if (x.desde > P) return x.desde === mesSiguiente(P + '-01').slice(0, 7) && C.perm.actualizar
+            ? '<button type="button" class="btn btn-outline-secondary btn-sm py-0" data-mf="incluir-fijo" data-i="' + i + '" title="Empieza el próximo mes. Presione para contarlo también en este">Incluir este mes</button>' : '<span class="text-muted">Todavía no</span>';
         if (x.este_mes === null) return C.perm.crear ? '<button type="button" class="btn btn-outline-primary btn-sm py-0" data-mf="pagar-fijo" data-i="' + i + '">Marcar ' + (entra ? 'recibido' : 'pagado') + '</button>' : '<span class="text-muted">Pendiente</span>';
         return Number(x.este_mes) > 0 ? '<span class="text-success"><i class="bi bi-check-circle me-1"></i>' + (entra ? 'Recibido' : 'Pagado') + '</span>' : '<span class="text-muted">Este mes no</span>';
     }
@@ -590,7 +599,7 @@
         const dia = Number($('mfMovFecha').value.slice(8)), [a, m] = $('mfMovFecha').value.split('-'), fin = dia > 15 && dia === new Date(a, m, 0).getDate();
         // Los mismos días que calcula el servidor (MisFinanzasCalculo::quincena).
         const otro = dia === 15 ? 'el último día' : fin ? 'el 15' : 'el ' + (dia < 15 ? dia + 15 : Math.min(15, dia - 15));
-        const nota = !dia ? '' : rep.value === 'quincena' ? 'El valor es el de cada quincena. Se repite ' + (fin ? 'el último día' : 'el ' + dia) + ' y ' + otro + ' de cada mes. ' : '';
+        const nota = !dia ? '' : rep.value === 'quincena' ? 'El valor es el de cada quincena. Se repite ' + (fin ? 'el último día' : 'el ' + dia) + ' y ' + otro + ' de cada mes. ' + (dia > 15 && $('mfMovFecha').value.slice(0, 7) === P ? 'La primera quincena de este mes saldrá en «Por confirmar»; si no le toca, presione la x. ' : '') : '';
         $('mfMovFuturo').classList.toggle('d-none', !si && !nota);
         $('mfMovFuturo').textContent = nota + (!si ? '' : 'Queda programado desde el ' + fecha($('mfMovFecha').value) + '. Todavía no se registra como ' + (campo('mfMovForm', 'tipo').value === 'ingreso' ? 'recibido' : 'pagado') + ': ese mes saldrá en «Por confirmar».');
     }
@@ -913,6 +922,7 @@
             abrirPago({ que: 'fijo', id: Number(x.id), tipo: x.tipo, nombre: x.descripcion || x.categoria, monto: parseFloat(x.monto), periodo: P,
                 fecha: P + '-' + String(Math.min(x.dia, new Date(a, m, 0).getDate())).padStart(2, '0') });
         },
+        'incluir-fijo': b => guardar('incluirFijoAjax', { id: fijos[b.dataset.i].id }, null, 'Ya cuenta en este mes'),
         'eliminar-fijo': async b => {
             const x = fijos[b.dataset.i], n = Number(x.registrados);
             const res = await Swal.fire({ icon: 'warning', titleText: '¿Eliminar «' + (x.descripcion || x.categoria) + '»?', showCancelButton: true, confirmButtonText: 'Sí, eliminar', confirmButtonColor: '#dc3545', cancelButtonText: 'Cancelar',

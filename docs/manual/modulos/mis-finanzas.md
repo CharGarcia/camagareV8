@@ -6,7 +6,7 @@ ruta_modulo: modulos/mis-finanzas
 tipo: modulo
 visibilidad: todos
 etiquetas: finanzas personales, mis finanzas, planificador financiero, presupuesto personal, presupuesto familiar, gastos personales, mis gastos, mis ingresos, sueldo, deudas, prestamos personales, tabla de amortizacion, prestamo hipotecario, biess, seguro de desgravamen, capital reducido, tarjeta de credito, compra a cuotas, diferido, puedo comprar, me alcanza, no me alcanza la plata, ahorro, fondo de emergencia, semaforo financiero, salir de deudas, que deuda pagar primero, refinanciar, simulador de compra, privacidad, enlazar facturas, enlazar ventas, enlazar compras, enlazar rol de pagos, mi sueldo automatico, codigo rol de pagos, proximos meses, proyeccion personal, cuanto me va a faltar, ganar mas, mejorar ingresos, clientes que dejaron de comprar, buscar empresa, enlazar por mes, factura recurrente, cliente fijo, proveedor fijo, contar siempre, recordatorios, recordar pago, recordar cobro, recordar facturar, aviso de pago, me deben, correo diario, confirmar pago
-version: 1.20
+version: 1.21
 orden: 1
 estado: activo
 ---
@@ -32,7 +32,8 @@ No hay que configurar nada ni llenar meses anteriores: anote **de hoy en adelant
 
 **Cada quincena**: escriba el valor de **una** quincena. Con fecha 15 se repite el 15 y el último día del mes; con otra
 fecha, ese día y quince días después o antes. Quedan dos registros en **Se repiten cada mes**, uno por pago: cada
-uno se confirma, se modifica o se deja de repetir por separado. Si cambia el valor, cámbielo en los dos.
+uno se confirma, se modifica o se deja de repetir por separado. Si la registra después del 15, la primera quincena de este
+mes sale en **Por confirmar**; si no le toca, presione la **x**. Si cambia el valor, cámbielo en los dos.
 
 **Algo que empieza después**: si elige una **fecha futura**, por ejemplo el próximo 15, se elige **Cada mes**
 solo (puede cambiarlo a **Cada quincena**) y el registro queda **programado**, sin contarse todavía como pagado o recibido. Cuando llegue ese mes saldrá
@@ -52,8 +53,9 @@ Todo se recalcula con cada registro, también si corrige, elimina o anota algo c
 La tarjeta de arriba queda siempre visible, con el resumen del mes, lo que debe y sus ahorros. A la derecha
 del resumen están los botones **Ingreso** y **Gasto**.
 
-- **Su mes**: lo que entra, lo que sale y cuánto puede gastar hasta fin de mes. Incluye lo que falta por
-  recibir y por pagar.
+- **Su mes**: cómo va y cómo cerraría el mes. **Hasta hoy** es lo registrado; **Falta**, lo que está por confirmar
+  más lo que suele recibir y gastar según sus meses anteriores (desde que complete un mes); **Aproximado del mes**, la
+  suma. En cada gasto verá cuánto pagó y cuánto falta. En la tarjeta de arriba, los valores no incluyen esa estimación.
 - **Por confirmar**: sueldos, gastos fijos y cuotas que tocan. Presione **Ya lo pagué** o **Ya lo recibí** y
   queda registrado con ese valor, sin abrir otra ventana. Si el valor o la fecha fueron distintos, presione el
   lápiz. Para rechazarlo, presione la **x**:
@@ -243,7 +245,7 @@ anote como deuda, porque ya se resta de su sueldo.
 En **Movimientos → Se repiten cada mes**, la columna **Este mes** dice cómo va cada uno en el mes actual. Si falta,
 presione **Marcar pagado** o **Marcar recibido**, revise el valor y la fecha, y guarde. Si ese mes no ocurre, use
 **Este mes no** en la misma ventana. Es lo mismo que confirmarlo en **Por confirmar**. Lo pendiente de meses
-anteriores se confirma ahí.
+anteriores se confirma ahí. Si dice **Incluir este mes**, empieza el próximo; presiónelo para contarlo desde ahora.
 
 ## Eliminar algo que se repite
 
@@ -317,6 +319,7 @@ Los resultados son una guía con los datos que usted anota; no reemplazan la ase
 
 ## Historial de cambios
 
+- **1.21** — **Su mes** muestra lo que va, lo que falta y el aproximado del mes.
 - **1.20** — Agregar un préstamo copiando una fila de la tabla del banco, y seguros dentro de la cuota.
 - **1.19** — El aviso de la cuota dice hasta cuánto puede ser el saldo de capital.
 - **1.18** — Los botones **Ingreso** y **Gasto** pasan al pie de la tarjeta, a la derecha.

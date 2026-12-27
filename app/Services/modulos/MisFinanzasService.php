@@ -234,6 +234,8 @@ class MisFinanzasService
                         'monto' => $monto, 'dia' => (int) substr($fecha, 8, 2), 'desde' => $datos['periodo']];
                     if ($d['repetir'] === 'quincena') {
                         [$fijo['dia'], $otroDia, $otroMes] = Calc::quincena($fecha);
+                        // La otra quincena de este mes también cuenta, aunque su día ya pasó: sale por confirmar.
+                        $otroMes = substr($fecha, 0, 7) === $this->periodoActual() ? $this->periodoActual() : $otroMes;
                         $otro = $this->repo->crearFijo($idUsuario, ['dia' => $otroDia, 'desde' => $otroMes . '-01'] + $fijo);
                         $this->log->registrar($idUsuario, null, 'CREAR', 'mf_fijos', $otro);
                     }
@@ -311,6 +313,20 @@ class MisFinanzasService
         $id = (int) ($d['id'] ?? 0);
         $this->escribir($idUsuario, function () use ($idUsuario, $id, $monto, $dia, $d): array {
             $this->repo->actualizarFijo($id, $idUsuario, ['monto' => $monto, 'dia' => $dia, 'descripcion' => $this->rules->texto($d['descripcion'] ?? null, 200)]) || self::noExiste();
+            return ['ACTUALIZAR', 'mf_fijos', $id];
+        });
+    }
+
+    /** Un fijo que empezaba el mes que viene pasa a contar también en este mes. */
+    public function incluirFijo(int $idUsuario, int $id): void
+    {
+        $this->escribir($idUsuario, function () use ($idUsuario, $id): array {
+            $f = $this->repo->fijo($id, $idUsuario) ?? self::noExiste();
+            $p = $this->periodoActual();
+            if ($f['desde'] !== Calc::sumarMeses($p, 1)) {
+                throw new \InvalidArgumentException('Solo se puede incluir lo que empieza el próximo mes.');
+            }
+            $this->repo->actualizarFijo($id, $idUsuario, ['desde' => $p . '-01']);
             return ['ACTUALIZAR', 'mf_fijos', $id];
         });
     }
@@ -637,6 +653,10 @@ class MisFinanzasService
             unset($r);
         }
         $registrado = $mes[$P];
+        $pagosHechos = $registrado['pagos'];
+        foreach ($tarj as $t) {
+            $pagosHechos += Calc::pagosTarjeta($t['gasto'] ?? [], $t['pago'] ?? [])[$P] ?? 0.0;
+        }
 
         // ── 2. Lo que falta confirmar: fijos y cuotas ──
         $pend = [];
@@ -747,16 +767,20 @@ class MisFinanzasService
             }
         }
         $act = $mes[$P];
+        $estimado = $this->faltaVariable($movs, $fijos, $fijoHecho, $base, $act);
         $gastos = [];
-        foreach ($act['gastos'] as $idCat => $v) {
-            if ($v > 0) {
-                $gastos[] = ['nombre' => $cats[$idCat]['nombre'] ?? 'Otros', 'icono' => $cats[$idCat]['icono'] ?? 'bi-tag', 'monto' => round($v, 2)];
+        foreach ($act['gastos'] + $estimado['gastos'] as $idCat => $_) {
+            $v = $act['gastos'][$idCat] ?? 0.0;
+            $e = $estimado['gastos'][$idCat] ?? 0.0;
+            if ($v > 0 || $e > 0) {
+                $gastos[] = ['nombre' => $cats[$idCat]['nombre'] ?? 'Otros', 'icono' => $cats[$idCat]['icono'] ?? 'bi-tag', 'monto' => round($v, 2),
+                    'hecho' => round($registrado['gastos'][$idCat] ?? 0, 2), 'estimado' => $e];
             }
         }
         if ($act['pagos'] > 0) {
-            $gastos[] = ['nombre' => 'Cuotas y tarjetas', 'icono' => 'bi-credit-card', 'monto' => round($act['pagos'], 2)];
+            $gastos[] = ['nombre' => 'Cuotas y tarjetas', 'icono' => 'bi-credit-card', 'monto' => round($act['pagos'], 2), 'hecho' => round(min($pagosHechos, $act['pagos']), 2), 'estimado' => 0.0];
         }
-        usort($gastos, static fn (array $a, array $b): int => $b['monto'] <=> $a['monto']);
+        usort($gastos, static fn (array $a, array $b): int => $b['monto'] + $b['estimado'] <=> $a['monto'] + $a['estimado']);
         $salidas = array_sum(array_column($gastos, 'monto'));
 
         // ── 4. Sugerencias ──
@@ -781,6 +805,9 @@ class MisFinanzasService
                 'periodo' => $P, 'ingresos' => round($act['ingresos'], 2), 'por_recibir' => round($porRecibir, 2), 'salidas' => round($salidas, 2),
                 'por_pagar' => round(array_sum(array_map(static fn (array $x): float => $x['tipo'] !== 'ingreso' && $x['periodo'] === $P ? $x['monto'] : 0.0, $pend)) + $recPagar, 2),
                 'resultado' => round($act['ingresos'] - $salidas, 2),
+                // Cómo cerraría el mes: lo registrado, lo que falta confirmar y lo variable que suele tener.
+                'ingresos_hecho' => round($registrado['ingresos'], 2), 'salidas_hecho' => round(array_sum(array_column($gastos, 'hecho')), 2),
+                'ingresos_estimado' => $estimado['ingresos'], 'salidas_estimado' => round(array_sum(array_column($gastos, 'estimado')), 2),
             ],
             'tipico'     => ['ingreso' => $base['ingreso'], 'salidas' => $base['salidas'], 'cuotas' => $base['cuotas'], 'resultado' => $sem['resultado']],
             'gastos'     => $gastos,
@@ -808,11 +835,48 @@ class MisFinanzasService
     }
 
     /**
+     * Lo variable que suele tener en un mes y todavía no llega en este. Sin un mes completo no se estima nada.
+     *
+     * @return array{ingresos:float, gastos:array<int,float>}
+     */
+    private function faltaVariable(array $movs, array $fijos, array $fijoHecho, array $base, array $act): array
+    {
+        if ($base['meses'] === 0) {
+            return ['ingresos' => 0.0, 'gastos' => []];
+        }
+        $P = $this->periodoActual();
+        // De lo que ya cuenta en el mes se quita lo fijo: queda lo variable, registrado o por pagar.
+        $ingresos = $act['ingresos'];
+        $gastos = $act['gastos'];
+        $quitar = static function (array $x) use (&$ingresos, &$gastos): void {
+            if ($x['tipo'] === 'ingreso') {
+                $ingresos -= (float) $x['monto'];
+            } elseif ($x['tipo'] === 'gasto') {
+                $gastos[(int) $x['id_categoria']] = ($gastos[(int) $x['id_categoria']] ?? 0) - (float) $x['monto'];
+            }
+        };
+        foreach ($movs as $m) {
+            $m['periodo'] === $P && $m['id_fijo'] && $quitar($m);
+        }
+        foreach ($fijos as $f) {
+            $P >= $f['desde'] && ($f['hasta'] === null || $P <= $f['hasta']) && !isset($fijoHecho[(int) $f['id']][$P]) && $quitar($f);
+        }
+        $r = [];
+        foreach ($base['promedio'] as $idCat => $v) {
+            $falta = round($v - max(0.0, $gastos[$idCat] ?? 0), 2);
+            if ($falta > 0) {
+                $r[$idCat] = $falta;
+            }
+        }
+        return ['ingresos' => round(max(0.0, $base['ingreso_variable'] - max(0.0, $ingresos)), 2), 'gastos' => $r];
+    }
+
+    /**
      * Un mes normal de la persona: los fijos y cuotas vigentes, más el promedio de lo variable en los
      * meses completos (ingresos variables: la mediana, para que un mes excepcional no engañe). Sin
      * meses completos usa lo que va del mes, y el resultado se muestra como preliminar.
      *
-     * @return array{ingreso:float, salidas:float, cuotas:float, gastos:array<int,float>, deudas:array<int,array>, promedio:array<int,float>, meses:int}
+     * @return array{ingreso:float, salidas:float, cuotas:float, gastos:array<int,float>, deudas:array<int,array>, promedio:array<int,float>, ingreso_variable:float, meses:int}
      */
     private function mesTipico(array $movs, array $fijos, array $deudas, ?string $inicio, ?string $vigencia = null): array
     {
@@ -855,7 +919,7 @@ class MisFinanzasService
             }
         }
         $promedio = $gastos;
-        $ingreso = Calc::mediana(array_values($ingresos));
+        $ingreso = $variable = Calc::mediana(array_values($ingresos));
         foreach ($vigentes as $f) {
             $v = (float) $f['monto'];
             if ($f['tipo'] === 'ingreso') {
@@ -889,6 +953,7 @@ class MisFinanzasService
             'gastos'   => $gastos,
             'deudas'   => $porDeuda,
             'promedio' => $promedio,
+            'ingreso_variable' => $variable,
             'compras'  => $compras,
             'meses'    => count($completos),
         ];
