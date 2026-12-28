@@ -10,7 +10,8 @@ use PDO;
  *
  * El GPS de una entrega dice dónde estaba quien la confirmó, que no siempre es donde
  * el cliente: se confirman entregas juntas o desde otro sitio. Por eso un punto solo es
- * confiable si se repite en días distintos. Las entregas marcadas en la web no cuentan:
+ * confiable si se repite en días distintos y no lo comparten muchos clientes (un
+ * courier, la bodega: ahí se dejan paquetes, no está el cliente). Las entregas marcadas en la web no cuentan:
  * guardan la ubicación de la computadora.
  *
  * La misma consulta, para todos los clientes a la vez, está en
@@ -27,6 +28,9 @@ class ClienteUbicacionRepository
     /** Entregas «en bloque»: del mismo usuario, a otro cliente, casi a la vez y en el mismo sitio. */
     private const BLOQUE_MIN = 10;
     private const BLOQUE_M = 100;
+    /** Sitio compartido: tantos clientes distintos con entregas a esta distancia o menos. */
+    private const COMPARTIDO_CLIENTES = 5;
+    private const COMPARTIDO_M = 100;
 
     private PDO $db;
 
@@ -54,6 +58,17 @@ class ClienteUbicacionRepository
                    AND o.capturado_en BETWEEN {$e}.capturado_en - interval '" . self::BLOQUE_MIN . " minutes'
                                           AND {$e}.capturado_en + interval '" . self::BLOQUE_MIN . " minutes'
                    AND " . self::metros($e, 'o') . ' < ' . self::BLOQUE_M . ')';
+    }
+
+    /** ¿La entrega se hizo en un sitio compartido por muchos clientes de la empresa? */
+    private static function enSitioCompartido(string $e): string
+    {
+        return "(SELECT COUNT(DISTINCT cs.id_cliente)
+                   FROM consignaciones_ventas_entregas s
+                   JOIN consignaciones_ventas cs ON cs.id = s.id_consignacion AND cs.eliminado = false
+                  WHERE s.id_empresa = {$e}.id_empresa AND s.eliminado = false AND s.canal = 'movil'
+                    AND s.latitud IS NOT NULL AND s.longitud IS NOT NULL
+                    AND " . self::metros($e, 's') . ' <= ' . self::COMPARTIDO_M . ') >= ' . self::COMPARTIDO_CLIENTES;
     }
 
     /** Serializa «leer la ficha → decidir → escribir» del mismo cliente (CLAUDE.md §8). */
@@ -115,6 +130,7 @@ class ClienteUbicacionRepository
                    AND e.latitud IS NOT NULL AND e.longitud IS NOT NULL
                    AND COALESCE(e.precision_m, 0) <= " . self::PRECISION_MAX_M . "
                    AND NOT " . self::enBloque('e', 'cv.id_cliente') . "
+                   AND NOT (" . self::enSitioCompartido('e') . ")
             )
             SELECT a.latitud, a.longitud, COUNT(DISTINCT b.dia) AS dias
               FROM app a
@@ -129,14 +145,18 @@ class ClienteUbicacionRepository
         return $r ? ['latitud' => (float) $r['latitud'], 'longitud' => (float) $r['longitud'], 'dias' => (int) $r['dias']] : null;
     }
 
-    /** ¿Esta entrega se confirmó junto con las de otros clientes, en el mismo sitio? */
-    public function entregaEnBloque(int $idEmpresa, int $idEntrega): bool
+    /**
+     * ¿Esta entrega no sirve para ubicar al cliente? Se confirmó en bloque o en un sitio
+     * compartido por muchos clientes.
+     */
+    public function entregaNoUbica(int $idEmpresa, int $idEntrega): bool
     {
         $st = $this->db->prepare(
             "SELECT 1
                FROM consignaciones_ventas_entregas e
                JOIN consignaciones_ventas cv ON cv.id = e.id_consignacion
-              WHERE e.id = :id AND e.id_empresa = :e AND " . self::enBloque('e', 'cv.id_cliente')
+              WHERE e.id = :id AND e.id_empresa = :e
+                AND (" . self::enBloque('e', 'cv.id_cliente') . ' OR ' . self::enSitioCompartido('e') . ')'
         );
         $st->execute([':id' => $idEntrega, ':e' => $idEmpresa]);
         return (bool) $st->fetchColumn();

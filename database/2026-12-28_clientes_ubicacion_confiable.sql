@@ -11,6 +11,8 @@
 -- sin un lugar repetido. Cada cambio queda en log_sistema con el valor anterior.
 -- Ejecutar DESPUÉS de desplegar el código. Se puede repetir: la segunda vez cambia 0.
 -- Aplica a todas las empresas.
+-- Ajuste del mismo día: no cuenta los sitios compartidos por 5 clientes o más (courier,
+-- bodega). Las fichas que ya quedaron ahí: 2026-12-28_clientes_ubicacion_sitio_compartido.sql
 -- =============================================================================
 
 WITH app AS (
@@ -33,6 +35,11 @@ WITH app AS (
                                       AND a.capturado_en + interval '10 minutes'
                AND 111320 * sqrt(power((a.latitud - o.latitud)::float8, 2)
                    + power((a.longitud - o.longitud)::float8 * cos(radians(a.latitud::float8)), 2)) < 100)
+       -- Ni en un sitio compartido por muchos clientes.
+       AND (SELECT COUNT(DISTINCT s.id_cliente) FROM app s
+             WHERE s.id_empresa = a.id_empresa
+               AND 111320 * sqrt(power((a.latitud - s.latitud)::float8, 2)
+                   + power((a.longitud - s.longitud)::float8 * cos(radians(a.latitud::float8)), 2)) <= 100) < 5
 ), grupos AS (
     SELECT a.id, a.id_empresa, a.id_cliente, a.latitud, a.longitud, a.precision_m,
            COUNT(DISTINCT b.capturado_en::date) AS dias, COUNT(*) AS n

@@ -12,7 +12,8 @@ use App\Services\LogSistemaService;
  *
  *  - Ubicación puesta a mano en la ficha: no se toca nunca.
  *  - Hay un lugar que se repite en días distintos: la ficha toma ese lugar.
- *  - La ficha está vacía: se llena con esta entrega, si es precisa y no se confirmó en bloque.
+ *  - La ficha está vacía: se llena con esta entrega, si es precisa, no se confirmó en
+ *    bloque y no fue en un sitio compartido por muchos clientes (courier, bodega).
  *  - En los demás casos queda como estaba.
  */
 class ClienteUbicacionService
@@ -44,7 +45,7 @@ class ClienteUbicacionService
         $vacia = $ficha['latitud'] === null || $ficha['longitud'] === null;
         if ($nueva === null && $vacia
             && ($precision ?? 0) <= ClienteUbicacionRepository::PRECISION_MAX_M
-            && !$this->repository->entregaEnBloque($idEmpresa, $idEntrega)) {
+            && !$this->repository->entregaNoUbica($idEmpresa, $idEntrega)) {
             $nueva = ['latitud' => $latitud, 'longitud' => $longitud, 'dias' => 1];
         }
         if ($nueva === null) {
