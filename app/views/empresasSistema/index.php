@@ -126,6 +126,12 @@ document.addEventListener('DOMContentLoaded', function () {
                     ['v' => 'NO', 'l' => 'No'],
                 ]],
                 ['tab' => $tE, 'key' => 'cupo_lleno', 'label' => 'Cupo de usuarios',   'icon' => 'bi-people',          'type' => 'select', 'grupo' => 'Situación', 'col' => 3, 'options' => $opcionesSiNo('Cupo lleno', 'Con cupo disponible')],
+                ['tab' => $tE, 'key' => 'cupo_empleados', 'label' => 'Cupo de empleados', 'icon' => 'bi-person-badge', 'type' => 'select', 'grupo' => 'Situación', 'col' => 6, 'options' => [
+                    ['v' => 'excedido',   'l' => 'Excedido (más activos que el cupo)'],
+                    ['v' => 'lleno',      'l' => 'Lleno (sin lugar para otro)'],
+                    ['v' => 'disponible', 'l' => 'Con cupo disponible'],
+                ]],
+                ['tab' => $tE, 'key' => 'empleados', 'label' => 'Empleados activos', 'icon' => 'bi-people-fill', 'type' => 'number_range', 'grupo' => 'Situación', 'col' => 6],
             ];
             if ($nivel >= 3) {
                 // Datos de cobro/vigencia: solo los ve y gestiona el superadministrador.
@@ -201,6 +207,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     'nombre_ciudad'    => 'Ciudad',
                     'estado'           => 'Estado',
                     'usuarios'         => 'Usuarios',
+                    'empleados'        => 'Empleados',
                     'documentos'       => 'Documentos',
                 ];
                 $urlExportBase = $urlBaseEmpresas . '?action=';
@@ -247,6 +254,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         <th class="sortable-header" role="button" data-sort="nombre_ciudad" data-col="nombre_ciudad">Ciudad <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
                         <th class="sortable-header text-center" role="button" data-sort="estado" data-col="estado">Estado <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
                         <th class="sortable-header text-center" role="button" data-sort="usuarios" data-col="usuarios">Usuarios <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="sortable-header text-center" role="button" data-sort="empleados" data-col="empleados">Empleados <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
                         <th class="sortable-header text-center<?= $nivel >= 3 ? '' : ' pe-3' ?>" role="button" data-sort="documentos" data-col="documentos">Documentos <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
                         <?php if ($nivel >= 3): ?><th class="text-center pe-3">Acciones</th><?php endif; ?>
                     </tr>
@@ -272,7 +280,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div class="row g-3">
                         <!-- Primero el establecimiento: la consulta al SRI llena los datos de ESE
                              establecimiento del RUC (nombre comercial, dirección, provincia, ciudad). -->
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <label for="crear-establecimiento" class="form-label">Establecimiento *</label>
                             <input type="text" id="crear-establecimiento" name="establecimiento" class="form-control form-control-sm solo-numero" required placeholder="001" maxlength="3" inputmode="numeric" pattern="[0-9]{1,3}" title="3 dígitos (000 a 999)" value="001" autocomplete="off">
                         </div>
@@ -283,7 +291,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                 <button type="button" id="btn-consultar-ruc" class="btn btn-outline-secondary btn-sm" title="Consultar en el SRI los datos de este RUC y establecimiento"><i class="bi bi-search"></i></button>
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <label for="crear-estado" class="form-label">Estado</label>
                             <select id="crear-estado" name="estado" class="form-select form-select-sm">
                                 <option value="1">Activo</option>
@@ -293,6 +301,10 @@ document.addEventListener('DOMContentLoaded', function () {
                         <div class="col-md-2">
                             <label for="crear-max-usuarios" class="form-label">Usuarios</label>
                             <input type="number" id="crear-max-usuarios" name="max_usuarios" class="form-control form-control-sm" min="1" max="9999" value="3" required>
+                        </div>
+                        <div class="col-md-2">
+                            <label for="crear-max-empleados" class="form-label">Empleados</label>
+                            <input type="number" id="crear-max-empleados" name="max_empleados" class="form-control form-control-sm" min="0" max="9999" step="1" value="<?= \App\models\Empresa::MAX_EMPLEADOS_DEFECTO ?>" required title="Empleados activos permitidos">
                         </div>
                         <div class="col-12 d-none" id="crear-est-sri-wrap">
                             <div class="form-text small mt-0" id="crear-est-sri"></div>
@@ -435,7 +447,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     <li class="nav-item" role="presentation">
                         <button class="nav-link" id="tab-empresas-usuarios" data-bs-toggle="tab" data-bs-target="#pane-empresas-usuarios" type="button" role="tab">Usuarios asignados</button>
                     </li>
-                    <li class="nav-item" role="presentation">
+                    <?php // Solo superadministrador. Se oculta (no se quita) porque el JS de la ficha llena sus campos; el servidor ignora esos datos para nivel 2. ?>
+                    <li class="nav-item<?= $nivel >= 3 ? '' : ' d-none' ?>" role="presentation">
                         <button class="nav-link" id="tab-empresas-cobro" data-bs-toggle="tab" data-bs-target="#pane-empresas-cobro" type="button" role="tab">Cobro y vigencia</button>
                     </li>
                     <li class="nav-item" role="presentation">
@@ -456,21 +469,26 @@ document.addEventListener('DOMContentLoaded', function () {
                                     <label for="edit-ruc" class="form-label">RUC</label>
                                     <input type="text" id="edit-ruc" name="ruc" class="form-control form-control-sm solo-numero" placeholder="RUC" maxlength="13" pattern="[0-9]{13}" inputmode="numeric" title="13 dígitos numéricos" autocomplete="off">
                                 </div>
-                                <div class="col-md-3">
+                                <div class="col-md-2">
                                     <label for="edit-establecimiento" class="form-label">Establecimiento</label>
                                     <input type="text" id="edit-establecimiento" name="establecimiento" class="form-control form-control-sm solo-numero" placeholder="001" maxlength="3" pattern="[0-9]{1,3}" title="3 dígitos (000 a 999)">
                                     <div class="form-text small" style="font-size: 0.6rem;">3 dígitos (000-999). No puede repetirse el mismo RUC + establecimiento.</div>
                                 </div>
-                                <div class="col-md-3">
+                                <div class="col-md-2">
                                     <label for="edit-estado" class="form-label">Estado</label>
                                     <select id="edit-estado" name="estado" class="form-select form-select-sm">
                                         <option value="1">Activo</option>
                                         <option value="0">Inactivo</option>
                                     </select>
                                 </div>
+                                <?php // Cupos de usuarios y empleados: parte del plan contratado, solo los cambia el superadministrador (el controlador también lo exige). ?>
                                 <div class="col-md-2">
                                     <label for="edit-max-usuarios-gen" class="form-label">Usuarios</label>
-                                    <input type="number" id="edit-max-usuarios-gen" name="max_usuarios" class="form-control form-control-sm" min="1" max="9999" value="3" required>
+                                    <input type="number" id="edit-max-usuarios-gen" name="max_usuarios" class="form-control form-control-sm" min="1" max="9999" value="3" required<?= $nivel >= 3 ? '' : ' disabled' ?>>
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="edit-max-empleados" class="form-label">Empleados</label>
+                                    <input type="number" id="edit-max-empleados" name="max_empleados" class="form-control form-control-sm" min="0" max="9999" step="1" required title="Empleados activos permitidos"<?= $nivel >= 3 ? '' : ' disabled' ?>>
                                 </div>
                                 <div class="col-12">
                                     <label for="edit-nombre" class="form-label">Razón social</label>
@@ -904,6 +922,7 @@ window.EMPSIS_confirmar = function (titulo, texto, boton, peligro) {
             cargarCiudades(codProv, 'edit-ciudad', codCiudad);
         });
         document.getElementById('edit-max-usuarios-gen').value = el.dataset.maxUsuarios || '3';
+        document.getElementById('edit-max-empleados').value = el.dataset.maxEmpleados;
         document.getElementById('edit-valor-cobro').value = el.dataset.valorCobro || '';
         document.getElementById('edit-vigencia-desde').value = el.dataset.periodoVigenciaDesde || '';
         document.getElementById('edit-vigencia-hasta').value = el.dataset.periodoVigenciaHasta || '';

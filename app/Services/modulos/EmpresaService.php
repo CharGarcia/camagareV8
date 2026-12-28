@@ -93,6 +93,7 @@ class EmpresaService
             'retenciones_sri_iva'   => $this->repository->getRetencionesSriIva(),
             'retenciones_casilleros' => $this->repository->getRetencionesCasilleros($idEmpresa),
             'usuarios_empresa'      => $this->repository->getUsuariosAsignados($idEmpresa),
+            'cupo_empleados'        => (new \App\repositories\modulos\EmpleadoRepository())->getCupo($idEmpresa),
         ];
     }
     

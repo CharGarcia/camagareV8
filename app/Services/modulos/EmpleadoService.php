@@ -74,6 +74,9 @@ class EmpleadoService
 
         $this->repository->beginTransaction();
         try {
+            if (($data['estado'] ?? 'activo') === 'activo') {
+                $this->exigirCupo($idEmpresa);
+            }
             $id = $this->repository->create($data);
 
             // Sincronizar periodos y rubros si vienen en el data
@@ -143,6 +146,10 @@ class EmpleadoService
 
         $this->repository->beginTransaction();
         try {
+            // Solo al pasar a activo: quien ya lo estaba se puede editar aunque el cupo esté excedido.
+            if (($data['estado'] ?? 'activo') === 'activo' && ($old['estado'] ?? 'activo') !== 'activo') {
+                $this->exigirCupo($idEmpresa, $id);
+            }
             $this->repository->update($id, $idEmpresa, $data);
 
             // Sincronizar periodos y rubros si vienen en el data
@@ -178,6 +185,19 @@ class EmpleadoService
             }
         }
         return ['regenerados' => $regenerados];
+    }
+
+    /** Cupo de empleados activos de la empresa (null = sin límite). */
+    public function getCupo(int $idEmpresa): ?array
+    {
+        return $this->repository->getCupo($idEmpresa);
+    }
+
+    /** Falla si la empresa no tiene lugar para otro empleado activo. Llamar dentro de la transacción. */
+    private function exigirCupo(int $idEmpresa, ?int $idEmpleado = null): void
+    {
+        $this->repository->lockCupo($idEmpresa);
+        $this->rules->validarCupo($this->repository->getCupo($idEmpresa, $idEmpleado));
     }
 
     /** ¿El cambio toca algún dato que interviene en el cálculo del rol? */

@@ -5,8 +5,8 @@ categoria: Configuración global
 ruta_modulo: config/empresas-sistema
 tipo: modulo
 visibilidad: superadmin
-etiquetas: empresas del sistema, consultar ruc, buscar ruc en el sri, datos del sri, establecimiento del sri, sucursal del ruc, desactivar empresa, empresa inactiva, cerrar sesiones, sacar usuarios, sesion cerrada, prestador de servicios turisticos, prestador turistico, empresa de turismo, turismo, iva 8 feriados, aviso empresas sin suscripcion, aviso navbar, empresas por revisar, empresas sin suscripcion, sin suscripcion, suscripcion por asignar, falta asignar suscripcion, reventa, se factura a otra empresa, cliente facturado, varias suscripciones, no pagan, empresas que no pagan, regalia, sin cobro, cortesia, plan sin costo, exonerar suscripcion, empresa gratis, empresa administradora, administradora de suscripciones, empresa que controla las suscripciones, controladora, suscripcion por defecto, crear empresa, alta de empresa, establecimientos, sucursales, matriz, usuarios asignados, documentos legales, suscripcion, empresas del grupo, eliminar establecimiento, establecimiento activo, un solo establecimiento activo, buscar empresa, filtrar empresas, filtros de empresas, exportar empresas, pdf de empresas, excel de empresas, ordenar empresas, columnas del listado, telefono de la empresa, correo de la empresa, empresa como cliente, registrar cliente automaticamente, cliente de la controladora, facturar a la empresa
-version: 1.25
+etiquetas: empresas del sistema, cupo de empleados, limite de empleados, maximo de empleados, empleados activos, plan de empleados, plan de nomina, ampliar empleados, empresas excedidas, consultar ruc, buscar ruc en el sri, datos del sri, establecimiento del sri, sucursal del ruc, desactivar empresa, empresa inactiva, cerrar sesiones, sacar usuarios, sesion cerrada, prestador de servicios turisticos, prestador turistico, empresa de turismo, turismo, iva 8 feriados, aviso empresas sin suscripcion, aviso navbar, empresas por revisar, empresas sin suscripcion, sin suscripcion, suscripcion por asignar, falta asignar suscripcion, reventa, se factura a otra empresa, cliente facturado, varias suscripciones, no pagan, empresas que no pagan, regalia, sin cobro, cortesia, plan sin costo, exonerar suscripcion, empresa gratis, empresa administradora, administradora de suscripciones, empresa que controla las suscripciones, controladora, suscripcion por defecto, crear empresa, alta de empresa, establecimientos, sucursales, matriz, usuarios asignados, documentos legales, suscripcion, empresas del grupo, eliminar establecimiento, establecimiento activo, un solo establecimiento activo, buscar empresa, filtrar empresas, filtros de empresas, exportar empresas, pdf de empresas, excel de empresas, ordenar empresas, columnas del listado, telefono de la empresa, correo de la empresa, empresa como cliente, registrar cliente automaticamente, cliente de la controladora, facturar a la empresa
+version: 1.27
 orden: 1
 estado: activo
 ---
@@ -73,7 +73,7 @@ tabla.
   en esa búsqueda: se filtran desde el modal.
 - **Filtros**: el botón del embudo abre un modal con todos los filtros
   (identificación, contacto, provincia y ciudad, estado, documentos legales,
-  obligado a contabilidad, cupo de usuarios, fecha de registro y operadora de
+  obligado a contabilidad, cupo de usuarios, cupo de empleados, empleados activos, fecha de registro y operadora de
   transporte). El superadministrador ve además el grupo **Cobro y vigencia**
   (estado de pago, vigencia desde/hasta, valor de cobro, regalía, empresa
   que controla las suscripciones). Se aplican con **Aplicar** y quedan como
@@ -83,7 +83,7 @@ tabla.
   arrastre en cada encabezado se recuerda por usuario.
 - **Ordenar**: clic en un encabezado ordena por esa columna; **Shift + clic**
   encadena hasta tres columnas (cada encabezado muestra su prioridad). También
-  se puede ordenar por **Usuarios** (asignados) y **Documentos** (estado del
+  se puede ordenar por **Usuarios** (asignados), **Empleados** (activos) y **Documentos** (estado del
   envío de documentos legales).
 - **PDF / Excel**: descargan el listado completo con el buscador, los filtros
   y el orden que están en pantalla (no solo la página visible).
@@ -239,6 +239,41 @@ cambio de tarifa de IVA durante los feriados decretados (ver la guía
 - Filtro *Prestador de servicios turísticos* en el modal de filtros (`prestador_turistico:si`).
 - Requiere el SQL `database/2026-10-31_iva_cambios_temporales.sql`.
 
+## Cupo de empleados activos por empresa
+
+Cada empresa tiene un número máximo de **empleados activos**, según el plan que
+contrató. Todas empiezan con **5**, tanto las que ya existían como las nuevas.
+
+- **Cambiarlo**: abra la empresa y, en la pestaña General, escriba el número en
+  **Empleados** (junto a *Usuarios*) y guarde. Solo lo cambia el superadministrador
+  y cada cambio queda en la auditoría. Con **0**, la empresa no puede tener
+  empleados activos.
+- **Qué cuenta**: solo los empleados en estado *Activo*. Los inactivos y los
+  eliminados no ocupan lugar. Cada establecimiento registrado como empresa tiene su
+  propio cupo.
+- **Qué se bloquea**: con el cupo lleno no se puede crear un empleado activo ni
+  reactivar a uno inactivo, ni a mano ni con la carga desde Excel o el IESS.
+- **Si ya tenía más que su cupo** (o se lo bajan): no se inactiva a nadie, sus
+  empleados se pueden editar y siguen saliendo en los roles. Solo no puede agregar
+  más hasta que se le suba el cupo o inactive a los que sobran.
+- La migración desde el sistema anterior trae a todos los empleados, aunque pasen
+  del cupo.
+
+El cupo y la suscripción **no están enlazados**: si el cliente amplía su plan, hay
+que cambiar el cupo aquí y el valor en su suscripción.
+
+### Reporte de empresas que superan su cupo
+
+1. Pulse el embudo del buscador y en **Cupo de empleados** elija *Excedido*.
+2. Pulse **Aplicar**. La columna **Empleados** muestra *activos/permitidos* (en rojo,
+   las excedidas); haga clic en el encabezado para ordenar por cantidad.
+3. Para llevarlo a un archivo, pulse **Excel**: trae *Empleados activos*, *Máx.
+   empleados* y *Empleados excedidos*.
+4. Haga clic en cada empresa para ajustar su cupo.
+
+Requiere el SQL `database/2026-12-28_empresas_max_empleados.sql`; sin él no se aplica
+ningún límite.
+
 ## Desactivar una empresa cierra las sesiones de sus usuarios
 
 Al poner una empresa **inactiva** (o eliminarla), los usuarios que estén trabajando
@@ -256,6 +291,11 @@ Exclusivo de nivel 3 (superadministrador) para crear empresas y eliminar
 establecimientos/empresas. Algunas consultas (listar usuarios, documentos,
 establecimientos de una empresa) están disponibles desde nivel 2 solo para
 las empresas que ese usuario tiene asignadas.
+
+Un administrador (nivel 2) puede editar los datos generales de sus empresas, pero
+**no** los del plan contratado: los cupos de **Usuarios** y **Empleados** se ven
+bloqueados y la pestaña **Cobro y vigencia** (valor, estado de pago, vigencia y
+suscripción) no aparece.
 
 ## Errores frecuentes
 
@@ -278,6 +318,8 @@ las empresas que ese usuario tiene asignadas.
 
 ## Historial de cambios
 
+- **1.27** — El cupo de usuarios y los datos de *Cobro y vigencia* solo los puede cambiar el superadministrador.
+- **1.26** — Nuevo **cupo de empleados activos** por empresa (5 por defecto): campo *Empleados* al crear y editar, columna y filtros en el listado, y columnas en el Excel para ver las empresas excedidas.
 - **1.25** — Las empresas que se facturan a nombre de otra con **varias** suscripciones, sin
   elegir cuál es la suya, ya no cuentan como «con suscripción»: nueva opción **Por asignar** en
   el filtro *Suscripción del sistema* y línea **Suscripción por asignar** en el aviso de la

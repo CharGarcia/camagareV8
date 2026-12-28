@@ -5,8 +5,8 @@ categoria: Nómina
 ruta_modulo: modulos/empleados
 tipo: modulo
 visibilidad: todos
-etiquetas: empleados, vacaciones mensualizadas, provision de vacaciones, desahucio, provision de desahucio, no provisionar, pestaña contable, cuentas contables del empleado, asiento personalizado, asiento general, cuenta propia del empleado, fondos de reserva, decimo tercero, decimo cuarto, mensualiza, acumula, planilla iess, empleado, personal, trabajadores, nomina, ficha, cedula, sueldo, contratacion, credencial, qr personal, asistencia, marcar, rostro, reconocimiento facial, probar rostro, no me reconoce, vacaciones del empleado, periodos de vacaciones, saldo de vacaciones, vacaciones tomadas, vacaciones pagadas, empleados de otro sistema, horario, turno, asignar turno, punto de servicio, atrasos, tratamiento de atrasos, descuento por atrasos, solicitud de vacaciones, solicitar vacaciones, enviar solicitud por correo, aprobar vacaciones, detalle de vacaciones pdf, cedula falsa, cedula invalida, cedula incorrecta, ruc invalido, digito verificador, validar cedula, comprobar cedula, sueldo neto, cuanto gana, liquido a recibir, resumen de sueldo, imprimir, impresora, pestaña informacion, quien creo el empleado, quien modifico el empleado, historial de cambios del empleado, pdf de empleados, listado de empleados pdf, exportar empleados, descargar empleados, buscar empleado, buscador, filtros, filtrar empleados, empleados inactivos, empleados por cargo, empleados por departamento, empleados por sueldo, chips, relacion de trabajo iess, jornada parcial, codigo sectorial, carga de empleados, importar desde el iess, solicitudes, aprobar rol de pagos, mis finanzas
-version: 1.22
+etiquetas: empleados, cupo de empleados, limite de empleados, maximo de empleados, no puedo crear empleados, no deja crear empleado, ampliar plan, vacaciones mensualizadas, provision de vacaciones, desahucio, provision de desahucio, no provisionar, pestaña contable, cuentas contables del empleado, asiento personalizado, asiento general, cuenta propia del empleado, fondos de reserva, decimo tercero, decimo cuarto, mensualiza, acumula, planilla iess, empleado, personal, trabajadores, nomina, ficha, cedula, sueldo, contratacion, credencial, qr personal, asistencia, marcar, rostro, reconocimiento facial, probar rostro, no me reconoce, vacaciones del empleado, periodos de vacaciones, saldo de vacaciones, vacaciones tomadas, vacaciones pagadas, empleados de otro sistema, horario, turno, asignar turno, punto de servicio, atrasos, tratamiento de atrasos, descuento por atrasos, solicitud de vacaciones, solicitar vacaciones, enviar solicitud por correo, aprobar vacaciones, detalle de vacaciones pdf, cedula falsa, cedula invalida, cedula incorrecta, ruc invalido, digito verificador, validar cedula, comprobar cedula, sueldo neto, cuanto gana, liquido a recibir, resumen de sueldo, imprimir, impresora, pestaña informacion, quien creo el empleado, quien modifico el empleado, historial de cambios del empleado, pdf de empleados, listado de empleados pdf, exportar empleados, descargar empleados, buscar empleado, buscador, filtros, filtrar empleados, empleados inactivos, empleados por cargo, empleados por departamento, empleados por sueldo, chips, relacion de trabajo iess, jornada parcial, codigo sectorial, carga de empleados, importar desde el iess, solicitudes, aprobar rol de pagos, mis finanzas
+version: 1.23
 orden: 10
 estado: activo
 ---
@@ -28,6 +28,23 @@ la ficha, el empleado no existe para ninguno de esos procesos.
 Mientras se guarda aparece el aviso **Guardando empleado...** (o **Actualizando
 empleado...** si ya existía); espere a que termine. La ficha **no se cierra** al
 guardar: queda abierta con lo guardado para seguir completándola.
+
+## Cuántos empleados activos permite su plan
+
+Junto al botón **Nuevo** se ve cuántos empleados activos tiene la empresa y cuántos
+permite su plan, por ejemplo **4/5 activos**. Cuando está lleno (en rojo) no se puede
+crear un empleado activo ni reactivar a uno inactivo.
+
+- Solo cuentan los empleados **activos**: al inactivar o eliminar a uno se libera su
+  lugar.
+- Registrar la **fecha de salida** no inactiva al empleado: apague además el
+  interruptor **Estado**. Hágalo **después** de generar su último rol, porque los
+  inactivos no salen en los roles.
+- Los empleados que ya están activos se pueden editar siempre.
+- Para tener más empleados, solicite ampliar el plan a su proveedor del sistema.
+
+El número incluye a todos los empleados de la empresa, aunque usted solo vea los que
+registró.
 
 ## Buscar y filtrar empleados
 
@@ -433,6 +450,8 @@ producción**: es un catálogo maestro, siempre el mismo.
 
 ## Errores frecuentes
 
+- **"El plan de la empresa permite 5 empleados activos y ya tiene 5"**: el cupo está
+  lleno. Inactive a quien ya no trabaje o solicite ampliar el plan.
 - **Aviso ámbar «Cédula incorrecta, revisar.»**: revise el número, lo más
   probable es un dígito mal digitado. Si está seguro de que es correcto (el SRI lo
   encuentra, o el documento físico lo confirma), puede guardar igual: el aviso no
@@ -456,6 +475,7 @@ producción**: es un catálogo maestro, siempre el mismo.
 
 ## Historial de cambios
 
+- **1.23** — Límite de empleados activos según el plan de la empresa, con el contador *activos/permitidos* junto al botón Nuevo.
 - **1.22** — Botón **Solicitudes** para aprobar que un empleado vea su rol de pagos en Mis Finanzas.
 - **1.21** — Nuevas opciones **Vacaciones** (*Provisiona*, *Mensualiza (en rol)*, *No se provisiona*) y **Desahucio** (*Provisiona*, *No se provisiona*) en la pestaña Laboral. Antes el rol provisionaba ambos a todos los empleados. También salen en los filtros del listado y en el PDF y Excel de la ficha.
 - **1.20** — Nuevo campo **Relación de Trabajo IESS** en la pestaña Puesto. El botón **Importar** abre ahora la misma carga del módulo **Carga de Empleados**: acepta el rol de empleados del IESS además de la plantilla, pide fecha de ingreso y región por empleado y compara con los que ya existen (antes solo creaba).

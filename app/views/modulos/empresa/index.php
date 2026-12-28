@@ -251,6 +251,25 @@ $warnIcon = '<i class="bi bi-exclamation-circle-fill text-warning ms-1" title="C
                                 </div>
                             </div>
 
+                            <!-- Cupo de empleados activos (lo asigna el superadministrador) -->
+                            <?php if (!empty($cupo_empleados)):
+                                $empLleno = $cupo_empleados['activos'] >= $cupo_empleados['max'];
+                                $empLibres = max(0, $cupo_empleados['max'] - $cupo_empleados['activos']);
+                            ?>
+                            <div class="col-12">
+                                <div class="card border-0 mt-3" style="background:#f8fafc;">
+                                    <div class="card-body p-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                                        <h6 class="fw-bold small text-primary mb-0">
+                                            <i class="bi bi-person-badge me-2"></i>Empleados activos permitidos
+                                        </h6>
+                                        <span class="badge bg-opacity-10 border <?= $empLleno ? 'bg-danger text-danger border-danger' : 'bg-success text-success border-success' ?> rounded-pill px-3" style="font-size:.72rem;">
+                                            <?= $cupo_empleados['activos'] ?>/<?= $cupo_empleados['max'] ?> activos · <?= $empLleno ? 'sin cupos disponibles' : $empLibres . ($empLibres === 1 ? ' disponible' : ' disponibles') ?>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            <?php endif; ?>
+
                             <!-- Cobro y Vigencia -->
                             <div class="col-12">
                                 <div class="card bg-light border-0 mt-3">

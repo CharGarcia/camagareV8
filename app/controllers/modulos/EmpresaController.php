@@ -148,6 +148,7 @@ class EmpresaController extends BaseModuloController
             'ciudades' => $ciudades,
             'formasPagoSri' => $formasPagoSri,
             'usuarios_empresa' => $data['usuarios_empresa'] ?? [],
+            'cupo_empleados' => $data['cupo_empleados'] ?? null,
             'documentosLegales' => $documentosLegales,
             'documentosEmpresa' => $documentosEmpresa,
             'productoPropina' => $productoPropina,

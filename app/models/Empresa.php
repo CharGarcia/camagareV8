@@ -90,6 +90,7 @@ class Empresa extends BaseModel
         'nombre_provincia' => 'p.nombre',
         'nombre_ciudad'    => 'c.nombre',
         'usuarios'         => 'usuarios_asignados',
+        'empleados'        => 'empleados_activos',
         'documentos'       => 'doc_estado',
     ];
 
@@ -137,9 +138,17 @@ class Empresa extends BaseModel
                       FROM empresa_asignada ea2
                       JOIN usuarios u2 ON u2.id = ea2.id_usuario
                      WHERE ea2.id_empresa = e.id AND COALESCE(u2.nivel, 1) < 3
-                ) ua ON true";
+                ) ua ON true
+                LEFT JOIN LATERAL (
+                    SELECT COUNT(*) AS n FROM empleados em
+                     WHERE em.id_empresa = e.id AND em.eliminado = false AND em.estado = 'activo'
+                ) emp ON true";
         $exprDocEstado = "(CASE WHEN doc.estado = 'aceptado' THEN 'aceptado' WHEN doc.estado IS NULL THEN 'sin_enviar' ELSE 'pendiente' END)";
         $exprUsuarios  = 'COALESCE(ua.n, 0)';
+        // Cupo de empleados activos: columna opcional hasta aplicar
+        // database/2026-12-28_empresas_max_empleados.sql (NULL = sin límite).
+        $exprEmpleados    = 'COALESCE(emp.n, 0)';
+        $exprMaxEmpleados = $this->tieneColumnaMaxEmpleados() ? 'e.max_empleados' : 'NULL::integer';
         // Regalía (sin cobro de suscripción): columnas opcionales hasta aplicar
         // database/20261009_empresas_regalia_suscripcion.sql.
         $conRegalia  = $this->tieneColumnasRegalia();
@@ -157,7 +166,7 @@ class Empresa extends BaseModel
             ? "COALESCE(e.es_prestador_turistico, 'false') AS es_prestador_turistico,"
             : "'false' AS es_prestador_turistico,";
         // Las claves de MAPA_ORDEN que apuntan a estos alias se resuelven aquí.
-        $orderBy = strtr($orderBy, ['usuarios_asignados' => $exprUsuarios, 'doc_estado' => $exprDocEstado]);
+        $orderBy = strtr($orderBy, ['usuarios_asignados' => $exprUsuarios, 'empleados_activos' => $exprEmpleados, 'doc_estado' => $exprDocEstado]);
 
         $parsed = \App\Helpers\FiltrosBusqueda::parsear($buscar);
         if ($parsed['texto_libre'] !== '') {
@@ -212,6 +221,9 @@ class Empresa extends BaseModel
                 'operadora'     => "CASE WHEN COALESCE(e.factura_operadora_transporte, 'false') = 'true' THEN 'si' ELSE 'no' END",
                 'prestador_turistico' => $conPrestador ? "CASE WHEN COALESCE(e.es_prestador_turistico, 'false') = 'true' THEN 'si' ELSE 'no' END" : "'no'",
                 'cupo_lleno'    => "CASE WHEN {$exprUsuarios} >= COALESCE(e.max_usuarios, 3) THEN 'si' ELSE 'no' END",
+                // excedido / lleno / disponible
+                'cupo_empleados' => "CASE WHEN {$exprEmpleados} > {$exprMaxEmpleados} THEN 'excedido'
+                                          WHEN {$exprEmpleados} = {$exprMaxEmpleados} THEN 'lleno' ELSE 'disponible' END",
             ],
             'fecha' => [
                 'vigencia_desde' => 'e.periodo_vigencia_desde',
@@ -222,6 +234,8 @@ class Empresa extends BaseModel
                 'valor_cobro'  => 'e.valor_cobro',
                 'max_usuarios' => 'COALESCE(e.max_usuarios, 3)',
                 'usuarios'     => $exprUsuarios,
+                'empleados'     => $exprEmpleados,
+                'max_empleados' => $exprMaxEmpleados,
             ],
         ]);
 
@@ -232,6 +246,7 @@ class Empresa extends BaseModel
         $sql = "SELECT e.id, e.nombre, e.nombre_comercial, e.ruc, e.establecimiento, e.direccion, e.telefono, e.mail,
                 e.cod_prov, e.cod_ciudad, e.estado, e.valor_cobro, e.periodo_vigencia_desde, e.periodo_vigencia_hasta, e.estado_pago,
                 e.obligado_contabilidad, COALESCE(e.max_usuarios, 3) AS max_usuarios,
+                {$exprMaxEmpleados} AS max_empleados, {$exprEmpleados} AS empleados_activos,
                 e.id_empresa_suscripciones, COALESCE(e.es_administradora_suscripciones, false) AS es_administradora_suscripciones,
                 e.id_cliente_facturado,
                 e.id_suscripcion,
@@ -519,6 +534,11 @@ class Empresa extends BaseModel
             $this->execute("UPDATE empresas SET es_prestador_turistico = 'true' WHERE id = " . (int) $id);
         }
 
+        // Cupo de empleados activos: aparte del INSERT porque la columna es opcional hasta aplicar su SQL.
+        if ($this->tieneColumnaMaxEmpleados() && isset($data['max_empleados'])) {
+            $this->execute('UPDATE empresas SET max_empleados = ' . self::normalizarMaxEmpleados($data['max_empleados']) . ' WHERE id = ' . (int) $id);
+        }
+
         // Insertar establecimiento por defecto en la nueva tabla
         $estCod = $this->escape($establecimiento);
         $estNom = ($nombreComercial !== '') ? $nombreComercial : $nombre;
@@ -625,9 +645,14 @@ class Empresa extends BaseModel
                 $data['es_prestador_turistico'] = $this->esValorVerdadero($data['es_prestador_turistico']) ? 'true' : 'false';
             }
         }
+        if ($this->tieneColumnaMaxEmpleados()) {
+            $campos[] = 'max_empleados';
+        }
         foreach ($campos as $c) {
             if (array_key_exists($c, $data)) {
-                if ($c === 'sin_cobro_suscripcion') {
+                if ($c === 'max_empleados') {
+                    $sets[] = "{$c} = " . self::normalizarMaxEmpleados($data[$c]);
+                } elseif ($c === 'sin_cobro_suscripcion') {
                     $sets[] = "{$c} = " . ($this->esValorVerdadero($data[$c]) ? 'true' : 'false');
                 } elseif ($c === 'sin_cobro_motivo') {
                     $v = mb_substr(trim((string) $data[$c]), 0, 200);
@@ -861,6 +886,37 @@ class Empresa extends BaseModel
             }
         }
         return self::$colPrestadorTuristico;
+    }
+
+    /** Empleados activos permitidos cuando no se indica otro valor (igual que el DEFAULT de la columna). */
+    public const MAX_EMPLEADOS_DEFECTO = 5;
+
+    private static ?bool $colMaxEmpleados = null;
+
+    /** ¿Ya se aplicó database/2026-12-28_empresas_max_empleados.sql? Sin ella no hay cupo de empleados. */
+    public function tieneColumnaMaxEmpleados(): bool
+    {
+        return self::$colMaxEmpleados ??= !empty($this->query(
+            "SELECT 1 FROM information_schema.columns
+              WHERE table_schema = 'public' AND table_name = 'empresas' AND column_name = 'max_empleados' LIMIT 1"
+        ));
+    }
+
+    /** Vacío o no numérico = valor por defecto; 0 es válido (ningún empleado activo). */
+    private static function normalizarMaxEmpleados(mixed $v): int
+    {
+        $v = trim((string) $v);
+        return ctype_digit($v) ? min(9999, (int) $v) : self::MAX_EMPLEADOS_DEFECTO;
+    }
+
+    /** Cupo de empleados activos de la empresa; null si aún no existe la columna. */
+    public function getMaxEmpleados(int $id): ?int
+    {
+        if ($id <= 0 || !$this->tieneColumnaMaxEmpleados()) {
+            return null;
+        }
+        $r = $this->query('SELECT max_empleados FROM empresas WHERE id = ' . $id);
+        return isset($r[0]) ? (int) $r[0]['max_empleados'] : null;
     }
 
     /**

@@ -135,6 +135,22 @@ class EmpresasSistemaController extends Controller
         };
     }
 
+    /**
+     * Datos del plan contratado (cupo, cobro, vigencia y suscripción): solo los cambia el
+     * superadministrador. Un administrador (nivel 2) puede editar su empresa, pero no esto.
+     */
+    private const CAMPOS_SOLO_SUPERADMIN = [
+        'max_usuarios', 'valor_cobro', 'estado_pago', 'periodo_vigencia_desde', 'periodo_vigencia_hasta',
+        'id_empresa_suscripciones', 'es_administradora_suscripciones', 'id_cliente_facturado', 'id_suscripcion',
+    ];
+
+    /** «activos/permitidos»; solo los activos si aún no hay cupo (falta el SQL). */
+    private static function textoEmpleados(array $r): string
+    {
+        $activos = (int) ($r['empleados_activos'] ?? 0);
+        return isset($r['max_empleados']) ? $activos . '/' . (int) $r['max_empleados'] : (string) $activos;
+    }
+
     /** Exportación PDF del listado (mismo buscador/orden de pantalla). */
     public function exportPdf(): void
     {
@@ -166,8 +182,8 @@ class EmpresasSistemaController extends Controller
                 <table>
                     <thead>
                         <tr>
-                            <th style="width: 20%">Razón social</th>
-                            <th style="width: 16%">Nombre comercial</th>
+                            <th style="width: 17%">Razón social</th>
+                            <th style="width: 13%">Nombre comercial</th>
                             <th style="width: 10%">RUC</th>
                             <th style="width: 4%">Est.</th>
                             <th style="width: 12%">Teléfono / Correo</th>
@@ -175,6 +191,7 @@ class EmpresasSistemaController extends Controller
                             <th style="width: 9%">Ciudad</th>
                             <th style="width: 6%">Estado</th>
                             <th style="width: 6%">Usuarios</th>
+                            <th style="width: 6%">Empl.</th>
                             <th style="width: 8%">Documentos</th>
                         </tr>
                     </thead>
@@ -190,6 +207,7 @@ class EmpresasSistemaController extends Controller
                                 <td><?= htmlspecialchars((string) ($r['nombre_ciudad'] ?? '')) ?></td>
                                 <td><?= (($r['estado'] ?? '1') === '1') ? 'Activo' : 'Inactivo' ?></td>
                                 <td><?= count($r['usuarios'] ?? []) ?>/<?= (int) ($r['max_usuarios'] ?? 3) ?></td>
+                                <td><?= self::textoEmpleados($r) ?></td>
                                 <td><?= self::textoDocumentos($r['doc_estado'] ?? null) ?></td>
                             </tr>
                         <?php endforeach; ?>
@@ -226,7 +244,7 @@ class EmpresasSistemaController extends Controller
                 require_once $autoload;
             }
 
-            $headers = ['Razón social', 'Nombre comercial', 'RUC', 'Est.', 'Dirección', 'Teléfono', 'Correo', 'Provincia', 'Ciudad', 'Estado', 'Usuarios', 'Máx. usuarios', 'Documentos legales'];
+            $headers = ['Razón social', 'Nombre comercial', 'RUC', 'Est.', 'Dirección', 'Teléfono', 'Correo', 'Provincia', 'Ciudad', 'Estado', 'Usuarios', 'Máx. usuarios', 'Empleados activos', 'Máx. empleados', 'Empleados excedidos', 'Documentos legales'];
             $exportData = [];
             foreach ($rows as $r) {
                 $exportData[] = [
@@ -242,6 +260,9 @@ class EmpresasSistemaController extends Controller
                     (($r['estado'] ?? '1') === '1') ? 'Activo' : 'Inactivo',
                     (string) count($r['usuarios'] ?? []),
                     (string) (int) ($r['max_usuarios'] ?? 3),
+                    (string) (int) ($r['empleados_activos'] ?? 0),
+                    isset($r['max_empleados']) ? (string) (int) $r['max_empleados'] : '',
+                    isset($r['max_empleados']) ? (string) max(0, (int) $r['empleados_activos'] - (int) $r['max_empleados']) : '',
                     self::textoDocumentos($r['doc_estado'] ?? null),
                 ];
             }
@@ -313,7 +334,7 @@ class EmpresasSistemaController extends Controller
      */
     private function renderFilasHtml(array $rows, array $estadoDocs, int $nivel): string
     {
-        $colspan = $nivel >= 3 ? 13 : 12;
+        $colspan = $nivel >= 3 ? 14 : 13;
         if (empty($rows)) {
             return '<tr><td colspan="' . $colspan . '" class="text-center py-5 text-muted"><i class="bi bi-building fs-3 d-block mb-2"></i>No se encontraron empresas.</td></tr>';
         }
@@ -357,6 +378,7 @@ class EmpresasSistemaController extends Controller
             . ' data-operadora-transporte="' . ((($r['factura_operadora_transporte'] ?? 'false') === 'true' || ($r['factura_operadora_transporte'] ?? false) === true) ? 'true' : 'false') . '"'
             . ' data-prestador-turistico="' . ((($r['es_prestador_turistico'] ?? 'false') === 'true' || ($r['es_prestador_turistico'] ?? false) === true) ? 'true' : 'false') . '"'
             . ' data-max-usuarios="' . (int) ($r['max_usuarios'] ?? 3) . '"'
+            . ' data-max-empleados="' . (int) ($r['max_empleados'] ?? Empresa::MAX_EMPLEADOS_DEFECTO) . '"'
             // Vínculo a una controladora borrada/inexistente (ctrl_nombre vacío): se manda 0
             // para que el campo se vea vacío y, al guardar, el vínculo colgado se limpie.
             . ' data-id-empresa-suscripciones="' . (($r['ctrl_nombre'] ?? null) !== null ? (int) ($r['id_empresa_suscripciones'] ?? 0) : 0) . '"'
@@ -400,6 +422,17 @@ class EmpresasSistemaController extends Controller
             ? 'bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25'
             : 'bg-light text-dark border';
         $html .= '<td class="text-center" data-col="usuarios"><span class="badge ' . $clsUsu . '" title="' . $cntUsu . ' de ' . $maxUsu . ' permitidos">' . $cntUsu . '/' . $maxUsu . '</span></td>';
+
+        // Rojo = excedido; amarillo = cupo justo; una empresa sin empleados no se resalta.
+        $cntEmp = (int) ($r['empleados_activos'] ?? 0);
+        $maxEmp = isset($r['max_empleados']) ? (int) $r['max_empleados'] : null;
+        $clsEmp = match (true) {
+            $maxEmp !== null && $cntEmp > $maxEmp                  => 'bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25',
+            $maxEmp !== null && $cntEmp > 0 && $cntEmp === $maxEmp => 'bg-warning bg-opacity-10 text-dark border border-warning',
+            default                                               => 'bg-light text-dark border',
+        };
+        $titEmp = $cntEmp . ' empleados activos' . ($maxEmp !== null ? ' de ' . $maxEmp . ' permitidos' : '');
+        $html .= '<td class="text-center" data-col="empleados"><span class="badge ' . $clsEmp . '" title="' . $titEmp . '">' . self::textoEmpleados($r) . '</span></td>';
 
         $ed = $estadoDocs[$id] ?? null;
         if ($ed === null) {
@@ -473,6 +506,7 @@ class EmpresasSistemaController extends Controller
             'periodo_vigencia_hasta' => trim($_POST['periodo_vigencia_hasta'] ?? ''),
             'estado_pago' => trim($_POST['estado_pago'] ?? 'pendiente'),
             'max_usuarios' => (int) ($_POST['max_usuarios'] ?? 3),
+            'max_empleados' => $_POST['max_empleados'] ?? Empresa::MAX_EMPLEADOS_DEFECTO,
             'id_empresa_suscripciones' => $_POST['id_empresa_suscripciones'] ?? null,
             'id_cliente_facturado' => $_POST['id_cliente_facturado'] ?? null,
         ];
@@ -693,6 +727,9 @@ class EmpresasSistemaController extends Controller
         }
 
         $allKeys = ['nombre', 'nombre_comercial', 'ruc', 'establecimiento', 'direccion', 'telefono', 'mail', 'nom_rep_legal', 'ced_rep_legal', 'cod_prov', 'cod_ciudad', 'nombre_contador', 'ruc_contador', 'estado', 'valor_cobro', 'periodo_vigencia_desde', 'periodo_vigencia_hasta', 'estado_pago', 'obligado_contabilidad', 'max_usuarios', 'id_empresa_suscripciones', 'es_administradora_suscripciones', 'id_cliente_facturado', 'id_suscripcion', 'factura_operadora_transporte'];
+        if ($nivel < 3) {
+            $allKeys = array_values(array_diff($allKeys, self::CAMPOS_SOLO_SUPERADMIN));
+        }
         // El checkbox del switch se normaliza a 'true'/'false' (el hidden del form
         // garantiza que la clave siempre llegue, también cuando está desmarcado).
         if (array_key_exists('factura_operadora_transporte', $_POST)) {
@@ -707,6 +744,12 @@ class EmpresasSistemaController extends Controller
             $_POST['es_prestador_turistico'] =
                 (!empty($_POST['es_prestador_turistico']) && $_POST['es_prestador_turistico'] !== 'false') ? 'true' : 'false';
             $prestadorAntes = $this->model->esPrestadorTuristico($id);
+        }
+        // Cupo de empleados activos: es parte del plan contratado, solo lo cambia el superadmin.
+        $maxEmpleadosAntes = null;
+        if (array_key_exists('max_empleados', $_POST) && $nivel >= 3) {
+            $allKeys[] = 'max_empleados';
+            $maxEmpleadosAntes = $this->model->getMaxEmpleados($id);
         }
         $data = [];
         foreach ($allKeys as $k) {
@@ -754,6 +797,9 @@ class EmpresasSistemaController extends Controller
                 }
                 if ($prestadorAntes !== null) {
                     $this->auditarPrestadorTuristico($id, $idUsuario, $prestadorAntes);
+                }
+                if ($maxEmpleadosAntes !== null) {
+                    $this->auditarMaxEmpleados($id, $idUsuario, $maxEmpleadosAntes);
                 }
                 (new \App\Services\EmpresaInicializadorService())->inicializar($id, $idUsuario);
 
@@ -1062,6 +1108,23 @@ class EmpresasSistemaController extends Controller
             );
         } catch (\Throwable $e) {
             error_log('EmpresasSistemaController::auditarPrestadorTuristico ' . $e->getMessage());
+        }
+    }
+
+    /** Auditoría del cupo de empleados activos. Solo si cambió; un fallo aquí no revierte el guardado. */
+    private function auditarMaxEmpleados(int $idEmpresa, int $idUsuario, int $antes): void
+    {
+        try {
+            $despues = $this->model->getMaxEmpleados($idEmpresa);
+            if ($despues === null || $despues === $antes) {
+                return;
+            }
+            (new \App\Services\LogSistemaService())->registrar(
+                $idUsuario, $idEmpresa, 'CUPO_EMPLEADOS', 'empresas', $idEmpresa,
+                ['max_empleados' => $antes], ['max_empleados' => $despues]
+            );
+        } catch (\Throwable $e) {
+            error_log('EmpresasSistemaController::auditarMaxEmpleados ' . $e->getMessage());
         }
     }
 

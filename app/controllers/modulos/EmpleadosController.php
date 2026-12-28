@@ -304,6 +304,7 @@ class EmpleadosController extends BaseModuloController
             'vistaConfig'=> $prefsVista,
             'fullWidth'  => true,
             'idEmpresa'  => $idEmpresa,
+            'cupoEmpleados' => $this->service->getCupo($idEmpresa),
             // Selects del modal de filtros: solo valores que la empresa usa en sus empleados.
             'opcionesFiltro' => $this->service->getOpcionesFiltroListado($idEmpresa),
             // Usuarios que piden ver su rol en Mis Finanzas; los atiende quien administra a todos los empleados.
@@ -409,6 +410,7 @@ class EmpleadosController extends BaseModuloController
             'pagination' => $paginationHtml,
             'info'       => "$from-$to/$total",
             'total'      => $total,
+            'cupo'       => $this->service->getCupo($idEmpresa),
             // Los enlaces de exportar llevan los mismos filtros y orden que la pantalla.
             'pdf_url'    => BASE_URL . '/' . self::RUTA_MODULO . '/export-pdf?b=' . urlencode($buscar) . '&sort=' . urlencode($ordenCol) . '&dir=' . urlencode($ordenDir),
             'excel_url'  => BASE_URL . '/' . self::RUTA_MODULO . '/export-excel?b=' . urlencode($buscar) . '&sort=' . urlencode($ordenCol) . '&dir=' . urlencode($ordenDir),

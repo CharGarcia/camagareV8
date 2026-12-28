@@ -6,7 +6,7 @@ ruta_modulo: modulos/carga-empleados
 tipo: modulo
 visibilidad: todos
 etiquetas: fecha de ingreso, fecha de ingreso por empleado, region por empleado, empleados sin periodo, importar en empleados, carga de empleados, importar empleados, subir empleados, carga masiva, empleados desde el iess, archivo del iess, rol de empleados iess, consulta rol empleados, ConsultaRolEmpleados, iessXls, planilla iess, afiliados, afiliados activos, codigo sectorial, actividad sectorial, relacion de trabajo, jornada parcial, codigo del trabajo, plantilla de empleados, excel de empleados, migrar empleados, actualizar sueldos, comparar con el iess, aviso de entrada
-version: 1.0
+version: 1.1
 orden: 11
 estado: activo
 ---
@@ -141,6 +141,8 @@ Las dos vienen **en el archivo, una por empleado**:
 - **Empleados inactivos.** Si el IESS reporta a alguien que en el sistema está
   inactivo, se avisa en su fila. No se reactiva solo: si volvió a trabajar,
   regístrele un periodo nuevo en la ficha.
+- **Cupo de empleados activos.** Se crean empleados hasta llenar el cupo del plan de la
+  empresa; los que no alcanzan se informan al final y no se guardan.
 - **Activos que no están en el IESS.** Al final del resultado se listan los
   empleados activos del sistema que no aparecen en el archivo del IESS: puede que
   ya no trabajen o que les falte el aviso de entrada. No se cambian desde aquí.
@@ -189,6 +191,7 @@ Las dos vienen **en el archivo, una por empleado**:
 
 ## Historial de cambios
 
+- **1.1** — La carga respeta el cupo de empleados activos de la empresa.
 - **1.0** — Versión inicial: carga desde el rol de empleados del IESS y desde la
   plantilla, con comparación de diferencias, selección, fecha de ingreso y región
   por empleado, leídas de las columnas FECHA INGRESO y REGION del archivo. Es la misma carga que el botón Importar del módulo Empleados y la

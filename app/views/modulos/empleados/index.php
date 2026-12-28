@@ -50,7 +50,12 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <h5 class="mb-0 fw-bold"><i class="bi bi-people-fill me-2 text-primary"></i> <?= htmlspecialchars($titulo) ?></h5>
-    <div class="d-flex gap-2">
+    <div class="d-flex gap-2 align-items-center">
+    <?php if (!empty($cupoEmpleados)): $cupoLleno = $cupoEmpleados['activos'] >= $cupoEmpleados['max']; ?>
+        <span id="empCupo" class="badge rounded-pill px-3 py-2 border bg-opacity-10 <?= $cupoLleno ? 'bg-danger text-danger border-danger' : 'bg-success text-success border-success' ?>" title="Empleados activos / permitidos por el plan de la empresa">
+            <i class="bi bi-people-fill me-1"></i><span id="empCupoTexto"><?= $cupoEmpleados['activos'] ?>/<?= $cupoEmpleados['max'] ?></span> activos
+        </span>
+    <?php endif; ?>
     <?php if (!empty($solicitudesRol)): ?>
         <button type="button" class="btn btn-warning btn-sm px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalSolicitudesRol">
             <i class="bi bi-person-check me-1"></i> Solicitudes (<?= count($solicitudesRol) ?>)
@@ -327,6 +332,15 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
                     document.getElementById('tbodyEmpleados').innerHTML = data.rows;
                     document.getElementById('wrapper-pagination').innerHTML = data.pagination;
                     document.getElementById('paginationInfo').textContent = data.info;
+                    const cupo = document.getElementById('empCupo');
+                    if (cupo && data.cupo) {
+                        const lleno = data.cupo.activos >= data.cupo.max;
+                        document.getElementById('empCupoTexto').textContent = `${data.cupo.activos}/${data.cupo.max}`;
+                        ['bg', 'text', 'border'].forEach(c => {
+                            cupo.classList.toggle(`${c}-danger`, lleno);
+                            cupo.classList.toggle(`${c}-success`, !lleno);
+                        });
+                    }
                     document.getElementById('btnExportPdf').href = data.pdf_url;
                     document.getElementById('btnExportExcel').href = data.excel_url;
 

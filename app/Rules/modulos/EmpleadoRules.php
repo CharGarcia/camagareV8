@@ -100,6 +100,20 @@ class EmpleadoRules
     }
 
     /**
+     * ¿Queda lugar para un empleado activo más? $cupo viene de EmpleadoRepository::getCupo()
+     * (null = sin límite) y no debe contar al empleado que se está activando.
+     */
+    public function validarCupo(?array $cupo): void
+    {
+        if ($cupo !== null && $cupo['activos'] >= $cupo['max']) {
+            throw new Exception(
+                "El plan de la empresa permite {$cupo['max']} empleados activos y ya tiene {$cupo['activos']}. "
+                . 'Inactive a un empleado que ya no trabaje o solicite ampliar el plan.'
+            );
+        }
+    }
+
+    /**
      * Valida el conjunto de períodos de empleo (ingreso/salida). Reglas:
      *  - No puede haber un período sin fecha de salida salvo el más reciente (no se
      *    permite agregar un período nuevo mientras exista uno anterior abierto).

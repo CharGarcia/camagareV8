@@ -242,6 +242,37 @@ class EmpleadoRepository extends BaseRepository
     }
 
     /**
+     * Cupo de empleados ACTIVOS de la empresa (empresas.max_empleados) y cuántos lo ocupan.
+     * null = sin límite: falta aplicar database/2026-12-28_empresas_max_empleados.sql.
+     *
+     * @param int|null $excluirId empleado que no se cuenta (el que se está reactivando)
+     * @return array{max:int, activos:int}|null
+     */
+    public function getCupo(int $idEmpresa, ?int $excluirId = null): ?array
+    {
+        if (!$this->columnaExiste('empresas', 'max_empleados')) {
+            return null;
+        }
+        $st = $this->db->prepare(
+            "SELECT e.max_empleados AS max,
+                    (SELECT COUNT(*) FROM empleados em
+                      WHERE em.id_empresa = e.id AND em.eliminado = false
+                        AND em.estado = 'activo' AND em.id <> :excluir) AS activos
+               FROM empresas e WHERE e.id = :emp"
+        );
+        $st->execute([':emp' => $idEmpresa, ':excluir' => $excluirId ?? 0]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        return $r ? ['max' => (int) $r['max'], 'activos' => (int) $r['activos']] : null;
+    }
+
+    /** Candado del cupo (§8): dos altas a la vez no pueden tomar el mismo lugar. Dentro de la transacción. */
+    public function lockCupo(int $idEmpresa): void
+    {
+        $this->db->prepare("SELECT pg_advisory_xact_lock(hashtext(:k))")
+            ->execute([':k' => 'cupo_empleados:' . $idEmpresa]);
+    }
+
+    /**
      * Crear un nuevo empleado.
      */
     public function create(array $data): int
