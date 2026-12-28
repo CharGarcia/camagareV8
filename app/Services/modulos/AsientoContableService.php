@@ -412,6 +412,12 @@ class AsientoContableService
         // la fecha, ni meterlo a uno cerrado.
         $idAsientoPrevio = (int) ($cabeceraData['id'] ?? 0);
         $previo = $idAsientoPrevio > 0 ? $this->repository->getDetalleAsiento($idAsientoPrevio, $idEmpresa) : null;
+        // En una edición manda el origen guardado, no el que llega del formulario.
+        $this->rules->validarCuadreSegunOrigen(
+            $totalDebe,
+            $totalHaber,
+            (string) (($idAsientoPrevio > 0 ? ($previo['modulo_origen'] ?? null) : ($cabeceraData['modulo_origen'] ?? null)) ?: 'manual')
+        );
         // Reclasificar cuentas del asiento de apertura del ejercicio sí se permite desde Asientos
         // (ver validarEdicionApertura()); todo lo demás de cierre/apertura sigue siendo del módulo.
         $edicionApertura = $previo !== null && $this->validarEdicionApertura($previo, $cabeceraData);

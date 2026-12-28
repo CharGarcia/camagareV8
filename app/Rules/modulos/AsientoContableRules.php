@@ -64,10 +64,34 @@ class AsientoContableRules
     }
 
     /**
-     * $data['estado'] === 'borrador' permite guardar un asiento a medio construir (temporal),
-     * sin exigir que Debe cuadre con Haber todavía: se puede ir guardando mientras se arma y
-     * recién exige el cuadre cuando el usuario lo registra (estado 'contabilizado'). Ver
-     * AsientoContableService::guardarAsiento().
+     * Únicos orígenes que se pueden guardar con Debe distinto de Haber (quedan en 'borrador', fuera
+     * de los reportes): los asientos hechos directamente desde Estados Financieros, que se van
+     * armando cuenta por cuenta. El modal repite esta lista en ORIGENES_SIN_CUADRAR
+     * (public/js/modulos/asientos_contables_modal.js).
+     */
+    public const ORIGENES_SIN_CUADRAR = ['ajuste_eeff'];
+
+    /**
+     * Un asiento sin cuadrar no se guarda, tampoco como borrador, salvo los de ORIGENES_SIN_CUADRAR.
+     * Un borrador que cuadra sí se admite (carga de balances, propuestas del asistente).
+     *
+     * @param string $moduloOrigen Origen REAL: el que ya tiene guardado el asiento, si existe.
+     */
+    public function validarCuadreSegunOrigen(float $debe, float $haber, string $moduloOrigen): void
+    {
+        $debe = round($debe, 2);
+        $haber = round($haber, 2);
+        if ($debe === $haber || in_array($moduloOrigen, self::ORIGENES_SIN_CUADRAR, true)) {
+            return;
+        }
+        $n = fn (float $v): string => number_format($v, 2, '.', ',');
+        throw new \Exception('El asiento no cuadra: Debe ' . $n($debe) . ', Haber ' . $n($haber)
+            . ', diferencia ' . $n(abs($debe - $haber)) . '. Corríjalo para poder guardarlo.');
+    }
+
+    /**
+     * $data['estado'] === 'borrador' no exige aquí que Debe cuadre con Haber: qué asientos pueden
+     * quedar así lo decide validarCuadreSegunOrigen(). Ver AsientoContableService::guardarAsiento().
      */
     public function validarCabecera(array $data): void
     {

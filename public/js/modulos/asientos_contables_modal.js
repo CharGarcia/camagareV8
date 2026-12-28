@@ -780,6 +780,12 @@
         });
     }
 
+    // Únicos orígenes que se pueden guardar sin cuadrar (quedan en borrador): los hechos directamente
+    // desde Estados Financieros. El servidor aplica la misma regla: AsientoContableRules::ORIGENES_SIN_CUADRAR.
+    const ORIGENES_SIN_CUADRAR = ['ajuste_eeff'];
+    const puedeQuedarSinCuadrar = () =>
+        ORIGENES_SIN_CUADRAR.includes(document.getElementById('asiento_modulo_origen').value);
+
     function calcularTotales() {
         let totDebe = 0;
         let totHaber = 0;
@@ -811,15 +817,16 @@
             elDif.className = 'text-center fw-bold fs-6 text-warning';
         }
 
-        // El asiento se puede guardar en cualquier momento, cuadre o no (queda como
-        // 'borrador'/temporal hasta que cuadre — ver AsientoContableRules::validarCabecera()).
+        // Sin cuadrar solo se guardan, como 'borrador'/temporal, los asientos hechos desde Estados
+        // Financieros; en los demás ASIENTO_guardar() lo impide.
         // No tocar el estado si el asiento cargado ya está 'anulado': eso se maneja aparte con
         // Anular/Restablecer, no debe cambiar solo porque se edite un monto.
         const estadoInput = document.getElementById('asiento_estado');
         const estadoLabel = document.getElementById('asiento_estado_label');
         if (estadoInput && estadoInput.value !== 'anulado') {
             estadoInput.value = cuadrado ? 'contabilizado' : 'borrador';
-            if (estadoLabel) estadoLabel.value = cuadrado ? 'Contabilizado' : 'Borrador (temporal)';
+            if (estadoLabel) estadoLabel.value = cuadrado ? 'Contabilizado'
+                : (puedeQuedarSinCuadrar() ? 'Borrador (temporal)' : 'Sin cuadrar');
         }
 
         pintarTipo(); // todas las formas de abrir el asiento terminan aquí
@@ -929,6 +936,15 @@
 
         if (error) {
             await swalWarning('Debe seleccionar una cuenta contable válida en todas las filas.');
+            return;
+        }
+
+        const suma = (campo) => detalles.reduce((t, d) => t + (parseFloat(d[campo]) || 0), 0);
+        const debe = suma('debe');
+        const haber = suma('haber');
+        const diferencia = Math.abs(debe - haber).toFixed(2);
+        if (diferencia !== '0.00' && !puedeQuedarSinCuadrar()) {
+            await swalWarning(`El asiento no cuadra: Debe ${debe.toFixed(2)}, Haber ${haber.toFixed(2)}, diferencia ${diferencia}. Corríjalo para poder guardarlo.`);
             return;
         }
 
