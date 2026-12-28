@@ -1,6 +1,7 @@
 /**
  * Recorrido de usuarios: mapa (Leaflet) + tabla de paradas en orden de hora.
  * Datos: {url}/recorrido-ajax?usuario=&desde=&hasta=&tipo=
+ * Con usuario=0 (Todos) el servidor devuelve solo `usuarios`: quiénes tienen movimientos.
  * Columnas de la tabla: REC_CFG.columnas (catálogo ColumnasReporte, vista PARADAS, con
  * `visible` según la personalización de la empresa; ver botón «Personalizar»).
  * Diseño: docs/diseno/recorrido-usuarios-app-movil.md
@@ -22,6 +23,11 @@
     let marcadores = [];
     let paradas = [];
     let filtroTexto = '';
+    const MAX_DIAS = CFG.maxDias || 7;
+    const MSG_INICIAL = '<span class="text-muted">Elija los filtros y presione Mostrar.</span>';
+    let mensajeVacio = MSG_INICIAL; // lo que se ve en la tabla mientras no hay un recorrido cargado
+    let consultado = '';            // parámetros del recorrido en pantalla ('' = ninguno)
+    let peticion = 0;               // descarta la respuesta de una consulta que ya fue reemplazada
 
     const $ = (id) => document.getElementById(id);
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,6 +42,32 @@
             attribution: '&copy; OpenStreetMap'
         }).addTo(mapa);
         capa = L.layerGroup().addTo(mapa);
+    }
+
+    /** 'YYYY-MM-DD' + n días. */
+    function sumarDias(iso, n) {
+        const [y, m, d] = iso.split('-').map(Number);
+        return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+    }
+
+    // Mientras se teclea el año el campo pasa por valores como 0002-…: no son una fecha elegida.
+    const fechaCompleta = (iso) => /^[12]\d{3}-\d\d-\d\d$/.test(iso);
+
+    /** Al elegir «Desde», «Hasta» se marca sola al máximo permitido, sin pasar de hoy. */
+    function ajustarHasta() {
+        const desde = $('rec-desde').value;
+        if (!fechaCompleta(desde)) return;
+        const tope = sumarDias(desde, MAX_DIAS - 1);
+        $('rec-hasta').value = desde > CFG.hoy ? desde : (tope > CFG.hoy ? CFG.hoy : tope);
+    }
+
+    /** Al elegir «Hasta» fuera del rango permitido, se mueve «Desde» para que siempre valga. */
+    function ajustarDesde() {
+        const desde = $('rec-desde').value;
+        const hasta = $('rec-hasta').value;
+        if (!fechaCompleta(desde) || !fechaCompleta(hasta)) return;
+        if (hasta < desde) $('rec-desde').value = hasta;
+        else if (hasta > sumarDias(desde, MAX_DIAS - 1)) $('rec-desde').value = sumarDias(hasta, 1 - MAX_DIAS);
     }
 
     function parametros() {
@@ -108,6 +140,11 @@
 
     function pintarTabla() {
         pintarCabecera();
+        if (!consultado) {
+            $('rec-count-label').textContent = '';
+            mensajeTabla(mensajeVacio);
+            return;
+        }
         const cols = visibles();
         const tbody = $('rec-filas');
         const filas = paradas
@@ -177,6 +214,36 @@
         pintarMapa();
     }
 
+    /** Deja la pantalla sin recorrido (al abrir, al limpiar, con «Todos» o ante un error). */
+    function vaciar(mensaje) {
+        mensajeVacio = mensaje;
+        fijarConsultado('');
+        pintar({});
+    }
+
+    /** PDF y Excel salen de lo que está en pantalla: sin recorrido, desactivados. */
+    function fijarConsultado(valor) {
+        consultado = valor;
+        $('rec-btn-pdf').disabled = !valor;
+        $('rec-btn-excel').disabled = !valor;
+    }
+
+    /** Botones de los usuarios con movimientos (null = ocultar; sin acceso total no existe). */
+    function pintarUsuarios(usuarios) {
+        const caja = $('rec-usuarios');
+        if (!caja) return;
+        caja.classList.toggle('d-none', !usuarios);
+        const elegido = $('rec-usuario').value;
+        $('rec-usuarios-n').textContent = (usuarios || []).length;
+        $('rec-usuarios-lista').innerHTML = (usuarios || []).map((u) => {
+            const titulo = `Última: ${fechaHora({ hora: u.ultima })}` + (u.sin_ubicacion ? ` · ${u.sin_ubicacion} sin ubicación` : '');
+            return `<button type="button" class="btn btn-sm ${String(u.id) === elegido ? 'btn-primary' : 'btn-outline-primary'}" ` +
+                `data-usuario="${Number(u.id)}" data-nombre="${esc(u.nombre)}" title="${esc(titulo)}">` +
+                `${esc(u.nombre)} <span class="badge bg-light text-dark border ms-1">${Number(u.paradas)}</span></button>`;
+        }).join('') || '<span class="small text-muted pt-1">Ninguno en las fechas y el tipo elegidos.</span>';
+        ajustarAlto();
+    }
+
     /** Resalta la fila de la parada i; con `centrar`, lleva el mapa a esa parada. */
     function marcarFila(i, centrar) {
         document.querySelectorAll('#rec-filas tr.rec-activa').forEach((x) => x.classList.remove('rec-activa'));
@@ -217,18 +284,33 @@
     }
 
     window.REC_cargar = async function () {
-        pintarCabecera();
-        mensajeTabla('<span class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Cargando…</span>');
+        ajustarDesde();
+        const n = ++peticion;
+        const params = String(parametros());
+        const todos = $('rec-usuario').value === '0';
+        vaciar('<span class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Cargando…</span>');
         try {
-            const resp = await fetch(`${CFG.url}/recorrido-ajax?${parametros()}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            const resp = await fetch(`${CFG.url}/recorrido-ajax?${params}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
             const data = await resp.json();
+            if (n !== peticion) return;
             if (!data.ok) {
-                mensajeTabla(`<span class="text-danger">${esc(data.mensaje || 'No se pudo cargar el recorrido.')}</span>`);
+                pintarUsuarios(null);
+                vaciar(`<span class="text-danger">${esc(data.mensaje || 'No se pudo cargar el recorrido.')}</span>`);
                 return;
             }
+            pintarUsuarios(data.usuarios || null);
+            if (todos) {
+                vaciar(`<span class="text-muted">${(data.usuarios || []).length
+                    ? 'Elija arriba un usuario con movimientos para ver su recorrido.'
+                    : 'Ningún usuario tiene movimientos en el periodo.'}</span>`);
+                return;
+            }
+            fijarConsultado(params);
             pintar(data);
         } catch (e) {
-            mensajeTabla('<span class="text-danger">Error de conexión.</span>');
+            if (n !== peticion) return;
+            pintarUsuarios(null);
+            vaciar('<span class="text-danger">Error de conexión.</span>');
         }
     };
 
@@ -238,7 +320,11 @@
         $('rec-tipo').value = '';
         $('rec-buscador').value = '';
         filtroTexto = '';
-        window.REC_cargar();
+        if ($('rec-usuarios')) $('rec-usuario').value = '0';
+        peticion++;
+        pintarUsuarios(null);
+        vaciar(MSG_INICIAL);
+        ajustarAlto();
     };
 
     window.REC_filtrarTabla = function (texto) {
@@ -247,7 +333,8 @@
     };
 
     window.REC_exportar = function (medio) {
-        window.CMG_descargar(`${CFG.url}/${medio === 'pdf' ? 'exportar-pdf' : 'exportar-excel'}?${parametros()}`);
+        if (!consultado) return;
+        window.CMG_descargar(`${CFG.url}/${medio === 'pdf' ? 'exportar-pdf' : 'exportar-excel'}?${consultado}`);
     };
 
     // Botón «Personalizar»: repinta la tabla con las columnas que el administrador dejó visibles.
@@ -262,6 +349,16 @@
     });
 
     document.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('#rec-usuarios-lista [data-usuario]');
+        if (btn) {
+            const sel = $('rec-usuario');
+            const id = btn.dataset.usuario;
+            // Puede no estar en el filtro (usuario inactivo o superadministrador no asignado).
+            if (![...sel.options].some((o) => o.value === id)) sel.add(new Option(btn.dataset.nombre, id));
+            sel.value = id;
+            window.REC_cargar();
+            return;
+        }
         const tr = ev.target.closest('#rec-filas tr[data-i]');
         if (tr) marcarFila(Number(tr.dataset.i), true);
     });
@@ -273,10 +370,10 @@
         window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(ajustarAlto, 120); });
         // El menú lateral o el aviso de «no activa» pueden cambiar el alto al terminar de cargar.
         window.addEventListener('load', ajustarAlto);
-        // El «hasta» sigue al «desde» si quedaría antes.
-        $('rec-desde').addEventListener('change', () => {
-            if ($('rec-hasta').value < $('rec-desde').value) $('rec-hasta').value = $('rec-desde').value;
-        });
-        window.REC_cargar();
+        $('rec-desde').addEventListener('change', ajustarHasta);
+        // Al salir del campo (no en cada tecla): también se revisa al pulsar Mostrar.
+        $('rec-hasta').addEventListener('blur', ajustarDesde);
+        // Sin carga automática: los datos salen al presionar Mostrar.
+        vaciar(MSG_INICIAL);
     });
 })();

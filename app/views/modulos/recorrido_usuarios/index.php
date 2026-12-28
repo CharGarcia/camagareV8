@@ -1,7 +1,7 @@
 <?php
 /**
  * Recorrido de usuarios de la app móvil: mapa + lista de paradas en orden de hora.
- * Variables: $rutaModulo, $usuarios, $idUsuario, $tipos, $activa, $acciones, $alertas,
+ * Variables: $rutaModulo, $usuarios, $idUsuario, $veTodos, $maxDias, $tipos, $activa, $acciones, $alertas,
  * $motivos, $columnas (ReportePersonalizacionService::pantallaJs, vista PARADAS).
  * Diseño de reporte estándar (CLAUDE.md §9): tarjeta de control fija (título + Personalizar,
  * filtros, indicadores) y debajo el mapa y la tabla, que crecen con la página.
@@ -13,7 +13,7 @@ use App\Helpers\PreferenciasHelper;
 $base = rtrim(BASE_URL, '/');
 $h    = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 $hoy  = date('Y-m-d');
-$unSoloUsuario = count($usuarios) <= 1;
+$unSoloUsuario = !$veTodos;
 ?>
 <script>document.body.classList.add('cmg-no-app-shell');</script>
 <link rel="stylesheet" href="<?= $base ?>/vendor/leaflet/leaflet.css">
@@ -46,6 +46,8 @@ $unSoloUsuario = count($usuarios) <= 1;
                          border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.4); }
     .rec-alerta { font-size:.68rem; font-weight:600; }
     .rec-leyenda { font-size:.72rem; }
+    #rec-usuarios-lista { max-height:92px; overflow-y:auto; }
+    #rec-usuarios-lista .btn { font-size:.75rem; padding:2px 8px; }
     .rec-leyenda i { font-size:.6rem; }
     /* La tabla se extiende libremente hacia abajo; hace scroll la página, no un contenedor interno */
     @media (max-width: 767.98px) {
@@ -74,18 +76,21 @@ $unSoloUsuario = count($usuarios) <= 1;
                 <div>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Usuario</label>
                     <select id="rec-usuario" class="form-select form-select-sm shadow-none border" style="width:240px;" <?= $unSoloUsuario ? 'disabled' : '' ?>>
+                        <?php if ($veTodos): ?>
+                            <option value="0" selected>Todos (ver quién tiene movimientos)</option>
+                        <?php endif; ?>
                         <?php foreach ($usuarios as $u): ?>
-                            <option value="<?= (int) $u['id'] ?>" <?= (int) $u['id'] === (int) $idUsuario ? 'selected' : '' ?>><?= $h($u['nombre']) ?></option>
+                            <option value="<?= (int) $u['id'] ?>" <?= !$veTodos && (int) $u['id'] === (int) $idUsuario ? 'selected' : '' ?>><?= $h($u['nombre']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Fecha Desde</label>
-                    <input type="date" id="rec-desde" class="form-control form-control-sm shadow-none border" style="width:125px;" value="<?= $hoy ?>">
+                    <input type="date" id="rec-desde" title="Al cambiarla, Fecha Hasta se ajusta sola (máximo <?= (int) $maxDias ?> días)" class="form-control form-control-sm shadow-none border" style="width:125px;" value="<?= $hoy ?>">
                 </div>
                 <div>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Fecha Hasta</label>
-                    <input type="date" id="rec-hasta" class="form-control form-control-sm shadow-none border" style="width:125px;" value="<?= $hoy ?>">
+                    <input type="date" id="rec-hasta" title="Se consultan máximo <?= (int) $maxDias ?> días seguidos" class="form-control form-control-sm shadow-none border" style="width:125px;" value="<?= $hoy ?>">
                 </div>
                 <div<?= ColumnasReporte::filtro($rutaModulo, 'tipo') ?>>
                     <label class="form-label small fw-bold mb-1 d-block text-muted text-uppercase" style="font-size:.65rem;">Tipo <?= PreferenciasHelper::renderEstrellaFavorito($rutaModulo, 'rec-tipo', 'tipo') ?></label>
@@ -142,6 +147,16 @@ $unSoloUsuario = count($usuarios) <= 1;
         </div>
     </div>
 
+    <?php if ($veTodos): ?>
+    <!-- ── Usuarios con movimientos en el periodo (se llena al pulsar Mostrar) ── -->
+    <div class="card border-0 shadow-sm rounded-3 mb-3 d-none" id="rec-usuarios">
+        <div class="card-body py-2 px-3 d-flex flex-wrap flex-md-nowrap align-items-start gap-2">
+            <span class="small fw-bold text-nowrap pt-1"><i class="bi bi-people me-1 text-primary"></i>Usuarios con movimientos (<span id="rec-usuarios-n">0</span>)</span>
+            <div id="rec-usuarios-lista" class="d-flex flex-wrap gap-1"></div>
+        </div>
+    </div>
+    <?php endif; ?>
+
     <!-- ── Mapa (izquierda) y tabla (derecha), 50% cada uno; en el celular, uno debajo del otro ── -->
     <div class="row g-3" id="rec-split">
     <div class="col-12 col-lg-6">
@@ -170,10 +185,10 @@ $unSoloUsuario = count($usuarios) <= 1;
                     <h5 class="mb-0 small fw-bold"><i class="bi bi-list-ol me-1 text-primary"></i>Paradas en orden de hora</h5>
                     <!-- En el celular estos botones quedan solo con el ícono (el texto se ve desde md) -->
                     <div class="btn-group btn-group-sm ms-1">
-                        <button type="button" class="btn btn-outline-danger" onclick="REC_exportar('pdf')" title="Exportar a PDF">
+                        <button type="button" class="btn btn-outline-danger" id="rec-btn-pdf" disabled onclick="REC_exportar('pdf')" title="Exportar a PDF">
                             <i class="bi bi-file-earmark-pdf"></i><span class="d-none d-md-inline"> PDF</span>
                         </button>
-                        <button type="button" class="btn btn-outline-success" onclick="REC_exportar('excel')" title="Exportar a Excel">
+                        <button type="button" class="btn btn-outline-success" id="rec-btn-excel" disabled onclick="REC_exportar('excel')" title="Exportar a Excel">
                             <i class="bi bi-file-earmark-spreadsheet"></i><span class="d-none d-md-inline"> Excel</span>
                         </button>
                     </div>
@@ -190,7 +205,7 @@ $unSoloUsuario = count($usuarios) <= 1;
                 <table class="table table-hover table-sm mb-0 align-middle small" id="tabla-recorrido">
                     <thead class="table-light" id="rec-thead"></thead>
                     <tbody id="rec-filas">
-                        <tr><td class="text-center text-muted py-5">Elige el usuario y las fechas y pulsa «Mostrar».</td></tr>
+                        <tr><td class="text-center text-muted py-5">Elija los filtros y presione Mostrar.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -206,6 +221,7 @@ $unSoloUsuario = count($usuarios) <= 1;
     window.REC_CFG = {
         url: <?= json_encode($base . '/' . $rutaModulo) ?>,
         hoy: <?= json_encode($hoy) ?>,
+        maxDias: <?= (int) $maxDias ?>,
         acciones: <?= json_encode($acciones, JSON_UNESCAPED_UNICODE) ?>,
         alertas: <?= json_encode($alertas, JSON_UNESCAPED_UNICODE) ?>,
         motivos: <?= json_encode($motivos, JSON_UNESCAPED_UNICODE) ?>,

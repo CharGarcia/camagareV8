@@ -194,19 +194,21 @@ class ActividadUbicacionRepository extends BaseRepository
     }
 
     /**
-     * Paradas de un usuario entre dos instantes (inclusive), en orden de hora.
+     * Paradas de un usuario (o de todos, con $idUsuario null) entre dos instantes
+     * (inclusive), en orden de hora.
      * Solo documentos de producción o sin ambiente (CLAUDE.md §4).
      *
-     * Columnas: origen, accion, referencia, tercero, hora, latitud, longitud,
+     * Columnas: id_usuario, origen, accion, referencia, tercero, hora, latitud, longitud,
      * precision_m, simulada, motivo_sin_ubicacion, distancia_tercero_m,
      * tercero_lat, tercero_lon, estado, modulo, id_registro.
      */
-    public function recorrido(int $idEmpresa, int $idUsuario, string $desde, string $hasta): array
+    public function recorrido(int $idEmpresa, ?int $idUsuario, string $desde, string $hasta): array
     {
         $prod = AmbienteReporte::literal();
+        $filtroUsuario = static fn (string $col): string => $idUsuario === null ? "{$col} IS NOT NULL" : "{$col} = :id_usuario";
 
         $sql = "
-            SELECT 'app' AS origen, au.accion, au.modulo, au.id_registro, au.referencia,
+            SELECT au.id_usuario, 'app' AS origen, au.accion, au.modulo, au.id_registro, au.referencia,
                    COALESCE(c.nombre, p.razon_social) AS tercero,
                    au.capturado_en AS hora,
                    au.latitud, au.longitud, au.precision_m, au.simulada,
@@ -218,13 +220,13 @@ class ActividadUbicacionRepository extends BaseRepository
               LEFT JOIN clientes c    ON au.tipo_tercero = 'cliente'   AND c.id = au.id_tercero
               LEFT JOIN proveedores p ON au.tipo_tercero = 'proveedor' AND p.id = au.id_tercero
              WHERE au.id_empresa = :id_empresa AND au.eliminado = false
-               AND au.id_usuario = :id_usuario
+               AND {$filtroUsuario('au.id_usuario')}
                AND au.capturado_en BETWEEN :desde AND :hasta
                AND (au.tipo_ambiente IS NULL OR au.tipo_ambiente = {$prod})
 
             UNION ALL
 
-            SELECT 'entrega', 'entrega', 'modulos/entregas-consignaciones', cv.id,
+            SELECT e.created_by, 'entrega', 'entrega', 'modulos/entregas-consignaciones', cv.id,
                    'Entrega consignación ' || COALESCE(cv.establecimiento || '-' || cv.punto_emision || '-', '')
                        || LPAD(cv.secuencial::text, 9, '0'),
                    c.nombre,
@@ -239,13 +241,13 @@ class ActividadUbicacionRepository extends BaseRepository
               LEFT JOIN clientes c ON c.id = cv.id_cliente
              WHERE e.id_empresa = :id_empresa AND e.eliminado = false
                AND e.canal = 'movil'
-               AND e.created_by = :id_usuario
+               AND {$filtroUsuario('e.created_by')}
                AND e.capturado_en BETWEEN :desde AND :hasta
                AND " . AmbienteReporte::condicion('cv') . "
 
             UNION ALL
 
-            SELECT 'asistencia', 'asistencia', 'modulos/marcaciones', m.id,
+            SELECT emp.id_usuario_sistema, 'asistencia', 'asistencia', 'modulos/marcaciones', m.id,
                    'Asistencia: ' || m.tipo,
                    ap.nombre,
                    m.fecha_hora,
@@ -258,18 +260,39 @@ class ActividadUbicacionRepository extends BaseRepository
               JOIN empleados emp ON emp.id = m.id_empleado
               LEFT JOIN asistencia_puntos ap ON ap.id = m.id_punto
              WHERE m.id_empresa = :id_empresa AND m.eliminado = false
-               AND emp.id_usuario_sistema = :id_usuario
+               AND {$filtroUsuario('emp.id_usuario_sistema')}
                AND m.fecha_hora BETWEEN :desde AND :hasta
 
             ORDER BY hora, origen";
 
         $st = $this->db->prepare($sql);
         $st->bindValue(':id_empresa', $idEmpresa, PDO::PARAM_INT);
-        $st->bindValue(':id_usuario', $idUsuario, PDO::PARAM_INT);
+        if ($idUsuario !== null) {
+            $st->bindValue(':id_usuario', $idUsuario, PDO::PARAM_INT);
+        }
         $st->bindValue(':desde', $desde);
         $st->bindValue(':hasta', $hasta);
         $st->execute();
         return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Nombre de cada usuario por id, aunque esté inactivo o no esté asignado a la
+     * empresa (p. ej. un superadministrador): su movimiento existe igual.
+     *
+     * @param int[] $ids
+     * @return array<int,string>
+     */
+    public function nombresUsuarios(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $st = $this->db->prepare(
+            'SELECT id, nombre FROM usuarios WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')'
+        );
+        $st->execute(array_map('intval', array_values($ids)));
+        return $st->fetchAll(PDO::FETCH_KEY_PAIR);
     }
 
     /** Usuarios asignados a la empresa (para el filtro Usuario), activos. */

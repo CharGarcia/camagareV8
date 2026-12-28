@@ -5,8 +5,8 @@ categoria: Reportes
 ruta_modulo: modulos/recorrido-usuarios
 tipo: modulo
 visibilidad: todos
-etiquetas: recorrido, ruta del vendedor, ruta, seguimiento, rastreo, ubicacion, ubicación, gps, mapa, donde estuvo, donde estaba el vendedor, visitas, control de vendedores, control de campo, geolocalizacion, app movil, celular, lejos del cliente, ubicacion falsa, gps falso
-version: 1.4
+etiquetas: quien tiene movimientos, usuarios con movimientos, maximo 7 dias, recorrido, ruta del vendedor, ruta, seguimiento, rastreo, ubicacion, ubicación, gps, mapa, donde estuvo, donde estaba el vendedor, visitas, control de vendedores, control de campo, geolocalizacion, app movil, celular, lejos del cliente, ubicacion falsa, gps falso
+version: 1.5
 orden: 0
 estado: activo
 ---
@@ -61,17 +61,21 @@ acciones solo si la empresa lo activa.
 ## Cómo se usa
 
 1. Entre a **Recorrido de usuarios**.
-2. Elija el **usuario**, el día (**Desde** y **Hasta**, máximo 7 días) y, si
-   quiere, el **Tipo** de acción.
-3. Toque **Mostrar**.
+2. Elija las fechas. Al cambiar **Desde**, **Hasta** se marca sola para completar
+   7 días seguidos (sin pasar de hoy); puede acortarla. Si elige una **Hasta** más
+   lejana, se mueve **Desde**. Si quiere, elija también el **Tipo** de acción.
+3. Toque **Mostrar**. Con **Usuario = Todos** (así empieza si tiene acceso total)
+   aparece la franja **Usuarios con movimientos**: el nombre de cada usuario que
+   registró algo en esas fechas y cuántas paradas tiene. Toque un nombre para ver
+   su recorrido. Al pasar el cursor se ve la hora de su última parada.
 4. La pantalla ocupa todo el ancho: en la computadora el **mapa** va a la izquierda y la **lista** a la derecha, mitad y mitad, llenando el alto de la ventana (la lista tiene su propio desplazamiento). En el celular la lista va debajo del mapa.
    En el **mapa**, cada parada tiene un número en orden de hora y una línea las
    une. Toque un número para ver la hora, el documento, el cliente, la precisión
    y el enlace a Google Maps.
 5. En la **lista**, toque una fila para centrar el mapa en esa parada; al tocar un número del mapa, la lista baja hasta su fila y la resalta.
 6. Escriba en **Filtrar tabla...** para buscar dentro de la lista (documento, cliente, acción o alerta), sin volver a consultar.
-7. Use los botones **PDF** y **Excel** de la lista para descargarla.
-8. **Limpiar** vuelve los filtros a hoy y a todas las acciones.
+7. Use los botones **PDF** y **Excel** de la lista para descargarla (se activan cuando hay un recorrido en pantalla).
+8. **Limpiar** vuelve los filtros a hoy y a todas las acciones, y deja la pantalla vacía hasta tocar **Mostrar**.
 
 ### Elegir las columnas (botón Personalizar)
 
@@ -91,8 +95,8 @@ en la lista) = sin ubicación.
 
 | Campo | Obligatorio | Qué significa |
 |-------|-------------|---------------|
-| Usuario | Sí | De quién es el recorrido. Sin acceso total solo aparece usted. |
-| Desde / Hasta | Sí | Días a consultar. Máximo 7 días por consulta. |
+| Usuario | Sí | De quién es el recorrido, o **Todos** para ver quiénes tienen movimientos. Sin acceso total solo aparece usted. |
+| Desde / Hasta | Sí | Días a consultar. Máximo 7 días por consulta: la otra fecha se ajusta sola. |
 | Tipo | No | Todas las acciones, solo documentos de la app, solo entregas, solo asistencia o solo las paradas con alertas. |
 
 Indicadores de la tarjeta:
@@ -107,7 +111,7 @@ Indicadores de la tarjeta:
 ## Permisos
 
 - **Ver**: entra al módulo.
-- **Acceso total**: elige a cualquier usuario de la empresa. **Sin acceso
+- **Acceso total**: elige a cualquier usuario de la empresa y ve la franja *Usuarios con movimientos*. **Sin acceso
   total** solo ve su propio recorrido.
 - Nivel 3 (superadministrador) ve a todos.
 - Activar o desactivar el registro se hace en Configuración de Empresa.
@@ -143,6 +147,11 @@ Indicadores de la tarjeta:
 
 ## Errores frecuentes
 
+- **«Ningún usuario tiene movimientos en el periodo»**: nadie registró nada desde
+  la app en esas fechas, la empresa no activó el registro, o los documentos se
+  hicieron en ambiente de pruebas.
+- **«El recorrido aún no está habilitado en la base de datos»**: falta una
+  actualización del sistema. Avise al administrador.
 - **Solo aparecen entregas y asistencia**: la empresa no activó el registro, o
   el usuario usa una versión anterior de la app.
 - **Muchas paradas «Permiso de ubicación negado»**: el usuario no dio permiso.
@@ -158,6 +167,7 @@ Indicadores de la tarjeta:
 
 ## Historial de cambios
 
+- **1.5** (28-12-2026) — Nueva franja **Usuarios con movimientos** y opción **Todos** en el filtro Usuario. Las fechas se ajustan solas al máximo de 7 días. La pantalla ya no carga datos hasta tocar **Mostrar**.
 - **1.4** (12-12-2026) — El botón **Personalizar** lo tiene ahora todo usuario: con *Solo para mí* oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó); los administradores eligen además *Toda la empresa*. También se pueden **ocultar filtros** de la tarjeta (un filtro oculto deja de filtrar); ver la guía *Personalizar un reporte*.
 - **1.3** (05-12-2026) — Pantalla completa: mapa y lista lado a lado (50% cada uno) llenando el alto de la ventana; al tocar una parada en el mapa, la lista baja hasta su fila.
 - **1.2** (05-12-2026) — Diseño de los demás reportes: tarjeta de filtros fija con botón **Limpiar**, botón **Personalizar** (columnas de pantalla, Excel y PDF y orientación del PDF), **Filtrar tabla** y botones PDF/Excel junto a la lista; al tocar una parada en el mapa se resalta su fila.

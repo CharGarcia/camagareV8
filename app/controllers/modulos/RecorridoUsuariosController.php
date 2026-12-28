@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\controllers\modulos;
 
 use App\Helpers\ColumnasReporte;
+use App\Rules\modulos\ActividadUbicacionRules;
 use App\Services\ErrorLogService;
 use App\Services\modulos\ReportePersonalizacionService;
 use App\Services\modulos\ActividadUbicacionService;
@@ -50,6 +51,8 @@ class RecorridoUsuariosController extends BaseModuloController
             'rutaModulo'  => $this->getRutaModulo(),
             'usuarios'    => $this->usuariosPermitidos($idEmpresa),
             'idUsuario'   => (int) $_SESSION['id_usuario'],
+            'veTodos'     => $this->veTodos(),
+            'maxDias'     => ActividadUbicacionRules::MAX_DIAS_RECORRIDO,
             'tipos'       => ActividadUbicacionService::TIPOS_FILTRO,
             'activa'      => $this->service->activa($idEmpresa),
             'acciones'    => ActividadUbicacionService::ACCIONES,
@@ -62,13 +65,24 @@ class RecorridoUsuariosController extends BaseModuloController
         ]);
     }
 
-    /** GET ?usuario=&desde=&hasta=&tipo= → paradas y resumen. */
+    /**
+     * GET ?usuario=&desde=&hasta=&tipo= → paradas y resumen. Con acceso total agrega
+     * `usuarios` (quiénes tienen movimientos en el periodo); con usuario=0 solo eso.
+     */
     public function recorridoAjax(): void
     {
         $this->requireLeer();
         try {
-            [$idUsuario, $desde, $hasta, $tipo] = $this->parametros();
-            $this->json(['ok' => true] + $this->service->recorrido((int) $_SESSION['id_empresa'], $idUsuario, $desde, $hasta, $tipo));
+            $idEmpresa = (int) $_SESSION['id_empresa'];
+            [$idUsuario, $desde, $hasta, $tipo] = $this->parametros(true);
+            $out = ['ok' => true];
+            if ($this->veTodos()) {
+                $out['usuarios'] = $this->service->usuariosConMovimientos($idEmpresa, $desde, $hasta, $tipo);
+            }
+            if ($idUsuario > 0) {
+                $out += $this->service->recorrido($idEmpresa, $idUsuario, $desde, $hasta, $tipo);
+            }
+            $this->json($out);
         } catch (\InvalidArgumentException $e) {
             $this->json(['ok' => false, 'mensaje' => $e->getMessage()]);
         } catch (\Throwable $e) {
@@ -172,17 +186,17 @@ class RecorridoUsuariosController extends BaseModuloController
 
     /**
      * Lee y valida los filtros. Sin acceso total el usuario queda fijo en él
-     * mismo, pida lo que pida.
+     * mismo, pida lo que pida. Con $permiteTodos y acceso total, usuario 0 = todos.
      *
      * @return array{0:int, 1:string, 2:string, 3:string}
      */
-    private function parametros(): array
+    private function parametros(bool $permiteTodos = false): array
     {
         $idPropio  = (int) $_SESSION['id_usuario'];
         $idUsuario = (int) ($_GET['usuario'] ?? $idPropio);
         if (!$this->veTodos()) {
             $idUsuario = $idPropio;
-        } elseif ($idUsuario <= 0) {
+        } elseif ($idUsuario <= 0 && !$permiteTodos) {
             throw new \InvalidArgumentException('Elige un usuario.');
         }
         $hoy   = date('Y-m-d');
@@ -214,12 +228,7 @@ class RecorridoUsuariosController extends BaseModuloController
         [$idUsuario, $desde, $hasta, $tipo] = $this->parametros();
         $rec = $this->service->recorrido($idEmpresa, $idUsuario, $desde, $hasta, $tipo);
 
-        $nombre = '';
-        foreach ($this->usuariosPermitidos($idEmpresa) as $u) {
-            if ((int) $u['id'] === $idUsuario) {
-                $nombre = (string) $u['nombre'];
-            }
-        }
+        $nombre = $this->service->nombreUsuario($idUsuario);
         $fmt = static fn (string $f): string => date('d-m-Y', strtotime($f));
         $periodo = $desde === $hasta ? $fmt($desde) : $fmt($desde) . ' al ' . $fmt($hasta);
 

@@ -205,18 +205,8 @@ class ActividadUbicacionService
     public function recorrido(int $idEmpresa, int $idUsuario, string $desde, string $hasta, string $tipo = ''): array
     {
         [$ini, $fin] = ActividadUbicacionRules::rangoRecorrido($desde, $hasta);
-        if (!array_key_exists($tipo, self::TIPOS_FILTRO)) {
-            $tipo = '';
-        }
         $alerta = $this->distanciaAlerta($idEmpresa);
-
-        try {
-            $filas = $this->repository->recorrido($idEmpresa, $idUsuario, $ini, $fin);
-        } catch (\PDOException $e) {
-            // Sin la tabla (SQL aún no aplicado) el recorrido sale vacío.
-            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
-            $filas = [];
-        }
+        $filas  = $this->leerFilas($idEmpresa, $idUsuario, $ini, $fin);
 
         $paradas = [];
         $total = 0.0;
@@ -224,35 +214,8 @@ class ActividadUbicacionService
         $sinUbicacion = 0;
         $lejos = 0;
         foreach ($filas as $f) {
-            $lat = $f['latitud'] !== null ? (float) $f['latitud'] : null;
-            $lon = $f['longitud'] !== null ? (float) $f['longitud'] : null;
-            $dist = $f['distancia_tercero_m'] !== null ? (int) $f['distancia_tercero_m'] : null;
-            if ($dist === null && $lat !== null && $f['tercero_lat'] !== null && $f['tercero_lon'] !== null) {
-                $dist = self::distanciaMetros($lat, $lon, (float) $f['tercero_lat'], (float) $f['tercero_lon']);
-            }
-
-            $alertas = [];
-            if ($lat === null) {
-                $alertas[] = 'sin_ubicacion';
-            }
-            if ($dist !== null && $dist > $alerta) {
-                $alertas[] = 'lejos';
-            }
-            if (!empty($f['simulada']) && $f['simulada'] !== 'f') {
-                $alertas[] = 'simulada';
-            }
-            if (($f['estado'] ?? '') === 'sospechosa') {
-                $alertas[] = 'sospechosa';
-            }
-
-            $incluir = match ($tipo) {
-                'documentos' => $f['origen'] === 'app',
-                'entrega'    => $f['origen'] === 'entrega',
-                'asistencia' => $f['origen'] === 'asistencia',
-                'alertas'    => $alertas !== [],
-                default      => true,
-            };
-            if (!$incluir) {
+            [$lat, $lon, $dist, $alertas] = self::evaluar($f, $alerta);
+            if (!self::incluye($tipo, (string) $f['origen'], $alertas)) {
                 continue;
             }
             if ($lat === null) {
@@ -296,6 +259,103 @@ class ActividadUbicacionService
                 'alerta_m'      => $alerta,
             ],
         ];
+    }
+
+    /**
+     * Usuarios con al menos una parada en el periodo, con los mismos filtros y
+     * alertas que recorrido(). Primero el que más paradas tiene.
+     *
+     * @return list<array{id:int, nombre:string, paradas:int, sin_ubicacion:int, ultima:string}>
+     * @throws \InvalidArgumentException fechas inválidas
+     */
+    public function usuariosConMovimientos(int $idEmpresa, string $desde, string $hasta, string $tipo = ''): array
+    {
+        [$ini, $fin] = ActividadUbicacionRules::rangoRecorrido($desde, $hasta);
+        $alerta = $this->distanciaAlerta($idEmpresa);
+
+        $porUsuario = [];
+        foreach ($this->leerFilas($idEmpresa, null, $ini, $fin) as $f) {
+            [$lat, , , $alertas] = self::evaluar($f, $alerta);
+            if (!self::incluye($tipo, (string) $f['origen'], $alertas)) {
+                continue;
+            }
+            $id = (int) $f['id_usuario'];
+            $porUsuario[$id] ??= ['id' => $id, 'nombre' => '', 'paradas' => 0, 'sin_ubicacion' => 0, 'ultima' => ''];
+            $porUsuario[$id]['paradas']++;
+            $porUsuario[$id]['sin_ubicacion'] += $lat === null ? 1 : 0;
+            $porUsuario[$id]['ultima'] = (string) $f['hora']; // las filas vienen en orden de hora
+        }
+
+        $nombres = $this->repository->nombresUsuarios(array_keys($porUsuario));
+        foreach ($porUsuario as $id => $u) {
+            $porUsuario[$id]['nombre'] = (string) ($nombres[$id] ?? ('Usuario ' . $id));
+        }
+        usort($porUsuario, static fn ($a, $b) => [$b['paradas'], $a['nombre']] <=> [$a['paradas'], $b['nombre']]);
+        return $porUsuario;
+    }
+
+    public function nombreUsuario(int $idUsuario): string
+    {
+        return (string) ($this->repository->nombresUsuarios([$idUsuario])[$idUsuario] ?? '');
+    }
+
+    /**
+     * Filas del repositorio. Si falta la tabla (SQL sin aplicar) lo dice, en vez de
+     * mostrar un recorrido vacío que parece «nadie hizo nada».
+     */
+    private function leerFilas(int $idEmpresa, ?int $idUsuario, string $ini, string $fin): array
+    {
+        try {
+            return $this->repository->recorrido($idEmpresa, $idUsuario, $ini, $fin);
+        } catch (\PDOException $e) {
+            if ((string) $e->getCode() !== '42P01') {
+                throw $e;
+            }
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            throw new \InvalidArgumentException('El recorrido aún no está habilitado en la base de datos. Avisa al administrador del sistema.');
+        }
+    }
+
+    /**
+     * Coordenadas, distancia al tercero y alertas de una fila.
+     *
+     * @return array{0:?float, 1:?float, 2:?int, 3:list<string>}
+     */
+    private static function evaluar(array $f, int $alerta): array
+    {
+        $lat = $f['latitud'] !== null ? (float) $f['latitud'] : null;
+        $lon = $f['longitud'] !== null ? (float) $f['longitud'] : null;
+        $dist = $f['distancia_tercero_m'] !== null ? (int) $f['distancia_tercero_m'] : null;
+        if ($dist === null && $lat !== null && $f['tercero_lat'] !== null && $f['tercero_lon'] !== null) {
+            $dist = self::distanciaMetros($lat, $lon, (float) $f['tercero_lat'], (float) $f['tercero_lon']);
+        }
+
+        $alertas = [];
+        if ($lat === null) {
+            $alertas[] = 'sin_ubicacion';
+        }
+        if ($dist !== null && $dist > $alerta) {
+            $alertas[] = 'lejos';
+        }
+        if (!empty($f['simulada']) && $f['simulada'] !== 'f') {
+            $alertas[] = 'simulada';
+        }
+        if (($f['estado'] ?? '') === 'sospechosa') {
+            $alertas[] = 'sospechosa';
+        }
+        return [$lat, $lon, $dist, $alertas];
+    }
+
+    /** ¿La parada entra en el filtro «Tipo»? Un tipo desconocido no filtra. */
+    private static function incluye(string $tipo, string $origen, array $alertas): bool
+    {
+        return match ($tipo) {
+            'documentos' => $origen === 'app',
+            'entrega'    => $origen === 'entrega',
+            'asistencia' => $origen === 'asistencia',
+            'alertas'    => $alertas !== [],
+            default      => true,
+        };
     }
 
     public function usuariosEmpresa(int $idEmpresa): array
