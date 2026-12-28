@@ -202,6 +202,62 @@
         setTimeout(() => mapa.invalidateSize(), 50);
     }
 
+    /** Google Maps admite inicio + 9 intermedias + fin por enlace. */
+    const MAX_PUNTOS_RUTA = 11;
+    const MISMO_LUGAR_M = 30;
+
+    /**
+     * Paradas con ubicación partidas en rutas que Google Maps puede abrir: una por día y,
+     * si pasa del máximo, en tramos encadenados (el fin de uno es el inicio del siguiente).
+     * Varias paradas seguidas en el mismo lugar van como un solo punto.
+     */
+    function tramosGoogle() {
+        const dias = new Map();
+        paradas.forEach((p, i) => {
+            if (p.latitud === null) return;
+            const dia = fechaHora(p).slice(0, 10);
+            if (!dias.has(dia)) dias.set(dia, []);
+            const puntos = dias.get(dia);
+            const ultimo = puntos[puntos.length - 1];
+            if (ultimo && L.latLng(ultimo.lat, ultimo.lon).distanceTo([p.latitud, p.longitud]) < MISMO_LUGAR_M) {
+                ultimo.hasta = i + 1;
+                return;
+            }
+            puntos.push({ lat: p.latitud, lon: p.longitud, desde: i + 1, hasta: i + 1 });
+        });
+        const tramos = [];
+        dias.forEach((puntos, dia) => {
+            for (let k = 0; k === 0 || k < puntos.length - 1; k += MAX_PUNTOS_RUTA - 1) {
+                const t = puntos.slice(k, k + MAX_PUNTOS_RUTA);
+                const a = t[0].desde;
+                const b = t[t.length - 1].hasta;
+                tramos.push({ texto: `${dia} · ${a === b ? `parada ${a}` : `paradas ${a} a ${b}`}`, url: urlGoogle(t) });
+            }
+        });
+        return tramos;
+    }
+
+    function urlGoogle(puntos) {
+        const c = puntos.map((p) => `${p.lat},${p.lon}`);
+        if (c.length === 1) {
+            return 'https://www.google.com/maps/search/?' + new URLSearchParams({ api: '1', query: c[0] });
+        }
+        const q = { api: '1', origin: c[0], destination: c[c.length - 1], travelmode: 'driving' };
+        if (c.length > 2) q.waypoints = c.slice(1, -1).join('|');
+        return 'https://www.google.com/maps/dir/?' + new URLSearchParams(q);
+    }
+
+    function pintarMenuGoogle() {
+        const tramos = typeof L === 'undefined' ? [] : tramosGoogle();
+        const hay = paradas.some((p) => p.latitud !== null);
+        $('rec-btn-google').disabled = !hay;
+        $('rec-menu-google').innerHTML = !hay ? '' :
+            '<li><h6 class="dropdown-header">Abrir la ruta en Google Maps</h6></li>' +
+            tramos.map((t) => `<li><a class="dropdown-item" href="${esc(t.url)}" target="_blank" rel="noopener"><i class="bi bi-signpost-split me-2 text-primary"></i>${esc(t.texto)}</a></li>`).join('') +
+            '<li><hr class="dropdown-divider"></li>' +
+            '<li><button type="button" class="dropdown-item" onclick="REC_exportar(\'kml\')"><i class="bi bi-download me-2 text-success"></i>Descargar todo para Google My Maps (KML)</button></li>';
+    }
+
     function pintar(data) {
         paradas = data.paradas || [];
         const r = data.resumen || {};
@@ -212,6 +268,7 @@
         $('rec-stat-km').textContent = (r.distancia_km ?? 0).toLocaleString('es-EC', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
         pintarTabla();
         pintarMapa();
+        pintarMenuGoogle();
     }
 
     /** Deja la pantalla sin recorrido (al abrir, al limpiar, con «Todos» o ante un error). */
@@ -334,7 +391,7 @@
 
     window.REC_exportar = function (medio) {
         if (!consultado) return;
-        window.CMG_descargar(`${CFG.url}/${medio === 'pdf' ? 'exportar-pdf' : 'exportar-excel'}?${consultado}`);
+        window.CMG_descargar(`${CFG.url}/exportar-${medio}?${consultado}`);
     };
 
     // Botón «Personalizar»: repinta la tabla con las columnas que el administrador dejó visibles.

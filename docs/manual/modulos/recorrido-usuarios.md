@@ -5,8 +5,8 @@ categoria: Reportes
 ruta_modulo: modulos/recorrido-usuarios
 tipo: modulo
 visibilidad: todos
-etiquetas: quien tiene movimientos, usuarios con movimientos, maximo 7 dias, recorrido, ruta del vendedor, ruta, seguimiento, rastreo, ubicacion, ubicación, gps, mapa, donde estuvo, donde estaba el vendedor, visitas, control de vendedores, control de campo, geolocalizacion, app movil, celular, lejos del cliente, ubicacion falsa, gps falso
-version: 1.5
+etiquetas: google maps, my maps, kml, exportar ruta, copiar recorrido, quien tiene movimientos, usuarios con movimientos, maximo 7 dias, recorrido, ruta del vendedor, ruta, seguimiento, rastreo, ubicacion, ubicación, gps, mapa, donde estuvo, donde estaba el vendedor, visitas, control de vendedores, control de campo, geolocalizacion, app movil, celular, lejos del cliente, ubicacion falsa, gps falso
+version: 1.6
 orden: 0
 estado: activo
 ---
@@ -76,6 +76,23 @@ acciones solo si la empresa lo activa.
 6. Escriba en **Filtrar tabla...** para buscar dentro de la lista (documento, cliente, acción o alerta), sin volver a consultar.
 7. Use los botones **PDF** y **Excel** de la lista para descargarla (se activan cuando hay un recorrido en pantalla).
 8. **Limpiar** vuelve los filtros a hoy y a todas las acciones, y deja la pantalla vacía hasta tocar **Mostrar**.
+
+### Llevar el recorrido a Google Maps
+
+Con un recorrido en pantalla, el botón **Google Maps** (sobre el mapa) ofrece:
+
+- **Abrir la ruta en Google Maps**: abre las paradas en orden, con la ruta por
+  calles. Hay una opción por día. Google admite 11 puntos por ruta: si el día
+  tiene más, sale dividido en tramos (cada uno empieza donde terminó el
+  anterior). Las paradas seguidas en el mismo lugar cuentan como un solo punto.
+- **Descargar todo para Google My Maps (KML)**: descarga un archivo con todas las
+  paradas. En google.com/mymaps elija **Crear un mapa → Importar** y suba el
+  archivo. Cada punto muestra la fecha, la acción, el documento y el cliente.
+
+La ruta por calles es la que **sugiere Google**, no la que hizo el usuario. Las
+paradas sin ubicación no se incluyen. El archivo lleva los mismos datos que el
+Excel, también nombres de clientes: lo que se oculte en el Excel con
+**Personalizar** tampoco sale en él.
 
 ### Elegir las columnas (botón Personalizar)
 
@@ -167,6 +184,7 @@ Indicadores de la tarjeta:
 
 ## Historial de cambios
 
+- **1.6** (28-12-2026) — Botón **Google Maps**: abre la ruta del día en Google Maps y descarga todas las paradas para Google My Maps.
 - **1.5** (28-12-2026) — Nueva franja **Usuarios con movimientos** y opción **Todos** en el filtro Usuario. Las fechas se ajustan solas al máximo de 7 días. La pantalla ya no carga datos hasta tocar **Mostrar**.
 - **1.4** (12-12-2026) — El botón **Personalizar** lo tiene ahora todo usuario: con *Solo para mí* oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó); los administradores eligen además *Toda la empresa*. También se pueden **ocultar filtros** de la tarjeta (un filtro oculto deja de filtrar); ver la guía *Personalizar un reporte*.
 - **1.3** (05-12-2026) — Pantalla completa: mapa y lista lado a lado (50% cada uno) llenando el alto de la ventana; al tocar una parada en el mapa, la lista baja hasta su fila.

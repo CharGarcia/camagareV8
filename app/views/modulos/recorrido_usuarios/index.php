@@ -162,7 +162,18 @@ $unSoloUsuario = !$veTodos;
     <div class="col-12 col-lg-6">
     <div class="card border-0 shadow-sm rounded-3 rec-panel d-flex flex-column">
         <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <span class="small fw-bold"><i class="bi bi-map me-1 text-primary"></i>Mapa</span>
+            <div class="d-flex align-items-center gap-2">
+                <span class="small fw-bold"><i class="bi bi-map me-1 text-primary"></i>Mapa</span>
+                <!-- Las opciones las arma el JS con las paradas en pantalla (pintarMenuGoogle) -->
+                <div class="dropdown">
+                    <button type="button" class="btn btn-outline-primary btn-sm dropdown-toggle" id="rec-btn-google" disabled
+                            data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false"
+                            title="Abrir la ruta en Google Maps o descargarla para Google My Maps">
+                        <i class="bi bi-google me-1"></i>Google Maps
+                    </button>
+                    <ul class="dropdown-menu shadow small" id="rec-menu-google" style="max-height:300px;overflow-y:auto;"></ul>
+                </div>
+            </div>
             <span class="rec-leyenda text-muted d-flex flex-wrap gap-3">
                 <span><i class="bi bi-circle-fill" style="color:#0d6efd"></i> Registro</span>
                 <span><i class="bi bi-circle-fill" style="color:#198754"></i> Cobro</span>

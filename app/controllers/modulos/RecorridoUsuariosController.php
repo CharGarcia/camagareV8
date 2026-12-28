@@ -166,6 +166,52 @@ class RecorridoUsuariosController extends BaseModuloController
         }
     }
 
+    /**
+     * Paradas con ubicación en KML, para importarlas en Google My Maps. Cada punto lleva
+     * las mismas columnas que el Excel: lo que «Personalizar» oculta ahí no sale aquí.
+     */
+    public function exportarKml(): void
+    {
+        $this->requireLeer();
+        try {
+            [$titulo, $filas] = $this->datosExportacion();
+            $cols = $this->columnas()['excel'];
+            unset($cols['coordenadas']); // ya van como posición del punto
+            $puntos = [];
+            foreach ($filas as $f) {
+                if ($f['coordenadas'] === '') {
+                    continue;
+                }
+                [$lat, $lon] = array_map('floatval', explode(',', $f['coordenadas']));
+                $datos = [];
+                foreach ($cols as $clave => $c) {
+                    $datos[$c['titulo']] = (string) ($f[$clave] ?? '');
+                }
+                $puntos[] = [
+                    'nombre' => $f['num'] . '. ' . substr($f['fecha'], 11, 5) . (isset($cols['accion']) ? ' ' . $f['accion'] : ''),
+                    'dia'    => substr($f['fecha'], 0, 10),
+                    'lat'    => $lat,
+                    'lon'    => $lon,
+                    'datos'  => $datos,
+                ];
+            }
+            if ($puntos === []) {
+                throw new \InvalidArgumentException('Ninguna parada del periodo tiene ubicación.');
+            }
+            $kml = ActividadUbicacionService::kml($titulo, $puntos);
+            header('Content-Type: application/vnd.google-earth.kml+xml; charset=utf-8');
+            header('Content-Disposition: attachment; filename="RecorridoUsuario_' . date('Ymd_His') . '.kml"');
+            header('Content-Length: ' . strlen($kml));
+            echo $kml;
+            exit;
+        } catch (\Throwable $e) {
+            if (!$e instanceof \InvalidArgumentException) {
+                ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
+            }
+            $this->json(['error' => $e instanceof \InvalidArgumentException ? $e->getMessage() : 'No se pudo generar el archivo para Google My Maps.']);
+        }
+    }
+
     /** ¿Ve a todos los usuarios de la empresa? (acceso total o nivel 3) */
     private function veTodos(): bool
     {

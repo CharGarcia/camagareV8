@@ -294,6 +294,46 @@ class ActividadUbicacionService
         return $porUsuario;
     }
 
+    /**
+     * Archivo KML (Google My Maps / Google Earth): un punto por parada con ubicación y
+     * una línea recta por día uniendo las paradas.
+     *
+     * @param list<array{nombre:string, dia:string, lat:float, lon:float, datos:array<string,string>}> $puntos
+     */
+    public static function kml(string $titulo, array $puntos): string
+    {
+        // Un carácter de control en un nombre dejaría el XML inválido.
+        $x = static fn (string $t): string => htmlspecialchars(
+            (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $t),
+            ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE,
+            'UTF-8'
+        );
+        // KML va en orden longitud,latitud.
+        $coord = static fn (array $p): string => sprintf('%.7F,%.7F,0', $p['lon'], $p['lat']);
+
+        $out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+            . '<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>' . $x($titulo) . "</name>\n";
+        $porDia = [];
+        foreach ($puntos as $p) {
+            $porDia[$p['dia']][] = $coord($p);
+            $lineas = [];
+            foreach ($p['datos'] as $etiqueta => $valor) {
+                if ($valor !== '') {
+                    $lineas[] = $etiqueta . ': ' . $valor;
+                }
+            }
+            $out .= '<Placemark><name>' . $x($p['nombre']) . '</name><description>' . $x(implode("\n", $lineas))
+                . '</description><Point><coordinates>' . $coord($p) . "</coordinates></Point></Placemark>\n";
+        }
+        foreach ($porDia as $dia => $coords) {
+            if (count($coords) > 1) {
+                $out .= '<Placemark><name>' . $x('Recorrido ' . $dia) . '</name><LineString><tessellate>1</tessellate><coordinates>'
+                    . implode(' ', $coords) . "</coordinates></LineString></Placemark>\n";
+            }
+        }
+        return $out . '</Document></kml>';
+    }
+
     public function nombreUsuario(int $idUsuario): string
     {
         return (string) ($this->repository->nombresUsuarios([$idUsuario])[$idUsuario] ?? '');
