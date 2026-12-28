@@ -5,8 +5,8 @@ categoria: Reportes
 ruta_modulo: modulos/recorrido-usuarios
 tipo: modulo
 visibilidad: todos
-etiquetas: google maps, my maps, kml, exportar ruta, copiar recorrido, quien tiene movimientos, usuarios con movimientos, maximo 7 dias, recorrido, ruta del vendedor, ruta, seguimiento, rastreo, ubicacion, ubicación, gps, mapa, donde estuvo, donde estaba el vendedor, visitas, control de vendedores, control de campo, geolocalizacion, app movil, celular, lejos del cliente, ubicacion falsa, gps falso
-version: 1.6
+etiquetas: elegir paradas, seleccionar paradas, google maps, my maps, kml, exportar ruta, copiar recorrido, quien tiene movimientos, usuarios con movimientos, maximo 7 dias, recorrido, ruta del vendedor, ruta, seguimiento, rastreo, ubicacion, ubicación, gps, mapa, donde estuvo, donde estaba el vendedor, visitas, control de vendedores, control de campo, geolocalizacion, app movil, celular, lejos del cliente, ubicacion falsa, gps falso
+version: 1.8
 orden: 0
 estado: activo
 ---
@@ -74,7 +74,7 @@ acciones solo si la empresa lo activa.
    y el enlace a Google Maps.
 5. En la **lista**, toque una fila para centrar el mapa en esa parada; al tocar un número del mapa, la lista baja hasta su fila y la resalta.
 6. Escriba en **Filtrar tabla...** para buscar dentro de la lista (documento, cliente, acción o alerta), sin volver a consultar.
-7. Use los botones **PDF** y **Excel** de la lista para descargarla (se activan cuando hay un recorrido en pantalla).
+7. Use los botones **PDF** y **Excel** de la lista para descargarla (se activan cuando hay un recorrido en pantalla). Si marca casillas en la lista, salen solo esas paradas; ver *Elegir paradas*.
 8. **Limpiar** vuelve los filtros a hoy y a todas las acciones, y deja la pantalla vacía hasta tocar **Mostrar**.
 
 ### Llevar el recorrido a Google Maps
@@ -93,6 +93,21 @@ La ruta por calles es la que **sugiere Google**, no la que hizo el usuario. Las
 paradas sin ubicación no se incluyen. El archivo lleva los mismos datos que el
 Excel, también nombres de clientes: lo que se oculte en el Excel con
 **Personalizar** tampoco sale en él.
+
+### Elegir paradas
+
+Marque la casilla de las paradas que quiere y use **PDF**, **Excel** o **Google
+Maps**: salen solo esas. Junto a la lista se ve cuántas hay marcadas.
+
+- **Sin ninguna marcada van todas.**
+- La casilla del título marca todas las que se ven: escriba antes en **Filtrar
+  tabla...** (un cliente, por ejemplo) para marcar solo ese grupo.
+- En el PDF, los indicadores (paradas, sin ubicación, lejos y distancia) se
+  calculan solo con las elegidas, y el título del PDF y del Excel lo indica.
+- Una parada **sin ubicación** se puede marcar: sale en PDF y Excel, no en
+  Google Maps.
+- La selección se borra al tocar **Mostrar** o con **Google Maps → Quitar la
+  selección**.
 
 ### Elegir las columnas (botón Personalizar)
 
@@ -184,6 +199,8 @@ Indicadores de la tarjeta:
 
 ## Historial de cambios
 
+- **1.8** (28-12-2026) — El PDF y el Excel también salen solo con las paradas marcadas.
+- **1.7** (28-12-2026) — Casillas en la lista para elegir qué paradas se llevan a Google Maps o a My Maps.
 - **1.6** (28-12-2026) — Botón **Google Maps**: abre la ruta del día en Google Maps y descarga todas las paradas para Google My Maps.
 - **1.5** (28-12-2026) — Nueva franja **Usuarios con movimientos** y opción **Todos** en el filtro Usuario. Las fechas se ajustan solas al máximo de 7 días. La pantalla ya no carga datos hasta tocar **Mostrar**.
 - **1.4** (12-12-2026) — El botón **Personalizar** lo tiene ahora todo usuario: con *Solo para mí* oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó); los administradores eligen además *Toda la empresa*. También se pueden **ocultar filtros** de la tarjeta (un filtro oculto deja de filtrar); ver la guía *Personalizar un reporte*.

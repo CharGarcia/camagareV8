@@ -263,7 +263,8 @@ class RecorridoUsuariosController extends BaseModuloController
     }
 
     /**
-     * Filas de la lista para PDF y Excel, con una celda por clave del catálogo
+     * Filas de la lista para PDF, Excel y KML. ?paradas=2,5,9 (números de la lista) deja
+     * solo las que el usuario marcó; vacío = todas. Cada fila lleva una celda por clave del catálogo
      * (ColumnasReporte, vista PARADAS); cada medio toma las columnas que le tocan.
      *
      * @return array{0:string, 1:array, 2:array, 3:array}
@@ -272,7 +273,8 @@ class RecorridoUsuariosController extends BaseModuloController
     {
         $idEmpresa = (int) $_SESSION['id_empresa'];
         [$idUsuario, $desde, $hasta, $tipo] = $this->parametros();
-        $rec = $this->service->recorrido($idEmpresa, $idUsuario, $desde, $hasta, $tipo);
+        $elegidas = array_values(array_filter(array_map('intval', explode(',', (string) ($_GET['paradas'] ?? '')))));
+        $rec = $this->service->recorrido($idEmpresa, $idUsuario, $desde, $hasta, $tipo, $elegidas);
 
         $nombre = $this->service->nombreUsuario($idUsuario);
         $fmt = static fn (string $f): string => date('d-m-Y', strtotime($f));
@@ -285,7 +287,7 @@ class RecorridoUsuariosController extends BaseModuloController
                 $alertas[] = ActividadUbicacionService::MOTIVOS[$p['motivo']] ?? $p['motivo'];
             }
             $filas[] = [
-                'num'         => (string) (count($filas) + 1),
+                'num'         => (string) $p['num'],
                 'fecha'       => date('d-m-Y H:i:s', strtotime((string) $p['hora'])),
                 'accion'      => ActividadUbicacionService::ACCIONES[$p['accion']] ?? $p['accion'],
                 'documento'   => (string) $p['referencia'],
@@ -297,7 +299,8 @@ class RecorridoUsuariosController extends BaseModuloController
             ];
         }
 
-        $titulo  = 'Recorrido de ' . ($nombre !== '' ? $nombre : 'usuario') . ' — ' . $periodo;
+        $titulo  = 'Recorrido de ' . ($nombre !== '' ? $nombre : 'usuario') . ' — ' . $periodo
+            . ($elegidas !== [] ? ' (paradas elegidas: ' . count($filas) . ')' : '');
         $filtros = [
             'Usuario' => $nombre,
             'Periodo' => $periodo,

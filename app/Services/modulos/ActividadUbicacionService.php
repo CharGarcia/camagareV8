@@ -199,16 +199,20 @@ class ActividadUbicacionService
     /**
      * Recorrido de un usuario entre dos fechas (Y-m-d), con alertas y la
      * distancia recorrida aproximada (suma en línea recta entre paradas).
+     * `num` es la posición de la parada en la lista completa; con $elegidas salen solo
+     * esos números y el resumen se calcula sobre ellos.
      *
+     * @param int[] $elegidas vacío = todas
      * @throws \InvalidArgumentException fechas inválidas
      */
-    public function recorrido(int $idEmpresa, int $idUsuario, string $desde, string $hasta, string $tipo = ''): array
+    public function recorrido(int $idEmpresa, int $idUsuario, string $desde, string $hasta, string $tipo = '', array $elegidas = []): array
     {
         [$ini, $fin] = ActividadUbicacionRules::rangoRecorrido($desde, $hasta);
         $alerta = $this->distanciaAlerta($idEmpresa);
         $filas  = $this->leerFilas($idEmpresa, $idUsuario, $ini, $fin);
 
         $paradas = [];
+        $num = 0;
         $total = 0.0;
         $anterior = null;
         $sinUbicacion = 0;
@@ -216,6 +220,10 @@ class ActividadUbicacionService
         foreach ($filas as $f) {
             [$lat, $lon, $dist, $alertas] = self::evaluar($f, $alerta);
             if (!self::incluye($tipo, (string) $f['origen'], $alertas)) {
+                continue;
+            }
+            $num++;
+            if ($elegidas !== [] && !in_array($num, $elegidas, true)) {
                 continue;
             }
             if ($lat === null) {
@@ -233,6 +241,7 @@ class ActividadUbicacionService
             }
 
             $paradas[] = [
+                'num'         => $num,
                 'origen'      => $f['origen'],
                 'accion'      => $f['accion'],
                 'modulo'      => $f['modulo'],

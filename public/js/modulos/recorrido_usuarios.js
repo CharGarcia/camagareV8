@@ -27,6 +27,7 @@
     const MSG_INICIAL = '<span class="text-muted">Elija los filtros y presione Mostrar.</span>';
     let mensajeVacio = MSG_INICIAL; // lo que se ve en la tabla mientras no hay un recorrido cargado
     let consultado = '';            // parámetros del recorrido en pantalla ('' = ninguno)
+    const elegidas = new Set();     // índices de las paradas marcadas para exportar o llevar a Google Maps (vacío = todas)
     let peticion = 0;               // descarta la respuesta de una consulta que ya fue reemplazada
 
     const $ = (id) => document.getElementById(id);
@@ -133,34 +134,62 @@
     }
 
     function pintarCabecera() {
-        $('rec-thead').innerHTML = '<tr>' + visibles().map((c) =>
+        $('rec-thead').innerHTML = '<tr><th class="rec-check"><input type="checkbox" class="form-check-input" id="rec-todas" title="Marcar las paradas para PDF, Excel y Google Maps" aria-label="Marcar todas"></th>' + visibles().map((c) =>
             `<th class="${c.clase || ''}"${c.px ? ` style="width:${c.px}px"` : ''}${c.tip ? ` title="${esc(c.tip)}"` : ''}>${esc(c.titulo)}</th>`
         ).join('') + '</tr>';
+    }
+
+    /** Filas de la tabla tras «Filtrar tabla...», con su índice en `paradas`. */
+    function filasVisibles() {
+        return paradas
+            .map((p, i) => ({ p, i }))
+            .filter(({ p }) => !filtroTexto || textoFila(p).includes(filtroTexto));
+    }
+
+    /** «15 paradas», «3 de 15 paradas» (con filtro) y cuántas están marcadas. */
+    function pintarContador() {
+        const n = filasVisibles().length;
+        $('rec-count-label').textContent = !consultado || !paradas.length ? ''
+            : (n === paradas.length ? `${n} paradas` : `${n} de ${paradas.length} paradas`)
+                + (elegidas.size ? ` · ${elegidas.size} marcada${elegidas.size === 1 ? '' : 's'}` : '');
+    }
+
+    /** Casilla del título: marcada si lo están todas las paradas visibles. Actualiza el contador. */
+    function refrescarCasillaTodas() {
+        pintarContador();
+        const casilla = $('rec-todas');
+        if (!casilla) return;
+        const marcables = consultado ? filasVisibles() : [];
+        const n = marcables.filter(({ i }) => elegidas.has(i)).length;
+        casilla.disabled = !marcables.length;
+        casilla.checked = n > 0 && n === marcables.length;
+        casilla.indeterminate = n > 0 && n < marcables.length;
+    }
+
+    function celdaCasilla(i) {
+        return `<td class="rec-check"><input type="checkbox" class="form-check-input" data-elegir="${i}"${elegidas.has(i) ? ' checked' : ''}` +
+            ` aria-label="Elegir la parada ${i + 1}"></td>`;
     }
 
     function pintarTabla() {
         pintarCabecera();
         if (!consultado) {
-            $('rec-count-label').textContent = '';
             mensajeTabla(mensajeVacio);
+            refrescarCasillaTodas();
             return;
         }
         const cols = visibles();
         const tbody = $('rec-filas');
-        const filas = paradas
-            .map((p, i) => ({ p, i }))
-            .filter(({ p }) => !filtroTexto || textoFila(p).includes(filtroTexto));
+        const filas = filasVisibles();
+        refrescarCasillaTodas();
 
-        $('rec-count-label').textContent = paradas.length
-            ? (filas.length === paradas.length ? `${paradas.length} paradas` : `${filas.length} de ${paradas.length} paradas`)
-            : '';
 
         if (!filas.length) {
-            tbody.innerHTML = `<tr><td colspan="${cols.length}" class="text-center text-muted py-5">${paradas.length ? 'Ninguna parada coincide con el filtro.' : 'Sin paradas en el periodo.'}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="${cols.length + 1}" class="text-center text-muted py-5">${paradas.length ? 'Ninguna parada coincide con el filtro.' : 'Sin paradas en el periodo.'}</td></tr>`;
             return;
         }
         tbody.innerHTML = filas.map(({ p, i }) =>
-            `<tr data-i="${i}">` + cols.map((c) => `<td class="${c.clase || ''}">${celda(c.clave, p, i)}</td>`).join('') + '</tr>'
+            `<tr data-i="${i}">` + celdaCasilla(i) + cols.map((c) => `<td class="${c.clase || ''}">${celda(c.clave, p, i)}</td>`).join('') + '</tr>'
         ).join('');
     }
 
@@ -209,32 +238,40 @@
     /**
      * Paradas con ubicación partidas en rutas que Google Maps puede abrir: una por día y,
      * si pasa del máximo, en tramos encadenados (el fin de uno es el inicio del siguiente).
+     * Si hay paradas marcadas en la lista, solo entran esas.
      * Varias paradas seguidas en el mismo lugar van como un solo punto.
      */
     function tramosGoogle() {
         const dias = new Map();
         paradas.forEach((p, i) => {
-            if (p.latitud === null) return;
+            if (p.latitud === null || (elegidas.size && !elegidas.has(i))) return;
             const dia = fechaHora(p).slice(0, 10);
             if (!dias.has(dia)) dias.set(dia, []);
             const puntos = dias.get(dia);
             const ultimo = puntos[puntos.length - 1];
             if (ultimo && L.latLng(ultimo.lat, ultimo.lon).distanceTo([p.latitud, p.longitud]) < MISMO_LUGAR_M) {
-                ultimo.hasta = i + 1;
+                ultimo.nums.push(i + 1);
                 return;
             }
-            puntos.push({ lat: p.latitud, lon: p.longitud, desde: i + 1, hasta: i + 1 });
+            puntos.push({ lat: p.latitud, lon: p.longitud, nums: [i + 1] });
         });
         const tramos = [];
         dias.forEach((puntos, dia) => {
             for (let k = 0; k === 0 || k < puntos.length - 1; k += MAX_PUNTOS_RUTA - 1) {
                 const t = puntos.slice(k, k + MAX_PUNTOS_RUTA);
-                const a = t[0].desde;
-                const b = t[t.length - 1].hasta;
-                tramos.push({ texto: `${dia} · ${a === b ? `parada ${a}` : `paradas ${a} a ${b}`}`, url: urlGoogle(t) });
+                tramos.push({ texto: `${dia} · ${textoNumeros(t.flatMap((x) => x.nums))}`, url: urlGoogle(t) });
+
             }
         });
         return tramos;
+    }
+
+    /** «paradas 1 a 11»; si se eligieron salteadas, «paradas 2, 5, 9». */
+    function textoNumeros(nums) {
+        if (nums.length === 1) return `parada ${nums[0]}`;
+        const ultimo = nums[nums.length - 1];
+        if (!elegidas.size || ultimo - nums[0] === nums.length - 1) return `paradas ${nums[0]} a ${ultimo}`;
+        return `paradas ${nums.length > 8 ? `${nums.slice(0, 7).join(', ')}… ${ultimo}` : nums.join(', ')}`;
     }
 
     function urlGoogle(puntos) {
@@ -249,17 +286,25 @@
 
     function pintarMenuGoogle() {
         const tramos = typeof L === 'undefined' ? [] : tramosGoogle();
-        const hay = paradas.some((p) => p.latitud !== null);
+        // Marcadas que sí se pueden llevar al mapa; las que no tienen ubicación van solo al PDF y Excel.
+        const n = [...elegidas].filter((i) => paradas[i].latitud !== null).length;
+        const hay = elegidas.size ? n > 0 : paradas.some((p) => p.latitud !== null);
         $('rec-btn-google').disabled = !hay;
+        $('rec-google-n').textContent = elegidas.size ? ` (${n})` : '';
+        const cuantas = elegidas.size ? (n === 1 ? 'la parada elegida' : `las ${n} paradas elegidas`) : 'todo';
         $('rec-menu-google').innerHTML = !hay ? '' :
             '<li><h6 class="dropdown-header">Abrir la ruta en Google Maps</h6></li>' +
             tramos.map((t) => `<li><a class="dropdown-item" href="${esc(t.url)}" target="_blank" rel="noopener"><i class="bi bi-signpost-split me-2 text-primary"></i>${esc(t.texto)}</a></li>`).join('') +
             '<li><hr class="dropdown-divider"></li>' +
-            '<li><button type="button" class="dropdown-item" onclick="REC_exportar(\'kml\')"><i class="bi bi-download me-2 text-success"></i>Descargar todo para Google My Maps (KML)</button></li>';
+            '<li><button type="button" class="dropdown-item" onclick="REC_exportar(\'kml\')"><i class="bi bi-download me-2 text-success"></i>Descargar ' + cuantas + ' para Google My Maps (KML)</button></li>' +
+            (elegidas.size
+                ? '<li><button type="button" class="dropdown-item" onclick="REC_quitarElegidas()"><i class="bi bi-x-circle me-2 text-secondary"></i>Quitar la selección</button></li>'
+                : '<li><span class="dropdown-item-text text-muted">Para llevar solo algunas, márquelas en la lista.</span></li>');
     }
 
     function pintar(data) {
         paradas = data.paradas || [];
+        elegidas.clear();
         const r = data.resumen || {};
         $('rec-stat-paradas').textContent = r.paradas ?? 0;
         $('rec-stat-sinubic').textContent = r.sin_ubicacion ?? 0;
@@ -337,7 +382,7 @@
     }
 
     function mensajeTabla(html) {
-        $('rec-filas').innerHTML = `<tr><td colspan="${Math.max(visibles().length, 1)}" class="text-center py-5">${html}</td></tr>`;
+        $('rec-filas').innerHTML = `<tr><td colspan="${visibles().length + 1}" class="text-center py-5">${html}</td></tr>`;
     }
 
     window.REC_cargar = async function () {
@@ -391,7 +436,15 @@
 
     window.REC_exportar = function (medio) {
         if (!consultado) return;
-        window.CMG_descargar(`${CFG.url}/exportar-${medio}?${consultado}`);
+        const solo = elegidas.size && elegidas.size < paradas.length
+            ? '&paradas=' + [...elegidas].sort((a, b) => a - b).map((i) => i + 1).join(',') : '';
+        window.CMG_descargar(`${CFG.url}/exportar-${medio}?${consultado}${solo}`);
+    };
+
+    window.REC_quitarElegidas = function () {
+        elegidas.clear();
+        pintarTabla();
+        pintarMenuGoogle();
     };
 
     // Botón «Personalizar»: repinta la tabla con las columnas que el administrador dejó visibles.
@@ -416,8 +469,25 @@
             window.REC_cargar();
             return;
         }
+        if (ev.target.closest('.rec-check')) return; // marcar no mueve el mapa
         const tr = ev.target.closest('#rec-filas tr[data-i]');
         if (tr) marcarFila(Number(tr.dataset.i), true);
+    });
+
+    // Casillas: una parada, o todas las que se ven en la lista (respeta «Filtrar tabla...»).
+    document.addEventListener('change', (ev) => {
+        const t = ev.target;
+        const poner = (i) => (t.checked ? elegidas.add(i) : elegidas.delete(i));
+        if (t.id === 'rec-todas') {
+            filasVisibles().forEach(({ i }) => poner(i));
+            pintarTabla();
+        } else if (t.dataset && t.dataset.elegir !== undefined) {
+            poner(Number(t.dataset.elegir));
+            refrescarCasillaTodas();
+        } else {
+            return;
+        }
+        pintarMenuGoogle();
     });
 
     document.addEventListener('DOMContentLoaded', () => {

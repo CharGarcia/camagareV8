@@ -37,6 +37,8 @@ $unSoloUsuario = !$veTodos;
     .recorrido-scroll thead th { background:#f8f9fa; box-shadow:0 1px 0 #dee2e6; white-space:nowrap; }
     .recorrido-scroll td { vertical-align:middle; }
     .recorrido-scroll tbody tr { cursor:pointer; }
+    .recorrido-scroll .rec-check { width:32px; text-align:center; }
+    .recorrido-scroll .rec-check input { cursor:pointer; }
     .recorrido-scroll tr.rec-activa > td { background:#e7f1ff; }
     .rec-num { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px;
                border-radius:50%; color:#fff; font-size:.68rem; font-weight:700; }
@@ -169,7 +171,7 @@ $unSoloUsuario = !$veTodos;
                     <button type="button" class="btn btn-outline-primary btn-sm dropdown-toggle" id="rec-btn-google" disabled
                             data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false"
                             title="Abrir la ruta en Google Maps o descargarla para Google My Maps">
-                        <i class="bi bi-google me-1"></i>Google Maps
+                        <i class="bi bi-google me-1"></i>Google Maps<span id="rec-google-n"></span>
                     </button>
                     <ul class="dropdown-menu shadow small" id="rec-menu-google" style="max-height:300px;overflow-y:auto;"></ul>
                 </div>
