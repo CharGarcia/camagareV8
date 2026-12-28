@@ -6,7 +6,7 @@ ruta_modulo: modulos/entregas-consignaciones
 tipo: modulo
 visibilidad: todos
 etiquetas: entregas, entrega, comentario de entrega, observación de entrega, nota de entrega, buscar entrega, buscar consignacion, buscador, filtros, filtrar entregas, buscar por producto, buscar por lote, con firma, sin firma, con gps, sin gps, chips, pendientes de entrega, por entregar, consignaciones, repartidor, GPS, firma, evidencia de entrega, app móvil, entregas confirmadas, resumen de entregas, aparecen documentos que no busque, resultados que no corresponden, buscar por producto en el listado
-version: 1.12
+version: 1.13
 orden: 0
 estado: activo
 ---
@@ -234,6 +234,23 @@ igual que una que no existe.
   el mismo criterio, no se combinan). El filtro *Fecha entrega real* solo
   aplica a las entregadas: combinado con "Pendientes" no devuelve filas.
 
+### Cómo cambia la ubicación del cliente con las entregas
+
+El GPS de una entrega indica dónde estaba quien la confirmó. Por eso no siempre
+cambia la ubicación de la ficha del cliente:
+
+| Situación | Qué pasa con la ficha |
+|---|---|
+| La ubicación se puso a mano en la ficha | No cambia. |
+| Entregas de la app coinciden en el mismo lugar (a 150 m o menos) en dos días distintos o más | Toma ese lugar. Si hay varios, el que más días se repite. |
+| El cliente no tiene ubicación | Toma la de la entrega, si la precisión es de ±100 m o mejor. |
+| La entrega se confirmó lejos del lugar conocido | No cambia. |
+
+No cuentan las entregas marcadas en la **web** (guardan la ubicación de la
+computadora) ni las confirmadas **en bloque**: varias, de distintos clientes, en
+el mismo sitio y con menos de 10 minutos entre ellas. Por eso conviene confirmar
+cada entrega **en el lugar y en el momento**.
+
 ## Integraciones con otros módulos
 
 - **Consignaciones en Ventas**: fuente de los datos de cabecera (cliente,
@@ -275,6 +292,7 @@ igual que una que no existe.
 
 ## Historial de cambios
 
+- **1.13** (28-12-2026) — Una entrega desde la app ya no reemplaza siempre la ubicación del cliente: solo si el lugar se repite en días distintos o si el cliente no tenía ubicación.
 - **1.12** — En la ventana de filtros, la pestaña *Detalles* se llama ahora
   **Búsqueda por detalle**, y la ventana ya no tiene barra de desplazamiento
   vertical propia: se muestra completa.

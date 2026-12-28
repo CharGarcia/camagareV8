@@ -1120,15 +1120,21 @@ class ConsignacionVentaService
 
             $this->repository->updateEstado($idConsignacion, $idEmpresa, 'Entregada', $idUsuario);
 
-            // La ubicación GPS de la entrega es más confiable que una geocodificación
-            // aproximada por dirección: se sobrescribe siempre (decisión del usuario),
-            // así el "Mapa de Clientes" queda con el punto real de la última entrega.
-            if (isset($data['latitud'], $data['longitud']) && $data['latitud'] !== null && $data['longitud'] !== null) {
-                $this->clienteRepo->updateCoordenadas(
-                    (int) $cab['id_cliente'],
+            // El GPS dice dónde estaba quien confirmó, no siempre dónde está el cliente: la
+            // ficha solo cambia si el lugar es confiable (decisión del usuario, 28-12-2026;
+            // antes se sobrescribía siempre). Reglas en ClienteUbicacionService.
+            if (isset($data['latitud'], $data['longitud']) && ($data['canal'] ?? 'movil') === 'movil') {
+                (new ClienteUbicacionService(
+                    new \App\repositories\modulos\ClienteUbicacionRepository(),
+                    $this->clienteRepo,
+                    $this->logService
+                ))->actualizarPorEntrega(
                     $idEmpresa,
+                    (int) $cab['id_cliente'],
+                    (int) $resultado['id'],
                     (float) $data['latitud'],
                     (float) $data['longitud'],
+                    isset($data['precision_m']) ? (float) $data['precision_m'] : null,
                     $idUsuario
                 );
             }
