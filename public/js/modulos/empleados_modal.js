@@ -74,8 +74,32 @@
         empSincronizarEstadoSwitch();
     }
 
+    /**
+     * Cupo de empleados activos lleno: avisa antes de llenar la ficha. Devuelve false si el
+     * usuario cancela; si continúa, el empleado nuevo queda como inactivo. El bloqueo real lo
+     * hace el servidor al guardar.
+     */
+    async function confirmarCupoEmp(cupo) {
+        if (!cupo || cupo.activos < cupo.max) return true;
+        if (document.getElementById('emp_estado')?.value === 'inactivo') return true;
+        const r = await Swal.fire({
+            icon: 'warning',
+            title: 'Cupo de empleados lleno',
+            text: `El plan de la empresa permite ${cupo.max} empleados activos y ya tiene ${cupo.activos}. `
+                + 'Para registrar a uno activo, inactive a quien ya no trabaje o solicite ampliar el plan.',
+            showCancelButton: true,
+            confirmButtonText: 'Continuar como inactivo',
+            cancelButtonText: 'Cancelar',
+            reverseButtons: true
+        });
+        if (!r.isConfirmed) return false;
+        empFijarEstado('inactivo');
+        return true;
+    }
+
     window.abrirModalCrear = async function() {
         if (!formEmp) return;
+        let cupoEmp = null;
         formEmp.reset();
         // form.reset() no toca los campos ocultos: el estado vuelve a Activo a mano.
         empFijarEstado('activo');
@@ -98,6 +122,7 @@
             const resp = await fetch(`${urlModuloEmp}/getIessDefaults`);
             const res = await resp.json();
             if (res.ok) {
+                cupoEmp = res.cupo || null;
                 document.getElementById('emp_aporte_personal').value = res.data.aporte_personal;
                 document.getElementById('emp_aporte_patronal').value = res.data.aporte_patronal;
                 document.getElementById('emp_sueldo_base').value = res.data.sbu || 0;
@@ -113,6 +138,9 @@
             window.aplicarFavoritosModal('#modalEmpleado');
             window.toggleIessFields();
         }
+
+        // Después de los favoritos, que pueden fijar el estado.
+        if (!(await confirmarCupoEmp(cupoEmp))) return;
 
         getModalEmp()?.show();
     };

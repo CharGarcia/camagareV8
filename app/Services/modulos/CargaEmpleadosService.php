@@ -127,6 +127,12 @@ class CargaEmpleadosService
         $this->log        = $log;
     }
 
+    /** Cupo de empleados activos de la empresa (null = sin límite). */
+    public function getCupo(int $idEmpresa): ?array
+    {
+        return $this->empleados->getCupo($idEmpresa);
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
     // Validación (no escribe)
     // ─────────────────────────────────────────────────────────────────────────

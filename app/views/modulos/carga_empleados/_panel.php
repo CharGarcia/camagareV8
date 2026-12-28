@@ -197,6 +197,8 @@ $cePuedeEscribir = !empty($perm['crear']) || !empty($perm['actualizar']);
 
             <div class="d-flex flex-wrap gap-2 mb-3" id="ceKpis"></div>
 
+            <div class="alert alert-warning py-2 px-3 ce-msg mb-2 d-none" id="ceCupo"></div>
+
             <div class="d-flex flex-wrap align-items-center gap-2 mb-2" id="ceAcciones">
                 <button type="button" class="btn btn-success btn-sm shadow-sm" id="ceBtnAplicar">
                     <i class="bi bi-check2-circle me-1"></i> Aplicar marcados (<span id="ceContador">0</span>)

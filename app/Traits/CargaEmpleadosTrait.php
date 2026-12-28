@@ -87,6 +87,7 @@ trait CargaEmpleadosTrait
                 'ok'      => true,
                 'token'   => $token,
                 'informe' => $this->cargaEmpInformeParaVista($informe),
+                'cupo'    => $this->cargaEmpServicio()->getCupo($idEmpresa),
             ]);
         } catch (\Throwable $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);

@@ -15,6 +15,7 @@
     let archivoSeleccionado = null;
     let tokenCarga = null;
     let enCurso = false;
+    let cupo = null; // { max, activos } o null si no hay límite
 
     const $ = (id) => document.getElementById(id);
 
@@ -157,6 +158,7 @@
             }
 
             tokenCarga = json.token || null;
+            cupo = json.cupo || null;
             pintarInforme(json.informe || {}, !!json.ok);
         } catch (e) {
             aviso('Error de conexión al revisar el archivo.', 'error');
@@ -292,8 +294,25 @@
         return Array.from(cuerpo.querySelectorAll('.ce-sel:checked')).map((c) => c.value);
     }
 
+    /** Nuevos marcados que no caben en el cupo de empleados activos ('' si caben todos). */
+    function textoCupo() {
+        if (!cupo) return '';
+        const nuevos = cuerpo.querySelectorAll('.ce-sel[data-accion="nuevo"]:checked').length;
+        const libres = Math.max(0, cupo.max - cupo.activos);
+        if (nuevos <= libres) return '';
+        const base = `El plan de la empresa permite ${cupo.max} empleados activos y ya tiene ${cupo.activos}. `;
+        return base + (libres === 0
+            ? `No se creará ningún empleado nuevo (marcados: ${nuevos}).`
+            : `De los ${nuevos} nuevos marcados solo hay lugar para ${libres}, en el orden del archivo; desmarque los que no quiera crear.`);
+    }
+
     function actualizarContador() {
         const n = seleccionadas().length;
+        const aviCupo = $('ceCupo');
+        if (aviCupo) {
+            aviCupo.textContent = textoCupo();
+            aviCupo.classList.toggle('d-none', !aviCupo.textContent);
+        }
         const contador = $('ceContador');
         if (contador) contador.textContent = n;
         btnAplicar.disabled = !tokenCarga || n === 0;
@@ -342,7 +361,10 @@
             const actualizar = marcados.length - nuevos;
             const sinFecha = marcados.filter((c) => c.dataset.accion === 'nuevo'
                 && !c.closest('tr').querySelector('.ce-fecha').value).length;
-            const texto = `Se crearán ${nuevos} empleado(s) y se actualizarán ${actualizar} en la empresa activa.`
+            const libres = cupo ? Math.max(0, cupo.max - cupo.activos) : nuevos;
+            const avisoCupo = textoCupo();
+            const texto = `Se crearán ${Math.min(nuevos, libres)} empleado(s) y se actualizarán ${actualizar} en la empresa activa.`
+                + (avisoCupo ? ' ' + avisoCupo : '')
                 + (sinFecha > 0 ? ` ${sinFecha} nuevo(s) quedarán SIN fecha de ingreso: no entrarán al rol hasta que se la ponga en la ficha.` : '')
                 + (actualizar > 0 ? ' Si alguno tiene roles abiertos sin pagar, se regenerarán con los datos nuevos.' : '');
 

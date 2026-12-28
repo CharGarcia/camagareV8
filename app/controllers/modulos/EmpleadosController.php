@@ -669,7 +669,12 @@ class EmpleadosController extends BaseModuloController
         $this->requireLeer();
         header('Content-Type: application/json');
         $defaults = $this->service->getIessDefaults();
-        echo json_encode(['ok' => true, 'data' => $defaults]);
+        // El cupo viaja aquí para avisar al abrir un empleado nuevo (también desde Egresos).
+        echo json_encode([
+            'ok'   => true,
+            'data' => $defaults,
+            'cupo' => $this->service->getCupo((int) ($_SESSION['id_empresa'] ?? 0)),
+        ]);
         exit;
     }
 
