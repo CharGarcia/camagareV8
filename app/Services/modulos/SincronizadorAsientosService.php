@@ -11,6 +11,13 @@ class SincronizadorAsientosService
     private array $warnings = [];
     /** Notas informativas (no son errores): explican comportamientos intencionales. */
     private array $info = [];
+
+    /** Asientos que el último aviso de integridad señala para corregir (ver asientosPorCorregir()). */
+    private array $porCorregir = [];
+
+    /** Cuántos asientos por corregir se listan de cada tipo; el texto del aviso cita solo EJEMPLOS_AVISO. */
+    private const MAX_POR_CORREGIR = 50;
+    private const EJEMPLOS_AVISO = 5;
     private int $generados = 0;
     /**
      * Resumen corto de documentos con problema, agrupado por módulo: ['Facturas de Venta' => 20, ...].
@@ -305,6 +312,28 @@ class SincronizadorAsientosService
     }
 
     /**
+     * Asientos que no suman (borrador) o que están descuadrados según el último aviso pedido, para
+     * abrirlos y corregirlos desde el reporte. Solo los que el modal de Asientos Contables puede abrir.
+     *
+     * @return list<array{id:int, numero:string, detalle:string, id_empresa:int}>
+     */
+    public function asientosPorCorregir(): array
+    {
+        return $this->porCorregir;
+    }
+
+    /** Anota los asientos que se pueden abrir y devuelve los ejemplos que cita el texto. */
+    private function anotarPorCorregir(int $idEmpresa, array $muestra, callable $detalle): array
+    {
+        foreach ($muestra as $a) {
+            if ($a['abrible']) {
+                $this->porCorregir[] = ['id' => $a['id'], 'numero' => $a['numero'], 'detalle' => $detalle($a), 'id_empresa' => $idEmpresa];
+            }
+        }
+        return array_slice($muestra, 0, self::EJEMPLOS_AVISO);
+    }
+
+    /**
      * Controles de integridad del rango del reporte (ver IntegridadBalanceRepository), con los
      * mismos filtros con que Estados Financieros y Balance de Comprobación suman. Cada problema es
      * una línea del aviso: qué es, cuántos, hasta cinco ejemplos y cómo se corrige. Más los
@@ -319,6 +348,7 @@ class SincronizadorAsientosService
         $monto = fn (float $v): string => number_format($v, 2, '.', ',');
         $fecha = fn (string $f): string => date('d-m-Y', strtotime($f));
         $acum = ['pend' => [], 'desc' => [], 'doc' => [], 'dup' => [], 'nosum' => [], 'apertura' => []];
+        $this->porCorregir = [];
         $tot  = ['pend' => 0, 'desc' => 0, 'doc' => 0, 'dup' => 0, 'nosum' => 0];
         foreach ($empresas as $idEmpresa => $etiqueta) {
             $idEmpresa = (int) $idEmpresa;
@@ -332,8 +362,9 @@ class SincronizadorAsientosService
                 }
             }
 
-            $r = $repo->descuadrados($idEmpresa, $desde, $hasta);
+            $r = $repo->descuadrados($idEmpresa, $desde, $hasta, self::MAX_POR_CORREGIR);
             if ($r['total'] > 0) {
+                $r['muestra'] = $this->anotarPorCorregir($idEmpresa, $r['muestra'], fn ($a) => 'descuadrado');
                 $tot['desc'] += $r['total'];
                 $acum['desc'][] = $pre . implode(', ', array_map(fn ($a) => "{$a['numero']} (Debe {$monto($a['debe'])} / Haber {$monto($a['haber'])})", $r['muestra']))
                     . self::yMas($r['total'], count($r['muestra']));
@@ -353,8 +384,9 @@ class SincronizadorAsientosService
                     . self::yMas($r['total'], count($r['muestra']));
             }
 
-            $r = $repo->noSumados($idEmpresa, $desde, $hasta);
+            $r = $repo->noSumados($idEmpresa, $desde, $hasta, self::MAX_POR_CORREGIR);
             if ($r['total'] > 0) {
+                $r['muestra'] = $this->anotarPorCorregir($idEmpresa, $r['muestra'], fn ($a) => $a['estado']);
                 $tot['nosum'] += $r['total'];
                 $acum['nosum'][] = $pre . implode(', ', array_map(fn ($a) => "{$a['numero']} ({$a['estado']})", $r['muestra']))
                     . self::yMas($r['total'], count($r['muestra']));

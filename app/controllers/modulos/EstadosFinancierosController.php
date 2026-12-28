@@ -16,6 +16,9 @@ class EstadosFinancierosController extends BaseModuloController
     use \App\Traits\AvisoAsientosPdfTrait; // {ruta}/avisoAsientosPdf: PDF del aviso de asientos pendientes
 
     private EstadosFinancierosService $service;
+
+    /** Asientos del último aviso que el usuario puede abrir para corregir (avisoPeriodosCerrados()). */
+    private array $asientosPorCorregir = [];
     private EmpresaService $empresaService;
 
     public function __construct()
@@ -216,7 +219,8 @@ class EstadosFinancierosController extends BaseModuloController
             session_write_close();
             @set_time_limit(120);
 
-            $this->json(['success' => true, 'avisoPeriodosCerrados' => $this->avisoPeriodosCerrados()]);
+            $aviso = $this->avisoPeriodosCerrados();
+            $this->json(['success' => true, 'avisoPeriodosCerrados' => $aviso, 'asientosPorCorregir' => $this->asientosPorCorregir]);
         } catch (\Throwable $th) {
             \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['success' => false, 'error' => 'No se pudieron revisar los controles.']);
@@ -1450,7 +1454,9 @@ class EstadosFinancierosController extends BaseModuloController
     /**
      * Aviso de documentos sin asiento de períodos cerrados dentro de las fechas del reporte (null
      * si no hay). Mismos establecimientos que el reporte: el elegido, o todos los accesibles con
-     * «Todos» y en el Consolidado por RUC ($consolidado).
+     * «Todos» y en el Consolidado por RUC ($consolidado). Deja en $asientosPorCorregir los que se
+     * pueden abrir desde el aviso: solo los de la empresa activa (el modal trabaja con ella) y solo si
+     * el usuario puede actualizar asientos; el servidor lo vuelve a validar al guardar.
      */
     private function avisoPeriodosCerrados(bool $consolidado = false): ?string
     {
@@ -1462,7 +1468,13 @@ class EstadosFinancierosController extends BaseModuloController
         if (count($empresas) === 1) {
             $empresas = [array_key_first($empresas) => null]; // un solo establecimiento: sin etiqueta
         }
-        return (new \App\Services\modulos\SincronizadorAsientosService())->avisoPeriodosCerrados($empresas, $desde, $hasta);
+        $svc = new \App\Services\modulos\SincronizadorAsientosService();
+        $aviso = $svc->avisoPeriodosCerrados($empresas, $desde, $hasta);
+        if (!empty(\App\Helpers\Permisos::porRuta('modulos/asientos_contables')['actualizar'])) {
+            $idActiva = (int) $_SESSION['id_empresa'];
+            $this->asientosPorCorregir = array_values(array_filter($svc->asientosPorCorregir(), fn (array $a) => $a['id_empresa'] === $idActiva));
+        }
+        return $aviso;
     }
 
     /**
@@ -1490,7 +1502,8 @@ class EstadosFinancierosController extends BaseModuloController
             $idEmpresa = $this->empresaReporte(); // un solo establecimiento (no «Todos»)
             $datos = (new \App\Services\modulos\PatenteMunicipalService())
                 ->calcular($idEmpresa, (string) $f['fecha_inicio'], (string) $f['fecha_fin'], $this->contingentes());
-            $this->json(['success' => true, 'data' => $datos, 'avisoPeriodosCerrados' => $this->avisoPeriodosCerrados()]);
+            $aviso = $this->avisoPeriodosCerrados();
+            $this->json(['success' => true, 'data' => $datos, 'avisoPeriodosCerrados' => $aviso, 'asientosPorCorregir' => $this->asientosPorCorregir]);
         } catch (\PDOException $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['success' => false, 'error' => 'No se pudo calcular. Intente de nuevo.']);

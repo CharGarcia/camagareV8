@@ -650,8 +650,15 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
     // Aviso de integridad del rango (SincronizadorAsientosService::avisoPeriodosCerrados): documentos
     // sin asiento, asientos descuadrados, repetidos o de documentos anulados, saldos iniciales sin
     // apertura, etc. Una línea por problema; se escapa, nunca es HTML.
-    const EF_avisoPeriodosCerrados = (texto) => texto
-        ? `<div class="alert alert-warning small py-2 mb-3" style="white-space:pre-line"><i class="bi bi-exclamation-triangle me-1"></i>${EF_esc(texto)}</div>`
+    // asientos: los que se pueden abrir para corregirlos aquí mismo; al guardarlos o anularlos el
+    // reporte y el aviso se vuelven a cargar (estados_financieros_cuadre.js).
+    const EF_avisoPeriodosCerrados = (texto, asientos = []) => texto
+        ? `<div class="alert alert-warning small py-2 mb-3" style="white-space:pre-line"><i class="bi bi-exclamation-triangle me-1"></i>${EF_esc(texto)}${EF_botonesCorregir(asientos)}</div>`
+        : '';
+    const EF_botonesCorregir = (asientos) => (asientos || []).length
+        ? '<div class="d-flex flex-wrap align-items-center gap-1 mt-2 ef-aviso-asientos" style="white-space:normal"><span class="fw-semibold me-1">Corregir aquí:</span>'
+            + asientos.map(a => `<button type="button" class="btn btn-sm btn-outline-dark py-0 px-2" style="font-size:.75rem;" onclick="ASIENTO_abrirModal(${Number(a.id)})" title="Abrir el asiento para corregirlo o anularlo"><i class="bi bi-pencil-square me-1"></i>${EF_esc(a.numero)} <span class="fw-normal">(${EF_esc(a.detalle)})</span></button>`).join('')
+            + '</div>'
         : '';
 
     // Los controles del rango se piden cuando el reporte ya está en pantalla, para no demorarlo.
@@ -664,7 +671,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         try {
             const json = await fetch(`${urlBase}/avisoPeriodosAjax?${params}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(r => r.json());
             if (!json.success) throw new Error(json.error);
-            html = EF_avisoPeriodosCerrados(json.avisoPeriodosCerrados);
+            html = EF_avisoPeriodosCerrados(json.avisoPeriodosCerrados, json.asientosPorCorregir);
         } catch (e) {
             // Sin revisar no es lo mismo que sin problemas: se dice.
             html = EF_avisoPeriodosCerrados('No se pudo revisar si faltan asientos o hay descuadres en estas fechas. Presione Mostrar para intentar de nuevo.');

@@ -1081,6 +1081,7 @@
             if (res.ok) {
                 if (window.cambiarPaginaAjax) window.cambiarPaginaAjax(window.currentPage || 1);
                 if (modalInstance) modalInstance.hide();
+                document.dispatchEvent(new CustomEvent('asiento:anulado', { detail: { id: Number(id) } }));
                 await swalExito(res.msg || 'Asiento anulado correctamente.');
             } else {
                 await swalError(res.error || 'Error al anular el asiento.');

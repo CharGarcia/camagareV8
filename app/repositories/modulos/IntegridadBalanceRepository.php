@@ -52,6 +52,12 @@ class IntegridadBalanceRepository
         'FACTURACION_CV'     => ['tabla' => 'consignaciones_facturas',   'estado' => true,  'nombre' => 'Facturación de Consignación'],
     ];
 
+    /**
+     * ¿Se puede abrir en el modal de Asientos Contables? Este solo muestra los asientos del ambiente
+     * en que está configurada la empresa (AsientoContableRepository::getDetalleAsiento()).
+     */
+    private const ABRIBLE = "COALESCE(a.tipo_ambiente::TEXT = (SELECT em.tipo_ambiente::TEXT FROM empresas em WHERE em.id = a.id_empresa), FALSE)";
+
     public function __construct()
     {
         $this->db = Database::getConnection();
@@ -69,13 +75,13 @@ class IntegridadBalanceRepository
     /**
      * Asientos que el reporte suma y cuyo Debe ≠ Haber (solo sus líneas vivas).
      *
-     * @return array{total:int, muestra:list<array{numero:string,fecha:string,debe:float,haber:float}>}
+     * @return array{total:int, muestra:list<array{id:int,abrible:bool,numero:string,fecha:string,debe:float,haber:float}>}
      */
     public function descuadrados(int $idEmpresa, string $desde, string $hasta, int $muestra = 5): array
     {
         $filas = $this->consultar(
             "WITH s AS (
-                SELECT a.id, a.numero_comprobante, a.fecha_asiento,
+                SELECT a.id, a.numero_comprobante, a.fecha_asiento, " . self::ABRIBLE . " AS abrible,
                        COALESCE(SUM(d.debe), 0) AS debe, COALESCE(SUM(d.haber), 0) AS haber
                   FROM asientos_contables_cabecera a
                   LEFT JOIN asientos_contables_detalle d ON d.id_asiento = a.id AND d.eliminado = FALSE
@@ -89,6 +95,7 @@ class IntegridadBalanceRepository
         return [
             'total'   => (int) ($filas[0]['total'] ?? 0),
             'muestra' => array_map(fn ($r) => [
+                'id' => (int) $r['id'], 'abrible' => self::esVerdadero($r['abrible']),
                 'numero' => self::numeroAsiento($r), 'fecha' => (string) $r['fecha_asiento'],
                 'debe' => (float) $r['debe'], 'haber' => (float) $r['haber'],
             ], $filas),
@@ -177,12 +184,12 @@ class IntegridadBalanceRepository
      * Asientos vivos del rango que el reporte NO suma: estado distinto de contabilizado/anulado
      * (p. ej. borrador) o sin ambiente. Pertenecen a la empresa y a la fecha, pero no se ven.
      *
-     * @return array{total:int, muestra:list<array{numero:string,estado:string}>}
+     * @return array{total:int, muestra:list<array{id:int,abrible:bool,numero:string,estado:string}>}
      */
     public function noSumados(int $idEmpresa, string $desde, string $hasta, int $muestra = 5): array
     {
         $filas = $this->consultar(
-            "SELECT a.id, a.numero_comprobante, a.fecha_asiento,
+            "SELECT a.id, a.numero_comprobante, a.fecha_asiento, " . self::ABRIBLE . " AS abrible,
                     CASE WHEN a.tipo_ambiente IS NULL OR a.tipo_ambiente::TEXT = '' THEN 'sin ambiente'
                          ELSE COALESCE(NULLIF(a.estado, ''), 'sin estado') END AS estado,
                     COUNT(*) OVER () AS total
@@ -196,7 +203,10 @@ class IntegridadBalanceRepository
         );
         return [
             'total'   => (int) ($filas[0]['total'] ?? 0),
-            'muestra' => array_map(fn ($r) => ['numero' => self::numeroAsiento($r), 'estado' => (string) $r['estado']], $filas),
+            'muestra' => array_map(fn ($r) => [
+                'id' => (int) $r['id'], 'abrible' => self::esVerdadero($r['abrible']),
+                'numero' => self::numeroAsiento($r), 'estado' => (string) $r['estado'],
+            ], $filas),
         ];
     }
 
@@ -236,10 +246,15 @@ class IntegridadBalanceRepository
             [':e' => $idEmpresa, ':d' => $desde]
         );
         $f = $filas[0] ?? null;
-        if (!$f || empty($f['primero']) || in_array($f['hay_apertura'], [true, 't', 1, '1'], true)) {
+        if (!$f || empty($f['primero']) || self::esVerdadero($f['hay_apertura'])) {
             return null;
         }
         return (string) $f['primero'];
+    }
+
+    private static function esVerdadero(mixed $v): bool
+    {
+        return in_array($v, [true, 't', 1, '1'], true);
     }
 
     private static function numeroAsiento(array $r): string

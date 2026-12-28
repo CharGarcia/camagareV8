@@ -185,11 +185,12 @@
         }
     };
 
-    // Al guardar un asiento desde esta pantalla (ajuste o edición) el balance cambia: se
-    // vuelve a generar, y con él la columna Cuadre.
-    document.addEventListener('asiento:guardado', () => {
-        if (typeof generarReporte === 'function' && document.querySelector('#content-reporte table')) generarReporte();
-    });
+    // Al guardar o anular un asiento desde esta pantalla (ajuste o edición) el balance cambia: se
+    // vuelve a generar, y con él la columna Cuadre y el aviso de asientos por corregir.
+    ['asiento:guardado', 'asiento:anulado'].forEach(evento => document.addEventListener(evento, () => {
+        if (typeof generarReporte === 'function'
+            && document.querySelector('#content-reporte table, #content-reporte .ef-aviso-asientos')) generarReporte();
+    }));
 
     window.EF_cuadreDetalle = function (i) {
         const f = filas[i];
