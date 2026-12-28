@@ -5,7 +5,7 @@ categoria: Configuración
 tipo: modulo
 visibilidad: superadmin
 etiquetas: videos de ayuda, gestion de videos, subir video, asociar video a modulo, ver video, compartir video, enlace publico, whatsapp, vistas
-version: 1.7
+version: 1.8
 orden: 0
 estado: activo
 ---
@@ -70,8 +70,27 @@ que son anónimas. Recargar la página no suma otra vista.
 - **No aparecen los botones de WhatsApp y copiar**: falta activar **Se puede compartir**
   o el video está inactivo.
 
+## Buscar un video
+
+El buscador de la gestión revisa el título, las etiquetas, los módulos asociados, la
+categoría y la descripción:
+
+- No importan las **tildes** ni las mayúsculas: *nomina* encuentra *nómina*.
+- Reconoce **singular, plural y formas parecidas**: *empleados* encuentra *empleado*, y
+  *pagar* encuentra *pagos*.
+- Con **varias palabras**, el video debe tenerlas todas, en cualquier orden. Las palabras
+  como *cómo*, *hacer*, *para* o *video* se ignoran.
+- Sale primero lo más parecido: pesa más el título, luego las **etiquetas**. Si ordena
+  por una columna, manda esa columna.
+
+El buscador del visor funciona igual, pero ahí basta con que coincida **alguna** palabra.
+
+Para que un video aparezca con otra palabra (*trabajador* en el video de empleados),
+agréguela en sus **Etiquetas**.
+
 ## Historial de cambios
 
+- **1.8** — El buscador ignora tildes, reconoce singular y plural, y busca también en etiquetas y módulos. Lo mismo en el visor.
 - **1.7** — Un video se puede mostrar también en la pantalla **Inicio**.
 - **1.6** — El botón «Video» sale también en Cargar documentos sri, Dashboard, Empresa, Citas, Campañas de WhatsApp y Balances consolidados.
 - **1.5** — El botón muestra el ícono de reproducción con el texto «Video».

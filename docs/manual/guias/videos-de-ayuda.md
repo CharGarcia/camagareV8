@@ -5,7 +5,7 @@ categoria: Primeros pasos
 tipo: guia
 visibilidad: todos
 etiquetas: video, videos, ver video, tutorial, ayuda, aprender, como se hace, compartir video, enviar video, whatsapp, enlace, link, copiar enlace, icono de video, signo de pregunta, interrogacion, ocultar icono, quitar icono, desactivar icono
-version: 1.7
+version: 1.8
 orden: 2
 estado: activo
 ---
@@ -49,6 +49,9 @@ El ícono de reproducción de la barra superior abre el visor con todos los vide
 un buscador. Si el módulo en el que está tiene video, el visor se abre directamente
 en ese.
 
+Para buscar, escriba una o varias palabras, o una frase como *cómo registro empleados*.
+No importan las tildes ni si va en singular o plural. Sale primero lo más parecido.
+
 ## Enviar un video por WhatsApp
 
 1. Abra el video, desde el módulo o desde el visor.
@@ -67,6 +70,7 @@ Si no aparecen esos botones, ese video no está autorizado para compartirse.
 
 ## Historial de cambios
 
+- **1.8** — El buscador del visor reconoce singular, plural y formas parecidas, y muestra primero lo más parecido.
 - **1.7** — El botón «Video» puede salir también en la pantalla **Inicio**.
 - **1.6** — El botón «Video» sale también en Cargar documentos sri, Dashboard, Empresa, Citas, Campañas de WhatsApp y Balances consolidados.
 - **1.5** — El botón muestra un solo ícono, el de reproducción, con el texto «Video».

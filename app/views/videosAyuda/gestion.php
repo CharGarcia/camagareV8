@@ -79,7 +79,7 @@ $fmtTam = static function ($bytes): string {
     <div class="vg-toolbar d-flex align-items-center justify-content-between flex-wrap gap-2 px-3 py-2">
         <div class="input-group input-group-sm" style="max-width: 320px;">
             <span class="input-group-text"><i class="bi bi-search"></i></span>
-            <input type="text" id="input-buscar-vg" class="form-control" placeholder="Buscar por título o categoría..." value="<?= htmlspecialchars($buscar) ?>" autocomplete="off">
+            <input type="text" id="input-buscar-vg" class="form-control" placeholder="Buscar por título, etiquetas, módulo, categoría o descripción..." value="<?= htmlspecialchars($buscar) ?>" autocomplete="off">
         </div>
         <button type="button" class="btn btn-primary btn-sm" id="btn-nuevo-video">
             <i class="bi bi-cloud-upload me-1"></i>Subir video
@@ -244,7 +244,9 @@ $fmtTam = static function ($bytes): string {
         window.VG_currentSort = '<?= htmlspecialchars($ordenCol) ?>';
         window.VG_currentDir = '<?= htmlspecialchars($ordenDir) ?>';
 
+        var pedido = 0;
         window.VG_cargarListado = function () {
+            var este = ++pedido; // una respuesta vieja no pisa a la última búsqueda
             var inputB = document.getElementById('input-buscar-vg');
             var b = inputB ? inputB.value.trim() : '';
             var tbodyEl = document.getElementById('tbodyVideos');
@@ -255,10 +257,11 @@ $fmtTam = static function ($bytes): string {
                 })
                 .then(function (r) { return r.json(); })
                 .then(function (data) {
+                    if (este !== pedido) return;
                     if (data.ok && tbodyEl) { tbodyEl.innerHTML = data.rows; window.VG_pintarCompartir(); }
                 })
                 .catch(function () {
-                    if (tbodyEl) tbodyEl.innerHTML = '<tr><td colspan="8" class="text-center text-danger py-4">Error al cargar.</td></tr>';
+                    if (este === pedido && tbodyEl) tbodyEl.innerHTML = '<tr><td colspan="8" class="text-center text-danger py-4">Error al cargar.</td></tr>';
                 });
         };
 

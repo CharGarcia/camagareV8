@@ -151,9 +151,9 @@ $modulosConVideo = $modulosConVideo ?? [];
         });
     }
 
-    function render(lista) {
+    function render(lista, vacio) {
         if (!lista.length) {
-            listEl.innerHTML = '<div class="text-center py-4 va-empty">No hay videos de ayuda.</div>';
+            listEl.innerHTML = '<div class="text-center py-4 va-empty">' + (vacio || 'No hay videos de ayuda.') + '</div>';
             return;
         }
         var html = '';
@@ -299,38 +299,26 @@ $modulosConVideo = $modulosConVideo ?? [];
         }).catch(function () { /* la analítica no debe afectar la reproducción */ });
     });
 
-    // Normaliza: minúsculas y sin tildes (á→a, ñ→n) para comparar sin acentos.
-    function normaliza(s) {
-        return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    }
-
-    // Palabras vacías del español que no aportan a la búsqueda (ya normalizadas, sin tildes).
-    var STOPWORDS = {
-        'quiero': 1, 'quisiera': 1, 'necesito': 1, 'puedo': 1, 'hacer': 1, 'crear': 1, 'ver': 1,
-        'como': 1, 'para': 1, 'por': 1, 'que': 1, 'con': 1, 'una': 1, 'uno': 1, 'unos': 1, 'unas': 1,
-        'los': 1, 'las': 1, 'del': 1, 'sobre': 1, 'este': 1, 'esta': 1, 'video': 1, 'videos': 1, 'ayuda': 1
-    };
-
-    // Divide la frase en palabras clave: quita signos, tildes, palabras vacías y las muy cortas.
-    function tokeniza(q) {
-        return normaliza(q).split(/[^a-z0-9]+/).filter(function (w) {
-            return w.length >= 3 && !STOPWORDS[w];
-        });
-    }
-
+    // La búsqueda la hace el servidor (VideoAyuda::getVisibles): sin tildes, por raíz de la
+    // palabra y ordenada por parecido, igual que en la gestión.
+    var pedidoBusqueda = 0, esperaBusqueda = null;
     function filtrar() {
-        var tokens = tokeniza(buscarEl.value || '');
-        if (!tokens.length) { render(todos); return; }   // sin palabras útiles → mostrar todo
-        var conPuntaje = [];
-        todos.forEach(function (v) {
-            var texto = normaliza(v.titulo + ' ' + v.categoria + ' ' + v.descripcion + ' ' + (v.etiquetas || ''));
-            var puntaje = 0;
-            tokens.forEach(function (t) { if (texto.indexOf(t) !== -1) puntaje++; });
-            if (puntaje > 0) conPuntaje.push({ v: v, p: puntaje });
-        });
-        // Más palabras coincidentes primero; a igualdad, respeta el orden original.
-        conPuntaje.sort(function (a, b) { return b.p - a.p; });
-        render(conPuntaje.map(function (x) { return x.v; }));
+        var este = ++pedidoBusqueda; // una respuesta vieja no pisa a la última búsqueda
+        var q = buscarEl.value.trim();
+        clearTimeout(esperaBusqueda);
+        if (!q) { render(todos); return; }
+        esperaBusqueda = setTimeout(function () {
+            fetch(base + '/videos-ayuda/lista?b=' + encodeURIComponent(q), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (este !== pedidoBusqueda) return;
+                    if (!res || !res.ok) throw new Error();
+                    render(res.videos, 'Ningún video coincide con su búsqueda.');
+                })
+                .catch(function () {
+                    if (este === pedidoBusqueda) listEl.innerHTML = '<div class="text-center py-4 text-danger">No se pudo buscar. Intente de nuevo.</div>';
+                });
+        }, 250);
     }
 
     buscarEl.addEventListener('input', filtrar);
@@ -339,7 +327,7 @@ $modulosConVideo = $modulosConVideo ?? [];
         .then(function (r) { return r.json(); })
         .then(function (res) {
             todos = (res && res.ok && res.videos) ? res.videos : [];
-            render(todos);
+            filtrar();
             // /videos-ayuda?v=ID abre ese video directamente (botón de la barra superior).
             var pedido = parseInt(new URLSearchParams(location.search).get('v'), 10);
             if (pedido) reproducir(pedido);

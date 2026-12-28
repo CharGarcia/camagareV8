@@ -230,7 +230,7 @@ class VideosAyudaController extends Controller
         $this->view('videosAyuda.gestion', [
             'titulo'   => 'Gestión de videos de ayuda',
             'rows'     => $rows,
-            'rowsHtml' => $this->renderFilasHtml($rows),
+            'rowsHtml' => $this->renderFilasHtml($rows, $buscar),
             'modulos'  => $this->model->getModulosMenu(),
             'ordenCol' => $ordenCol,
             'ordenDir' => $ordenDir,
@@ -263,7 +263,7 @@ class VideosAyudaController extends Controller
 
         $this->json([
             'ok' => true,
-            'rows' => $this->renderFilasHtml($rows),
+            'rows' => $this->renderFilasHtml($rows, $buscar),
         ]);
     }
 
@@ -286,8 +286,11 @@ class VideosAyudaController extends Controller
      * Renderiza el <tbody> completo (filas o mensaje de "sin resultados").
      * Usado tanto por la carga inicial (vista) como por gestionSearch.
      */
-    private function renderFilasHtml(array $rows): string
+    private function renderFilasHtml(array $rows, string $buscar = ''): string
     {
+        if (empty($rows) && $buscar !== '') {
+            return '<tr><td colspan="8" class="text-center text-muted py-5">Ningún video coincide con «' . htmlspecialchars($buscar) . '».</td></tr>';
+        }
         if (empty($rows)) {
             return '<tr><td colspan="8" class="text-center text-muted py-5">Aún no hay videos de ayuda. Use "Subir video" para agregar el primero.</td></tr>';
         }

@@ -19,7 +19,8 @@ class VideoAyuda extends BaseModel
 
     /**
      * Videos visibles para el visor (cualquier usuario autenticado):
-     * activos y no eliminados. Búsqueda opcional por título/categoría/descripción.
+     * activos y no eliminados. Al buscar basta que aparezca alguna de las palabras (la gente
+     * escribe frases): salen primero los que tienen más palabras y luego los más parecidos.
      *
      * @return array<int,array<string,mixed>>
      */
@@ -36,14 +37,13 @@ class VideoAyuda extends BaseModel
         $sql = "SELECT id, titulo, descripcion, categoria, etiquetas, mime_type, tamano_bytes, orden,
                        estado, compartible, token_publico,
                        COALESCE(likes, 0) AS likes,
+                       (SELECT string_agg(vm.ruta_modulo, ',' ORDER BY vm.ruta_modulo)
+                        FROM videos_ayuda_modulos vm WHERE vm.id_video = videos_ayuda.id) AS modulos,
                        $likedSql
                 FROM videos_ayuda
                 WHERE eliminado = FALSE AND estado = 'activo'";
-        if ($buscar !== '') {
-            $sql .= " AND (titulo ILIKE :b OR categoria ILIKE :b OR descripcion ILIKE :b)";
-            $params[':b'] = '%' . $buscar . '%';
-        }
-        $sql .= " ORDER BY orden ASC, categoria ASC NULLS FIRST, titulo ASC";
+        [$sql, $relevancia] = $this->aplicarBusqueda($sql, $buscar, $params, false);
+        $sql .= " ORDER BY {$relevancia}orden ASC, categoria ASC NULLS FIRST, titulo ASC";
 
         $st = $this->db->prepare($sql);
         $st->execute($params);
@@ -52,6 +52,8 @@ class VideoAyuda extends BaseModel
 
     /**
      * Listado para la pantalla de gestión (superadmin): todos los no eliminados.
+     * Al buscar deben aparecer todas las palabras, en cualquier campo; con el orden de fábrica
+     * sale primero lo más parecido, y si el usuario eligió una columna manda esa.
      *
      * @return array<int,array<string,mixed>>
      */
@@ -68,15 +70,89 @@ class VideoAyuda extends BaseModel
                 FROM videos_ayuda
                 WHERE eliminado = FALSE";
         $params = [];
-        if ($buscar !== '') {
-            $sql .= " AND (titulo ILIKE :b OR categoria ILIKE :b OR descripcion ILIKE :b)";
-            $params[':b'] = '%' . $buscar . '%';
+        [$sql, $relevancia] = $this->aplicarBusqueda($sql, $buscar, $params, true);
+        if ($col !== 'orden' || $dir !== 'ASC') {
+            $relevancia = '';
         }
-        $sql .= " ORDER BY {$col} {$dir}, id DESC";
+        $sql .= " ORDER BY {$relevancia}{$col} {$dir}, id DESC";
 
         $st = $this->db->prepare($sql);
         $st->execute($params);
         return $st->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    /** Palabras que no distinguen un video de otro; se ignoran si la búsqueda trae alguna más. */
+    private const PALABRAS_VACIAS = [
+        'quiero', 'quisiera', 'necesito', 'puedo', 'puede', 'hacer', 'crear', 'ver', 'como', 'para', 'por', 'que', 'con',
+        'un', 'una', 'uno', 'unos', 'unas', 'el', 'la', 'los', 'las', 'de', 'del', 'en', 'al', 'mi', 'mis', 'su', 'sus', 'lo', 'se', 'a', 'y', 'e', 'o',
+        'sobre', 'este', 'esta', 'video', 'videos', 'ayuda',
+    ];
+
+    /** Dónde se busca => peso: cuánto acerca el video a lo buscado. */
+    private const CAMPOS_BUSQUEDA = [
+        'titulo'      => 8,
+        'etiquetas'   => 4,
+        "replace(modulos, 'modulos/', '')" => 3,
+        'categoria'   => 2,
+        'descripcion' => 1,
+    ];
+
+    /**
+     * Envuelve un listado de videos (que traiga `modulos`) para que deje solo los que coinciden.
+     *
+     * @param array<string,mixed> $params
+     * @param bool $todas true: deben aparecer todas las palabras; false: basta una
+     * @return array{0:string,1:string} la consulta y el inicio del ORDER BY por parecido ('' sin búsqueda)
+     */
+    private function aplicarBusqueda(string $sql, string $buscar, array &$params, bool $todas): array
+    {
+        $columnas = $condicion = $hallada = $nombres = [];
+        foreach ($this->pesosBusqueda($buscar, $params) as $i => $peso) {
+            $columnas[] = "{$peso} AS peso_{$i}";
+            $condicion[] = "peso_{$i} > 0";
+            $hallada[] = "(peso_{$i} > 0)::int";
+            $nombres[] = "peso_{$i}";
+        }
+        if ($columnas === []) {
+            return [$sql, ''];
+        }
+        return [
+            'SELECT * FROM (SELECT v.*, ' . implode(', ', $columnas) . " FROM ({$sql}) v) b WHERE ("
+                . implode($todas ? ' AND ' : ' OR ', $condicion) . ')',
+            '(' . implode(' + ', $hallada) . ') DESC, (' . implode(' + ', $nombres) . ') DESC, ',
+        ];
+    }
+
+    /**
+     * Una columna `peso_N` por palabra buscada, sobre un listado de videos: 0 si la palabra no
+     * aparece en ningún campo. Ignora tildes y mayúsculas, y compara por raíz («empleados» =
+     * «empleado», «pagar» = «pagos») con el diccionario español de PostgreSQL. También acepta la
+     * palabra a medio escribir («emplea»), pero solo desde su inicio: «rol» no encuentra «control».
+     *
+     * @param array<string,mixed> $params
+     * @return list<string> expresiones SQL; vacío si no hay nada que buscar
+     */
+    private function pesosBusqueda(string $buscar, array &$params): array
+    {
+        $texto = strtr(mb_strtolower($buscar, 'UTF-8'), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']);
+        $palabras = array_values(array_unique(preg_split('/[^a-z0-9]+/', $texto, -1, PREG_SPLIT_NO_EMPTY) ?: []));
+        $utiles = array_values(array_diff($palabras, self::PALABRAS_VACIAS));
+        $palabras = array_slice($utiles !== [] ? $utiles : $palabras, 0, 8);
+
+        $pesos = [];
+        foreach ($palabras as $i => $palabra) {
+            $suma = [];
+            foreach (array_keys(self::CAMPOS_BUSQUEDA) as $j => $campo) {
+                // Guiones, barras, comas y puntos separan palabras.
+                $limpio = "' ' || regexp_replace(translate(lower(COALESCE({$campo}, '')), 'áéíóúüñ', 'aeiouun'), '[^a-z0-9]+', ' ', 'g')";
+                $params[":raiz_{$i}_{$j}"] = $palabra;
+                $params[":inicio_{$i}_{$j}"] = '% ' . $palabra . '%';
+                $suma[] = "CASE WHEN to_tsvector('spanish', {$limpio}) @@ plainto_tsquery('spanish', :raiz_{$i}_{$j})"
+                    . " OR {$limpio} LIKE :inicio_{$i}_{$j} THEN " . self::CAMPOS_BUSQUEDA[$campo] . ' ELSE 0 END';
+            }
+            $pesos[] = implode(' + ', $suma);
+        }
+        return $pesos;
     }
 
     /**
