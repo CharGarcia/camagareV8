@@ -6,7 +6,7 @@ ruta_modulo: modulos/cargas-inventario
 tipo: modulo
 visibilidad: todos
 etiquetas: carga de inventario, errores de carga, no se puede aprobar, lineas con error, comprobada, corregir carga, ajuste masivo, entrada masiva, salida masiva, conteo fisico, inventario fisico, toma fisica, cuadrar stock, saldo contado, diferencia de inventario, faltantes, sobrantes, importar stock, aprobacion, buscar, filtrar, ordenar, columnas, observacion, observaciones, observacion de la linea, creado por, aprobado por, exportar, buscador, filtros, filtrar cargas, buscar por producto, cargas pendientes, chips, detalle de la carga, lineas de la carga, ver lineas, motivo, fila del excel, descargar pdf, descargar excel, exportar lineas, cargando archivo, importar excel, rechazar carga, eliminar carga, anular carga, anular carga aprobada, reversar carga, revertir carga, deshacer carga, modificar carga aprobada, editar carga aprobada, corregir carga aprobada, carga anulada, productos ya usados, no se puede anular, nup, serie, series, serial, numero de serie, varias series, lote, ajuste por lote, imprimir, impresora, quien aprueba, aprobar salida, salida no se aprueba, sin aprobadores, aprobacion automatica, editar observacion, cambiar observacion, corregir observacion, crear bodega, bodega no existe, bodega inexistente, servicio, servicios, cantidad cero, cantidad 0, filas omitidas, filas no cargadas, revisar archivo, advertencias, resumen de importacion, stock insuficiente, sin stock, stock negativo, saldo negativo, stock positivo, trabajar con stock positivo, stock insuficiente en el lote, que producto no tiene stock, aprobar solo las que tienen stock, aprobacion parcial, aprobar en parte, lineas no aplicadas, no se aplico, lote obligatorio, exige lote, sin lote, numero de lote, configuracion de facturacion, caducidad obligatoria, fecha de caducidad, vencimiento, nup obligatorio, serie obligatoria, salida sin nup, salida sin serie, advertencia nup, formato de fecha, fecha no valida, date/time field value out of range
-version: 2.7
+version: 2.8
 orden: 25
 estado: activo
 ---
@@ -70,7 +70,8 @@ final con su número de fila del Excel y el motivo, para que pueda revisarlas.
 
 ## Series (NUP)
 
-La columna `nup` es opcional. Una celda puede traer una serie o varias, una por
+La columna `nup` es opcional, **aunque la configuración de facturación tenga activado
+*NUP obligatorio***: ese switch rige al facturar, no al cargar inventario. Una celda puede traer una serie o varias, una por
 renglón (en Excel, **Alt + Enter** dentro de la celda):
 
 | La celda trae | Qué se registra |
@@ -83,11 +84,10 @@ como tres unidades, una por serie; *cantidad 1* con dos series es un error.
 
 Las cargas de ajuste no admiten NUP.
 
-## Lote, caducidad y NUP obligatorios según la configuración de facturación
+## Lote y caducidad obligatorios según la configuración de facturación
 
-El lote, la fecha de caducidad y el NUP (serie) son obligatorios u opcionales
-según los switches **Lote obligatorio**, **Caducidad obligatoria** y **NUP
-obligatorio** de la configuración de facturación (Empresa → Facturación) del
+El lote y la fecha de caducidad son obligatorios u opcionales
+según los switches **Lote obligatorio** y **Caducidad obligatoria** de la configuración de facturación (Empresa → Facturación) del
 **establecimiento al que pertenece la bodega** de cada fila. Con un switch
 apagado, ese dato es opcional, como siempre.
 
@@ -95,15 +95,15 @@ apagado, ese dato es opcional, como siempre.
 |-----------------|---------|--------|--------|
 | **Lote obligatorio** | Debe traer `numero_lote` | Debe traer `numero_lote` | Debe traer `numero_lote` |
 | **Caducidad obligatoria** | Debe traer `fecha_caducidad` | No se pide (sale de un lote que ya tiene su caducidad) | Debe traer `fecha_caducidad`, salvo que el lote ya exista en la bodega con su caducidad |
-| **NUP obligatorio** | Debe traer `nup` | **Solo se advierte**: al importar, la revisión lista las salidas sin `nup` y usted decide si genera la carga así o completa el archivo | **No se admite**: un ajuste no lleva series. Registre la diferencia con una carga de entrada o de salida con sus series |
+| **NUP obligatorio** | No se exige | No se exige | No se exige (un ajuste no lleva series) |
 
 - Escribir *sin lote* cuenta como lote vacío.
 - La fila a la que le falta un dato exigido queda con error y la carga no se
   puede aprobar hasta corregir el archivo e importarlo de nuevo.
 - Una bodega **sin establecimiento asignado** exige cada dato si **algún**
   establecimiento de la empresa lo tiene activado.
-- La hoja **Bodegas** de la plantilla trae las columnas **LOTE OBLIGATORIO**,
-  **CADUCIDAD OBLIGATORIA** y **NUP OBLIGATORIO** (SÍ/NO), y la ventana de
+- La hoja **Bodegas** de la plantilla trae las columnas **LOTE OBLIGATORIO** y
+  **CADUCIDAD OBLIGATORIA** (SÍ/NO), y la ventana de
   importación avisa en qué bodegas se exige cada uno.
 - Se revisa al importar y otra vez **al aprobar**: si activó un switch después de
   importar una carga pendiente, esa carga no se aprueba con filas sin ese dato.
@@ -347,7 +347,7 @@ alcance el stock total de la bodega. Si la fila **sí** trae lote, sale primero 
 ese lote (escrito **exactamente** como está en el kardex) y, si el lote no tiene
 saldo suficiente o no existe, lo que falta se reparte de la misma forma. Si la
 bodega **sí** exige lote, la salida sale solo del lote indicado y, si no alcanza,
-la línea no se aplica (ver *Lote, caducidad y NUP obligatorios*).
+la línea no se aplica (ver *Lote y caducidad obligatorios*).
 
 Al **abrir** una salida pendiente, las líneas que hoy no se pueden aplicar (sin stock o sin lote) aparecen con
 un triángulo amarillo y la explicación en la columna **Motivo**, y arriba de la
@@ -450,8 +450,8 @@ stock y se ven con el filtro *Ver anulados*, con la observación terminada en
 - **"Falta la cantidad contada o no es un número"**: en un ajuste la cantidad es obligatoria; si no hay unidades, escriba 0.
 - **"Este producto ya se contó en la fila N…"**: en un ajuste cada producto va una vez por bodega y lote, en total o por lotes.
 - **"Una carga de ajuste no admite NUP"**: quite la serie o registre esas unidades con una carga de entrada o salida.
-- **"La configuración de facturación de esta bodega exige lote / fecha de caducidad / NUP"**: el establecimiento de la bodega tiene activado ese switch. Llene la columna `numero_lote`, `fecha_caducidad` o `nup` (ver *Lote, caducidad y NUP obligatorios según la configuración de facturación*).
-- **"…exige NUP y una carga de ajuste no admite series"**: con *NUP obligatorio* esa bodega no se ajusta por conteo; registre la diferencia con una carga de entrada o de salida indicando las series.
+- **"La configuración de facturación de esta bodega exige lote / fecha de caducidad"**: el establecimiento de la bodega tiene activado ese switch. Llene la columna `numero_lote` o `fecha_caducidad` (ver *Lote y caducidad obligatorios según la configuración de facturación*).
+- **"…exige NUP…"**: mensaje de cargas importadas antes de la versión 2.8; el NUP ya no se exige. Elimine esa carga y vuelva a importar el mismo archivo.
 - **Un error de los anteriores aparece recién al aprobar** (termina en *Elimine la carga y vuelva a importarla corregida*): la carga se importó antes de que existiera esa regla, o el producto empezó a manejar lotes después de importar el ajuste. Elimínela e impórtela de nuevo.
 - **"Para aprobar cargas de ajuste falta aplicar en la base de datos el script…"**: aviso para soporte técnico; falta una actualización de la base de datos.
 - **"Fila N: código - producto, bodega X, salida de C. Stock insuficiente en el lote 'L'. Disponible: D."** (o *Stock insuficiente en bodega*): al aplicar o aprobar la carga, esa línea pide sacar más de lo que hay. El mensaje indica la fila del Excel, el producto, la bodega y la cantidad, y lista todas las líneas en esa situación. Puede aprobar solo las líneas que sí tienen stock, ingresar primero el stock que falta, o eliminar la carga e importarla corregida (ver *Salidas sin stock* en *Aprobación*).
@@ -488,9 +488,8 @@ para corregir el archivo. Los motivos posibles son:
   | *Una carga de ajuste no admite NUP* | Ajuste con series | Quite la serie o use una carga de entrada o salida |
   | *La configuración de facturación de esta bodega exige lote…* | Fila sin lote en una bodega con *Lote obligatorio* | Escriba el número de lote |
   | *…exige fecha de caducidad…* | Entrada o ajuste sin caducidad en una bodega con *Caducidad obligatoria* | Escriba la fecha de caducidad |
-  | *…exige NUP: indique el número de serie* | Entrada sin serie en una bodega con *NUP obligatorio* | Escriba la serie en la columna `nup` |
   | *La fecha de caducidad "…" no es válida* | Fecha imposible o en otro formato | Use día-mes-año (28-03-2026) o año-mes-día (2026-03-28) |
-  | *…exige NUP y una carga de ajuste no admite series* | Ajuste en una bodega con *NUP obligatorio* | Use una carga de entrada o de salida con sus series |
+  | *…exige NUP…* | Carga importada antes de la versión 2.8 | Elimine la carga e importe de nuevo el mismo archivo |
 
   Las líneas de una carga **no se editan** desde el sistema: corrija el archivo,
   **elimine** la carga pendiente (botón Eliminar del detalle) e impórtela de
@@ -499,6 +498,7 @@ para corregir el archivo. Los motivos posibles son:
 
 ## Historial de cambios
 
+- **2.8** — El **NUP ya no se exige** en las cargas de inventario aunque la configuración de facturación tenga activado *NUP obligatorio*: las entradas sin serie se importan y aprueban, y las bodegas con ese switch vuelven a admitir cargas de ajuste. En las salidas sin serie tampoco se muestra ya la advertencia de la revisión previa. La hoja **Bodegas** de la plantilla ya no trae la columna *NUP OBLIGATORIO*. Las líneas que quedaron con ese error en cargas anteriores requieren eliminar la carga e importar otra vez el archivo.
 - **2.7** — En las cargas de **salida**, el **NUP obligatorio** de la configuración de facturación ya no deja la línea con error: la revisión previa a la importación muestra las *salidas sin NUP* como advertencia y el usuario decide si genera la carga así (se puede aprobar) o cancela para completar la columna `nup`. En las entradas el NUP sigue siendo obligatorio. La columna `fecha_caducidad` acepta ahora **día-mes-año** (28-03-2026 o 28/03/2026), año-mes-día (2026-03-28) y las fechas con formato de fecha de Excel; antes una fecha día-mes-año impedía importar el archivo (*date/time field value out of range*). Una fecha imposible (31-02-2026) deja solo esa línea con error.
 - **2.6** — Cuando la configuración de facturación de la bodega **no** exige lote, ya no se pide lote a los productos que tienen stock por lotes: una **salida sin lote** se reparte sola (primero las unidades sin lote y luego los lotes por caducidad más próxima, un movimiento por lote) y un **ajuste sin lote** cuenta el total del producto en la bodega (el faltante sale con el mismo reparto; el sobrante entra sin lote). Desaparecen los mensajes *Falta el lote…* y *El producto tiene stock por lotes en esta bodega…*. Una salida **con** un lote sin saldo suficiente (o que no existe) ya no se rechaza con *Stock insuficiente en el lote*: sale lo que tenga ese lote y el resto se reparte igual; solo se rechaza si no alcanza el stock de la bodega. Además, el control de stock de las salidas sigue el switch **«¿Trabajar con stock positivo?»** del establecimiento de la bodega: si está apagado, la salida se aplica aunque el saldo quede negativo.
 - **2.5** — **Lote, caducidad y NUP obligatorios según la configuración de facturación**: si el establecimiento de la bodega tiene activado *Lote obligatorio*, *Caducidad obligatoria* o *NUP obligatorio*, las filas deben traer ese dato (lote en todo movimiento; caducidad en entradas y ajustes; NUP en entradas y salidas, y con NUP obligatorio no se admiten ajustes). Se revisa al importar y al aprobar. Con los switches apagados esos datos siguen siendo opcionales. La hoja **Bodegas** de la plantilla indica qué exige cada bodega y la ventana de importación lo avisa.

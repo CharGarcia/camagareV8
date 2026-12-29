@@ -409,7 +409,7 @@ class CargasInventarioController extends BaseModuloController
         };
 
         $crearHojaRef('Productos', ['CODIGO (usar este valor)', 'NOMBRE'], $refs['productos'], 'FF70AD47');
-        $crearHojaRef('Bodegas', ['NOMBRE_BODEGA (usar este valor)', 'LOTE OBLIGATORIO', 'CADUCIDAD OBLIGATORIA', 'NUP OBLIGATORIO'], $refs['bodegas'], 'FFED7D31');
+        $crearHojaRef('Bodegas', ['NOMBRE_BODEGA (usar este valor)', 'LOTE OBLIGATORIO', 'CADUCIDAD OBLIGATORIA'], $refs['bodegas'], 'FFED7D31');
 
         $ss->setActiveSheetIndex(0);
 

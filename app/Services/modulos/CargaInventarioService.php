@@ -171,7 +171,8 @@ class CargaInventarioService
 
     /**
      * Datos de referencia (productos y bodegas) para las hojas de la plantilla. Cada bodega
-     * indica si su configuración de facturación exige lote, caducidad y NUP (SÍ/NO).
+     * indica si su configuración de facturación exige lote y caducidad (SÍ/NO). El NUP no se
+     * incluye: en las cargas nunca es obligatorio.
      */
     public function getReferenciasPlantilla(int $idEmpresa): array
     {
@@ -181,7 +182,7 @@ class CargaInventarioService
         ];
     }
 
-    /** @return list<array{nombre:string, lote:string, caducidad:string, nup:string}> */
+    /** @return list<array{nombre:string, lote:string, caducidad:string}> */
     private function bodegasConObligatorios(int $idEmpresa): array
     {
         $bodegas = [];
@@ -191,21 +192,20 @@ class CargaInventarioService
                 'nombre'    => (string) $b['nombre'],
                 'lote'      => $o['lote'] ? 'SÍ' : 'NO',
                 'caducidad' => $o['caducidad'] ? 'SÍ' : 'NO',
-                'nup'       => $o['nup'] ? 'SÍ' : 'NO',
             ];
         }
         return $bodegas;
     }
 
     /**
-     * Bodegas cuya configuración de facturación exige lote, caducidad o NUP (para avisarlo
+     * Bodegas cuya configuración de facturación exige lote o caducidad (para avisarlo
      * en la ventana de importación).
      *
-     * @return array{lote:list<string>, caducidad:list<string>, nup:list<string>}
+     * @return array{lote:list<string>, caducidad:list<string>}
      */
     public function getBodegasObligatorios(int $idEmpresa): array
     {
-        $r = ['lote' => [], 'caducidad' => [], 'nup' => []];
+        $r = ['lote' => [], 'caducidad' => []];
         foreach ($this->bodegasConObligatorios($idEmpresa) as $b) {
             foreach (array_keys($r) as $k) {
                 if ($b[$k] === 'SÍ') {
@@ -302,7 +302,6 @@ class CargaInventarioService
             'total_filas'           => count($filas),
             'a_cargar'              => count($r['lineas']),
             'errores'               => $r['errores'],
-            'advertencias'          => $r['advertencias'],
             'omitidas'              => $r['omitidas'],
             'bodegas_faltantes'     => $faltantes,
             'filas_bodega_faltante' => $conFaltante,
@@ -329,7 +328,6 @@ class CargaInventarioService
         $omitidas  = [];
         $faltantes = [];
         $cacheBod  = [];
-        $advertencias = [];
 
         foreach (array_values($filas) as $i => $f) {
             $fila      = (int) ($f['__fila'] ?? $i + 2); // fila 1 = encabezados
@@ -389,19 +387,12 @@ class CargaInventarioService
                 $err = $errFecha;
             } elseif ($esAjuste) {
                 $err = $this->rules->validarLineaAjuste($f['cantidad'] ?? null, $nup)
-                    ?? $this->errorObligatorios($tipoMovimiento, $idProd, $idBod, $idEmpresa, $lote, $caducidad, $nup);
+                    ?? $this->errorObligatorios($tipoMovimiento, $idProd, $idBod, $idEmpresa, $lote, $caducidad);
             } elseif ($cant <= 0) {
                 $err = 'La cantidad debe ser mayor a cero.';
             } else {
-                $err = $this->errorObligatorios($tipoMovimiento, $idProd, $idBod, $idEmpresa, $lote, $caducidad, $nup)
+                $err = $this->errorObligatorios($tipoMovimiento, $idProd, $idBod, $idEmpresa, $lote, $caducidad)
                     ?? $this->rules->validarCantidadSeries($cant, CargaInventarioRules::seriesDeNup($nup));
-                // Salida sin NUP en bodega que lo pide: no bloquea, solo se advierte.
-                $adv = $err === null
-                    ? $this->rules->advertenciaNupSalida($this->obligatoriosBodega($idBod, $idEmpresa), $tipoMovimiento, $nup)
-                    : null;
-                if ($adv !== null) {
-                    $advertencias[] = "Fila {$fila} · {$codProd} · {$nomBod}: {$adv}";
-                }
             }
 
             $lineas[] = [
@@ -441,33 +432,32 @@ class CargaInventarioService
         return [
             'lineas'            => $lineas,
             'errores'           => $errores,
-            'advertencias'      => $advertencias,
             'omitidas'          => $omitidas,
             'bodegas_faltantes' => array_values($faltantes),
         ];
     }
 
-    /** @var array<int,array{lote:bool, caducidad:bool, nup:bool, stock_positivo:bool}> id_bodega => switches (una consulta por bodega y petición) */
+    /** @var array<int,array{lote:bool, caducidad:bool, stock_positivo:bool}> id_bodega => switches (una consulta por bodega y petición) */
     private array $cacheObligatorios = [];
 
     /**
-     * ¿Qué exige la configuración de facturación en esta bodega (lote, caducidad, NUP, y si se trabaja
+     * ¿Qué exige la configuración de facturación en esta bodega (lote, caducidad y si se trabaja
      * con stock positivo)? Manda
      * el establecimiento al que pertenece la bodega (empresa_establecimiento.obligatorio_*).
      * Una bodega sin establecimiento exige cada dato si algún establecimiento de la empresa lo
      * exige: si no, sería la puerta para mover stock sin ese dato en una empresa que lo pide.
      * Los valores se leen con Booleano::es(): en la base llegan como texto 'true'/'false'.
      *
-     * @return array{lote:bool, caducidad:bool, nup:bool, stock_positivo:bool}
+     * @return array{lote:bool, caducidad:bool, stock_positivo:bool}
      */
     public function obligatoriosBodega(int $idBodega, int $idEmpresa): array
     {
-        $exige = ['lote' => false, 'caducidad' => false, 'nup' => false, 'stock_positivo' => false];
+        $exige = ['lote' => false, 'caducidad' => false, 'stock_positivo' => false];
         if ($idBodega <= 0) {
             return $exige;
         }
         if (!array_key_exists($idBodega, $this->cacheObligatorios)) {
-            $mapa = ['lote' => 'obligatorio_lotes', 'caducidad' => 'obligatorio_caducidad', 'nup' => 'obligatorio_nup',
+            $mapa = ['lote' => 'obligatorio_lotes', 'caducidad' => 'obligatorio_caducidad',
                      'stock_positivo' => 'factura_solo_stock_positivo'];
             foreach ($this->repo->getObligatoriosBodega($idBodega, $idEmpresa)['filas'] as $fila) {
                 foreach ($mapa as $k => $col) {
@@ -480,15 +470,15 @@ class CargaInventarioService
     }
 
     /**
-     * Lote, caducidad y NUP que exige la configuración de facturación para una línea (ver
+     * Lote y caducidad (el NUP nunca se exige en una carga) que pide la configuración de facturación para una línea (ver
      * CargaInventarioRules::validarObligatorios). En un ajuste sin caducidad se acepta la del
      * lote si ya existe en la bodega (es la que se conserva al aplicar).
      */
     private function errorObligatorios(string $tipoMovimiento, int $idProducto, int $idBodega, int $idEmpresa,
-                                       ?string $lote, ?string $caducidad, ?string $nup): ?string
+                                       ?string $lote, ?string $caducidad): ?string
     {
         $oblig = $this->obligatoriosBodega($idBodega, $idEmpresa);
-        if (!$oblig['lote'] && !$oblig['caducidad'] && !$oblig['nup']) {
+        if (!$oblig['lote'] && !$oblig['caducidad']) {
             return null;
         }
         $caducidadLote = null;
@@ -497,7 +487,7 @@ class CargaInventarioService
             $caducidadLote = $this->inventarioService()->getRepository()
                 ->getLoteMasAntiguo($idProducto, $idBodega, $idEmpresa, $loteNorm, false)['fecha_caducidad'] ?? null;
         }
-        return $this->rules->validarObligatorios($oblig, $tipoMovimiento, $lote, $caducidad, $nup,
+        return $this->rules->validarObligatorios($oblig, $tipoMovimiento, $lote, $caducidad,
             $caducidadLote !== null ? (string) $caducidadLote : null);
     }
 
@@ -825,15 +815,14 @@ class CargaInventarioService
                     throw new \InvalidArgumentException('Hay líneas con error; no se puede aprobar.');
                 }
                 // Se revisa otra vez al aprobar: la carga pudo importarse antes de activar
-                // lote / caducidad / NUP obligatorio en la configuración de facturación.
+                // lote / caducidad obligatorio en la configuración de facturación.
                 $errOblig = $this->errorObligatorios(
                     (string) $carga['tipo_movimiento'],
                     (int) $d['id_producto'],
                     (int) $d['id_bodega'],
                     $idEmpresa,
                     ($d['numero_lote'] ?? null) !== null ? (string) $d['numero_lote'] : null,
-                    ($d['fecha_caducidad'] ?? null) !== null ? (string) $d['fecha_caducidad'] : null,
-                    ($d['nup'] ?? null) !== null ? (string) $d['nup'] : null
+                    ($d['fecha_caducidad'] ?? null) !== null ? (string) $d['fecha_caducidad'] : null
                 );
                 if ($errOblig !== null) {
                     throw new \InvalidArgumentException('Fila ' . ($i + 2) . ": {$errOblig}" . self::CORREGIR_E_IMPORTAR);

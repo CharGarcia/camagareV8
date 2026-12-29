@@ -357,7 +357,7 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
     window.fexqrMostrarQr = function(token, nombre, descripcion) {
         document.getElementById('fexqrQrNombre').textContent      = nombre;
         document.getElementById('fexqrQrDescripcion').textContent = descripcion || '';
-        document.getElementById('fexqrQrImg').src = '';
+        document.getElementById('fexqrQrImg').style.display = 'none';
         document.getElementById('fexqrQrUrl').textContent = '';
         document.getElementById('fexqrQrSpinner').classList.remove('d-none');
         document.getElementById('fexqrQrUrlLabel').textContent = 'URL del formulario público:';
@@ -371,6 +371,7 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
         const qr  = `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(url)}&size=280x280&margin=10`;
 
         document.getElementById('fexqrQrImg').onload = () => {
+            document.getElementById('fexqrQrImg').style.display = '';
             document.getElementById('fexqrQrSpinner').classList.add('d-none');
             // Sincronizar hoja de impresión
             document.getElementById('fexqrPrintNombre').textContent      = nombre;
@@ -385,7 +386,7 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
     window.fexqrMostrarQrAdmin = function(url, nombre) {
         document.getElementById('fexqrQrNombre').textContent      = 'Panel de Solicitudes';
         document.getElementById('fexqrQrDescripcion').textContent = 'Acceso a autorizaciones (Plantilla: ' + nombre + ')';
-        document.getElementById('fexqrQrImg').src = '';
+        document.getElementById('fexqrQrImg').style.display = 'none';
         document.getElementById('fexqrQrUrl').textContent = '';
         document.getElementById('fexqrQrSpinner').classList.remove('d-none');
         document.getElementById('fexqrQrUrlLabel').textContent = 'URL del panel de solicitudes (requiere login):';
@@ -399,6 +400,7 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
         const qr  = `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(finalUrl)}&size=280x280&margin=10`;
 
         document.getElementById('fexqrQrImg').onload = () => {
+            document.getElementById('fexqrQrImg').style.display = '';
             document.getElementById('fexqrQrSpinner').classList.add('d-none');
             // Sincronizar hoja de impresión
             document.getElementById('fexqrPrintNombre').textContent      = 'Panel de Solicitudes';

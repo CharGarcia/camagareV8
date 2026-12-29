@@ -54,8 +54,8 @@
                     <div class="small text-muted mt-2">Generando QR...</div>
                 </div>
 
-                <img id="fexqrQrImg" src="" alt="Código QR" class="img-fluid rounded-3 border shadow-sm" style="max-width:280px;"
-                     onerror="this.parentElement.querySelector('#fexqrQrSpinner').classList.remove('d-none');this.style.display='none'">
+                <!-- Sin src: con src="" el navegador dispara "error" al cargar la página. La muestra fexqrMostrarQr() al terminar de cargar. -->
+                <img id="fexqrQrImg" alt="Código QR" class="img-fluid rounded-3 border shadow-sm" style="max-width:280px;display:none;">
 
                 <div class="mt-3 p-2 bg-light rounded-3 border">
                     <small class="text-muted d-block mb-1" id="fexqrQrUrlLabel">URL del formulario público:</small>

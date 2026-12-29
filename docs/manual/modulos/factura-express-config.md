@@ -6,7 +6,7 @@ ruta_modulo: modulos/factura-express-config
 tipo: modulo
 visibilidad: todos
 etiquetas: factura express, factura express qr, codigo qr, qr, qr para facturar, qr clientes, qr solicitudes, plantilla qr, nueva plantilla qr, formulario publico, formulario sin login, autofacturacion, auto facturacion, cliente pide su factura, solicitar factura, pedir factura, factura desde el celular, escanear qr, cartel con qr, imprimir qr, copiar url, enlace publico, link para clientes, consultorio, mostrador, caja rapida, factura automatica, aprobacion manual, requiere aprobacion, serie de facturacion, establecimiento, punto de emision, forma de pago, limite de solicitudes, anti spam, solicitudes por hora, mensaje de bienvenida, mensaje de agradecimiento, campos visibles, telefono, direccion, productos del formulario, servicios del formulario, cantidad editable, precio editable, preseleccionado, iva del producto, plantilla inactiva, desactivar qr, eliminar plantilla, filtros, filtrar plantillas, embudo, buscar plantilla, plantillas con pendientes
-version: 1.1
+version: 1.2
 orden: 0
 estado: activo
 ---
@@ -287,3 +287,4 @@ La revisión de solicitudes tiene permisos aparte, en
 
 - **1.0** — Versión inicial del manual.
 - **1.1** — Buscador con ventana de **Filtros** (estado, aprobación manual, serie, forma de pago, solicitudes pendientes, fechas y más). Ahora también se puede ordenar por Descripción, Ítems y Solicitudes. Los botones **PDF** y **Excel** ya descargan el listado con los filtros aplicados. Seguridad del formulario público: el precio, el IVA y la descripción se toman siempre de la plantilla (el cliente solo cambia cantidad o precio si la línea lo permite) y ya no se facturan las líneas que el cliente desmarcó.
+- **1.2** — Corregido: la ventana **Código QR** no mostraba la imagen del código, solo el enlace y los botones. Ahora se ve en **QR Clientes** y en **QR Solicitudes**.
