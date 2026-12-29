@@ -108,9 +108,15 @@ class BalanceComprobacionController extends BaseModuloController
             session_write_close();
             @set_time_limit(120);
             $f = $this->getFiltrosDesdeRequest();
-            $aviso = (new \App\Services\modulos\SincronizadorAsientosService())
-                ->avisoPeriodosCerrados([(int) $_SESSION['id_empresa'] => null], (string) $f['fecha_inicio'], (string) $f['fecha_fin']);
-            $this->json(['success' => true, 'avisoPeriodosCerrados' => $aviso]);
+            $svc = new \App\Services\modulos\SincronizadorAsientosService();
+            $aviso = $svc->avisoPeriodosCerrados([(int) $_SESSION['id_empresa'] => null], (string) $f['fecha_inicio'], (string) $f['fecha_fin']);
+            // Botón «Resolver ahora» de los saldos iniciales (public/js/modulos/saldos_iniciales_aviso.js).
+            $saldos = $svc->empresasSinApertura() ? [
+                'desde'        => (string) $f['fecha_inicio'],
+                'es_activa'    => true,
+                'puede_cerrar' => !empty(\App\Helpers\Permisos::porRuta('modulos/cierre_ejercicio')['crear']),
+            ] : null;
+            $this->json(['success' => true, 'avisoPeriodosCerrados' => $aviso, 'saldosIniciales' => $saldos]);
         } catch (\Throwable $th) {
             \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['success' => false, 'error' => 'No se pudieron revisar los controles.']);

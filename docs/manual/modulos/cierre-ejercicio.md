@@ -6,7 +6,7 @@ ruta_modulo: modulos/cierre_ejercicio
 tipo: modulo
 visibilidad: todos
 etiquetas: cierre del ejercicio, apertura duplicada, ya existe apertura, cierre manual, apertura manual, saldos iniciales duplicados, cierre anual, cierre contable, cerrar el año, cierre de año, apertura, asiento de apertura, asiento de cierre, saldos iniciales del año, pasar de un año a otro, arrastrar saldos, resultados acumulados, utilidad acumulada, perdida acumulada, utilidad del ejercicio, perdida del ejercicio, resumen de resultados, cuentas de resultados en cero, cerrar periodo, bloquear año, revertir cierre, reabrir año, nuevo año contable, periodo que cierra, periodo que inicia, ejercicio siguiente, inicio apertura, fin nuevo periodo, columnas del listado, modificar apertura, cambiar cuenta de la apertura, reclasificar saldo inicial, editar asiento de apertura
-version: 1.6
+version: 1.7
 orden: 35
 estado: activo
 ---
@@ -97,6 +97,9 @@ Asiento cierre, Asiento apertura, Resultado del año, Activos, Patrimonio, Estad
 Registrado. Todas se pueden ordenar, ocultar desde el botón de columnas y salen también en
 el Excel y el PDF.
 
+También se puede generar desde **Estados Financieros** y **Balance de Comprobación**, con el botón **Resolver ahora** del
+aviso de saldos iniciales. Usa el valor sugerido de *Saldos desde*.
+
 ## Campos del formulario
 
 | Campo | Obligatorio | Qué significa |
@@ -123,6 +126,8 @@ traídos de la migración:
   al 01-01-2026 al cerrar 2025): **el cierre se bloquea** y muestra su número.
   El módulo genera su propia apertura y los saldos iniciales de ese año quedarían
   duplicados. Anule esa apertura en Asientos Contables y vuelva a calcular.
+- **Saldos iniciales registrados como diario** en los primeros días del año siguiente: la vista
+  previa los lista. Si de verdad son saldos iniciales, anúlelos antes de generar el cierre.
 - **Aperturas del año que se cierra o de años anteriores**: son el punto de
   partida de los saldos. Si hay varias con hasta 31 días de diferencia (bancos el
   01-01, cartera el 02-01), se toma la primera. Una apertura de un año anterior no
@@ -214,6 +219,9 @@ traídos de la migración:
 
 ## Historial de cambios
 
+- **1.7** — Se puede generar desde el aviso de saldos iniciales de Estados Financieros
+  y Balance de Comprobación. La vista
+  previa avisa si hay saldos iniciales del año siguiente registrados como diario.
 - **1.6** — El listado, el Excel y el PDF tienen las columnas **Inicio apertura** y **Fin nuevo
   período** (del 01-01 al 31-12 del año que arranca con la apertura).
 - **1.5** — La ventana del cierre muestra el **Período que cierra** y el **Período que inicia**,

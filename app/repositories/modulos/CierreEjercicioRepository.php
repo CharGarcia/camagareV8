@@ -336,6 +336,30 @@ class CierreEjercicioRepository extends BaseRepository
     }
 
     /**
+     * Asientos de los primeros días del año siguiente que parecen saldos iniciales registrados con
+     * otro tipo (diario): solo cuentas de balance y el concepto habla de saldos iniciales o apertura.
+     * No bloquean el cierre, pero si lo son duplicarían la apertura generada: se avisa.
+     */
+    public function getPosiblesAperturas(int $idEmpresa, string $fechaApertura): array
+    {
+        $st = $this->db->prepare(
+            "SELECT ac.id, ac.numero_comprobante, ac.fecha_asiento, ac.concepto
+               FROM asientos_contables_cabecera ac
+               JOIN asientos_contables_detalle ad ON ad.id_asiento = ac.id AND ad.eliminado = false
+               JOIN plan_cuentas pc ON pc.id = ad.id_cuenta_contable
+              WHERE ac.id_empresa = :e AND ac.eliminado = false AND ac.estado = 'contabilizado' AND ac.tipo_ambiente = '2'
+                AND LOWER(COALESCE(ac.tipo_comprobante, '')) NOT IN ('apertura', 'cierre')
+                AND ac.fecha_asiento BETWEEN CAST(:f AS DATE) AND CAST(:f2 AS DATE) + CAST(:dias AS INTEGER)
+                AND (ac.concepto ILIKE '%saldo%inicial%' OR ac.concepto ILIKE '%apertura%')
+              GROUP BY ac.id, ac.numero_comprobante, ac.fecha_asiento, ac.concepto
+             HAVING BOOL_AND(LEFT(pc.codigo, 1) IN ('1', '2', '3'))
+              ORDER BY ac.fecha_asiento, ac.id"
+        );
+        $st->execute([':e' => $idEmpresa, ':f' => $fechaApertura, ':f2' => $fechaApertura, ':dias' => self::VENTANA_APERTURA_DIAS]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
      * Asientos del rango que ya CERRARON resultados por fuera del módulo: los de tipo 'cierre'
      * (manuales o de la migración) y los que solo tocan cuentas de resultados (4/5/6) contra
      * patrimonio o la clase 7 (el cierre del sistema anterior llegó como 'diario'). Un asiento

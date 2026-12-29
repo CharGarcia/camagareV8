@@ -15,6 +15,9 @@ class SincronizadorAsientosService
     /** Asientos que el último aviso de integridad señala para corregir (ver asientosPorCorregir()). */
     private array $porCorregir = [];
 
+    /** @var list<int> Empresas sin saldos iniciales según el último aviso (ver empresasSinApertura()). */
+    private array $sinApertura = [];
+
     /** Cuántos asientos por corregir se listan de cada tipo; el texto del aviso cita solo EJEMPLOS_AVISO. */
     private const MAX_POR_CORREGIR = 50;
     private const EJEMPLOS_AVISO = 5;
@@ -322,6 +325,17 @@ class SincronizadorAsientosService
         return $this->porCorregir;
     }
 
+    /**
+     * Empresas a las que les falta el asiento de apertura en la fecha inicial del último aviso pedido,
+     * para ofrecer la solución desde el reporte.
+     *
+     * @return list<int>
+     */
+    public function empresasSinApertura(): array
+    {
+        return $this->sinApertura;
+    }
+
     /** Anota los asientos que se pueden abrir y devuelve los ejemplos que cita el texto. */
     private function anotarPorCorregir(int $idEmpresa, array $muestra, callable $detalle): array
     {
@@ -349,6 +363,7 @@ class SincronizadorAsientosService
         $fecha = fn (string $f): string => date('d-m-Y', strtotime($f));
         $acum = ['pend' => [], 'desc' => [], 'doc' => [], 'dup' => [], 'nosum' => [], 'apertura' => []];
         $this->porCorregir = [];
+        $this->sinApertura = [];
         $tot  = ['pend' => 0, 'desc' => 0, 'doc' => 0, 'dup' => 0, 'nosum' => 0];
         foreach ($empresas as $idEmpresa => $etiqueta) {
             $idEmpresa = (int) $idEmpresa;
@@ -394,6 +409,7 @@ class SincronizadorAsientosService
 
             $primero = $repo->faltaApertura($idEmpresa, $desde);
             if ($primero !== null) {
+                $this->sinApertura[] = $idEmpresa;
                 $acum['apertura'][] = $pre . 'desde el ' . $fecha($primero);
             }
         }
@@ -421,10 +437,12 @@ class SincronizadorAsientosService
                 . implode('; ', $acum['nosum']) . '). Contabilícelos o anúlelos en Asientos Contables.';
         }
         if ($acum['apertura']) {
-            $out[] = 'Saldos iniciales: hay movimientos de activo, pasivo o patrimonio anteriores al ' . $fecha($desde)
-                . ' (' . implode('; ', $acum['apertura']) . ') y no hay asiento de apertura en esa fecha. Este reporte suma solo el movimiento del rango, '
-                . 'así que el Estado de Situación Financiera y los saldos del Balance de Comprobación no incluyen lo acumulado antes. '
-                . 'Genere el Cierre del Ejercicio del año anterior (crea la apertura) o registre el asiento de apertura en esa fecha.';
+            $out[] = 'Saldos iniciales: este reporte no incluye los saldos que vienen de antes del ' . $fecha($desde)
+                . ' (hay movimientos ' . implode('; ', $acum['apertura']) . '), porque falta el asiento de apertura de esa fecha. '
+                . 'El Estado de Situación Financiera y los saldos del Balance de Comprobación salen incompletos. '
+                . (str_ends_with($desde, '-01-01')
+                    ? 'Se corrige con el Cierre del Ejercicio del año anterior, que registra esos saldos.'
+                    : 'Consulte el reporte desde el 01-01 de ese año.');
         }
         return $out;
     }

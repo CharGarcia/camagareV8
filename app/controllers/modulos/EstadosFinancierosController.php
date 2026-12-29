@@ -19,6 +19,9 @@ class EstadosFinancierosController extends BaseModuloController
 
     /** Asientos del último aviso que el usuario puede abrir para corregir (avisoPeriodosCerrados()). */
     private array $asientosPorCorregir = [];
+
+    /** Datos del botón «Resolver ahora» de los saldos iniciales, o null si no faltan (avisoPeriodosCerrados()). */
+    private ?array $saldosIniciales = null;
     private EmpresaService $empresaService;
 
     public function __construct()
@@ -220,7 +223,7 @@ class EstadosFinancierosController extends BaseModuloController
             @set_time_limit(120);
 
             $aviso = $this->avisoPeriodosCerrados();
-            $this->json(['success' => true, 'avisoPeriodosCerrados' => $aviso, 'asientosPorCorregir' => $this->asientosPorCorregir]);
+            $this->json(['success' => true, 'avisoPeriodosCerrados' => $aviso, 'asientosPorCorregir' => $this->asientosPorCorregir, 'saldosIniciales' => $this->saldosIniciales]);
         } catch (\Throwable $th) {
             \App\Services\ErrorLogService::registrar($th, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['success' => false, 'error' => 'No se pudieron revisar los controles.']);
@@ -1470,6 +1473,14 @@ class EstadosFinancierosController extends BaseModuloController
         }
         $svc = new \App\Services\modulos\SincronizadorAsientosService();
         $aviso = $svc->avisoPeriodosCerrados($empresas, $desde, $hasta);
+        if ($svc->empresasSinApertura()) {
+            // El cierre trabaja con la empresa activa; el servidor vuelve a validar el permiso al generar.
+            $this->saldosIniciales = [
+                'desde'        => $desde,
+                'es_activa'    => in_array((int) $_SESSION['id_empresa'], $svc->empresasSinApertura(), true),
+                'puede_cerrar' => !empty(\App\Helpers\Permisos::porRuta('modulos/cierre_ejercicio')['crear']),
+            ];
+        }
         if (!empty(\App\Helpers\Permisos::porRuta('modulos/asientos_contables')['actualizar'])) {
             $idActiva = (int) $_SESSION['id_empresa'];
             $this->asientosPorCorregir = array_values(array_filter($svc->asientosPorCorregir(), fn (array $a) => $a['id_empresa'] === $idActiva));
@@ -1503,7 +1514,7 @@ class EstadosFinancierosController extends BaseModuloController
             $datos = (new \App\Services\modulos\PatenteMunicipalService())
                 ->calcular($idEmpresa, (string) $f['fecha_inicio'], (string) $f['fecha_fin'], $this->contingentes());
             $aviso = $this->avisoPeriodosCerrados();
-            $this->json(['success' => true, 'data' => $datos, 'avisoPeriodosCerrados' => $aviso, 'asientosPorCorregir' => $this->asientosPorCorregir]);
+            $this->json(['success' => true, 'data' => $datos, 'avisoPeriodosCerrados' => $aviso, 'asientosPorCorregir' => $this->asientosPorCorregir, 'saldosIniciales' => $this->saldosIniciales]);
         } catch (\PDOException $e) {
             \App\Services\ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['success' => false, 'error' => 'No se pudo calcular. Intente de nuevo.']);

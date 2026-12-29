@@ -52,7 +52,7 @@
         });
     }
 
-    function pintar(d, avisoPeriodos, asientosPorCorregir) {
+    function pintar(d, avisoPeriodos, asientosPorCorregir, saldosIniciales) {
         const fila = ([concepto, valor, tipo]) => {
             if (tipo === 'nota') {
                 return `<tr><td colspan="2" class="small fst-italic text-muted ps-3">${esc(concepto)}</td></tr>`;
@@ -76,7 +76,7 @@
             d.obligado ? 'obligado a llevar contabilidad' : 'no obligado a llevar contabilidad',
         ].filter(Boolean).join(' · ');
 
-        $('content-reporte').innerHTML = (typeof EF_avisoPeriodosCerrados === 'function' ? EF_avisoPeriodosCerrados(avisoPeriodos, asientosPorCorregir) : '') + `
+        $('content-reporte').innerHTML = (typeof EF_avisoPeriodosCerrados === 'function' ? EF_avisoPeriodosCerrados(avisoPeriodos, asientosPorCorregir, saldosIniciales) : '') + `
             <div class="mx-auto" style="max-width:820px;">
                 <h6 class="fw-bold mb-1"><i class="bi bi-building me-2 text-primary"></i>Patente municipal y 1,5 por mil — valor aproximado</h6>
                 <p class="small text-muted mb-2">${cab}</p>
@@ -117,7 +117,7 @@
             const resp = await fetch(`${urlBase}/patenteAjax?${qs}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
             const json = await resp.json();
             if (!json.success) throw new Error(json.error || 'No se pudo calcular.');
-            pintar(json.data, json.avisoPeriodosCerrados, json.asientosPorCorregir);
+            pintar(json.data, json.avisoPeriodosCerrados, json.asientosPorCorregir, json.saldosIniciales);
         } catch (e) {
             $('content-reporte').innerHTML = `<div class="alert alert-danger small">${esc(e.message || 'Error de red o servidor.')}</div>`;
         } finally {

@@ -186,11 +186,12 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
     async function cargarAvisoPeriodos(params) {
         const turno = ++turnoAviso;
         const caja = document.getElementById('alerta-periodos-cerrados');
-        let texto;
+        let texto, saldos = null;
         try {
             const json = await fetchJson(`${urlBase}/avisoPeriodosAjax?${params}`);
             if (!json.success) throw new Error(json.error);
             texto = json.avisoPeriodosCerrados;
+            saldos = json.saldosIniciales;
         } catch (e) {
             // Sin revisar no es lo mismo que sin problemas: se dice.
             texto = 'No se pudo revisar si faltan asientos o hay descuadres en estas fechas. Presione Mostrar para intentar de nuevo.';
@@ -199,6 +200,8 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
         caja.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>';
         caja.style.whiteSpace = 'pre-line'; // una línea por problema
         caja.append(texto);
+        // «Resolver ahora» si faltan los saldos iniciales (saldos_iniciales_aviso.js).
+        if (typeof EF_botonSaldosIniciales === 'function') caja.insertAdjacentHTML('beforeend', EF_botonSaldosIniciales(saldos));
         caja.classList.remove('d-none');
     }
 
@@ -393,4 +396,5 @@ $urlBaseReporte = rtrim($base, '/') . '/' . ltrim($rutaModulo ?? '', '/');
 <?php echo \App\Helpers\ColumnasReporte::modal($rutaModulo); ?>
 
 <script>window.BASE_URL = '<?= $base ?>';</script>
+<script src="<?= $base ?>/js/modulos/saldos_iniciales_aviso.js?v=<?= asset_ver('/js/modulos/saldos_iniciales_aviso.js') ?>"></script>
 <script src="<?= $base ?>/js/modulos/asientos_pendientes.js?v=<?= asset_ver('/js/modulos/asientos_pendientes.js') ?>"></script>

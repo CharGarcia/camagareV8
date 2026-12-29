@@ -5,8 +5,8 @@ categoria: Contabilidad
 ruta_modulo: modulos/balance-comprobacion
 tipo: modulo
 visibilidad: todos
-etiquetas: personalizar, ocultar columnas, quitar codigo de cuenta, pdf horizontal, ocultar filtros, demora, lento, elegir meses, rango de meses, de enero a julio, desde mes hasta mes, balance de comprobacion, balance de sumas y saldos, cuadre contable, debe haber, saldo deudor acreedor, comprobacion de saldos, sumas y saldos, periodo cerrado, documentos sin asiento, balance incompleto, integridad del balance, asientos anulados, partida doble, asientos repetidos, saldos iniciales
-version: 1.9
+etiquetas: personalizar, ocultar columnas, quitar codigo de cuenta, pdf horizontal, ocultar filtros, demora, lento, elegir meses, rango de meses, de enero a julio, desde mes hasta mes, balance de comprobacion, balance de sumas y saldos, cuadre contable, debe haber, saldo deudor acreedor, comprobacion de saldos, sumas y saldos, periodo cerrado, documentos sin asiento, balance incompleto, integridad del balance, asientos anulados, partida doble, asientos repetidos, saldos iniciales, resolver ahora, traer saldos del año anterior
+version: 1.10
 orden: 45
 estado: activo
 ---
@@ -84,6 +84,12 @@ asientos repetidos, asientos en borrador y falta de asiento de apertura. El deta
 cada línea y cómo corregirla está en [Estados Financieros](modulos/estados-financieros),
 sección *Controles de integridad*.
 
+Si faltan los **saldos iniciales**, el aviso trae el botón **Resolver ahora**: muestra los
+saldos al 31-12 del año anterior y, al confirmar, genera el
+[Cierre del Ejercicio](modulos/cierre-ejercicio) y vuelve a cargar el balance. **Bloquea el año
+anterior** y requiere permiso de **crear** en Cierre del Ejercicio. Los pasos son los mismos que en
+Estados Financieros.
+
 El balance sale primero y estos avisos aparecen unos instantes después. Si no se pudieron
 revisar, la pantalla lo dice.
 
@@ -118,6 +124,8 @@ El asiento de apertura del año siguiente cuenta solo si cae en el primer día d
 
 ## Historial de cambios
 
+- **1.10** (29-12-2026) — Botón **Resolver ahora** en el aviso de saldos iniciales: trae los
+  saldos del año anterior sin salir del balance.
 - **1.9** (23-12-2026) — El **PDF** sale más rápido y ya no parte una cuenta entre dos hojas:
   si no cabe completa, pasa a la hoja siguiente. Mientras se genera el PDF o el Excel se puede
   seguir trabajando en el sistema.

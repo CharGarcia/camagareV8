@@ -652,8 +652,9 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
     // apertura, etc. Una línea por problema; se escapa, nunca es HTML.
     // asientos: los que se pueden abrir para corregirlos aquí mismo; al guardarlos o anularlos el
     // reporte y el aviso se vuelven a cargar (estados_financieros_cuadre.js).
-    const EF_avisoPeriodosCerrados = (texto, asientos = []) => texto
-        ? `<div class="alert alert-warning small py-2 mb-3" style="white-space:pre-line"><i class="bi bi-exclamation-triangle me-1"></i>${EF_esc(texto)}${EF_botonesCorregir(asientos)}</div>`
+    // saldos: falta el asiento de apertura; el botón «Resolver ahora» está en saldos_iniciales_aviso.js.
+    const EF_avisoPeriodosCerrados = (texto, asientos = [], saldos = null) => texto
+        ? `<div class="alert alert-warning small py-2 mb-3" style="white-space:pre-line"><i class="bi bi-exclamation-triangle me-1"></i>${EF_esc(texto)}${EF_botonesCorregir(asientos)}${typeof EF_botonSaldosIniciales === 'function' ? EF_botonSaldosIniciales(saldos) : ''}</div>`
         : '';
     const EF_botonesCorregir = (asientos) => (asientos || []).length
         ? '<div class="d-flex flex-wrap align-items-center gap-1 mt-2 ef-aviso-asientos" style="white-space:normal"><span class="fw-semibold me-1">Corregir aquí:</span>'
@@ -671,7 +672,7 @@ $urlBaseActivosFijos = rtrim($base, '/') . '/modulos/activos-fijos';
         try {
             const json = await fetch(`${urlBase}/avisoPeriodosAjax?${params}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(r => r.json());
             if (!json.success) throw new Error(json.error);
-            html = EF_avisoPeriodosCerrados(json.avisoPeriodosCerrados, json.asientosPorCorregir);
+            html = EF_avisoPeriodosCerrados(json.avisoPeriodosCerrados, json.asientosPorCorregir, json.saldosIniciales);
         } catch (e) {
             // Sin revisar no es lo mismo que sin problemas: se dice.
             html = EF_avisoPeriodosCerrados('No se pudo revisar si faltan asientos o hay descuadres en estas fechas. Presione Mostrar para intentar de nuevo.');
@@ -1781,6 +1782,7 @@ $GLOBALS['__cmg_modal_asiento_incluido'] = true;
 require MVC_APP . '/views/partials/comprobacion_contable_modal.php';
 ?>
 <script src="<?= $base ?>/js/modulos/estados_financieros_cuadre.js?v=<?= asset_ver('/js/modulos/estados_financieros_cuadre.js') ?>"></script>
+<script src="<?= $base ?>/js/modulos/saldos_iniciales_aviso.js?v=<?= asset_ver('/js/modulos/saldos_iniciales_aviso.js') ?>"></script>
 <script>window.EF_PATENTE_PUEDE_EDITAR = <?= !empty($perm['actualizar']) ? 'true' : 'false' ?>;</script>
 <script src="<?= $base ?>/js/modulos/estados_financieros_patente.js?v=<?= asset_ver('/js/modulos/estados_financieros_patente.js') ?>"></script>
 <script src="<?= $base ?>/js/modulos/asientos_pendientes.js?v=<?= asset_ver('/js/modulos/asientos_pendientes.js') ?>"></script>

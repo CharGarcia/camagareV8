@@ -166,6 +166,7 @@ class CierreEjercicioService
 
         $errores = [];
         $avisos  = [];
+        $pasos   = []; // dónde se corrige cada error: la pantalla ofrece el acceso directo
         $eliminadas = []; // cuentas borradas del plan que aún tienen saldo: ningún asiento puede usarlas
 
         // 0. Una apertura del año siguiente que no generó este módulo se sumaría a la nuestra y
@@ -176,6 +177,14 @@ class CierreEjercicioService
                 . date('d-m-Y', strtotime((string) $a['fecha_asiento'])) . ($a['estado'] === 'borrador' ? ' (borrador)' : '')), $ajenas);
             $errores[] = 'Ya existe un asiento de apertura del año ' . ($anio + 1) . ': ' . implode(', ', $lista)
                 . '. El cierre genera su propia apertura y los saldos iniciales quedarían duplicados. Anúlelo en Asientos Contables y vuelva a calcular.';
+            $pasos['aperturas'] = true;
+        }
+        $posibles = $this->repo->getPosiblesAperturas($idEmpresa, $fa);
+        if ($posibles) {
+            $lista = array_map(static fn($a) => trim(($a['numero_comprobante'] ?: '#' . $a['id']) . ' del '
+                . date('d-m-Y', strtotime((string) $a['fecha_asiento']))), $posibles);
+            $avisos[] = 'Hay asientos de ' . ($anio + 1) . ' que parecen saldos iniciales registrados como diario: ' . implode(', ', $lista)
+                . '. Si lo son, los saldos quedarían duplicados: anúlelos antes de generar el cierre.';
         }
 
         // Un período abierto que empieza antes del año o termina después no se puede cerrar solo
@@ -184,6 +193,7 @@ class CierreEjercicioService
             $errores[] = 'El período "' . $p['nombre'] . '" (' . date('d-m-Y', strtotime((string) $p['fecha_inicial'])) . ' a '
                 . date('d-m-Y', strtotime((string) $p['fecha_final'])) . ") está abierto y cruza el inicio o el fin de {$anio}. "
                 . 'Ajuste sus fechas en Periodos Contables para que quede dentro de un solo año.';
+            $pasos['periodos'] = true;
         }
 
         // El año se cierra desde el punto de partida si cae dentro de él (la empresa empezó a
@@ -213,6 +223,7 @@ class CierreEjercicioService
             $cta = $resultado > 0 ? $ctaUtilidad : $ctaPerdida;
             if ($cta === null) {
                 $errores[] = 'Configure la cuenta de Utilidad y/o Pérdida del Ejercicio en Configuración Contable → Cierre del Ejercicio.';
+                $pasos['cuentas'] = true;
             } else {
                 $lineasCierre[] = $this->linea($cta, $resultado < 0 ? -$resultado : 0.0, $resultado > 0 ? $resultado : 0.0,
                     ($resultado > 0 ? 'Utilidad' : 'Pérdida') . " del ejercicio {$anio}");
@@ -247,11 +258,13 @@ class CierreEjercicioService
         if (abs($descuadre) >= 0.01) {
             $errores[] = 'La contabilidad hasta el 31-12-' . $anio . ' no cuadra por ' . number_format($descuadre, 2, ',', '.')
                 . ': hay asientos descuadrados. Revíselos en Auditoría Contable o en el Balance de Comprobación antes de cerrar.';
+            $pasos['descuadre'] = true;
         }
         if (abs($aTrasladar) >= 0.005) {
             $cta = $aTrasladar > 0 ? $ctaUtilAcum : $ctaPerdAcum;
             if ($cta === null) {
                 $errores[] = 'Configure la cuenta de Utilidades y/o Pérdidas Acumuladas en Configuración Contable → Cierre del Ejercicio.';
+                $pasos['cuentas'] = true;
             } else {
                 $lineasApertura[] = $this->linea($cta, $aTrasladar < 0 ? -$aTrasladar : 0.0, $aTrasladar > 0 ? $aTrasladar : 0.0,
                     'Resultado acumulado al 31-12-' . $anio);
@@ -282,6 +295,7 @@ class CierreEjercicioService
             $lista = array_map(static fn($c) => $c['codigo'] . ' ' . $c['nombre'] . ' (' . number_format($c['saldo'], 2, ',', '.') . ')', $eliminadas);
             $errores[] = 'Estas cuentas están eliminadas del Plan de Cuentas pero tienen saldo: ' . implode('; ', $lista)
                 . '. Reactívelas en el Plan de Cuentas, o traslade su saldo a otra cuenta con un asiento, antes de cerrar.';
+            $pasos['plan'] = true;
         }
         if (empty($lineasCierre) && empty($lineasApertura)) {
             $errores[] = "No hay movimientos contabilizados de producción hasta el 31-12-{$anio}.";
@@ -315,6 +329,9 @@ class CierreEjercicioService
             'total_patrimonio'   => $patrimonio,
             'errores'            => $errores,
             'avisos'             => $avisos,
+            'pasos'              => array_keys($pasos),
+            'aperturas_ajenas'   => array_map(static fn($a) => ['id' => (int) $a['id'], 'numero' => (string) ($a['numero_comprobante'] ?: '#' . $a['id'])], $ajenas),
+            'posibles_aperturas' => array_map(static fn($a) => ['id' => (int) $a['id'], 'numero' => (string) ($a['numero_comprobante'] ?: '#' . $a['id'])], $posibles),
         ];
     }
 
