@@ -67,24 +67,38 @@
                     </div>
 
                     <!-- Pestañas -->
-                    <ul class="nav nav-tabs px-3 pt-2 bg-light border-bottom-0" id="tabsRetencion" role="tablist">
-                        <li class="nav-item">
-                            <a class="nav-link active py-2 small" id="retv-tab-general-btn" data-bs-toggle="tab" href="#retv-tab-general" role="tab" style="white-space:nowrap;">
-                                <i class="fa-solid fa-file-lines me-1"></i>General
-                            </a>
-                        </li>
-                        <?php if (\App\Helpers\AsientoPestana::puedeVer()): // solo con acceso a Contabilidad → Asientos Contables ?>
-                        <li class="nav-item">
-                            <a class="nav-link py-2 small" id="retv-tab-asiento-btn" data-bs-toggle="tab" href="#retv-tab-asiento" role="tab" style="white-space:nowrap;">
-                                <i class="fa-solid fa-calculator me-1"></i>Asiento contable
-                            </a>
-                        </li>
+                    <?php $verAsientoRetv = \App\Helpers\AsientoPestana::puedeVer(); // solo con acceso a Contabilidad → Asientos Contables ?>
+                    <div class="d-flex align-items-center bg-light px-3 pt-2">
+                        <ul class="nav nav-tabs border-bottom-0 flex-grow-1 tab-pestaña" id="tabsRetencion" role="tablist">
+                            <li class="nav-item">
+                                <a class="nav-link active py-2 small" id="retv-tab-general-btn" data-bs-toggle="tab" data-bs-target="#retv-tab-general" href="#retv-tab-general" role="tab" style="white-space:nowrap;">
+                                    <i class="bi bi-receipt me-1"></i> Retención
+                                </a>
+                            </li>
+                            <?php if ($verAsientoRetv): ?>
+                            <li class="nav-item">
+                                <a class="nav-link py-2 small" id="retv-tab-asiento-btn" data-bs-toggle="tab" data-bs-target="#retv-tab-asiento" href="#retv-tab-asiento" role="tab" style="white-space:nowrap;">
+                                    <i class="bi bi-calculator me-1"></i> Asiento contable
+                                </a>
+                            </li>
+                            <?php endif; ?>
+                            <?php // Pestaña Información (pieza común, solo niveles 2 y 3): ver App\Helpers\InformacionRegistro. ?>
+                            <?= \App\Helpers\InformacionRegistro::boton('retv', 'py-2 small') ?>
+                        </ul>
+                        <?php
+                        // Mostrar/ocultar pestañas por usuario. Solo se ofrecen las que el usuario puede
+                        // ver; el <style> que las oculta lo pinta index.php (renderEstilosPestanasOcultas).
+                        $pestanasRetv = ($verAsientoRetv ? ['retv-tab-asiento' => 'Asiento contable'] : [])
+                            + \App\Helpers\InformacionRegistro::pestanaConfigurable('retv');
+                        ?>
+                        <?php if ($pestanasRetv): ?>
+                        <div class="ms-auto pb-1">
+                            <?= \App\Helpers\PreferenciasHelper::renderDropdownPestanas($pestanasRetv, $vistaConfig ?? [], $rutaModulo) ?>
+                        </div>
                         <?php endif; ?>
-                        <?php // Pestaña Información (pieza común, solo niveles 2 y 3): ver App\Helpers\InformacionRegistro. ?>
-                        <?= \App\Helpers\InformacionRegistro::boton('retv', 'py-2 small') ?>
-                    </ul>
+                    </div>
 
-                    <div class="tab-content border-top">
+                    <div class="tab-content border-top px-3 py-3">
                     <!-- Pestaña Información (solo lectura) -->
                     <?= \App\Helpers\InformacionRegistro::panel('retv', 'modulos/retenciones_ventas', 'retv_id') ?>
 
@@ -134,25 +148,36 @@
                                         style="z-index:1050;width:100%;max-height:250px;overflow-y:auto;top:55px;"></div>
                                 </div>
                             </div>
+
+                            <!-- Información extra del cliente (oculta hasta seleccionar) -->
+                            <div id="retv_cliente_info" class="mt-2 small text-muted d-none">
+                                <div class="d-flex flex-wrap gap-3 px-2">
+                                    <span><i class="fa-solid fa-id-card me-1"></i><span id="retv_lbl_cliente_ruc"></span></span>
+                                    <span><i class="fa-solid fa-location-dot me-1"></i><span id="retv_lbl_cliente_direccion"></span></span>
+                                    <span><i class="fa-solid fa-envelope me-1"></i><span id="retv_lbl_cliente_email"></span></span>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Líneas de Retención -->
                         <div class="px-3 py-2">
                             <div class="border rounded-3 overflow-hidden bg-white shadow-sm">
                                 <div class="table-responsive" style="max-height:350px;">
-                                    <table class="table table-sm table-detalle mb-0 text-nowrap">
+                                    <?php // Ancho fijo por columna: sin esto, el <select> del tipo de documento ensancha
+                                          // la tabla con su opción más larga y aplasta el concepto. ?>
+                                    <table class="table table-sm table-detalle mb-0 text-nowrap" style="table-layout:fixed;min-width:1000px;">
                                         <thead>
                                             <tr class="table-light border-bottom">
-                                                <th class="ps-2 py-2 small fw-bold text-muted" style="width:14%;">Tipo Comprobante</th>
-                                                <th class="py-2 small fw-bold text-muted" style="width:14%;">Doc. Sustento</th>
-                                                <th class="py-2 small fw-bold text-muted" style="width:10%;">Fecha Doc.</th>
-                                                <th class="py-2 small fw-bold text-muted" style="width:8%;">Código</th>
-                                                <th class="py-2 small fw-bold text-muted" style="width:20%;">Concepto</th>
-                                                <th class="py-2 small fw-bold text-muted" style="width:8%;">Impuesto</th>
-                                                <th class="py-2 small fw-bold text-muted text-end" style="width:13%;">Base Imponible</th>
-                                                <th class="py-2 small fw-bold text-muted text-center" style="width:7%;">% Ret.</th>
-                                                <th class="py-2 small fw-bold text-muted text-end pe-3" style="width:12%;">Valor Ret.</th>
-                                                <th style="width:35px;"></th>
+                                                <th class="ps-3 py-2 small fw-bold text-muted" style="width:130px;">Tipo Doc.</th>
+                                                <th class="py-2 small fw-bold text-muted" style="width:140px;">Doc. Sustento</th>
+                                                <th class="py-2 small fw-bold text-muted" style="width:115px;">Fecha Doc.</th>
+                                                <th class="py-2 small fw-bold text-muted" style="width:70px;">Código</th>
+                                                <th class="py-2 small fw-bold text-muted">Concepto</th>
+                                                <th class="py-2 small fw-bold text-muted text-center" style="width:75px;">Impuesto</th>
+                                                <th class="py-2 small fw-bold text-muted text-end" style="width:115px;">Base Imponible</th>
+                                                <th class="py-2 small fw-bold text-muted text-center" style="width:65px;">% Ret.</th>
+                                                <th class="py-2 small fw-bold text-muted text-end pe-2" style="width:95px;">Valor Ret.</th>
+                                                <th style="width:40px;"></th>
                                             </tr>
                                         </thead>
                                         <tbody id="retv_lineas_body">
@@ -177,11 +202,11 @@
 
                         <!-- Totales -->
                         <div class="px-3 py-1 border-top bg-light">
-                            <div class="row g-2 align-items-center">
-                                <div class="col-md-8">
-                                    <div id="retv_access_key_container" class="d-none">
-                                        <div class="small text-muted mb-1 fw-bold"><i class="fa-solid fa-key me-1"></i>CLAVE DE ACCESO:</div>
-                                        <div id="retv_access_key" class="font-monospace small bg-white border rounded px-2 py-1 text-break"></div>
+                            <div class="row g-2 justify-content-between align-items-start">
+                                <div class="col-md-6">
+                                    <div id="retv_access_key_container" class="bg-white border rounded p-2 shadow-sm d-none" style="font-size:0.78rem;">
+                                        <div class="fw-bold text-muted mb-1"><i class="fa-solid fa-key me-1"></i>Clave de acceso</div>
+                                        <div id="retv_access_key" class="font-monospace text-break"></div>
                                     </div>
                                 </div>
                                 <div class="col-md-4">

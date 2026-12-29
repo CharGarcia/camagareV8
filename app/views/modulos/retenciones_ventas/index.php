@@ -35,6 +35,7 @@ $to   = $total > 0 ? min($page * $perPage, $total) : 0;
     .retv-row { cursor: pointer; }
     .retv-row:hover { background-color: rgba(0,0,0,.04); }
     .modal-retv .modal-header { background-color: #f8f9fa; border-bottom: 1px solid #dee2e6; padding: 0.75rem 1rem; }
+    .modal-retv .nav-tabs .nav-link { font-size: 0.875rem; }
     .modal-retv .modal-body { padding: 0 !important; }
     .modal-retv label { font-size: 0.85rem; font-weight: 600; color: #495057; margin-bottom: 3px !important; }
 </style>

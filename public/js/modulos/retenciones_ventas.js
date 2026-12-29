@@ -643,6 +643,10 @@
         const tbody = document.getElementById('retv_lineas_body');
         if (!tbody) return;
 
+        // Antes del retorno por lista vacía: si no, quedaba el conteo de la retención anterior.
+        const countEl = document.getElementById('retv_count_items');
+        if (countEl) countEl.textContent = lineasData.length;
+
         if (lineasData.length === 0) {
             tbody.innerHTML = `<tr id="retv_lineas_empty"><td colspan="10" class="text-center py-4 text-muted">
                 <i class="fa-regular fa-file-lines d-block mb-1"></i>Agregue al menos una línea de retención.</td></tr>`;
@@ -652,12 +656,14 @@
         const soloLectura = !!window._RETV_soloLectura;
         const ro          = soloLectura ? 'disabled' : '';
 
+        // Mismo estilo que Retenciones en Compras: texto de color, sin badge.
         const impLabel = (cod) => {
             const c = String(cod || '').toUpperCase().trim();
-            if (c === 'IVA'   || c === '2') return '<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 small">IVA</span>';
-            if (c === 'ISD'   || c === '6' || c === '3') return '<span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 small">ISD</span>';
-            return '<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 small">RENTA</span>';
+            if (c === 'IVA' || c === '2') return '<span class="small fw-bold text-primary">IVA</span>';
+            if (c === 'ISD' || c === '6' || c === '3') return '<span class="small fw-bold text-warning">ISD</span>';
+            return '<span class="small fw-bold text-success">Renta</span>';
         };
+        const attr = (v) => escHtml(v).replace(/"/g, '&quot;');
 
 
         tbody.innerHTML = lineasData.map((l, i) => {
@@ -680,7 +686,7 @@
                 <!-- Tipo Comprobante -->
                 <td class="p-0">
                     <select class="form-select form-select-sm border-0 bg-transparent"
-                            style="padding:0 4px;height:28px;font-size:0.75rem;"
+                            style="padding:0 20px 0 8px;height:28px;font-size:0.78rem;text-overflow:ellipsis;"
                             onchange="window.RETV_onLineCambio(${i},'cod_doc_sustento',this.value)" ${ro}>
                         ${options}
                     </select>
@@ -703,7 +709,7 @@
                 <!-- Código Retención -->
                 <td class="p-0" style="position:relative;">
                     <input type="text" class="form-control form-control-sm border-0 bg-transparent"
-                           style="padding:0 4px;height:28px;font-size:0.78rem;" placeholder="Cód."
+                           style="padding:0 4px;height:28px;font-size:0.78rem;" placeholder="Código"
                            value="${escHtml(l.codigo_retencion)}" ${ro}
                            oninput="window.RETV_onLineCambio(${i},'codigo_retencion',this.value)"
                            onfocus="${soloLectura ? '' : `window.RETV_buscarCodigoSri(${i},'codigo')`}">
@@ -711,13 +717,13 @@
                 <!-- Concepto -->
                 <td class="p-0" style="position:relative;">
                     <input type="text" class="form-control form-control-sm border-0 bg-transparent"
-                           style="padding:0 4px;height:28px;font-size:0.78rem;" placeholder="Concepto..."
+                           style="padding:0 4px;height:28px;font-size:0.78rem;" placeholder="Concepto de retención..." title="${attr(l.concepto || '')}"
                            value="${escHtml(l.concepto || '')}" ${ro}
                            oninput="window.RETV_onLineCambio(${i},'concepto',this.value)"
                            onfocus="${soloLectura ? '' : `window.RETV_buscarCodigoSri(${i},'concepto')`}">
                 </td>
                 <!-- Impuesto -->
-                <td class="p-0 align-middle text-center" style="font-size:0.75rem;">
+                <td class="p-0 align-middle text-center">
                     ${impLabel(l.codigo_impuesto)}
                 </td>
                 <!-- Base Imponible -->
@@ -741,15 +747,12 @@
                 </td>
                 <!-- Eliminar -->
                 <td class="p-0 text-center">
-                    ${soloLectura ? '' : `<button type="button" class="btn btn-link btn-sm text-danger p-0" onclick="window.RETV_eliminarLinea(${i})" title="Eliminar línea">
-                        <i class="fa-solid fa-trash" style="font-size:0.75rem;"></i>
+                    ${soloLectura ? '' : `<button type="button" class="btn btn-link btn-sm text-danger p-0" onclick="window.RETV_eliminarLinea(${i})" title="Eliminar">
+                        <i class="fa-solid fa-xmark"></i>
                     </button>`}
                 </td>
             </tr>`;
         }).join('');
-
-        const countEl = document.getElementById('retv_count_items');
-        if (countEl) countEl.textContent = lineasData.length;
     }
 
     // ── TOTALES ──────────────────────────────────────────────────────────────────
@@ -825,6 +828,8 @@
         const lblDir = document.getElementById('retv_lbl_cliente_direccion');
         if (lblRuc) lblRuc.textContent = cab.cliente_identificacion || '—';
         if (lblDir) lblDir.textContent = cab.cliente_direccion || '—';
+        const lblEmail = document.getElementById('retv_lbl_cliente_email');
+        if (lblEmail) lblEmail.textContent = cab.cliente_email || '—';
         const infoCliente = document.getElementById('retv_cliente_info');
         if (infoCliente) infoCliente.classList.remove('d-none');
 
@@ -919,7 +924,7 @@
         const form = document.getElementById('formRetencionVenta');
         if (form) form.reset();
 
-        // Siempre abrir en la pestaña "General": Bootstrap conserva la última
+        // Siempre abrir en la pestaña "Retención": Bootstrap conserva la última
         // pestaña activa (Asiento contable) entre aperturas del modal.
         const tabGeneral = document.getElementById('retv-tab-general-btn');
         if (tabGeneral && typeof bootstrap !== 'undefined') {
@@ -955,6 +960,8 @@
         const lblDir = document.getElementById('retv_lbl_cliente_direccion');
         if (lblRuc) lblRuc.textContent = item.identificacion || item.ruc || '—';
         if (lblDir) lblDir.textContent = item.direccion || '—';
+        const lblEmail = document.getElementById('retv_lbl_cliente_email');
+        if (lblEmail) lblEmail.textContent = item.email || '—';
         el.classList.remove('d-none');
     }
 
