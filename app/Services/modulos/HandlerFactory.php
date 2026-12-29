@@ -62,6 +62,14 @@ class HandlerFactory
 
         $accionesDoc = self::accionesDocumento();
 
+        // DocumentosHandler solo procesa facturas de venta. Los módulos con 'oculto' no se ofrecen al
+        // crear, pero siguen en el catálogo para abrir, pausar o eliminar las tareas ya guardadas.
+        // Al implementar un módulo en el handler: quitarle 'oculto' y devolverle $accionesDoc.
+        $accionesNoDisponibles = array_map(
+            static fn(array $a): array => ['descripcion' => 'Todavía no está disponible para este módulo: la tarea se ejecuta, pero no envía ningún documento.'] + $a,
+            $accionesDoc
+        );
+
         self::$catalogo = [
 
             'facturas_venta' => [
@@ -73,25 +81,29 @@ class HandlerFactory
             'retenciones_compras' => [
                 'label'   => 'Retenciones en compras',
                 'icono'   => 'fa-file-contract',
-                'acciones' => $accionesDoc,
+                'oculto'  => true,
+                'acciones' => $accionesNoDisponibles,
             ],
 
             'notas_credito' => [
                 'label'   => 'Notas de crédito',
                 'icono'   => 'fa-file-minus',
-                'acciones' => $accionesDoc,
+                'oculto'  => true,
+                'acciones' => $accionesNoDisponibles,
             ],
 
             'liquidaciones_compras' => [
                 'label'   => 'Liquidaciones en compras',
                 'icono'   => 'fa-file-alt',
-                'acciones' => $accionesDoc,
+                'oculto'  => true,
+                'acciones' => $accionesNoDisponibles,
             ],
 
             'guias_remision' => [
                 'label'   => 'Guías de remisión',
                 'icono'   => 'fa-truck',
-                'acciones' => $accionesDoc,
+                'oculto'  => true,
+                'acciones' => $accionesNoDisponibles,
             ],
 
             'whatsapp' => [
@@ -425,10 +437,16 @@ class HandlerFactory
     public static function getModulosDisponibles(): array
     {
         return array_map(
-            fn($key, $m) => ['key' => $key, 'label' => $m['label'], 'icono' => $m['icono']],
+            fn($key, $m) => ['key' => $key, 'label' => $m['label'], 'icono' => $m['icono'], 'oculto' => !empty($m['oculto'])],
             array_keys(self::getCatalogo()),
             self::getCatalogo()
         );
+    }
+
+    /** true si el módulo no se ofrece para tareas nuevas (su handler todavía no lo procesa). */
+    public static function estaOculto(string $modulo): bool
+    {
+        return !empty(self::getCatalogo()[$modulo]['oculto']);
     }
 
     public static function getAccionesPorModulo(string $modulo): array

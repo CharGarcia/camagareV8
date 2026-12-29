@@ -78,6 +78,8 @@ class AutomatizacionesService
     public function crear(array $data, int $idEmpresa, int $idUsuario): int
     {
         $this->rules->validar($data);
+        $modulo = trim($data['modulo']);
+        $this->rules->validarModuloDisponible(HandlerFactory::estaOculto($modulo), $modulo);
 
         $params = $this->prepararParams($data, $idEmpresa, $idUsuario, false);
 
@@ -101,6 +103,8 @@ class AutomatizacionesService
         if ($anterior === null) {
             throw new \RuntimeException('Automatización no encontrada.');
         }
+        $modulo = trim($data['modulo']);
+        $this->rules->validarModuloDisponible(HandlerFactory::estaOculto($modulo), $modulo, (string) $anterior['modulo']);
 
         $params = $this->prepararParams($data, $idEmpresa, $idUsuario, true);
 

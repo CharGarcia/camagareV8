@@ -45,7 +45,7 @@ $urlBaseAuto = BASE_URL . '/modulos/automatizaciones';
                         <select id="auto_modulo" class="form-select form-select-sm" onchange="AUTO_cargarAcciones()">
                             <option value="">— Seleccione módulo —</option>
                             <?php foreach ($modulos ?? [] as $m): ?>
-                                <option value="<?= htmlspecialchars($m['key']) ?>"><?= htmlspecialchars($m['label']) ?></option>
+                                <option value="<?= htmlspecialchars($m['key']) ?>"<?= !empty($m['oculto']) ? ' hidden disabled' : '' ?>><?= htmlspecialchars($m['label']) ?></option>
                             <?php endforeach; ?>
                         </select>
                         <div class="form-text" style="font-size:0.75rem;">Sobre qué tipo de documento o proceso actúa la tarea.</div>

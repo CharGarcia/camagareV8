@@ -47,6 +47,14 @@ class AutomatizacionesRules
         }
     }
 
+    /** No permite tareas nuevas (ni cambiar una existente) a un módulo que todavía no se procesa. */
+    public function validarModuloDisponible(bool $oculto, string $modulo, ?string $moduloAnterior = null): void
+    {
+        if ($oculto && $modulo !== $moduloAnterior) {
+            throw new \InvalidArgumentException('Las tareas automáticas todavía no están disponibles para ese módulo.');
+        }
+    }
+
     private function validarCronExpression(string $expr): bool
     {
         $partes = preg_split('/\s+/', trim($expr));

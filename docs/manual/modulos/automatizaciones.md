@@ -6,7 +6,7 @@ ruta_modulo: modulos/automatizaciones
 tipo: modulo
 visibilidad: todos
 etiquetas: automatizaciones, automatizacion, tareas programadas, tarea programada, programar, cron, robot, automatico, automatica, ejecutar solo, ejecutar ahora, frecuencia, cada dia, diario, semanal, mensual, cada hora, cada minutos, horario, proxima ejecucion, ultima ejecucion, historial de ejecuciones, enviar al sri automatico, enviar facturas al sri, enviar correo automatico, reenviar correos, correo duplicado, estado de cuenta automatico, cobranza automatica, recordatorio de pago, aviso whatsapp, mensajes no leidos, aviso iva, iva a pagar, rol de pagos automatico, quincena, nomina semanal, suscripciones, facturacion recurrente, generar facturas suscripciones, cobro nuvei, aviso de vencimiento, devengar ingresos, car wash, recordatorio de cita, cambio de aceite, aviso de mantenimiento, plantilla whatsapp, asistente whatsapp, reporte por whatsapp, reporte programado, reporte diario, reporte semanal
-version: 1.1
+version: 1.2
 orden: 0
 estado: activo
 ---
@@ -123,10 +123,6 @@ va el valor que trae cada opción por defecto.
 |--------|-------|----------|----------|
 | Facturas de venta | Enviar al SRI | Autoriza y envía al SRI todos los documentos en estado borrador | Ninguna. |
 | Facturas de venta | Enviar correo | Envía por email todos los documentos autorizados con correo pendiente | **Reintentar los que fallaron antes** (activado). |
-| Retenciones en compras | Enviar al SRI / Enviar correo | Mismas acciones que en Facturas de venta. | Las mismas. |
-| Notas de crédito | Enviar al SRI / Enviar correo | Mismas acciones que en Facturas de venta. | Las mismas. |
-| Liquidaciones en compras | Enviar al SRI / Enviar correo | Mismas acciones que en Facturas de venta. | Las mismas. |
-| Guías de remisión | Enviar al SRI / Enviar correo | Mismas acciones que en Facturas de venta. | Las mismas. |
 | Avisos de WhatsApp | Avisar mensajes no leídos | Envía un aviso (por WhatsApp) a los números configurados cuando hay chats con mensajes sin leer durante más del umbral definido en la configuración de WhatsApp. | Ninguna: todo se toma de la configuración de WhatsApp. |
 | Declaración de IVA | Avisar IVA a pagar (Correo) | Calcula el IVA a pagar del período (por defecto el mes en curso, acumulado hasta la fecha) y envía un correo con el desglose: IVA en ventas, crédito tributario, retenciones y total a pagar. Útil para decidir a tiempo si conviene registrar más compras (crédito) antes del cierre del mes. | **Período a calcular**: Mes en curso (aún abierto, hasta hoy) o Mes anterior (ya cerrado, a declarar) (Mes en curso). **Correos de destino (opcional)**: si queda vacío se usa el correo de la empresa. **Asunto del correo** (`IVA a pagar {periodo}: {iva_a_pagar}`). **Mensaje (antes del desglose)**. Etiquetas: `{empresa} {periodo} {iva_ventas} {credito_tributario} {credito_anterior} {retenciones} {retenciones_efectuadas} {iva_a_pagar} {saldo_favor} {fecha_limite}`. |
 | Car-Wash | Recordatorio de próxima cita (Correo) | Envía un correo a los clientes cuyo vehículo tiene la próxima cita (fijada en la orden de Car-Wash) dentro de los días indicados. Cada cita se avisa una sola vez, así que puede programarse a diario. Destinatario: el correo del vehículo o, si no tiene, el del cliente de la orden. | **Avisar con cuántos días de anticipación** (1; 0 = solo las citas de hoy). **Asunto del correo** (`Recordatorio de su próxima cita - {empresa}`). **Mensaje**. Etiquetas: `{cliente} {placa} {marca} {fecha_cita} {empresa} {orden} {motivo}`. |
@@ -147,12 +143,11 @@ va el valor que trae cada opción por defecto.
 | Asistente WhatsApp | Enviar reporte por WhatsApp | Genera un reporte (Ventas, Compras, Cuentas por cobrar o por pagar, en la vista elegida) con los permisos de **quien creó la automatización** y se lo envía **solo a él**, a su celular vinculado al asistente. Cobra 2 créditos del asistente (4 si va con plantilla). Ver [Asistente WhatsApp](modulos/asistente-whatsapp-config). | **Reporte** (Reporte de Ventas — detallado). **Período**: Ayer, Hoy, Semana anterior, Mes en curso o Mes anterior (Ayer). **Formato**: Excel o PDF (Excel). **Plantilla de WhatsApp**: solo para el número propio de la empresa, cuando el usuario no escribió al asistente en las últimas 24 horas; con encabezado de documento y {{1}} reporte, {{2}} período, {{3}} empresa. |
 | Suscripciones | Enviar aviso de vencimiento (WhatsApp) | Envía un WhatsApp a los clientes cuya suscripción vence en exactamente N días, usando una plantilla aprobada por Meta. El mensaje lo define la plantilla; sus variables se rellenan automáticamente EN ESTE ORDEN: {{1}}=cliente, {{2}}=fecha de vencimiento, {{3}}=días, {{4}}=periodicidad, {{5}}=empresa. | **Avisar con anticipación (días)** (5). **Plantilla de WhatsApp**. |
 
-> **Importante:** aunque *Enviar al SRI* y *Enviar correo* aparecen en Retenciones
-> en compras, Notas de crédito, Liquidaciones en compras y Guías de remisión, por
-> ahora solo trabajan en **Facturas de venta**. En los demás módulos la ejecución
-> termina con el mensaje *«El envío automático al SRI por ahora solo está
-> disponible para Facturas de venta.»* o *«El envío de correo automático por ahora
-> solo está disponible para Facturas de venta.»*
+> **Importante:** el envío automático al SRI y por correo solo está disponible para
+> **Facturas de venta**. Retenciones en compras, Notas de crédito, Liquidaciones en
+> compras y Guías de remisión no aparecen en la lista de módulos: envíe esos
+> documentos desde su propia pantalla. Si ya tenía una tarea creada para alguno de
+> ellos, puede abrirla, pausarla o eliminarla, pero no envía ningún documento.
 
 ### Detalles de algunas tareas
 
@@ -255,6 +250,8 @@ había nada pendiente o que falta elegir la plantilla).
   obligatorio.»**: falta completar ese dato antes de guardar.
 - **«No se puede guardar»** (envío automático de correo): ver la regla de correo
   duplicado más arriba.
+- **«Las tareas automáticas todavía no están disponibles para ese módulo.»**: por
+  ahora el envío automático solo funciona con Facturas de venta.
 - **«La tarea ya está en ejecución.»**: la automatización se está ejecutando en
   este momento. Espere a que termine y vuelva a intentarlo.
 - **«Debe seleccionar la plantilla de WhatsApp en la automatización.»**: edite la
@@ -284,3 +281,5 @@ había nada pendiente o que falta elegir la plantilla).
 
 - **1.0** — Versión inicial del manual.
 - **1.1** — Nueva tarea *Asistente WhatsApp → Enviar reporte por WhatsApp* (16-12-2026).
+- **1.2** — Retenciones en compras, Notas de crédito, Liquidaciones en compras y Guías
+  de remisión ya no se ofrecen al crear una tarea, porque todavía no envían (29-12-2026).
