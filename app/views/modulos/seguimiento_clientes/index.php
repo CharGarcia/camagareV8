@@ -117,7 +117,7 @@ $filtros = array_merge([$f('situacion', 'Situación', 'bi-funnel', 'select', ['o
                 <a id="btnExportPdf" href="<?= $h(SEG::urlExport('export-pdf', $seccion, $l)) ?>" class="btn btn-outline-danger" title="Descargar PDF"><i class="bi bi-file-earmark-pdf"></i><span class="d-none d-md-inline"> PDF</span></a>
                 <a id="btnExportExcel" href="<?= $h(SEG::urlExport('export-excel', $seccion, $l)) ?>" class="btn btn-outline-success" title="Descargar Excel"><i class="bi bi-file-earmark-spreadsheet"></i><span class="d-none d-md-inline"> Excel</span></a>
                 <?php if ($esAdmin): ?>
-                    <a href="<?= $h($urlBase) ?>/configuracion" class="btn btn-outline-secondary" title="Configuración del seguimiento"><i class="bi bi-gear"></i><span class="d-none d-md-inline"> Configuración</span></a>
+                    <button type="button" class="btn btn-outline-secondary" id="seg-btn-config" title="Configuración del seguimiento"><i class="bi bi-gear"></i><span class="d-none d-md-inline"> Configuración</span></button>
                 <?php endif; ?>
                 <?php if ($seccion === 'llamadas' && !empty($perm['actualizar'])): ?>
                     <button type="button" class="btn btn-outline-secondary" id="seg-btn-generar" title="Buscar clientes a los que ya les toca una llamada"><i class="bi bi-arrow-repeat"></i><span class="d-none d-md-inline"> Actualizar lista</span></button>
@@ -157,6 +157,7 @@ $filtros = array_merge([$f('situacion', 'Situación', 'bi-funnel', 'select', ['o
 </div>
 
 <?php require __DIR__ . '/modales.php'; ?>
+<?php if ($esAdmin) { require __DIR__ . '/modal_configuracion.php'; } ?>
 
 <script>
     window.SEG_CFG = <?= json_encode([
@@ -167,3 +168,4 @@ $filtros = array_merge([$f('situacion', 'Situación', 'bi-funnel', 'select', ['o
 </script>
 <script src="<?= $base ?>/js/components/seguimiento_formulario.js?v=<?= asset_ver('/js/components/seguimiento_formulario.js') ?>"></script>
 <script src="<?= $base ?>/js/modulos/seguimiento_clientes.js?v=<?= asset_ver('/js/modulos/seguimiento_clientes.js') ?>"></script>
+<?php if ($esAdmin): ?><script src="<?= $base ?>/js/modulos/seguimiento_clientes_config.js?v=<?= asset_ver('/js/modulos/seguimiento_clientes_config.js') ?>"></script><?php endif; ?>

@@ -1,30 +1,79 @@
-/** Configuración del seguimiento a clientes: reglas, guion y preguntas. */
+/** Seguimiento a clientes: modal de configuración (reglas, comisión, guion y preguntas). Solo niveles 2 y 3. */
 document.addEventListener('DOMContentLoaded', () => {
     'use strict';
-    const URL_BASE = window.SEG_CONFIG_URL;
-    const f = document.getElementById('sq-form');
-    const modal = new bootstrap.Modal(document.getElementById('modalSegPregunta'));
+    const CFG = window.SEG_CFG;
+    const $ = (id) => document.getElementById(id);
+    const btn = $('seg-btn-config');
+    const f = $('sq-form');
+    if (!btn || !f) return;
+    const cuerpo = $('sc-cuerpo');
+    const guardar = $('sc-guardar');   // no existe sin permiso de Modificar
+    const modal = new bootstrap.Modal($('modalSegConfig'));
+    const elPregunta = $('modalSegPregunta');
+    const modalPregunta = new bootstrap.Modal(elPregunta);
     let ocupado = false;
+
+    async function contenido() {
+        try {
+            const j = await (await fetch(`${CFG.url}/configuracionAjax`)).json();
+            if (j.ok) return j.html;
+            Swal.fire('No se pudo completar', j.mensaje || 'Error desconocido.', 'error');
+        } catch (e) { Swal.fire('Error de conexión', 'No se pudo contactar al servidor.', 'error'); }
+        return null;
+    }
+
+    async function abrirConfig() {
+        if (ocupado) return;
+        ocupado = true;
+        btn.disabled = true;
+        const html = await contenido();
+        ocupado = false;
+        btn.disabled = false;
+        if (html === null) return;
+        cuerpo.innerHTML = html;
+        guardar?.classList.remove('d-none');
+        modal.show();
+    }
+
+    /** Repinta solo la tabla de preguntas: lo escrito en las otras pestañas no se pierde. */
+    async function refrescarPreguntas() {
+        modalPregunta.hide();
+        const html = await contenido();
+        if (html === null) return;
+        const nueva = new DOMParser().parseFromString(html, 'text/html').getElementById('sq-tabla');
+        $('sq-tabla').replaceWith(document.importNode(nueva, true));
+    }
 
     async function enviar(accion, fd, alTerminar) {
         if (ocupado) return;
         ocupado = true;
         try {
-            const j = await (await fetch(`${URL_BASE}/${accion}`, { method: 'POST', body: fd })).json();
+            const j = await (await fetch(`${CFG.url}/${accion}`, { method: 'POST', body: fd })).json();
             if (!j.ok) { Swal.fire('No se pudo completar', j.mensaje || 'Error desconocido.', 'error'); return; }
-            await Swal.fire({ icon: 'success', title: j.mensaje, timer: 1600, showConfirmButton: false });
-            if (alTerminar) alTerminar();
+            await alTerminar();
+            Swal.fire({ icon: 'success', title: j.mensaje, timer: 1600, showConfirmButton: false });
         } catch (e) { Swal.fire('Error de conexión', 'No se pudo contactar al servidor.', 'error'); } finally { ocupado = false; }
+    }
+
+    function guardarConfig() {
+        const form = $('seg-config');
+        const malo = form.querySelector('input:invalid, textarea:invalid, select:invalid');
+        if (malo) {   // el campo puede estar en otra pestaña: se muestra antes de avisar
+            bootstrap.Tab.getOrCreateInstance(cuerpo.querySelector(`[data-bs-target="#${malo.closest('.tab-pane').id}"]`)).show();
+            malo.reportValidity();
+            return;
+        }
+        enviar('guardarConfigAjax', new FormData(form), () => modal.hide());
     }
 
     function porTipo() {
         const t = f.tipo.value;
-        document.getElementById('sq-w-opciones').classList.toggle('d-none', t !== 'opciones');
-        document.getElementById('sq-w-na').classList.toggle('d-none', !t.startsWith('escala'));
+        $('sq-w-opciones').classList.toggle('d-none', t !== 'opciones');
+        $('sq-w-na').classList.toggle('d-none', !t.startsWith('escala'));
     }
 
-    function abrir(p) {
-        if (!window.SEG_CONFIG_EDITA) return;
+    function abrirPregunta(p) {
+        if (!CFG.editar) return;
         f.reset();
         f.elements.id.value = p ? p.id : 0;
         if (p) {
@@ -32,21 +81,32 @@ document.addEventListener('DOMContentLoaded', () => {
             f.elements.obligatoria.checked = p.obligatoria;
         }
         f.querySelectorAll('[name="etapas[]"]').forEach(c => { c.checked = p ? p.etapas.includes(c.value) : true; });
-        document.getElementById('sq-eliminar').classList.toggle('d-none', !p);
+        $('sq-eliminar').classList.toggle('d-none', !p);
         porTipo();
-        modal.show();
+        modalPregunta.show();
     }
 
-    document.getElementById('seg-config').addEventListener('submit', (e) => { e.preventDefault(); enviar('guardarConfigAjax', new FormData(e.target)); });
-    document.getElementById('sq-nueva')?.addEventListener('click', () => abrir(null));
-    document.querySelectorAll('[data-pregunta]').forEach(tr => tr.addEventListener('click', () => abrir(JSON.parse(tr.dataset.pregunta))));
+    btn.addEventListener('click', abrirConfig);
+    guardar?.addEventListener('click', guardarConfig);
+    cuerpo.addEventListener('submit', (e) => { e.preventDefault(); if (guardar && !guardar.classList.contains('d-none')) guardarConfig(); });
+    cuerpo.addEventListener('shown.bs.tab', (e) => guardar?.classList.toggle('d-none', e.target.dataset.bsTarget === '#sc-preguntas'));
+    cuerpo.addEventListener('click', (e) => {
+        if (e.target.closest('#sq-nueva')) { abrirPregunta(null); return; }
+        const tr = e.target.closest('[data-pregunta]');
+        if (tr) abrirPregunta(JSON.parse(tr.dataset.pregunta));
+    });
+    // app.css fija todos los modales en 5060: el de la pregunta va encima del de configuración.
+    elPregunta.addEventListener('show.bs.modal', () => {
+        elPregunta.style.setProperty('z-index', '5080', 'important');
+        setTimeout(() => [...document.querySelectorAll('.modal-backdrop')].pop()?.style.setProperty('z-index', '5075', 'important'), 0);
+    });
     f.tipo.addEventListener('change', porTipo);
-    f.addEventListener('submit', (e) => { e.preventDefault(); enviar('guardarPreguntaAjax', new FormData(f), () => location.reload()); });
-    document.getElementById('sq-eliminar').addEventListener('click', async () => {
+    f.addEventListener('submit', (e) => { e.preventDefault(); enviar('guardarPreguntaAjax', new FormData(f), refrescarPreguntas); });
+    $('sq-eliminar').addEventListener('click', async () => {
         const r = await Swal.fire({ icon: 'warning', title: '¿Eliminar la pregunta?', text: 'Las respuestas ya guardadas se conservan.', showCancelButton: true, confirmButtonText: 'Sí, eliminar', cancelButtonText: 'Volver', confirmButtonColor: '#dc3545' });
         if (!r.isConfirmed) return;
         const fd = new FormData();
         fd.append('id', f.elements.id.value);
-        enviar('eliminarPreguntaAjax', fd, () => location.reload());
+        enviar('eliminarPreguntaAjax', fd, refrescarPreguntas);
     });
 });

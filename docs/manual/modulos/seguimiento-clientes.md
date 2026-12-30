@@ -6,7 +6,7 @@ ruta_modulo: modulos/seguimiento-clientes
 tipo: modulo
 visibilidad: superadmin
 etiquetas: postventa, post venta, llamadas, encuesta, satisfacción, satisfaccion, calificación, nps, asesor, referidos, comisión, recomendar, sugerencias, guion, llamar clientes, fidelización
-version: 1.3
+version: 1.5
 orden: 31
 estado: activo
 ---
@@ -58,24 +58,24 @@ el botón **Actualizar lista**. Entran:
 - Las llamadas periódicas y de quien dejó de usar entran de a **10 por día**, para que la lista no se llene de golpe.
 - Quien pidió no recibir llamadas no vuelve a aparecer.
 
-Todos estos números se cambian en **Configuración**, el botón junto a Excel. Con el botón **Nuevo** se
+Todos estos números se cambian en **Configuración**, el botón junto a Excel, que
+abre una ventana en la misma página. Solo lo ven los niveles 2 y 3. Con el botón **Nuevo** se
 agrega un seguimiento a mano.
 
 ## Filtrar por situación
 
-Al entrar, cada pestaña muestra solo lo que hay por hacer, con el filtro
-**Situación** ya puesto junto al buscador. Para ver otra cosa, abra los filtros
-(el embudo) y elija otra situación. Si quita el filtro, se ve todo.
+Al entrar, cada pestaña muestra todos sus registros. Para ver solo una parte,
+abra los filtros (el embudo) y elija la **Situación**.
 
-| Pestaña | Al entrar | Otras situaciones |
-|---|---|---|
-| Llamadas | Por llamar | Programadas, Formulario enviado, Preguntar por el video, Historial |
-| Pendientes | Abiertos | Falta avisar al cliente, Cerrados |
-| Referidos | En curso | Comisión por pagar, Cerrados |
+| Pestaña | Situaciones |
+|---|---|
+| Llamadas | Por llamar, Programadas, Formulario enviado, Preguntar por el video, Historial |
+| Pendientes | Abiertos, Falta avisar al cliente, Cerrados |
+| Referidos | En curso, Comisión por pagar, Cerrados |
 
 ## Cómo hacer una llamada
 
-1. En **Llamadas**, con la situación **Por llamar**, abra al cliente.
+1. En **Llamadas**, filtre por la situación **Por llamar** y abra al cliente.
 2. Lea la presentación de **Qué decir** y revise el uso y el historial.
 3. Si no pudo hablar, pulse **No contestó**, **Llamar después**, **Número equivocado** o **No desea llamadas**.
 4. Si contestó, pregúntele si responde en ese momento o si prefiere el formulario por WhatsApp o correo.
@@ -160,6 +160,8 @@ ejemplo, un asesor puede ver solo **Llamadas** y quien resuelve problemas, solo
 
 ## Historial de cambios
 
+- **1.5** — Al entrar ya no viene puesto ningún filtro: se ven todos los registros.
+- **1.4** — La configuración se abre en una ventana, sin salir de la página.
 - **1.3** — Los tres listados pasan a ser pestañas, que se pueden ocultar por usuario. Las situaciones pasan a los filtros y **Nuevo** queda arriba a la derecha.
 - **1.2** — Cada listado muestra su nombre, qué contiene y cómo se llena.
 - **1.1** — El botón Configuración pasa junto a Excel.

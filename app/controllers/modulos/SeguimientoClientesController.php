@@ -26,8 +26,8 @@ use App\Services\modulos\SeguimientoClientesService;
 class SeguimientoClientesController extends BaseModuloController
 {
     /**
-     * seccion => ayuda (qué muestra), vacio (cómo se llena), situaciones (filtro «Situación»; la primera viene puesta al
-     * entrar), columnas (clave => etiqueta) y orden de fábrica. El título y el ícono están en PestanasModulo::CATALOGO.
+     * seccion => ayuda (qué muestra), vacio (cómo se llena), situaciones (filtro «Situación»),
+     * columnas (clave => etiqueta) y orden de fábrica. El título y el ícono están en PestanasModulo::CATALOGO.
      */
     public const SECCIONES = [
         'llamadas' => [
@@ -138,8 +138,7 @@ class SeguimientoClientesController extends BaseModuloController
     {
         $def    = self::SECCIONES[$seccion];
         $orden  = OrdenListado::leer($prefs, $def['orden'][0], $def['orden'][1]);
-        // Al entrar sin búsqueda se ve lo que hay por hacer; quitar ese filtro (b vacío) muestra todo.
-        $buscar = is_string($_GET['b'] ?? null) ? trim($_GET['b']) : 'situacion:' . array_key_first($def['situaciones']);
+        $buscar = is_string($_GET['b'] ?? null) ? trim($_GET['b']) : '';
         $page   = max(1, (int) ($_GET['page'] ?? 1));
         $res    = $this->service->listar($seccion, $buscar, $page, $perPage, $orden, $this->filtroAsesor());
         return [
@@ -378,16 +377,28 @@ class SeguimientoClientesController extends BaseModuloController
 
     // ─── Configuración (niveles 2 y 3) ──────────────────────────────────────────
 
-    public function configuracion(): void
+    /** Contenido del modal de configuración, siempre con lo último guardado. */
+    public function configuracionAjax(): void
     {
-        $this->requireEquipo();
+        $this->leerJson(fn (): array => ['html' => $this->configuracionHtml()]);
+    }
+
+    private function configuracionHtml(): string
+    {
         if (!$this->esAdmin()) {
-            $this->redirect(rtrim(BASE_URL, '/') . '/' . $this->getRutaModulo());
+            throw new \InvalidArgumentException('La configuración la ve un administrador.');
         }
-        $this->viewWithLayout('layouts.main', 'modulos/seguimiento_clientes/configuracion', [
-            'titulo' => 'Configuración del seguimiento a clientes', 'rutaModulo' => $this->getRutaModulo(), 'perm' => $this->getPermisos(),
-            'config' => $this->service->getConfig(), 'preguntas' => $this->service->getPreguntas(), 'empresas' => $this->service->empresasVendedoras(),
-        ]);
+        $perm      = $this->getPermisos();
+        $config    = $this->service->getConfig();
+        $preguntas = $this->service->getPreguntas();
+        $empresas  = $this->service->empresasVendedoras();
+        ob_start();
+        try {
+            require MVC_APP . '/views/modulos/seguimiento_clientes/configuracion.php';
+        } finally {
+            $html = (string) ob_get_clean();
+        }
+        return $html;
     }
 
     public function guardarConfigAjax(): void
