@@ -4,7 +4,7 @@ use App\Helpers\Seguimiento;
 ?>
 <!-- ═══ Ficha de llamada ═══ -->
 <div class="modal fade" id="modalSeguimiento" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
-    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-dialog modal-xl">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-white border-bottom py-2 px-3">
                 <h6 class="modal-title fw-bold d-flex align-items-center gap-2 flex-wrap"><i class="bi bi-telephone-outbound text-primary"></i><span id="sg-titulo"></span><span id="sg-estado"></span></h6>
