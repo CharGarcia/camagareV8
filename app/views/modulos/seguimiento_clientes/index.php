@@ -84,9 +84,6 @@ $filtros = match ($seccion) {
         <?php foreach (SEG::SECCIONES as $k => $s): ?>
             <a class="btn <?= $k === $seccion ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= $h($urlBase . ($s['accion'] !== '' ? '/' . $s['accion'] : '')) ?>"><i class="bi <?= $s['icono'] ?> me-1"></i><?= $h($s['titulo']) ?></a>
         <?php endforeach; ?>
-        <?php if ($esAdmin): ?>
-            <a class="btn btn-outline-secondary" href="<?= $h($urlBase) ?>/configuracion"><i class="bi bi-gear me-1"></i>Configuración</a>
-        <?php endif; ?>
     </div>
 </div>
 <ul class="nav nav-pills seg-header mb-2" id="seg-vistas">
@@ -126,6 +123,9 @@ $filtros = match ($seccion) {
                 <?= PreferenciasHelper::renderDropdownColumnas($def['columnas'], $vistaConfig, $pref) ?>
                 <a id="btnExportPdf" href="<?= $h(SEG::urlExport('export-pdf', $seccion, $l)) ?>" class="btn btn-outline-danger" title="Descargar PDF"><i class="bi bi-file-earmark-pdf"></i><span class="d-none d-md-inline"> PDF</span></a>
                 <a id="btnExportExcel" href="<?= $h(SEG::urlExport('export-excel', $seccion, $l)) ?>" class="btn btn-outline-success" title="Descargar Excel"><i class="bi bi-file-earmark-spreadsheet"></i><span class="d-none d-md-inline"> Excel</span></a>
+                <?php if ($esAdmin): ?>
+                    <a href="<?= $h($urlBase) ?>/configuracion" class="btn btn-outline-secondary" title="Configuración del seguimiento"><i class="bi bi-gear"></i><span class="d-none d-md-inline"> Configuración</span></a>
+                <?php endif; ?>
                 <?php if ($seccion === 'llamadas' && !empty($perm['actualizar'])): ?>
                     <button type="button" class="btn btn-outline-secondary" id="seg-btn-generar" title="Buscar clientes a los que ya les toca una llamada"><i class="bi bi-arrow-repeat"></i><span class="d-none d-md-inline"> Actualizar lista</span></button>
                 <?php endif; ?>

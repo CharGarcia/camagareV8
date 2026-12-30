@@ -6,7 +6,7 @@ ruta_modulo: modulos/seguimiento-clientes
 tipo: modulo
 visibilidad: superadmin
 etiquetas: postventa, post venta, llamadas, encuesta, satisfacción, satisfaccion, calificación, nps, asesor, referidos, comisión, recomendar, sugerencias, guion, llamar clientes, fidelización
-version: 1.0
+version: 1.1
 orden: 31
 estado: activo
 ---
@@ -48,7 +48,7 @@ el botón **Actualizar lista**. Entran:
 - Las llamadas periódicas y de quien dejó de usar entran de a **10 por día**, para que la lista no se llene de golpe.
 - Quien pidió no recibir llamadas no vuelve a aparecer.
 
-Todos estos números se cambian en **Configuración**. Con el botón **Nuevo** se
+Todos estos números se cambian en **Configuración**, el botón junto a Excel. Con el botón **Nuevo** se
 agrega un seguimiento a mano.
 
 ## Cómo hacer una llamada
@@ -133,4 +133,5 @@ La configuración, las preguntas y las comisiones son de los niveles 2 y 3.
 
 ## Historial de cambios
 
+- **1.1** — El botón Configuración pasa junto a Excel.
 - **1.0** — Versión inicial.
