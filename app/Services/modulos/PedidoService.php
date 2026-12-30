@@ -154,7 +154,7 @@ class PedidoService {
                     $secuencial = $secRes['formateado'] ?? str_pad((string) ($secRes['secuencial'] ?? 1), 9, '0', STR_PAD_LEFT);
 
                     if ($this->repository->existeSecuencial($id_empresa, $idPuntoEmision, $secuencial, $tipoAmbiente)) {
-                        throw new Exception("El secuencial {$secuencial} ya está en uso para esta serie. Recargue e intente nuevamente.");
+                        throw new Exception(\App\Services\SecuencialService::mensajeRepetido((int) $idPuntoEmision, (int) $id_empresa, 'Pedidos', (string) $secuencial, $cabecera['fecha_pedido'] ?? null));
                     }
                 }
 
@@ -205,7 +205,7 @@ class PedidoService {
                     $stmt->execute($params);
                 } catch (PDOException $e) {
                     if (($e->errorInfo[0] ?? '') === '23505') {
-                        throw new Exception("El secuencial {$secuencial} ya está en uso para esta serie. Recargue e intente nuevamente.");
+                        throw new Exception(\App\Services\SecuencialService::mensajeRepetido((int) $idPuntoEmision, (int) $id_empresa, 'Pedidos', (string) $secuencial, $cabecera['fecha_pedido'] ?? null));
                     }
                     throw $e;
                 }

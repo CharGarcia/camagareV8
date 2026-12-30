@@ -53,6 +53,7 @@ class LiquidacionCompraService
         $db->beginTransaction();
 
         try {
+            \App\Services\SecuencialService::exigirNumeroLibre($data, 'Liquidación de compras o servicios');
             $id = $this->repository->insertCabecera($data);
 
             foreach ($data['detalles'] as $det) {
@@ -484,6 +485,7 @@ class LiquidacionCompraService
         $db->beginTransaction();
 
         try {
+            \App\Services\SecuencialService::exigirNumeroLibre($data, 'Liquidación de compras o servicios', ['id' => $id] + $cabecera);
             $this->repository->updateCabecera($id, $data);
 
             // Reemplazar detalles

@@ -560,7 +560,7 @@ class FacturaVentaService
             (string) $data['secuencial'],
             $excluirId
         )) {
-            throw new \Exception('El número de secuencial ya existe para este punto de emisión. Recargue e intente nuevamente.');
+            throw new \Exception(\App\Services\SecuencialService::mensajeRepetido((int) $data['id_punto_emision'], (int) $data['id_empresa'], 'Facturas de venta', (string) $data['secuencial'], $data['fecha_emision'] ?? null, $excluirId !== null));
         }
     }
 

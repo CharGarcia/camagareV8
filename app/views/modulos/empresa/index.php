@@ -2642,6 +2642,7 @@ $warnIcon = '<i class="bi bi-exclamation-circle-fill text-warning ms-1" title="C
                         ${_secBloqueModo(secId, rawNombre, item.modo_numeracion, item.periodo_reinicio)}
                     `;
                     container.appendChild(div);
+                    _secRevisarInicial(div);
                 }
                 refrescarSelectorTipos();
             }
@@ -2693,6 +2694,41 @@ $warnIcon = '<i class="bi bi-exclamation-circle-fill text-warning ms-1" title="C
                 </select>
             </div>`;
     }
+
+    // Avisa bajo la fila si el número inicial no corresponde al modo elegido (caso típico: escribir
+    // 202400001 para «numerar por año» en modo consecutivo).
+    function _secRevisarInicial(fila) {
+        const valor = parseInt(fila.querySelector('input[name$="[valor]"]')?.value || '0', 10);
+        const modo = fila.querySelector('.sec-modo');
+        let aviso = fila.querySelector('.sec-aviso');
+        if (!modo) { aviso?.remove(); return; }
+        const porFecha = modo.value === 'por_fecha';
+        const mensual = fila.querySelector('.sec-periodo')?.value === 'mensual';
+        let texto = '', boton = '';
+        if (porFecha && valor > (mensual ? 999 : 99999)) {
+            texto = `En este modo el año${mensual ? ' y el mes los' : ' lo'} pone el sistema. Escriba solo el número inicial, normalmente 1.`;
+            boton = 'Poner 1';
+        } else if (!porFecha && valor > 99999999) {
+            texto = 'Parece un número con el año adelante. Así no cambiará al empezar otro año.';
+            boton = 'Numerar por año';
+        }
+        if (!texto) { aviso?.remove(); return; }
+        if (!aviso) {
+            aviso = document.createElement('div');
+            aviso.className = 'sec-aviso small text-warning-emphasis bg-warning bg-opacity-10 border border-warning-subtle rounded p-2 mt-1';
+            fila.appendChild(aviso);
+        }
+        aviso.innerHTML = `<i class="bi bi-exclamation-triangle me-1"></i>${texto} <button type="button" class="btn btn-link btn-sm p-0 align-baseline">${boton}</button>`;
+        aviso.querySelector('button').onclick = () => {
+            fila.querySelector('input[name$="[valor]"]').value = 1;
+            if (!porFecha) { modo.value = 'por_fecha'; fila.querySelector('.sec-periodo').value = 'anual'; _secToggleModo(modo); }
+            _secRevisarInicial(fila);
+        };
+    }
+    ['input', 'change'].forEach(ev => document.getElementById('secuenciales-fields')?.addEventListener(ev, (e) => {
+        const fila = [...e.currentTarget.children].find(f => f.contains(e.target));
+        if (fila) _secRevisarInicial(fila);
+    }));
 
     // Muestra el periodo solo cuando el modo es "por fecha".
     function _secToggleModo(sel) {

@@ -145,7 +145,7 @@ class RetornoCvService
             } catch (\PDOException $e) {
                 // Última línea de defensa: el índice único de la base (uq_retornos_cv_secuencial_activo).
                 if (($e->errorInfo[0] ?? '') === '23505') {
-                    throw new Exception("El número {$numero['serie']}-{$numero['secuencial']} ya está en uso. Vuelva a guardar para tomar el siguiente número libre.");
+                    throw new Exception(\App\Services\SecuencialService::mensajeRepetido((int) $numero['id_punto_emision'], (int) $idEmpresa, self::TIPO_SECUENCIAL, $numero['serie'] . '-' . $numero['secuencial'], $data['fecha_retorno'] ?? null));
                 }
                 throw $e;
             }
@@ -372,7 +372,7 @@ class RetornoCvService
 
         // Pre-check para dar un mensaje entendible en vez del error crudo del índice único.
         if ($this->repository->existeSecuencial($idEmpresa, $idPunto, $secuencial, $tipoAmbiente)) {
-            throw new Exception("El número {$punto['establecimiento']}-{$punto['punto']}-{$secuencial} ya está en uso. Vuelva a guardar para tomar el siguiente número libre.");
+            throw new Exception(\App\Services\SecuencialService::mensajeRepetido($idPunto, $idEmpresa, self::TIPO_SECUENCIAL, $secuencial, $data['fecha_retorno'] ?? null));
         }
 
         return [

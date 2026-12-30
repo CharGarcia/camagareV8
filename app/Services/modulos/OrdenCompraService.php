@@ -150,14 +150,14 @@ class OrdenCompraService
                 (int) $data['id_punto_emision'],
                 (string) $data['secuencial']
             )) {
-                throw new \Exception('El número de secuencial ya existe para este punto de emisión. Recargue e intente nuevamente.');
+                throw new \Exception(\App\Services\SecuencialService::mensajeRepetido((int) $data['id_punto_emision'], (int) $data['id_empresa'], 'Órdenes de compra', (string) $data['secuencial'], $data['fecha_emision'] ?? null));
             }
 
             try {
                 $idOrden = $this->repository->insertar($data);
             } catch (\PDOException $e) {
                 if (($e->errorInfo[0] ?? '') === '23505') {
-                    throw new \Exception('El secuencial ' . $data['secuencial'] . ' ya está en uso para esta serie. Recargue e intente nuevamente.');
+                    throw new \Exception(\App\Services\SecuencialService::mensajeRepetido((int) $data['id_punto_emision'], (int) $data['id_empresa'], 'Órdenes de compra', (string) $data['secuencial'], $data['fecha_emision'] ?? null));
                 }
                 throw $e;
             }

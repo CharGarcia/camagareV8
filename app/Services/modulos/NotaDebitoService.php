@@ -66,6 +66,7 @@ class NotaDebitoService
         try {
             $empresaConfig = $data['empresa_config'] ?? [];
             $data['tipo_ambiente'] = (string) ($empresaConfig['tipo_ambiente'] ?? '1');
+            \App\Services\SecuencialService::exigirNumeroLibre($data, 'Nota de débito');
 
             if (!empty($empresaConfig['ruc'])
                 && !empty($data['establecimiento'])
@@ -249,6 +250,8 @@ class NotaDebitoService
             if ($ndOriginal['estado'] !== 'borrador') {
                 throw new Exception("Solo se pueden editar Notas de Débito en estado borrador.");
             }
+            // El ambiente no cambia al editar: se revisa contra el del documento.
+            \App\Services\SecuencialService::exigirNumeroLibre(['tipo_ambiente' => (string) ($ndOriginal['tipo_ambiente'] ?? '1')] + $data, 'Nota de débito', ['id' => $id] + $ndOriginal);
 
             $empresaConfig = $data['empresa_config'] ?? [];
             if (!empty($empresaConfig['ruc'])

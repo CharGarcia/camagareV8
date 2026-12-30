@@ -67,7 +67,7 @@ class TraspasoService
                 (int) $data['id_punto_emision'],
                 (string) $data['secuencial']
             )) {
-                throw new \Exception('El número de secuencial de traspaso ya existe en la base de datos.');
+                throw new \Exception(\App\Services\SecuencialService::mensajeRepetido((int) $data['id_punto_emision'], (int) $data['id_empresa'], 'Traspasos', (string) $data['secuencial'], $data['fecha_emision'] ?? null));
             }
         }
     }

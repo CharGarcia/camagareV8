@@ -96,7 +96,7 @@ class ProformaService
             $data['secuencial'] = $secuencial;
 
             if ($this->repository->existeSecuencial($idEmpresa, $idEstab, $idPunto, $secuencial)) {
-                throw new \RuntimeException("El secuencial {$secuencial} ya está en uso. Recargue e intente nuevamente.");
+                throw new \RuntimeException(\App\Services\SecuencialService::mensajeRepetido((int) $idPunto, $idEmpresa, 'Proformas', $secuencial, $data['fecha_emision'] ?? null));
             }
 
             // Ítems libres: con el permiso se crean como servicios del catálogo (igual que
@@ -191,7 +191,7 @@ class ProformaService
             $data['secuencial'],
             $id
         )) {
-            throw new \RuntimeException("El secuencial {$data['secuencial']} ya está en uso.");
+            throw new \RuntimeException(\App\Services\SecuencialService::mensajeRepetido((int) $data['id_punto_emision'], $idEmpresa, 'Proformas', (string) $data['secuencial'], null, true));
         }
 
         // Líneas libres que la proforma ya tenía: se conservan aunque hoy la

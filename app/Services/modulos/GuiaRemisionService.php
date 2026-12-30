@@ -53,7 +53,7 @@ class GuiaRemisionService
                 (int) $data['id_punto_emision'],
                 (string) $data['secuencial']
             )) {
-                throw new \Exception('El número de secuencial ya existe para este punto de emisión. Recargue e intente nuevamente.');
+                throw new \Exception(\App\Services\SecuencialService::mensajeRepetido((int) $data['id_punto_emision'], (int) $data['id_empresa'], 'Guía de remisión', (string) $data['secuencial']));
             }
 
             // prepararData arma la clave de acceso con el secuencial: va después de reservarlo.
@@ -163,7 +163,7 @@ class GuiaRemisionService
             (string) $data['secuencial'],
             $id
         )) {
-            throw new \Exception('El número de secuencial ya está en uso por otro documento.');
+            throw new \Exception(\App\Services\SecuencialService::mensajeRepetido((int) $data['id_punto_emision'], (int) $data['id_empresa'], 'Guía de remisión', (string) $data['secuencial'], null, true));
         }
 
         // La clave se regenera en prepararData(); se le pasa la actual para

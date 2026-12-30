@@ -5,8 +5,8 @@ categoria: Configuración de empresa
 ruta_modulo: modulos/empresa
 tipo: modulo
 visibilidad: admin
-etiquetas: empresa, consignaciones, no veo la pestaña inventario, no veo la pestaña consignaciones, pestañas ocultas, columnas de la consignacion, columnas por cliente, personalizar pdf, personalizar comprobante, caducidad por cliente, ocultar columnas del pdf, sugerencias, productos similares, equivalencias, productos equivalentes, sin saldo, sin stock, ventana de sugerencias, datos de la empresa, ruc, suscripcion, suscripcion vencida, vigencia, vencimiento, pago pendiente, aviso de pago, ya pague, enviar comprobante, comprobante de pago, reportar pago, adjuntar pago, transferencia, pago en revision, renovacion, mensualidad, cuota del sistema, establecimiento, punto de emision, logo, logo por punto de emision, logo de la caja, logo por sucursal, otra marca, quitar logo, ambiente, pruebas, produccion, configuracion, correo, email, smtp, envio de correos, cuerpo del correo, asunto, personalizar asunto, asunto con ruc, asunto con numero de factura, asunto con tipo de documento, etiquetas del asunto, plantilla de correo, remitente, documentos legales, acuerdo de uso de datos, contrato de uso del sistema, aceptacion de documentos, documentos firmados, documentos cargados, archivos de la empresa, secuenciales, numeracion, tipos de documento, codDoc, eliminar secuencial, crear secuenciales, agregar todos los faltantes, facturas de reembolso, punto unico por empresa, punto inactivo, eliminar punto de emision con documentos, puntos duplicados, secuencial inicial, numero inicial, hueco, huecos, rellenar hueco, salto de numeracion, siguiente numero, retomar numeracion, presentacion de los items, agrupar items, agrupar por nombre, agrupar por lote, agrupar por nup, agrupar por serie, juntar lineas repetidas, sumar items iguales, mostrar lote en la factura, mostrar caducidad, mostrar unidad de medida, mostrar nup, descripcion del item, tirilla, ticket, impresion termica, modo de numeracion, numeracion por fecha, secuencial por fecha, reiniciar numeracion, reinicio anual, reinicio mensual, numeracion anual, numeracion mensual, correlativo por año, correlativo por mes, empezar de cero cada año, prefijo del año, numero con el año, volver a empezar la numeracion, secuenciales faltantes, numeros faltantes, falta un numero, se salto un numero, quien elimino la factura, quien borro, reporte de huecos, pdf de secuenciales, numeros pendientes de usar, editar descripcion en la factura, cambiar descripcion del producto al facturar, modificar descripcion del item, mis comprobantes, portal de comprobantes, publicar comprobantes, boton ver y descargar todos mis comprobantes
-version: 1.51
+etiquetas: empresa, consignaciones, no veo la pestaña inventario, no veo la pestaña consignaciones, pestañas ocultas, columnas de la consignacion, columnas por cliente, personalizar pdf, personalizar comprobante, caducidad por cliente, ocultar columnas del pdf, sugerencias, productos similares, equivalencias, productos equivalentes, sin saldo, sin stock, ventana de sugerencias, datos de la empresa, ruc, suscripcion, suscripcion vencida, vigencia, vencimiento, pago pendiente, aviso de pago, ya pague, enviar comprobante, comprobante de pago, reportar pago, adjuntar pago, transferencia, pago en revision, renovacion, mensualidad, cuota del sistema, establecimiento, punto de emision, logo, logo por punto de emision, logo de la caja, logo por sucursal, otra marca, quitar logo, ambiente, pruebas, produccion, configuracion, correo, email, smtp, envio de correos, cuerpo del correo, asunto, personalizar asunto, asunto con ruc, asunto con numero de factura, asunto con tipo de documento, etiquetas del asunto, plantilla de correo, remitente, documentos legales, acuerdo de uso de datos, contrato de uso del sistema, aceptacion de documentos, documentos firmados, documentos cargados, archivos de la empresa, secuenciales, numeracion, tipos de documento, codDoc, eliminar secuencial, crear secuenciales, agregar todos los faltantes, facturas de reembolso, punto unico por empresa, punto inactivo, eliminar punto de emision con documentos, puntos duplicados, secuencial inicial, numero inicial, hueco, huecos, rellenar hueco, salto de numeracion, siguiente numero, retomar numeracion, presentacion de los items, agrupar items, agrupar por nombre, agrupar por lote, agrupar por nup, agrupar por serie, juntar lineas repetidas, sumar items iguales, mostrar lote en la factura, mostrar caducidad, mostrar unidad de medida, mostrar nup, descripcion del item, tirilla, ticket, impresion termica, modo de numeracion, numeracion por fecha, secuencial por fecha, reiniciar numeracion, reinicio anual, reinicio mensual, numeracion anual, numeracion mensual, correlativo por año, correlativo por mes, empezar de cero cada año, prefijo del año, numero con el año, volver a empezar la numeracion, secuenciales faltantes, numeros faltantes, falta un numero, se salto un numero, quien elimino la factura, quien borro, reporte de huecos, pdf de secuenciales, numeros pendientes de usar, editar descripcion en la factura, cambiar descripcion del producto al facturar, modificar descripcion del item, mis comprobantes, portal de comprobantes, publicar comprobantes, boton ver y descargar todos mis comprobantes, secuencial repetido, el numero ya esta en uso, secuencial ya existe, corregir secuencial, numerar por año
+version: 1.52
 orden: 5
 estado: activo
 ---
@@ -614,6 +614,21 @@ siquiera aparece.
   de documento** además del que le dio origen, pero no podrá **emitir**
   documentos hasta activarlo desde su botón **editar** (lápiz).
 
+### Si aparece «el número ya está en uso»
+
+El mensaje indica el documento, la serie y qué hacer:
+
+- **Dice cuál es el siguiente número libre**: otra persona usó el número mientras usted tenía el formulario abierto. Vuelva a abrir el documento y guárdelo.
+- **«Hay que corregir el secuencial»**: volver a guardar no sirve. Un administrador debe entrar a esta pestaña, elegir el punto de emisión y poner el **número inicial que indica el mensaje**. Si el documento numera por fecha, comuníquese con soporte.
+- **«Otro documento ya tiene el número»**: aparece al editar. Busque los dos documentos en el listado y revise cuál tiene el número equivocado.
+
+### Numerar por año sin equivocarse
+
+Para obtener números como `202600001`, elija **Por fecha de emisión**, **Anual**, y deje el
+inicial en **1**. El año lo pone el sistema. No escriba `202600001` como inicial: en modo
+consecutivo ese número no cambia al empezar otro año, y en modo por fecha no se permite.
+Si lo escribe, aparece un aviso debajo con un botón para corregirlo; después pulse guardar.
+
 ### PDF de secuenciales faltantes
 
 El botón **Secuenciales faltantes** (arriba a la derecha de los secuenciales del punto) genera un PDF con los números que **faltan** en cada serie y **por qué faltan**. Tiene dos opciones: **Del punto seleccionado** o **De todos los puntos**.
@@ -646,6 +661,7 @@ de taxis.
 
 ## Historial de cambios
 
+- **1.52** — Un inicial como `202400001` en modo consecutivo ya no propone siempre el mismo número. La pantalla avisa si el inicial no corresponde al modo elegido, y el mensaje de número repetido dice en todos los documentos qué corregir.
 - **1.51** — Información General muestra los empleados activos y cuántos permite el plan.
 - **1.50** — Pestaña **Facturación**: *Permitir ingreso de registros libremente* ya no apaga ni bloquea *La facturación afecta al inventario* (ni lotes, caducidad, NUP, stock positivo, unidad de medida y sugerencias). Se pueden usar las dos a la vez: servicios escritos a mano sin stock y productos del catálogo con inventario. Ver *Servicios libres e inventario a la vez*.
 - **1.49** — Nuevo interruptor en la pestaña Configuración Correo: **Publicar mis comprobantes en el portal «Mis comprobantes»** (encendido por defecto). El correo de cada comprobante autorizado lleva el botón *Ver y descargar todos mis comprobantes*.

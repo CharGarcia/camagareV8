@@ -166,7 +166,7 @@ class ServicioExternoService
         $secuencial    = str_pad((string) $data['secuencial'], 9, '0', STR_PAD_LEFT);
 
         if ($this->repository->existeSecuencial($idEmpresa, $idEstab, $idPunto, $secuencial)) {
-            throw new \Exception('El secuencial ya existe para este punto de emisión. Recargue e intente nuevamente.');
+            throw new \Exception(\App\Services\SecuencialService::mensajeRepetido($idPunto, $idEmpresa, 'Ordenes servicio externo', $secuencial, $data['fecha_servicio'] ?? null));
         }
 
         $numeroOrden = ($data['establecimiento'] ?? '') . '-' . ($data['punto_emision'] ?? '') . '-' . $secuencial;

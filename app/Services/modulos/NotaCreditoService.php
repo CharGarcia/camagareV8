@@ -183,6 +183,7 @@ class NotaCreditoService
             // guardaría siempre como '1' y, en producción, no aparecería en el
             // listado (que filtra por el ambiente real de la empresa).
             $data['tipo_ambiente'] = (string) ($empresaConfig['tipo_ambiente'] ?? '1');
+            \App\Services\SecuencialService::exigirNumeroLibre($data, 'Nota de crédito');
 
             if (!empty($empresaConfig['ruc'])
                 && !empty($data['establecimiento'])
@@ -412,6 +413,8 @@ class NotaCreditoService
             if ($ncOriginal['estado'] !== 'borrador') {
                 throw new Exception("Solo se pueden editar Notas de Crédito en estado borrador.");
             }
+            // El ambiente no cambia al editar: se revisa contra el del documento.
+            \App\Services\SecuencialService::exigirNumeroLibre(['tipo_ambiente' => (string) ($ncOriginal['tipo_ambiente'] ?? '1')] + $data, 'Nota de crédito', ['id' => $id] + $ncOriginal);
 
             // Regenerar Clave de Acceso si cambió algo clave
             $empresaConfig = $data['empresa_config'] ?? [];

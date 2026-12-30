@@ -103,7 +103,7 @@ class CambioProductoCvService
 
         // Pre-check para dar un mensaje entendible en vez del error crudo del índice único.
         if ($this->repository->existeSecuencial($idEmpresa, $idPunto, $secuencial, $tipoAmbiente)) {
-            throw new Exception("El número {$punto['establecimiento']}-{$punto['punto']}-{$secuencial} ya está en uso. Vuelva a guardar para tomar el siguiente número libre.");
+            throw new Exception(\App\Services\SecuencialService::mensajeRepetido($idPunto, $idEmpresa, self::TIPO_SECUENCIAL, $secuencial, $data['fecha_cambio'] ?? null));
         }
 
         return [
@@ -283,7 +283,7 @@ class CambioProductoCvService
             } catch (\PDOException $e) {
                 // Última línea de defensa: el índice único (uq_cambios_producto_cv_secuencial_activo).
                 if (($e->errorInfo[0] ?? '') === '23505') {
-                    throw new Exception("El número {$num['serie']}-{$num['secuencial']} ya está en uso. Vuelva a guardar para tomar el siguiente número libre.");
+                    throw new Exception(\App\Services\SecuencialService::mensajeRepetido((int) $num['id_punto_emision'], (int) $idEmpresa, self::TIPO_SECUENCIAL, $num['serie'] . '-' . $num['secuencial'], $data['fecha_cambio'] ?? null));
                 }
                 throw $e;
             }

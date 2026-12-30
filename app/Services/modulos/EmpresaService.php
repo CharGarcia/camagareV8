@@ -778,8 +778,30 @@ class EmpresaService
         return [\App\repositories\SecuencialRepository::MODO_POR_FECHA, $periodo];
     }
 
+    /**
+     * En modo «Por fecha» el año (y el mes) los pone el sistema: el inicial es solo el correlativo.
+     * Con 202400001 saldrían números como 2024202400001.
+     */
+    private function validarInicialPorFecha(string $tipo, int $inicial, ?string $modo, ?string $periodo): void
+    {
+        if ($modo !== \App\repositories\SecuencialRepository::MODO_POR_FECHA) {
+            return;
+        }
+        $mensual = $periodo === \App\repositories\SecuencialRepository::PERIODO_MENSUAL;
+        if ($inicial > ($mensual ? 999 : 99999)) {
+            throw new \Exception(
+                "Corrija el número inicial de «{$tipo}»: en modo «Por fecha de emisión» el año" . ($mensual ? ' y el mes los' : ' lo')
+                . " pone el sistema. Escriba solo el número con el que empieza cada periodo, normalmente 1 (escribió {$inicial}). No se guardó ningún cambio."
+            );
+        }
+    }
+
     public function saveSecuenciales(int $idPunto, array $secuenciales, int $idEmpresa): bool
     {
+        // Todo se valida antes de guardar la primera fila.
+        foreach ($secuenciales as $data) {
+            $this->validarInicialPorFecha(trim((string) ($data['nombre'] ?? '')), (int) ($data['valor'] ?? 1), $data['modo'] ?? null, $data['periodo'] ?? null);
+        }
         foreach ($secuenciales as $key => $data) {
             $nombre = trim($data['nombre'] ?? '');
             $valor  = (int) ($data['valor'] ?? 1);

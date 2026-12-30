@@ -454,7 +454,7 @@ class ConsignacionVentaService
 
         // Pre-check para dar un mensaje entendible en vez del error crudo del índice único.
         if ($this->repository->existeSecuencial($idEmpresa, $idPunto, $secuencial, $tipoAmbiente)) {
-            throw new Exception("El número {$punto['establecimiento']}-{$punto['punto']}-{$secuencial} ya está en uso. Vuelva a guardar para tomar el siguiente número libre.");
+            throw new Exception(\App\Services\SecuencialService::mensajeRepetido($idPunto, $idEmpresa, 'Consignaciones ventas', $secuencial, $data['fecha_emision'] ?? null));
         }
 
         return [
@@ -556,7 +556,7 @@ class ConsignacionVentaService
             } catch (\PDOException $e) {
                 // Última línea de defensa: el índice único de la base (uq_consignaciones_ventas_secuencial_activo).
                 if (($e->errorInfo[0] ?? '') === '23505') {
-                    throw new Exception("El número {$numero['serie']}-{$numero['secuencial']} ya está en uso. Vuelva a guardar para tomar el siguiente número libre.");
+                    throw new Exception(\App\Services\SecuencialService::mensajeRepetido((int) $numero['id_punto_emision'], (int) $idEmpresa, 'Consignaciones ventas', $numero['serie'] . '-' . $numero['secuencial'], $data['fecha_emision'] ?? null));
                 }
                 throw $e;
             }
@@ -845,7 +845,7 @@ class ConsignacionVentaService
                 $this->repository->update($id, $idEmpresa, $updData);
             } catch (\PDOException $e) {
                 if (($e->errorInfo[0] ?? '') === '23505') {
-                    throw new Exception("El número {$this->ultimoNumeroGenerado} ya está en uso. Vuelva a guardar para tomar el siguiente número libre.");
+                    throw new Exception(\App\Services\SecuencialService::mensajeRepetido((int) $updData['id_punto_emision'], (int) $idEmpresa, 'Consignaciones ventas', $this->ultimoNumeroGenerado, $data['fecha_emision'] ?? null));
                 }
                 throw $e;
             }

@@ -112,9 +112,7 @@ class SecuencialService
             // Techo solo en los tipos que admiten numeración por fecha: así, si este punto
             // estuvo en modo 'por_fecha' y volvió a 'consecutivo', los números con prefijo
             // de periodo que quedaron no arrastran la serie (ver TECHO_CONSECUTIVO).
-            $techo = $this->repository->tipoPermiteModoPeriodo($tipoDocumento)
-                ? $this->repository->getTechoConsecutivo()
-                : null;
+            $techo = $this->repository->techoPara($tipoDocumento, $secuencialInicial);
 
             $res        = $this->repository->getSiguienteDisponible($idPuntoEmision, $tipoDocumento, $secuencialInicial, $techo);
             $siguiente  = max($secuencialInicial, (int) $res['siguiente']);
@@ -142,6 +140,90 @@ class SecuencialService
             'modo'        => $modo,
             'periodo'     => $periodo,
         ];
+    }
+
+    /**
+     * Impide guardar un comprobante con un número que ya tiene otro. Llamar con la transacción ABIERTA:
+     * toma el candado de la serie, que se libera en su COMMIT (dos personas guardando a la vez).
+     *
+     * Al editar ($original = el documento guardado) solo se revisa si cambia el número, la serie o el
+     * ambiente: un borrador antiguo que ya estaba repetido se puede seguir editando.
+     *
+     * @throws \Exception con el mensaje para el usuario
+     */
+    public static function exigirNumeroLibre(array $data, string $tipo, ?array $original = null): void
+    {
+        $idPunto   = (int) ($data['id_punto_emision'] ?? 0);
+        $idEmpresa = (int) ($data['id_empresa'] ?? 0);
+        $sec       = trim((string) ($data['secuencial'] ?? ''));
+        if ($idPunto <= 0 || $idEmpresa <= 0 || $sec === '') {
+            return;   // sin serie o número: lo rechazan las reglas de cada documento
+        }
+        $ambiente = (string) ($data['tipo_ambiente'] ?? '1');
+        if ($original !== null
+            && (int) ($original['id_punto_emision'] ?? 0) === $idPunto
+            && ltrim(trim((string) ($original['secuencial'] ?? '')), '0') === ltrim($sec, '0')
+            && (string) ($original['tipo_ambiente'] ?? $ambiente) === $ambiente) {
+            return;
+        }
+        $repo = new SecuencialRepository();
+        $repo->lockSecuencial($idPunto, $tipo);
+        if ($repo->numeroOcupado($idEmpresa, $idPunto, (string) ($data['establecimiento'] ?? ''), (string) ($data['punto_emision'] ?? ''), $tipo, $sec, $ambiente, isset($original['id']) ? (int) $original['id'] : null)) {
+            throw new \Exception(self::mensajeRepetido($idPunto, $idEmpresa, $tipo, $sec, $data['fecha_emision'] ?? null, $original !== null));
+        }
+    }
+
+    /** Dónde se corrige la numeración, tal como se ve en el menú. */
+    private const DONDE_CORREGIR = 'Empresa → pestaña Puntos de Emisión y Secuenciales';
+
+    /**
+     * Mensaje único para «este número ya está usado» en todos los documentos: dice qué número, de qué
+     * serie y qué hacer. Distingue tres casos:
+     *   - se está EDITANDO un documento cuyo número tiene otro;
+     *   - otra persona tomó el número mientras el formulario estaba abierto: hay uno libre;
+     *   - el sistema vuelve a proponer el mismo número: la numeración está mal configurada y
+     *     reintentar no sirve; hay que corregirla.
+     *
+     * @param string $numero Secuencial, o el número completo 001-001-000000001
+     */
+    public static function mensajeRepetido(int $idPunto, int $idEmpresa, string $tipo, string $numero, ?string $fecha = null, bool $editando = false): string
+    {
+        $partes = explode('-', $numero);
+        $sec    = (string) \App\Helpers\SecuencialFormato::normalizar((string) end($partes));
+        $general = "El número {$numero} de «{$tipo}» ya está en uso. Vuelva a guardar para tomar el siguiente número libre. "
+            . 'Si el mensaje se repite, un administrador debe corregir el secuencial en ' . self::DONDE_CORREGIR . '.';
+        try {
+            $svc   = new self();
+            $repo  = $svc->repository;
+            // Va primero a propósito: si la transacción del llamador ya está abortada, falla aquí.
+            $punto = $repo->getPuntoEmisionSerie($idPunto, $idEmpresa);
+            if ($punto === null) {
+                return $general;
+            }
+            $serie    = $punto['establecimiento'] . '-' . $punto['punto'];
+            $completo = "{$serie}-{$sec}";
+            if ($editando) {
+                return "Otro documento de «{$tipo}» ya tiene el número {$completo}, por eso no se guardaron los cambios. "
+                    . 'Revise en el listado cuál de los dos tiene el número equivocado.';
+            }
+
+            $sig = $svc->obtenerSiguienteSecuencial($idPunto, $tipo, $fecha);
+            if ($sig['formateado'] !== $sec) {
+                return "El número {$completo} de «{$tipo}» ya está en uso. El siguiente número libre es {$serie}-{$sig['formateado']}: "
+                    . 'vuelva a abrir el documento para que lo tome y guárdelo otra vez.';
+            }
+
+            $texto = "Hay que corregir el secuencial de «{$tipo}» en la serie {$serie}: el sistema propone el número {$completo}, "
+                . 'que ya tiene otro documento, y volver a guardar no lo soluciona. ';
+            if ($sig['modo'] === SecuencialRepository::MODO_POR_FECHA) {
+                return $texto . 'Comuníquese con soporte e indique este mensaje.';
+            }
+            $mayor = $repo->getMayorSerieVisible($idEmpresa, $punto['establecimiento'], $punto['punto'], $tipo, $repo->techoPara($tipo, (int) $sec));
+            return $texto . 'Un administrador debe entrar a ' . self::DONDE_CORREGIR . ", elegir ese punto y poner en «{$tipo}» "
+                . ($mayor !== null ? 'el número inicial ' . ($mayor + 1) . " (el último usado es {$mayor})." : 'un número inicial mayor al último usado.');
+        } catch (\Throwable $e) {
+            return $general;
+        }
     }
 
     /**
@@ -463,7 +545,7 @@ class SecuencialService
                 $porFecha = ($cfg['modo_numeracion'] ?? '') === SecuencialRepository::MODO_POR_FECHA;
                 $periodo  = (string) ($cfg['periodo_reinicio'] ?? '');
                 $largo    = $porFecha ? ($periodo === SecuencialRepository::PERIODO_MENSUAL ? 6 : 4) : 0;
-                $techo    = (!$porFecha && $repo->tipoPermiteModoPeriodo($tipo)) ? $repo->getTechoConsecutivo() : null;
+                $techo    = $porFecha ? null : $repo->techoPara($tipo, $inicial);
 
                 $resumen = $repo->getResumenUsadosSerie((int) $p['id'], $tipo, $amb, $largo, $techo);
                 $rangos  = $repo->getRangosFaltantes((int) $p['id'], $tipo, $amb, $inicial, $largo, $techo);

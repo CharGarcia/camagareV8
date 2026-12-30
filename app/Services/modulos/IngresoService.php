@@ -87,7 +87,7 @@ class IngresoService
             (string) $data['secuencial'],
             $excluirId
         )) {
-            throw new \Exception('El número de secuencial de ingreso ya existe. Recargue la numeración e intente nuevamente.');
+            throw new \Exception(\App\Services\SecuencialService::mensajeRepetido((int) ($data['id_punto_emision'] ?? 0), (int) $data['id_empresa'], 'Ingresos', (string) $data['secuencial'], $data['fecha_emision'] ?? null, $excluirId !== null));
         }
     }
 

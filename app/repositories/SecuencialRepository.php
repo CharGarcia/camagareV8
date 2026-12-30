@@ -316,6 +316,64 @@ class SecuencialRepository
         return self::TECHO_CONSECUTIVO;
     }
 
+    /**
+     * Techo con el que se busca el siguiente número en modo consecutivo. Si el inicial configurado ya
+     * está por encima (p. ej. 202400001), no hay techo: con él, el generador no vería ningún documento
+     * de la serie y propondría siempre el mismo número, aunque ya estuviera usado.
+     */
+    public function techoPara(string $tipoDocumento, int $inicial): ?int
+    {
+        return $this->tipoPermiteModoPeriodo($tipoDocumento) && $inicial <= self::TECHO_CONSECUTIVO
+            ? self::TECHO_CONSECUTIVO
+            : null;
+    }
+
+    /**
+     * ¿Otro documento activo de la empresa tiene ya este número? Compara el punto de emisión o la serie
+     * escrita (001-001), y el número como número ('16' = '000000016'). Exige que la tabla guarde la serie
+     * como texto (comprobantes electrónicos).
+     */
+    public function numeroOcupado(int $idEmpresa, int $idPunto, string $establecimiento, string $punto, string $tipoDocumento, string $secuencial, string $tipoAmbiente, ?int $excluirId = null): bool
+    {
+        $map = self::DOCUMENT_MAP[$tipoDocumento] ?? null;
+        if (!$map || !ctype_digit(trim($secuencial))) {
+            return false;
+        }
+        $st = $this->db->prepare(
+            "SELECT 1 FROM {$map['tabla']}
+              WHERE id_empresa = :e AND eliminado = false AND COALESCE(tipo_ambiente, '1') = :amb
+                AND ({$map['col_punto']} = :p OR (establecimiento = :est AND punto_emision = :pto))
+                AND LTRIM(TRIM({$map['col_sec']}), '0') = :sec AND id <> :id
+              LIMIT 1"
+        );
+        $st->execute([':e' => $idEmpresa, ':amb' => $tipoAmbiente, ':p' => $idPunto, ':est' => $establecimiento, ':pto' => $punto,
+            ':sec' => ltrim(trim($secuencial), '0'), ':id' => $excluirId ?? 0]);
+        return $st->fetchColumn() !== false;
+    }
+
+    /**
+     * Mayor número activo de una serie buscándola por su TEXTO (001-001), no por el id del punto:
+     * incluye documentos que el generador no cuenta por no estar enlazados al punto de emisión.
+     * Solo para orientar en mensajes; null si la tabla no guarda la serie como texto.
+     */
+    public function getMayorSerieVisible(int $idEmpresa, string $establecimiento, string $punto, string $tipoDocumento, ?int $techo): ?int
+    {
+        $map = self::DOCUMENT_MAP[$tipoDocumento] ?? null;
+        if (!$map || array_diff(['id_empresa', 'establecimiento', 'punto_emision', 'tipo_ambiente'], $this->columnasTabla($map['tabla'])) !== []) {
+            return null;
+        }
+        $st = $this->db->prepare(
+            "SELECT MAX(sec) FROM (SELECT CASE WHEN TRIM({$map['col_sec']}) ~ '^[0-9]{1,18}\$' THEN CAST(TRIM({$map['col_sec']}) AS BIGINT) END AS sec
+                                     FROM {$map['tabla']}
+                                    WHERE id_empresa = :e AND establecimiento = :est AND punto_emision = :pto
+                                      AND tipo_ambiente = :amb AND eliminado = false) x
+              WHERE sec <= :techo"
+        );
+        $st->execute([':e' => $idEmpresa, ':est' => $establecimiento, ':pto' => $punto, ':amb' => $this->getAmbienteEmpresa($idEmpresa), ':techo' => $techo ?? PHP_INT_MAX]);
+        $max = $st->fetchColumn();
+        return $max === null || $max === false ? null : (int) $max;
+    }
+
     /** Otros tipos de DOCUMENT_MAP que comparten codDoc SRI con $tipoDocumento (ver FAMILIAS_CODDOC). */
     public function tiposEnConflictoCodDoc(string $tipoDocumento): array
     {
