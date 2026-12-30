@@ -5,7 +5,7 @@ categoria: Primeros pasos
 tipo: guia
 visibilidad: todos
 etiquetas: actualizar datos, actualice sus datos, confirme sus datos, ventana al ingresar, celular, teléfono, telefono, correo, cargo, mi perfil, mis datos, más tarde, no me deja entrar, autorización, no quiero que me llamen, dejar de recibir llamadas, contacto, datos personales
-version: 1.0
+version: 1.1
 orden: 12
 estado: activo
 ---
@@ -32,6 +32,8 @@ guardan igual y puede seguir trabajando.
 
 La cédula no se pide aquí, porque es con la que usted ingresa.
 
+Al guardar, la página se recarga sola y ya muestra los datos nuevos.
+
 ## Dejarlo para después
 
 Pulse **Más tarde**. Puede hacerlo hasta 3 veces, una por cada ingreso. Después
@@ -57,4 +59,5 @@ también puede marcar o quitar la autorización para contactarlo.
 
 ## Historial de cambios
 
+- **1.1** — Al guardar, la página se recarga para mostrar los cambios.
 - **1.0** — Versión inicial.

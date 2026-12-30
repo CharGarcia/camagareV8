@@ -79,15 +79,21 @@ document.addEventListener('DOMContentLoaded', () => {
         if (ocupado) return;
         ocupado = true;
         aviso('');
+        let recargando = false;
         const botones = [$('du-guardar'), $('du-despues')].filter(Boolean);
         botones.forEach(b => { b.disabled = true; });
         try {
             const j = await (await fetch(<?= json_encode($duBase . '/perfil/', JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?> + accion, { method: 'POST', body: cuerpo, headers: { 'X-Requested-With': 'XMLHttpRequest' } })).json();
-            if (j.ok) { modal.hide(); return; }
+            if (j.ok) {
+                // Al guardar se recarga para que el nombre y los demás datos se vean ya actualizados en la pantalla.
+                if (accion === 'datos-guardar') { recargando = true; window.location.reload(); } else modal.hide();
+                return;
+            }
             aviso(j.mensaje || 'No se pudo guardar.');
         } catch (e) {
             aviso('No se pudo conectar. Revise su internet e intente otra vez.');
         } finally {
+            if (recargando) return;   // los botones siguen desactivados hasta que cargue la página
             ocupado = false;
             botones.forEach(b => { b.disabled = false; });
         }
