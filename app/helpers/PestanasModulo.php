@@ -65,6 +65,16 @@ final class PestanasModulo
                 'ganancia'   => ['icono' => 'bi-cash-coin', 'titulo' => 'Ganancia estimada (costo y margen)'],
             ],
         ],
+        // Ver SeguimientoClientesController::pestanas() y exigirSeccion().
+        'modulos/seguimiento-clientes' => [
+            'titulo'   => 'Seguimiento a clientes',
+            'icono'    => 'bi-telephone-outbound',
+            'pestanas' => [
+                'llamadas'   => ['icono' => 'bi-telephone',  'titulo' => 'Llamadas'],
+                'pendientes' => ['icono' => 'bi-list-check', 'titulo' => 'Pendientes'],
+                'referidos'  => ['icono' => 'bi-people',     'titulo' => 'Referidos'],
+            ],
+        ],
         // Pestañas del modal (General siempre se ve). Ver App\Traits\DimensionReporteTrait.
         'modulos/proyectos' => [
             'titulo'   => 'Proyectos',

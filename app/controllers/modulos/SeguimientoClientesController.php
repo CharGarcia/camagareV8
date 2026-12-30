@@ -4,10 +4,12 @@ declare(strict_types=1);
 namespace App\controllers\modulos;
 
 use App\Helpers\OrdenListado;
+use App\Helpers\PestanasModulo;
 use App\Helpers\PreferenciasHelper;
 use App\Helpers\Seguimiento;
 use App\models\Empresa;
 use App\Services\ErrorLogService;
+use App\Services\modulos\PestanasModuloService;
 use App\Services\modulos\SeguimientoClientesService;
 
 /**
@@ -23,34 +25,34 @@ use App\Services\modulos\SeguimientoClientesService;
  */
 class SeguimientoClientesController extends BaseModuloController
 {
-    /** seccion => título, ícono, ayuda (qué muestra), vacio (cómo se llena), pestañas (vista => etiqueta), columnas (clave => etiqueta) y orden de fábrica. */
+    /**
+     * seccion => ayuda (qué muestra), vacio (cómo se llena), situaciones (filtro «Situación»; la primera viene puesta al
+     * entrar), columnas (clave => etiqueta) y orden de fábrica. El título y el ícono están en PestanasModulo::CATALOGO.
+     */
     public const SECCIONES = [
         'llamadas' => [
-            'titulo' => 'Llamadas', 'icono' => 'bi-telephone', 'accion' => '',
             'ayuda' => 'Clientes a los que hay que llamar y el historial de las llamadas hechas.',
             'vacio' => 'Los clientes entran solos a «Por llamar» cuando les toca una llamada.',
-            'vistas' => ['por_llamar' => 'Por llamar', 'programadas' => 'Programadas', 'enviados' => 'Formulario enviado',
-                         'videos' => 'Preguntar por el video', 'historial' => 'Historial', 'todos' => 'Todos'],
+            'situaciones' => ['por_llamar' => 'Por llamar', 'programadas' => 'Programadas', 'enviados' => 'Formulario enviado',
+                              'videos' => 'Preguntar por el video', 'historial' => 'Historial'],
             'columnas' => ['fecha' => 'Fecha', 'empresa' => 'Cliente', 'contacto' => 'Contacto', 'telefono' => 'Teléfono', 'etapa' => 'Motivo',
                            'estado' => 'Estado', 'intentos' => 'Intentos', 'uso' => 'Último uso', 'calificacion' => 'Calificación',
                            'asesor' => 'Asesor', 'completado' => 'Completado'],
             'orden' => ['fecha', 'ASC'],
         ],
         'pendientes' => [
-            'titulo' => 'Pendientes', 'icono' => 'bi-list-check', 'accion' => 'pendientes',
             'ayuda' => 'Problemas y sugerencias que dijeron los clientes, para resolverlos y avisarles.',
             'vacio' => 'Los pendientes se crean solos cuando un cliente cuenta un problema o una sugerencia en el formulario.',
-            'vistas' => ['abiertos' => 'Abiertos', 'por_avisar' => 'Falta avisar al cliente', 'cerrados' => 'Cerrados', 'todos' => 'Todos'],
+            'situaciones' => ['abiertos' => 'Abiertos', 'por_avisar' => 'Falta avisar al cliente', 'cerrados' => 'Cerrados'],
             'columnas' => ['fecha' => 'Fecha', 'empresa' => 'Cliente', 'contacto' => 'Contacto', 'tipo' => 'Tipo', 'modulo' => 'Módulo',
                            'motivo' => 'Motivo', 'detalle' => 'Detalle', 'grave' => 'Grave', 'estado' => 'Estado',
                            'responsable' => 'Responsable', 'limite' => 'Fecha límite', 'avisado' => 'Avisado'],
             'orden' => ['limite', 'ASC'],
         ],
         'referidos' => [
-            'titulo' => 'Referidos', 'icono' => 'bi-people', 'accion' => 'referidos',
             'ayuda' => 'Personas que recomendaron los clientes y la comisión que les corresponde.',
             'vacio' => 'Los referidos aparecen cuando un cliente recomienda a alguien.',
-            'vistas' => ['en_curso' => 'En curso', 'por_pagar' => 'Comisión por pagar', 'cerrados' => 'Cerrados', 'todos' => 'Todos'],
+            'situaciones' => ['en_curso' => 'En curso', 'por_pagar' => 'Comisión por pagar', 'cerrados' => 'Cerrados'],
             'columnas' => ['fecha' => 'Fecha', 'refiere' => 'Recomienda', 'empresa' => 'Su empresa', 'nombre' => 'Referido', 'telefono' => 'Teléfono',
                            'estado' => 'Estado', 'vence' => 'Vence', 'base' => 'Primer pago sin IVA', 'comision' => 'Comisión', 'pagada' => 'Pagada'],
             'orden' => ['fecha', 'DESC'],
@@ -60,6 +62,7 @@ class SeguimientoClientesController extends BaseModuloController
     public const SIN_ORDEN = ['pendientes' => ['contacto']];
 
     private SeguimientoClientesService $service;
+    private ?array $pestanasVisibles = null;
 
     public function __construct()
     {
@@ -98,6 +101,13 @@ class SeguimientoClientesController extends BaseModuloController
     private function pantalla(string $seccion): void
     {
         $this->requireEquipo();
+        $visibles = array_keys(array_filter($this->pestanas()));
+        if ($visibles === []) {
+            $this->sinAcceso('No tiene habilitada ninguna pestaña de este módulo. El administrador las activa en Configuración → Permisos por módulo.');
+        }
+        if (!in_array($seccion, $visibles, true)) {
+            $this->redirect(self::urlSeccion($visibles[0]));
+        }
         $perm = $this->getPermisos();
         if ($seccion === 'llamadas' && !empty($perm['actualizar'])) {
             try {
@@ -117,6 +127,7 @@ class SeguimientoClientesController extends BaseModuloController
             'rutaModulo'  => $this->getRutaModulo(),
             'seccion'     => $seccion,
             'def'         => $def,
+            'pestanas'    => $visibles,
             'asesores'    => $this->service->getAsesores(),
             'vistaConfig' => $prefs,
         ]);
@@ -127,14 +138,13 @@ class SeguimientoClientesController extends BaseModuloController
     {
         $def    = self::SECCIONES[$seccion];
         $orden  = OrdenListado::leer($prefs, $def['orden'][0], $def['orden'][1]);
-        $vista  = is_string($_GET['vista'] ?? null) && isset($def['vistas'][$_GET['vista']]) ? $_GET['vista'] : array_key_first($def['vistas']);
-        $buscar = is_string($_GET['b'] ?? null) ? trim($_GET['b']) : '';
+        // Al entrar sin búsqueda se ve lo que hay por hacer; quitar ese filtro (b vacío) muestra todo.
+        $buscar = is_string($_GET['b'] ?? null) ? trim($_GET['b']) : 'situacion:' . array_key_first($def['situaciones']);
         $page   = max(1, (int) ($_GET['page'] ?? 1));
-        $res    = $this->service->listar($seccion, $vista, $buscar, $page, $perPage, $orden, $this->filtroAsesor());
+        $res    = $this->service->listar($seccion, $buscar, $page, $perPage, $orden, $this->filtroAsesor());
         return [
-            'vista' => $vista, 'buscar' => $buscar, 'page' => $page, 'perPage' => $perPage, 'orden' => $orden,
+            'buscar' => $buscar, 'page' => $page, 'perPage' => $perPage, 'orden' => $orden,
             'rows' => $res['rows'], 'total' => $res['total'], 'totalPages' => $perPage > 0 ? max(1, (int) ceil($res['total'] / $perPage)) : 1,
-            'conteos' => $perPage > 0 ? $this->service->conteos($seccion, array_keys($def['vistas']), $this->filtroAsesor()) : [],
         ];
     }
 
@@ -149,12 +159,15 @@ class SeguimientoClientesController extends BaseModuloController
         $this->requireEquipo();
         try {
             $seccion = $this->seccionPedida();
+            $this->exigirSeccion($seccion);
             $l = $this->listado($seccion, $this->porPagina(), PreferenciasHelper::getPreferenciasVista(self::clavePref($seccion)));
             $this->json([
                 'ok' => true, 'rows' => self::filasHtml($seccion, $l['rows'], $this->puedeAsignar()), 'info' => self::info($l),
-                'pagination' => self::paginacionHtml($l['page'], $l['totalPages']), 'conteos' => $l['conteos'],
+                'pagination' => self::paginacionHtml($l['page'], $l['totalPages']),
                 'pdf_url' => self::urlExport('export-pdf', $seccion, $l), 'excel_url' => self::urlExport('export-excel', $seccion, $l),
             ]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'mensaje' => $e->getMessage()]);
         } catch (\Throwable $e) {
             ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => __FUNCTION__]);
             $this->json(['ok' => false, 'mensaje' => 'No se pudo cargar el listado.']);
@@ -167,6 +180,7 @@ class SeguimientoClientesController extends BaseModuloController
     {
         $this->leerJson(function (): array {
             $id = (int) ($_GET['id'] ?? 0);
+            $this->exigirSeccion('llamadas');
             $this->exigirPropio($this->service->getSeguimiento($id));
             return ['ficha' => $this->fichaJs($id)];
         });
@@ -174,28 +188,29 @@ class SeguimientoClientesController extends BaseModuloController
 
     public function empresasAjax(): void
     {
-        $this->leerJson(fn (): array => ['data' => $this->service->buscarEmpresas(mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 100))], 'w');
+        $this->leerJson(fn (): array => ['data' => $this->service->buscarEmpresas(mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 100))], 'w', 'llamadas');
     }
 
     public function contactosAjax(): void
     {
-        $this->leerJson(fn (): array => ['data' => $this->service->contactos(preg_replace('/\D/', '', (string) ($_GET['ruc'] ?? '')) ?? '')]);
+        $this->leerJson(fn (): array => ['data' => $this->service->contactos(preg_replace('/\D/', '', (string) ($_GET['ruc'] ?? '')) ?? '')], 'r', 'llamadas');
     }
 
     public function videosAjax(): void
     {
         $this->leerJson(fn (): array => ['data' => $this->service->buscarVideos(
-            array_filter(explode(',', (string) ($_GET['rutas'] ?? ''))), mb_substr((string) ($_GET['q'] ?? ''), 0, 100))]);
+            array_filter(explode(',', (string) ($_GET['rutas'] ?? ''))), mb_substr((string) ($_GET['q'] ?? ''), 0, 100))], 'r', 'llamadas');
     }
 
     public function modulosSinVideoAjax(): void
     {
-        $this->leerJson(fn (): array => ['data' => $this->service->modulosSinVideo()]);
+        $this->leerJson(fn (): array => ['data' => $this->service->modulosSinVideo()], 'r', 'pendientes');
     }
 
     public function crearAjax(): void
     {
         $this->escribir('w', function (int $u): array {
+            $this->exigirSeccion('llamadas');
             $r = $this->service->crearManual($_POST, $u, !empty($_POST['confirmado']));
             if (isset($r['confirmar'])) {
                 return ['confirmar' => $r['confirmar']];
@@ -207,6 +222,7 @@ class SeguimientoClientesController extends BaseModuloController
     public function generarAjax(): void
     {
         $this->escribir('u', function (int $u): array {
+            $this->exigirSeccion('llamadas');
             $n = $this->service->generar($u, true);
             return ['mensaje' => $n > 0 ? "Se agregaron {$n} cliente(s) a la lista." : 'La lista está al día: no hay clientes nuevos por llamar.'];
         });
@@ -215,6 +231,7 @@ class SeguimientoClientesController extends BaseModuloController
     public function asignarAjax(): void
     {
         $this->escribir('u', function (int $u): array {
+            $this->exigirSeccion('llamadas');
             if (!$this->puedeAsignar()) {
                 throw new \InvalidArgumentException('Solo puede asignar quien tiene acceso total en el módulo.');
             }
@@ -308,6 +325,7 @@ class SeguimientoClientesController extends BaseModuloController
     public function hijoAjax(): void
     {
         $this->leerJson(function (): array {
+            $this->exigirSeccion($this->seccionPedida());
             $tabla = ['pendientes' => 'seguimiento_pendientes', 'referidos' => 'seguimiento_referidos'][$this->seccionPedida()] ?? '';
             if ($tabla === '') {
                 throw new \InvalidArgumentException('Registro no válido.');
@@ -344,12 +362,13 @@ class SeguimientoClientesController extends BaseModuloController
                 throw new \InvalidArgumentException('Las comisiones las registra un administrador.');
             }
             return ['pago' => $this->service->primerPago((int) ($_GET['id'] ?? 0))];
-        });
+        }, 'r', 'referidos');
     }
 
     public function eliminarAjax(): void
     {
         $this->escribir('d', function (int $u): array {
+            $this->exigirSeccion('llamadas');
             $id = (int) ($_POST['id'] ?? 0);
             $this->exigirPropio($this->service->getSeguimiento($id));
             $this->service->eliminar($id, $u);
@@ -451,8 +470,11 @@ class SeguimientoClientesController extends BaseModuloController
         $this->requireEquipo();
         try {
             $seccion = $this->seccionPedida();
+            $this->exigirSeccion($seccion);
             $l = $this->listado($seccion, 0, PreferenciasHelper::getPreferenciasVista(self::clavePref($seccion)));
-            $fn(self::SECCIONES[$seccion], array_map(static fn (array $r): array => self::valores($seccion, $r), $l['rows']));
+            $fn(self::SECCIONES[$seccion] + PestanasModulo::pestanas(Seguimiento::RUTA)[$seccion], array_map(static fn (array $r): array => self::valores($seccion, $r), $l['rows']));
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'error' => $e->getMessage()], 403);
         } catch (\Throwable $e) {
             ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => 'exportar']);
             $this->json(['ok' => false, 'error' => 'No se pudo generar el archivo.'], 500);
@@ -495,7 +517,7 @@ class SeguimientoClientesController extends BaseModuloController
         $marca = $seccion === 'llamadas' && $conMarca;
         $cols = count(self::SECCIONES[$seccion]['columnas']) + ($marca ? 1 : 0);
         if ($rows === []) {
-            return '<tr><td colspan="' . $cols . '" class="text-center py-5 text-muted"><i class="bi ' . self::SECCIONES[$seccion]['icono']
+            return '<tr><td colspan="' . $cols . '" class="text-center py-5 text-muted"><i class="bi ' . PestanasModulo::pestanas(Seguimiento::RUTA)[$seccion]['icono']
                 . ' fs-3 d-block mb-2"></i>No hay registros en esta lista.<div class="small mt-1">' . self::SECCIONES[$seccion]['vacio'] . '</div></td></tr>';
         }
         $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
@@ -547,9 +569,15 @@ class SeguimientoClientesController extends BaseModuloController
         return $b($page - 1, $page <= 1, 'left') . $b($page + 1, $page >= $pages, 'right');
     }
 
+    /** Llamadas es la dirección del módulo; las otras pestañas llevan su nombre. */
+    public static function urlSeccion(string $seccion): string
+    {
+        return rtrim(BASE_URL, '/') . '/' . Seguimiento::RUTA . ($seccion === 'llamadas' ? '' : '/' . $seccion);
+    }
+
     public static function urlExport(string $accion, string $seccion, array $l): string
     {
-        return rtrim(BASE_URL, '/') . '/' . Seguimiento::RUTA . '/' . $accion . '?seccion=' . $seccion . '&vista=' . urlencode($l['vista'])
+        return rtrim(BASE_URL, '/') . '/' . Seguimiento::RUTA . '/' . $accion . '?seccion=' . $seccion
             . '&b=' . urlencode($l['buscar']) . '&orden=' . urlencode(OrdenListado::aCadena($l['orden']));
     }
 
@@ -657,6 +685,21 @@ class SeguimientoClientesController extends BaseModuloController
         return $m;
     }
 
+    /** Pestañas del módulo que ve el usuario (clave => bool), según /config/permisos-modulos. */
+    private function pestanas(): array
+    {
+        return $this->pestanasVisibles ??= PestanasModuloService::crear()->visibles(
+            (int) ($_SESSION['id_empresa'] ?? 0), $this->idUsuario(), (int) ($_SESSION['nivel'] ?? 1), Seguimiento::RUTA);
+    }
+
+    /** La misma regla que dibuja la barra protege los datos y las acciones de cada pestaña. */
+    private function exigirSeccion(string $seccion): void
+    {
+        if (empty($this->pestanas()[$seccion])) {
+            throw new \InvalidArgumentException('No tiene habilitada esta pestaña del módulo.');
+        }
+    }
+
     /** Sin acceso total solo se trabaja lo asignado o creado por uno mismo. */
     private function exigirPropio(?array $r): void
     {
@@ -686,16 +729,24 @@ class SeguimientoClientesController extends BaseModuloController
         if ($this->esAjaxRequest() || ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $this->json(['ok' => false, 'mensaje' => $msg], 403);
         }
+        $this->sinAcceso($msg);
+    }
+
+    private function sinAcceso(string $msg): never
+    {
         http_response_code(403);
         $this->viewWithLayout('layouts.main', 'modulos/red_contadores_supervision/sin_acceso', ['titulo' => 'Seguimiento a clientes', 'mensaje' => $msg, 'sinPista' => true]);
         exit;
     }
 
-    private function leerJson(callable $fn, string $letra = 'r'): void
+    private function leerJson(callable $fn, string $letra = 'r', ?string $seccion = null): void
     {
         $this->requireEquipo();
         $letra === 'w' ? $this->requireCrear() : null;
-        $this->responder($fn);
+        $this->responder(function () use ($fn, $seccion): array {
+            $seccion !== null ? $this->exigirSeccion($seccion) : null;
+            return $fn();
+        });
     }
 
     private function escribir(string $letra, callable $fn): void
@@ -717,6 +768,7 @@ class SeguimientoClientesController extends BaseModuloController
     {
         $this->escribir('u', function (int $u) use ($fn): array {
             $id = (int) ($_POST['id'] ?? 0);
+            $this->exigirSeccion('llamadas');
             $this->exigirPropio($this->service->getSeguimiento($id));
             [$msg, $wa] = $this->ejecutar($fn, $id, $u);
             return ['mensaje' => $msg, 'wa' => $wa, 'ficha' => $this->fichaJs($id)];
@@ -727,6 +779,7 @@ class SeguimientoClientesController extends BaseModuloController
     {
         $this->escribir('u', function (int $u) use ($tabla, $fn): array {
             $id = (int) ($_POST['id'] ?? 0);
+            $this->exigirSeccion(['seguimiento_pendientes' => 'pendientes', 'seguimiento_referidos' => 'referidos'][$tabla] ?? 'llamadas');
             $this->exigirPropio($this->service->getHijo($tabla, $id));
             [$msg, $wa] = $this->ejecutar($fn, $id, $u);
             $r = $this->service->getHijo($tabla, $id);

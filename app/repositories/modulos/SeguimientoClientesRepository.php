@@ -479,39 +479,41 @@ class SeguimientoClientesRepository extends BaseRepository
         return ' AND (s.id_asesor = :uf1 OR s.created_by = :uf2' . ($extra !== '' ? " OR {$extra} = :uf3" : '') . ')';
     }
 
-    /** Condición de cada pestaña del listado de llamadas. */
-    private function condVista(string $vista, int $diasRecordatorio): string
+    /** Filtro «Situación» de cada listado: valor => condición SQL. */
+    private const SITUACIONES_PENDIENTES = [
+        'abiertos'   => "p.estado IN ('abierto', 'en_proceso')",
+        'por_avisar' => "(p.estado IN ('resuelto', 'descartado') AND p.avisado_at IS NULL)",
+        'cerrados'   => "(p.estado IN ('resuelto', 'descartado') AND p.avisado_at IS NOT NULL)",
+    ];
+    private const SITUACIONES_REFERIDOS = [
+        'en_curso'  => "f.estado IN ('registrado', 'contactado', 'contrato')",
+        'por_pagar' => "f.estado = 'por_pagar'",
+        'cerrados'  => "f.estado IN ('pagada', 'no_contrato', 'vencido', 'no_valido')",
+    ];
+
+    private static function situacionesLlamadas(int $diasRecordatorio): array
     {
         $recordar = "(s.estado = 'enviado' AND s.recordatorio_at IS NULL AND s.enviado_at <= NOW() - make_interval(days => {$diasRecordatorio}))";
-        return match ($vista) {
+        return [
             'por_llamar'  => "((s.estado = 'pendiente' AND s.fecha_programada <= CURRENT_DATE) OR {$recordar} OR (s.estado = 'completado' AND s.volver_llamar))",
             'programadas' => "(s.estado = 'pendiente' AND s.fecha_programada > CURRENT_DATE)",
             'enviados'    => "(s.estado = 'enviado')",
             'videos'      => "EXISTS (SELECT 1 FROM seguimiento_videos sv WHERE sv.id_seguimiento = s.id AND sv.eliminado = false
                                        AND sv.ayudo IS NULL AND sv.revisar_desde <= CURRENT_DATE)",
             'historial'   => "(s.estado NOT IN ('pendiente', 'enviado'))",
-            default       => 'true',
-        };
+        ];
     }
 
-    public function conteosSeguimientos(array $vistas, ?int $idAsesor, int $diasRecordatorio): array
+    public function listarSeguimientos(string $buscar, int $page, int $perPage, array $orden, ?int $idAsesor, int $diasRecordatorio): array
     {
         $p = [];
-        $cols = array_map(fn (string $v): string => 'COUNT(*) FILTER (WHERE ' . $this->condVista($v, $diasRecordatorio) . ") AS {$v}", $vistas);
-        $w = $this->alcance($p, $idAsesor);
-        return array_map('intval', $this->fila('SELECT ' . implode(', ', $cols) . " FROM seguimientos s WHERE s.eliminado = false{$w}", $p));
-    }
-
-    public function listarSeguimientos(string $vista, string $buscar, int $page, int $perPage, array $orden, ?int $idAsesor, int $diasRecordatorio): array
-    {
-        $p = [];
-        $where = 'WHERE s.eliminado = false AND ' . $this->condVista($vista, $diasRecordatorio) . $this->alcance($p, $idAsesor);
+        $where = 'WHERE s.eliminado = false' . $this->alcance($p, $idAsesor);
         $this->filtrar($where, $p, $buscar, ['e.nombre', 'e.nombre_comercial', 'e.ruc', 's.contacto_nombre', 's.contacto_telefono', 's.contacto_correo', 'a.nombre'], [
             'texto'    => ['empresa' => self::EMPRESA, 'ruc' => 's.ruc', 'contacto' => 's.contacto_nombre', 'telefono' => 's.contacto_telefono', 'correo' => 's.contacto_correo', 'asesor' => 'a.nombre'],
             'exacto'   => ['etapa' => 's.etapa', 'estado' => 's.estado'],
             'fecha'    => ['fecha' => 's.fecha_programada', 'completado' => 's.completado_at'],
             'numerico' => ['calificacion' => 's.calificacion', 'nps' => 's.nps', 'intentos' => 's.intentos'],
-        ]);
+        ], self::situacionesLlamadas($diasRecordatorio));
         return $this->paginar(
             "SELECT s.*, " . self::EMPRESA . " AS empresa, a.nombre AS asesor,
                     (SELECT MAX(m.ultima_actividad) FROM metricas_actividad_usuario m WHERE m.id_empresa = s.id_empresa) AS ultimo_uso,
@@ -521,33 +523,15 @@ class SeguimientoClientesRepository extends BaseRepository
         );
     }
 
-    public function conteosPendientes(?int $idAsesor): array
+    public function listarPendientes(string $buscar, int $page, int $perPage, array $orden, ?int $idAsesor): array
     {
         $p = [];
-        $w = $this->alcance($p, $idAsesor, 'p.id_responsable');
-        return array_map('intval', $this->fila(
-            "SELECT COUNT(*) FILTER (WHERE p.estado IN ('abierto', 'en_proceso')) AS abiertos,
-                    COUNT(*) FILTER (WHERE p.estado IN ('resuelto', 'descartado') AND p.avisado_at IS NULL) AS por_avisar,
-                    COUNT(*) FILTER (WHERE p.estado IN ('resuelto', 'descartado') AND p.avisado_at IS NOT NULL) AS cerrados,
-                    COUNT(*) AS todos
-               FROM seguimiento_pendientes p JOIN seguimientos s ON s.id = p.id_seguimiento
-              WHERE p.eliminado = false AND s.eliminado = false{$w}", $p));
-    }
-
-    public function listarPendientes(string $vista, string $buscar, int $page, int $perPage, array $orden, ?int $idAsesor): array
-    {
-        $p = [];
-        $where = 'WHERE p.eliminado = false AND s.eliminado = false' . match ($vista) {
-            'abiertos'   => " AND p.estado IN ('abierto', 'en_proceso')",
-            'por_avisar' => " AND p.estado IN ('resuelto', 'descartado') AND p.avisado_at IS NULL",
-            'cerrados'   => " AND p.estado IN ('resuelto', 'descartado') AND p.avisado_at IS NOT NULL",
-            default      => '',
-        } . $this->alcance($p, $idAsesor, 'p.id_responsable');
+        $where = 'WHERE p.eliminado = false AND s.eliminado = false' . $this->alcance($p, $idAsesor, 'p.id_responsable');
         $this->filtrar($where, $p, $buscar, ['e.nombre', 'e.nombre_comercial', 's.contacto_nombre', 'p.modulo', 'p.detalle', 'p.solucion', 'r.nombre'], [
             'texto'  => ['empresa' => self::EMPRESA, 'modulo' => 'p.modulo', 'detalle' => 'p.detalle', 'responsable' => 'r.nombre'],
             'exacto' => ['tipo' => 'p.tipo', 'motivo' => 'p.motivo', 'estado' => 'p.estado', 'grave' => "CASE WHEN p.grave THEN 'si' ELSE 'no' END"],
             'fecha'  => ['fecha' => 'p.created_at', 'limite' => 'p.fecha_limite'],
-        ]);
+        ], self::SITUACIONES_PENDIENTES);
         return $this->paginar(
             "SELECT p.*, " . self::EMPRESA . " AS empresa, s.contacto_nombre, r.nombre AS responsable",
             "FROM seguimiento_pendientes p JOIN seguimientos s ON s.id = p.id_seguimiento JOIN empresas e ON e.id = p.id_empresa
@@ -556,34 +540,16 @@ class SeguimientoClientesRepository extends BaseRepository
         );
     }
 
-    public function conteosReferidos(?int $idAsesor): array
+    public function listarReferidos(string $buscar, int $page, int $perPage, array $orden, ?int $idAsesor): array
     {
         $p = [];
-        $w = $this->alcance($p, $idAsesor);
-        return array_map('intval', $this->fila(
-            "SELECT COUNT(*) FILTER (WHERE f.estado IN ('registrado', 'contactado', 'contrato')) AS en_curso,
-                    COUNT(*) FILTER (WHERE f.estado = 'por_pagar') AS por_pagar,
-                    COUNT(*) FILTER (WHERE f.estado IN ('pagada', 'no_contrato', 'vencido', 'no_valido')) AS cerrados,
-                    COUNT(*) AS todos
-               FROM seguimiento_referidos f JOIN seguimientos s ON s.id = f.id_seguimiento
-              WHERE f.eliminado = false AND s.eliminado = false{$w}", $p));
-    }
-
-    public function listarReferidos(string $vista, string $buscar, int $page, int $perPage, array $orden, ?int $idAsesor): array
-    {
-        $p = [];
-        $where = 'WHERE f.eliminado = false AND s.eliminado = false' . match ($vista) {
-            'en_curso'  => " AND f.estado IN ('registrado', 'contactado', 'contrato')",
-            'por_pagar' => " AND f.estado = 'por_pagar'",
-            'cerrados'  => " AND f.estado IN ('pagada', 'no_contrato', 'vencido', 'no_valido')",
-            default     => '',
-        } . $this->alcance($p, $idAsesor);
+        $where = 'WHERE f.eliminado = false AND s.eliminado = false' . $this->alcance($p, $idAsesor);
         $this->filtrar($where, $p, $buscar, ['f.refiere_nombre', 'e.nombre', 'e.nombre_comercial', 'f.nombre', 'f.empresa_referida', 'f.ruc', 'f.telefono', 'f.correo'], [
             'texto'    => ['refiere' => 'f.refiere_nombre', 'empresa' => self::EMPRESA, 'nombre' => 'f.nombre', 'referida' => 'f.empresa_referida', 'ruc' => 'f.ruc'],
             'exacto'   => ['estado' => 'f.estado'],
             'fecha'    => ['fecha' => 'f.created_at', 'vence' => 'f.vence_at', 'pagada' => 'f.pagada_at'],
             'numerico' => ['comision' => 'f.comision'],
-        ]);
+        ], self::SITUACIONES_REFERIDOS);
         return $this->paginar(
             "SELECT f.*, " . self::EMPRESA . " AS empresa",
             "FROM seguimiento_referidos f JOIN seguimientos s ON s.id = f.id_seguimiento JOIN empresas e ON e.id = f.id_empresa {$where}",
@@ -605,9 +571,15 @@ class SeguimientoClientesRepository extends BaseRepository
         );
     }
 
-    private function filtrar(string &$where, array &$p, string $buscar, array $libres, array $mapas): void
+    private function filtrar(string &$where, array &$p, string $buscar, array $libres, array $mapas, array $situaciones): void
     {
         $parsed = FiltrosBusqueda::parsear($buscar);
+        // Las situaciones se cruzan entre sí (no son valores de una columna), por eso no van en los mapas.
+        $sit = $parsed['filtros']['situacion'] ?? null;
+        $conds = $sit === null ? [] : array_intersect_key($situaciones, array_flip(array_map('strval', (array) $sit['valor'])));
+        if ($conds !== []) {
+            $where .= ' AND ' . ($sit['neg'] ? 'NOT ' : '') . '(' . implode(' OR ', $conds) . ')';
+        }
         if ($parsed['texto_libre'] !== '') {
             $c = FiltrosBusqueda::condicionTexto($libres, $parsed['texto_libre'], $p);
             if ($c !== '') {

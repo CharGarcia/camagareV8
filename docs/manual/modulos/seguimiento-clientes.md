@@ -6,7 +6,7 @@ ruta_modulo: modulos/seguimiento-clientes
 tipo: modulo
 visibilidad: superadmin
 etiquetas: postventa, post venta, llamadas, encuesta, satisfacción, satisfaccion, calificación, nps, asesor, referidos, comisión, recomendar, sugerencias, guion, llamar clientes, fidelización
-version: 1.2
+version: 1.3
 orden: 31
 estado: activo
 ---
@@ -20,15 +20,16 @@ vende el sistema.
 El sistema arma una lista de **a quién llamar**, muestra al asesor **qué decir**
 y guarda las respuestas, los problemas y las sugerencias.
 
-Los tres botones de arriba a la derecha abren tres listados distintos:
+La pantalla tiene tres pestañas:
 
-| Botón | Qué muestra | Cómo se llena |
+| Pestaña | Qué muestra | Cómo se llena |
 |---|---|---|
 | **Llamadas** | Clientes por llamar e historial | Solo, cuando a un cliente le toca una llamada |
 | **Pendientes** | Problemas y sugerencias por resolver | Solo, al guardar un formulario con un problema o una sugerencia |
 | **Referidos** | Personas recomendadas y comisiones | Al registrar a la persona que recomendó un cliente |
 
 Mientras no haya llamadas hechas, **Pendientes** y **Referidos** salen vacíos.
+Los niveles 2 y 3 ven las tres pestañas. Al nivel 1 se le pueden ocultar (vea *Permisos*).
 
 El asesor ve el nombre, el teléfono, el correo y cuánto usa el sistema cada
 cliente. No ve sus ventas, su contabilidad ni sus documentos.
@@ -60,9 +61,21 @@ el botón **Actualizar lista**. Entran:
 Todos estos números se cambian en **Configuración**, el botón junto a Excel. Con el botón **Nuevo** se
 agrega un seguimiento a mano.
 
+## Filtrar por situación
+
+Al entrar, cada pestaña muestra solo lo que hay por hacer, con el filtro
+**Situación** ya puesto junto al buscador. Para ver otra cosa, abra los filtros
+(el embudo) y elija otra situación. Si quita el filtro, se ve todo.
+
+| Pestaña | Al entrar | Otras situaciones |
+|---|---|---|
+| Llamadas | Por llamar | Programadas, Formulario enviado, Preguntar por el video, Historial |
+| Pendientes | Abiertos | Falta avisar al cliente, Cerrados |
+| Referidos | En curso | Comisión por pagar, Cerrados |
+
 ## Cómo hacer una llamada
 
-1. En **Por llamar**, abra al cliente.
+1. En **Llamadas**, con la situación **Por llamar**, abra al cliente.
 2. Lea la presentación de **Qué decir** y revise el uso y el historial.
 3. Si no pudo hablar, pulse **No contestó**, **Llamar después**, **Número equivocado** o **No desea llamadas**.
 4. Si contestó, pregúntele si responde en ese momento o si prefiere el formulario por WhatsApp o correo.
@@ -86,7 +99,7 @@ problema*.
 Al marcar un módulo con problemas aparecen sus videos. Marque uno o varios y
 envíelos por WhatsApp o correo. También puede buscar otro video.
 
-A los 3 días el cliente sale en **Preguntar por el video**: abra su ficha y marque
+A los 3 días el cliente sale con la situación **Preguntar por el video**: abra su ficha y marque
 si le ayudó. En **Pendientes**, el botón **Módulos sin video** muestra qué videos
 conviene grabar primero.
 
@@ -132,6 +145,11 @@ Sin acceso total, cada asesor ve solo lo que tiene asignado o creó. Lo que est�
 
 La configuración, las preguntas y las comisiones son de los niveles 2 y 3.
 
+Para ocultar pestañas a un usuario de nivel 1, use la tarjeta **Pestañas que
+puede ver — Seguimiento a clientes** en Configuración → Permisos por módulo. Por
+ejemplo, un asesor puede ver solo **Llamadas** y quien resuelve problemas, solo
+**Pendientes**. Sin configurar nada, ve las tres.
+
 ## Errores frecuentes
 
 - **El asesor no ve ninguna llamada**: todavía no se le asignó ninguna. Alguien con acceso total debe asignarlas.
@@ -142,6 +160,7 @@ La configuración, las preguntas y las comisiones son de los niveles 2 y 3.
 
 ## Historial de cambios
 
+- **1.3** — Los tres listados pasan a ser pestañas, que se pueden ocultar por usuario. Las situaciones pasan a los filtros y **Nuevo** queda arriba a la derecha.
 - **1.2** — Cada listado muestra su nombre, qué contiene y cómo se llena.
 - **1.1** — El botón Configuración pasa junto a Excel.
 - **1.0** — Versión inicial.

@@ -9,19 +9,19 @@
  * @var string $rutaModulo
  * @var string $seccion     llamadas | pendientes | referidos
  * @var array  $def         SeguimientoClientesController::SECCIONES[$seccion]
+ * @var array  $pestanas    claves de las pestañas que ve el usuario
  * @var array  $asesores
  * @var array  $vistaConfig
- * @var string $vista
  * @var string $buscar
  * @var int    $page
  * @var int    $totalPages
  * @var array  $orden
  * @var array  $rows
- * @var array  $conteos
  */
 
 use App\controllers\modulos\SeguimientoClientesController as SEG;
 use App\Helpers\OrdenListado;
+use App\Helpers\PestanasModulo;
 use App\Helpers\PreferenciasHelper;
 use App\Helpers\Seguimiento;
 
@@ -29,7 +29,7 @@ $base    = rtrim(BASE_URL, '/');
 $urlBase = $base . '/' . $rutaModulo;
 $pref    = SEG::clavePref($seccion);
 $h       = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
-$l       = ['vista' => $vista, 'buscar' => $buscar, 'orden' => $orden, 'page' => $page, 'perPage' => $perPage, 'total' => $total];
+$l       = ['buscar' => $buscar, 'orden' => $orden, 'page' => $page, 'perPage' => $perPage, 'total' => $total];
 $marca   = $seccion === 'llamadas' && $puedeAsignar;
 $sinOrden = SEG::SIN_ORDEN[$seccion] ?? [];
 
@@ -38,7 +38,7 @@ $opc = static fn (array $cat): array => array_map(static fn ($k, $v) => ['v' => 
 $f = static fn (string $key, string $label, string $icon, string $type, array $mas = []): array =>
     ['tab' => 'Filtros', 'key' => $key, 'label' => $label, 'icon' => $icon, 'type' => $type, 'grupo' => $type === 'date_range' ? 'Fechas' : 'Datos', 'col' => $type === 'date_range' ? 6 : 4]
     + ($type === 'date_range' ? ['atajos' => true] : []) + $mas;
-$filtros = match ($seccion) {
+$filtros = array_merge([$f('situacion', 'Situación', 'bi-funnel', 'select', ['options' => $opc($def['situaciones'])])], match ($seccion) {
     'pendientes' => [
         $f('empresa', 'Cliente', 'bi-building', 'text'), $f('modulo', 'Módulo', 'bi-grid', 'text'), $f('responsable', 'Responsable', 'bi-person', 'text'),
         $f('tipo', 'Tipo', 'bi-tag', 'select', ['options' => $opc(Seguimiento::TIPOS_PENDIENTE)]),
@@ -59,7 +59,7 @@ $filtros = match ($seccion) {
         $f('calificacion', 'Calificación (%)', 'bi-star', 'number_range'),
         $f('fecha', 'Fecha', 'bi-calendar-event', 'date_range'), $f('completado', 'Completado', 'bi-calendar-check', 'date_range'),
     ],
-};
+});
 ?>
 <link rel="stylesheet" href="<?= $base ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">
 <link rel="stylesheet" href="<?= $base ?>/css/components/seguimiento_formulario.css?v=<?= asset_ver('/css/components/seguimiento_formulario.css') ?>">
@@ -68,7 +68,7 @@ $filtros = match ($seccion) {
     .seguimiento-scroll thead th { position: sticky; top: 0; z-index: 1; background: #f8f9fa; box-shadow: 0 1px 0 #dee2e6; }
     .seg-row { cursor: pointer; }
     .seg-marca { width: 34px; }
-    #seg-vistas .nav-link { padding: .2rem .7rem; font-size: .8rem; }
+    #seg-pestanas .nav-link { padding: .35rem .9rem; font-size: .85rem; font-weight: 600; }
     #modalSeguimiento .seg-caja { border: 1px solid #dee2e6; border-radius: .5rem; padding: .7rem .8rem; margin-bottom: .75rem; background: #fff; }
     #modalSeguimiento .seg-caja h6 { font-size: .8rem; font-weight: 600; margin-bottom: .5rem; }
     #modalSeguimiento .seg-guion { background: #f1f6ff; border-left: 3px solid #0d6efd; border-radius: .35rem; padding: .5rem .7rem; font-size: .84rem; white-space: pre-line; margin-bottom: .6rem; }
@@ -78,32 +78,23 @@ $filtros = match ($seccion) {
 </style>
 <?= PreferenciasHelper::renderEstilosColumnasOcultas($vistaConfig) ?>
 
-<div class="seg-header d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <h5 class="mb-0 fw-bold"><i class="bi <?= $def['icono'] ?>"></i> <?= $h($titulo . ': ' . $def['titulo']) ?>
+<div class="seg-header d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+    <h5 class="mb-0 fw-bold"><i class="bi bi-telephone-outbound"></i> <?= $h($titulo) ?>
         <small class="d-block fw-normal text-muted mt-1" style="font-size:.8rem"><?= $h($def['ayuda']) ?></small>
     </h5>
-    <div class="btn-group btn-group-sm">
-        <?php foreach (SEG::SECCIONES as $k => $s): ?>
-            <a class="btn <?= $k === $seccion ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= $h($urlBase . ($s['accion'] !== '' ? '/' . $s['accion'] : '')) ?>"><i class="bi <?= $s['icono'] ?> me-1"></i><?= $h($s['titulo']) ?></a>
-        <?php endforeach; ?>
-    </div>
+    <?php if ($seccion === 'llamadas' && !empty($perm['crear'])): ?>
+        <button type="button" class="btn btn-primary btn-sm px-3" id="seg-btn-nuevo"><i class="bi bi-plus-lg"></i> Nuevo</button>
+    <?php endif; ?>
 </div>
-<ul class="nav nav-pills seg-header mb-2" id="seg-vistas">
-    <?php foreach ($def['vistas'] as $clave => $etq): ?>
-        <li class="nav-item">
-            <a class="nav-link <?= $clave === $vista ? 'active' : '' ?>" href="#" data-vista="<?= $clave ?>"><?= $h($etq) ?>
-                <span class="badge rounded-pill <?= $clave === $vista ? 'bg-white text-primary' : 'bg-secondary bg-opacity-10 text-secondary' ?> ms-1" data-conteo="<?= $clave ?>"><?= (int) ($conteos[$clave] ?? 0) ?></span>
-            </a>
-        </li>
+<ul class="nav nav-tabs seg-header px-2" id="seg-pestanas">
+    <?php foreach (PestanasModulo::pestanas($rutaModulo) as $k => $p): if (!in_array($k, $pestanas, true)) continue; ?>
+        <li class="nav-item"><a class="nav-link<?= $k === $seccion ? ' active' : '' ?>"<?= $k === $seccion ? ' aria-current="page"' : '' ?> href="<?= $h(SEG::urlSeccion($k)) ?>"><i class="bi <?= $p['icono'] ?> me-1"></i><?= $h($p['titulo']) ?></a></li>
     <?php endforeach; ?>
 </ul>
 
 <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3" id="modulo-seguimiento-clientes">
     <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div class="d-flex align-items-center gap-2 flex-wrap">
-            <?php if ($seccion === 'llamadas' && !empty($perm['crear'])): ?>
-                <button type="button" class="btn btn-sm btn-primary" id="seg-btn-nuevo"><i class="bi bi-plus-lg me-1"></i>Nuevo</button>
-            <?php endif; ?>
             <script src="<?= $base ?>/js/components/filtros_modal.js?v=<?= asset_ver('/js/components/filtros_modal.js') ?>"></script>
             <div id="fmBuscadorSEG"></div>
             <input type="hidden" id="seg-buscar" value="<?= $h($buscar) ?>">
@@ -169,7 +160,7 @@ $filtros = match ($seccion) {
 
 <script>
     window.SEG_CFG = <?= json_encode([
-        'url' => $urlBase, 'seccion' => $seccion, 'vista' => $vista, 'page' => $page, 'pref' => $pref, 'admin' => $esAdmin,
+        'url' => $urlBase, 'seccion' => $seccion, 'verFicha' => in_array('llamadas', $pestanas, true), 'page' => $page, 'pref' => $pref, 'admin' => $esAdmin,
         'editar' => !empty($perm['actualizar']), 'eliminar' => !empty($perm['eliminar']),
     ], JSON_HEX_TAG | JSON_HEX_AMP) ?>;
     window.currentSorts = <?= OrdenListado::aJson($orden) ?>;

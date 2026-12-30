@@ -11,7 +11,6 @@
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const mostrar = (el, si) => el.classList.toggle('d-none', !si);
 
-    let vista = CFG.vista;
     let sorter = null;
     let ocupado = false;
     let ficha = null;      // llamada abierta
@@ -29,7 +28,7 @@
         const tbody = $('tbodySeg');
         tbody.classList.add('fm-cargando-target');
         try {
-            const qs = new URLSearchParams({ seccion: CFG.seccion, vista, b: $('seg-buscar').value.trim(), page, orden: window.CMG_ordenParam ? window.CMG_ordenParam(window.currentSorts) : '' });
+            const qs = new URLSearchParams({ seccion: CFG.seccion, b: $('seg-buscar').value.trim(), page, orden: window.CMG_ordenParam ? window.CMG_ordenParam(window.currentSorts) : '' });
             const d = await (await fetch(`${CFG.url}/searchAjax?${qs}`)).json();
             if (!d.ok) { error(d.mensaje); return; }
             window.currentPage = page;
@@ -38,24 +37,12 @@
             $('paginationInfo').textContent = d.info;
             $('btnExportPdf').href = d.pdf_url;
             $('btnExportExcel').href = d.excel_url;
-            todos('#seg-vistas [data-conteo]', b => { b.textContent = d.conteos[b.dataset.conteo] ?? 0; });
             if (sorter) sorter.refreshIcons();
             marcados();
-            history.replaceState(null, '', `${location.pathname}?vista=${encodeURIComponent(vista)}`);
         } catch (e) { console.error(e); } finally { tbody.classList.remove('fm-cargando-target'); }
     }
     window.SEG_pagina = buscar;
     const refrescar = () => buscar(window.currentPage || 1);
-
-    function elegirVista(v) {
-        vista = v;
-        todos('#seg-vistas .nav-link', a => {
-            const si = a.dataset.vista === v;
-            a.classList.toggle('active', si);
-            a.querySelector('[data-conteo]').className = 'badge rounded-pill ms-1 ' + (si ? 'bg-white text-primary' : 'bg-secondary bg-opacity-10 text-secondary');
-        });
-        buscar(1);
-    }
 
     function marcados() {
         const ids = [...document.querySelectorAll('#tbodySeg .seg-marca input:checked')].map(i => i.value);
@@ -404,7 +391,6 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         window.currentPage = CFG.page || 1;
-        todos('#seg-vistas .nav-link', a => a.addEventListener('click', (e) => { e.preventDefault(); if (a.dataset.vista !== vista) elegirVista(a.dataset.vista); }));
         $('tbodySeg').addEventListener('click', (e) => {
             if (e.target.closest('.seg-marca')) { marcados(); return; }
             const tr = e.target.closest('.seg-row');
@@ -413,6 +399,7 @@
         $('seg-todos')?.addEventListener('change', (e) => { todos('#tbodySeg .seg-marca input', i => { i.checked = e.target.checked; }); marcados(); });
         $('seg-btn-asignar')?.addEventListener('click', (e) => { if (!$('seg-asesor').value) { error('Elija el asesor.'); return; } enviar('asignarAjax', { ids: marcados(), id_asesor: $('seg-asesor').value }, { boton: e.currentTarget }); });
         $('seg-btn-generar')?.addEventListener('click', (e) => enviar('generarAjax', {}, { boton: e.currentTarget }));
+        todos('[data-ver-seguimiento]', b => mostrar(b, CFG.verFicha));
         todos('[data-ver-seguimiento]', b => b.addEventListener('click', () => { const id = registro.id_seguimiento; bootstrap.Modal.getInstance(b.closest('.modal'))?.hide(); abrirFicha(id); }));
         enlazarFicha(); enlazarNuevo(); enlazarPendiente(); enlazarReferido();
         if (typeof window.CMG_initSort === 'function') sorter = window.CMG_initSort(CFG.pref, (c, d, sorts) => { window.currentSorts = sorts; buscar(1); }, { sorts: window.currentSorts, multi: true });

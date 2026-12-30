@@ -1052,21 +1052,12 @@ class SeguimientoClientesService
     // ─── Listados ───────────────────────────────────────────────────────────────
 
     /** @return array{rows:array,total:int} */
-    public function listar(string $seccion, string $vista, string $buscar, int $page, int $perPage, array $orden, ?int $idAsesor): array
+    public function listar(string $seccion, string $buscar, int $page, int $perPage, array $orden, ?int $idAsesor): array
     {
         return match ($seccion) {
-            'pendientes' => $this->repo->listarPendientes($vista, $buscar, $page, $perPage, $orden, $idAsesor),
-            'referidos'  => $this->repo->listarReferidos($vista, $buscar, $page, $perPage, $orden, $idAsesor),
-            default      => $this->repo->listarSeguimientos($vista, $buscar, $page, $perPage, $orden, $idAsesor, (int) $this->getConfig()['dias_recordatorio']),
-        };
-    }
-
-    public function conteos(string $seccion, array $vistas, ?int $idAsesor): array
-    {
-        return match ($seccion) {
-            'pendientes' => $this->repo->conteosPendientes($idAsesor),
-            'referidos'  => $this->repo->conteosReferidos($idAsesor),
-            default      => $this->repo->conteosSeguimientos($vistas, $idAsesor, (int) $this->getConfig()['dias_recordatorio']),
+            'pendientes' => $this->repo->listarPendientes($buscar, $page, $perPage, $orden, $idAsesor),
+            'referidos'  => $this->repo->listarReferidos($buscar, $page, $perPage, $orden, $idAsesor),
+            default      => $this->repo->listarSeguimientos($buscar, $page, $perPage, $orden, $idAsesor, (int) $this->getConfig()['dias_recordatorio']),
         };
     }
 }
