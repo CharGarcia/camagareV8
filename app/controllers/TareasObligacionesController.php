@@ -79,8 +79,8 @@ class TareasObligacionesController extends Controller
         $nivel     = (int) ($_SESSION['nivel'] ?? 1);
 
         $obligacionesActivas = $this->obligacionService->getAllActivas();
-        // Obtener responsables (ahora sin filtro por idEmpresa)
-        $responsablesFiltro  = $this->tareaService->getResponsablesParaFiltro();
+        // Solo los responsables que el usuario puede ver
+        $responsablesFiltro  = $this->tareaService->getResponsablesParaFiltro($idUsuario, $nivel);
 
         // Obtener todas las empresas asignadas al usuario para mostrar en el navbar
         // (aunque este módulo es global, el navbar necesita mostrar todas las empresas)
@@ -388,7 +388,7 @@ class TareasObligacionesController extends Controller
         $data['responsables'] = $responsables;
 
         try {
-            $id = $this->tareaService->crear($data);
+            $id = $this->tareaService->crear($data, (int) ($_SESSION['nivel'] ?? 1));
             echo json_encode(['ok' => true, 'msg' => 'Tarea creada correctamente.', 'id' => $id]);
         } catch (\Throwable $e) {
             echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
@@ -601,7 +601,7 @@ class TareasObligacionesController extends Controller
         header('Content-Type: application/json');
 
         $buscar  = trim($_GET['q'] ?? $_POST['q'] ?? '');
-        $propios = $this->tareaService->buscarClientesTareas($buscar);
+        $propios = $this->tareaService->buscarClientesTareas($buscar, (int) ($_SESSION['id_usuario'] ?? 0), (int) ($_SESSION['nivel'] ?? 1));
 
         // También buscar en clientes de la empresa (tabla operativa)
         $empresa = [];
@@ -621,8 +621,8 @@ class TareasObligacionesController extends Controller
         header('Content-Type: application/json');
 
         $buscar = trim($_GET['q'] ?? $_POST['q'] ?? '');
-        // Devuelve usuarios del sistema y responsables propios
-        $resultado = $this->tareaService->buscarUsuarios($buscar);
+        // Usuarios de sus empresas y responsables externos propios (nivel 3: todos)
+        $resultado = $this->tareaService->buscarUsuarios($buscar, (int) ($_SESSION['id_usuario'] ?? 0), (int) ($_SESSION['nivel'] ?? 1));
         echo json_encode([
             'ok'     => true,
             'sistema' => $resultado['sistema'],
@@ -655,7 +655,7 @@ class TareasObligacionesController extends Controller
         }
 
         try {
-            $existente = $cedula !== '' ? $this->tareaService->findResponsableTareaByCedula($cedula) : null;
+            $existente = $cedula !== '' ? $this->tareaService->findResponsableTareaByCedula($cedula, $idUsuario, (int) ($_SESSION['nivel'] ?? 1)) : null;
             if ($existente) {
                 $this->tareaService->updateResponsableTarea($existente['id'], [
                     'cedula'     => $cedula,
@@ -687,7 +687,7 @@ class TareasObligacionesController extends Controller
         header('Content-Type: application/json');
 
         $nombre = trim($_GET['nombre'] ?? '');
-        $rows   = $this->tareaService->getCorreosClienteTarea($nombre);
+        $rows   = $this->tareaService->getCorreosClienteTarea($nombre, (int) ($_SESSION['id_usuario'] ?? 0), (int) ($_SESSION['nivel'] ?? 1));
         echo json_encode(['ok' => true, 'data' => $rows]);
         exit;
     }
@@ -718,7 +718,7 @@ class TareasObligacionesController extends Controller
 
         try {
             // Si ya existe por RUC, actualizamos; si no, creamos
-            $existente = $ruc !== '' ? $this->tareaService->findClienteTareaByRuc($ruc) : null;
+            $existente = $ruc !== '' ? $this->tareaService->findClienteTareaByRuc($ruc, $idUsuario, (int) ($_SESSION['nivel'] ?? 1)) : null;
             if ($existente) {
                 $this->tareaService->updateClienteTarea($existente['id'], [
                     'ruc'        => $ruc,
@@ -847,7 +847,7 @@ class TareasObligacionesController extends Controller
             if ($destino['cliente_correo'] === '') throw new \Exception('El correo del cliente destino es obligatorio.');
             if (empty($items)) throw new \Exception('No hay obligaciones seleccionadas para copiar.');
 
-            $resultado = $this->tareaService->copiarCombo($destino, $items, $idUsuario);
+            $resultado = $this->tareaService->copiarCombo($destino, $items, $idUsuario, (int) ($_SESSION['nivel'] ?? 1));
             echo json_encode([
                 'ok'       => true,
                 'creadas'  => $resultado['creadas'],

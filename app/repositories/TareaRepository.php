@@ -436,16 +436,103 @@ class TareaRepository extends BaseRepository
      * El texto pasa por FiltrosBusqueda::condicionTexto(): todas las palabras
      * escritas, en cualquier orden y sin distinguir tildes.
      */
-    public function buscarUsuariosSistema(string $buscar, int $limit = 15): array
+    // Los catálogos de este módulo (clientes, responsables) son globales, pero cada usuario solo
+    // puede ver los suyos: si no, los buscadores muestran datos de otras empresas. Nivel 3 ve todo.
+
+    /** Subconsulta con los id de las tareas que ve el usuario (misma regla que puedeVerTarea). */
+    private function sqlTareasVisibles(int $idUsuario, array &$params): string
+    {
+        $st = $this->db->prepare("SELECT mail FROM usuarios WHERE id = :id");
+        $st->execute([':id' => $idUsuario]);
+        $mail = strtolower(trim((string) $st->fetchColumn()));
+
+        $params[':vis_creador'] = $idUsuario;
+        $params[':vis_resp']    = $idUsuario;
+        $porCorreo = '';
+        if ($mail !== '') {
+            $porCorreo = ' OR LOWER(trv.correo_cache) = :vis_mail';
+            $params[':vis_mail'] = $mail;
+        }
+        return "SELECT tv.id FROM tareas tv
+                WHERE tv.eliminado = false
+                  AND (tv.created_by = :vis_creador
+                       OR EXISTS (SELECT 1 FROM tareas_responsables trv
+                                  WHERE trv.id_tarea = tv.id AND (trv.id_usuario = :vis_resp{$porCorreo})))";
+    }
+
+    /** Clientes del catálogo que creó el usuario o que están en sus tareas. */
+    private function filtroClientes(int $idUsuario, int $nivel, array &$params): string
+    {
+        if ($nivel >= 3) {
+            return '';
+        }
+        $visibles = $this->sqlTareasVisibles($idUsuario, $params);
+        $params[':cat_creador'] = $idUsuario;
+        return " AND (clientes_tareas.created_by = :cat_creador
+                 OR clientes_tareas.id IN (SELECT tc.id_cliente FROM tareas tc WHERE tc.id IN ({$visibles})))";
+    }
+
+    /** Responsables externos que creó el usuario o que están en sus tareas. */
+    private function filtroResponsables(int $idUsuario, int $nivel, array &$params): string
+    {
+        if ($nivel >= 3) {
+            return '';
+        }
+        $visibles = $this->sqlTareasVisibles($idUsuario, $params);
+        $params[':cat_creador'] = $idUsuario;
+        return " AND (responsables_tareas.created_by = :cat_creador
+                 OR responsables_tareas.id IN (SELECT trc.id_resp_tarea FROM tareas_responsables trc WHERE trc.id_tarea IN ({$visibles})))";
+    }
+
+    /** El propio usuario, los de sus empresas activas y los que ya están en sus tareas. */
+    private function filtroUsuarios(int $idUsuario, int $nivel, array &$params): string
+    {
+        if ($nivel >= 3) {
+            return '';
+        }
+        $visibles = $this->sqlTareasVisibles($idUsuario, $params);
+        $params[':cat_yo']  = $idUsuario;
+        $params[':cat_emp'] = $idUsuario;
+        return " AND (usuarios.id = :cat_yo
+                 OR usuarios.id IN (SELECT otro.id_usuario
+                                    FROM empresa_asignada mia
+                                    JOIN empresas e ON e.id = mia.id_empresa AND e.estado = '1' AND e.eliminado = false
+                                    JOIN empresa_asignada otro ON otro.id_empresa = mia.id_empresa
+                                    WHERE mia.id_usuario = :cat_emp)
+                 OR usuarios.id IN (SELECT tru.id_usuario FROM tareas_responsables tru WHERE tru.id_tarea IN ({$visibles})))";
+    }
+
+    /** ¿Puede asignar a este usuario del sistema? (incluye inactivos que ya están en sus tareas) */
+    public function puedeUsarUsuario(int $idElegido, int $idUsuario, int $nivel): bool
+    {
+        $params = [];
+        $filtro = $this->filtroUsuarios($idUsuario, $nivel, $params);
+        $st = $this->db->prepare("SELECT 1 FROM usuarios WHERE id = :id{$filtro}");
+        $st->execute([':id' => $idElegido] + $params);
+        return (bool) $st->fetchColumn();
+    }
+
+    /** ¿Puede asignar a este responsable externo? */
+    public function puedeUsarResponsable(int $idElegido, int $idUsuario, int $nivel): bool
+    {
+        $params = [];
+        $filtro = $this->filtroResponsables($idUsuario, $nivel, $params);
+        $st = $this->db->prepare("SELECT 1 FROM responsables_tareas WHERE id = :id{$filtro}");
+        $st->execute([':id' => $idElegido] + $params);
+        return (bool) $st->fetchColumn();
+    }
+
+    public function buscarUsuariosSistema(string $buscar, int $idUsuario, int $nivel, int $limit = 15): array
     {
         $params    = [];
         $condicion = \App\Helpers\FiltrosBusqueda::condicionTexto(['nombre', 'mail'], trim($buscar), $params, 'ac');
         $filtro    = $condicion !== '' ? "AND {$condicion}" : '';
+        $alcance   = $this->filtroUsuarios($idUsuario, $nivel, $params);
 
         $sql = "SELECT id, nombre, mail, 'usuario' AS tipo
                 FROM usuarios
                 WHERE estado = 1
-                  {$filtro}
+                  {$filtro}{$alcance}
                 ORDER BY nombre ASC
                 LIMIT :lim";
         $st  = $this->db->prepare($sql);
@@ -460,13 +547,14 @@ class TareaRepository extends BaseRepository
     /**
      * Busca responsables propios (responsables_tareas) para el selector.
      */
-    public function buscarResponsablesPropios(string $buscar, int $limit = 15): array
+    public function buscarResponsablesPropios(string $buscar, int $idUsuario, int $nivel, int $limit = 15): array
     {
         $params    = [];
         $condicion = \App\Helpers\FiltrosBusqueda::condicionTexto(
             ['nombre', 'correo', 'cedula'], trim($buscar), $params, 'ac'
         );
         $filtro    = $condicion !== '' ? "AND {$condicion}" : '';
+        $filtro   .= $this->filtroResponsables($idUsuario, $nivel, $params);
 
         $sql = "SELECT id, cedula, nombre, correo AS mail, 'propio' AS tipo
                 FROM responsables_tareas
@@ -500,16 +588,18 @@ class TareaRepository extends BaseRepository
         return $this->lastInsertId('responsables_tareas_id_seq');
     }
 
-    public function findResponsableTareaByCedula(string $cedula): ?array
+    public function findResponsableTareaByCedula(string $cedula, int $idUsuario, int $nivel): ?array
     {
-        $sql = "SELECT * FROM responsables_tareas WHERE cedula = :cedula AND eliminado = false LIMIT 1";
+        $params  = [':cedula' => $cedula];
+        $alcance = $this->filtroResponsables($idUsuario, $nivel, $params);
+        $sql = "SELECT * FROM responsables_tareas WHERE cedula = :cedula AND eliminado = false{$alcance} LIMIT 1";
         $st  = $this->db->prepare($sql);
-        $st->execute([':cedula' => $cedula]);
+        $st->execute($params);
         $row = $st->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;
     }
 
-    public function findResponsableTareaByNameEmail(string $nombre, string $email): ?array
+    public function findResponsableTareaByNameEmail(string $nombre, string $email, int $idUsuario, int $nivel): ?array
     {
         $nombre = trim($nombre);
         $email  = trim($email);
@@ -519,21 +609,23 @@ class TareaRepository extends BaseRepository
         // Dedup por ENTIDAD: mismo nombre (y mismo correo si se proporcionó).
         // NO deduplicar solo por correo: dos responsables pueden compartir un correo
         // (p. ej. un correo de empresa), y hacerlo reutilizaba/pisaba al equivocado.
+        $alcanceParams = [];
+        $alcance = $this->filtroResponsables($idUsuario, $nivel, $alcanceParams);
         if ($email !== '') {
             $sql = "SELECT * FROM responsables_tareas
                     WHERE UPPER(nombre) = UPPER(:nombre) AND UPPER(correo) = UPPER(:email)
-                      AND eliminado = false
+                      AND eliminado = false{$alcance}
                     LIMIT 1";
             $params = [':nombre' => $nombre, ':email' => $email];
         } else {
             $sql = "SELECT * FROM responsables_tareas
                     WHERE UPPER(nombre) = UPPER(:nombre)
-                      AND eliminado = false
+                      AND eliminado = false{$alcance}
                     LIMIT 1";
             $params = [':nombre' => $nombre];
         }
         $st = $this->db->prepare($sql);
-        $st->execute($params);
+        $st->execute($params + $alcanceParams);
         $row = $st->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;
     }
@@ -554,11 +646,13 @@ class TareaRepository extends BaseRepository
             ':id'         => $id,
         ]);
     }
-    public function findClienteTareaById(int $id): ?array
+    public function findClienteTareaById(int $id, int $idUsuario, int $nivel): ?array
     {
-        $sql = "SELECT * FROM clientes_tareas WHERE id = :id AND eliminado = false LIMIT 1";
+        $params  = [':id' => $id];
+        $alcance = $this->filtroClientes($idUsuario, $nivel, $params);
+        $sql = "SELECT * FROM clientes_tareas WHERE id = :id AND eliminado = false{$alcance} LIMIT 1";
         $st  = $this->db->prepare($sql);
-        $st->execute([':id' => $id]);
+        $st->execute($params);
         $row = $st->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;
     }
@@ -567,13 +661,14 @@ class TareaRepository extends BaseRepository
      * Busca en clientes_tareas para el selector del modal.
      * También busca en clientes de empresa para importar.
      */
-    public function buscarClientesTareas(string $buscar, int $limit = 20): array
+    public function buscarClientesTareas(string $buscar, int $idUsuario, int $nivel, int $limit = 20): array
     {
         $params    = [];
         $condicion = \App\Helpers\FiltrosBusqueda::condicionTexto(
             ['nombre', 'correo', 'ruc'], trim($buscar), $params, 'ac'
         );
         $filtro    = $condicion !== '' ? "AND {$condicion}" : '';
+        $filtro   .= $this->filtroClientes($idUsuario, $nivel, $params);
 
         $sql = "SELECT id, ruc, nombre, correo, 'propio' AS origen
                 FROM clientes_tareas
@@ -595,6 +690,10 @@ class TareaRepository extends BaseRepository
      */
     public function buscarClientesEmpresa(string $buscar, ?int $idEmpresa = null, int $limit = 15): array
     {
+        // Sin empresa activa no se busca: saldrían clientes de todas las empresas.
+        if ($idEmpresa === null || $idEmpresa <= 0) {
+            return [];
+        }
         $params    = [];
         $condicion = \App\Helpers\FiltrosBusqueda::condicionTexto(
             ['c.nombre', 'c.email', 'c.identificacion'], trim($buscar), $params, 'ac'
@@ -604,23 +703,16 @@ class TareaRepository extends BaseRepository
         $sql = "SELECT DISTINCT c.id, c.identificacion AS ruc, c.nombre,
                        COALESCE(c.email, '') AS correo, 'empresa' AS origen
                 FROM clientes c
-                WHERE c.eliminado = false
-                  {$filtro}";
-
-        if ($idEmpresa !== null && $idEmpresa > 0) {
-            $sql .= " AND c.id_empresa = :id_empresa";
-        }
-
-        $sql .= " ORDER BY c.nombre ASC LIMIT :lim";
+                WHERE c.id_empresa = :id_empresa AND c.eliminado = false
+                  {$filtro}
+                ORDER BY c.nombre ASC LIMIT :lim";
 
         $st  = $this->db->prepare($sql);
         foreach ($params as $ph => $valor) {
             $st->bindValue($ph, $valor);
         }
         $st->bindValue(':lim', $limit, PDO::PARAM_INT);
-        if ($idEmpresa !== null && $idEmpresa > 0) {
-            $st->bindValue(':id_empresa', $idEmpresa, PDO::PARAM_INT);
-        }
+        $st->bindValue(':id_empresa', $idEmpresa, PDO::PARAM_INT);
         $st->execute();
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -628,16 +720,18 @@ class TareaRepository extends BaseRepository
     /**
      * Obtiene correos de un cliente de clientes_tareas por nombre.
      */
-    public function getCorreosClienteTarea(string $nombre): array
+    public function getCorreosClienteTarea(string $nombre, int $idUsuario, int $nivel): array
     {
+        $params = [':nombre' => $nombre];
+        $alcance = $this->filtroClientes($idUsuario, $nivel, $params);
         $sql = "SELECT id, ruc, nombre, correo
                 FROM clientes_tareas
                 WHERE eliminado = false
                   AND UPPER(nombre) = UPPER(:nombre)
-                  AND correo IS NOT NULL AND correo <> ''
+                  AND correo IS NOT NULL AND correo <> ''{$alcance}
                 ORDER BY correo ASC";
         $st  = $this->db->prepare($sql);
-        $st->execute([':nombre' => $nombre]);
+        $st->execute($params);
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 
@@ -658,16 +752,18 @@ class TareaRepository extends BaseRepository
         return $this->lastInsertId('clientes_tareas_id_seq');
     }
 
-    public function findClienteTareaByRuc(string $ruc): ?array
+    public function findClienteTareaByRuc(string $ruc, int $idUsuario, int $nivel): ?array
     {
-        $sql = "SELECT * FROM clientes_tareas WHERE ruc = :ruc AND eliminado = false LIMIT 1";
+        $params  = [':ruc' => $ruc];
+        $alcance = $this->filtroClientes($idUsuario, $nivel, $params);
+        $sql = "SELECT * FROM clientes_tareas WHERE ruc = :ruc AND eliminado = false{$alcance} LIMIT 1";
         $st  = $this->db->prepare($sql);
-        $st->execute([':ruc' => $ruc]);
+        $st->execute($params);
         $row = $st->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;
     }
 
-    public function findClienteTareaByNameEmail(string $nombre, string $email): ?array
+    public function findClienteTareaByNameEmail(string $nombre, string $email, int $idUsuario, int $nivel): ?array
     {
         $nombre = trim($nombre);
         $email  = trim($email);
@@ -677,21 +773,23 @@ class TareaRepository extends BaseRepository
         // Dedup por ENTIDAD: mismo nombre (y mismo correo si se proporcionó).
         // NO deduplicar solo por correo: dos empresas/clientes pueden compartir un correo,
         // y hacerlo pisaba el nombre nuevo con el del otro registro al actualizar.
+        $alcanceParams = [];
+        $alcance = $this->filtroClientes($idUsuario, $nivel, $alcanceParams);
         if ($email !== '') {
             $sql = "SELECT * FROM clientes_tareas
                     WHERE UPPER(nombre) = UPPER(:nombre) AND UPPER(correo) = UPPER(:email)
-                      AND eliminado = false
+                      AND eliminado = false{$alcance}
                     LIMIT 1";
             $params = [':nombre' => $nombre, ':email' => $email];
         } else {
             $sql = "SELECT * FROM clientes_tareas
                     WHERE UPPER(nombre) = UPPER(:nombre)
-                      AND eliminado = false
+                      AND eliminado = false{$alcance}
                     LIMIT 1";
             $params = [':nombre' => $nombre];
         }
         $st = $this->db->prepare($sql);
-        $st->execute($params);
+        $st->execute($params + $alcanceParams);
         $row = $st->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;
     }

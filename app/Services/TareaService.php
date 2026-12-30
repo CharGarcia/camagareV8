@@ -98,7 +98,7 @@ class TareaService
      * @param array $items   [['id_obligacion','obligacion_nombre'?,'periodicidad','fecha_tarea','responsables'], ...]
      * @return array ['creadas' => int, 'omitidas' => array<string>]
      */
-    public function copiarCombo(array $destino, array $items, int $idUsuario): array
+    public function copiarCombo(array $destino, array $items, int $idUsuario, int $nivel): array
     {
         $creadas  = 0;
         $omitidas = [];
@@ -110,7 +110,7 @@ class TareaService
                 'id_cliente'     => $destino['id_cliente'] ?? null,
                 'cliente_nombre' => trim($destino['cliente_nombre'] ?? ''),
                 'cliente_correo' => trim($destino['cliente_correo'] ?? ''),
-            ], $idUsuario);
+            ], $idUsuario, $nivel);
             $idClienteDestino = (int) ($destinoResuelto['id_cliente'] ?? 0);
             if ($idClienteDestino <= 0) {
                 throw new Exception('No se pudo determinar el cliente destino.');
@@ -147,7 +147,7 @@ class TareaService
                     continue;
                 }
 
-                $this->crearInterno($data);
+                $this->crearInterno($data, $nivel);
                 $creadas++;
             }
 
@@ -161,13 +161,13 @@ class TareaService
 
     // ─── Crear ────────────────────────────────────────────────
 
-    public function crear(array $data): int
+    public function crear(array $data, int $nivel): int
     {
         $this->rules->validar($data);
 
         $this->repository->beginTransaction();
         try {
-            $id = $this->crearInterno($data);
+            $id = $this->crearInterno($data, $nivel);
             $this->repository->commit();
 
             // Evaluar notificaciones de tarea en estados aplicables
@@ -187,19 +187,19 @@ class TareaService
      * Igual que crear(), sin abrir/cerrar transacción propia: para usar dentro de un
      * lote (ver copiarCombo) que ya maneja su propia transacción externa.
      */
-    private function crearInterno(array $data): int
+    private function crearInterno(array $data, int $nivel): int
     {
         $idUsuario    = (int) $data['created_by'];
         $responsables = $data['responsables'] ?? [];
 
         // Auto-catalogar cliente si es nuevo
-        $data = $this->autoCatalogarCliente($data, $idUsuario);
+        $data = $this->autoCatalogarCliente($data, $idUsuario, $nivel);
 
         $insertData = $this->prepararDatos($data, $idUsuario, false);
         $id = $this->repository->create($insertData);
 
         // Responsables (pueden ser usuarios del sistema o propios)
-        $this->asignarResponsables($id, $responsables, $idUsuario);
+        $this->asignarResponsables($id, $this->resolverResponsables($responsables, $idUsuario, $nivel));
 
         $this->logService->registrar($idUsuario, null, 'crear', 'tareas', $id, null, $insertData);
 
@@ -226,14 +226,16 @@ class TareaService
         $this->repository->beginTransaction();
         try {
             // Auto-catalogar cliente si es nuevo
-            $data = $this->autoCatalogarCliente($data, $idUsuario);
+            $data = $this->autoCatalogarCliente($data, $idUsuario, $nivel);
 
             $updateData = $this->prepararDatos($data, $idUsuario, true);
             $this->repository->update($id, $updateData);
 
-            // Re-asignar responsables
+            // Re-asignar responsables. Se resuelven ANTES de borrarlos: los que solo están en
+            // esta tarea dejarían de ser visibles para el usuario y se rechazarían.
+            $resueltos = $this->resolverResponsables($responsables, $idUsuario, $nivel);
             $this->repository->deleteResponsables($id);
-            $this->asignarResponsables($id, $responsables, $idUsuario);
+            $this->asignarResponsables($id, $resueltos);
 
             $this->logService->registrar($idUsuario, null, 'actualizar', 'tareas', $id, $antes, $updateData);
 
@@ -331,13 +333,17 @@ class TareaService
 
     // ─── Private: Asignar Responsables ───────────────────────────
 
-    private function asignarResponsables(int $idTarea, array $responsables, int $idUsuario): void
+    private function resolverResponsables(array $responsables, int $idUsuario, int $nivel): array
+    {
+        return array_map(fn($resp) => $this->normalizarResponsable($resp, $idUsuario, $nivel), array_values($responsables));
+    }
+
+    /** @param array $responsables Lista ya resuelta con resolverResponsables() */
+    private function asignarResponsables(int $idTarea, array $responsables): void
     {
         $vistos = []; // Evitar duplicados por ID o Correo en el mismo request
 
-        foreach ($responsables as $resp) {
-            $rData = $this->normalizarResponsable($resp, $idUsuario);
-
+        foreach ($responsables as $rData) {
             // Clave única para evitar duplicados en la misma inserción
             $key = $rData['id_usuario'] ? "u_{$rData['id_usuario']}" : ($rData['id_resp_tarea'] ? "r_{$rData['id_resp_tarea']}" : "n_{$rData['nombre']}");
             if (isset($vistos[$key])) continue;
@@ -353,9 +359,10 @@ class TareaService
      * Convierte un responsable recibido del formulario (id numérico de usuario, o
      * arreglo con id+tipo / id_usuario / id_resp_tarea / nombre+correo) a la forma
      * de tareas_responsables. Un externo sin id se busca en el catálogo
-     * responsables_tareas y, si no existe, se crea.
+     * responsables_tareas y, si no existe, se crea. Un id que el usuario no puede ver se
+     * rechaza: al asignarlo, la tarea mostraría el nombre y el correo de esa persona.
      */
-    private function normalizarResponsable(mixed $resp, int $idUsuario): array
+    private function normalizarResponsable(mixed $resp, int $idUsuario, int $nivel): array
     {
         $rData = [
             'id_usuario'    => null,
@@ -374,7 +381,7 @@ class TareaService
 
             // Si es un externo sin ID, intentar catalogarlo o encontrarlo
             if (!$rData['id_usuario'] && !$rData['id_resp_tarea'] && $rData['nombre'] !== '') {
-                $existente = $this->repository->findResponsableTareaByNameEmail($rData['nombre'], $rData['correo']);
+                $existente = $this->repository->findResponsableTareaByNameEmail($rData['nombre'], $rData['correo'], $idUsuario, $nivel);
                 if ($existente) {
                     $rData['id_resp_tarea'] = (int) $existente['id'];
                     $rData['nombre']        = $existente['nombre'];
@@ -388,6 +395,11 @@ class TareaService
                     ]);
                 }
             }
+        }
+
+        if (($rData['id_usuario'] && !$this->repository->puedeUsarUsuario($rData['id_usuario'], $idUsuario, $nivel))
+            || ($rData['id_resp_tarea'] && !$this->repository->puedeUsarResponsable($rData['id_resp_tarea'], $idUsuario, $nivel))) {
+            throw new Exception('Uno de los responsables no está disponible. Quítelo y vuelva a buscarlo.');
         }
 
         return $rData;
@@ -425,7 +437,7 @@ class TareaService
 
         $this->repository->beginTransaction();
         try {
-            $nuevoData = $this->normalizarResponsable($nuevo, $idUsuario);
+            $nuevoData = $this->normalizarResponsable($nuevo, $idUsuario, $nivel);
 
             $mismo = ($actual['id_usuario'] && $actual['id_usuario'] === $nuevoData['id_usuario'])
                 || ($actual['id_resp_tarea'] && $actual['id_resp_tarea'] === $nuevoData['id_resp_tarea']);
@@ -465,7 +477,7 @@ class TareaService
         }
     }
 
-    private function autoCatalogarCliente(array $data, int $idUsuario): array
+    private function autoCatalogarCliente(array $data, int $idUsuario, int $nivel): array
     {
         $idClient = !empty($data['id_cliente']) ? (int) $data['id_cliente'] : null;
         $nombre   = trim($data['cliente_nombre'] ?? '');
@@ -473,15 +485,16 @@ class TareaService
 
         // Si hay ID, verificar que existe en clientes_tareas (catálogo local)
         if ($idClient > 0) {
-            $propio = $this->repository->findClienteTareaById($idClient);
+            $propio = $this->repository->findClienteTareaById($idClient, $idUsuario, $nivel);
             if (!$propio) {
-                // El ID es de la tabla operativa (empresa), lo ignoramos y buscamos por nombre/correo
+                // El ID es de la tabla operativa (empresa) o de un cliente que el usuario no
+                // puede ver: lo ignoramos y buscamos por nombre/correo entre los suyos
                 $idClient = null; 
             }
         }
 
         if (!$idClient && $nombre !== '') {
-            $existente = $this->repository->findClienteTareaByNameEmail($nombre, $correo);
+            $existente = $this->repository->findClienteTareaByNameEmail($nombre, $correo, $idUsuario, $nivel);
             if ($existente) {
                 $data['id_cliente'] = (int) $existente['id'];
                 $data['cliente_nombre'] = $existente['nombre'];
@@ -571,17 +584,17 @@ class TareaService
 
     // ─── Busquedas ────────────────────────────────────────────
 
-    public function buscarUsuarios(string $buscar): array
+    public function buscarUsuarios(string $buscar, int $idUsuario, int $nivel): array
     {
         return [
-            'sistema' => $this->repository->buscarUsuariosSistema($buscar),
-            'propios' => $this->repository->buscarResponsablesPropios($buscar),
+            'sistema' => $this->repository->buscarUsuariosSistema($buscar, $idUsuario, $nivel),
+            'propios' => $this->repository->buscarResponsablesPropios($buscar, $idUsuario, $nivel),
         ];
     }
 
-    public function buscarClientesTareas(string $buscar): array
+    public function buscarClientesTareas(string $buscar, int $idUsuario, int $nivel): array
     {
-        return $this->repository->buscarClientesTareas($buscar);
+        return $this->repository->buscarClientesTareas($buscar, $idUsuario, $nivel);
     }
 
     public function buscarClientesEmpresa(string $buscar, ?int $idEmpresa = null): array
@@ -589,9 +602,9 @@ class TareaService
         return $this->repository->buscarClientesEmpresa($buscar, $idEmpresa);
     }
 
-    public function getCorreosClienteTarea(string $nombre): array
+    public function getCorreosClienteTarea(string $nombre, int $idUsuario, int $nivel): array
     {
-        return $this->repository->getCorreosClienteTarea($nombre);
+        return $this->repository->getCorreosClienteTarea($nombre, $idUsuario, $nivel);
     }
 
     public function createClienteTarea(array $data): int
@@ -599,9 +612,9 @@ class TareaService
         return $this->repository->createClienteTarea($data);
     }
 
-    public function findClienteTareaByRuc(string $ruc): ?array
+    public function findClienteTareaByRuc(string $ruc, int $idUsuario, int $nivel): ?array
     {
-        return $this->repository->findClienteTareaByRuc($ruc);
+        return $this->repository->findClienteTareaByRuc($ruc, $idUsuario, $nivel);
     }
 
     public function updateClienteTarea(int $id, array $data): bool
@@ -616,9 +629,9 @@ class TareaService
         return $this->repository->createResponsableTarea($data);
     }
 
-    public function findResponsableTareaByCedula(string $cedula): ?array
+    public function findResponsableTareaByCedula(string $cedula, int $idUsuario, int $nivel): ?array
     {
-        return $this->repository->findResponsableTareaByCedula($cedula);
+        return $this->repository->findResponsableTareaByCedula($cedula, $idUsuario, $nivel);
     }
 
     public function updateResponsableTarea(int $id, array $data): bool
@@ -659,10 +672,10 @@ class TareaService
         return $this->repository->getAlertaTareasCount($idUsuario);
     }
 
-    public function getResponsablesParaFiltro(): array
+    public function getResponsablesParaFiltro(int $idUsuario, int $nivel): array
     {
-        $usuarios = $this->repository->buscarUsuariosSistema('', 100);
-        $propios  = $this->repository->buscarResponsablesPropios('', 100);
+        $usuarios = $this->repository->buscarUsuariosSistema('', $idUsuario, $nivel, 100);
+        $propios  = $this->repository->buscarResponsablesPropios('', $idUsuario, $nivel, 100);
         return [
             'usuarios' => $usuarios,
             'propios'  => $propios

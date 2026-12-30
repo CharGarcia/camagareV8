@@ -5,7 +5,7 @@ categoria: Herramientas
 tipo: guia
 visibilidad: todos
 etiquetas: cambiar responsable, reasignar responsable, reemplazar responsable, traspasar tareas, pasar tareas a otro, responsable de empresa, responsable de cliente, cambio masivo de responsable, tareas y obligaciones, detalle por cliente, obligaciones del cliente, empleado que se fue, vacaciones
-version: 1.1
+version: 1.2
 orden: 41
 estado: activo
 ---
@@ -23,7 +23,8 @@ por otro en todas las tareas del cliente con un solo paso.
    - En **Responsable actual** elija a la persona que quiere reemplazar (la
      lista muestra los responsables que hoy tienen las obligaciones del cliente).
    - En **Nuevo responsable** escriba al menos dos letras y elija al usuario o
-     responsable de la lista. Con Retroceso o Supr se borra la selección.
+     responsable de la lista. Con Retroceso o Supr se borra la selección. Aparecen los
+     usuarios de sus empresas y los responsables externos de sus tareas.
 4. Pulse **Cambiar** y confirme.
 
 El sistema avisa en cuántas tareas hizo el cambio y la tabla de obligaciones se
@@ -70,3 +71,5 @@ responsables de antes y de después.
 - **1.0** — Versión inicial: cambio de responsable por cliente y pestaña del
   módulo recordada sin parámetros en la dirección.
 - **1.1** — El cambio de responsable también se aplica a las tareas realizadas.
+- **1.2** — El buscador de nuevo responsable muestra solo usuarios de sus empresas
+  y responsables de sus tareas.
