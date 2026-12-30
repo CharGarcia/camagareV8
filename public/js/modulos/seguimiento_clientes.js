@@ -111,20 +111,22 @@
         $('sg-titulo').textContent = f.empresa;
         $('sg-estado').innerHTML = f.estado_badge;
         $('sg-contacto').textContent = f.contacto;
-        $('sg-empresa').textContent = `${f.empresa} · RUC ${f.ruc} · ${f.etapa}` + (f.asesor ? ` · Asesor: ${f.asesor}` : '');
+        $('sg-empresa').textContent = `${f.empresa} · ${CFG.sistema ? 'RUC ' : ''}${f.ruc} · ${f.etapa}` + (f.asesor ? ` · Asesor: ${f.asesor}` : '');
         $('sg-telefono').value = f.telefono;
         $('sg-correo').value = f.correo;
         actualizarTel();
 
         let av = '';
+        if (f.excluido) av += `<div class="alert alert-dark small py-2 d-flex justify-content-between align-items-center flex-wrap gap-2"><span>Este cliente está excluido de los seguimientos desde el ${esc(f.excluido.fecha)}${f.excluido.usuario ? ' por ' + esc(f.excluido.usuario) : ''}.${f.excluido.motivo ? ' Motivo: ' + esc(f.excluido.motivo) : ''}</span>${CFG.admin && CFG.editar ? '<button type="button" class="btn btn-sm btn-outline-dark" id="sg-incluir">Volver a incluir</button>' : ''}</div>`;
         if (f.no_contactar) av += `<div class="alert alert-danger small py-2 d-flex justify-content-between align-items-center">Esta persona pidió que no se la llame.${CFG.admin && CFG.editar ? '<button type="button" class="btn btn-sm btn-outline-danger" id="sg-permitir">Volver a permitir</button>' : ''}</div>`;
         if (f.volver_llamar) av += `<div class="alert alert-warning small py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">Respondió por el enlace y reportó un problema: llámelo para resolverlo.${CFG.editar ? '<span><button type="button" class="btn btn-sm btn-outline-secondary" data-llamada="no_contesto">No contestó</button> <button type="button" class="btn btn-sm btn-warning" data-llamada="contesto">Ya lo llamé</button></span>' : ''}</div>`;
         if (f.estado === 'enviado') av += `<div class="alert alert-info small py-2">Formulario enviado el ${esc(f.enviado)}.${f.recordatorio ? ' Recordatorio enviado el ' + esc(f.recordatorio) + '.' : ''} También puede responderlo ahora con el cliente.</div>`;
         $('sg-avisos').innerHTML = av;
 
         ['presentacion', 'modalidad', 'video', 'referido', 'cierre'].forEach(k => { $('sg-guion-' + k).textContent = f.guion[k]; });
-        const u = f.uso, s = f.soporte;
-        $('sg-uso').innerHTML = `Último uso: <b>${esc(u.ultima || 'sin datos')}</b><br>Días con actividad (30 días): <b>${u.dias}</b> · Usuarios: <b>${u.usuarios}</b>`
+        const u = f.uso, s = f.soporte, k = f.compras;
+        $('sg-uso').innerHTML = k ? (k.ultima ? `Última compra: <b>${esc(k.ultima)}</b><br>En el año hasta esa compra: <b>${k.facturas}</b> factura(s) por <b>$${esc(k.total)}</b> sin IVA`
+            + (f.modulos.length ? `<br>Lo último que compró: ${esc(f.modulos.slice(0, 5).map(m => m.nombre).join(', '))}` : '') : 'Todavía no tiene facturas autorizadas.') : `Último uso: <b>${esc(u.ultima || 'sin datos')}</b><br>Días con actividad (30 días): <b>${u.dias}</b> · Usuarios: <b>${u.usuarios}</b>`
             + (u.modulos.length ? `<br>Más usados: ${esc(u.modulos.join(', '))}` : '')
             + `<br>Chat de soporte (90 días): <b>${Number(s.total)}</b>${Number(s.abiertas) ? `, ${Number(s.abiertas)} abierta(s)` : ''}${s.calificacion ? ` · nota ${esc(s.calificacion)}` : ''}`;
         $('sg-historial').innerHTML = lista(
@@ -134,7 +136,7 @@
 
         // No se repinta el formulario a medio llenar cuando solo cambió otra cosa de la ficha.
         if (abierta && !(mismo && $('sg-form').children.length)) {
-            SEG_Formulario.pintar($('sg-form'), f.preguntas, f.modulos, { alCambiarModulos: (r) => cargarVideos(r) });
+            SEG_Formulario.pintar($('sg-form'), f.preguntas, f.modulos, { alCambiarModulos: CFG.sistema ? (r) => cargarVideos(r) : null, productos: CFG.sistema ? null : CFG.motivos });
             $('sg-notas').value = f.notas;
         }
         if (!abierta) $('sg-form').innerHTML = '';
@@ -147,7 +149,7 @@
             .concat(f.pendientes.map(p => `${esc(p.tipo)} ${esc(p.modulo)} ${p.estado_badge}<br>${esc(p.detalle)}`))
             .concat(f.notas ? [`<i>${esc(f.notas)}</i>`] : []), 'Sin respuestas.');
 
-        mostrar($('sg-caja-videos'), !f.no_contactar && f.estado !== 'no_desea' || f.videos.length > 0);
+        mostrar($('sg-caja-videos'), CFG.sistema && !f.excluido && !f.no_contactar && f.estado !== 'no_desea' || f.videos.length > 0);
         $('sg-videos-enviados').innerHTML = f.videos.length ? '<div class="mb-2">' + lista(f.videos.map(v => `<b>${esc(v.titulo)}</b> · ${esc(v.medio)} · ${esc(v.fecha)}<br>`
             + (v.ayudo === null ? (CFG.editar ? `¿Le ayudó? <button type="button" class="btn btn-sm btn-link p-0 mx-1" data-ayudo="1" data-id="${v.id}">Sí</button><button type="button" class="btn btn-sm btn-link p-0" data-ayudo="0" data-id="${v.id}">No</button>${v.revisar ? ' <span class="badge bg-warning bg-opacity-10 text-warning">Toca preguntar</span>' : ''}` : 'Sin respuesta')
                 : (v.ayudo ? '<span class="text-success">Le ayudó</span>' : '<span class="text-danger">No le ayudó</span>'))), '') + '</div>' : '';
@@ -162,8 +164,10 @@
         if (!mismo) { $('sg-form-referido').reset(); tokenReferido = window.CMG_nuevoTokenGuardado(); }
 
         todos('#modalSeguimiento .sg-abierto', e => mostrar(e, abierta && (CFG.editar || !e.classList.contains('sg-edita'))));
+        if (!f.id_contacto) mostrar($('sg-btn-otra'), false);   // se llama al cliente, no a uno de sus usuarios
         todos('#modalSeguimiento .sg-edita:not(.sg-abierto):not(#sg-envio):not(#sg-oferta-botones):not(#sg-form-referido)', e => mostrar(e, CFG.editar));
         mostrar($('sg-btn-eliminar'), CFG.eliminar);
+        mostrar($('sg-btn-excluir'), CFG.admin && CFG.editar && !f.excluido);
     }
 
     function actualizarTel() {
@@ -173,6 +177,7 @@
     }
 
     async function cargarVideos(rutas, q = '') {
+        if (!CFG.sistema) return;
         if (!rutas.length && !q) { $('sg-videos').innerHTML = '<div class="small text-muted">Al marcar un módulo con problemas aparecen aquí sus videos.</div>'; return; }
         const elegidos = videosElegidos();
         const j = await leer('videosAjax', { rutas: rutas.join(','), q });
@@ -206,7 +211,7 @@
             Object.assign(d, r.value);
         } else if (resultado !== 'contesto') {
             const t = { no_contesto: '¿Registrar que no contestó?', equivocado: '¿El número está equivocado?', no_desea: '¿No desea que lo llamemos?' }[resultado];
-            const r = await Swal.fire({ icon: resultado === 'no_desea' ? 'warning' : 'question', title: t, text: resultado === 'no_desea' ? 'No se volverá a llamar a esta persona.' : '', input: 'text', inputPlaceholder: 'Nota (opcional)', inputAttributes: { maxlength: 500 }, showCancelButton: true, confirmButtonText: 'Sí, registrar', cancelButtonText: 'Volver' });
+            const r = await Swal.fire({ icon: resultado === 'no_desea' ? 'warning' : 'question', title: t, text: resultado === 'no_desea' ? (ficha.id_contacto ? 'No se volverá a llamar a esta persona.' : 'No se volverá a llamar a este cliente.') : '', input: 'text', inputPlaceholder: 'Nota (opcional)', inputAttributes: { maxlength: 500 }, showCancelButton: true, confirmButtonText: 'Sí, registrar', cancelButtonText: 'Volver' });
             if (!r.isConfirmed) return;
             d.nota = r.value || '';
         }
@@ -215,7 +220,7 @@
     }
 
     async function otraPersona() {
-        const j = await leer('contactosAjax', { ruc: ficha.ruc });
+        const j = await leer('contactosAjax', { clave: ficha.clave });
         if (!j) return;
         const ops = {};
         j.data.filter(c => Number(c.id) !== ficha.id_contacto).forEach(c => { ops['c' + c.id] = `${c.nombre} — ${c.telefono || 'sin teléfono'}`; });
@@ -242,11 +247,17 @@
             const r = await Swal.fire({ icon: 'warning', title: '¿Eliminar este seguimiento?', text: 'Dejará de verse en los listados, con sus respuestas y pendientes.', showCancelButton: true, confirmButtonText: 'Sí, eliminar', cancelButtonText: 'Volver', confirmButtonColor: '#dc3545' });
             if (r.isConfirmed && await enviar('eliminarAjax', { id: ficha.id }, { boton })) bootstrap.Modal.getInstance(m)?.hide();
         });
+        $('sg-btn-excluir').addEventListener('click', async (e) => {
+            const boton = e.currentTarget;
+            const r = await Swal.fire({ icon: 'warning', title: '¿Excluir a este cliente?', text: `No se llamará ni se enviará el formulario a ${CFG.sistema ? 'ninguna persona de ' : ''}${ficha.empresa}. Se cancela lo que esté abierto.`, input: 'text', inputPlaceholder: 'Motivo (opcional)', inputAttributes: { maxlength: 300 }, showCancelButton: true, confirmButtonText: 'Sí, excluir', cancelButtonText: 'Volver' });
+            if (r.isConfirmed) enviar('excluirClienteAjax', { id: ficha.id, motivo: r.value || '' }, { boton });
+        });
         m.addEventListener('click', async (e) => {
             const b = e.target.closest('button');
             if (!b || !ficha) return;
             const d = b.dataset;
             if (b.id === 'sg-permitir') enviar('permitirAjax', { id: ficha.id }, { boton: b });
+            else if (b.id === 'sg-incluir') { const id = ficha.id; if (await enviar('incluirClienteAjax', { ruc: ficha.clave }, { boton: b })) abrirFicha(id); }
             else if (d.llamada) registrarLlamada(d.llamada, b);
             else if (d.formulario) { if (await confirmarEnvio('el formulario', d.formulario)) enviar('enviarFormularioAjax', { id: ficha.id, medio: d.formulario }, { boton: b }); }
             else if (d.video) {
@@ -276,16 +287,16 @@
             if (q.length < 2) { $('sn-lista').innerHTML = ''; return; }
             t = setTimeout(async () => {
                 const j = await leer('empresasAjax', { q });
-                if (j) $('sn-lista').innerHTML = j.data.map(c => `<button type="button" class="list-group-item list-group-item-action py-1" data-ruc="${esc(c.ruc)}">${esc(c.empresa)} <span class="text-muted">${esc(c.ruc)}</span></button>`).join('') || '<div class="text-muted p-2">Sin resultados.</div>';
+                if (j) $('sn-lista').innerHTML = j.data.map(c => `<button type="button" class="list-group-item list-group-item-action py-1" data-ruc="${esc(c.ruc)}">${esc(c.empresa)} <span class="text-muted">${esc(c.identificacion)}</span></button>`).join('') || '<div class="text-muted p-2">Sin resultados.</div>';
             }, 300);
         });
         $('sn-lista').addEventListener('click', async (e) => {
             const b = e.target.closest('[data-ruc]');
             if (!b) return;
             $('sn-ruc').value = b.dataset.ruc; $('sn-buscar').value = b.textContent.trim(); $('sn-lista').innerHTML = '';
-            const j = await leer('contactosAjax', { ruc: b.dataset.ruc });
+            const j = await leer('contactosAjax', { clave: b.dataset.ruc });
             if (!j || $('sn-ruc').value !== b.dataset.ruc) return;
-            $('sn-contacto').innerHTML = j.data.map(c => `<option value="${c.id}">${esc(c.nombre)} — ${esc(c.telefono || 'sin teléfono')}</option>`).join('') || '<option value="">No tiene usuarios a quienes llamar</option>';
+            $('sn-contacto').innerHTML = j.data.map(c => `<option value="${c.id}">${esc(c.nombre)} — ${esc(c.telefono || 'sin teléfono')}</option>`).join('') || `<option value="">${CFG.sistema ? 'No tiene a quién llamar o está excluido' : 'Este cliente está excluido'}</option>`;
             $('sn-contacto').disabled = !j.data.length;
         });
         $('sn-btn').addEventListener('click', async (e) => {

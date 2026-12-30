@@ -30,7 +30,7 @@ use App\Helpers\Seguimiento;
                                 <button type="button" class="btn btn-sm btn-outline-secondary sg-abierto" id="sg-btn-otra">Llamar a otra persona</button>
                             </div>
                         </div>
-                        <div class="seg-caja"><h6><i class="bi bi-activity me-1"></i>Uso del sistema</h6><div class="small" id="sg-uso"></div></div>
+                        <div class="seg-caja"><h6><i class="bi <?= $sistema ? 'bi-activity' : 'bi-bag-check' ?> me-1"></i><?= $sistema ? 'Uso del sistema' : 'Compras' ?></h6><div class="small" id="sg-uso"></div></div>
                         <div class="seg-caja"><h6><i class="bi bi-clock-history me-1"></i>Historial de este cliente</h6><div id="sg-historial"></div></div>
                     </div>
                     <div class="col-lg-8">
@@ -92,7 +92,10 @@ use App\Helpers\Seguimiento;
                 </div>
             </div>
             <div class="modal-footer bg-white border-top py-2 px-3 d-flex justify-content-between">
-                <button type="button" class="btn btn-sm btn-outline-danger d-none" id="sg-btn-eliminar"><i class="bi bi-trash me-1"></i>Eliminar</button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-danger d-none" id="sg-btn-eliminar"><i class="bi bi-trash me-1"></i>Eliminar</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="sg-btn-excluir" title="No volver a hacer seguimiento a ninguna persona de este cliente"><i class="bi bi-slash-circle me-1"></i>Excluir cliente</button>
+                </div>
                 <div class="d-flex gap-2 ms-auto">
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
                     <button type="button" class="btn btn-sm btn-primary sg-abierto sg-edita" id="sg-btn-guardar"><i class="bi bi-check-lg me-1"></i>Guardar formulario</button>
@@ -108,10 +111,10 @@ use App\Helpers\Seguimiento;
         <div class="modal-header bg-white border-bottom py-2 px-3"><h6 class="modal-title fw-bold"><i class="bi bi-plus-circle text-primary me-1"></i>Nuevo seguimiento</h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
         <div class="modal-body">
             <label class="form-label small mb-1 d-block" for="sn-buscar">Cliente</label>
-            <input type="text" class="form-control form-control-sm" id="sn-buscar" placeholder="Nombre o RUC" autocomplete="off">
+            <input type="text" class="form-control form-control-sm" id="sn-buscar" placeholder="<?= $sistema ? 'Nombre o RUC' : 'Nombre, cédula o RUC' ?>" autocomplete="off">
             <input type="hidden" id="sn-ruc">
             <div class="list-group list-group-flush small mb-3" id="sn-lista" style="max-height:220px;overflow:auto"></div>
-            <label class="form-label small mb-1 d-block" for="sn-contacto">Persona a la que se va a llamar</label>
+            <label class="form-label small mb-1 d-block" for="sn-contacto">A quién se va a llamar</label>
             <select class="form-select form-select-sm" id="sn-contacto" disabled><option value="">Elija primero el cliente</option></select>
         </div>
         <div class="modal-footer bg-white border-top py-2 px-3">
@@ -142,7 +145,7 @@ use App\Helpers\Seguimiento;
                     <select class="form-select form-select-sm" id="sp-responsable"><option value="0">Sin asignar</option><?php foreach ($asesores as $a): ?><option value="<?= (int) $a['id'] ?>"><?= $h($a['nombre']) ?></option><?php endforeach; ?></select></div>
                 <div class="col-md-3"><label class="form-label small mb-1 d-block" for="sp-limite">Fecha límite</label><input type="date" class="form-control form-control-sm" id="sp-limite"></div>
                 <div class="col-12"><label class="form-label small mb-1 d-block" for="sp-solucion">Qué se hizo (este texto se le envía al cliente)</label><textarea class="form-control form-control-sm" id="sp-solucion" rows="3" maxlength="3000"></textarea></div>
-                <div class="col-12"><label class="form-check small mb-0"><input type="checkbox" class="form-check-input" id="sp-grave"> Es grave (le impide trabajar)</label></div>
+                <div class="col-12"><label class="form-check small mb-0"><input type="checkbox" class="form-check-input" id="sp-grave"> <?= $sistema ? 'Es grave (le impide trabajar)' : 'Es grave' ?></label></div>
             </div>
         </div>
         <div class="modal-footer bg-white border-top py-2 px-3">

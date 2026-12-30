@@ -35,13 +35,13 @@ document.addEventListener('DOMContentLoaded', () => {
         modal.show();
     }
 
-    /** Repinta solo la tabla de preguntas: lo escrito en las otras pestañas no se pierde. */
-    async function refrescarPreguntas() {
+    /** Repinta solo las tablas: lo escrito en las otras pestañas no se pierde. */
+    async function refrescarTablas() {
         modalPregunta.hide();
         const html = await contenido();
         if (html === null) return;
-        const nueva = new DOMParser().parseFromString(html, 'text/html').getElementById('sq-tabla');
-        $('sq-tabla').replaceWith(document.importNode(nueva, true));
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        ['sq-tabla', 'sx-tabla'].forEach(id => $(id).replaceWith(document.importNode(doc.getElementById(id), true)));
     }
 
     async function enviar(accion, fd, alTerminar) {
@@ -89,9 +89,16 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', abrirConfig);
     guardar?.addEventListener('click', guardarConfig);
     cuerpo.addEventListener('submit', (e) => { e.preventDefault(); if (guardar && !guardar.classList.contains('d-none')) guardarConfig(); });
-    cuerpo.addEventListener('shown.bs.tab', (e) => guardar?.classList.toggle('d-none', e.target.dataset.bsTarget === '#sc-preguntas'));
+    cuerpo.addEventListener('shown.bs.tab', (e) => guardar?.classList.toggle('d-none', ['#sc-preguntas', '#sc-excluidos'].includes(e.target.dataset.bsTarget)));
     cuerpo.addEventListener('click', (e) => {
         if (e.target.closest('#sq-nueva')) { abrirPregunta(null); return; }
+        const inc = e.target.closest('[data-incluir]');
+        if (inc) {
+            const fd = new FormData();
+            fd.append('ruc', inc.dataset.incluir);
+            enviar('incluirClienteAjax', fd, async () => { await refrescarTablas(); window.SEG_pagina(1); });
+            return;
+        }
         const tr = e.target.closest('[data-pregunta]');
         if (tr) abrirPregunta(JSON.parse(tr.dataset.pregunta));
     });
@@ -101,12 +108,12 @@ document.addEventListener('DOMContentLoaded', () => {
         setTimeout(() => [...document.querySelectorAll('.modal-backdrop')].pop()?.style.setProperty('z-index', '5075', 'important'), 0);
     });
     f.tipo.addEventListener('change', porTipo);
-    f.addEventListener('submit', (e) => { e.preventDefault(); enviar('guardarPreguntaAjax', new FormData(f), refrescarPreguntas); });
+    f.addEventListener('submit', (e) => { e.preventDefault(); enviar('guardarPreguntaAjax', new FormData(f), refrescarTablas); });
     $('sq-eliminar').addEventListener('click', async () => {
         const r = await Swal.fire({ icon: 'warning', title: '¿Eliminar la pregunta?', text: 'Las respuestas ya guardadas se conservan.', showCancelButton: true, confirmButtonText: 'Sí, eliminar', cancelButtonText: 'Volver', confirmButtonColor: '#dc3545' });
         if (!r.isConfirmed) return;
         const fd = new FormData();
         fd.append('id', f.elements.id.value);
-        enviar('eliminarPreguntaAjax', fd, refrescarPreguntas);
+        enviar('eliminarPreguntaAjax', fd, refrescarTablas);
     });
 });

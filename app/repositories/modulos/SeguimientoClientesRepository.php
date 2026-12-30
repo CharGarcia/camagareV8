@@ -9,26 +9,29 @@ use App\repositories\BaseRepository;
 use PDO;
 
 /**
- * Seguimiento a clientes (postventa de CaMaGaRe).
+ * Seguimiento a clientes (postventa). Dos modos según la empresa que lo usa:
+ *  - SISTEMA (vende el sistema): sus clientes son las empresas de CaMaGaRe; `id_empresa` es la ATENDIDA.
+ *  - EMPRESA (las demás): sus clientes son los de su módulo Clientes (`id_cliente`); `id_empresa` es ella misma.
  *
- * Excepción a CLAUDE.md §4 (como el Chat de soporte): `id_empresa` es la empresa ATENDIDA,
- * así que los listados NO filtran por la empresa activa. Quién entra lo decide el controlador
- * (equipo de la empresa que vende el sistema) y el alcance propio va en $idAsesor.
+ * CLAUDE.md §4: el aislamiento lo da `id_empresa_gestora` (quien hace el seguimiento), no `id_empresa`.
+ * Toda consulta filtra por gestora(), que exige haber llamado antes a usarEmpresa(). El alcance propio va en $idAsesor.
+ *
+ * La clave del cliente (columna `ruc`) es el RUC en modo SISTEMA y «C» + id_cliente en modo EMPRESA.
  */
 class SeguimientoClientesRepository extends BaseRepository
 {
     public const MAPA_ORDEN = [
-        'fecha' => 's.fecha_programada', 'empresa' => 'e.nombre', 'contacto' => 's.contacto_nombre',
+        'fecha' => 's.fecha_programada', 'empresa' => self::CLIENTE, 'contacto' => 's.contacto_nombre',
         'telefono' => 's.contacto_telefono', 'etapa' => 's.etapa', 'estado' => 's.estado', 'intentos' => 's.intentos',
         'uso' => 'ultimo_uso', 'calificacion' => 's.calificacion', 'asesor' => 'a.nombre', 'completado' => 's.completado_at',
     ];
     public const MAPA_ORDEN_PENDIENTES = [
-        'fecha' => 'p.created_at', 'empresa' => 'e.nombre', 'tipo' => 'p.tipo', 'modulo' => 'p.modulo', 'motivo' => 'p.motivo',
+        'fecha' => 'p.created_at', 'empresa' => self::CLIENTE, 'tipo' => 'p.tipo', 'modulo' => 'p.modulo', 'motivo' => 'p.motivo',
         'detalle' => 'p.detalle', 'grave' => 'p.grave', 'estado' => 'p.estado', 'responsable' => 'r.nombre',
         'limite' => 'p.fecha_limite', 'avisado' => 'p.avisado_at',
     ];
     public const MAPA_ORDEN_REFERIDOS = [
-        'fecha' => 'f.created_at', 'refiere' => 'f.refiere_nombre', 'empresa' => 'e.nombre', 'nombre' => 'f.nombre',
+        'fecha' => 'f.created_at', 'refiere' => 'f.refiere_nombre', 'empresa' => self::CLIENTE, 'nombre' => 'f.nombre',
         'telefono' => 'f.telefono', 'estado' => 'f.estado', 'vence' => 'f.vence_at', 'base' => 'f.valor_base',
         'comision' => 'f.comision', 'pagada' => 'f.pagada_at',
     ];
@@ -41,14 +44,96 @@ class SeguimientoClientesRepository extends BaseRepository
                                      WHERE cv.eliminado = false
                                        AND EXISTS (SELECT 1 FROM empresas x WHERE x.id_empresa_suscripciones = cv.id AND x.eliminado = false)";
 
+    /** Nombre del cliente de un seguimiento: el de Clientes o el de la empresa atendida. */
+    private const CLIENTE = "COALESCE(c.nombre, " . self::EMPRESA . ")";
+    private const DE_SEGUIMIENTO = 'JOIN empresas e ON e.id = s.id_empresa LEFT JOIN clientes c ON c.id = s.id_cliente';
+    /** Compras que cuentan: facturas autorizadas en producción. */
+    private const VENTA_OK = "v.eliminado = false AND v.estado = 'autorizado' AND v.tipo_ambiente = '2'";
+    /** Clientes a los que se les puede hacer seguimiento: activos, sin Consumidor final ni la propia empresa. */
+    private const CLIENTE_OK = "c.eliminado = false AND c.status = 1 AND c.tipo_id <> '07' AND c.identificacion <> '9999999999999'
+                                AND NOT EXISTS (SELECT 1 FROM empresas ep WHERE ep.id = c.id_empresa AND ep.ruc = c.identificacion)";
+
+    private int $gestora = 0;
+    private bool $sistema = false;
+    private string $rucGestora = '';
+    private string $nombreGestora = '';
+    /** ¿Es la primera vendedora? Le tocan las empresas que no tienen asignado quién les vende. */
+    private bool $principal = false;
+
     public function __construct()
     {
         parent::__construct('seguimientos');
     }
 
+    /** Fija la empresa que hace el seguimiento y el modo. Obligatorio antes de cualquier consulta. */
+    public function usarEmpresa(int $idEmpresa): void
+    {
+        $this->gestora = 0;
+        $e = $this->fila(
+            "SELECT e.id, " . self::RUC_E . " AS ruc, " . self::EMPRESA . " AS nombre,
+                    (" . self::RUC_E . " <> '' AND " . self::RUC_E . " IN (" . self::RUC_VENDEDORAS . ")) AS vende
+               FROM empresas e WHERE e.id = :id AND e.eliminado = false", [':id' => $idEmpresa])
+            ?? throw new \InvalidArgumentException('Elija la empresa con la que va a trabajar.');
+        $this->sistema = (bool) $e['vende'];
+        $this->rucGestora = (string) $e['ruc'];
+        $this->nombreGestora = (string) $e['nombre'];
+        $this->principal = false;
+        $id = (int) $e['id'];
+        if ($this->sistema) {
+            // Todos los establecimientos de quien vende el sistema trabajan sobre la misma lista.
+            $id = (int) ($this->fila("SELECT sc.id_empresa_gestora AS id FROM seguimiento_config sc JOIN empresas e ON e.id = sc.id_empresa_gestora
+                  WHERE " . self::RUC_E . " = :r ORDER BY sc.id LIMIT 1", [':r' => $this->rucGestora])['id']
+                ?? $this->fila("SELECT MIN(e.id) AS id FROM empresas e WHERE e.eliminado = false AND " . self::RUC_E . " = :r
+                      AND EXISTS (SELECT 1 FROM empresas x WHERE x.id_empresa_suscripciones = e.id AND x.eliminado = false)", [':r' => $this->rucGestora])['id']);
+            $this->principal = (int) ($this->fila('SELECT id_empresa_gestora AS id FROM seguimiento_config ORDER BY id LIMIT 1')['id'] ?? $id) === $id;
+        }
+        $this->gestora = $id;
+    }
+
+    public function gestora(): int
+    {
+        return $this->gestora > 0 ? $this->gestora : throw new \LogicException('Falta usarEmpresa(): no se sabe qué empresa hace el seguimiento.');
+    }
+
+    public function esSistema(): bool
+    {
+        $this->gestora();
+        return $this->sistema;
+    }
+
+    public function nombreGestora(): string
+    {
+        $this->gestora();
+        return $this->nombreGestora;
+    }
+
+    /** Id de clientes a partir de la clave del cliente («C15»), o 0. */
+    public static function idCliente(string $clave): int
+    {
+        return preg_match('/^C(\d{1,9})$/', $clave, $m) ? (int) $m[1] : 0;
+    }
+
+    /** Condición sobre `empresas e`: es cliente de esta vendedora del sistema. */
+    private function carteraSistema(): string
+    {
+        $r = preg_replace('/\D/', '', $this->rucGestora);
+        return "COALESCE((SELECT regexp_replace(COALESCE(cv.ruc, ''), '[^0-9]', '', 'g') FROM empresas cv
+                           WHERE cv.id = e.id_empresa_suscripciones AND cv.eliminado = false), '" . ($this->principal ? $r : '') . "') = '{$r}'";
+    }
+
+    /** Condición sobre `clientes c`: lo que ve quien no tiene acceso total (§6), como en los reportes comerciales. */
+    private static function alcanceClientes(array $alcance): string
+    {
+        $vend = array_map('intval', $alcance['id_vendedor_filtro'] ?? []);
+        if ($vend !== []) {
+            return ' AND c.id_vendedor IN (' . implode(',', $vend) . ')';
+        }
+        return ($alcance['id_usuario_filtro'] ?? null) !== null ? ' AND c.created_by = ' . (int) $alcance['id_usuario_filtro'] : '';
+    }
+
     public function disponible(): bool
     {
-        return $this->tablaExiste('seguimiento_referidos');
+        return $this->tablaExiste('seguimientos') && $this->columnaExiste('seguimientos', 'id_empresa_gestora');
     }
 
     private function filas(string $sql, array $p = []): array
@@ -70,9 +155,12 @@ class SeguimientoClientesRepository extends BaseRepository
         return $st->rowCount();
     }
 
-    /** INSERT con las columnas del arreglo (claves fijadas en el Service, nunca del usuario). */
+    /** INSERT con las columnas del arreglo (claves fijadas en el Service, nunca del usuario). La empresa que hace el seguimiento se pone sola. */
     public function insertar(string $tabla, array $d): int
     {
+        if (in_array($tabla, ['seguimientos', 'seguimiento_config', 'seguimiento_preguntas', 'seguimiento_no_contactar', 'seguimiento_clientes_excluidos'], true)) {
+            $d['id_empresa_gestora'] = $this->gestora();
+        }
         $cols = array_keys($d);
         $st = $this->db->prepare("INSERT INTO {$tabla} (" . implode(', ', $cols) . ') VALUES (:' . implode(', :', $cols) . ') RETURNING id');
         $st->execute($this->valores($tabla, $d));
@@ -105,18 +193,33 @@ class SeguimientoClientesRepository extends BaseRepository
 
     public function getConfig(): array
     {
-        return $this->fila('SELECT * FROM seguimiento_config WHERE id = 1')
-            ?? throw new \RuntimeException('Falta la configuración del seguimiento (seguimiento_config).');
+        return $this->buscarConfig() ?? throw new \RuntimeException('Falta la configuración del seguimiento (seguimiento_config).');
+    }
+
+    public function buscarConfig(): ?array
+    {
+        return $this->fila('SELECT * FROM seguimiento_config WHERE id_empresa_gestora = ' . $this->gestora());
+    }
+
+    /** Configuración y preguntas de la primera vendedora del sistema: base para otra que empiece. */
+    public function getConfigPrincipal(): ?array
+    {
+        return $this->fila('SELECT * FROM seguimiento_config ORDER BY id LIMIT 1');
+    }
+
+    public function getPreguntasDe(int $idGestora): array
+    {
+        return $this->filas('SELECT * FROM seguimiento_preguntas WHERE eliminado = false AND id_empresa_gestora = :g ORDER BY orden, id', [':g' => $idGestora]);
     }
 
     public function getPreguntas(?string $etapa = null): array
     {
         if ($etapa === null) {
-            return $this->filas('SELECT * FROM seguimiento_preguntas WHERE eliminado = false ORDER BY orden, id');
+            return $this->getPreguntasDe($this->gestora());
         }
         return $this->filas(
             "SELECT * FROM seguimiento_preguntas
-              WHERE eliminado = false AND estado = 'activo' AND :e = ANY(string_to_array(etapas, ','))
+              WHERE id_empresa_gestora = " . $this->gestora() . " AND eliminado = false AND estado = 'activo' AND :e = ANY(string_to_array(etapas, ','))
               ORDER BY orden, id",
             [':e' => $etapa]
         );
@@ -124,14 +227,14 @@ class SeguimientoClientesRepository extends BaseRepository
 
     public function getPregunta(int $id): ?array
     {
-        return $this->fila('SELECT * FROM seguimiento_preguntas WHERE id = :id AND eliminado = false', [':id' => $id]);
+        return $this->fila('SELECT * FROM seguimiento_preguntas WHERE id = :id AND eliminado = false AND id_empresa_gestora = ' . $this->gestora(), [':id' => $id]);
     }
 
     // ─── Generación automática ──────────────────────────────────────────────────
 
     public function lock(string $clave): void
     {
-        $this->ejecutar("SELECT pg_advisory_xact_lock(hashtext('seguimiento:' || :c))", [':c' => $clave]);
+        $this->ejecutar("SELECT pg_advisory_xact_lock(hashtext('seguimiento:' || :c))", [':c' => $this->gestora() . ':' . $clave]);
     }
 
     /**
@@ -140,12 +243,16 @@ class SeguimientoClientesRepository extends BaseRepository
      */
     public function getClientesParaGenerar(): array
     {
+        $g = $this->gestora();
+        if (!$this->sistema) {
+            return $this->getCompradoresParaGenerar();
+        }
         return $this->filas(
             "WITH cli AS (
                 SELECT " . self::RUC_E . " AS ruc, e.id,
                        LEAST(COALESCE(e.created_at, e.fecha_agregado), COALESCE(e.fecha_agregado, e.created_at)) AS alta
                   FROM empresas e
-                 WHERE e.eliminado = false AND e.estado = '1' AND COALESCE(e.es_demo, false) = false
+                 WHERE e.eliminado = false AND e.estado = '1' AND COALESCE(e.es_demo, false) = false AND " . $this->carteraSistema() . "
              ), uso AS (
                 SELECT id_empresa, MAX(f) AS f FROM (
                     SELECT id_empresa, MAX(ultima_actividad) AS f FROM metricas_actividad_usuario GROUP BY id_empresa
@@ -155,23 +262,98 @@ class SeguimientoClientesRepository extends BaseRepository
              )
              SELECT c.ruc, CURRENT_DATE - MIN(c.alta)::date AS dias_alta,
                     CURRENT_DATE - MAX(uso.f)::date AS dias_sin_uso,
-                    MAX(u.dias) AS dias_ultimo, MAX(u.estado) AS ultimo_estado,
-                    EXISTS (SELECT 1 FROM seguimientos s WHERE s.ruc = c.ruc AND s.etapa = 'bienvenida') AS tuvo_bienvenida,
-                    EXISTS (SELECT 1 FROM seguimientos s WHERE s.ruc = c.ruc AND s.etapa = 'mes') AS tuvo_mes
+                    MAX(u.dias) AS dias_ultimo, MAX(u.estado) AS ultimo_estado, MAX(u.etapa) AS ultima_etapa,
+                    EXISTS (SELECT 1 FROM seguimientos s WHERE s.id_empresa_gestora = {$g} AND s.ruc = c.ruc AND s.etapa = 'bienvenida') AS tuvo_bienvenida,
+                    EXISTS (SELECT 1 FROM seguimientos s WHERE s.id_empresa_gestora = {$g} AND s.ruc = c.ruc AND s.etapa = 'mes') AS tuvo_mes
                FROM cli c
                LEFT JOIN uso ON uso.id_empresa = c.id
                LEFT JOIN LATERAL (
-                    SELECT CURRENT_DATE - COALESCE(s.completado_at, s.updated_at, s.created_at)::date AS dias, s.estado
+                    SELECT CURRENT_DATE - COALESCE(s.completado_at, s.updated_at, s.created_at)::date AS dias, s.estado, s.etapa
                       FROM seguimientos s
-                     WHERE s.ruc = c.ruc AND s.estado NOT IN ('pendiente', 'enviado')
+                     WHERE s.id_empresa_gestora = {$g} AND s.ruc = c.ruc AND s.estado NOT IN ('pendiente', 'enviado')
                      ORDER BY COALESCE(s.completado_at, s.updated_at, s.created_at) DESC LIMIT 1
                ) u ON true
               WHERE c.ruc <> '' AND c.alta IS NOT NULL
                 AND c.ruc NOT IN (" . self::RUC_VENDEDORAS . ")
-                AND NOT EXISTS (SELECT 1 FROM seguimientos s WHERE s.ruc = c.ruc AND s.eliminado = false AND s.estado IN ('pendiente', 'enviado'))
+                AND NOT EXISTS (SELECT 1 FROM seguimiento_clientes_excluidos x WHERE x.id_empresa_gestora = {$g} AND x.ruc = c.ruc AND x.eliminado = false)
+                AND NOT EXISTS (SELECT 1 FROM seguimientos s WHERE s.id_empresa_gestora = {$g} AND s.ruc = c.ruc AND s.eliminado = false AND s.estado IN ('pendiente', 'enviado'))
               GROUP BY c.ruc
               ORDER BY MIN(c.alta)"
         );
+    }
+
+    /**
+     * Modo EMPRESA: clientes que ya compraron, con teléfono o correo y sin seguimiento abierto.
+     * dias_alta = desde la primera factura; dias_sin_uso = desde la última. Primero quien compró más recientemente.
+     */
+    private function getCompradoresParaGenerar(): array
+    {
+        $g = $this->gestora();
+        return $this->filas(
+            "WITH compras AS (
+                SELECT v.id_cliente, MIN(v.fecha_emision) AS primera, MAX(v.fecha_emision) AS ultima
+                  FROM ventas_cabecera v WHERE v.id_empresa = {$g} AND " . self::VENTA_OK . " GROUP BY v.id_cliente
+             )
+             SELECT 'C' || c.id AS ruc, CURRENT_DATE - k.primera AS dias_alta, CURRENT_DATE - k.ultima AS dias_sin_uso,
+                    u.dias AS dias_ultimo, u.estado AS ultimo_estado, u.etapa AS ultima_etapa, false AS tuvo_mes,
+                    EXISTS (SELECT 1 FROM seguimientos s WHERE s.id_empresa_gestora = {$g} AND s.ruc = 'C' || c.id AND s.etapa = 'bienvenida') AS tuvo_bienvenida
+               FROM compras k
+               JOIN clientes c ON c.id = k.id_cliente AND c.id_empresa = {$g} AND " . self::CLIENTE_OK . "
+               LEFT JOIN LATERAL (
+                    SELECT CURRENT_DATE - COALESCE(s.completado_at, s.updated_at, s.created_at)::date AS dias, s.estado, s.etapa
+                      FROM seguimientos s
+                     WHERE s.id_empresa_gestora = {$g} AND s.ruc = 'C' || c.id AND s.estado NOT IN ('pendiente', 'enviado')
+                     ORDER BY COALESCE(s.completado_at, s.updated_at, s.created_at) DESC LIMIT 1
+               ) u ON true
+              WHERE (COALESCE(c.telefono, '') ~ '[0-9]{6}' OR COALESCE(c.email, '') LIKE '%@%')
+                AND NOT EXISTS (SELECT 1 FROM seguimiento_clientes_excluidos x WHERE x.id_empresa_gestora = {$g} AND x.ruc = 'C' || c.id AND x.eliminado = false)
+                AND NOT EXISTS (SELECT 1 FROM seguimientos s WHERE s.id_empresa_gestora = {$g} AND s.ruc = 'C' || c.id AND s.eliminado = false AND s.estado IN ('pendiente', 'enviado'))
+              ORDER BY k.ultima DESC, c.id"
+        );
+    }
+
+    /**
+     * El propio cliente como contacto (id 0): su ficha de Clientes o, si vende el sistema, los datos de la empresa atendida.
+     * Se respetan el teléfono y el correo que el asesor corrigió en un seguimiento anterior.
+     */
+    public function getContactoCliente(string $clave, array $alcance = []): array
+    {
+        $g = $this->gestora();
+        $ant = "LEFT JOIN LATERAL (SELECT s.contacto_telefono, s.contacto_correo FROM seguimientos s
+                       WHERE s.id_empresa_gestora = {$g} AND s.ruc = :k AND s.id_usuario_contacto IS NULL AND s.eliminado = false ORDER BY s.id DESC LIMIT 1) ant ON true
+                WHERE NOT EXISTS (SELECT 1 FROM seguimiento_clientes_excluidos x WHERE x.id_empresa_gestora = {$g} AND x.ruc = :k2 AND x.eliminado = false)";
+        // En las fichas suele haber varios correos separados por coma o punto y coma: se usa el primero.
+        $correo = static fn (string $c): string => "NULLIF(split_part(regexp_replace(trim(COALESCE({$c}, '')), '[;,\\s]+', ',', 'g'), ',', 1), '')";
+        if ($this->sistema) {
+            return $this->filas(
+                "SELECT 0 AS id, " . self::EMPRESA . " AS nombre, 0 AS nivel, e.id AS id_empresa, " . self::EMPRESA . " AS empresa, NULL AS id_cliente,
+                        COALESCE(ant.contacto_telefono, NULLIF(e.telefono, '')) AS telefono, COALESCE(ant.contacto_correo, " . $correo('e.mail') . ") AS correo, 0 AS uso
+                   FROM empresas e {$ant} AND " . self::RUC_E . " = :r AND e.eliminado = false AND e.estado = '1' AND " . $this->carteraSistema() . "
+                  ORDER BY (COALESCE(e.telefono, '') <> '') DESC, e.es_matriz DESC, e.id LIMIT 1",
+                [':k' => $clave, ':k2' => $clave, ':r' => $clave]
+            );
+        }
+        return $this->filas(
+            "SELECT 0 AS id, c.nombre, 0 AS nivel, {$g} AS id_empresa, c.nombre AS empresa, c.id AS id_cliente,
+                    COALESCE(ant.contacto_telefono, NULLIF(c.telefono, '')) AS telefono, COALESCE(ant.contacto_correo, " . $correo('c.email') . ") AS correo, 0 AS uso
+               FROM clientes c {$ant} AND c.id = :c AND c.id_empresa = {$g} AND " . self::CLIENTE_OK . self::alcanceClientes($alcance),
+            [':k' => $clave, ':k2' => $clave, ':c' => self::idCliente($clave)]
+        );
+    }
+
+    /** Usuario del vendedor asignado en la ficha del cliente, o null. */
+    public function usuarioDelVendedor(int $idCliente): ?int
+    {
+        $ced = "regexp_replace(COALESCE(u.cedula, ''), '[^0-9]', '', 'g')";
+        $ide = "regexp_replace(COALESCE(v.identificacion, ''), '[^0-9]', '', 'g')";
+        $vinc = $this->columnaExiste('vendedores', 'id_usuario_vinculado') ? 'COALESCE(v.id_usuario_vinculado = u.id, false)' : 'false';
+        $r = $this->fila(
+            "SELECT u.id FROM clientes c
+               JOIN vendedores v ON v.id = c.id_vendedor AND v.id_empresa = c.id_empresa AND v.eliminado = false
+               JOIN usuarios u ON u.eliminado = false AND u.estado = '1'
+                AND ({$vinc} OR (LENGTH({$ide}) >= 10 AND LENGTH({$ced}) >= 10 AND LEFT({$ide}, 10) = LEFT({$ced}, 10)))
+              WHERE c.id = :c AND c.id_empresa = " . $this->gestora() . " ORDER BY CASE WHEN {$vinc} THEN 0 ELSE 1 END, u.id LIMIT 1", [':c' => $idCliente]);
+        return $r === null ? null : (int) $r['id'];
     }
 
     /**
@@ -180,14 +362,15 @@ class SeguimientoClientesRepository extends BaseRepository
      */
     public function getContactos(string $ruc, int $diasMinimo, bool $incluirRecientes = false): array
     {
+        $g = $this->gestora();
         $recientes = $incluirRecientes ? '' :
             "AND NOT EXISTS (SELECT 1 FROM seguimientos s
-                              WHERE s.id_usuario_contacto = u.id AND s.eliminado = false AND s.ruc <> :r2
+                              WHERE s.id_empresa_gestora = {$g} AND s.id_usuario_contacto = u.id AND s.eliminado = false AND s.ruc <> :r2
                                 AND (s.estado IN ('pendiente', 'enviado') OR s.created_at > NOW() - make_interval(days => " . (int) $diasMinimo . ")))";
         $p = [':r' => $ruc] + ($incluirRecientes ? [] : [':r2' => $ruc]);
         return $this->filas(
             "SELECT * FROM (
-                SELECT DISTINCT ON (u.id) u.id, u.nombre, u.nivel, e.id AS id_empresa, " . self::EMPRESA . " AS empresa,
+                SELECT DISTINCT ON (u.id) u.id, u.nombre, u.nivel, e.id AS id_empresa, " . self::EMPRESA . " AS empresa, NULL AS id_cliente,
                        COALESCE(ant.contacto_telefono, NULLIF(u.telefono, '')) AS telefono,
                        COALESCE(ant.contacto_correo, NULLIF(u.mail, '')) AS correo,
                        COALESCE(m.latidos, 0) AS uso
@@ -197,10 +380,11 @@ class SeguimientoClientesRepository extends BaseRepository
                   LEFT JOIN LATERAL (SELECT SUM(latidos) AS latidos FROM metricas_actividad_usuario x
                                       WHERE x.id_empresa = e.id AND x.id_usuario = u.id AND x.fecha > CURRENT_DATE - 60) m ON true
                   LEFT JOIN LATERAL (SELECT s.contacto_telefono, s.contacto_correo FROM seguimientos s
-                                      WHERE s.id_usuario_contacto = u.id AND s.eliminado = false ORDER BY s.id DESC LIMIT 1) ant ON true
-                 WHERE " . self::RUC_E . " = :r AND e.eliminado = false AND e.estado = '1'
+                                      WHERE s.id_empresa_gestora = {$g} AND s.id_usuario_contacto = u.id AND s.eliminado = false ORDER BY s.id DESC LIMIT 1) ant ON true
+                 WHERE " . self::RUC_E . " = :r AND e.eliminado = false AND e.estado = '1' AND " . $this->carteraSistema() . "
                    AND u.eliminado = false AND u.estado = '1' AND u.nivel IN (1, 2) AND COALESCE(u.solo_red, false) = false
-                   AND NOT EXISTS (SELECT 1 FROM seguimiento_no_contactar n WHERE n.id_usuario = u.id AND n.eliminado = false)
+                   AND NOT EXISTS (SELECT 1 FROM seguimiento_no_contactar n WHERE n.id_empresa_gestora = {$g} AND n.id_usuario = u.id AND n.eliminado = false)
+                   AND NOT EXISTS (SELECT 1 FROM seguimiento_clientes_excluidos x WHERE x.id_empresa_gestora = {$g} AND x.ruc = " . self::RUC_E . " AND x.eliminado = false)
                    AND NOT EXISTS (SELECT 1 FROM empresa_asignada ev JOIN empresas v ON v.id = ev.id_empresa
                                     WHERE ev.id_usuario = u.id
                                       AND regexp_replace(COALESCE(v.ruc, ''), '[^0-9]', '', 'g') IN (" . self::RUC_VENDEDORAS . "))
@@ -211,37 +395,44 @@ class SeguimientoClientesRepository extends BaseRepository
         );
     }
 
-    /** Llamadas periódicas y por inactividad que el sistema ya agregó hoy. */
+    /** Llamadas con tope diario que ya se agregaron hoy: en modo EMPRESA todas; si no, las periódicas y por inactividad. */
     public function contarGeneradosHoy(): int
     {
         return (int) $this->fila("SELECT COUNT(*) AS n FROM seguimientos
-             WHERE origen = 'sistema' AND etapa IN ('semestral', 'inactivo') AND created_at >= CURRENT_DATE")['n'];
+             WHERE id_empresa_gestora = " . $this->gestora() . " AND origen = 'sistema'" . ($this->sistema ? " AND etapa IN ('semestral', 'inactivo')" : '') . ' AND created_at >= CURRENT_DATE')['n'];
     }
 
     /** Cierra los formularios vencidos y los referidos fuera de plazo. */
     public function cerrarVencidos(): void
     {
         $this->db->exec("UPDATE seguimientos SET estado = 'sin_respuesta', updated_at = NOW()
-                          WHERE estado = 'enviado' AND eliminado = false AND token_expira < NOW()");
+                          WHERE id_empresa_gestora = " . $this->gestora() . " AND estado = 'enviado' AND eliminado = false AND token_expira < NOW()");
         $this->db->exec("UPDATE seguimiento_referidos SET estado = 'vencido', updated_at = NOW()
-                          WHERE estado IN ('registrado', 'contactado') AND eliminado = false AND vence_at < CURRENT_DATE");
+                          WHERE estado IN ('registrado', 'contactado') AND eliminado = false AND vence_at < CURRENT_DATE
+                            AND id_seguimiento IN (SELECT id FROM seguimientos WHERE id_empresa_gestora = " . $this->gestora() . ")");
     }
 
     public function marcarGeneracion(): void
     {
-        $this->db->exec('UPDATE seguimiento_config SET ultima_generacion = NOW() WHERE id = 1');
+        $this->db->exec('UPDATE seguimiento_config SET ultima_generacion = NOW() WHERE id_empresa_gestora = ' . $this->gestora());
     }
 
     // ─── Empresas, usuarios y equipo ────────────────────────────────────────────
 
-    public function buscarEmpresas(string $q): array
+    public function buscarEmpresas(string $q, array $alcance = []): array
     {
         $p = [];
+        if (!$this->esSistema()) {
+            $cond = FiltrosBusqueda::condicionTexto(['c.nombre', 'c.identificacion'], $q, $p);
+            return $this->filas("SELECT 'C' || c.id AS ruc, c.identificacion, c.id, c.nombre AS empresa FROM clientes c
+                  WHERE c.id_empresa = " . $this->gestora() . " AND " . self::CLIENTE_OK . self::alcanceClientes($alcance) . ($cond !== '' ? " AND {$cond}" : '') . "
+                  ORDER BY c.nombre, c.id LIMIT 15", $p);
+        }
         $cond = FiltrosBusqueda::condicionTexto(['e.nombre', 'e.nombre_comercial', 'e.ruc'], $q, $p);
         return $this->filas(
-            "SELECT DISTINCT ON (" . self::RUC_E . ") " . self::RUC_E . " AS ruc, e.id, " . self::EMPRESA . " AS empresa
+            "SELECT DISTINCT ON (" . self::RUC_E . ") " . self::RUC_E . " AS ruc, " . self::RUC_E . " AS identificacion, e.id, " . self::EMPRESA . " AS empresa
                FROM empresas e
-              WHERE e.eliminado = false AND e.estado = '1' AND " . self::RUC_E . " <> ''
+              WHERE e.eliminado = false AND e.estado = '1' AND " . self::RUC_E . " <> '' AND " . $this->carteraSistema() . "
                 AND " . self::RUC_E . " NOT IN (" . self::RUC_VENDEDORAS . ")" . ($cond !== '' ? " AND {$cond}" : '') . "
               ORDER BY " . self::RUC_E . ", e.id LIMIT 15",
             $p
@@ -272,6 +463,7 @@ class SeguimientoClientesRepository extends BaseRepository
         return $this->fila(
             "SELECT id, nombre FROM seguimiento_referidos
               WHERE eliminado = false AND estado NOT IN ('no_contrato', 'vencido', 'no_valido')
+                AND id_seguimiento IN (SELECT id FROM seguimientos WHERE id_empresa_gestora = " . $this->gestora() . ")
                 AND ((:c <> '' AND lower(correo) = :c2) OR (:r <> '' AND ruc = :r2)
                   OR (:t <> '' AND right(regexp_replace(COALESCE(telefono, ''), '[^0-9]', '', 'g'), 9) = :t2))
               ORDER BY id LIMIT 1",
@@ -293,26 +485,30 @@ class SeguimientoClientesRepository extends BaseRepository
         ) !== null;
     }
 
-    /** Empresas que venden el sistema (para elegir dónde van los referidos). */
+    /** Establecimientos de quien vende el sistema (para elegir dónde van los referidos). */
     public function getEmpresasVendedoras(): array
     {
+        if (!$this->esSistema()) {
+            return [];
+        }
         return $this->filas("SELECT e.id, " . self::EMPRESA . " || ' (' || COALESCE(e.establecimiento, '001') || ')' AS nombre
                FROM empresas e
-              WHERE e.eliminado = false AND e.estado = '1' AND " . self::RUC_E . " IN (" . self::RUC_VENDEDORAS . ")
-              ORDER BY (SELECT COUNT(*) FROM empresas x WHERE x.id_empresa_suscripciones = e.id AND x.eliminado = false) DESC, e.id");
+              WHERE e.eliminado = false AND e.estado = '1' AND " . self::RUC_E . " = :r
+              ORDER BY (SELECT COUNT(*) FROM empresas x WHERE x.id_empresa_suscripciones = e.id AND x.eliminado = false) DESC, e.id", [':r' => $this->rucGestora]);
     }
 
-    /** Quienes pueden atender: permiso de actualizar en el módulo en una empresa vendedora, o nivel 3. */
+    /** Quienes pueden atender: permiso de Modificar en el módulo en la empresa que hace el seguimiento (y el nivel 3, si vende el sistema). */
     public function getAsesores(): array
     {
+        $deLaEmpresa = $this->esSistema() ? self::RUC_E . " = '" . preg_replace('/\D/', '', $this->rucGestora) . "'" : 'e.id = ' . $this->gestora();
         return $this->filas(
             "SELECT u.id, u.nombre FROM usuarios u
               WHERE u.eliminado = false AND u.estado = '1'
-                AND (u.nivel = 3 OR EXISTS (
+                AND (" . ($this->sistema ? 'u.nivel = 3 OR ' : '') . "EXISTS (
                     SELECT 1 FROM modulos_asignados ma
                       JOIN submodulos_menu sm ON sm.id = ma.id_submodulo AND REPLACE(LOWER(sm.ruta), '_', '-') = 'modulos/seguimiento-clientes'
                       JOIN empresas e ON e.id = ma.id_empresa AND e.eliminado = false
-                     WHERE ma.id_usuario = u.id AND ma.u = 1 AND " . self::RUC_E . " IN (" . self::RUC_VENDEDORAS . ")))
+                     WHERE ma.id_usuario = u.id AND ma.u = 1 AND {$deLaEmpresa}))
               ORDER BY u.nombre"
         );
     }
@@ -330,6 +526,28 @@ class SeguimientoClientesRepository extends BaseRepository
             [':u' => $idUsuario, ':r' => $ruc]
         );
         return array_column($rows, 'nombre', 'ruta');
+    }
+
+    /** Últimos productos y servicios que compró el cliente: clave => nombre. */
+    public function getProductosDeCliente(int $idCliente): array
+    {
+        $rows = $this->filas(
+            "SELECT 'producto:' || d.id_producto AS clave, LEFT(MAX(d.descripcion), 150) AS nombre
+               FROM ventas_cabecera v JOIN ventas_detalle d ON d.id_venta = v.id
+              WHERE v.id_cliente = :c AND v.id_empresa = " . $this->gestora() . " AND " . self::VENTA_OK . "
+              GROUP BY d.id_producto ORDER BY MAX(v.fecha_emision) DESC, nombre LIMIT 20", [':c' => $idCliente]);
+        return array_column($rows, 'nombre', 'clave');
+    }
+
+    /** Compras del cliente: la última y lo que compró en el año anterior a ella (así se ve cuánto compraba quien dejó de comprar). */
+    public function getCompras(int $idCliente): array
+    {
+        $de = "FROM ventas_cabecera v WHERE v.id_cliente = :c AND v.id_empresa = " . $this->gestora() . " AND " . self::VENTA_OK;
+        return $this->fila(
+            "WITH f AS (SELECT v.fecha_emision, v.total_sin_impuestos {$de})
+             SELECT u.ultima, COUNT(f.fecha_emision) AS facturas, COALESCE(SUM(f.total_sin_impuestos), 0) AS total
+               FROM (SELECT MAX(fecha_emision) AS ultima FROM f) u LEFT JOIN f ON f.fecha_emision > u.ultima - INTERVAL '1 year'
+              GROUP BY u.ultima", [':c' => $idCliente]) ?? ['ultima' => null, 'facturas' => 0, 'total' => 0];
     }
 
     /** Uso reciente del cliente: última vez, días activos en 30 días y módulos más usados. */
@@ -364,18 +582,20 @@ class SeguimientoClientesRepository extends BaseRepository
     public function getPorId(int $id, bool $bloquear = false): ?array
     {
         return $this->fila(
-            "SELECT s.*, " . self::EMPRESA . " AS empresa, a.nombre AS asesor
-               FROM seguimientos s JOIN empresas e ON e.id = s.id_empresa LEFT JOIN usuarios a ON a.id = s.id_asesor
-              WHERE s.id = :id AND s.eliminado = false" . ($bloquear ? ' FOR UPDATE OF s' : ''), [':id' => $id]);
+            "SELECT s.*, " . self::CLIENTE . " AS empresa, COALESCE(c.identificacion, s.ruc) AS identificacion, a.nombre AS asesor
+               FROM seguimientos s " . self::DE_SEGUIMIENTO . " LEFT JOIN usuarios a ON a.id = s.id_asesor
+              WHERE s.id = :id AND s.eliminado = false AND s.id_empresa_gestora = " . $this->gestora() . ($bloquear ? ' FOR UPDATE OF s' : ''), [':id' => $id]);
     }
 
-    /** Formulario público: solo con la empresa activa (§6, endpoints sin sesión). */
+    /** Formulario público: solo con la empresa atendida y la que hace el seguimiento activas (§6, endpoints sin sesión). No exige usarEmpresa(). */
     public function getPorToken(string $token, bool $bloquear = false): ?array
     {
         return $this->fila(
-            "SELECT s.*, " . self::EMPRESA . " AS empresa, a.nombre AS asesor
+            "SELECT s.*, " . self::CLIENTE . " AS empresa, COALESCE(c.identificacion, s.ruc) AS identificacion, a.nombre AS asesor
                FROM seguimientos s
                JOIN empresas e ON e.id = s.id_empresa AND e.estado = '1' AND e.eliminado = false
+               JOIN empresas g ON g.id = s.id_empresa_gestora AND g.estado = '1' AND g.eliminado = false
+               LEFT JOIN clientes c ON c.id = s.id_cliente
                LEFT JOIN usuarios a ON a.id = s.id_asesor
               WHERE s.token = :t AND s.eliminado = false AND s.token_expira > NOW()
                 AND s.estado IN ('enviado', 'pendiente', 'completado')" . ($bloquear ? ' FOR UPDATE OF s' : ''), [':t' => $token]);
@@ -383,33 +603,57 @@ class SeguimientoClientesRepository extends BaseRepository
 
     public function hayAbierto(string $ruc): ?array
     {
-        return $this->fila("SELECT id FROM seguimientos WHERE ruc = :r AND eliminado = false AND estado IN ('pendiente', 'enviado')", [':r' => $ruc]);
+        return $this->fila("SELECT id FROM seguimientos WHERE id_empresa_gestora = " . $this->gestora() . " AND ruc = :r AND eliminado = false AND estado IN ('pendiente', 'enviado')", [':r' => $ruc]);
     }
 
     /** Días desde el último seguimiento cerrado del cliente. */
     public function diasUltimo(string $ruc): ?int
     {
         $r = $this->fila("SELECT CURRENT_DATE - MAX(COALESCE(completado_at, updated_at, created_at))::date AS d
-             FROM seguimientos WHERE ruc = :r AND eliminado = false AND estado IN ('completado', 'sin_respuesta')", [':r' => $ruc]);
+             FROM seguimientos WHERE id_empresa_gestora = " . $this->gestora() . " AND ruc = :r AND eliminado = false AND estado IN ('completado', 'sin_respuesta')", [':r' => $ruc]);
         return $r['d'] === null ? null : (int) $r['d'];
     }
 
     public function noContactar(int $idUsuario): ?array
     {
-        return $this->fila('SELECT * FROM seguimiento_no_contactar WHERE id_usuario = :u AND eliminado = false', [':u' => $idUsuario]);
+        return $this->fila('SELECT * FROM seguimiento_no_contactar WHERE id_usuario = :u AND eliminado = false AND id_empresa_gestora = ' . $this->gestora(), [':u' => $idUsuario]);
+    }
+
+    public function clienteExcluido(string $ruc): ?array
+    {
+        return $this->fila('SELECT x.*, u.nombre AS usuario FROM seguimiento_clientes_excluidos x LEFT JOIN usuarios u ON u.id = x.created_by
+              WHERE x.ruc = :r AND x.eliminado = false AND x.id_empresa_gestora = ' . $this->gestora(), [':r' => $ruc]);
+    }
+
+    public function getClientesExcluidos(): array
+    {
+        return $this->filas('SELECT x.ruc, COALESCE(c.identificacion, x.ruc) AS identificacion, x.motivo, x.created_at, ' . self::CLIENTE . ' AS empresa, u.nombre AS usuario
+               FROM seguimiento_clientes_excluidos x JOIN empresas e ON e.id = x.id_empresa LEFT JOIN usuarios u ON u.id = x.created_by
+               LEFT JOIN clientes c ON c.id_empresa = x.id_empresa AND x.ruc = \'C\' || c.id
+              WHERE x.eliminado = false AND x.id_empresa_gestora = ' . $this->gestora() . ' ORDER BY x.created_at DESC, x.id DESC');
+    }
+
+    /** Saca al cliente de la lista: cancela lo abierto (el enlace enviado deja de servir) y quita las rellamadas. */
+    public function cerrarPorExclusion(string $ruc, int $idUsuario): void
+    {
+        $this->ejecutar("UPDATE seguimientos SET estado = 'cancelado', token = NULL, token_expira = NULL, updated_by = :u, updated_at = NOW()
+              WHERE id_empresa_gestora = " . $this->gestora() . " AND ruc = :r AND eliminado = false AND estado IN ('pendiente', 'enviado')", [':u' => $idUsuario, ':r' => $ruc]);
+        $this->ejecutar('UPDATE seguimientos SET volver_llamar = false, updated_by = :u, updated_at = NOW()
+              WHERE ruc = :r AND eliminado = false AND volver_llamar AND id_empresa_gestora = ' . $this->gestora(), [':u' => $idUsuario, ':r' => $ruc]);
     }
 
     public function hayProblemasGraves(string $ruc): bool
     {
         return $this->fila("SELECT 1 AS x FROM seguimiento_pendientes p JOIN seguimientos s ON s.id = p.id_seguimiento
-              WHERE s.ruc = :r AND p.eliminado = false AND p.grave AND p.estado IN ('abierto', 'en_proceso') LIMIT 1", [':r' => $ruc]) !== null;
+              WHERE s.id_empresa_gestora = " . $this->gestora() . " AND s.ruc = :r AND p.eliminado = false AND p.grave AND p.estado IN ('abierto', 'en_proceso') LIMIT 1", [':r' => $ruc]) !== null;
     }
 
-    /** Días desde la última oferta a esa persona, sin contar la de este seguimiento. */
-    public function diasUltimaOferta(int $idUsuario, int $exceptoSeguimiento): ?int
+    /** Días desde la última oferta a esa persona (o al cliente, si no hay persona), sin contar la de este seguimiento. */
+    public function diasUltimaOferta(array $s): ?int
     {
         $r = $this->fila('SELECT CURRENT_DATE - MAX(oferta_at)::date AS d FROM seguimientos
-             WHERE id_usuario_contacto = :u AND id <> :s AND eliminado = false', [':u' => $idUsuario, ':s' => $exceptoSeguimiento]);
+             WHERE (id_usuario_contacto = :u OR (id_usuario_contacto IS NULL AND ruc = :r)) AND id <> :s AND eliminado = false
+               AND id_empresa_gestora = ' . $this->gestora(), [':u' => (int) $s['id_usuario_contacto'], ':r' => $s['ruc'], ':s' => (int) $s['id']]);
         return $r['d'] === null ? null : (int) $r['d'];
     }
 
@@ -432,7 +676,7 @@ class SeguimientoClientesRepository extends BaseRepository
                     (SELECT string_agg(p.detalle || ' (' || p.estado || ')', ' · ' ORDER BY p.id) FROM seguimiento_pendientes p
                       WHERE p.id_seguimiento = s.id AND p.eliminado = false) AS pendientes
                FROM seguimientos s LEFT JOIN usuarios a ON a.id = s.id_asesor
-              WHERE s.ruc = :r AND s.id <> :id AND s.eliminado = false ORDER BY fecha DESC LIMIT 20", [':r' => $ruc, ':id' => $excepto]);
+              WHERE s.id_empresa_gestora = " . $this->gestora() . " AND s.ruc = :r AND s.id <> :id AND s.eliminado = false ORDER BY fecha DESC LIMIT 20", [':r' => $ruc, ':id' => $excepto]);
     }
 
     public function getHijo(string $tabla, int $id, bool $bloquear = false): ?array
@@ -441,9 +685,9 @@ class SeguimientoClientesRepository extends BaseRepository
             throw new \LogicException('Tabla no válida.');
         }
         return $this->fila("SELECT t.*, s.contacto_nombre, s.contacto_telefono, s.contacto_correo, s.id_asesor, s.created_by AS seg_creador,
-                    s.ruc AS ruc_cliente, " . self::EMPRESA . " AS empresa
-               FROM {$tabla} t JOIN seguimientos s ON s.id = t.id_seguimiento JOIN empresas e ON e.id = t.id_empresa
-              WHERE t.id = :id AND t.eliminado = false" . ($bloquear ? ' FOR UPDATE OF t' : ''), [':id' => $id]);
+                    s.ruc AS ruc_cliente, " . self::CLIENTE . " AS empresa
+               FROM {$tabla} t JOIN seguimientos s ON s.id = t.id_seguimiento " . self::DE_SEGUIMIENTO . "
+              WHERE t.id = :id AND t.eliminado = false AND s.id_empresa_gestora = " . $this->gestora() . ($bloquear ? ' FOR UPDATE OF t' : ''), [':id' => $id]);
     }
 
     /** Primera factura de producción del referido en las empresas que venden el sistema. */
@@ -455,11 +699,11 @@ class SeguimientoClientesRepository extends BaseRepository
                FROM ventas_cabecera v
                JOIN clientes c ON c.id = v.id_cliente
                JOIN empresas e ON e.id = v.id_empresa
-              WHERE " . self::RUC_E . " IN (" . self::RUC_VENDEDORAS . ")
+              WHERE " . self::RUC_E . " = :g
                 AND regexp_replace(COALESCE(c.identificacion, ''), '[^0-9]', '', 'g') IN (:r, :r2)
                 AND v.eliminado = false AND v.estado = 'autorizado' AND v.tipo_ambiente = '2' AND v.fecha_emision >= :d
               ORDER BY v.fecha_emision, v.id LIMIT 5",
-            [':r' => $ruc, ':r2' => $ruc . '001', ':d' => $desde]
+            [':g' => $this->esSistema() ? $this->rucGestora : '-', ':r' => $ruc, ':r2' => $ruc . '001', ':d' => $desde]
         );
     }
 
@@ -499,26 +743,34 @@ class SeguimientoClientesRepository extends BaseRepository
             'programadas' => "(s.estado = 'pendiente' AND s.fecha_programada > CURRENT_DATE)",
             'enviados'    => "(s.estado = 'enviado')",
             'videos'      => "EXISTS (SELECT 1 FROM seguimiento_videos sv WHERE sv.id_seguimiento = s.id AND sv.eliminado = false
-                                       AND sv.ayudo IS NULL AND sv.revisar_desde <= CURRENT_DATE)",
+                                       AND sv.ayudo IS NULL AND sv.revisar_desde <= CURRENT_DATE)
+                              AND NOT EXISTS (SELECT 1 FROM seguimiento_clientes_excluidos x WHERE x.id_empresa_gestora = s.id_empresa_gestora AND x.ruc = s.ruc AND x.eliminado = false)",
             'historial'   => "(s.estado NOT IN ('pendiente', 'enviado'))",
         ];
+    }
+
+    /** Columnas del cliente donde busca el texto libre (en modo EMPRESA `empresas e` es la propia empresa: no se busca ahí). */
+    private function camposCliente(): array
+    {
+        return $this->sistema ? ['e.nombre', 'e.nombre_comercial', 'e.ruc'] : ['c.nombre', 'c.identificacion'];
     }
 
     public function listarSeguimientos(string $buscar, int $page, int $perPage, array $orden, ?int $idAsesor, int $diasRecordatorio): array
     {
         $p = [];
-        $where = 'WHERE s.eliminado = false' . $this->alcance($p, $idAsesor);
-        $this->filtrar($where, $p, $buscar, ['e.nombre', 'e.nombre_comercial', 'e.ruc', 's.contacto_nombre', 's.contacto_telefono', 's.contacto_correo', 'a.nombre'], [
-            'texto'    => ['empresa' => self::EMPRESA, 'ruc' => 's.ruc', 'contacto' => 's.contacto_nombre', 'telefono' => 's.contacto_telefono', 'correo' => 's.contacto_correo', 'asesor' => 'a.nombre'],
+        $where = 'WHERE s.eliminado = false AND s.id_empresa_gestora = ' . $this->gestora() . $this->alcance($p, $idAsesor);
+        $this->filtrar($where, $p, $buscar, [...$this->camposCliente(), 's.contacto_nombre', 's.contacto_telefono', 's.contacto_correo', 'a.nombre'], [
+            'texto'    => ['empresa' => self::CLIENTE, 'ruc' => 'COALESCE(c.identificacion, s.ruc)', 'contacto' => 's.contacto_nombre', 'telefono' => 's.contacto_telefono', 'correo' => 's.contacto_correo', 'asesor' => 'a.nombre'],
             'exacto'   => ['etapa' => 's.etapa', 'estado' => 's.estado'],
             'fecha'    => ['fecha' => 's.fecha_programada', 'completado' => 's.completado_at'],
             'numerico' => ['calificacion' => 's.calificacion', 'nps' => 's.nps', 'intentos' => 's.intentos'],
         ], self::situacionesLlamadas($diasRecordatorio));
         return $this->paginar(
-            "SELECT s.*, " . self::EMPRESA . " AS empresa, a.nombre AS asesor,
-                    (SELECT MAX(m.ultima_actividad) FROM metricas_actividad_usuario m WHERE m.id_empresa = s.id_empresa) AS ultimo_uso,
+            "SELECT s.*, " . self::CLIENTE . " AS empresa, a.nombre AS asesor,
+                    (" . ($this->sistema ? 'SELECT MAX(m.ultima_actividad) FROM metricas_actividad_usuario m WHERE m.id_empresa = s.id_empresa'
+                        : 'SELECT MAX(v.fecha_emision) FROM ventas_cabecera v WHERE v.id_cliente = s.id_cliente AND v.id_empresa = s.id_empresa AND ' . self::VENTA_OK) . ") AS ultimo_uso,
                     (s.estado = 'enviado' AND s.recordatorio_at IS NULL AND s.enviado_at <= NOW() - make_interval(days => {$diasRecordatorio})) AS recordar",
-            "FROM seguimientos s JOIN empresas e ON e.id = s.id_empresa LEFT JOIN usuarios a ON a.id = s.id_asesor {$where}",
+            'FROM seguimientos s ' . self::DE_SEGUIMIENTO . " LEFT JOIN usuarios a ON a.id = s.id_asesor {$where}",
             $p, OrdenListado::clausula($orden, self::MAPA_ORDEN, 's.fecha_programada', 's.id DESC'), $page, $perPage
         );
     }
@@ -526,15 +778,15 @@ class SeguimientoClientesRepository extends BaseRepository
     public function listarPendientes(string $buscar, int $page, int $perPage, array $orden, ?int $idAsesor): array
     {
         $p = [];
-        $where = 'WHERE p.eliminado = false AND s.eliminado = false' . $this->alcance($p, $idAsesor, 'p.id_responsable');
-        $this->filtrar($where, $p, $buscar, ['e.nombre', 'e.nombre_comercial', 's.contacto_nombre', 'p.modulo', 'p.detalle', 'p.solucion', 'r.nombre'], [
-            'texto'  => ['empresa' => self::EMPRESA, 'modulo' => 'p.modulo', 'detalle' => 'p.detalle', 'responsable' => 'r.nombre'],
+        $where = 'WHERE p.eliminado = false AND s.eliminado = false AND s.id_empresa_gestora = ' . $this->gestora() . $this->alcance($p, $idAsesor, 'p.id_responsable');
+        $this->filtrar($where, $p, $buscar, [...$this->camposCliente(), 's.contacto_nombre', 'p.modulo', 'p.detalle', 'p.solucion', 'r.nombre'], [
+            'texto'  => ['empresa' => self::CLIENTE, 'modulo' => 'p.modulo', 'detalle' => 'p.detalle', 'responsable' => 'r.nombre'],
             'exacto' => ['tipo' => 'p.tipo', 'motivo' => 'p.motivo', 'estado' => 'p.estado', 'grave' => "CASE WHEN p.grave THEN 'si' ELSE 'no' END"],
             'fecha'  => ['fecha' => 'p.created_at', 'limite' => 'p.fecha_limite'],
         ], self::SITUACIONES_PENDIENTES);
         return $this->paginar(
-            "SELECT p.*, " . self::EMPRESA . " AS empresa, s.contacto_nombre, r.nombre AS responsable",
-            "FROM seguimiento_pendientes p JOIN seguimientos s ON s.id = p.id_seguimiento JOIN empresas e ON e.id = p.id_empresa
+            "SELECT p.*, " . self::CLIENTE . " AS empresa, s.contacto_nombre, r.nombre AS responsable",
+            'FROM seguimiento_pendientes p JOIN seguimientos s ON s.id = p.id_seguimiento ' . self::DE_SEGUIMIENTO . "
              LEFT JOIN usuarios r ON r.id = p.id_responsable {$where}",
             $p, OrdenListado::clausula($orden, self::MAPA_ORDEN_PENDIENTES, 'p.created_at', 'p.id DESC'), $page, $perPage
         );
@@ -543,16 +795,16 @@ class SeguimientoClientesRepository extends BaseRepository
     public function listarReferidos(string $buscar, int $page, int $perPage, array $orden, ?int $idAsesor): array
     {
         $p = [];
-        $where = 'WHERE f.eliminado = false AND s.eliminado = false' . $this->alcance($p, $idAsesor);
-        $this->filtrar($where, $p, $buscar, ['f.refiere_nombre', 'e.nombre', 'e.nombre_comercial', 'f.nombre', 'f.empresa_referida', 'f.ruc', 'f.telefono', 'f.correo'], [
-            'texto'    => ['refiere' => 'f.refiere_nombre', 'empresa' => self::EMPRESA, 'nombre' => 'f.nombre', 'referida' => 'f.empresa_referida', 'ruc' => 'f.ruc'],
+        $where = 'WHERE f.eliminado = false AND s.eliminado = false AND s.id_empresa_gestora = ' . $this->gestora() . $this->alcance($p, $idAsesor);
+        $this->filtrar($where, $p, $buscar, ['f.refiere_nombre', ...$this->camposCliente(), 'f.nombre', 'f.empresa_referida', 'f.ruc', 'f.telefono', 'f.correo'], [
+            'texto'    => ['refiere' => 'f.refiere_nombre', 'empresa' => self::CLIENTE, 'nombre' => 'f.nombre', 'referida' => 'f.empresa_referida', 'ruc' => 'f.ruc'],
             'exacto'   => ['estado' => 'f.estado'],
             'fecha'    => ['fecha' => 'f.created_at', 'vence' => 'f.vence_at', 'pagada' => 'f.pagada_at'],
             'numerico' => ['comision' => 'f.comision'],
         ], self::SITUACIONES_REFERIDOS);
         return $this->paginar(
-            "SELECT f.*, " . self::EMPRESA . " AS empresa",
-            "FROM seguimiento_referidos f JOIN seguimientos s ON s.id = f.id_seguimiento JOIN empresas e ON e.id = f.id_empresa {$where}",
+            "SELECT f.*, " . self::CLIENTE . " AS empresa",
+            'FROM seguimiento_referidos f JOIN seguimientos s ON s.id = f.id_seguimiento ' . self::DE_SEGUIMIENTO . " {$where}",
             $p, OrdenListado::clausula($orden, self::MAPA_ORDEN_REFERIDOS, 'f.created_at', 'f.id DESC'), $page, $perPage
         );
     }
@@ -563,7 +815,7 @@ class SeguimientoClientesRepository extends BaseRepository
         return $this->filas(
             "SELECT p.modulo, COUNT(*) AS problemas, COUNT(DISTINCT s.ruc) AS clientes,
                     COUNT(*) FILTER (WHERE p.motivo = 'capacitacion') AS dudas
-               FROM seguimiento_pendientes p JOIN seguimientos s ON s.id = p.id_seguimiento AND s.eliminado = false
+               FROM seguimiento_pendientes p JOIN seguimientos s ON s.id = p.id_seguimiento AND s.eliminado = false AND s.id_empresa_gestora = " . $this->gestora() . "
               WHERE p.eliminado = false AND p.tipo = 'problema' AND p.ruta_modulo IS NOT NULL
                 AND NOT EXISTS (SELECT 1 FROM videos_ayuda_modulos vm JOIN videos_ayuda v ON v.id = vm.id_video
                                  WHERE vm.ruta_modulo = p.ruta_modulo AND v.eliminado = false AND v.estado = 'activo')

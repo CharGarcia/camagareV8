@@ -638,7 +638,7 @@ return [
         'id_submodulo' => 0,
         'legacy_rutas' => [],
     ],
-    // Seguimiento a clientes (postventa): solo el equipo de la empresa que vende el sistema.
+    // Seguimiento a clientes (postventa): cada empresa con los suyos.
     // id_submodulo = 0 → se resuelve por submodulos_menu.ruta; el usuario registra el submódulo.
     'modulos/seguimiento-clientes' => [
         'id_submodulo' => 0,

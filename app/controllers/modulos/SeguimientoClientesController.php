@@ -3,23 +3,25 @@ declare(strict_types=1);
 
 namespace App\controllers\modulos;
 
+use App\Helpers\AlcanceRegistros;
 use App\Helpers\OrdenListado;
 use App\Helpers\PestanasModulo;
 use App\Helpers\PreferenciasHelper;
 use App\Helpers\Seguimiento;
-use App\models\Empresa;
 use App\Services\ErrorLogService;
 use App\Services\modulos\PestanasModuloService;
 use App\Services\modulos\SeguimientoClientesService;
 
 /**
- * Seguimiento a clientes: el equipo de CaMaGaRe llama a los usuarios de las empresas clientes.
+ * Seguimiento a clientes (postventa). La empresa activa decide de quién se trata:
+ *  - Si vende el sistema, sus clientes son las empresas de CaMaGaRe (excepción a §4: se ven sus datos de
+ *    contacto y de uso, nunca sus documentos).
+ *  - Si no, son los clientes de su propio módulo Clientes, según sus facturas; sin videos ni referidos.
  *
  * Tres listados con la misma pantalla (llamadas, pendientes y referidos) y la configuración.
  *
- * Quién entra: permiso del submódulo Y empresa activa que vende el sistema (controladora de
- * suscripciones); el nivel 3 entra siempre. Excepción a §4 como el Chat de soporte: se ven
- * datos de contacto y de uso de todas las empresas clientes, nunca sus documentos.
+ * Quién entra: quien tenga el permiso del submódulo en la empresa activa. El aislamiento entre
+ * empresas está en el repositorio (id_empresa_gestora).
  *
  * Diseño: docs/diseno/seguimiento-clientes.md · Manual: docs/manual/modulos/seguimiento-clientes.md
  */
@@ -58,6 +60,23 @@ class SeguimientoClientesController extends BaseModuloController
             'orden' => ['fecha', 'DESC'],
         ],
     ];
+    /** La definición de un listado con los textos que corresponden a la empresa activa. */
+    public static function def(string $seccion, bool $sistema): array
+    {
+        $d = self::SECCIONES[$seccion];
+        if ($sistema) {
+            return $d;
+        }
+        if (isset($d['columnas']['uso'])) {
+            $d['columnas']['uso'] = 'Última compra';
+        }
+        if (isset($d['columnas']['modulo'])) {
+            $d['columnas']['modulo'] = 'Producto o servicio';
+        }
+        unset($d['situaciones']['videos']);
+        return $d;
+    }
+
     /** Columnas que no se ordenan (no están en el mapa del repositorio). */
     public const SIN_ORDEN = ['pendientes' => ['contacto']];
 
@@ -110,7 +129,7 @@ class SeguimientoClientesController extends BaseModuloController
         }
         $perm = $this->getPermisos();
         $this->agregarPorLlamar($seccion);
-        $def   = self::SECCIONES[$seccion];
+        $def   = self::def($seccion, $this->service->esSistema());
         $prefs = PreferenciasHelper::getPreferenciasVista(self::clavePref($seccion));
         $l = $this->listado($seccion, $this->porPagina(), $prefs);
         $this->viewWithLayout('layouts.main', 'modulos/seguimiento_clientes/index', $l + [
@@ -121,6 +140,7 @@ class SeguimientoClientesController extends BaseModuloController
             'rutaModulo'  => $this->getRutaModulo(),
             'seccion'     => $seccion,
             'def'         => $def,
+            'sistema'     => $this->service->esSistema(),
             'pestanas'    => $visibles,
             'asesores'    => $this->service->getAsesores(),
             'vistaConfig' => $prefs,
@@ -175,7 +195,7 @@ class SeguimientoClientesController extends BaseModuloController
             $this->agregarPorLlamar($seccion);
             $l = $this->listado($seccion, $this->porPagina(), PreferenciasHelper::getPreferenciasVista(self::clavePref($seccion)));
             $this->json([
-                'ok' => true, 'rows' => self::filasHtml($seccion, $l['rows'], $this->puedeAsignar()), 'info' => self::info($l), 'page' => $l['page'],
+                'ok' => true, 'rows' => self::filasHtml($seccion, $l['rows'], $this->puedeAsignar(), $this->service->esSistema()), 'info' => self::info($l), 'page' => $l['page'],
                 'pagination' => self::paginacionHtml($l['page'], $l['totalPages']),
                 'pdf_url' => self::urlExport('export-pdf', $seccion, $l), 'excel_url' => self::urlExport('export-excel', $seccion, $l),
             ]);
@@ -201,12 +221,12 @@ class SeguimientoClientesController extends BaseModuloController
 
     public function empresasAjax(): void
     {
-        $this->leerJson(fn (): array => ['data' => $this->service->buscarEmpresas(mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 100))], 'w', 'llamadas');
+        $this->leerJson(fn (): array => ['data' => $this->service->buscarEmpresas(mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 100), $this->alcance())], 'w', 'llamadas');
     }
 
     public function contactosAjax(): void
     {
-        $this->leerJson(fn (): array => ['data' => $this->service->contactos(preg_replace('/\D/', '', (string) ($_GET['ruc'] ?? '')) ?? '')], 'r', 'llamadas');
+        $this->leerJson(fn (): array => ['data' => $this->service->contactos((string) ($_GET['clave'] ?? ''), $this->alcance())], 'r', 'llamadas');
     }
 
     public function videosAjax(): void
@@ -224,7 +244,7 @@ class SeguimientoClientesController extends BaseModuloController
     {
         $this->escribir('w', function (int $u): array {
             $this->exigirSeccion('llamadas');
-            $r = $this->service->crearManual($_POST, $u, !empty($_POST['confirmado']));
+            $r = $this->service->crearManual($_POST, $u, !empty($_POST['confirmado']), $this->alcance());
             if (isset($r['confirmar'])) {
                 return ['confirmar' => $r['confirmar']];
             }
@@ -279,6 +299,26 @@ class SeguimientoClientesController extends BaseModuloController
             }
             $this->service->permitirLlamadas($id, $u);
             return 'Se vuelve a permitir llamar a esta persona.';
+        });
+    }
+
+    public function excluirClienteAjax(): void
+    {
+        $this->accion(function (int $id, int $u): string {
+            if (!$this->esAdmin()) {
+                throw new \InvalidArgumentException('Solo un administrador puede excluir a un cliente.');
+            }
+            $this->service->excluirCliente($id, (string) ($_POST['motivo'] ?? ''), $u);
+            return 'Cliente excluido de los seguimientos.';
+        });
+    }
+
+    /** Desde la ficha o desde Configuración → Clientes excluidos. */
+    public function incluirClienteAjax(): void
+    {
+        $this->escribirConfig(function (int $u): string {
+            $this->service->incluirCliente((string) ($_POST['ruc'] ?? ''), $u);
+            return 'El cliente vuelve a entrar en los seguimientos.';
         });
     }
 
@@ -403,6 +443,8 @@ class SeguimientoClientesController extends BaseModuloController
         $config    = $this->service->getConfig();
         $preguntas = $this->service->getPreguntas();
         $empresas  = $this->service->empresasVendedoras();
+        $excluidos = $this->service->getClientesExcluidos();
+        $sistema   = $this->service->esSistema();
         ob_start();
         try {
             require MVC_APP . '/views/modulos/seguimiento_clientes/configuracion.php';
@@ -495,7 +537,8 @@ class SeguimientoClientesController extends BaseModuloController
             $seccion = $this->seccionPedida();
             $this->exigirSeccion($seccion);
             $l = $this->listado($seccion, 0, PreferenciasHelper::getPreferenciasVista(self::clavePref($seccion)));
-            $fn(self::SECCIONES[$seccion] + PestanasModulo::pestanas(Seguimiento::RUTA)[$seccion], array_map(static fn (array $r): array => self::valores($seccion, $r), $l['rows']));
+            $sistema = $this->service->esSistema();
+            $fn(self::def($seccion, $sistema) + PestanasModulo::pestanas(Seguimiento::RUTA)[$seccion], array_map(static fn (array $r): array => self::valores($seccion, $r, $sistema), $l['rows']));
         } catch (\InvalidArgumentException $e) {
             $this->json(['ok' => false, 'error' => $e->getMessage()], 403);
         } catch (\Throwable $e) {
@@ -508,14 +551,14 @@ class SeguimientoClientesController extends BaseModuloController
     // ─── Pintado (lo usan también las vistas) ───────────────────────────────────
 
     /** Valores de una fila en texto, en el orden de las columnas. */
-    private static function valores(string $seccion, array $r): array
+    private static function valores(string $seccion, array $r, bool $sistema = true): array
     {
         $dinero = static fn ($v): string => $v === null ? '' : number_format((float) $v, 2, '.', '');
         return match ($seccion) {
             'pendientes' => [
                 'fecha' => Seguimiento::fecha($r['created_at']), 'empresa' => $r['empresa'], 'contacto' => $r['contacto_nombre'],
                 'tipo' => Seguimiento::TIPOS_PENDIENTE[$r['tipo']] ?? '', 'modulo' => (string) $r['modulo'],
-                'motivo' => Seguimiento::MOTIVOS[$r['motivo'] ?? ''] ?? '', 'detalle' => $r['detalle'], 'grave' => $r['grave'] ? 'Sí' : '',
+                'motivo' => Seguimiento::motivo($r['motivo']), 'detalle' => $r['detalle'], 'grave' => $r['grave'] ? 'Sí' : '',
                 'estado' => Seguimiento::ESTADOS_PENDIENTE[$r['estado']][0] ?? '', 'responsable' => (string) $r['responsable'],
                 'limite' => Seguimiento::fecha($r['fecha_limite'], false), 'avisado' => Seguimiento::fecha($r['avisado_at']),
             ],
@@ -528,14 +571,14 @@ class SeguimientoClientesController extends BaseModuloController
             default => [
                 'fecha' => Seguimiento::fecha($r['fecha_programada'], false) . ($r['hora_programada'] ? ' ' . substr($r['hora_programada'], 0, 5) : ''),
                 'empresa' => $r['empresa'], 'contacto' => $r['contacto_nombre'], 'telefono' => (string) $r['contacto_telefono'],
-                'etapa' => Seguimiento::etapa($r['etapa']), 'estado' => Seguimiento::ESTADOS[$r['estado']][0] ?? '', 'intentos' => (string) $r['intentos'],
+                'etapa' => Seguimiento::etapa($r['etapa'], $sistema), 'estado' => Seguimiento::ESTADOS[$r['estado']][0] ?? '', 'intentos' => (string) $r['intentos'],
                 'uso' => Seguimiento::fecha($r['ultimo_uso'], false), 'calificacion' => $r['calificacion'] === null ? '' : Seguimiento::numero($r['calificacion']) . '%',
                 'asesor' => (string) $r['asesor'], 'completado' => Seguimiento::fecha($r['completado_at']),
             ],
         };
     }
 
-    public static function filasHtml(string $seccion, array $rows, bool $conMarca): string
+    public static function filasHtml(string $seccion, array $rows, bool $conMarca, bool $sistema = true): string
     {
         $marca = $seccion === 'llamadas' && $conMarca;
         $cols = count(self::SECCIONES[$seccion]['columnas']) + ($marca ? 1 : 0);
@@ -547,7 +590,7 @@ class SeguimientoClientesController extends BaseModuloController
         $chip = static fn (string $t, string $c): string => ' <span class="badge bg-' . $c . ' bg-opacity-10 text-' . $c . '">' . $t . '</span>';
         $html = '';
         foreach ($rows as $r) {
-            $v = array_map($e, self::valores($seccion, $r));
+            $v = array_map($e, self::valores($seccion, $r, $sistema));
             if ($seccion === 'llamadas') {
                 $v['estado'] = Seguimiento::badge(Seguimiento::ESTADOS, $r['estado'])
                     . (!empty($r['recordar']) ? $chip('Enviar recordatorio', 'warning') : '') . (!empty($r['volver_llamar']) ? $chip('Reportó un problema', 'danger') : '');
@@ -609,25 +652,30 @@ class SeguimientoClientesController extends BaseModuloController
     {
         $f = $this->service->getFicha($id, $this->nombre());
         $s = $f['seguimiento'];
+        $sistema = $this->service->esSistema();
         $fmt = static function (array $filas, callable $fn): array {
             return array_map($fn, $filas);
         };
         return [
-            'id' => (int) $s['id'], 'empresa' => $s['empresa'], 'ruc' => $s['ruc'], 'contacto' => $s['contacto_nombre'],
+            'id' => (int) $s['id'], 'empresa' => $s['empresa'], 'clave' => $s['ruc'], 'ruc' => $s['identificacion'], 'contacto' => $s['contacto_nombre'],
             'id_contacto' => (int) $s['id_usuario_contacto'], 'telefono' => (string) $s['contacto_telefono'], 'correo' => (string) $s['contacto_correo'],
-            'etapa' => Seguimiento::etapa($s['etapa']), 'estado' => $s['estado'], 'estado_badge' => Seguimiento::badge(Seguimiento::ESTADOS, $s['estado']),
+            'etapa' => Seguimiento::etapa($s['etapa'], $sistema), 'estado' => $s['estado'], 'estado_badge' => Seguimiento::badge(Seguimiento::ESTADOS, $s['estado']),
             'asesor' => (string) $s['asesor'], 'intentos' => (int) $s['intentos'], 'notas' => (string) $s['notas'],
             'volver_llamar' => (bool) $s['volver_llamar'], 'recordatorio' => Seguimiento::fecha($s['recordatorio_at']),
             'enviado' => Seguimiento::fecha($s['enviado_at']), 'completado' => Seguimiento::fecha($s['completado_at']),
             'respondido_por' => $s['respondido_por'] === 'cliente' ? 'Respondió el cliente' : ($s['respondido_por'] === 'asesor' ? 'Respondió con el asesor' : ''),
             'calificacion' => $s['calificacion'] === null ? null : Seguimiento::numero($s['calificacion']), 'nps' => $s['nps'],
             'oferta' => Seguimiento::fecha($s['oferta_at']), 'puede_ofrecer' => $f['puede_ofrecer'], 'umbral' => $f['umbral'],
+            'excluido' => $f['excluido'] === null ? null : ['motivo' => (string) $f['excluido']['motivo'],
+                'fecha' => Seguimiento::fecha($f['excluido']['created_at']), 'usuario' => (string) $f['excluido']['usuario']],
             'no_contactar' => $f['no_contactar'], 'guion' => $f['guion'],
             'preguntas' => $fmt($f['preguntas'], static fn (array $p): array => [
                 'id' => (int) $p['id'], 'texto' => $p['texto'], 'tipo' => $p['tipo'], 'texto_na' => $p['texto_na'],
                 'opciones' => $p['opciones'] ? explode('|', $p['opciones']) : [], 'obligatoria' => (bool) $p['obligatoria']]),
             'modulos' => array_map(static fn (string $r, string $n): array => ['ruta' => $r, 'nombre' => $n], array_keys($f['modulos']), array_values($f['modulos'])),
-            'uso' => ['ultima' => Seguimiento::fecha($f['uso']['ultima'] ?? null), 'dias' => (int) ($f['uso']['dias'] ?? 0),
+            'compras' => $f['compras'] === null ? null : ['ultima' => Seguimiento::fecha($f['compras']['ultima'], false), 'facturas' => (int) $f['compras']['facturas'],
+                          'total' => number_format((float) $f['compras']['total'], 2)],
+            'uso' => $f['uso'] === null ? null : ['ultima' => Seguimiento::fecha($f['uso']['ultima'] ?? null), 'dias' => (int) ($f['uso']['dias'] ?? 0),
                       'usuarios' => (int) ($f['uso']['usuarios'] ?? 0), 'modulos' => $f['uso']['modulos']],
             'soporte' => $f['soporte'],
             'intentos_lista' => $fmt($f['intentos'], static fn (array $i): array => [
@@ -645,7 +693,7 @@ class SeguimientoClientesController extends BaseModuloController
             'referidos' => $fmt($f['referidos'], static fn (array $r): array => [
                 'nombre' => $r['nombre'], 'empresa' => (string) $r['empresa_referida'], 'estado_badge' => Seguimiento::badge(Seguimiento::ESTADOS_REFERIDO, $r['estado'])]),
             'anteriores' => $fmt($f['anteriores'], static fn (array $a): array => [
-                'fecha' => Seguimiento::fecha($a['fecha']), 'etapa' => Seguimiento::etapa($a['etapa']), 'contacto' => $a['contacto_nombre'],
+                'fecha' => Seguimiento::fecha($a['fecha']), 'etapa' => Seguimiento::etapa($a['etapa'], $sistema), 'contacto' => $a['contacto_nombre'],
                 'estado_badge' => Seguimiento::badge(Seguimiento::ESTADOS, $a['estado']), 'asesor' => (string) $a['asesor'],
                 'calificacion' => $a['calificacion'] === null ? '' : Seguimiento::numero($a['calificacion']) . '%',
                 'notas' => (string) $a['notas'], 'pendientes' => (string) $a['pendientes']]),
@@ -657,7 +705,7 @@ class SeguimientoClientesController extends BaseModuloController
         $comun = ['id' => (int) $r['id'], 'id_seguimiento' => (int) $r['id_seguimiento'], 'empresa' => $r['empresa'], 'contacto' => $r['contacto_nombre'],
                   'fecha' => Seguimiento::fecha($r['created_at']), 'estado' => $r['estado'], 'avisado' => Seguimiento::fecha($r['avisado_at'])];
         if ($tabla === 'seguimiento_pendientes') {
-            return $comun + ['tipo' => Seguimiento::TIPOS_PENDIENTE[$r['tipo']], 'modulo' => (string) $r['modulo'], 'motivo' => Seguimiento::MOTIVOS[$r['motivo'] ?? ''] ?? '',
+            return $comun + ['tipo' => Seguimiento::TIPOS_PENDIENTE[$r['tipo']], 'modulo' => (string) $r['modulo'], 'motivo' => Seguimiento::motivo($r['motivo']),
                 'detalle' => $r['detalle'], 'grave' => (bool) $r['grave'], 'id_responsable' => (int) $r['id_responsable'],
                 'fecha_limite' => (string) $r['fecha_limite'], 'solucion' => (string) $r['solucion'], 'resuelto' => Seguimiento::fecha($r['resuelto_at'])];
         }
@@ -680,7 +728,7 @@ class SeguimientoClientesController extends BaseModuloController
     private function nombre(): string
     {
         static $n = null;
-        return $n ??= (string) ((new \App\models\Usuario())->getBasicoPorId($this->idUsuario())['nombre'] ?? 'Equipo de CaMaGaRe');
+        return $n ??= (string) ((new \App\models\Usuario())->getBasicoPorId($this->idUsuario())['nombre'] ?? 'Equipo de atención');
     }
 
     private function esAdmin(): bool
@@ -699,6 +747,12 @@ class SeguimientoClientesController extends BaseModuloController
         return empty($this->getPermisos()['todo']) ? $this->idUsuario() : null;
     }
 
+    /** Qué clientes puede elegir en «Nuevo» quien no tiene acceso total (§6); quien vende el sistema no lo usa. */
+    private function alcance(): array
+    {
+        return AlcanceRegistros::resolver($this->getPermisos(), $this->idUsuario(), [(int) ($_SESSION['id_empresa'] ?? 0)]);
+    }
+
     private function medio(): string
     {
         $m = $_POST['medio'] ?? '';
@@ -711,8 +765,11 @@ class SeguimientoClientesController extends BaseModuloController
     /** Pestañas del módulo que ve el usuario (clave => bool), según /config/permisos-modulos. */
     private function pestanas(): array
     {
-        return $this->pestanasVisibles ??= PestanasModuloService::crear()->visibles(
-            (int) ($_SESSION['id_empresa'] ?? 0), $this->idUsuario(), (int) ($_SESSION['nivel'] ?? 1), Seguimiento::RUTA);
+        if ($this->pestanasVisibles === null) {
+            $v = PestanasModuloService::crear()->visibles((int) ($_SESSION['id_empresa'] ?? 0), $this->idUsuario(), (int) ($_SESSION['nivel'] ?? 1), Seguimiento::RUTA);
+            $this->pestanasVisibles = $this->service->esSistema() ? $v : ['referidos' => false] + $v;
+        }
+        return $this->pestanasVisibles;
     }
 
     /** La misma regla que dibuja la barra protege los datos y las acciones de cada pestaña. */
@@ -736,18 +793,18 @@ class SeguimientoClientesController extends BaseModuloController
         }
     }
 
-    /** Permiso del módulo y empresa activa que vende el sistema. */
+    /** Permiso del módulo en la empresa activa, que queda fijada para todo lo que se consulte. */
     private function requireEquipo(): void
     {
         $this->requireLeer();
-        $msg = '';
-        if ((int) ($_SESSION['nivel'] ?? 0) < 3 && !(new Empresa())->esVendedoraSuscripciones((int) $_SESSION['id_empresa'])) {
-            $msg = 'El seguimiento a clientes solo funciona en la empresa que vende el sistema.';
-        } elseif (!$this->service->disponible()) {
-            $msg = 'Falta aplicar la actualización de la base de datos del módulo.';
-        }
-        if ($msg === '') {
-            return;
+        $msg = 'Falta aplicar la actualización de la base de datos del módulo.';
+        if ($this->service->disponible()) {
+            try {
+                $this->service->usarEmpresa((int) ($_SESSION['id_empresa'] ?? 0));
+                return;
+            } catch (\InvalidArgumentException $e) {
+                $msg = $e->getMessage();
+            }
         }
         if ($this->esAjaxRequest() || ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $this->json(['ok' => false, 'mensaje' => $msg], 403);

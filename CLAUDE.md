@@ -79,8 +79,9 @@ Controller → Service → Rules → Repository / Model → Base de datos
 - Después de tocar sus cálculos: `php tools/test_mis_finanzas.php` (debe terminar en `TODO OK`). Diseño: `docs/diseno/planificador-financiero.md`.
 
 **Excepción aprobada (29-12-2026): Seguimiento a clientes (`modulos/seguimiento-clientes`, tablas `seguimiento*`)**
-- Postventa del equipo de CaMaGaRe: `id_empresa` es la empresa **atendida**, así que los listados no filtran por la empresa activa. Solo entra quien tiene el permiso y está en una empresa que vende el sistema (`Empresa::esVendedoraSuscripciones`), o el nivel 3.
-- Muestra solo contacto y uso del sistema de cada cliente: **nunca** agregar ventas, contabilidad ni documentos. `log_sistema` va con `id_empresa` NULL.
+- El aislamiento lo da `id_empresa_gestora` (la empresa que **hace** el seguimiento), no `id_empresa`: toda consulta filtra por `gestora()`, que exige haber llamado antes a `usarEmpresa()`.
+- **Si la empresa activa vende el sistema** (controladora de suscripciones): sus clientes son las empresas de CaMaGaRe y `id_empresa` es la **atendida**. Se ve solo contacto y uso del sistema: **nunca** agregar sus ventas, contabilidad ni documentos. `log_sistema` va con `id_empresa` NULL.
+- **Las demás empresas**: sus clientes son los de su módulo Clientes, según sus facturas. **Nunca** mostrarles usuarios del sistema, uso del sistema, videos ni referidos de CaMaGaRe.
 - Después de tocarlo: `php tools/test_seguimiento_clientes.php` (debe terminar en `TODO OK`). Diseño: `docs/diseno/seguimiento-clientes.md`.
 
 **Ambiente SRI (pruebas `'1'` / producción `'2'`) en reportes**

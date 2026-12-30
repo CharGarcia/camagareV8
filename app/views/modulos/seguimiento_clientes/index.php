@@ -8,7 +8,8 @@
  * @var bool   $puedeAsignar
  * @var string $rutaModulo
  * @var string $seccion     llamadas | pendientes | referidos
- * @var array  $def         SeguimientoClientesController::SECCIONES[$seccion]
+ * @var array  $def         SeguimientoClientesController::def($seccion, $sistema)
+ * @var bool   $sistema     true = la empresa vende el sistema; false = sigue a sus propios clientes
  * @var array  $pestanas    claves de las pestañas que ve el usuario
  * @var array  $asesores
  * @var array  $vistaConfig
@@ -40,9 +41,9 @@ $f = static fn (string $key, string $label, string $icon, string $type, array $m
     + ($type === 'date_range' ? ['atajos' => true] : []) + $mas;
 $filtros = array_merge([$f('situacion', 'Situación', 'bi-funnel', 'select', ['options' => $opc($def['situaciones'])])], match ($seccion) {
     'pendientes' => [
-        $f('empresa', 'Cliente', 'bi-building', 'text'), $f('modulo', 'Módulo', 'bi-grid', 'text'), $f('responsable', 'Responsable', 'bi-person', 'text'),
+        $f('empresa', 'Cliente', 'bi-building', 'text'), $f('modulo', $def['columnas']['modulo'], 'bi-grid', 'text'), $f('responsable', 'Responsable', 'bi-person', 'text'),
         $f('tipo', 'Tipo', 'bi-tag', 'select', ['options' => $opc(Seguimiento::TIPOS_PENDIENTE)]),
-        $f('motivo', 'Motivo', 'bi-question-circle', 'select', ['options' => $opc(Seguimiento::MOTIVOS)]),
+        $f('motivo', 'Motivo', 'bi-question-circle', 'select', ['options' => $opc(Seguimiento::motivos($sistema))]),
         $f('estado', 'Estado', 'bi-flag', 'select', ['options' => $opc(Seguimiento::ESTADOS_PENDIENTE)]),
         $f('grave', 'Grave', 'bi-exclamation-triangle', 'select', ['options' => $opc(['si' => 'Sí', 'no' => 'No'])]),
         $f('fecha', 'Fecha', 'bi-calendar-event', 'date_range'), $f('limite', 'Fecha límite', 'bi-calendar-x', 'date_range'),
@@ -54,7 +55,7 @@ $filtros = array_merge([$f('situacion', 'Situación', 'bi-funnel', 'select', ['o
     ],
     default => [
         $f('empresa', 'Cliente', 'bi-building', 'text'), $f('contacto', 'Contacto', 'bi-person', 'text'), $f('asesor', 'Asesor', 'bi-headset', 'text'),
-        $f('etapa', 'Motivo', 'bi-tag', 'select', ['options' => $opc(Seguimiento::ETAPAS)]),
+        $f('etapa', 'Motivo', 'bi-tag', 'select', ['options' => $opc(Seguimiento::etapas($sistema))]),
         $f('estado', 'Estado', 'bi-flag', 'select', ['options' => $opc(Seguimiento::ESTADOS)]),
         $f('calificacion', 'Calificación (%)', 'bi-star', 'number_range'),
         $f('fecha', 'Fecha', 'bi-calendar-event', 'date_range'), $f('completado', 'Completado', 'bi-calendar-check', 'date_range'),
@@ -119,7 +120,7 @@ $filtros = array_merge([$f('situacion', 'Situación', 'bi-funnel', 'select', ['o
                 <?php if ($esAdmin): ?>
                     <button type="button" class="btn btn-outline-secondary" id="seg-btn-config" title="Configuración del seguimiento"><i class="bi bi-gear"></i><span class="d-none d-md-inline"> Configuración</span></button>
                 <?php endif; ?>
-                <?php if ($seccion === 'pendientes'): ?>
+                <?php if ($sistema && $seccion === 'pendientes'): ?>
                     <button type="button" class="btn btn-outline-secondary" id="seg-btn-sinvideo" title="Módulos con problemas que todavía no tienen video de ayuda"><i class="bi bi-camera-video-off"></i><span class="d-none d-md-inline"> Módulos sin video</span></button>
                 <?php endif; ?>
             </div>
@@ -147,7 +148,7 @@ $filtros = array_merge([$f('situacion', 'Situación', 'bi-funnel', 'select', ['o
                         <th data-col="<?= $c ?>"<?= $o ? ' class="sortable-header" role="button" data-sort="' . $c . '"' : '' ?>><?= $h($t) ?><?= $o ? ' <i class="bi bi-arrow-down-up small text-muted ms-1"></i>' : '' ?></th>
                     <?php endforeach; ?>
                 </tr></thead>
-                <tbody id="tbodySeg"><?= SEG::filasHtml($seccion, $rows, $puedeAsignar) ?></tbody>
+                <tbody id="tbodySeg"><?= SEG::filasHtml($seccion, $rows, $puedeAsignar, $sistema) ?></tbody>
             </table>
         </div>
     </div>
@@ -159,8 +160,8 @@ $filtros = array_merge([$f('situacion', 'Situación', 'bi-funnel', 'select', ['o
 <script>
     window.SEG_CFG = <?= json_encode([
         'url' => $urlBase, 'seccion' => $seccion, 'verFicha' => in_array('llamadas', $pestanas, true), 'page' => $page, 'pref' => $pref, 'admin' => $esAdmin,
-        'editar' => !empty($perm['actualizar']), 'eliminar' => !empty($perm['eliminar']),
-    ], JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+        'editar' => !empty($perm['actualizar']), 'eliminar' => !empty($perm['eliminar']), 'sistema' => $sistema, 'motivos' => Seguimiento::motivos($sistema),
+    ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
     window.currentSorts = <?= OrdenListado::aJson($orden) ?>;
 </script>
 <script src="<?= $base ?>/js/components/seguimiento_formulario.js?v=<?= asset_ver('/js/components/seguimiento_formulario.js') ?>"></script>

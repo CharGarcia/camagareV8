@@ -12,17 +12,21 @@ $preguntas = array_map(static fn (array $p): array => [
     'id' => (int) $p['id'], 'texto' => $p['texto'], 'tipo' => $p['tipo'], 'texto_na' => $p['texto_na'],
     'opciones' => $p['opciones'] ? explode('|', $p['opciones']) : [], 'obligatoria' => (bool) $p['obligatoria']], $d['preguntas'] ?? []);
 $modulos = array_map(static fn ($r, $n): array => ['ruta' => $r, 'nombre' => $n], array_keys($d['modulos'] ?? []), array_values($d['modulos'] ?? []));
+$sistema = $d['sistema'] ?? true;
+$marca = $d['marca'] ?? 'CaMaGaRe';
+$logo = $sistema ? url_absoluta('image/logofinal.png') : $d['logo'];
+$tituloPag = $sistema ? '¿Cómo le va con CaMaGaRe?' : '¿Cómo le fue con ' . $marca . '?';
 ?><!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>¿Cómo le va con CaMaGaRe?</title>
-    <meta property="og:title" content="¿Cómo le va con CaMaGaRe?">
+    <title><?= $h($tituloPag) ?></title>
+    <meta property="og:title" content="<?= $h($tituloPag) ?>">
     <meta property="og:description" content="Unas pocas preguntas para mejorar el servicio.">
-    <meta property="og:image" content="<?= $h(url_absoluta('image/logofinal.png')) ?>">
-    <link rel="shortcut icon" type="image/png" href="<?= $base ?>/image/logofinal.png">
+    <?php if ($logo !== ''): ?><meta property="og:image" content="<?= $h($logo) ?>">
+    <link rel="shortcut icon" href="<?= $h($logo) ?>"><?php endif; ?>
     <?php require MVC_APP . '/views/partials/csrf.php'; ?>
     <link rel="stylesheet" href="<?= $base ?>/css/components/seguimiento_formulario.css?v=<?= asset_ver('/css/components/seguimiento_formulario.css') ?>">
     <style>
@@ -42,19 +46,19 @@ $modulos = array_map(static fn ($r, $n): array => ['ruta' => $r, 'nombre' => $n]
     </style>
 </head>
 <body>
-<header><img src="<?= $base ?>/image/logofinal.png" alt=""><span>CaMaGaRe</span></header>
+<header><?php if ($logo !== ''): ?><img src="<?= $h($logo) ?>" alt=""><?php endif; ?><span><?= $h($marca) ?></span></header>
 <main>
 <?php if ($s === null): ?>
-    <div class="caja" style="text-align:center;padding:48px 18px"><h1>Este formulario ya no está disponible</h1><p class="gris">El enlace no es válido o ya venció. Si desea contarnos algo, escríbanos por WhatsApp o por el chat de soporte del sistema.</p></div>
+    <div class="caja" style="text-align:center;padding:48px 18px"><h1>Este formulario ya no está disponible</h1><p class="gris">El enlace no es válido o ya venció. Si desea contarnos algo, escriba a quien se lo envió.</p></div>
 <?php elseif (!$d['completado']): ?>
-    <div class="caja"><h1>Hola, <?= $h($s['contacto_nombre']) ?></h1><p class="gris">Cuéntenos cómo le va con el sistema en <?= $h($s['empresa']) ?>. Son pocas preguntas y sus respuestas solo las ve nuestro equipo.</p></div>
+    <div class="caja"><h1>Hola, <?= $h($s['contacto_nombre']) ?></h1><p class="gris"><?= $sistema ? 'Cuéntenos cómo le va con el sistema en ' . $h($s['empresa']) : 'Cuéntenos cómo le fue con nosotros' ?>. Son pocas preguntas y sus respuestas solo las ve nuestro equipo.</p></div>
     <div class="caja"><div id="form"></div>
         <button type="button" class="btn-p" id="enviar">Enviar respuestas</button><div class="msg" id="msg" role="alert"></div></div>
     <script src="<?= $base ?>/js/components/seguimiento_formulario.js?v=<?= asset_ver('/js/components/seguimiento_formulario.js') ?>"></script>
     <script>
     (function () {
         var caja = document.getElementById('form'), btn = document.getElementById('enviar'), msg = document.getElementById('msg'), enCurso = false;
-        SEG_Formulario.pintar(caja, <?= json_encode($preguntas, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>, <?= json_encode($modulos, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>, { cliente: true });
+        SEG_Formulario.pintar(caja, <?= json_encode($preguntas, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>, <?= json_encode($modulos, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>, { cliente: true, productos: <?= json_encode($sistema ? null : \App\Helpers\Seguimiento::MOTIVOS_EMPRESA, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?> });
         btn.addEventListener('click', async function () {
             if (enCurso) return;
             enCurso = true; btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Enviando…';

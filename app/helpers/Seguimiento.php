@@ -20,6 +20,14 @@ final class Seguimiento
         'manual'     => 'Manual',
     ];
 
+    /** Cuando una empresa sigue a sus propios clientes: los momentos salen de sus facturas. */
+    public const ETAPAS_EMPRESA = [
+        'bienvenida' => 'Primera compra',
+        'semestral'  => 'Periódico',
+        'inactivo'   => 'Dejó de comprar',
+        'manual'     => 'Manual',
+    ];
+
     /** clave => [etiqueta, color] */
     public const ESTADOS = [
         'pendiente'     => ['Por llamar', 'primary'],
@@ -45,6 +53,34 @@ final class Seguimiento
         'capacitacion' => 'No sabe cómo usarlo',
         'lentitud'     => 'Está lento',
         'otro'         => 'Otro',
+    ];
+
+    public const MOTIVOS_EMPRESA = [
+        'atencion' => 'Atención',
+        'entrega'  => 'Entrega',
+        'calidad'  => 'Calidad',
+        'precio'   => 'Precio',
+        'otro'     => 'Otro',
+    ];
+
+    /** Configuración con la que empieza una empresa que sigue a sus propios clientes (después la cambia). */
+    public const CONFIG_EMPRESA = [
+        'contacto_tipo' => 'cliente', 'dias_bienvenida' => 5, 'dias_ciclo' => 180, 'dias_inactivo' => 60, 'dias_minimo' => 60, 'cupo_diario' => 10,
+        'guion_presentacion' => 'Buenos días, ¿hablo con {contacto}? Le saluda {asesor}, de {negocio}. Le llamo para saber cómo le fue con su compra y con nuestra atención.',
+        'guion_modalidad'    => 'Son pocas preguntas y toman unos 3 minutos. ¿Las resolvemos ahora o prefiere que le envíe el formulario por WhatsApp o por correo?',
+        'guion_cierre'       => 'Anoto lo que me comentó y lo reviso con el equipo. Le avisamos cuando tengamos respuesta. Muchas gracias por su tiempo, {contacto}.',
+        // No se usan en este modo; la columna los exige.
+        'guion_video' => '', 'guion_referido' => '', 'condiciones_referido' => '',
+    ];
+
+    public const PREGUNTAS_EMPRESA = [
+        ['texto' => '¿Cómo se ha sentido con nosotros?', 'tipo' => 'escala5', 'etapas' => 'bienvenida,semestral,inactivo,manual', 'obligatoria' => true, 'orden' => 10],
+        ['texto' => '¿Lo que compró cumplió lo que esperaba?', 'tipo' => 'opciones', 'opciones' => 'Sí|En parte|No', 'etapas' => 'bienvenida,semestral', 'orden' => 20],
+        ['texto' => '¿Por qué no ha vuelto a comprarnos?', 'tipo' => 'opciones',
+         'opciones' => 'No lo he necesitado|Por el precio|Por la atención|Por la entrega|Compro en otro lugar|Otro motivo', 'etapas' => 'inactivo', 'orden' => 30],
+        ['texto' => '¿Tuvo algún problema con un producto, un servicio o la atención?', 'tipo' => 'dificultad', 'etapas' => 'bienvenida,semestral,inactivo,manual', 'orden' => 40],
+        ['texto' => '¿Qué le gustaría que mejoremos?', 'tipo' => 'sugerencia', 'etapas' => 'bienvenida,semestral,inactivo,manual', 'orden' => 50],
+        ['texto' => '¿Qué tan probable es que nos recomiende?', 'tipo' => 'escala10', 'etapas' => 'semestral', 'orden' => 60],
     ];
 
     public const TIPOS_PENDIENTE = ['problema' => 'Problema', 'sugerencia' => 'Sugerencia'];
@@ -73,14 +109,30 @@ final class Seguimiento
         'opciones'   => 'Opciones',
         'texto'      => 'Texto libre',
         'sugerencia' => 'Sugerencia (crea un pendiente)',
-        'dificultad' => 'Dificultad por módulo (crea pendientes)',
+        'dificultad' => 'Problemas (crea pendientes)',
     ];
 
     public const FORMAS_ENTREGA = ['transferencia' => 'Transferencia', 'descuento' => 'Descuento en su suscripción'];
 
-    public static function etapa(?string $e): string
+    /** @param bool $sistema true = la empresa vende el sistema; false = sigue a sus propios clientes */
+    public static function etapas(bool $sistema): array
     {
-        return self::ETAPAS[$e ?? ''] ?? (string) $e;
+        return $sistema ? self::ETAPAS : self::ETAPAS_EMPRESA;
+    }
+
+    public static function etapa(?string $e, bool $sistema = true): string
+    {
+        return self::etapas($sistema)[$e ?? ''] ?? self::ETAPAS[$e ?? ''] ?? (string) $e;
+    }
+
+    public static function motivos(bool $sistema): array
+    {
+        return $sistema ? self::MOTIVOS : self::MOTIVOS_EMPRESA;
+    }
+
+    public static function motivo(?string $m): string
+    {
+        return (self::MOTIVOS + self::MOTIVOS_EMPRESA)[$m ?? ''] ?? '';
     }
 
     /** @param array<string,array{0:string,1:string}> $catalogo */
@@ -143,11 +195,13 @@ final class Seguimiento
      * @param string[] $parrafos
      * @param array<int,array{0:string,1:string}> $enlaces [texto, url]
      */
-    public static function correoHtml(string $saludo, array $parrafos, array $enlaces, string $firma): string
+    public static function correoHtml(string $saludo, array $parrafos, array $enlaces, string $firma, string $marca = 'CaMaGaRe', string $logo = ''): string
     {
         $e = static fn (string $t): string => nl2br(htmlspecialchars($t, ENT_QUOTES, 'UTF-8'));
+        $img = $logo === '' ? '' : '<img src="' . htmlspecialchars($logo, ENT_QUOTES, 'UTF-8') . '" alt="" height="40" style="vertical-align:middle;margin-right:12px">';
         $html = '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;color:#1f2937">'
-            . '<div style="background:#0f172a;color:#fff;padding:18px 22px;border-radius:10px 10px 0 0;font-size:18px;font-weight:600">CaMaGaRe</div>'
+            . '<div style="' . ($logo === '' ? 'background:#0f172a;color:#fff' : 'background:#fff;color:#1f2937;border:1px solid #e5e7eb;border-bottom:0')
+            . ';padding:18px 22px;border-radius:10px 10px 0 0;font-size:18px;font-weight:600">' . $img . $e($marca) . '</div>'
             . '<div style="border:1px solid #e5e7eb;border-top:0;padding:22px;border-radius:0 0 10px 10px"><p style="margin-top:0">' . $e($saludo) . '</p>';
         foreach ($parrafos as $p) {
             $html .= '<p>' . $e($p) . '</p>';

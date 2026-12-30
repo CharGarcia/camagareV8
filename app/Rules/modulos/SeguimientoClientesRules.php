@@ -51,6 +51,33 @@ class SeguimientoClientesRules
         return $ultimo === null || $ultimo >= $espera ? 'semestral' : null;
     }
 
+    /** Días sin comprar después de los que ya no se intenta recuperar a un cliente. */
+    private const MAX_SIN_COMPRAR = 730;
+
+    /**
+     * Lo mismo para una empresa con sus propios clientes, según sus facturas. $c lleva además
+     * ultima_etapa; dias_alta cuenta desde la primera factura y dias_sin_uso desde la última.
+     */
+    public function etapaCliente(array $c, array $cfg): ?string
+    {
+        $primera = (int) $c['dias_alta'];
+        $sinComprar = (int) $c['dias_sin_uso'];
+        $ultimo = $c['dias_ultimo'];
+        $minimo = (int) $cfg['dias_minimo'];
+        if ($primera < (int) $cfg['dias_bienvenida'] || $sinComprar > self::MAX_SIN_COMPRAR || ($ultimo !== null && $ultimo < $minimo)) {
+            return null;
+        }
+        if ($sinComprar >= (int) $cfg['dias_inactivo']) {
+            // Una sola llamada por ausencia: no se insiste si no volvió a comprar desde la anterior.
+            return $ultimo !== null && $ultimo <= $sinComprar && ($c['ultima_etapa'] ?? '') === 'inactivo' ? null : 'inactivo';
+        }
+        if ($ultimo === null && empty($c['tuvo_bienvenida']) && $primera <= (int) $cfg['dias_bienvenida'] + 30) {
+            return 'bienvenida';
+        }
+        $espera = ($c['ultimo_estado'] ?? '') === 'completado' ? max($minimo, (int) $cfg['dias_ciclo']) : $minimo;
+        return $ultimo === null || $ultimo >= $espera ? 'semestral' : null;
+    }
+
     public function exigirEstado(array $s, array $permitidos, string $accion): void
     {
         if (!in_array($s['estado'], $permitidos, true)) {
@@ -90,10 +117,11 @@ class SeguimientoClientesRules
      *
      * @param array $preguntas preguntas vigentes de la etapa
      * @param array $entrada   id_pregunta => valor
-     * @param array $modulos   ruta normalizada => nombre (módulos que se pueden marcar)
+     * @param array $modulos   clave => nombre de lo que se puede marcar con problemas (módulos, o productos y servicios)
+     * @param array $motivos   clave => etiqueta de los motivos que se admiten
      * @return array{filas:array,pendientes:array,calificacion:?float,nps:?int}
      */
-    public function procesarRespuestas(array $preguntas, array $entrada, array $modulos, bool $porCliente): array
+    public function procesarRespuestas(array $preguntas, array $entrada, array $modulos, bool $porCliente, array $motivos = Seguimiento::MOTIVOS): array
     {
         $filas = $pendientes = $notas = [];
         $nps = null;
@@ -161,9 +189,9 @@ class SeguimientoClientesRules
                     }
                     $partes = [];
                     foreach (array_slice($items, 0, self::MAX_DIFICULTADES) as $it) {
-                        $d = $this->dificultad(is_array($it) ? $it : [], $modulos, $porCliente);
+                        $d = $this->dificultad(is_array($it) ? $it : [], $modulos, $porCliente, $motivos);
                         $pendientes[] = $d;
-                        $partes[] = $d['modulo'] . ' — ' . Seguimiento::MOTIVOS[$d['motivo']] . ': ' . $d['detalle'];
+                        $partes[] = $d['modulo'] . ' — ' . $motivos[$d['motivo']] . ': ' . $d['detalle'];
                     }
                     $fila['valor_texto'] = implode("\n", $partes);
                     break;
@@ -188,15 +216,15 @@ class SeguimientoClientesRules
         ];
     }
 
-    private function dificultad(array $it, array $modulos, bool $porCliente): array
+    private function dificultad(array $it, array $modulos, bool $porCliente, array $motivos): array
     {
         $ruta = is_scalar($it['ruta'] ?? null) ? (string) $it['ruta'] : '';
         if ($ruta !== '' && !isset($modulos[$ruta])) {
-            throw new InvalidArgumentException('Elija el módulo de la lista.');
+            throw new InvalidArgumentException('Elija de la lista en qué tuvo el problema.');
         }
         $motivo = is_scalar($it['motivo'] ?? null) ? (string) $it['motivo'] : '';
-        if (!isset(Seguimiento::MOTIVOS[$motivo])) {
-            throw new InvalidArgumentException('Indique qué pasa con el módulo: error, no sabe usarlo, lentitud u otro.');
+        if (!isset($motivos[$motivo])) {
+            throw new InvalidArgumentException('Indique cuál es el problema: ' . mb_strtolower(implode(', ', $motivos)) . '.');
         }
         $detalle = is_scalar($it['detalle'] ?? null) ? mb_substr(trim((string) $it['detalle']), 0, 2000) : '';
         if ($detalle === '') {
@@ -279,7 +307,7 @@ class SeguimientoClientesRules
     }
 
     /** Configuración: números dentro de rango y textos obligatorios. */
-    public function config(array $d): array
+    public function config(array $d, bool $sistema = true): array
     {
         $rangos = [
             'dias_bienvenida' => [1, 60, 'Primera llamada'], 'dias_mes' => [2, 120, 'Segunda llamada'],
@@ -290,6 +318,12 @@ class SeguimientoClientesRules
             'umbral_referido' => [1, 100, 'Calificación mínima'], 'porcentaje_comision' => [0, 100, 'Comisión'],
             'dias_referido' => [1, 730, 'Plazo para contratar'], 'dias_entre_ofertas' => [1, 730, 'Días entre ofertas'],
         ];
+        $textos = ['guion_presentacion', 'guion_modalidad', 'guion_video', 'guion_referido', 'guion_cierre', 'condiciones_referido'];
+        if (!$sistema) {   // sin primer mes, videos ni referidos: esos valores no se tocan
+            $rangos['dias_inactivo'][2] = 'Días sin comprar';
+            unset($rangos['dias_mes'], $rangos['dias_revisar_video'], $rangos['umbral_referido'], $rangos['porcentaje_comision'], $rangos['dias_referido'], $rangos['dias_entre_ofertas']);
+            $textos = ['guion_presentacion', 'guion_modalidad', 'guion_cierre'];
+        }
         $out = [];
         foreach ($rangos as $k => [$min, $max, $etq]) {
             $v = str_replace(',', '.', trim((string) ($d[$k] ?? '')));
@@ -299,21 +333,28 @@ class SeguimientoClientesRules
             }
             $out[$k] = $decimal ? (float) $v : (int) $v;
         }
-        if ($out['dias_mes'] <= $out['dias_bienvenida']) {
+        if ($sistema && $out['dias_mes'] <= $out['dias_bienvenida']) {
             throw new InvalidArgumentException('La segunda llamada debe ser después de la primera.');
         }
-        foreach (['guion_presentacion', 'guion_modalidad', 'guion_video', 'guion_referido', 'guion_cierre', 'condiciones_referido'] as $k) {
+        foreach ($textos as $k) {
             $t = trim((string) ($d[$k] ?? ''));
             if ($t === '' || mb_strlen($t) > 3000) {
                 throw new InvalidArgumentException('Los textos del guion y las condiciones son obligatorios (máximo 3000 caracteres cada uno).');
             }
             $out[$k] = $t;
         }
+        if (!$sistema) {
+            return $out;
+        }
+        $out['contacto_tipo'] = (string) ($d['contacto_tipo'] ?? '');
+        if (!in_array($out['contacto_tipo'], ['usuarios', 'cliente'], true)) {
+            throw new InvalidArgumentException('Elija a quién se llama.');
+        }
         $out['id_empresa_crm'] = (int) ($d['id_empresa_crm'] ?? 0) ?: null;
         return $out;
     }
 
-    public function pregunta(array $d): array
+    public function pregunta(array $d, bool $sistema = true): array
     {
         $txt = trim((string) ($d['texto'] ?? ''));
         if ($txt === '' || mb_strlen($txt) > 300) {
@@ -323,7 +364,7 @@ class SeguimientoClientesRules
         if (!isset(Seguimiento::TIPOS_PREGUNTA[$tipo])) {
             throw new InvalidArgumentException('Elija el tipo de respuesta.');
         }
-        $etapas = array_values(array_intersect(array_keys(Seguimiento::ETAPAS), (array) ($d['etapas'] ?? [])));
+        $etapas = array_values(array_intersect(array_keys(Seguimiento::etapas($sistema)), (array) ($d['etapas'] ?? [])));
         if ($etapas === []) {
             throw new InvalidArgumentException('Elija al menos un momento en el que se hace la pregunta.');
         }
