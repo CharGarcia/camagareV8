@@ -272,6 +272,14 @@ class Router
                 $action        = in_array($sub, ['archivo', 'vista'], true) ? $sub : 'index';
             }
 
+            // /encuesta/{token}[/enviar|/referido] → formulario de seguimiento a clientes (sin auth)
+            if (($parts[0] ?? '') === 'encuesta') {
+                $controller    = 'EncuestaCliente';
+                $_GET['token'] = $parts[1] ?? '';
+                $sub           = $parts[2] ?? '';
+                $action        = in_array($sub, ['enviar', 'referido'], true) ? $sub : 'index';
+            }
+
             // /pago/{token} → página pública de pago con tarjeta (sin auth)
             if (($parts[0] ?? '') === 'pago') {
                 $controller      = 'Payphone';

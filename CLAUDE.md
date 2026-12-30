@@ -78,6 +78,11 @@ Controller → Service → Rules → Repository / Model → Base de datos
 - Los enlaces (`MisFinanzasEnlacesService`) solo **leen** ventas, compras y rol, con los permisos vigentes del usuario. El rol exige código al correo de la ficha o aprobación de la empresa: la cédula sola no autoriza.
 - Después de tocar sus cálculos: `php tools/test_mis_finanzas.php` (debe terminar en `TODO OK`). Diseño: `docs/diseno/planificador-financiero.md`.
 
+**Excepción aprobada (29-12-2026): Seguimiento a clientes (`modulos/seguimiento-clientes`, tablas `seguimiento*`)**
+- Postventa del equipo de CaMaGaRe: `id_empresa` es la empresa **atendida**, así que los listados no filtran por la empresa activa. Solo entra quien tiene el permiso y está en una empresa que vende el sistema (`Empresa::esVendedoraSuscripciones`), o el nivel 3.
+- Muestra solo contacto y uso del sistema de cada cliente: **nunca** agregar ventas, contabilidad ni documentos. `log_sistema` va con `id_empresa` NULL.
+- Después de tocarlo: `php tools/test_seguimiento_clientes.php` (debe terminar en `TODO OK`). Diseño: `docs/diseno/seguimiento-clientes.md`.
+
 **Ambiente SRI (pruebas `'1'` / producción `'2'`) en reportes**
 - **Todo reporte o consulta de solo lectura muestra únicamente documentos de PRODUCCIÓN** (`tipo_ambiente = '2'`), sin importar el ambiente en que esté configurada la empresa. Usar `App\Helpers\AmbienteReporte` (`condicion($alias)`, `literal()`, `PRODUCCION`); nunca la subconsulta `(SELECT tipo_ambiente FROM empresas …)` en un reporte nuevo.
 - **No aplica** a: los listados operativos de cada módulo (siguen el ambiente actual de la empresa para poder trabajar en pruebas); los `INSERT`/`UPDATE` (cada documento se guarda con su ambiente real); las declaraciones que guardan documento, asiento o egreso (Declaración de IVA, F103, Dividendos) y Auditoría contable; los reportes de caja/comandas (POS, Restaurante), cuyas tablas no llevan ambiente.

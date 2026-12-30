@@ -1,0 +1,19 @@
+/* Formulario de seguimiento a clientes: lo usan la ficha del asesor y la página pública. */
+.segf-p { padding: .7rem 0; border-top: 1px solid #eef0f2; border-left: 0; }
+.segf-p:first-child { border-top: 0; padding-top: 0; }
+.segf-t { font-weight: 600; font-size: .92rem; margin-bottom: .45rem; }
+.segf-t b { color: #dc3545; }
+.segf-ops { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.segf-ops label { position: relative; cursor: pointer; margin: 0; }
+.segf-ops input { position: absolute; opacity: 0; }
+.segf-ops span { display: block; min-width: 2.4rem; padding: .4rem .65rem; text-align: center; border: 1px solid #ced4da; border-radius: .5rem; background: #fff; font-size: .9rem; }
+.segf-ops input:checked + span { background: #0d6efd; border-color: #0d6efd; color: #fff; }
+.segf-ops input:focus-visible + span { outline: 2px solid #86b7fe; outline-offset: 1px; }
+.segf-pie { display: flex; justify-content: space-between; max-width: 26rem; font-size: .75rem; color: #5b6472; margin-top: .25rem; }
+.segf-c { width: 100%; border: 1px solid #ced4da; border-radius: .4rem; padding: .4rem .55rem; font: inherit; font-size: .88rem; background: #fff; }
+.segf-d { border: 1px solid #e5e7eb; border-radius: .5rem; padding: .55rem; margin-bottom: .5rem; background: #fafbfc; display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.segf-d textarea, .segf-d .segf-fin { grid-column: 1 / -1; }
+.segf-fin { display: flex; justify-content: space-between; align-items: center; font-size: .82rem; }
+.segf-b { border: 1px dashed #0d6efd; color: #0d6efd; background: #fff; border-radius: .45rem; padding: .35rem .7rem; font-size: .85rem; cursor: pointer; }
+.segf-x { border: 0; background: none; color: #b42318; cursor: pointer; font-size: .82rem; margin-left: auto; }
+@media (max-width: 480px) { .segf-d { grid-template-columns: 1fr; } }

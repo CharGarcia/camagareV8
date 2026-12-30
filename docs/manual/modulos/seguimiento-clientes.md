@@ -1,0 +1,136 @@
+---
+titulo: Seguimiento a clientes
+resumen: Llamadas de postventa a los usuarios del sistema, con guion, formulario, videos de ayuda, pendientes y comisión por referidos.
+categoria: Herramientas
+ruta_modulo: modulos/seguimiento-clientes
+tipo: modulo
+visibilidad: superadmin
+etiquetas: postventa, post venta, llamadas, encuesta, satisfacción, satisfaccion, calificación, nps, asesor, referidos, comisión, recomendar, sugerencias, guion, llamar clientes, fidelización
+version: 1.0
+orden: 31
+estado: activo
+---
+
+Este módulo sirve para llamar a los clientes de CaMaGaRe, saber cómo les va con
+el sistema y resolver lo que reporten. Lo usa solo el equipo de la empresa que
+vende el sistema.
+
+## Qué es y para qué sirve
+
+El sistema arma una lista de **a quién llamar**, muestra al asesor **qué decir**
+y guarda las respuestas, los problemas y las sugerencias. Tiene tres listados:
+**Llamadas**, **Pendientes** y **Referidos**.
+
+El asesor ve el nombre, el teléfono, el correo y cuánto usa el sistema cada
+cliente. No ve sus ventas, su contabilidad ni sus documentos.
+
+## Requisitos previos
+
+- Tener activa la empresa que vende el sistema.
+- Tener permiso en el módulo. Para atender llamadas se necesita **Modificar**.
+- Para enviar un video, debe estar marcado **Se puede compartir** en Videos de ayuda.
+- Para enviar correos, el correo del sistema debe estar configurado.
+
+## Cómo se arma la lista por llamar
+
+La lista se actualiza sola al abrir la pantalla (cada 6 horas como mínimo) o con
+el botón **Actualizar lista**. Entran:
+
+| Motivo | Cuándo |
+|--------|--------|
+| Primeros días | A los 7 días de creada la empresa |
+| Primer mes | A los 30 días |
+| Periódico | Cada 6 meses desde el último formulario respondido |
+| Dejó de usar | Con 15 días o más sin entrar al sistema |
+
+- Se llama a **una sola persona por cliente**: la que más usa el sistema.
+- Entre un seguimiento y otro pasan al menos **90 días**. La única excepción es la llamada del primer mes.
+- Las llamadas periódicas y de quien dejó de usar entran de a **10 por día**, para que la lista no se llene de golpe.
+- Quien pidió no recibir llamadas no vuelve a aparecer.
+
+Todos estos números se cambian en **Configuración**. Con el botón **Nuevo** se
+agrega un seguimiento a mano.
+
+## Cómo hacer una llamada
+
+1. En **Por llamar**, abra al cliente.
+2. Lea la presentación de **Qué decir** y revise el uso y el historial.
+3. Si no pudo hablar, pulse **No contestó**, **Llamar después**, **Número equivocado** o **No desea llamadas**.
+4. Si contestó, pregúntele si responde en ese momento o si prefiere el formulario por WhatsApp o correo.
+5. Si responde con usted, llene el formulario y pulse **Guardar formulario**.
+
+Después de 3 intentos sin respuesta, el cliente sale de la lista hasta la próxima ronda.
+
+## Enviar el formulario por WhatsApp o correo
+
+1. Confirme el celular o el correo con el cliente y corríjalo si hace falta.
+2. Pulse **Enviar por WhatsApp** o **Enviar por correo**.
+3. Con WhatsApp se abre el mensaje listo: falta pulsar enviar allí. El correo lo envía el sistema.
+
+El enlace es personal, se responde una sola vez y vence a los 15 días. Si en 3
+días no responde, vuelve a la lista para enviarle **un solo recordatorio**. Si al
+responder reporta un problema, aparece en **Por llamar** con la marca *Reportó un
+problema*.
+
+## Recomendar videos de ayuda
+
+Al marcar un módulo con problemas aparecen sus videos. Marque uno o varios y
+envíelos por WhatsApp o correo. También puede buscar otro video.
+
+A los 3 días el cliente sale en **Preguntar por el video**: abra su ficha y marque
+si le ayudó. En **Pendientes**, el botón **Módulos sin video** muestra qué videos
+conviene grabar primero.
+
+## Pendientes
+
+Cada problema y cada sugerencia crea un pendiente, con responsable y fecha límite
+(1 día si es grave, 7 días los demás problemas).
+
+1. Abra el pendiente y asigne un responsable.
+2. Al terminar, cámbielo a **Resuelto** o **Descartado** y escriba qué se hizo.
+3. Avísele al cliente por WhatsApp, correo o teléfono. Mientras no lo haga, queda en **Falta avisar al cliente**.
+
+## Comisión por referidos
+
+Cuando un cliente califica con **80 % o más** y no tiene problemas graves
+abiertos, aparece **Ofrecer comisión por referido**. Se le ofrece como máximo una
+vez cada 6 meses.
+
+1. Ofrézcale la comisión y envíele las condiciones.
+2. Registre a la persona recomendada. Se crea sola una oportunidad en el CRM con origen *Referido*.
+3. En **Referidos**, avance el estado: *Contactado*, *Contrató*, *Comisión por pagar*, *Pagada*.
+4. Cuando el nuevo cliente ya pagó, un administrador escribe el valor del primer pago **sin IVA** y el sistema calcula la comisión. **Buscar su primer pago** lo busca en las facturas.
+5. Avísele a quien recomendó y, al entregar la comisión, registre el pago.
+
+El sistema **no transfiere dinero**: solo registra lo que ya se entregó.
+
+No genera comisión: la propia empresa de quien recomienda, alguien que ya usa el
+sistema, alguien que ya está en el CRM o alguien que otra persona recomendó
+antes. El referido tiene 90 días para contratar.
+
+## Permisos
+
+| Permiso | Qué permite |
+|---------|-------------|
+| Ver | Ver los listados y las fichas |
+| Crear | Agregar un seguimiento a mano |
+| Modificar | Registrar llamadas, enviar formularios y videos, resolver pendientes |
+| Eliminar | Eliminar un seguimiento |
+| Acceso total | Ver los de todos los asesores y asignarlos |
+
+Sin acceso total, cada asesor ve solo lo que tiene asignado o creó. Lo que está
+**Sin asignar** lo ve quien tiene acceso total: marque las filas y elija el asesor.
+
+La configuración, las preguntas y las comisiones son de los niveles 2 y 3.
+
+## Errores frecuentes
+
+- **El asesor no ve ninguna llamada**: todavía no se le asignó ninguna. Alguien con acceso total debe asignarlas.
+- **«Solo funciona en la empresa que vende el sistema»**: cambie a esa empresa en el selector de empresas.
+- **El video sale «no disponible para enviar»**: active **Se puede compartir** en Videos de ayuda.
+- **No aparece la oferta de referidos**: la calificación es menor a la mínima, hay un problema grave abierto o ya se le ofreció hace poco.
+- **El cliente dice que el enlace no abre**: venció, ya respondió con el asesor o su empresa está inactiva.
+
+## Historial de cambios
+
+- **1.0** — Versión inicial.
