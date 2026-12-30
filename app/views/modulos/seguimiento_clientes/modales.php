@@ -27,9 +27,9 @@ use App\Helpers\Seguimiento;
                             <input type="email" class="form-control form-control-sm mb-2" id="sg-correo" maxlength="150">
                             <div class="d-flex gap-2 sg-edita">
                                 <button type="button" class="btn btn-sm btn-outline-primary" id="sg-btn-contacto">Guardar datos</button>
-                                <button type="button" class="btn btn-sm btn-outline-secondary sg-abierto" id="sg-btn-otra">Llamar a otra persona</button>
                             </div>
                         </div>
+                        <div class="seg-caja" id="sg-caja-personas"><h6><i class="bi bi-people me-1"></i>Usuarios de la empresa <span class="fw-normal text-muted" id="sg-personas-n"></span></h6><div id="sg-personas"></div></div>
                         <div class="seg-caja"><h6><i class="bi <?= $sistema ? 'bi-activity' : 'bi-bag-check' ?> me-1"></i><?= $sistema ? 'Uso del sistema' : 'Compras' ?></h6><div class="small" id="sg-uso"></div></div>
                         <div class="seg-caja"><h6><i class="bi bi-clock-history me-1"></i>Historial de este cliente</h6><div id="sg-historial"></div></div>
                     </div>

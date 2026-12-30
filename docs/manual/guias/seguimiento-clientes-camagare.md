@@ -5,7 +5,7 @@ categoria: Herramientas
 tipo: guia
 visibilidad: superadmin
 etiquetas: excluir cliente, no hacer encuesta, no llamar, clientes excluidos, postventa, post venta, llamadas, encuesta, satisfacción, satisfaccion, calificación, nps, asesor, referidos, comisión, recomendar, sugerencias, guion, llamar clientes, fidelización
-version: 1.9
+version: 1.10
 orden: 31
 estado: activo
 ---
@@ -58,7 +58,7 @@ que se guarda la configuración. Entran:
 | Dejó de usar | Con 15 días o más sin entrar al sistema |
 
 - Los clientes son las empresas que le pagan la suscripción a la empresa activa. Si hay otra empresa que también vende el sistema, cada una ve solo a los suyos.
-- Se llama a **una sola persona por cliente**: la que más usa el sistema.
+- La lista muestra **una fila por cliente** y propone a la persona que más usa el sistema. En la ficha están todos sus usuarios.
 - Entre un seguimiento y otro pasan al menos **90 días**. La única excepción es la llamada del primer mes.
 - Las llamadas periódicas y de quien dejó de usar entran de a **10 por día**, para que la lista no se llene de golpe.
 - Quien pidió no recibir llamadas no vuelve a aparecer.
@@ -96,6 +96,18 @@ abra los filtros (el embudo) y elija la **Situación**.
 5. Si responde con usted, llene el formulario y pulse **Guardar formulario**.
 
 Después de 3 intentos sin respuesta, el cliente sale de la lista hasta la próxima ronda.
+
+### Elegir a otro usuario de la empresa
+
+La ficha muestra en **Usuarios de la empresa** a todos los usuarios activos del
+cliente, con su teléfono, correo, último uso del sistema y última llamada.
+
+Para llamar a otro, pulse **Llamar** junto a su nombre. Reemplaza a la persona de
+ese seguimiento y, si ya se había enviado el formulario, ese enlace deja de servir.
+El botón solo aparece mientras el seguimiento está abierto.
+
+No se puede llamar a quien tiene la marca **No desea llamadas** ni a quien dice
+**De su equipo**, porque también está asignado a la empresa que vende el sistema.
 
 ## Excluir a una persona o a un cliente
 
@@ -198,6 +210,7 @@ ejemplo, un asesor puede ver solo **Llamadas** y quien resuelve problemas, solo
 
 ## Historial de cambios
 
+- **1.10** — La ficha muestra a todos los usuarios de la empresa, con su uso y su última llamada, para elegir a quién llamar.
 - **1.9** — Se puede elegir si se llama a los usuarios o a los datos de la empresa del cliente. Las demás empresas ya pueden usar el módulo con sus propios clientes.
 - **1.8** — Se puede excluir a un cliente completo, y ver los excluidos en Configuración.
 - **1.7** — Solo los niveles 2 y 3 asignan llamadas a los asesores.

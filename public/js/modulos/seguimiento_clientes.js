@@ -134,6 +134,8 @@
                 .concat(f.anteriores.map(a => `${esc(a.fecha)} · ${esc(a.etapa)} ${a.estado_badge} ${esc(a.calificacion)}<br><span class="text-muted">${esc(a.contacto)}${a.asesor ? ' · ' + esc(a.asesor) : ''}</span>${a.pendientes ? '<br>' + esc(a.pendientes) : ''}${a.notas ? '<br><i>' + esc(a.notas) + '</i>' : ''}`)),
             'Es la primera vez que se lo llama.');
 
+        pintarPersonas(f, abierta);
+
         // No se repinta el formulario a medio llenar cuando solo cambió otra cosa de la ficha.
         if (abierta && !(mismo && $('sg-form').children.length)) {
             SEG_Formulario.pintar($('sg-form'), f.preguntas, f.modulos, { alCambiarModulos: CFG.sistema ? (r) => cargarVideos(r) : null, productos: CFG.sistema ? null : CFG.motivos });
@@ -164,7 +166,6 @@
         if (!mismo) { $('sg-form-referido').reset(); tokenReferido = window.CMG_nuevoTokenGuardado(); }
 
         todos('#modalSeguimiento .sg-abierto', e => mostrar(e, abierta && (CFG.editar || !e.classList.contains('sg-edita'))));
-        if (!f.id_contacto) mostrar($('sg-btn-otra'), false);   // se llama al cliente, no a uno de sus usuarios
         todos('#modalSeguimiento .sg-edita:not(.sg-abierto):not(#sg-envio):not(#sg-oferta-botones):not(#sg-form-referido)', e => mostrar(e, CFG.editar));
         mostrar($('sg-btn-eliminar'), CFG.eliminar);
         mostrar($('sg-btn-excluir'), CFG.admin && CFG.editar && !f.excluido);
@@ -219,21 +220,36 @@
         if (j && resultado !== 'equivocado' && resultado !== 'contesto') bootstrap.Modal.getInstance($('modalSeguimiento'))?.hide();
     }
 
-    async function otraPersona() {
-        const j = await leer('contactosAjax', { clave: ficha.clave });
-        if (!j) return;
-        const ops = {};
-        j.data.filter(c => Number(c.id) !== ficha.id_contacto).forEach(c => { ops['c' + c.id] = `${c.nombre} — ${c.telefono || 'sin teléfono'}`; });
-        if (!Object.keys(ops).length) { Swal.fire('No hay otra persona', 'Este cliente no tiene más usuarios a quienes llamar.', 'info'); return; }
-        const r = await Swal.fire({ title: 'Llamar a otra persona', input: 'select', inputOptions: ops, showCancelButton: true, confirmButtonText: 'Cambiar', cancelButtonText: 'Volver' });
-        if (r.isConfirmed) enviar('cambiarContactoAjax', { id: ficha.id, id_contacto: r.value.slice(1) });
+    /** Todos los usuarios del cliente; se puede pasar la llamada a otro mientras el seguimiento esté abierto. */
+    function pintarPersonas(f, abierta) {
+        const puede = abierta && CFG.editar && !f.excluido;
+        mostrar($('sg-caja-personas'), f.personas.some(p => p.id !== f.id_contacto) || f.personas.length > 1);
+        $('sg-personas-n').textContent = `(${f.personas.length})`;
+        $('sg-personas').innerHTML = lista(f.personas.map(p => {
+            const actual = p.id === f.id_contacto;
+            const lado = actual ? '<span class="badge bg-primary bg-opacity-10 text-primary">Se llama a</span>'
+                : p.no_contactar ? '<span class="badge bg-danger bg-opacity-10 text-danger">No desea llamadas</span>'
+                : p.elegible ? (puede ? `<button type="button" class="btn btn-sm btn-outline-primary py-0" data-persona="${p.id}">Llamar</button>` : '')
+                : (f.excluido ? '' : '<span class="badge bg-secondary bg-opacity-10 text-secondary" title="También está asignado a la empresa que vende el sistema">De su equipo</span>');
+            return `<div class="d-flex justify-content-between align-items-start gap-2"><span class="fw-semibold">${esc(p.nombre)}</span>${lado}</div>`
+                + `<div>${esc([p.telefono || 'Sin teléfono', p.correo].filter(Boolean).join(' · '))}</div>`
+                + (p.nivel ? `<div class="text-muted">${esc(p.nivel)} · ${p.ultimo_uso ? `último uso ${esc(p.ultimo_uso)}, ${p.dias} día(s) en el último mes` : 'sin uso registrado'}</div>`
+                    + `<div class="text-muted">${p.llamada ? 'Última llamada: ' + esc(p.llamada) : 'Sin llamadas registradas'}</div>` : '');
+        }), '');
+    }
+
+    async function llamarA(id, boton) {
+        const p = ficha.personas.find(x => x.id === id);
+        if (!p) return;
+        const r = await Swal.fire({ icon: 'question', title: `¿Llamar a ${p.nombre}?`, showCancelButton: true, confirmButtonText: 'Sí, cambiar', cancelButtonText: 'Volver',
+            text: `Reemplaza a ${ficha.contacto} en este seguimiento.${ficha.estado === 'enviado' ? ' El enlace que ya se envió dejará de servir.' : ''} Lo que haya llenado del formulario sin guardar se pierde.` });
+        if (r.isConfirmed) enviar('cambiarContactoAjax', { id: ficha.id, id_contacto: id }, { boton });
     }
 
     function enlazarFicha() {
         const m = $('modalSeguimiento');
         $('sg-telefono').addEventListener('input', actualizarTel);
         $('sg-btn-contacto').addEventListener('click', (e) => enviar('contactoAjax', { id: ficha.id, telefono: $('sg-telefono').value, correo: $('sg-correo').value }, { boton: e.currentTarget }));
-        $('sg-btn-otra').addEventListener('click', otraPersona);
         $('sg-btn-guardar').addEventListener('click', (e) => enviar('completarAjax', { id: ficha.id, respuestas: JSON.stringify(SEG_Formulario.leer($('sg-form'))), notas: $('sg-notas').value }, { boton: e.currentTarget }));
         let t = null;
         $('sg-video-q').addEventListener('input', (e) => { clearTimeout(t); const q = e.target.value.trim(); t = setTimeout(() => cargarVideos(ficha.pendientes.map(p => p.ruta).filter(Boolean), q), 350); });
@@ -258,6 +274,7 @@
             const d = b.dataset;
             if (b.id === 'sg-permitir') enviar('permitirAjax', { id: ficha.id }, { boton: b });
             else if (b.id === 'sg-incluir') { const id = ficha.id; if (await enviar('incluirClienteAjax', { ruc: ficha.clave }, { boton: b })) abrirFicha(id); }
+            else if (d.persona) llamarA(Number(d.persona), b);
             else if (d.llamada) registrarLlamada(d.llamada, b);
             else if (d.formulario) { if (await confirmarEnvio('el formulario', d.formulario)) enviar('enviarFormularioAjax', { id: ficha.id, medio: d.formulario }, { boton: b }); }
             else if (d.video) {

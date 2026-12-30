@@ -692,6 +692,12 @@ class SeguimientoClientesController extends BaseModuloController
                 'fecha' => Seguimiento::fecha($v['created_at']), 'ayudo' => $v['ayudo'], 'revisar' => $v['revisar_desde'] <= date('Y-m-d')]),
             'referidos' => $fmt($f['referidos'], static fn (array $r): array => [
                 'nombre' => $r['nombre'], 'empresa' => (string) $r['empresa_referida'], 'estado_badge' => Seguimiento::badge(Seguimiento::ESTADOS_REFERIDO, $r['estado'])]),
+            'personas' => $fmt($f['personas'], static fn (array $p): array => [
+                'id' => (int) $p['id'], 'nombre' => $p['nombre'], 'nivel' => ['1' => 'Usuario', '2' => 'Administrador'][(string) ($p['nivel'] ?? '')] ?? '',
+                'telefono' => (string) $p['telefono'], 'correo' => (string) $p['correo'],
+                'ultimo_uso' => Seguimiento::fecha($p['ultimo_uso'] ?? null, false), 'dias' => (int) ($p['dias_uso'] ?? 0),
+                'llamada' => empty($p['llamada_at']) ? '' : Seguimiento::fecha($p['llamada_at'], false) . ' · ' . (Seguimiento::RESULTADOS[$p['llamada']] ?? $p['llamada']),
+                'no_contactar' => (bool) ($p['no_contactar'] ?? false), 'elegible' => $p['elegible']]),
             'anteriores' => $fmt($f['anteriores'], static fn (array $a): array => [
                 'fecha' => Seguimiento::fecha($a['fecha']), 'etapa' => Seguimiento::etapa($a['etapa'], $sistema), 'contacto' => $a['contacto_nombre'],
                 'estado_badge' => Seguimiento::badge(Seguimiento::ESTADOS, $a['estado']), 'asesor' => (string) $a['asesor'],

@@ -4,7 +4,7 @@ Aprobado y construido (fase 1) el 29-12-2026. Desde el 30-12-2026 lo usan tambi�
 Manual: `docs/manual/modulos/seguimiento-clientes.md` (empresas) y `docs/manual/guias/seguimiento-clientes-camagare.md` (quien vende el sistema).
 
 ## Piezas
-- SQL `database/2026-12-29_seguimiento_clientes.sql` (requiere `2026-12-24_videos_ayuda_modulos_compartir.sql`) y `2026-12-30_seguimiento_clientes_por_empresa.sql`.
+- SQL `database/2026-12-29_seguimiento_clientes.sql` (requiere `2026-12-24_videos_ayuda_modulos_compartir.sql`), `2026-12-30_seguimiento_clientes_por_empresa.sql` y `2026-12-31_seguimiento_intentos_persona.sql` (opcional: sin él la ficha no muestra la última llamada de cada usuario).
 - `SeguimientoClientesController` → `Service` → `Rules` → `Repository`; catálogos y textos en `App\Helpers\Seguimiento`.
 - Público: `/encuesta/{token}` (`EncuestaClienteController`), sin sesión; el token vale solo con la empresa activa.
 - El formulario se pinta con `public/js/components/seguimiento_formulario.js` en la ficha y en la página pública.

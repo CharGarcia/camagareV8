@@ -347,11 +347,26 @@ class SeguimientoClientesService
             'videos'      => $this->repo->detalle('seguimiento_videos', $id),
             'referidos'   => $this->repo->detalle('seguimiento_referidos', $id),
             'anteriores'  => $this->repo->getAnteriores($s['ruc'], $id),
+            'personas'    => $this->personasDeFicha($s),
             'no_contactar' => $this->repo->noContactar((int) $s['id_usuario_contacto']) !== null,
             'excluido'    => $this->repo->clienteExcluido($s['ruc']),
             'puede_ofrecer' => $this->puedeOfrecer($s),
             'umbral'      => Seguimiento::numero($cfg['umbral_referido']),
         ];
+    }
+
+    /**
+     * Usuarios del cliente que se ven en la ficha; `elegible` = se la puede llamar. Vacío cuando se
+     * sigue a los clientes propios. Si se llama a los datos de la empresa, solo se ofrecen esos datos.
+     */
+    private function personasDeFicha(array $s): array
+    {
+        if (!$this->esSistema()) {
+            return [];
+        }
+        $elegibles = array_column($this->contactos($s['ruc']), null, 'id');
+        $filas = $this->getConfig()['contacto_tipo'] === 'usuarios' ? $this->repo->getUsuariosCliente($s['ruc']) : array_values($elegibles);
+        return array_map(static fn (array $p): array => $p + ['elegible' => isset($elegibles[$p['id']])], $filas);
     }
 
     /** Lo que se puede marcar con problemas: módulos del contacto (o del menú, si no hay) o lo que compró el cliente. */
@@ -506,7 +521,7 @@ class SeguimientoClientesService
         $this->repo->insertar('seguimiento_intentos', [
             'id_seguimiento' => (int) $s['id'], 'id_empresa' => (int) $s['id_empresa'], 'resultado' => $resultado, 'medio' => $medio,
             'rellamar_at' => $rellamar, 'nota' => $nota !== '' ? $nota : null, 'created_by' => $idUsuario,
-        ]);
+        ] + ($this->repo->intentosConPersona() ? ['id_usuario_contacto' => $s['id_usuario_contacto']] : []));
     }
 
     /** Vuelve a permitir llamadas a la persona. */

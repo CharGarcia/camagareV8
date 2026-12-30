@@ -395,6 +395,46 @@ class SeguimientoClientesRepository extends BaseRepository
         );
     }
 
+    /** ¿Los intentos guardan a qué persona se llamó? (SQL 2026-12-31) */
+    public function intentosConPersona(): bool
+    {
+        return $this->columnaExiste('seguimiento_intentos', 'id_usuario_contacto');
+    }
+
+    /**
+     * Todos los usuarios activos del cliente, para la ficha, también los que no se pueden llamar
+     * (eso lo decide getContactos()). Con su uso en 30 días y la última llamada que se les hizo.
+     */
+    public function getUsuariosCliente(string $ruc): array
+    {
+        $g = $this->gestora();
+        $ult = $this->intentosConPersona()
+            ? "LEFT JOIN LATERAL (SELECT i.created_at, i.resultado FROM seguimiento_intentos i JOIN seguimientos s ON s.id = i.id_seguimiento
+                                   WHERE i.id_usuario_contacto = u.id AND i.medio = 'llamada' AND i.eliminado = false
+                                     AND s.id_empresa_gestora = {$g} AND s.eliminado = false ORDER BY i.id DESC LIMIT 1) l ON true"
+            : 'LEFT JOIN (SELECT NULL::timestamp AS created_at, NULL::varchar AS resultado) l ON true';
+        return $this->filas(
+            "WITH emp AS (
+                SELECT e.id FROM empresas e
+                 WHERE " . self::RUC_E . " = :r AND e.eliminado = false AND e.estado = '1' AND " . $this->carteraSistema() . "
+             )
+             SELECT u.id, u.nombre, u.nivel, COALESCE(ant.contacto_telefono, NULLIF(u.telefono, '')) AS telefono,
+                    COALESCE(ant.contacto_correo, NULLIF(u.mail, '')) AS correo,
+                    m.ultima AS ultimo_uso, COALESCE(m.dias, 0) AS dias_uso, l.created_at AS llamada_at, l.resultado AS llamada,
+                    EXISTS (SELECT 1 FROM seguimiento_no_contactar n WHERE n.id_empresa_gestora = {$g} AND n.id_usuario = u.id AND n.eliminado = false) AS no_contactar
+               FROM usuarios u
+               LEFT JOIN LATERAL (SELECT MAX(x.ultima_actividad) AS ultima, COUNT(DISTINCT x.fecha) FILTER (WHERE x.fecha > CURRENT_DATE - 30) AS dias
+                                    FROM metricas_actividad_usuario x WHERE x.id_usuario = u.id AND x.id_empresa IN (SELECT id FROM emp)) m ON true
+               LEFT JOIN LATERAL (SELECT s.contacto_telefono, s.contacto_correo FROM seguimientos s
+                                   WHERE s.id_empresa_gestora = {$g} AND s.id_usuario_contacto = u.id AND s.eliminado = false ORDER BY s.id DESC LIMIT 1) ant ON true
+               {$ult}
+              WHERE u.id IN (SELECT ea.id_usuario FROM empresa_asignada ea WHERE ea.id_empresa IN (SELECT id FROM emp))
+                AND u.eliminado = false AND u.estado = '1' AND u.nivel IN (1, 2) AND COALESCE(u.solo_red, false) = false
+              ORDER BY COALESCE(m.dias, 0) DESC, m.ultima DESC NULLS LAST, u.nombre, u.id",
+            [':r' => $ruc]
+        );
+    }
+
     /** Llamadas con tope diario que ya se agregaron hoy: en modo EMPRESA todas; si no, las periódicas y por inactividad. */
     public function contarGeneradosHoy(): int
     {
