@@ -6,7 +6,7 @@ ruta_modulo: modulos/seguimiento-clientes
 tipo: modulo
 visibilidad: superadmin
 etiquetas: postventa, post venta, llamadas, encuesta, satisfacción, satisfaccion, calificación, nps, asesor, referidos, comisión, recomendar, sugerencias, guion, llamar clientes, fidelización
-version: 1.6
+version: 1.7
 orden: 31
 estado: activo
 ---
@@ -142,10 +142,13 @@ antes. El referido tiene 90 días para contratar.
 | Crear | Agregar un seguimiento a mano |
 | Modificar | Registrar llamadas, enviar formularios y videos, resolver pendientes |
 | Eliminar | Eliminar un seguimiento |
-| Acceso total | Ver los de todos los asesores y asignarlos |
+| Acceso total | Ver los de todos los asesores |
 
 Sin acceso total, cada asesor ve solo lo que tiene asignado o creó. Lo que está
-**Sin asignar** lo ve quien tiene acceso total: marque las filas y elija el asesor.
+**Sin asignar** lo ve quien tiene acceso total.
+
+Asignar llamadas a un asesor es solo de los niveles 2 y 3: marque las filas y
+elija el asesor. Un usuario de nivel 1 no puede, aunque tenga acceso total.
 
 La configuración, las preguntas y las comisiones son de los niveles 2 y 3.
 
@@ -156,7 +159,7 @@ ejemplo, un asesor puede ver solo **Llamadas** y quien resuelve problemas, solo
 
 ## Errores frecuentes
 
-- **El asesor no ve ninguna llamada**: todavía no se le asignó ninguna. Alguien con acceso total debe asignarlas.
+- **El asesor no ve ninguna llamada**: todavía no se le asignó ninguna. Un administrador (nivel 2 o 3) debe asignarlas.
 - **«Solo funciona en la empresa que vende el sistema»**: cambie a esa empresa en el selector de empresas.
 - **El video sale «no disponible para enviar»**: active **Se puede compartir** en Videos de ayuda.
 - **No aparece la oferta de referidos**: la calificación es menor a la mínima, hay un problema grave abierto o ya se le ofreció hace poco.
@@ -164,6 +167,7 @@ ejemplo, un asesor puede ver solo **Llamadas** y quien resuelve problemas, solo
 
 ## Historial de cambios
 
+- **1.7** — Solo los niveles 2 y 3 asignan llamadas a los asesores.
 - **1.6** — Se quita el botón **Actualizar lista**: la lista se actualiza sola.
 - **1.5** — Al entrar ya no viene puesto ningún filtro: se ven todos los registros.
 - **1.4** — La configuración se abre en una ventana, sin salir de la página.

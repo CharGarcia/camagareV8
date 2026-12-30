@@ -237,9 +237,15 @@ class SeguimientoClientesController extends BaseModuloController
         $this->escribir('u', function (int $u): array {
             $this->exigirSeccion('llamadas');
             if (!$this->puedeAsignar()) {
-                throw new \InvalidArgumentException('Solo puede asignar quien tiene acceso total en el módulo.');
+                throw new \InvalidArgumentException('Las llamadas las asigna un administrador.');
             }
-            $n = $this->service->asignar(array_map('intval', (array) ($_POST['ids'] ?? [])), (int) ($_POST['id_asesor'] ?? 0), $u);
+            $ids = array_map('intval', (array) ($_POST['ids'] ?? []));
+            if ($this->filtroAsesor() !== null) {   // sin acceso total, solo lo que ve en su lista
+                foreach ($ids as $id) {
+                    $this->exigirPropio($this->service->getSeguimiento($id));
+                }
+            }
+            $n = $this->service->asignar($ids, (int) ($_POST['id_asesor'] ?? 0), $u);
             return ['mensaje' => "Se asignaron {$n} seguimiento(s)."];
         });
     }
@@ -682,10 +688,10 @@ class SeguimientoClientesController extends BaseModuloController
         return (int) ($_SESSION['nivel'] ?? 1) >= 2;
     }
 
+    /** Repartir llamadas entre asesores: solo niveles 2 y 3, aunque un nivel 1 tenga acceso total. */
     private function puedeAsignar(): bool
     {
-        $p = $this->getPermisos();
-        return !empty($p['todo']) && !empty($p['actualizar']);
+        return $this->esAdmin() && !empty($this->getPermisos()['actualizar']);
     }
 
     private function filtroAsesor(): ?int
