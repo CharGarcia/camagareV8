@@ -119,9 +119,6 @@ $filtros = array_merge([$f('situacion', 'Situación', 'bi-funnel', 'select', ['o
                 <?php if ($esAdmin): ?>
                     <button type="button" class="btn btn-outline-secondary" id="seg-btn-config" title="Configuración del seguimiento"><i class="bi bi-gear"></i><span class="d-none d-md-inline"> Configuración</span></button>
                 <?php endif; ?>
-                <?php if ($seccion === 'llamadas' && !empty($perm['actualizar'])): ?>
-                    <button type="button" class="btn btn-outline-secondary" id="seg-btn-generar" title="Buscar clientes a los que ya les toca una llamada"><i class="bi bi-arrow-repeat"></i><span class="d-none d-md-inline"> Actualizar lista</span></button>
-                <?php endif; ?>
                 <?php if ($seccion === 'pendientes'): ?>
                     <button type="button" class="btn btn-outline-secondary" id="seg-btn-sinvideo" title="Módulos con problemas que todavía no tienen video de ayuda"><i class="bi bi-camera-video-off"></i><span class="d-none d-md-inline"> Módulos sin video</span></button>
                 <?php endif; ?>

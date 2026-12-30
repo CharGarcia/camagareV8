@@ -109,13 +109,7 @@ class SeguimientoClientesController extends BaseModuloController
             $this->redirect(self::urlSeccion($visibles[0]));
         }
         $perm = $this->getPermisos();
-        if ($seccion === 'llamadas' && !empty($perm['actualizar'])) {
-            try {
-                $this->service->generar($this->idUsuario());
-            } catch (\Throwable $e) {   // la lista se muestra igual
-                ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => 'generar']);
-            }
-        }
+        $this->agregarPorLlamar($seccion);
         $def   = self::SECCIONES[$seccion];
         $prefs = PreferenciasHelper::getPreferenciasVista(self::clavePref($seccion));
         $l = $this->listado($seccion, $this->porPagina(), $prefs);
@@ -133,6 +127,19 @@ class SeguimientoClientesController extends BaseModuloController
         ]);
     }
 
+    /** Agrega a la lista los clientes a los que ya les toca llamada: al entrar y en cada refresco (el servicio limita la frecuencia). */
+    private function agregarPorLlamar(string $seccion, bool $forzar = false): void
+    {
+        if ($seccion !== 'llamadas' || empty($this->getPermisos()['actualizar'])) {
+            return;
+        }
+        try {
+            $this->service->generar($this->idUsuario(), $forzar);
+        } catch (\Throwable $e) {   // la lista se muestra igual
+            ErrorLogService::registrar($e, ['ruta' => static::class, 'accion' => 'generar']);
+        }
+    }
+
     /** Estado común de la pantalla y del AJAX del listado. */
     private function listado(string $seccion, int $perPage, array $prefs): array
     {
@@ -141,9 +148,15 @@ class SeguimientoClientesController extends BaseModuloController
         $buscar = is_string($_GET['b'] ?? null) ? trim($_GET['b']) : '';
         $page   = max(1, (int) ($_GET['page'] ?? 1));
         $res    = $this->service->listar($seccion, $buscar, $page, $perPage, $orden, $this->filtroAsesor());
+        // Una acción puede sacar de la lista la última fila de la página: se vuelve a la última que existe.
+        $ultima = $perPage > 0 ? max(1, (int) ceil($res['total'] / $perPage)) : 1;
+        if ($page > $ultima) {
+            $page = $ultima;
+            $res  = $this->service->listar($seccion, $buscar, $page, $perPage, $orden, $this->filtroAsesor());
+        }
         return [
             'buscar' => $buscar, 'page' => $page, 'perPage' => $perPage, 'orden' => $orden,
-            'rows' => $res['rows'], 'total' => $res['total'], 'totalPages' => $perPage > 0 ? max(1, (int) ceil($res['total'] / $perPage)) : 1,
+            'rows' => $res['rows'], 'total' => $res['total'], 'totalPages' => $ultima,
         ];
     }
 
@@ -159,9 +172,10 @@ class SeguimientoClientesController extends BaseModuloController
         try {
             $seccion = $this->seccionPedida();
             $this->exigirSeccion($seccion);
+            $this->agregarPorLlamar($seccion);
             $l = $this->listado($seccion, $this->porPagina(), PreferenciasHelper::getPreferenciasVista(self::clavePref($seccion)));
             $this->json([
-                'ok' => true, 'rows' => self::filasHtml($seccion, $l['rows'], $this->puedeAsignar()), 'info' => self::info($l),
+                'ok' => true, 'rows' => self::filasHtml($seccion, $l['rows'], $this->puedeAsignar()), 'info' => self::info($l), 'page' => $l['page'],
                 'pagination' => self::paginacionHtml($l['page'], $l['totalPages']),
                 'pdf_url' => self::urlExport('export-pdf', $seccion, $l), 'excel_url' => self::urlExport('export-excel', $seccion, $l),
             ]);
@@ -215,15 +229,6 @@ class SeguimientoClientesController extends BaseModuloController
                 return ['confirmar' => $r['confirmar']];
             }
             return ['id' => $r['id'], 'mensaje' => $r['previo'] ? 'El seguimiento ya estaba registrado; no se creó otro.' : 'Seguimiento creado.'];
-        });
-    }
-
-    public function generarAjax(): void
-    {
-        $this->escribir('u', function (int $u): array {
-            $this->exigirSeccion('llamadas');
-            $n = $this->service->generar($u, true);
-            return ['mensaje' => $n > 0 ? "Se agregaron {$n} cliente(s) a la lista." : 'La lista está al día: no hay clientes nuevos por llamar.'];
         });
     }
 
@@ -405,6 +410,7 @@ class SeguimientoClientesController extends BaseModuloController
     {
         $this->escribirConfig(function (int $u): string {
             $this->service->guardarConfig($_POST, $u);
+            $this->agregarPorLlamar('llamadas', true);   // los días nuevos rigen de inmediato
             return 'Configuración guardada.';
         });
     }

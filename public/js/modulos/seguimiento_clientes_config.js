@@ -63,7 +63,7 @@ document.addEventListener('DOMContentLoaded', () => {
             malo.reportValidity();
             return;
         }
-        enviar('guardarConfigAjax', new FormData(form), () => modal.hide());
+        enviar('guardarConfigAjax', new FormData(form), () => { modal.hide(); window.SEG_pagina(1); });
     }
 
     function porTipo() {

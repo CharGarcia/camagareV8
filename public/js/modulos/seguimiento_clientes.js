@@ -31,7 +31,7 @@
             const qs = new URLSearchParams({ seccion: CFG.seccion, b: $('seg-buscar').value.trim(), page, orden: window.CMG_ordenParam ? window.CMG_ordenParam(window.currentSorts) : '' });
             const d = await (await fetch(`${CFG.url}/searchAjax?${qs}`)).json();
             if (!d.ok) { error(d.mensaje); return; }
-            window.currentPage = page;
+            window.currentPage = d.page;
             tbody.innerHTML = d.rows;
             $('paginationContainer').innerHTML = d.pagination;
             $('paginationInfo').textContent = d.info;
@@ -398,7 +398,6 @@
         });
         $('seg-todos')?.addEventListener('change', (e) => { todos('#tbodySeg .seg-marca input', i => { i.checked = e.target.checked; }); marcados(); });
         $('seg-btn-asignar')?.addEventListener('click', (e) => { if (!$('seg-asesor').value) { error('Elija el asesor.'); return; } enviar('asignarAjax', { ids: marcados(), id_asesor: $('seg-asesor').value }, { boton: e.currentTarget }); });
-        $('seg-btn-generar')?.addEventListener('click', (e) => enviar('generarAjax', {}, { boton: e.currentTarget }));
         todos('[data-ver-seguimiento]', b => mostrar(b, CFG.verFicha));
         todos('[data-ver-seguimiento]', b => b.addEventListener('click', () => { const id = registro.id_seguimiento; bootstrap.Modal.getInstance(b.closest('.modal'))?.hide(); abrirFicha(id); }));
         enlazarFicha(); enlazarNuevo(); enlazarPendiente(); enlazarReferido();

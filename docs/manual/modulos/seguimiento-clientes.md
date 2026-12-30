@@ -6,7 +6,7 @@ ruta_modulo: modulos/seguimiento-clientes
 tipo: modulo
 visibilidad: superadmin
 etiquetas: postventa, post venta, llamadas, encuesta, satisfacción, satisfaccion, calificación, nps, asesor, referidos, comisión, recomendar, sugerencias, guion, llamar clientes, fidelización
-version: 1.5
+version: 1.6
 orden: 31
 estado: activo
 ---
@@ -43,8 +43,12 @@ cliente. No ve sus ventas, su contabilidad ni sus documentos.
 
 ## Cómo se arma la lista por llamar
 
-La lista se actualiza sola al abrir la pantalla (cada 6 horas como mínimo) o con
-el botón **Actualizar lista**. Entran:
+La lista se actualiza sola al terminar cada acción: registrar una llamada, guardar
+o enviar el formulario, asignar, resolver un pendiente o avanzar un referido.
+
+Además, el sistema busca clientes a los que ya les toca una llamada. Lo hace al
+abrir la pantalla o al terminar una acción, cada 6 horas como mínimo, y siempre
+que se guarda la configuración. Entran:
 
 | Motivo | Cuándo |
 |--------|--------|
@@ -160,6 +164,7 @@ ejemplo, un asesor puede ver solo **Llamadas** y quien resuelve problemas, solo
 
 ## Historial de cambios
 
+- **1.6** — Se quita el botón **Actualizar lista**: la lista se actualiza sola.
 - **1.5** — Al entrar ya no viene puesto ningún filtro: se ven todos los registros.
 - **1.4** — La configuración se abre en una ventana, sin salir de la página.
 - **1.3** — Los tres listados pasan a ser pestañas, que se pueden ocultar por usuario. Las situaciones pasan a los filtros y **Nuevo** queda arriba a la derecha.
