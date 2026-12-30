@@ -8,45 +8,6 @@ $base      = BASE_URL;
 $tabActiva = in_array($tab, ['tareas', 'obligaciones', 'clientes'], true) ? $tab : 'tareas';
 ?>
 <style>
-    /* ── Pestañas (segmented control) ── */
-    .nav-tabs-cmg {
-        display: inline-flex;
-        gap: 2px;
-        background: #eef1f6;
-        border: 1px solid #e3e7ef;
-        border-radius: 10px;
-        padding: 3px;
-    }
-
-    .nav-tabs-cmg .nav-item {
-        display: flex;
-    }
-
-    .nav-tabs-cmg .nav-link {
-        color: #6b7280;
-        font-size: .78rem;
-        font-weight: 500;
-        padding: 6px 14px;
-        border: none;
-        border-radius: 7px;
-        margin-bottom: 0;
-        transition: background-color .15s ease, color .15s ease;
-    }
-
-    .nav-tabs-cmg .nav-link:hover:not(.active) {
-        color: #374151;
-        background: rgba(255, 255, 255, .65);
-        border-color: transparent;
-    }
-
-    .nav-tabs-cmg .nav-link.active {
-        color: var(--bs-primary);
-        font-weight: 600;
-        background: #fff;
-        border-color: transparent;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, .1);
-    }
-
     /* ── Tabla ── */
     .cmg-table-card {
         border-radius: 8px;

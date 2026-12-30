@@ -6,7 +6,7 @@ ruta_modulo: modulos/seguimiento-clientes
 tipo: modulo
 visibilidad: todos
 etiquetas: postventa, post venta, llamadas a clientes, encuesta, satisfacción, satisfaccion, calificación, reclamos, quejas, recuperar clientes, clientes perdidos, dejó de comprar, fidelización, excluir cliente, no llamar, guion
-version: 2.0
+version: 2.1
 orden: 31
 estado: activo
 ---
@@ -136,4 +136,5 @@ entre asesores es de los niveles 2 y 3: marque las filas y elija el asesor.
 
 ## Historial de cambios
 
+- **2.1** — Las pestañas tienen el mismo diseño que las de Tareas y Obligaciones.
 - **2.0** — El módulo queda disponible para todas las empresas, con sus propios clientes y facturas.

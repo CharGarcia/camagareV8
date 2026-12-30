@@ -796,6 +796,50 @@ body.cmg-sidebar-colapsado .cmg-sidebar__item > .cmg-sidebar__sub.cmg-flyout-vis
 }
 .cmg-sidebar-colapsado .cmg-flyout-visible .cmg-sidebar__link { padding-left: 0.6rem; }
 /* ============================================================
+   PESTAÑAS DE PÁGINA — clase nav-tabs-cmg
+   Barra gris redondeada con la pestaña activa en blanco. Se pone en el <ul>:
+   <ul class="nav nav-tabs nav-tabs-cmg">. La usan Tareas y Obligaciones,
+   Reporte de Inventarios y Seguimiento a clientes.
+   ============================================================ */
+.nav-tabs-cmg {
+  display: inline-flex;
+  gap: 2px;
+  background: #eef1f6;
+  border: 1px solid #e3e7ef;
+  border-radius: 10px;
+  padding: 3px;
+}
+
+.nav-tabs-cmg .nav-item {
+  display: flex;
+}
+
+.nav-tabs-cmg .nav-link {
+  color: #6b7280;
+  font-size: .78rem;
+  font-weight: 500;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 7px;
+  margin-bottom: 0;
+  transition: background-color .15s ease, color .15s ease;
+}
+
+.nav-tabs-cmg .nav-link:hover:not(.active) {
+  color: #374151;
+  background: rgba(255, 255, 255, .65);
+  border-color: transparent;
+}
+
+.nav-tabs-cmg .nav-link.active {
+  color: var(--bs-primary);
+  font-weight: 600;
+  background: #fff;
+  border-color: transparent;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .1);
+}
+
+/* ============================================================
    PESTAÑAS DESLIZABLES — public/js/tabs-deslizables.js
    Pestañas de TODOS los modales, y fuera de modales las marcadas con
    data-cmg-tabs-deslizables (módulo Empresa). Si no caben a lo

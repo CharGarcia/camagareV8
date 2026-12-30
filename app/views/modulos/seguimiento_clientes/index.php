@@ -69,7 +69,7 @@ $filtros = array_merge([$f('situacion', 'Situación', 'bi-funnel', 'select', ['o
     .seguimiento-scroll thead th { position: sticky; top: 0; z-index: 1; background: #f8f9fa; box-shadow: 0 1px 0 #dee2e6; }
     .seg-row { cursor: pointer; }
     .seg-marca { width: 34px; }
-    #seg-pestanas .nav-link { padding: .35rem .9rem; font-size: .85rem; font-weight: 600; }
+    @media (min-width: 768px) { #seg-pestanas { padding-left: .75rem; padding-right: .75rem; } }
     #modalSeguimiento .seg-caja { border: 1px solid #dee2e6; border-radius: .5rem; padding: .7rem .8rem; margin-bottom: .75rem; background: #fff; }
     #modalSeguimiento .seg-caja h6 { font-size: .8rem; font-weight: 600; margin-bottom: .5rem; }
     #modalSeguimiento .seg-guion { background: #f1f6ff; border-left: 3px solid #0d6efd; border-radius: .35rem; padding: .5rem .7rem; font-size: .84rem; white-space: pre-line; margin-bottom: .6rem; }
@@ -87,7 +87,7 @@ $filtros = array_merge([$f('situacion', 'Situación', 'bi-funnel', 'select', ['o
         <button type="button" class="btn btn-primary btn-sm px-3" id="seg-btn-nuevo"><i class="bi bi-plus-lg"></i> Nuevo</button>
     <?php endif; ?>
 </div>
-<ul class="nav nav-tabs seg-header px-2" id="seg-pestanas">
+<ul class="nav nav-tabs nav-tabs-cmg seg-header mb-0" id="seg-pestanas">
     <?php foreach (PestanasModulo::pestanas($rutaModulo) as $k => $p): if (!in_array($k, $pestanas, true)) continue; ?>
         <li class="nav-item"><a class="nav-link<?= $k === $seccion ? ' active' : '' ?>"<?= $k === $seccion ? ' aria-current="page"' : '' ?> href="<?= $h(SEG::urlSeccion($k)) ?>"><i class="bi <?= $p['icono'] ?> me-1"></i><?= $h($p['titulo']) ?></a></li>
     <?php endforeach; ?>

@@ -43,8 +43,6 @@ $riSubtitulo = count($riNombres) > 1
     .ri-ordenable > thead th.ri-th-orden, .ri-ordenable > thead th.sortable-header { cursor: pointer; user-select: none; }
     .ri-ordenable > thead th.ri-th-orden:hover, .ri-ordenable > thead th.sortable-header:hover { background: #eef2f5; }
     .ri-kpi-icon { width: 48px; height: 48px; }
-    .ri-nav-tabs .nav-link { font-weight: 600; font-size: .85rem; }
-    .ri-nav-tabs .nav-link.active { border-bottom: 3px solid var(--bs-primary); }
     /* Altura idéntica y explícita para todos los controles de filtros (las 5 pestañas) */
     #ri-ex-form .form-select, #ri-ex-form .form-control, #ri-ex-form .input-group-text, #ri-ex-form .btn,
     #ri-mv-form .form-select, #ri-mv-form .form-control, #ri-mv-form .input-group-text, #ri-mv-form .btn,
@@ -70,7 +68,7 @@ $riSubtitulo = count($riNombres) > 1
 
     <!-- ── Pestañas ── -->
     <?php if ($pestanaInicial !== ""): ?>
-    <ul class="nav nav-tabs ri-nav-tabs mb-3" id="riTabs" role="tablist">
+    <ul class="nav nav-tabs nav-tabs-cmg w-100 mb-3" id="riTabs" role="tablist">
         <?php foreach ($pestanasDef as $riClave => $riDef): if (empty($pestanas[$riClave])) continue; ?>
         <li class="nav-item" role="presentation">
             <button class="nav-link<?= $riActiva($riClave) ?>" id="ri-tab-<?= $riClave ?>-btn" data-bs-toggle="tab" data-bs-target="#ri-tab-<?= $riClave ?>" type="button" role="tab">
