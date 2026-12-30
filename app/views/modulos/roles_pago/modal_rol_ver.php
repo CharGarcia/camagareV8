@@ -5,7 +5,7 @@
                 <h5 class="modal-title fw-bold">
                     <i class="bi bi-list-check me-2 text-primary"></i>
                     <span id="rolver_titulo">Rol de Pago</span>
-                    <span id="rolver_estado" class="badge ms-2 d-none"></span>
+                    <span id="rolver_estado" class="ms-2 d-none" style="font-size:0.8rem;"></span>
                 </h5>
                 <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>

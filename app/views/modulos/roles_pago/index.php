@@ -13,7 +13,6 @@
 /** @var string $ordenDir */
 /** @var string $ordenJson */
 /** @var array $tipos */
-/** @var array $estados */
 /** @var array $meses */
 
 use App\models\CatalogoRol;
@@ -23,7 +22,6 @@ $base = BASE_URL;
 $urlBaseRol = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
 $from = $total > 0 ? (($page - 1) * $perPage) + 1 : 0;
 $to   = $total > 0 ? min($page * $perPage, $total) : 0;
-$colores = ['borrador' => 'secondary', 'generado' => 'info', 'pagado' => 'success', 'contabilizado' => 'primary', 'anulado' => 'danger'];
 ?>
 
 <style>
@@ -55,9 +53,15 @@ $colores = ['borrador' => 'secondary', 'generado' => 'info', 'pagado' => 'succes
             foreach (CatalogoRol::tipos() as $v => $l) {
                 $opcionesTipoRol[] = ['v' => (string) $v, 'l' => $l];
             }
-            $opcionesEstadoRol = [];
-            foreach (CatalogoRol::estados() as $v => $l) {
-                $opcionesEstadoRol[] = ['v' => (string) $v, 'l' => $l];
+            // Pago (egresos reales) y Contabilidad (asiento vigente) son dos situaciones
+            // independientes; el campo interno `estado` ya no se ofrece como filtro.
+            $opcionesPagoRol = [];
+            foreach (CatalogoRol::PAGO as $v => $i) {
+                $opcionesPagoRol[] = ['v' => (string) $v, 'l' => $i['nombre']];
+            }
+            $opcionesContableRol = [];
+            foreach (CatalogoRol::CONTABLE as $v => $i) {
+                $opcionesContableRol[] = ['v' => (string) $v, 'l' => $i['nombre']];
             }
             $opcionesMesRol = [];
             foreach ($meses as $n => $nom) {
@@ -70,7 +74,7 @@ $colores = ['borrador' => 'secondary', 'generado' => 'info', 'pagado' => 'succes
             $tR = 'Rol';
             // Orden pensado en filas de 12 columnas:
             //   Corrida:  [Fecha de pago 6][Mes 3][Año 3]
-            //             [Tipo de rol 4][Estado 4][Asiento 4]
+            //             [Tipo de rol 4][Pago 4][Contabilidad 4]
             //             [Corrida 4][Descripción 4][Usuario 4]
             //   Valores:  [Neto 6][Nº de empleados 6]
             //             [Total ingresos 4][Total egresos 4][Aporte patronal 4]
@@ -81,11 +85,8 @@ $colores = ['borrador' => 'secondary', 'generado' => 'info', 'pagado' => 'succes
                 ['tab' => $tR, 'key' => 'mes',         'label' => 'Mes del período',      'icon' => 'bi-calendar-month', 'type' => 'select',     'grupo' => 'Corrida', 'col' => 3, 'options' => $opcionesMesRol],
                 ['tab' => $tR, 'key' => 'anio',        'label' => 'Año del período',      'icon' => 'bi-calendar',       'type' => 'select',     'grupo' => 'Corrida', 'col' => 3, 'options' => $opcionesAnioRol],
                 ['tab' => $tR, 'key' => 'tipo',        'label' => 'Tipo de rol',          'icon' => 'bi-cash-stack',     'type' => 'select',     'grupo' => 'Corrida', 'col' => 4, 'options' => $opcionesTipoRol],
-                ['tab' => $tR, 'key' => 'estado',      'label' => 'Estado',               'icon' => 'bi-flag',           'type' => 'select',     'grupo' => 'Corrida', 'col' => 4, 'options' => $opcionesEstadoRol],
-                ['tab' => $tR, 'key' => 'asiento',     'label' => 'Asiento contable',     'icon' => 'bi-journal-check',  'type' => 'select',     'grupo' => 'Corrida', 'col' => 4, 'options' => [
-                    ['v' => 'si', 'l' => 'Con asiento'],
-                    ['v' => 'no', 'l' => 'Sin asiento'],
-                ]],
+                ['tab' => $tR, 'key' => 'pago',        'label' => 'Pago',                 'icon' => 'bi-cash-coin',      'type' => 'select',     'grupo' => 'Corrida', 'col' => 4, 'options' => $opcionesPagoRol],
+                ['tab' => $tR, 'key' => 'asiento',     'label' => 'Contabilidad',         'icon' => 'bi-journal-check',  'type' => 'select',     'grupo' => 'Corrida', 'col' => 4, 'options' => $opcionesContableRol],
                 ['tab' => $tR, 'key' => 'corrida',     'label' => 'Corrida (tipo y período)', 'icon' => 'bi-hash',       'type' => 'text',       'grupo' => 'Corrida', 'col' => 4, 'placeholder' => 'Rol Mensual Julio 2026'],
                 ['tab' => $tR, 'key' => 'descripcion', 'label' => 'Descripción',          'icon' => 'bi-chat-left-text', 'type' => 'text',       'grupo' => 'Corrida', 'col' => 4],
                 ['tab' => $tR, 'key' => 'usuario',     'label' => 'Usuario que registró', 'icon' => 'bi-person-gear',    'type' => 'select',     'grupo' => 'Corrida', 'col' => 4, 'options' => $opcionesUsuarioRol],
@@ -133,7 +134,8 @@ $colores = ['borrador' => 'secondary', 'generado' => 'info', 'pagado' => 'succes
                                 { key: 'monto',          label: 'Valor', align: 'end' },
                                 { key: 'corrida',        label: 'Corrida', class: 'fw-semibold' },
                                 { key: 'fecha',          label: 'Fecha de pago' },
-                                { key: 'estado',         label: 'Estado' },
+                                { key: 'pago',           label: 'Pago' },
+                                { key: 'contable',       label: 'Contabilidad' },
                             ],
                             onSelect: (row, fm) => fm.aplicarFiltro({ key: 'corrida', value: row.corrida }),
                             onOpen: (row, fm) => { fm.hide(); setTimeout(() => window.abrirModalVer && window.abrirModalVer({ id: row.id_rol }), 350); },
@@ -148,7 +150,8 @@ $colores = ['borrador' => 'secondary', 'generado' => 'info', 'pagado' => 'succes
             <div id="fmExtraROL" class="btn-group btn-group-sm">
                 <?php
                 $columnasTabla = [
-                    'tipo' => 'Tipo', 'periodo' => 'Período', 'empleados' => 'Empleados', 'neto' => 'Neto', 'estado' => 'Estado',
+                    'tipo' => 'Tipo', 'periodo' => 'Período', 'empleados' => 'Empleados', 'neto' => 'Neto',
+                    'pago' => 'Pago', 'contable' => 'Contabilidad',
                 ];
                 ?>
                 <?= \App\Helpers\PreferenciasHelper::renderDropdownColumnas($columnasTabla, $vistaConfig ?? [], $rutaModulo) ?>
@@ -172,25 +175,24 @@ $colores = ['borrador' => 'secondary', 'generado' => 'info', 'pagado' => 'succes
                         <th class="sortable-header" data-sort="periodo" role="button" data-col="periodo">Período <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
                         <th class="text-center sortable-header" data-sort="empleados" role="button" data-col="empleados">Empleados <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
                         <th class="text-end sortable-header" data-sort="total_neto" role="button" data-col="neto">Neto <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
-                        <th class="text-center pe-3 sortable-header" data-sort="estado" role="button" data-col="estado">Estado <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="text-center sortable-header" data-sort="pago" role="button" data-col="pago">Pago <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
+                        <th class="text-center pe-3 sortable-header" data-sort="contable" role="button" data-col="contable">Contabilidad <i class="bi bi-arrow-down-up small text-muted ms-1"></i></th>
                     </tr>
                 </thead>
                 <tbody id="tbodyRoles">
                     <?php if (empty($rows)): ?>
-                        <tr><td colspan="5" class="text-center py-5 text-muted">No hay corridas de rol registradas.</td></tr>
+                        <tr><td colspan="6" class="text-center py-5 text-muted">No hay corridas de rol registradas.</td></tr>
                     <?php else: ?>
                         <?php foreach ($rows as $row):
                             $periodoTexto = CatalogoRol::nombrePeriodo((string) $row['tipo_rol'], (int) $row['periodo_anio'], (int) $row['periodo_mes'], (int) $row['numero_periodo']);
-                            $c = $colores[$row['estado']] ?? 'secondary';
                         ?>
                             <tr class="rol-row" onclick="abrirModalVer(this)" data-row='<?= htmlspecialchars(json_encode($row), ENT_QUOTES) ?>'>
                                 <td class="ps-3" data-col="tipo"><?= CatalogoRol::badgeTipo((string) $row['tipo_rol']) ?></td>
                                 <td data-col="periodo"><?= htmlspecialchars($periodoTexto) ?></td>
                                 <td class="text-center" data-col="empleados"><?= (int) ($row['num_empleados'] ?? 0) ?></td>
                                 <td class="text-end fw-bold" data-col="neto">$<?= number_format((float) $row['total_neto'], 2) ?></td>
-                                <td class="text-center pe-3" data-col="estado">
-                                    <span class="badge bg-<?= $c ?> bg-opacity-10 text-<?= $c ?> border border-<?= $c ?> border-opacity-25"><?= htmlspecialchars(CatalogoRol::nombreEstado((string) $row['estado'])) ?></span>
-                                </td>
+                                <td class="text-center" data-col="pago"><?= CatalogoRol::badgePago($row) ?></td>
+                                <td class="text-center pe-3" data-col="contable"><?= CatalogoRol::badgeContable($row) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>

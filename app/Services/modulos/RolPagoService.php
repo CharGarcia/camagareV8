@@ -42,10 +42,12 @@ class RolPagoService
         $result = $this->repo->getListado($idEmpresa, $buscar, $page, $perPage, $ordenCol, $ordenDir, $idUsuarioFiltro, $ordenMulti);
 
         if ($idUsuarioActual !== null) {
+            $refrescados = [];
             foreach ($result['rows'] as &$r) {
                 if (($r['estado'] ?? '') !== 'generado') continue;
                 if ($this->refrescarSiCorresponde((int) $r['id'], $idEmpresa, $idUsuarioActual)) {
                     $fresca = $this->repo->findCabecera((int) $r['id'], $idEmpresa);
+                    $refrescados[] = (int) $r['id'];
                     if ($fresca) {
                         $r['total_ingresos']   = $fresca['total_ingresos'];
                         $r['total_egresos']    = $fresca['total_egresos'];
@@ -53,6 +55,13 @@ class RolPagoService
                         $r['aporte_patronal']  = $fresca['aporte_patronal'] ?? ($r['aporte_patronal'] ?? null);
                     }
                 }
+            }
+            unset($r);
+
+            // Al recalcular pudo cambiar algún neto: la situación de pago se vuelve a leer.
+            $situacion = $this->repo->getSituacion($refrescados, $idEmpresa);
+            foreach ($result['rows'] as &$r) {
+                $r = array_merge($r, $situacion[(int) $r['id']] ?? []);
             }
             unset($r);
         }
@@ -75,7 +84,13 @@ class RolPagoService
     /** Búsqueda libre dentro de las corridas: líneas de empleado y rubros (pestaña Detalles). */
     public function buscarEnDetalles(int $idEmpresa, string $q, ?int $idUsuario = null, int $limit = 50): array
     {
-        return $this->repo->buscarEnDetalles($idEmpresa, $q, $idUsuario, $limit);
+        $filas = $this->repo->buscarEnDetalles($idEmpresa, $q, $idUsuario, $limit);
+        $situacion = $this->repo->getSituacion(array_column($filas, 'id_rol'), $idEmpresa);
+        foreach ($filas as &$f) {
+            $f = array_merge($f, $situacion[(int) $f['id_rol']] ?? []);
+        }
+        unset($f);
+        return $filas;
     }
 
     public function getDetalle(int $id, int $idEmpresa, ?int $idUsuario = null): ?array
@@ -88,6 +103,10 @@ class RolPagoService
         // Texto del período tal como lo muestra el listado (el modal lo pinta tal cual).
         $cab['periodo_texto'] = CatalogoRol::nombrePeriodo((string) $cab['tipo_rol'], (int) $cab['periodo_anio'], (int) $cab['periodo_mes'], (int) ($cab['numero_periodo'] ?? 0));
         $cab['detalle'] = $this->repo->getDetalleCompleto($id, $idEmpresa);
+        // Distintivos de pago y contabilidad de la cabecera, los mismos del listado.
+        $cab = array_merge($cab, $this->repo->getSituacion([$id], $idEmpresa)[$id] ?? []);
+        $cab['info_pago']     = CatalogoRol::infoPago($cab);
+        $cab['info_contable'] = CatalogoRol::infoContable($cab);
         // Avisos: anticipos/préstamos del período aún sin desembolsar (no se descuentan en el rol).
         $cab['avisos'] = $this->repo->getAvisosPendientes(
             $idEmpresa,

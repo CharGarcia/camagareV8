@@ -1129,6 +1129,8 @@ $totalPages = $totalPagesOriginal;
     let RV_CLIENTE_RUC  = '';   // RUC/cédula del cliente activo (9999999999999 = Consumidor Final)
     // Cuando es true, cargarSecuencial no sobreescribe el campo (modo edición de factura existente)
     let RV_BLOQUEAR_SECUENCIAL = false;
+    // false = la serie elegida no puede numerar recibos (sin punto de emisión o sin secuencial): avisa y no deja guardar uno nuevo
+    let RV_SECUENCIAL_CONFIGURADO = true;
     const TARIFAS_IVA = <?= json_encode($tarifasIva) ?>;
     const UNIDADES = <?= json_encode($unidades) ?>;
     // Modo de IVA (al subtotal / línea a línea) del establecimiento de la serie elegida;
@@ -1292,9 +1294,8 @@ $totalPages = $totalPagesOriginal;
             // Para facturas existentes el secuencial ya fue seteado y no debe sobreescribirse
             if (RV_ID_ACTIVO === 0) {
                 const selectPto = document.getElementById('m-select-puntos');
-                if (selectPto && selectPto.value) {
-                    cargarSecuencial(selectPto.value);
-                }
+                // Sin serie también se llama: es quien avisa que falta configurar la numeración.
+                cargarSecuencial(selectPto?.value || '');
             }
 
             const searchCliente = document.getElementById('m-search-cliente');
@@ -1455,6 +1456,11 @@ $totalPages = $totalPagesOriginal;
         if ((parseInt(RV_ID_ACTIVO) || 0) > 0 && RV_ESTADO_ACTIVO === 'emitido') {
             Swal.fire('No permitido', 'Este recibo ya está emitido (pagado por completo) y no se puede modificar. Para corregirlo, anúlelo y emita uno nuevo.', 'info');
             return;
+        }
+
+        // Serie sin numeración: no se puede crear un recibo nuevo.
+        if ((parseInt(RV_ID_ACTIVO) || 0) === 0 && !RV_SECUENCIAL_CONFIGURADO) {
+            return rvAvisarSecuencialNoConfigurado(document.getElementById('m-select-puntos')?.value ? 'secuencial' : 'serie');
         }
 
         // ”€”€ Leer valores de cabecera ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
@@ -2084,9 +2090,32 @@ $totalPages = $totalPagesOriginal;
         return debounced;
     }
 
+    function rvAvisarSecuencialNoConfigurado(tipo) {
+        if (typeof Swal === 'undefined') return;
+        const donde = '<strong>Empresa → Puntos de Emisión y Secuenciales</strong>';
+        return Swal.fire({
+            icon: 'warning',
+            title: 'Secuenciales no configurados',
+            html: tipo === 'serie'
+                ? `Ningún punto de emisión activo tiene el secuencial «Recibos de venta».<br>Agréguelo en ${donde} antes de emitir el recibo.`
+                : `Esta serie no tiene el secuencial «Recibos de venta».<br>Agréguelo en ${donde} o elija otra serie.`,
+            confirmButtonText: 'Entendido',
+            confirmButtonColor: '#f39c12',
+            target: document.getElementById('modalNuevaFactura'),
+        });
+    }
+
     async function cargarSecuencial(idPunto) {
-        if (!idPunto || RV_BLOQUEAR_SECUENCIAL) return;
+        if (RV_BLOQUEAR_SECUENCIAL) return;
         const inputSec = document.getElementById('m-input-secuencial');
+        const esNuevo = (parseInt(RV_ID_ACTIVO) || 0) === 0;
+        if (!idPunto) {
+            if (!esNuevo) return;
+            RV_SECUENCIAL_CONFIGURADO = false;
+            if (inputSec) { inputSec.value = ''; inputSec.placeholder = 'Sin serie'; }
+            rvAvisarSecuencialNoConfigurado('serie');
+            return;
+        }
         if (inputSec) inputSec.placeholder = 'Cargando...';
         try {
             const resp = await fetch(`${B_URL}/${RUTA_MODULO}/getSecuencialAjax?id_punto_emision=${idPunto}&tipo=factura&fecha=${encodeURIComponent(document.getElementById('rv-input-fecha')?.value || '')}`);
@@ -2103,6 +2132,10 @@ $totalPages = $totalPagesOriginal;
                     inputSec.classList.remove('border-warning');
                     inputSec.title = json.detalle || 'Siguiente consecutivo';
                 }
+
+                RV_SECUENCIAL_CONFIGURADO = json.configurado !== false;
+                inputSec.classList.toggle('border-danger', !RV_SECUENCIAL_CONFIGURADO);
+                if (!RV_SECUENCIAL_CONFIGURADO && esNuevo) rvAvisarSecuencialNoConfigurado('secuencial');
             } else {
                 inputSec.value = '000000001';
                 inputSec.placeholder = '000000001';

@@ -14,8 +14,6 @@
 
     const TIPOS = { MENSUAL: 'Rol Mensual', QUINCENA: 'Quincena', SEMANAL: 'Semanal' };
     const ESTILO_TIPO = { MENSUAL: { c: 'info', i: 'bi-calendar-month' }, QUINCENA: { c: 'dark', i: 'bi-calendar2-week' }, SEMANAL: { c: 'warning', i: 'bi-calendar-week' } };
-    const ESTADOS = { borrador: 'Borrador', generado: 'Generado', pagado: 'Pagado', contabilizado: 'Contabilizado', anulado: 'Anulado' };
-    const COLOR = { borrador: 'secondary', generado: 'info', pagado: 'success', contabilizado: 'primary', anulado: 'danger' };
     const MESES = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
     const PAGO = {
         pagado:    { c: 'success',   t: 'Pagado',         i: 'bi-check-circle-fill' },
@@ -186,8 +184,9 @@
         const est = ESTILO_TIPO[rol.tipo_rol] || { c: 'secondary', i: 'bi-calendar' };
         $('rolver_titulo').innerHTML = `<i class="bi ${est.i} me-1 text-${est.c}"></i>${esc(TIPOS[rol.tipo_rol] || rol.tipo_rol)}`;
         const badge = $('rolver_estado');
-        badge.textContent = ESTADOS[rol.estado] || rol.estado;
-        badge.className = 'badge ms-2 bg-' + (COLOR[rol.estado] || 'secondary');
+        // Pago y contabilidad por separado, como en el listado (CatalogoRol::infoPago/infoContable).
+        badge.innerHTML = [rol.info_pago, rol.info_contable].filter(Boolean).map(i =>
+            `<span class="badge me-1 bg-${i.color} bg-opacity-10 text-${i.color} border border-${i.color} border-opacity-25" title="${esc(i.titulo)}"><i class="bi ${i.icono} me-1"></i>${esc(i.nombre)}</span>`).join('');
         badge.classList.remove('d-none');
         rolActual = { id: rol.id, estado: rol.estado, tipo_rol: rol.tipo_rol };
         $('rolver_periodo').textContent = periodoTexto;

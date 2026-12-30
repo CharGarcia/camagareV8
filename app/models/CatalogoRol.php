@@ -133,6 +133,70 @@ final class CatalogoRol
             . htmlspecialchars(self::nombreTipo($t), ENT_QUOTES, 'UTF-8') . '</span>';
     }
 
+    /**
+     * Situación de PAGO de la corrida, según los egresos reales de sus líneas (la calcula
+     * RolPagoRepository). No confundir con rol_cabecera.estado, que solo guarda la última
+     * acción (generar / pagar en lote / contabilizar) y por eso no se muestra al usuario.
+     */
+    public const PAGO = [
+        'pendiente' => ['nombre' => 'Pago pendiente',    'color' => 'secondary', 'icono' => 'bi-cash-coin'],
+        'parcial'   => ['nombre' => 'Pago parcial',      'color' => 'warning',   'icono' => 'bi-hourglass-split'],
+        'pagado'    => ['nombre' => 'Pagado',            'color' => 'success',   'icono' => 'bi-check-circle-fill'],
+        'sin_valor' => ['nombre' => 'Sin valor a pagar', 'color' => 'secondary', 'icono' => 'bi-dash-circle'],
+        'borrador'  => ['nombre' => 'Borrador',          'color' => 'secondary', 'icono' => 'bi-pencil'],
+        'anulado'   => ['nombre' => 'Anulado',           'color' => 'danger',    'icono' => 'bi-x-circle'],
+    ];
+
+    /** Situación CONTABLE de la corrida: si tiene un asiento de nómina vigente. */
+    public const CONTABLE = [
+        'si' => ['nombre' => 'Contabilizado', 'color' => 'primary',   'icono' => 'bi-journal-check'],
+        'no' => ['nombre' => 'Sin asiento',   'color' => 'warning',   'icono' => 'bi-journal-x'],
+        'na' => ['nombre' => 'No aplica',     'color' => 'secondary', 'icono' => 'bi-dash'],
+    ];
+
+    /** @return array{nombre:string,color:string,icono:string,titulo:string} datos del distintivo de pago */
+    public static function infoPago(array $rol): array
+    {
+        $clave = (string) ($rol['pago'] ?? '');
+        $info  = self::PAGO[$clave] ?? self::PAGO['pendiente'];
+        $info['titulo'] = '';
+        if (in_array($clave, ['pendiente', 'parcial', 'pagado'], true)) {
+            $info['titulo'] = (int) ($rol['pago_cubiertos'] ?? 0) . ' de ' . (int) ($rol['pago_total'] ?? 0) . ' empleados pagados por completo';
+        }
+        return $info;
+    }
+
+    /** @return array{nombre:string,color:string,icono:string,titulo:string} datos del distintivo contable */
+    public static function infoContable(array $rol): array
+    {
+        $clave = (string) ($rol['contable'] ?? '');
+        $info  = self::CONTABLE[$clave] ?? self::CONTABLE['na'];
+        $info['titulo'] = match ($clave) {
+            'si'    => 'Tiene asiento contable de nómina vigente',
+            'no'    => 'El rol mensual todavía no tiene asiento contable',
+            default => 'Solo se contabiliza el rol mensual ya generado',
+        };
+        return $info;
+    }
+
+    public static function badgePago(array $rol): string
+    {
+        return self::badgeInfo(self::infoPago($rol));
+    }
+
+    public static function badgeContable(array $rol): string
+    {
+        return self::badgeInfo(self::infoContable($rol));
+    }
+
+    private static function badgeInfo(array $i): string
+    {
+        $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        return '<span class="badge bg-' . $i['color'] . ' bg-opacity-10 text-' . $i['color']
+            . ' border border-' . $i['color'] . ' border-opacity-25" title="' . $h($i['titulo']) . '">'
+            . '<i class="bi ' . $i['icono'] . ' me-1"></i>' . $h($i['nombre']) . '</span>';
+    }
+
     public static function nombreEstado(string $e): string
     {
         return self::ESTADOS[$e] ?? $e;

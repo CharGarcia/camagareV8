@@ -5,8 +5,8 @@ categoria: Nómina
 ruta_modulo: modulos/roles-pago
 tipo: modulo
 visibilidad: todos
-etiquetas: rol de pago, vacaciones mensualizadas, provision de vacaciones, provision de desahucio, desahucio, no provisionar, fondos de reserva en rol, fondos de reserva planilla iess, fondos de reserva por pagar iess, decimo mensualizado, decimo acumulado, ingresos no gravados, gasto fondos de reserva, cuentas propias del empleado, asiento por empleado, un asiento general, asiento automatico, cambie la forma de pago, recibos, recibo para firmar, firma del empleado, neto cero, sin valor a pagar, imprimir recibos, empleado en contra, descuento automatico, cuenta por cobrar empleado, saldo en contra mes siguiente, sale en contra, neto negativo, valor negativo, saldo en contra, debe a la empresa, mover prestamo al siguiente mes, roles, enviar rol por correo, correo del empleado, editar correo, varios correos, destinatario, avisos del rol, avisos tapan el modal, no se puede cerrar el rol, empleados sin periodo, pendientes de desembolso, nomina, sueldo, quincena, semanal, mensual, pago de empleados, descuentos, liquido a recibir, neteo, quincena sin pagar, quincena pendiente, no aparece el rol mensual en egresos, no puedo pagar el rol mensual, doble pago, pagar dos veces, anticipo sin pagar, prestamo sin desembolsar, no puedo desembolsar el prestamo, cuota perdida, cargar novedades por excel, por pagar, ya entregado, ingresos de quincena, bono en quincena, horas extra en quincena, observacion, observaciones, detalle de novedad, motivo del descuento, asiento contable, contabilizacion, cuentas de nomina, prestamo quirografario, prestamo hipotecario, prestamo empresa, prestamos iess, aporte iess, base del iess, con iess, sin iess, bonos, comisiones, horas extra, dias no laborados, faltas, dias laborados, sueldo ganado, fondos de reserva, decimo tercero, decimo cuarto, buscar rol de pago, buscador, filtros, filtrar roles, buscar empleado en el rol, buscar rubro, chips, ordenar, ordenamiento, ordenar por periodo, ordenar columnas, orden del listado, periodo mas reciente, imprimir, impresora, eliminar rol, anular rol, rol eliminado, nomina duplicada, nomina contabilizada dos veces, asiento duplicado, asiento general e individual, rol migrado, asiento migrado, cuadre del asiento, asiento no cuadra con el rol, gasto de nomina inflado, asiento sigue contabilizado, asiento de rol eliminado, pagado, pago pendiente, pago parcial, estado de pago, referencia del pago, egreso del rol, ver egreso, pdf del egreso, comprobante de egreso, con que se pago, como se pago, transferencia, cheque, pestaña pago, rol migrado incompleto, faltan empleados en el rol, empleados inactivos desaparecen, rol migrado cambio de valores, rol migrado se recalcula, quincena en novedades, empleado omitido en la quincena, falta un empleado en la quincena, quincena cargada por excel
-version: 1.30
+etiquetas: rol de pago, estado del rol, rol generado, rol pagado, rol contabilizado, rol sin asiento, vacaciones mensualizadas, provision de vacaciones, provision de desahucio, desahucio, no provisionar, fondos de reserva en rol, fondos de reserva planilla iess, fondos de reserva por pagar iess, decimo mensualizado, decimo acumulado, ingresos no gravados, gasto fondos de reserva, cuentas propias del empleado, asiento por empleado, un asiento general, asiento automatico, cambie la forma de pago, recibos, recibo para firmar, firma del empleado, neto cero, sin valor a pagar, imprimir recibos, empleado en contra, descuento automatico, cuenta por cobrar empleado, saldo en contra mes siguiente, sale en contra, neto negativo, valor negativo, saldo en contra, debe a la empresa, mover prestamo al siguiente mes, roles, enviar rol por correo, correo del empleado, editar correo, varios correos, destinatario, avisos del rol, avisos tapan el modal, no se puede cerrar el rol, empleados sin periodo, pendientes de desembolso, nomina, sueldo, quincena, semanal, mensual, pago de empleados, descuentos, liquido a recibir, neteo, quincena sin pagar, quincena pendiente, no aparece el rol mensual en egresos, no puedo pagar el rol mensual, doble pago, pagar dos veces, anticipo sin pagar, prestamo sin desembolsar, no puedo desembolsar el prestamo, cuota perdida, cargar novedades por excel, por pagar, ya entregado, ingresos de quincena, bono en quincena, horas extra en quincena, observacion, observaciones, detalle de novedad, motivo del descuento, asiento contable, contabilizacion, cuentas de nomina, prestamo quirografario, prestamo hipotecario, prestamo empresa, prestamos iess, aporte iess, base del iess, con iess, sin iess, bonos, comisiones, horas extra, dias no laborados, faltas, dias laborados, sueldo ganado, fondos de reserva, decimo tercero, decimo cuarto, buscar rol de pago, buscador, filtros, filtrar roles, buscar empleado en el rol, buscar rubro, chips, ordenar, ordenamiento, ordenar por periodo, ordenar columnas, orden del listado, periodo mas reciente, imprimir, impresora, eliminar rol, anular rol, rol eliminado, nomina duplicada, nomina contabilizada dos veces, asiento duplicado, asiento general e individual, rol migrado, asiento migrado, cuadre del asiento, asiento no cuadra con el rol, gasto de nomina inflado, asiento sigue contabilizado, asiento de rol eliminado, pagado, pago pendiente, pago parcial, estado de pago, referencia del pago, egreso del rol, ver egreso, pdf del egreso, comprobante de egreso, con que se pago, como se pago, transferencia, cheque, pestaña pago, rol migrado incompleto, faltan empleados en el rol, empleados inactivos desaparecen, rol migrado cambio de valores, rol migrado se recalcula, quincena en novedades, empleado omitido en la quincena, falta un empleado en la quincena, quincena cargada por excel
+version: 1.31
 orden: 30
 estado: activo
 ---
@@ -299,6 +299,27 @@ trae las firmas, y con neto 0 o en contra agrega una nota: *«Sin valor a recibi
 en este rol»* o *«Saldo en contra del empleado: $ X, que se descontará en el rol
 de …»*. El correo del rol lleva ese mismo PDF.
 
+### Pago y Contabilidad: la situación de cada rol
+
+El listado muestra dos columnas independientes, y los mismos dos distintivos
+salen en el título al abrir el rol. Un rol puede estar pagado sin asiento, o
+contabilizado sin haberse pagado.
+
+| Columna | Valor | Qué significa |
+|---------|-------|---------------|
+| Pago | Pago pendiente | Ningún empleado tiene un egreso vigente de este rol |
+| Pago | Pago parcial | Falta pagar a algún empleado, o a alguno se le pagó solo una parte |
+| Pago | Pagado | Todos los empleados con valor a recibir están pagados por completo |
+| Pago | Sin valor a pagar | Ningún empleado tiene valor a recibir |
+| Pago | Borrador / Anulado | El rol aún no se genera, o está anulado |
+| Contabilidad | Contabilizado | Tiene un asiento de nómina vigente (o el migrado de ese mes) |
+| Contabilidad | Sin asiento | Es un rol mensual que todavía no tiene asiento |
+| Contabilidad | No aplica | Quincena o semana (se contabilizan dentro del mensual), borrador o anulado |
+
+El **Pago** sale de los egresos reales, se hayan hecho con *Generar egresos* o
+desde el módulo *Egresos*. Al pasar el mouse se ve cuántos empleados están
+pagados. Abrir o recalcular el rol no cambia estas columnas por sí solo.
+
 ### Pestaña Pago: con qué egreso se pagó el rol
 
 En la lista de empleados del rol, la última columna **Pago** muestra el estado de
@@ -452,8 +473,8 @@ rol mensual puede tener uno por empleado). Si alguno no se puede anular (por
 ejemplo, porque su fecha cae en un período contable cerrado), el rol **no cambia**
 y el sistema muestra el motivo.
 
-Volver a generar un rol ya contabilizado lo deja en estado *Generado*, pero su
-asiento sigue vigente y se actualiza solo. Por eso eliminarlo también anula ese
+Volver a generar un rol ya contabilizado no quita su asiento: el rol sigue
+*Contabilizado*, el asiento sigue vigente y se actualiza solo. Por eso eliminarlo también anula ese
 asiento: antes quedaba vivo, y si el rol se volvía a crear la nómina del mes se
 contabilizaba dos o más veces.
 
@@ -468,7 +489,7 @@ solo, sin menús ni sugerencias. Busca en las columnas de la corrida: período
 empleados y neto.
 Además busca en la descripción, la fecha de pago, el usuario que creó la
 corrida y en el **nombre e identificación de los empleados incluidos** en el
-rol. Las columnas **Tipo** y **Estado** no entran en la búsqueda libre: para
+rol. Las columnas **Tipo**, **Pago** y **Contabilidad** no entran en la búsqueda libre: para
 filtrar por ellas use la ventana de filtros. Puede escribir varias palabras en
 cualquier orden y no importan mayúsculas ni tildes. Para limpiar, borre el
 texto o pulse Escape en el cuadro. Mientras busca, aparece un **círculo
@@ -483,7 +504,7 @@ Limpiar filtros.
 
 | Bloque | Filtros |
 |--------|---------|
-| Corrida | Fecha de pago (con atajos *Hoy*, *Esta semana*, *Este mes*, *Mes pasado*, *Este año*), mes y año del período, tipo de rol (mensual, quincena o semanal), estado (borrador, generado, pagado, contabilizado, anulado), con o sin asiento contable, corrida (tipo y período, por ejemplo *Rol Mensual Julio 2026*), descripción y usuario que registró |
+| Corrida | Fecha de pago (con atajos *Hoy*, *Esta semana*, *Este mes*, *Mes pasado*, *Este año*), mes y año del período, tipo de rol (mensual, quincena o semanal), pago (pendiente, parcial, pagado, sin valor a pagar, borrador, anulado), contabilidad (contabilizado, sin asiento, no aplica), corrida (tipo y período, por ejemplo *Rol Mensual Julio 2026*), descripción y usuario que registró |
 | Valores | Neto, número de empleados, total de ingresos, total de egresos y aporte patronal (cada uno con mínimo y máximo) |
 | Empleado | Empleado incluido e identificación: muestra las corridas donde aparece ese empleado |
 
@@ -495,7 +516,7 @@ empresa ya usó.
 identificación, un cargo, un rubro (*Sueldo*, *Horas suplementarias*, *IESS*,
 *Transporte*…), un valor o la observación de la novedad que originó un rubro, y
 aparece la lista de **cada línea de empleado o rubro que coincide** con la
-corrida a la que pertenece (tipo y período, fecha de pago y estado). Un clic en
+corrida a la que pertenece (tipo y período, fecha de pago, pago y contabilidad). Un clic en
 la fila deja el listado mostrando solo esa corrida; el ícono de la derecha la
 abre directamente.
 
@@ -513,7 +534,7 @@ agosto de 2026 va arriba del de julio, y dentro de un mismo mes la quincena 2 va
 arriba de la quincena 1.
 
 **Todas las columnas ordenan.** Un clic en el título de cualquiera —*Tipo*,
-*Período*, *Empleados*, *Neto* o *Estado*— ordena por ella; otro clic invierte la
+*Período*, *Empleados*, *Neto*, *Pago* o *Contabilidad*— ordena por ella; otro clic invierte la
 dirección. La flecha del encabezado indica el orden vigente.
 
 **Varias columnas a la vez.** Con **Shift + clic** en un segundo encabezado se
@@ -585,6 +606,7 @@ módulo. Para regresar al orden de fábrica, ordene por *Período* de mayor a me
 
 ## Historial de cambios
 
+- **1.31** — La columna **Estado** se separa en **Pago** (pendiente, parcial o pagado, según los egresos reales) y **Contabilidad** (con o sin asiento vigente), en el listado, los filtros, la búsqueda por detalle y el título del rol. Antes un solo estado mostraba la última acción, y abrir un rol pagado o contabilizado lo volvía a *Generado*.
 - **1.30** — En el detalle de un empleado de una quincena o semana ya no aparecen las pestañas **Provisiones** y **Asiento contable**, que no aplican a esos roles (antes se veían con el aviso de que solo aplican al rol mensual).
 - **1.29** — Vacaciones y desahucio se provisionan **según la ficha del empleado** (antes siempre, a todos): *Provisiona*, *No se provisiona* y, solo vacaciones, *Mensualiza (en rol)*, que paga cada mes 1/24 de la base gravada como **Vacaciones mensualizadas** (no aporta al IESS) y va al nuevo concepto opcional del mismo nombre (sin cuenta, a *Gasto Vacaciones*). Cada rol guarda también estas dos opciones al generarse.
 - **1.28** — La opción del asiento del rol pasa de Configuración de Empresa a *Configuración Contable → Nómina → Configuración General* y solo decide cómo salen los empleados que usan las cuentas generales: **un solo asiento para todos** (por defecto) o **uno por cada empleado**. El empleado con cuentas personalizadas siempre tiene su propio asiento. Antes, en *Automático*, bastaba un empleado con cuentas propias para que todo el rol saliera en un asiento por empleado.

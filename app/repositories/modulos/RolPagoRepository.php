@@ -12,16 +12,45 @@ use PDO;
 class RolPagoRepository extends BaseRepository
 {
     /**
+     * Situación de pago de la corrida (claves de CatalogoRol::PAGO). Requiere el JOIN de
+     * joinPago() (alias pg). Mismo criterio por línea que estadoPago(): lo que cuenta es el
+     * egreso vigente enlazado; las líneas en cero o en contra no tienen nada que pagar.
+     */
+    private const SQL_PAGO = "(CASE WHEN r.estado IN ('borrador', 'anulado') THEN r.estado
+        WHEN COALESCE(pg.total, 0) = 0 THEN 'sin_valor'
+        WHEN pg.cubiertos = pg.total THEN 'pagado'
+        WHEN pg.con_pago > 0 THEN 'parcial'
+        ELSE 'pendiente' END)";
+
+    /**
+     * Situación contable (claves de CatalogoRol::CONTABLE): asiento de nómina VIGENTE del rol, o
+     * el migrado del mes (el diario del sistema anterior no se enlaza al rol: se reconoce por
+     * período, igual que en SincronizadorAsientosService). No se usa r.id_asiento, que puede
+     * apuntar a un asiento ya anulado. Quincena y semana no se contabilizan: 'na'.
+     */
+    private const SQL_CONTABLE = "(CASE WHEN r.estado IN ('borrador', 'anulado') THEN 'na'
+        WHEN EXISTS (SELECT 1 FROM asientos_contables_cabecera ac
+                      WHERE ac.id_empresa = r.id_empresa AND ac.modulo_origen = 'nomina' AND ac.id_referencia_origen = r.id
+                        AND ac.eliminado = false AND ac.estado <> 'anulado') THEN 'si'
+        WHEN r.tipo_rol <> 'MENSUAL' THEN 'na'
+        WHEN EXISTS (SELECT 1 FROM asientos_contables_cabecera am
+                      WHERE am.id_empresa = r.id_empresa AND am.modulo_origen = 'migracion' AND am.tipo_comprobante = 'nomina'
+                        AND am.eliminado = false AND am.estado <> 'anulado'
+                        AND am.fecha_asiento >= make_date(r.periodo_anio, r.periodo_mes, 1)
+                        AND am.fecha_asiento < make_date(r.periodo_anio, r.periodo_mes, 1) + INTERVAL '1 month') THEN 'si'
+        ELSE 'no' END)";
+
+    /**
      * Columnas por las que se puede ordenar el listado: es la whitelist Y el mapa a
      * la vez — lo único que puede llegar al ORDER BY sale de aquí (ver OrdenListado).
      *
-     * Las cinco primeras son las columnas visibles de la tabla (`data-sort` en la
+     * Las seis primeras son las columnas visibles de la tabla (`data-sort` en la
      * vista). `periodo` no es un campo: el período se muestra como "Julio 2026 #1"
      * pero se guarda en tres columnas, así que se ordena por el número que forman las
      * tres juntas (año·10000 + mes·100 + número). Así DESC deja arriba el período más
      * reciente, que es el orden por defecto del módulo.
      *
-     * Las cuatro últimas no tienen encabezado propio; se conservan porque pudieron
+     * Las últimas no tienen encabezado propio; se conservan porque pudieron
      * quedar guardadas en `__ordenCol__` de usuarios que ya ordenaron el listado.
      */
     public const MAPA_ORDEN = [
@@ -29,8 +58,10 @@ class RolPagoRepository extends BaseRepository
         'periodo'    => '(r.periodo_anio * 10000 + r.periodo_mes * 100 + r.numero_periodo)',
         'empleados'  => '(SELECT COUNT(*) FROM rol_detalle d WHERE d.id_rol = r.id)',
         'total_neto' => 'r.total_neto',
-        'estado'     => 'r.estado',
+        'pago'       => self::SQL_PAGO,
+        'contable'   => self::SQL_CONTABLE,
         // Compatibilidad con preferencias de orden ya guardadas.
+        'estado'       => 'r.estado',
         'periodo_anio' => 'r.periodo_anio',
         'periodo_mes'  => 'r.periodo_mes',
         'fecha_pago'   => 'r.fecha_pago',
@@ -100,8 +131,9 @@ class RolPagoRepository extends BaseRepository
                 'mes'     => 'r.periodo_mes',
                 'anio'    => 'r.periodo_anio',
                 'usuario' => 'r.created_by',
-                // asiento:si / asiento:no
-                'asiento' => "CASE WHEN r.id_asiento IS NULL THEN 'no' ELSE 'si' END",
+                // asiento:si / asiento:no / asiento:na (no aplica)
+                'asiento' => self::SQL_CONTABLE,
+                'pago'    => self::SQL_PAGO,
             ],
             'fecha'    => ['fecha' => 'r.fecha_pago'],
             'numerico' => [
@@ -120,7 +152,8 @@ class RolPagoRepository extends BaseRepository
             ],
         ]);
 
-        $from = "FROM {$this->table} r LEFT JOIN usuarios u ON u.id = r.created_by {$where}";
+        $from = "FROM {$this->table} r LEFT JOIN usuarios u ON u.id = r.created_by
+                 " . $this->joinPago($idEmpresa) . " {$where}";
         $stTotal = $this->db->prepare("SELECT COUNT(*) {$from}");
         $stTotal->execute($params);
         $total = (int) $stTotal->fetchColumn();
@@ -128,7 +161,7 @@ class RolPagoRepository extends BaseRepository
         // Una o varias columnas, siempre validadas contra MAPA_ORDEN, con r.id como
         // desempate para que dos filas empatadas no bailen entre páginas.
         $orderBy = OrdenListado::clausula($ordenMulti, self::MAPA_ORDEN, self::MAPA_ORDEN['periodo'], 'r.id DESC');
-        $sql = "SELECT r.*, {$numEmpleados} AS num_empleados
+        $sql = "SELECT r.*, {$numEmpleados} AS num_empleados, " . self::colsSituacion() . "
                 {$from} {$orderBy}";
         if ($perPage > 0) {
             $sql .= ' LIMIT ' . (int) $perPage . ' OFFSET ' . (int) (($page - 1) * $perPage);
@@ -136,6 +169,60 @@ class RolPagoRepository extends BaseRepository
         $st = $this->db->prepare($sql);
         $st->execute($params);
         return ['rows' => $st->fetchAll(PDO::FETCH_ASSOC), 'total' => $total];
+    }
+
+    /** Columnas pago / contable y el avance del pago (requieren joinPago()). */
+    private static function colsSituacion(): string
+    {
+        return self::SQL_PAGO . ' AS pago, ' . self::SQL_CONTABLE . ' AS contable,
+                COALESCE(pg.total, 0) AS pago_total, COALESCE(pg.cubiertos, 0) AS pago_cubiertos';
+    }
+
+    /**
+     * Resumen de pago por corrida (alias pg): líneas con algo que pagar o ya pagadas (total), las
+     * cubiertas por completo (cubiertos) y las que tienen algún pago (con_pago). Se agrega de una
+     * sola vez para toda la empresa en lugar de una subconsulta por fila.
+     */
+    private function joinPago(int $idEmpresa, array $idsRol = []): string
+    {
+        $soloRoles = $idsRol ? ' AND d.id_rol IN (' . implode(',', array_map('intval', $idsRol)) . ')' : '';
+        return "LEFT JOIN (
+                    SELECT d.id_rol,
+                           COUNT(*) FILTER (WHERE ROUND(d.neto, 2) > 0 OR COALESCE(p.pagado, 0) > 0) AS total,
+                           COUNT(*) FILTER (WHERE COALESCE(p.pagado, 0) > 0 AND ROUND(d.neto - p.pagado, 2) <= 0) AS cubiertos,
+                           COUNT(*) FILTER (WHERE COALESCE(p.pagado, 0) > 0) AS con_pago
+                    FROM rol_detalle d
+                    LEFT JOIN (SELECT ed.id_referencia_documento, ROUND(SUM(ed.monto_pagado), 2) AS pagado
+                                 FROM egresos_detalle ed
+                                 JOIN egresos_cabecera ec ON ec.id = ed.id_egreso
+                                WHERE ec.id_empresa = {$idEmpresa} AND ed.tipo_documento = 'ROL'
+                                  AND ec.estado != 'anulado' AND ec.eliminado = false AND ed.eliminado = false
+                                GROUP BY ed.id_referencia_documento) p ON p.id_referencia_documento = d.id
+                    WHERE d.id_empresa = {$idEmpresa}{$soloRoles}
+                    GROUP BY d.id_rol) pg ON pg.id_rol = r.id";
+    }
+
+    /**
+     * Situación de pago y contable de unas corridas: id => [pago, contable, pago_total, pago_cubiertos].
+     * La misma del listado, para el modal del rol y la búsqueda por detalle.
+     */
+    public function getSituacion(array $idsRol, int $idEmpresa): array
+    {
+        $idsRol = array_values(array_unique(array_map('intval', $idsRol)));
+        if (!$idsRol) {
+            return [];
+        }
+        $st = $this->db->prepare('SELECT r.id, ' . self::colsSituacion() . "
+                                  FROM {$this->table} r " . $this->joinPago($idEmpresa, $idsRol) . '
+                                  WHERE r.id_empresa = :e AND r.eliminado = false AND r.id IN (' . implode(',', $idsRol) . ')');
+        $st->execute([':e' => $idEmpresa]);
+        $out = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $f) {
+            $id = (int) $f['id'];
+            unset($f['id']);
+            $out[$id] = $f;
+        }
+        return $out;
     }
 
     /** Período como se muestra en el listado ("Julio 2026", "Quincena 2 · 16 al 31 de Julio 2026"). */

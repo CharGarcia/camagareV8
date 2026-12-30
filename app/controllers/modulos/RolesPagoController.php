@@ -63,7 +63,6 @@ class RolesPagoController extends BaseModuloController
             'ordenDir'   => $ordenDir,
             'ordenJson'  => \App\Helpers\OrdenListado::aJson($orden),
             'tipos'      => CatalogoRol::tipos(),
-            'estados'    => CatalogoRol::estados(),
             'meses'      => CatalogoNovedades::MESES,
             // Selects del modal de filtros: solo los valores que la empresa realmente usa.
             'aniosFiltro'    => $this->service->getAniosUsados($idEmpresa),
@@ -104,7 +103,8 @@ class RolesPagoController extends BaseModuloController
                 'id_rol'         => (int) $r['id_rol'],
                 'corrida'        => $r['corrida'] ?? '',
                 'fecha'          => !empty($r['fecha_pago']) ? date('d-m-Y', strtotime((string) $r['fecha_pago'])) : '',
-                'estado'         => CatalogoRol::nombreEstado((string) ($r['estado'] ?? '')),
+                'pago'           => CatalogoRol::infoPago($r)['nombre'],
+                'contable'       => CatalogoRol::infoContable($r)['nombre'],
             ];
         }
         echo json_encode(['rows' => $rows], JSON_UNESCAPED_UNICODE);
@@ -132,7 +132,7 @@ class RolesPagoController extends BaseModuloController
 
         ob_start();
         if (empty($result['rows'])) {
-            echo '<tr><td colspan="5" class="text-center py-5 text-muted">No hay corridas de rol registradas.</td></tr>';
+            echo '<tr><td colspan="6" class="text-center py-5 text-muted">No hay corridas de rol registradas.</td></tr>';
         } else {
             foreach ($result['rows'] as $r) echo $this->renderFila($r);
         }
@@ -155,16 +155,13 @@ class RolesPagoController extends BaseModuloController
         $periodo = $h(CatalogoRol::nombrePeriodo((string) $r['tipo_rol'], (int) $r['periodo_anio'], (int) $r['periodo_mes'], (int) $r['numero_periodo']));
         $fpago =$r['fecha_pago'] ? date('d-m-Y', strtotime((string) $r['fecha_pago'])) : '—';
 
-        $colores = ['borrador' => 'secondary', 'generado' => 'info', 'pagado' => 'success', 'contabilizado' => 'primary', 'anulado' => 'danger'];
-        $c = $colores[$r['estado']] ?? 'secondary';
-        $estado = '<span class="badge bg-' . $c . ' bg-opacity-10 text-' . $c . ' border border-' . $c . ' border-opacity-25">' . $h(CatalogoRol::nombreEstado((string) $r['estado'])) . '</span>';
-
         return '<tr class="rol-row" role="button" data-row=\'' . $dataJson . '\' onclick="abrirModalVer(this)">'
             . '<td class="ps-3" data-col="tipo">' . CatalogoRol::badgeTipo((string) $r['tipo_rol']) . '</td>'
             . '<td data-col="periodo">' . $periodo . '</td>'
             . '<td class="text-center" data-col="empleados">' . (int) ($r['num_empleados'] ?? 0) . '</td>'
             . '<td class="text-end fw-bold" data-col="neto">$' . number_format((float) $r['total_neto'], 2) . '</td>'
-            . '<td class="text-center pe-3" data-col="estado">' . $estado . '</td>'
+            . '<td class="text-center" data-col="pago">' . CatalogoRol::badgePago($r) . '</td>'
+            . '<td class="text-center pe-3" data-col="contable">' . CatalogoRol::badgeContable($r) . '</td>'
             . '</tr>';
     }
 
