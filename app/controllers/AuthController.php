@@ -104,6 +104,7 @@ class AuthController extends Controller
         // Si force_login o no había sesión activa: proceder con el login normal
         // Un modo tarea de la Red Contable que quedó en esta sesión no pasa a la cuenta que entra.
         unset($_SESSION['red_tarea'], $_SESSION['red_previo'], $_SESSION['solo_red']);
+        \App\Services\DatosUsuarioService::reiniciarSesion();
         $_SESSION['nivel']      = $user['nivel'];
         $_SESSION['nombre']     = $user['nombre'];
         $_SESSION['id_usuario'] = $user['id'];

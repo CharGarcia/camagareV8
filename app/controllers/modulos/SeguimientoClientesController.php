@@ -8,6 +8,7 @@ use App\Helpers\OrdenListado;
 use App\Helpers\PestanasModulo;
 use App\Helpers\PreferenciasHelper;
 use App\Helpers\Seguimiento;
+use App\Rules\DatosUsuarioRules;
 use App\Services\ErrorLogService;
 use App\Services\modulos\PestanasModuloService;
 use App\Services\modulos\SeguimientoClientesService;
@@ -668,7 +669,7 @@ class SeguimientoClientesController extends BaseModuloController
             'oferta' => Seguimiento::fecha($s['oferta_at']), 'puede_ofrecer' => $f['puede_ofrecer'], 'umbral' => $f['umbral'],
             'excluido' => $f['excluido'] === null ? null : ['motivo' => (string) $f['excluido']['motivo'],
                 'fecha' => Seguimiento::fecha($f['excluido']['created_at']), 'usuario' => (string) $f['excluido']['usuario']],
-            'no_contactar' => $f['no_contactar'], 'guion' => $f['guion'],
+            'no_contactar' => $f['no_contactar'], 'sin_autorizacion' => $f['sin_autorizacion'], 'guion' => $f['guion'],
             'preguntas' => $fmt($f['preguntas'], static fn (array $p): array => [
                 'id' => (int) $p['id'], 'texto' => $p['texto'], 'tipo' => $p['tipo'], 'texto_na' => $p['texto_na'],
                 'opciones' => $p['opciones'] ? explode('|', $p['opciones']) : [], 'obligatoria' => (bool) $p['obligatoria']]),
@@ -693,11 +694,11 @@ class SeguimientoClientesController extends BaseModuloController
             'referidos' => $fmt($f['referidos'], static fn (array $r): array => [
                 'nombre' => $r['nombre'], 'empresa' => (string) $r['empresa_referida'], 'estado_badge' => Seguimiento::badge(Seguimiento::ESTADOS_REFERIDO, $r['estado'])]),
             'personas' => $fmt($f['personas'], static fn (array $p): array => [
-                'id' => (int) $p['id'], 'nombre' => $p['nombre'], 'nivel' => ['1' => 'Usuario', '2' => 'Administrador'][(string) ($p['nivel'] ?? '')] ?? '',
+                'id' => (int) $p['id'], 'nombre' => $p['nombre'], 'nivel' => DatosUsuarioRules::CARGOS[$p['cargo'] ?? ''] ?? ['1' => 'Usuario', '2' => 'Administrador'][(string) ($p['nivel'] ?? '')] ?? '',
                 'telefono' => (string) $p['telefono'], 'correo' => (string) $p['correo'],
                 'ultimo_uso' => Seguimiento::fecha($p['ultimo_uso'] ?? null, false), 'dias' => (int) ($p['dias_uso'] ?? 0),
                 'llamada' => empty($p['llamada_at']) ? '' : Seguimiento::fecha($p['llamada_at'], false) . ' · ' . (Seguimiento::RESULTADOS[$p['llamada']] ?? $p['llamada']),
-                'no_contactar' => (bool) ($p['no_contactar'] ?? false), 'elegible' => $p['elegible']]),
+                'no_contactar' => (bool) ($p['no_contactar'] ?? false), 'sin_autorizacion' => (bool) ($p['sin_autorizacion'] ?? false), 'elegible' => $p['elegible']]),
             'anteriores' => $fmt($f['anteriores'], static fn (array $a): array => [
                 'fecha' => Seguimiento::fecha($a['fecha']), 'etapa' => Seguimiento::etapa($a['etapa'], $sistema), 'contacto' => $a['contacto_nombre'],
                 'estado_badge' => Seguimiento::badge(Seguimiento::ESTADOS, $a['estado']), 'asesor' => (string) $a['asesor'],

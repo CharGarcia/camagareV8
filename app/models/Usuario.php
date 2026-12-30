@@ -882,6 +882,8 @@ class Usuario extends BaseModel
             }
         }
 
+        // ¿La persona ya confirmó sus datos en la ventana del ingreso?
+        $datosOk = (new \App\repositories\DatosUsuarioRepository())->disponible() ? 'u.datos_confirmados_at IS NOT NULL' : 'false';
         \App\Helpers\FiltrosBusqueda::aplicarFiltros($where, $params, $parsed['filtros'], [
             'texto' => [
                 'nombre'         => 'u.nombre',
@@ -896,6 +898,7 @@ class Usuario extends BaseModel
                 'estado'       => "(CASE WHEN u.estado = 1 THEN 'activo' ELSE 'inactivo' END)",
                 'registro'     => "(CASE WHEN {$exprRegistrado} THEN 'si' ELSE 'no' END)", // registrado / pendiente
                 'app_movil'    => "(CASE WHEN COALESCE(u.puede_app_movil, false) THEN 'si' ELSE 'no' END)",
+                'datos'        => "(CASE WHEN {$datosOk} THEN 'si' ELSE 'no' END)",
                 'con_email'    => "(CASE WHEN NULLIF(TRIM(COALESCE(u.mail, '')), '') IS NULL THEN 'no' ELSE 'si' END)",
                 'con_telefono' => "(CASE WHEN NULLIF(TRIM(COALESCE(u.telefono, '')), '') IS NULL THEN 'no' ELSE 'si' END)",
             ],

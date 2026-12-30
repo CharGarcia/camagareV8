@@ -119,6 +119,7 @@
         let av = '';
         if (f.excluido) av += `<div class="alert alert-dark small py-2 d-flex justify-content-between align-items-center flex-wrap gap-2"><span>Este cliente está excluido de los seguimientos desde el ${esc(f.excluido.fecha)}${f.excluido.usuario ? ' por ' + esc(f.excluido.usuario) : ''}.${f.excluido.motivo ? ' Motivo: ' + esc(f.excluido.motivo) : ''}</span>${CFG.admin && CFG.editar ? '<button type="button" class="btn btn-sm btn-outline-dark" id="sg-incluir">Volver a incluir</button>' : ''}</div>`;
         if (f.no_contactar) av += `<div class="alert alert-danger small py-2 d-flex justify-content-between align-items-center">Esta persona pidió que no se la llame.${CFG.admin && CFG.editar ? '<button type="button" class="btn btn-sm btn-outline-danger" id="sg-permitir">Volver a permitir</button>' : ''}</div>`;
+        if (f.sin_autorizacion && !f.no_contactar) av += '<div class="alert alert-warning small py-2">Esta persona no autorizó que la contacten para seguimiento. Elija a otro usuario de la empresa.</div>';
         if (f.volver_llamar) av += `<div class="alert alert-warning small py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">Respondió por el enlace y reportó un problema: llámelo para resolverlo.${CFG.editar ? '<span><button type="button" class="btn btn-sm btn-outline-secondary" data-llamada="no_contesto">No contestó</button> <button type="button" class="btn btn-sm btn-warning" data-llamada="contesto">Ya lo llamé</button></span>' : ''}</div>`;
         if (f.estado === 'enviado') av += `<div class="alert alert-info small py-2">Formulario enviado el ${esc(f.enviado)}.${f.recordatorio ? ' Recordatorio enviado el ' + esc(f.recordatorio) + '.' : ''} También puede responderlo ahora con el cliente.</div>`;
         $('sg-avisos').innerHTML = av;
@@ -229,6 +230,7 @@
             const actual = p.id === f.id_contacto;
             const lado = actual ? '<span class="badge bg-primary bg-opacity-10 text-primary">Se llama a</span>'
                 : p.no_contactar ? '<span class="badge bg-danger bg-opacity-10 text-danger">No desea llamadas</span>'
+                : p.sin_autorizacion ? '<span class="badge bg-danger bg-opacity-10 text-danger">No autorizó contacto</span>'
                 : p.elegible ? (puede ? `<button type="button" class="btn btn-sm btn-outline-primary py-0" data-persona="${p.id}">Llamar</button>` : '')
                 : (f.excluido ? '' : '<span class="badge bg-secondary bg-opacity-10 text-secondary" title="También está asignado a la empresa que vende el sistema">De su equipo</span>');
             return `<div class="d-flex justify-content-between align-items-start gap-2"><span class="fw-semibold">${esc(p.nombre)}</span>${lado}</div>`

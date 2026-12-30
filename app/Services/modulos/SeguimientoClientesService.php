@@ -349,6 +349,7 @@ class SeguimientoClientesService
             'anteriores'  => $this->repo->getAnteriores($s['ruc'], $id),
             'personas'    => $this->personasDeFicha($s),
             'no_contactar' => $this->repo->noContactar((int) $s['id_usuario_contacto']) !== null,
+            'sin_autorizacion' => $this->esSistema() && $this->repo->sinAutorizacion((int) $s['id_usuario_contacto']),
             'excluido'    => $this->repo->clienteExcluido($s['ruc']),
             'puede_ofrecer' => $this->puedeOfrecer($s),
             'umbral'      => Seguimiento::numero($cfg['umbral_referido']),

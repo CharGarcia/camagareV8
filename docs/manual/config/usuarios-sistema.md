@@ -5,8 +5,8 @@ categoria: Configuración global
 ruta_modulo: config/usuarios-sistema
 tipo: modulo
 visibilidad: admin
-etiquetas: usuarios del sistema, propietario, dueño del sistema, varios superadministradores, otro superadmin, proteger mi usuario, no pueden eliminarme, quien puede dar nivel 3, superadministrador delegado, crear usuario, asignar empresa, empresa a asignar, invitar usuario, limite de usuarios, usuario existente, que usuarios veo, no aparece el usuario, lista de usuarios, usuarios de mi empresa, cambiar cedula, editar cedula, identificacion del usuario, cedula repetida, usuario bloqueado, demasiados intentos, reiniciar intentos, desbloquear usuario, no puede iniciar sesion, reenviar invitacion, no le llego el correo, no recibio la invitacion, invitacion pendiente, reenviar correo de bienvenida, clave provisional, contrasena provisional, asignar contrasena, poner clave al usuario, cambiar nombre del usuario, editar nombre, nombre mal escrito, desaparecio el boton de invitacion, se perdio la invitacion al guardar, no me deja reenviar la invitacion, boton de invitacion en gris, telefono del usuario, celular, numero de telefono, editar telefono, cambiar telefono, columna telefono, app movil, puede usar la app, buscar usuario, filtrar usuarios, filtros de usuarios, exportar usuarios, pdf de usuarios, excel de usuarios, ordenar usuarios, columnas del listado
-version: 1.9
+etiquetas: usuarios del sistema, propietario, dueño del sistema, varios superadministradores, otro superadmin, proteger mi usuario, no pueden eliminarme, quien puede dar nivel 3, superadministrador delegado, crear usuario, asignar empresa, empresa a asignar, invitar usuario, limite de usuarios, usuario existente, que usuarios veo, no aparece el usuario, lista de usuarios, usuarios de mi empresa, cambiar cedula, editar cedula, identificacion del usuario, cedula repetida, usuario bloqueado, demasiados intentos, reiniciar intentos, desbloquear usuario, no puede iniciar sesion, reenviar invitacion, no le llego el correo, no recibio la invitacion, invitacion pendiente, reenviar correo de bienvenida, clave provisional, contrasena provisional, asignar contrasena, poner clave al usuario, cambiar nombre del usuario, editar nombre, nombre mal escrito, desaparecio el boton de invitacion, se perdio la invitacion al guardar, no me deja reenviar la invitacion, boton de invitacion en gris, telefono del usuario, celular, numero de telefono, editar telefono, cambiar telefono, columna telefono, datos actualizados, quien falta actualizar sus datos, app movil, puede usar la app, buscar usuario, filtrar usuarios, filtros de usuarios, exportar usuarios, pdf de usuarios, excel de usuarios, ordenar usuarios, columnas del listado
+version: 1.10
 orden: 3
 estado: activo
 ---
@@ -131,6 +131,13 @@ en el inicio de sesión ni en la app móvil.
 En esa misma pestaña, **Estado** y **App móvil** (este último solo lo ve el
 superadministrador) ocupan ahora la mitad del ancho que el resto de campos,
 en una sola línea.
+
+## Quién falta por actualizar sus datos
+
+Al ingresar, a los usuarios de nivel 1 y 2 se les pide completar su celular,
+correo, nombre y cargo (ver [Actualizar mis datos](guias/actualizar-mis-datos)).
+Para ver quién falta, abra los filtros y elija **Datos de contacto → Falta que los
+actualice**.
 
 ## Clave provisional
 
@@ -325,6 +332,7 @@ acción `BLOQUEO_PROPIETARIO`.
 
 ## Historial de cambios
 
+- **1.10** — Filtro **Datos de contacto**: quién ya actualizó sus datos y quién falta.
 - **1.9** (22-12-2026) — Un administrador ya no puede desactivar, reactivar ni
   eliminar a otro administrador.
 - **1.8** (22-12-2026) — Un administrador ya no puede cambiarle el nivel ni

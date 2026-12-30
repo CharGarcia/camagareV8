@@ -358,7 +358,8 @@ class SeguimientoClientesRepository extends BaseRepository
 
     /**
      * Personas del cliente a las que se puede llamar: usuarios activos de sus empresas, sin los
-     * del equipo que vende el sistema ni quien pidió no recibir llamadas. Primero quien más lo usa.
+     * del equipo que vende el sistema, ni quien pidió no recibir llamadas o no autorizó que lo contacten.
+     * Primero el dueño o gerente (lo que declaró cada usuario) y después quien más usa el sistema.
      */
     public function getContactos(string $ruc, int $diasMinimo, bool $incluirRecientes = false): array
     {
@@ -368,19 +369,20 @@ class SeguimientoClientesRepository extends BaseRepository
                               WHERE s.id_empresa_gestora = {$g} AND s.id_usuario_contacto = u.id AND s.eliminado = false AND s.ruc <> :r2
                                 AND (s.estado IN ('pendiente', 'enviado') OR s.created_at > NOW() - make_interval(days => " . (int) $diasMinimo . ")))";
         $p = [':r' => $ruc] + ($incluirRecientes ? [] : [':r2' => $ruc]);
+        [$cargo, $autoriza, $vigente] = $this->sqlDatosUsuario();
         return $this->filas(
             "SELECT * FROM (
                 SELECT DISTINCT ON (u.id) u.id, u.nombre, u.nivel, e.id AS id_empresa, " . self::EMPRESA . " AS empresa, NULL AS id_cliente,
                        COALESCE(ant.contacto_telefono, NULLIF(u.telefono, '')) AS telefono,
                        COALESCE(ant.contacto_correo, NULLIF(u.mail, '')) AS correo,
-                       COALESCE(m.latidos, 0) AS uso
+                       COALESCE(m.latidos, 0) AS uso, {$cargo} AS cargo
                   FROM empresas e
                   JOIN empresa_asignada ea ON ea.id_empresa = e.id
                   JOIN usuarios u ON u.id = ea.id_usuario
                   LEFT JOIN LATERAL (SELECT SUM(latidos) AS latidos FROM metricas_actividad_usuario x
                                       WHERE x.id_empresa = e.id AND x.id_usuario = u.id AND x.fecha > CURRENT_DATE - 60) m ON true
                   LEFT JOIN LATERAL (SELECT s.contacto_telefono, s.contacto_correo FROM seguimientos s
-                                      WHERE s.id_empresa_gestora = {$g} AND s.id_usuario_contacto = u.id AND s.eliminado = false ORDER BY s.id DESC LIMIT 1) ant ON true
+                                      WHERE s.id_empresa_gestora = {$g} AND s.id_usuario_contacto = u.id AND s.eliminado = false{$vigente} ORDER BY s.id DESC LIMIT 1) ant ON true
                  WHERE " . self::RUC_E . " = :r AND e.eliminado = false AND e.estado = '1' AND " . $this->carteraSistema() . "
                    AND u.eliminado = false AND u.estado = '1' AND u.nivel IN (1, 2) AND COALESCE(u.solo_red, false) = false
                    AND NOT EXISTS (SELECT 1 FROM seguimiento_no_contactar n WHERE n.id_empresa_gestora = {$g} AND n.id_usuario = u.id AND n.eliminado = false)
@@ -388,11 +390,30 @@ class SeguimientoClientesRepository extends BaseRepository
                    AND NOT EXISTS (SELECT 1 FROM empresa_asignada ev JOIN empresas v ON v.id = ev.id_empresa
                                     WHERE ev.id_usuario = u.id
                                       AND regexp_replace(COALESCE(v.ruc, ''), '[^0-9]', '', 'g') IN (" . self::RUC_VENDEDORAS . "))
+                   AND {$autoriza} IS DISTINCT FROM false
                    {$recientes}
                  ORDER BY u.id, COALESCE(m.latidos, 0) DESC, e.id
-             ) q ORDER BY uso DESC, (telefono IS NOT NULL) DESC, nivel DESC, id",
+             ) q ORDER BY (cargo IS NOT DISTINCT FROM 'gerente') DESC, uso DESC, (telefono IS NOT NULL) DESC, nivel DESC, id",
             $p
         );
+    }
+
+    /**
+     * Lo que cada usuario declara al actualizar sus datos: [cargo, autoriza contacto, condición para que
+     * valga el teléfono de un seguimiento anterior (solo si es más nuevo que lo que escribió el usuario)].
+     */
+    private function sqlDatosUsuario(): array
+    {
+        return $this->columnaExiste('usuarios', 'datos_confirmados_at')
+            ? ['u.cargo', 'u.acepta_contacto', ' AND (u.datos_confirmados_at IS NULL OR COALESCE(s.updated_at, s.created_at) >= u.datos_confirmados_at)']
+            : ['NULL::varchar', 'NULL::boolean', ''];
+    }
+
+    /** ¿No autorizó que lo contacten? */
+    public function sinAutorizacion(int $idUsuario): bool
+    {
+        return $idUsuario > 0 && $this->columnaExiste('usuarios', 'datos_confirmados_at')
+            && $this->fila('SELECT 1 FROM usuarios WHERE id = :u AND acepta_contacto = false', [':u' => $idUsuario]) !== null;
     }
 
     /** ¿Los intentos guardan a qué persona se llamó? (SQL 2026-12-31) */
@@ -408,6 +429,7 @@ class SeguimientoClientesRepository extends BaseRepository
     public function getUsuariosCliente(string $ruc): array
     {
         $g = $this->gestora();
+        [$cargo, $autoriza, $vigente] = $this->sqlDatosUsuario();
         $ult = $this->intentosConPersona()
             ? "LEFT JOIN LATERAL (SELECT i.created_at, i.resultado FROM seguimiento_intentos i JOIN seguimientos s ON s.id = i.id_seguimiento
                                    WHERE i.id_usuario_contacto = u.id AND i.medio = 'llamada' AND i.eliminado = false
@@ -420,17 +442,18 @@ class SeguimientoClientesRepository extends BaseRepository
              )
              SELECT u.id, u.nombre, u.nivel, COALESCE(ant.contacto_telefono, NULLIF(u.telefono, '')) AS telefono,
                     COALESCE(ant.contacto_correo, NULLIF(u.mail, '')) AS correo,
+                    {$cargo} AS cargo, ({$autoriza} IS NOT DISTINCT FROM false) AS sin_autorizacion,
                     m.ultima AS ultimo_uso, COALESCE(m.dias, 0) AS dias_uso, l.created_at AS llamada_at, l.resultado AS llamada,
                     EXISTS (SELECT 1 FROM seguimiento_no_contactar n WHERE n.id_empresa_gestora = {$g} AND n.id_usuario = u.id AND n.eliminado = false) AS no_contactar
                FROM usuarios u
                LEFT JOIN LATERAL (SELECT MAX(x.ultima_actividad) AS ultima, COUNT(DISTINCT x.fecha) FILTER (WHERE x.fecha > CURRENT_DATE - 30) AS dias
                                     FROM metricas_actividad_usuario x WHERE x.id_usuario = u.id AND x.id_empresa IN (SELECT id FROM emp)) m ON true
                LEFT JOIN LATERAL (SELECT s.contacto_telefono, s.contacto_correo FROM seguimientos s
-                                   WHERE s.id_empresa_gestora = {$g} AND s.id_usuario_contacto = u.id AND s.eliminado = false ORDER BY s.id DESC LIMIT 1) ant ON true
+                                   WHERE s.id_empresa_gestora = {$g} AND s.id_usuario_contacto = u.id AND s.eliminado = false{$vigente} ORDER BY s.id DESC LIMIT 1) ant ON true
                {$ult}
               WHERE u.id IN (SELECT ea.id_usuario FROM empresa_asignada ea WHERE ea.id_empresa IN (SELECT id FROM emp))
                 AND u.eliminado = false AND u.estado = '1' AND u.nivel IN (1, 2) AND COALESCE(u.solo_red, false) = false
-              ORDER BY COALESCE(m.dias, 0) DESC, m.ultima DESC NULLS LAST, u.nombre, u.id",
+              ORDER BY ({$cargo} IS NOT DISTINCT FROM 'gerente') DESC, COALESCE(m.dias, 0) DESC, m.ultima DESC NULLS LAST, u.nombre, u.id",
             [':r' => $ruc]
         );
     }

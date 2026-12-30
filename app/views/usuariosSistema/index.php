@@ -153,7 +153,7 @@ $rowsHtml = $rowsHtml ?? '';
             //   Contacto:       [Teléfono 4][Correo registrado 4][Teléfono registrado 4]
             //   Acceso:         [Nivel 3][Estado 3][Registro 3][App móvil 3]
             //   Empresas:       [Empresa 6][Cantidad de empresas 6]
-            //   Registro:       [Fecha de alta 6]
+            //   Registro:       [Fecha de alta 6][Datos actualizados 6]
             $filtrosUsuarios = [
                 // ── Identificación ──
                 ['tab' => $tU, 'key' => 'nombre', 'label' => 'Nombre',  'icon' => 'bi-person',    'type' => 'text', 'grupo' => 'Identificación', 'col' => 4],
@@ -176,6 +176,7 @@ $rowsHtml = $rowsHtml ?? '';
                 ['tab' => $tU, 'key' => 'empresas',   'label' => 'Cantidad de empresas',    'icon' => 'bi-buildings', 'type' => 'number_range', 'grupo' => 'Empresas', 'col' => 6],
                 // ── Registro ──
                 ['tab' => $tU, 'key' => 'alta', 'label' => 'Fecha de alta', 'icon' => 'bi-calendar-event', 'type' => 'date_range', 'grupo' => 'Registro', 'col' => 6, 'atajos' => true],
+                ['tab' => $tU, 'key' => 'datos', 'label' => 'Datos de contacto', 'icon' => 'bi-person-check', 'type' => 'select', 'grupo' => 'Registro', 'col' => 6, 'options' => $opcionesSiNo('Actualizados por el usuario', 'Falta que los actualice')],
             ];
             ?>
             <link rel="stylesheet" href="<?= rtrim(BASE_URL, '/') ?>/css/components/filtros_modal.css?v=<?= asset_ver('/css/components/filtros_modal.css') ?>">

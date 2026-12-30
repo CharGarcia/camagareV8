@@ -51,6 +51,7 @@
     <?php require MVC_APP . '/views/partials/contabilidad_auto.php'; ?>
     <?php require MVC_APP . '/views/partials/soporte_widget.php'; ?>
     <?php require MVC_APP . '/views/partials/novedades_modal.php'; ?>
+    <?php require MVC_APP . '/views/partials/datos_usuario_modal.php'; ?>
     <?php endif; ?>
 </body>
 </html>

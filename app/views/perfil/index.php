@@ -59,6 +59,26 @@ $whatsapp = $whatsapp ?? null;
                 <input type="email" id="mail" name="mail" class="form-control"
                        value="<?= htmlspecialchars($usuario['mail'] ?? '') ?>" placeholder="correo@ejemplo.com">
             </div>
+            <?php if (!empty($datos)): $exige = \App\Rules\DatosUsuarioRules::seLePide($datos); ?>
+            <div class="mb-3">
+                <label for="telefono" class="form-label">Celular<?= $exige ? ' <span class="text-danger">*</span>' : '' ?></label>
+                <input type="tel" id="telefono" name="telefono" class="form-control" maxlength="20" <?= $exige ? 'required' : '' ?>
+                       value="<?= htmlspecialchars((string) $datos['telefono']) ?>" placeholder="0991234567">
+            </div>
+            <div class="mb-3">
+                <label for="cargo" class="form-label">Cargo<?= $exige ? ' <span class="text-danger">*</span>' : '' ?></label>
+                <select id="cargo" name="cargo" class="form-select" <?= $exige ? 'required' : '' ?>>
+                    <option value="">Elija su cargo</option>
+                    <?php foreach (\App\Rules\DatosUsuarioRules::CARGOS as $k => $texto): ?>
+                        <option value="<?= $k ?>" <?= $datos['cargo'] === $k ? 'selected' : '' ?>><?= htmlspecialchars($texto) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" id="acepta_contacto" name="acepta_contacto" value="1" <?= $datos['acepta_contacto'] ? 'checked' : '' ?>>
+                <label class="form-check-label small" for="acepta_contacto">Acepto que me contacten por llamada o WhatsApp para soporte y para saber cómo me va con el sistema.</label>
+            </div>
+            <?php endif; ?>
             <div class="mb-3">
                 <label class="form-label text-muted">Nivel</label>
                 <input type="text" class="form-control bg-light" readonly

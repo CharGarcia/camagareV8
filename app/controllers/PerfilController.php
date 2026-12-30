@@ -9,6 +9,8 @@ namespace App\controllers;
 
 use App\core\Controller;
 use App\models\Usuario;
+use App\Services\DatosUsuarioService;
+use App\Services\ErrorLogService;
 
 class PerfilController extends Controller
 {
@@ -23,9 +25,12 @@ class PerfilController extends Controller
             $this->redirect(BASE_URL . '/home/index');
         }
 
+        $datos = DatosUsuarioService::crear();
+
         $this->viewWithLayout('layouts.main', 'perfil.index', [
             'titulo' => 'Mi perfil',
             'usuario' => $usuario,
+            'datos' => $datos->disponible() ? $datos->get($idUsuario) : null,
             'error' => $_SESSION['perfil_error'] ?? null,
             'exito' => $_SESSION['perfil_exito'] ?? null,
             'whatsapp' => $this->datosWhatsapp($idUsuario),
@@ -47,16 +52,53 @@ class PerfilController extends Controller
 
         $model = new Usuario();
         try {
-            $model->actualizarPerfil($idUsuario, $nombre, $cedula, $mail);
+            $datos = DatosUsuarioService::crear();
+            if ($datos->disponible()) {
+                $datos->guardar($idUsuario, $_POST, $cedula);
+            } else {   // base sin 2027-01-01_usuarios_actualizar_datos.sql
+                $model->actualizarPerfil($idUsuario, $nombre, $cedula, $mail);
+                $_SESSION['nombre'] = $nombre;
+            }
             $_SESSION['perfil_exito'] = 'Datos actualizados correctamente.';
-            $_SESSION['nombre'] = $nombre;
         } catch (\InvalidArgumentException $e) {
             $_SESSION['perfil_error'] = $e->getMessage();
         } catch (\Throwable $e) {
-            $_SESSION['perfil_error'] = 'Error al actualizar: ' . $e->getMessage();
+            ErrorLogService::registrar($e, ['accion' => 'perfil:guardar']);
+            $_SESSION['perfil_error'] = 'No se pudieron guardar los datos. Intente nuevamente.';
         }
 
         $this->redirect(BASE_URL . '/perfil');
+    }
+
+    // ── Ventana «Actualice sus datos» (partials/datos_usuario_modal.php) ──
+
+    /** POST /perfil/datos-guardar */
+    public function datosGuardar(): void
+    {
+        $this->accionDatos(static fn (DatosUsuarioService $s, int $id) => $s->guardar($id, $_POST), 'Datos actualizados.');
+    }
+
+    /** POST /perfil/datos-posponer → «Más tarde»: no se vuelve a pedir en esta sesión. */
+    public function datosPosponer(): void
+    {
+        $this->accionDatos(static fn (DatosUsuarioService $s, int $id) => $s->posponer($id), '');
+    }
+
+    private function accionDatos(callable $fn, string $mensaje): void
+    {
+        $this->requireAuth();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['ok' => false, 'mensaje' => 'Método no permitido.'], 405);
+        }
+        try {
+            $fn(DatosUsuarioService::crear(), (int) $_SESSION['id_usuario']);
+            $this->json(['ok' => true, 'mensaje' => $mensaje]);
+        } catch (\InvalidArgumentException $e) {
+            $this->json(['ok' => false, 'mensaje' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            ErrorLogService::registrar($e, ['accion' => 'perfil:datos']);
+            $this->json(['ok' => false, 'mensaje' => 'No se pudieron guardar los datos. Intente nuevamente.']);
+        }
     }
 
     // ── Asistente por WhatsApp: vincular el celular (docs/diseno/asistente-whatsapp.md §5) ──
