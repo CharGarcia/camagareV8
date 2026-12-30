@@ -70,10 +70,6 @@ $verIntentos = $nivel >= 3;
         z-index: 1080;
     }
     .log-ts-dropdown .ts-dropdown-content { max-height: 320px; }
-    .log-tabs .nav-link {
-        padding: .25rem .75rem;
-        font-size: .8125rem;
-    }
 </style>
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
@@ -89,7 +85,7 @@ $verIntentos = $nivel >= 3;
 <div class="card cmg-table-card border-0 shadow-sm rounded-3 bg-white">
     <div class="card-header bg-white py-2 px-3 border-bottom">
         <?php if ($verIntentos): ?>
-        <ul class="nav nav-pills log-tabs mb-2" id="logTabsNav">
+        <ul class="nav nav-tabs nav-tabs-cmg w-100 mb-2" id="logTabsNav">
             <li class="nav-item">
                 <button type="button" class="nav-link active log-tab-btn" data-tab="auditoria">
                     <i class="bi bi-list-check me-1"></i> Auditoría

@@ -6,7 +6,7 @@ ruta_modulo: modulos/ia-soporte
 tipo: modulo
 visibilidad: todos
 etiquetas: ia, inteligencia artificial, asistente, chat, preguntar, documentos, consultas legales, tributarias, contables, proveedor de ia, openai, chatgpt, anthropic, claude, api key, clave de ia, modelo, nivel de razonamiento, asistente virtual instagram
-version: 1.2
+version: 1.3
 orden: 10
 estado: activo
 ---
@@ -94,6 +94,7 @@ respuestas distintas a la misma pregunta, y es correcto.
 
 ## Historial de cambios
 
+- **1.3** — Nuevo diseño de las pestañas, igual en todo el sistema.
 - **1.2** — Los rechazos de Anthropic muestran su motivo; error de clave sin espacio
   de trabajo.
 

@@ -56,7 +56,7 @@ $rowsCiudadesHtml = $rowsCiudadesHtml ?? '';
 
 <div class="card">
     <div class="card-body">
-                <ul class="nav nav-tabs mb-3" id="tabsProvinciaCiudad" role="tablist">
+                <ul class="nav nav-tabs nav-tabs-cmg w-100 mb-3" id="tabsProvinciaCiudad" role="tablist">
             <li class="nav-item" role="presentation">
                 <a href="<?= htmlspecialchars($urlBase) ?>" class="nav-link <?= $tabActivo === 'provincias' ? 'active' : '' ?>">Provincias</a>
             </li>

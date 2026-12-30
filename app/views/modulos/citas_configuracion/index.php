@@ -123,7 +123,7 @@ $filtrosRecursosCita = [
     .clickable-row:hover { background-color: rgba(0,0,0,.03); }
     .color-dot { width: 16px; height: 16px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,.15); }
     .horario-grid .dia-col { min-width: 110px; font-weight: 600; font-size: .82rem; }
-    .tab-card { background: #fff; border: 1px solid #dee2e6; border-top: none; border-radius: 0 0 .5rem .5rem; padding: 0; }
+    .tab-card { background: #fff; border: 1px solid #dee2e6; border-radius: .5rem; padding: 0; }
     .cfg-sort-header { cursor: pointer; user-select: none; white-space: nowrap; }
     .cfg-sort-header:hover { background-color: #e9ecef; }
 </style>
@@ -136,7 +136,7 @@ $filtrosRecursosCita = [
 </div>
 
 <!-- Pestañas -->
-<ul class="nav nav-tabs" id="tabsCitasCfg" role="tablist">
+<ul class="nav nav-tabs nav-tabs-cmg w-100 mb-2" id="tabsCitasCfg" role="tablist">
     <li class="nav-item">
         <button class="nav-link <?= $tabActiva === 'tipos' ? 'active' : '' ?> d-flex align-items-center gap-2"
                 data-bs-toggle="tab" data-bs-target="#tab-tipos" type="button">

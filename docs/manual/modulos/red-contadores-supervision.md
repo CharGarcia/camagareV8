@@ -6,7 +6,7 @@ ruta_modulo: modulos/red-contadores-supervision
 tipo: modulo
 visibilidad: todos
 etiquetas: red contable, red de contadores, supervisor, supervisión, postulaciones, solicitudes de trabajo, asignar trabajo, asignar contador, seudónimo, aprobar contador, rechazar contador, miembros, suspender, nivel, auxiliar contable, contador, auditor, revisor, contador externo, CMG, revisar registros, aprobar registros, devolver, rechazar, revisión de la red, en revisión, entregada, transacciones aprobadas, pago al contador, diagnosticar, documentos sin asiento, sin asiento, cuentas que faltan, propuestas de cuenta, aprobar cuenta, cuenta nueva, revisión contable, hallazgos, auditoría contable, observaciones, informe, publicar informe, conclusión, pago, pagar a los contadores, conteo para pago, valor acordado, liquidación, cuánto pagar, aviso de postulación, correo de nueva postulación, notificación
-version: 2.1
+version: 2.2
 orden: 0
 estado: activo
 ---
@@ -304,6 +304,7 @@ nivel, nivel al que aspira, origen y fechas. **PDF** y **Excel** exportan la pes
 
 ## Historial de cambios
 
+- **2.2** — Nuevo diseño de las pestañas, igual en todo el sistema.
 - **2.1** — Correo **«Nueva postulación»** a CMG cuando una postulación queda completa.
 - **2.0** — **Conteo para pago**: por miembro y periodo, trabajos terminados con su valor acordado, propuestas y observaciones aprobadas, trabajos revisados y transacciones; detalle por trabajo, Excel y PDF.
 - **1.9** — **Revisión contable** en la ficha: **Actualizar hallazgos** (foto de Auditoría Contable del periodo, se toma sola al asignar), decidir las **observaciones**, **Terminar la revisión** y **Publicar informe** a la empresa.

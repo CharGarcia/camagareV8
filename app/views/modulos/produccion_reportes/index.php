@@ -124,9 +124,9 @@ $lbl = static fn(string $t): string => '<label class="form-label small fw-bold m
 
     <div class="card border-0 shadow-sm rounded-3">
         <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <ul class="nav nav-tabs border-0" id="prep-tabs">
+            <ul class="nav nav-tabs nav-tabs-cmg" id="prep-tabs">
                 <?php $i = 0; foreach ($pestanas as $k => $p): ?>
-                    <li class="nav-item"><button type="button" class="nav-link py-1 small <?= $i++ === 0 ? 'active' : '' ?>" data-pestana="<?= $k ?>">
+                    <li class="nav-item"><button type="button" class="nav-link <?= $i++ === 0 ? 'active' : '' ?>" data-pestana="<?= $k ?>">
                         <i class="bi <?= $p['icono'] ?> me-1"></i><?= $h($p['titulo']) ?></button></li>
                 <?php endforeach; ?>
             </ul>

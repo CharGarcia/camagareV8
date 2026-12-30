@@ -53,14 +53,14 @@ $etiquetasModo = ['apagado' => 'Apagado', 'compartido' => 'Compartido (número e
 </div>
 <?php endif; ?>
 
-<ul class="nav nav-tabs small" role="tablist">
+<ul class="nav nav-tabs nav-tabs-cmg w-100 mb-2" role="tablist">
     <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#awc-general" type="button"><i class="bi bi-sliders me-1"></i>General</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#awc-usuarios" type="button"><i class="bi bi-people me-1"></i>Usuarios</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#awc-consumo" type="button"><i class="bi bi-graph-up me-1"></i>Consumo</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#awc-probar" type="button"><i class="bi bi-chat-dots me-1"></i>Probar</button></li>
 </ul>
 
-<div class="tab-content card border-0 border-start border-end border-bottom shadow-sm rounded-bottom-3 bg-white p-3">
+<div class="tab-content card border-0 shadow-sm rounded-3 bg-white p-3">
 
     <!-- General -->
     <div class="tab-pane fade show active" id="awc-general">

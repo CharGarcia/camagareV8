@@ -183,12 +183,12 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 
     <!-- ── Vistas ── -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-        <ul class="nav nav-pills nav-sm gap-1" id="crm-vistas" role="tablist">
-            <li class="nav-item"><button class="nav-link py-1 px-3 active" data-crm-vista="kanban" type="button"><i class="bi bi-kanban me-1"></i>Embudo</button></li>
-            <li class="nav-item"><button class="nav-link py-1 px-3" data-crm-vista="lista" type="button"><i class="bi bi-list-ul me-1"></i>Lista</button></li>
-            <li class="nav-item"><button class="nav-link py-1 px-3" data-crm-vista="contactos" type="button"><i class="bi bi-person-lines-fill me-1"></i>Contactos</button></li>
-            <li class="nav-item"><button class="nav-link py-1 px-3" data-crm-vista="actividades" type="button"><i class="bi bi-check2-square me-1"></i>Mis actividades <span class="badge bg-danger ms-1 d-none" id="crm-badge-vencidas">0</span></button></li>
-            <li class="nav-item"><button class="nav-link py-1 px-3" data-crm-vista="reportes" type="button"><i class="bi bi-bar-chart me-1"></i>Reportes</button></li>
+        <ul class="nav nav-tabs nav-tabs-cmg" id="crm-vistas" role="tablist">
+            <li class="nav-item"><button class="nav-link active" data-crm-vista="kanban" type="button"><i class="bi bi-kanban me-1"></i>Embudo</button></li>
+            <li class="nav-item"><button class="nav-link" data-crm-vista="lista" type="button"><i class="bi bi-list-ul me-1"></i>Lista</button></li>
+            <li class="nav-item"><button class="nav-link" data-crm-vista="contactos" type="button"><i class="bi bi-person-lines-fill me-1"></i>Contactos</button></li>
+            <li class="nav-item"><button class="nav-link" data-crm-vista="actividades" type="button"><i class="bi bi-check2-square me-1"></i>Mis actividades <span class="badge bg-danger ms-1 d-none" id="crm-badge-vencidas">0</span></button></li>
+            <li class="nav-item"><button class="nav-link" data-crm-vista="reportes" type="button"><i class="bi bi-bar-chart me-1"></i>Reportes</button></li>
         </ul>
         <div class="d-flex gap-1">
             <?php if (!empty($perm['crear'])): ?>

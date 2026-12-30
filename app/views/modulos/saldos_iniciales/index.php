@@ -57,51 +57,51 @@ $urlBase = $base . '/' . $rutaModulo;
 </div>
 
 <!-- ── Tabs Bootstrap ── -->
-<ul class="nav nav-tabs mb-0 border-bottom-0" id="siTabs" role="tablist">
+<ul class="nav nav-tabs nav-tabs-cmg w-100 px-md-2 mb-2" id="siTabs" role="tablist">
     <li class="nav-item" role="presentation">
-        <button class="nav-link active fw-semibold" id="tab-cxc-btn"
+        <button class="nav-link active" id="tab-cxc-btn"
                 data-bs-toggle="tab" data-bs-target="#tab-cxc" type="button" role="tab"
                 onclick="SI_onTabCxc()">
             <i class="bi bi-wallet2 me-1 text-success"></i>Cuentas por Cobrar
         </button>
     </li>
     <li class="nav-item" role="presentation">
-        <button class="nav-link fw-semibold" id="tab-cxp-btn"
+        <button class="nav-link" id="tab-cxp-btn"
                 data-bs-toggle="tab" data-bs-target="#tab-cxp" type="button" role="tab"
                 onclick="SI_onTabCxp()">
             <i class="bi bi-receipt me-1 text-primary"></i>Cuentas por Pagar
         </button>
     </li>
     <li class="nav-item" role="presentation">
-        <button class="nav-link fw-semibold" id="tab-bancos-btn"
+        <button class="nav-link" id="tab-bancos-btn"
                 data-bs-toggle="tab" data-bs-target="#tab-bancos" type="button" role="tab"
                 onclick="SI_onTabBancos()">
             <i class="bi bi-bank me-1 text-warning"></i>Bancos y Tarjetas
         </button>
     </li>
     <li class="nav-item" role="presentation">
-        <button class="nav-link fw-semibold" id="tab-efectivo-btn"
+        <button class="nav-link" id="tab-efectivo-btn"
                 data-bs-toggle="tab" data-bs-target="#tab-efectivo" type="button" role="tab"
                 onclick="SI_onTabEfectivo()">
             <i class="bi bi-cash-stack me-1 text-success"></i>Efectivo
         </button>
     </li>
     <li class="nav-item" role="presentation">
-        <button class="nav-link fw-semibold" id="tab-anticipos-btn"
+        <button class="nav-link" id="tab-anticipos-btn"
                 data-bs-toggle="tab" data-bs-target="#tab-anticipos" type="button" role="tab"
                 onclick="SI_onTabAnticipos()">
             <i class="bi bi-cash-coin me-1 text-purple" style="color:#6f42c1;"></i>Anticipos
         </button>
     </li>
     <li class="nav-item" role="presentation">
-        <button class="nav-link fw-semibold" id="tab-inventario-btn"
+        <button class="nav-link" id="tab-inventario-btn"
                 data-bs-toggle="tab" data-bs-target="#tab-inventario" type="button" role="tab"
                 onclick="SI_onTabInventario()">
             <i class="bi bi-box-seam me-1 text-info"></i>Inventario
         </button>
     </li>
     <li class="nav-item" role="presentation">
-        <button class="nav-link fw-semibold" id="tab-consig-btn"
+        <button class="nav-link" id="tab-consig-btn"
                 data-bs-toggle="tab" data-bs-target="#tab-consig" type="button" role="tab"
                 onclick="SI_onTabConsig()">
             <i class="bi bi-arrow-left-right me-1 text-secondary"></i>Consignaciones Ventas
@@ -113,7 +113,7 @@ $urlBase = $base . '/' . $rutaModulo;
 
     <!-- ══════════ TAB CXC ══════════ -->
     <div class="tab-pane fade show active" id="tab-cxc" role="tabpanel">
-        <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-top-0 rounded-bottom-3">
+        <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
 
             <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
 
@@ -190,7 +190,7 @@ $urlBase = $base . '/' . $rutaModulo;
 
     <!-- ══════════ TAB CXP ══════════ -->
     <div class="tab-pane fade" id="tab-cxp" role="tabpanel">
-        <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-top-0 rounded-bottom-3">
+        <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
 
             <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
 
@@ -274,7 +274,7 @@ $urlBase = $base . '/' . $rutaModulo;
 
     <!-- ══════════ TAB BANCOS ══════════ -->
     <div class="tab-pane fade" id="tab-bancos" role="tabpanel">
-        <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-top-0 rounded-bottom-3">
+        <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
 
             <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
                 <div>
@@ -304,7 +304,7 @@ $urlBase = $base . '/' . $rutaModulo;
 
     <!-- ══════════ TAB EFECTIVO ══════════ -->
     <div class="tab-pane fade" id="tab-efectivo" role="tabpanel">
-        <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-top-0 rounded-bottom-3">
+        <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
 
             <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
                 <div>
@@ -334,7 +334,7 @@ $urlBase = $base . '/' . $rutaModulo;
 
     <!-- ══════════ TAB ANTICIPOS ══════════ -->
     <div class="tab-pane fade" id="tab-anticipos" role="tabpanel">
-        <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-top-0 rounded-bottom-3">
+        <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
 
             <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-2">
@@ -382,7 +382,7 @@ $urlBase = $base . '/' . $rutaModulo;
 
     <!-- ══════════ TAB INVENTARIO ══════════ -->
     <div class="tab-pane fade" id="tab-inventario" role="tabpanel">
-        <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-top-0 rounded-bottom-3">
+        <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
 
             <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-2">
@@ -439,7 +439,7 @@ $urlBase = $base . '/' . $rutaModulo;
 
     <!-- ══════════ TAB CONSIGNACIONES ══════════ -->
     <div class="tab-pane fade" id="tab-consig" role="tabpanel">
-        <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-top-0 rounded-bottom-3">
+        <div class="card cmg-table-card w-100 border-0 shadow-sm rounded-3">
 
             <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-2">

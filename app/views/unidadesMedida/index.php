@@ -53,7 +53,7 @@ $rowsUnidadesHtml = $rowsUnidadesHtml ?? '';
 
 <div class="card">
     <div class="card-body">
-        <ul class="nav nav-tabs mb-3" id="tabsUnidades" role="tablist">
+        <ul class="nav nav-tabs nav-tabs-cmg w-100 mb-3" id="tabsUnidades" role="tablist">
             <li class="nav-item" role="presentation">
                 <a href="<?= htmlspecialchars($urlBase . '?tab=tipos' . ($buscarTipo ? '&b_tipo=' . urlencode($buscarTipo) : '')) ?>" class="nav-link <?= $tab === 'tipos' ? 'active' : '' ?>">Tipos de unidad</a>
             </li>

@@ -3,8 +3,6 @@
     .sri-section-title { background: #0d6efd; color: #fff; padding: 3px 8px; font-weight: 700; font-size: 0.72rem; text-transform: uppercase; border: 1px solid #0a58ca; border-radius: 3px; }
     .sri-table td { padding: 2px 4px !important; vertical-align: middle; border: 1px solid #ccc; font-size: 0.75rem; }
     .sri-table .row-bold { background-color: #f2f2f2; font-weight: 700; }
-    .nav-tabs .nav-link { font-weight: 700; font-size: 0.8rem; color: #555; }
-    .nav-tabs .nav-link.active { color: #0d6efd; border-bottom: 2px solid #0d6efd; }
 </style>
 
 <?php if (empty($esMatriz)): ?>
@@ -83,7 +81,7 @@
         </div>
     </div>
 
-    <ul class="nav nav-tabs border-bottom-0 flex-grow-1 tab-pestaña d-none print-none" id="myTab" role="tablist">
+    <ul class="nav nav-tabs nav-tabs-cmg d-none print-none w-100 mb-2" id="myTab" role="tablist">
         <li class="nav-item" role="presentation">
             <button class="nav-link active" id="resumen-tab" data-bs-toggle="tab" data-bs-target="#resumen" type="button" role="tab">Formulario 103</button>
         </li>

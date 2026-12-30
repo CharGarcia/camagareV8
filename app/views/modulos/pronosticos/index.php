@@ -52,8 +52,6 @@ $deVentas = 'data-pr-solo="ventas temporadas productos clientes precios"';
     .pronosticos-scroll td { white-space:nowrap; }
     #form-filtros-pronosticos .form-select,
     #form-filtros-pronosticos .form-control { height:28px; font-size:.75rem; }
-    .pr-tabs .nav-link { font-weight:600; font-size:.85rem; }
-    .pr-tabs .nav-link.active { border-bottom:3px solid var(--bs-primary); }
     .pr-grafico { position:relative; height:300px; }
     .pr-leyenda { font-size:.75rem; color:#495057; }
     .pr-leyenda span.pr-marca { display:inline-block; width:22px; margin-right:.35rem; vertical-align:middle; }
@@ -240,7 +238,7 @@ $deVentas = 'data-pr-solo="ventas temporadas productos clientes precios"';
         tarjeta <strong>Pestañas que puede ver</strong>.</div>
     </div>
     <?php else: ?>
-    <ul class="nav nav-tabs pr-tabs mb-3" id="prTabs" role="tablist">
+    <ul class="nav nav-tabs nav-tabs-cmg w-100 mb-3" id="prTabs" role="tablist">
         <?php foreach ($pestanas as $p): ?>
         <li class="nav-item" role="presentation">
             <button class="nav-link<?= $p === $inicial ? ' active' : '' ?>" data-bs-toggle="tab" data-bs-target="#pr-tab-<?= $p ?>"

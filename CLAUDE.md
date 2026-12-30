@@ -240,6 +240,11 @@ eliminado (boolean), deleted_at, deleted_by
 - **Redimensionamiento de columnas**: los `<th>` usan `data-col`; el ancho se persiste por usuario con la clave `__columnas_anchos__` en preferencias.
 - **Formato de celdas personalizadas**: `text-overflow: ellipsis`, `white-space: nowrap` cuando la celda tenga un ancho acotado (`max-width`/`data-col`).
 
+**Pestañas de una vista (diseño único, no reinventar)**
+- Toda barra de pestañas de una **página** (no de un modal) lleva la clase **`nav-tabs-cmg`**: barra gris redondeada con la pestaña activa en blanco. `<ul class="nav nav-tabs nav-tabs-cmg w-100 mb-3">`; **sin** `w-100` si comparte fila con botones o el título. Aplica a pestañas de Bootstrap, enlaces o botones propios que cambian de vista; nunca `nav-pills` ni botones sueltos.
+- El estilo vive solo en `public/css/components/pestanas.css` (lo carga `partials/head.php`; una vista *standalone* lo enlaza en su `<head>`). El módulo **no** define CSS para sus pestañas ni pone en los `nav-link` clases de tamaño, peso o color (`py-*`, `px-*`, `small`, `fw-*`, `text-*`). Si no caben a lo ancho: `flex-nowrap` + `data-cmg-tabs-deslizables` (ref.: Empresa).
+- El contenido de abajo es una tarjeta completa (`rounded-3`), no pegada a la barra (`rounded-top-0`, `border-top-0`). Los modales conservan sus pestañas normales. Ref.: `tareasObligaciones/index.php`, `reporte_inventarios/index.php`.
+
 **Fila de documento anulado (automático, no reinventar)**
 - Toda fila de un listado cuyo estado sea «Anulado/Anulada» se ve en gris, tachada y con franja roja: `public/js/app.js` (*Marca global de documentos ANULADOS*) le pone la clase `cmg-fila-anulada` (estilo en `app.css`) al detectar el badge de estado de la fila o el texto de su celda `data-col="estado"`, también tras repintar por AJAX. **El módulo no hace nada** ni define su propio tachado. Fila sin badge: `<tr data-anulado="1">`; impedirlo: `<tr data-anulado="0">` o `<table data-sin-marca-anulado>`. No aplica dentro de modales. Manual: `docs/manual/guias/documentos-anulados-en-listados.md`.
 

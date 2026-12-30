@@ -23,6 +23,7 @@ $urlBase = $base . '/' . ltrim($rutaModulo, '/');
     <link rel="shortcut icon" type="image/png" href="<?= $base ?>/image/logofinal.png">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="<?= $base ?>/css/components/pestanas.css?v=<?= asset_ver('/css/components/pestanas.css') ?>" rel="stylesheet">
     <style>
         html, body { height: 100%; }
         body { background: #f4f6f9; overflow: hidden; }
@@ -75,7 +76,7 @@ $urlBase = $base . '/' . ltrim($rutaModulo, '/');
     </div>
 
     <div class="ia-body">
-        <ul class="nav nav-tabs ia-soporte-tabs mb-3">
+        <ul class="nav nav-tabs nav-tabs-cmg ia-soporte-tabs w-100 mb-3">
             <li class="nav-item"><button type="button" class="nav-link active" data-ia-tab="chat"><i class="bi bi-chat-dots"></i> Chat</button></li>
             <li class="nav-item"><button type="button" class="nav-link" data-ia-tab="documentos"><i class="bi bi-file-earmark-pdf"></i> Documentos</button></li>
             <?php if ($perm['actualizar']): ?>

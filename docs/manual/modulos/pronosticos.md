@@ -6,7 +6,7 @@ ruta_modulo: modulos/pronosticos
 tipo: modulo
 visibilidad: todos
 etiquetas: pronostico, pronosticos, proyeccion de ventas, prediccion, estimar ventas, cuanto voy a vender, cierre del mes, cierre estimado, ventas futuras, proximos meses, tendencia, temporada, temporadas, meses fuertes, meses debiles, temporada alta, temporada baja, estacionalidad, ganancia estimada, margen, utilidad futura, presupuesto de ventas, meta de ventas, precision del pronostico, productos que suben, productos que caen, productos que bajan, productos que dejaron de venderse, producto que ya no se vende, productos nuevos, caida de ventas por producto, comparar con el año anterior, clientes perdidos, clientes que dejaron de comprar, clientes inactivos, clientes dormidos, recuperar clientes, a quien llamar, frecuencia de compra, cada cuanto compra un cliente, precios, cambio de precio, subir precios, bajar precios, efecto del precio, precio sugerido, simulador de precios, punto de equilibrio, margen por producto, elasticidad, buscar producto, buscar cliente, compras, pronostico de compras, cuanto voy a comprar, proyeccion de compras, precios de compra, proveedor subio el precio, proveedores mas caros, costo de compra, aumento de costos, comparar precios de proveedores, buscar proveedor, nomina, pronostico de nomina, costo de la nomina, cuanto cuesta el personal, proyeccion de sueldos, sueldos futuros, decimos por pagar, provision de decimos, ahorrar para decimos, cuanto guardar para decimos, meses pesados, nomina contra ventas, aporte patronal, no veo la pestaña nomina
-version: 1.8
+version: 1.9
 orden: 16
 estado: activo
 ---
@@ -405,6 +405,7 @@ liquidaciones y notas de crédito). En Nómina, lee las fichas de *Empleados*, *
 
 ## Historial de cambios
 
+- **1.9** — Nuevo diseño de las pestañas, igual en todo el sistema.
 - **1.8** (24-12-2026) — La pestaña **Precios** ahora se llama **Precios de venta**.
 - **1.7** (24-12-2026) — Pestaña **Nómina**, visible solo para quien tenga permiso.
 - **1.6** (24-12-2026) — Pestañas **Compras** y **Precios de compra**.

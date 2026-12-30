@@ -28,7 +28,7 @@ $base = BASE_URL;
 
 <form method="POST" action="<?= $base ?>/config/saveAppearance" class="card">
     <div class="card-body">
-        <ul class="nav nav-tabs mb-4" id="appearanceTabs" role="tablist">
+        <ul class="nav nav-tabs nav-tabs-cmg w-100 mb-4" id="appearanceTabs" role="tablist">
             <li class="nav-item" role="presentation">
                 <button class="nav-link active" id="tab-colors" data-bs-toggle="tab" data-bs-target="#panel-colors" type="button">Colores</button>
             </li>

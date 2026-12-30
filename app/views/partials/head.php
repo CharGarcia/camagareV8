@@ -17,6 +17,7 @@
      después, las peticiones disparadas mientras tanto saldrían sin token. -->
 <?php require MVC_APP . '/views/partials/csrf.php'; ?>
 <link href="<?= rtrim(BASE_URL ?? '', '/') ?>/css/app.css?v=<?= asset_ver('/css/app.css') ?>" rel="stylesheet">
+<link href="<?= rtrim(BASE_URL ?? '', '/') ?>/css/components/pestanas.css?v=<?= asset_ver('/css/components/pestanas.css') ?>" rel="stylesheet">
 <link href="<?= rtrim(BASE_URL ?? '', '/') ?>/css/theme.css?v=<?= asset_ver('/css/theme.css') ?>" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.css" rel="stylesheet">
 <!-- favoritos.js se carga en <head> para que CMG_initSort/guardarOrdenacionVista estén

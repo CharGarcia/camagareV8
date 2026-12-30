@@ -40,8 +40,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
     .mfin-tabla { font-size:.82rem; margin-bottom:0; vertical-align:middle; }
     .mfin-tabla > * > tr > :first-child { padding-left:1rem; }
     .mfin-tabla > * > tr > :last-child { padding-right:1rem; }
-    .mfin-tabs .nav-link { font-weight:600; font-size:.85rem; white-space:nowrap; }
-    .mfin-tabs .nav-link.active { border-bottom:3px solid var(--bs-primary); }
+    .mfin-tabs .nav-link { white-space:nowrap; }
     .mfin-titulo { font-size:.95rem; font-weight:700; }
     .mfin-luz { width:48px; height:48px; border-radius:50%; flex:0 0 48px; display:flex; align-items:center; justify-content:center; font-size:1.4rem; }
     .mfin-fila { cursor:pointer; }
@@ -121,7 +120,7 @@ $puedeGuardar = $perm['crear'] || $perm['actualizar'];
     <?php if (!$disponible): ?>
         <div class="alert alert-warning shadow-sm rounded-3"><i class="bi bi-exclamation-triangle me-2"></i>Falta aplicar en la base de datos el archivo <code>database/2026-12-27_mis_finanzas.sql</code>.</div>
     <?php else: ?>
-    <ul class="nav nav-tabs mfin-tabs mb-3" id="mfTabs" role="tablist">
+    <ul class="nav nav-tabs nav-tabs-cmg mfin-tabs w-100 mb-3" id="mfTabs" role="tablist">
         <?php $pestanas = ['situacion' => ['bi-speedometer2', 'Mi situación'], 'mes' => ['bi-calendar-check', 'Mi mes'], 'proximos' => ['bi-graph-up', 'Próximos meses'], 'movimientos' => ['bi-list-ul', 'Movimientos'], 'deudas' => ['bi-credit-card', 'Deudas']]
             + ($conRecordatorios ? ['recordatorios' => ['bi-alarm', 'Recordatorios']] : []) + [
             'simulador' => ['bi-question-circle', '¿Qué pasa si…?']] + ($conEnlaces ? ['enlaces' => ['bi-link-45deg', 'Enlaces']] : []);

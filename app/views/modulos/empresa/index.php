@@ -24,62 +24,62 @@ $warnIcon = '<i class="bi bi-exclamation-circle-fill text-warning ms-1" title="C
     </div>
 
     <div class="card shadow-sm border-0 rounded-3">
-        <div class="d-flex align-items-center bg-light px-3 pt-2 rounded-top border-bottom">
-            <ul class="nav nav-tabs border-bottom-0 flex-nowrap tab-pestaña pb-1" id="empresaTabs" role="tablist" data-cmg-tabs-deslizables>
+        <div class="d-flex align-items-center px-3 py-2">
+            <ul class="nav nav-tabs nav-tabs-cmg flex-nowrap" id="empresaTabs" role="tablist" data-cmg-tabs-deslizables>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link active px-2 py-1 small text-nowrap" style="font-size: 0.75rem;" id="general-tab" data-bs-toggle="tab" data-bs-target="#general" type="button" role="tab">
+                    <button class="nav-link active text-nowrap" id="general-tab" data-bs-toggle="tab" data-bs-target="#general" type="button" role="tab">
                         Información General <?= $warnGeneral ? $warnIcon : '' ?>
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link px-2 py-1 small text-nowrap" style="font-size: 0.75rem;" id="emisor-tab" data-bs-toggle="tab" data-bs-target="#emisor" type="button" role="tab">
+                    <button class="nav-link text-nowrap" id="emisor-tab" data-bs-toggle="tab" data-bs-target="#emisor" type="button" role="tab">
                         Emisor Electrónico <?= $warnEmisor ? $warnIcon : '' ?>
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link px-2 py-1 small text-nowrap" style="font-size: 0.75rem;" id="correo-tab" data-bs-toggle="tab" data-bs-target="#correo" type="button" role="tab">
+                    <button class="nav-link text-nowrap" id="correo-tab" data-bs-toggle="tab" data-bs-target="#correo" type="button" role="tab">
                         Configuración Correo <span id="warnCorreoIcon" style="display: <?= $warnCorreo ? 'inline' : 'none' ?>;"><?= $warnIcon ?></span>
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link px-2 py-1 small text-nowrap" style="font-size: 0.75rem;" id="firma-tab" data-bs-toggle="tab" data-bs-target="#firma" type="button" role="tab">
+                    <button class="nav-link text-nowrap" id="firma-tab" data-bs-toggle="tab" data-bs-target="#firma" type="button" role="tab">
                         Firma Electrónica <?= $warnFirma ? $warnIcon : '' ?>
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link px-2 py-1 small text-nowrap" style="font-size: 0.75rem;" id="establecimientos-tab" data-bs-toggle="tab" data-bs-target="#establecimientos" type="button" role="tab">
+                    <button class="nav-link text-nowrap" id="establecimientos-tab" data-bs-toggle="tab" data-bs-target="#establecimientos" type="button" role="tab">
                         Establecimiento <?= $warnEst ? $warnIcon : '' ?>
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link px-2 py-1 small text-nowrap" style="font-size: 0.75rem;" id="secuenciales-tab" data-bs-toggle="tab" data-bs-target="#secuenciales" type="button" role="tab">
+                    <button class="nav-link text-nowrap" id="secuenciales-tab" data-bs-toggle="tab" data-bs-target="#secuenciales" type="button" role="tab">
                         Puntos de Emisión y Secuenciales <?= $warnPuntos ? $warnIcon : '' ?>
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link px-2 py-1 small text-nowrap" style="font-size: 0.75rem;" id="decimales-tab" data-bs-toggle="tab" data-bs-target="#decimales" type="button" role="tab">
+                    <button class="nav-link text-nowrap" id="decimales-tab" data-bs-toggle="tab" data-bs-target="#decimales" type="button" role="tab">
                         Decimales
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link px-2 py-1 small text-nowrap" style="font-size: 0.75rem;" id="iva-tab" data-bs-toggle="tab" data-bs-target="#iva" type="button" role="tab">
+                    <button class="nav-link text-nowrap" id="iva-tab" data-bs-toggle="tab" data-bs-target="#iva" type="button" role="tab">
                         Form 104 IVA
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link px-2 py-1 small text-nowrap" style="font-size: 0.75rem;" id="ice-tab" data-bs-toggle="tab" data-bs-target="#ice" type="button" role="tab">
+                    <button class="nav-link text-nowrap" id="ice-tab" data-bs-toggle="tab" data-bs-target="#ice" type="button" role="tab">
                         Configuración ICE
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link px-2 py-1 small text-nowrap" style="font-size: 0.75rem;" id="facturacion-tab" data-bs-toggle="tab" data-bs-target="#facturacion_config" type="button" role="tab">
+                    <button class="nav-link text-nowrap" id="facturacion-tab" data-bs-toggle="tab" data-bs-target="#facturacion_config" type="button" role="tab">
                         Facturación
                     </button>
                 </li>
                 <?php if (!empty($verPestanaInventario)): ?>
                 <!-- Solo con acceso al módulo de inventarios (EmpresaController::puedeVerPestanaInventario) -->
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link px-2 py-1 small text-nowrap" style="font-size: 0.75rem;" id="inventario-tab" data-bs-toggle="tab" data-bs-target="#inventario_config" type="button" role="tab">
+                    <button class="nav-link text-nowrap" id="inventario-tab" data-bs-toggle="tab" data-bs-target="#inventario_config" type="button" role="tab">
                         Inventario
                     </button>
                 </li>
@@ -87,7 +87,7 @@ $warnIcon = '<i class="bi bi-exclamation-circle-fill text-warning ms-1" title="C
                 <?php foreach (($configModulos ?? []) as $cmTab): ?>
                     <!-- Personalización del módulo (catálogo App\Helpers\ConfigModulo) -->
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link px-2 py-1 small text-nowrap" style="font-size: 0.75rem;" id="cfgmod-<?= htmlspecialchars($cmTab['slug']) ?>-tab" data-bs-toggle="tab" data-bs-target="#cfgmod-<?= htmlspecialchars($cmTab['slug']) ?>" type="button" role="tab">
+                        <button class="nav-link text-nowrap" id="cfgmod-<?= htmlspecialchars($cmTab['slug']) ?>-tab" data-bs-toggle="tab" data-bs-target="#cfgmod-<?= htmlspecialchars($cmTab['slug']) ?>" type="button" role="tab">
                             <?= htmlspecialchars($cmTab['titulo']) ?>
                         </button>
                     </li>

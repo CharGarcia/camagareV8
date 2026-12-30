@@ -6,7 +6,7 @@ ruta_modulo: config/metricas-sistema
 tipo: modulo
 visibilidad: superadmin
 etiquetas: métricas, salud del sistema, rendimiento, base de datos, servidor, cron, módulos más usados, módulos sin uso, mrr, ingreso recurrente, suscripciones atrasadas, morosidad, payphone, nuvei, tendencias, crecimiento, caída, abandono, histórico, comparativo, empresas conectadas, horas de uso, tiempo de uso, dau, mau, estadísticas, tablero, dashboard, indicadores, kpi, usuarios conectados, en línea, activos, inactivos, empresas activas, movimiento, ranking, productos más vendidos, documentos emitidos, facturas emitidas, sri, rechazos, errores, uso del sistema, plataforma, superadmin
-version: 1.4
+version: 1.5
 orden: 0
 estado: activo
 ---
@@ -171,6 +171,7 @@ con el aviso *"No tiene permisos"*.
 
 ## Historial de cambios
 
+- **1.5** — Nuevo diseño de las pestañas, igual en todo el sistema.
 - **v1.0** (2026-11-05): Versión inicial (fase A, cálculo en vivo). Pestañas Usuarios,
   Empresas, Documentos, Productos, SRI y Errores; índices por fecha en
   `sesiones_activas` y `sri_envio_log`.

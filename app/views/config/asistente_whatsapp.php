@@ -48,7 +48,7 @@ $usd = fn($v) => '$' . number_format((float) $v, 2, ',', '.');
         (Configuración de WhatsApp) y su IA (IA Soporte) y no consumen nada de aquí.
     </div>
 
-    <ul class="nav nav-tabs small" role="tablist">
+    <ul class="nav nav-tabs nav-tabs-cmg w-100 mb-2" role="tablist">
         <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#aw-numero" type="button"><i class="bi bi-telephone me-1"></i>Número central</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#aw-ia" type="button"><i class="bi bi-robot me-1"></i>IA de CaMaGaRe</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#aw-planes" type="button"><i class="bi bi-box me-1"></i>Planes</button></li>
@@ -57,7 +57,7 @@ $usd = fn($v) => '$' . number_format((float) $v, 2, ',', '.');
     </ul>
 
     <style>.aw-tooltip .tooltip-inner{max-width:360px;text-align:left;}</style>
-    <div class="tab-content card border-0 border-start border-end border-bottom shadow-sm rounded-bottom-3 bg-white p-3">
+    <div class="tab-content card border-0 shadow-sm rounded-3 bg-white p-3">
 
         <!-- Número central -->
         <div class="tab-pane fade show active" id="aw-numero">

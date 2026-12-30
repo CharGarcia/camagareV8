@@ -6,7 +6,7 @@ ruta_modulo: config/asistente-whatsapp
 tipo: modulo
 visibilidad: superadmin
 etiquetas: cambiar de plan, subir de plan, no se actualizan los créditos, sin saldo después de cambiar el plan, char, asistente char, asistente whatsapp, número central, numero central, modo compartido, planes de créditos, paquetes de créditos, tope de gasto, costo ia, anthropic, haiku, webhook central, clave secreta, consumo por empresa, documentos por whatsapp, lectura de fotos, notas de voz, openai, transcripción, plantilla de reportes, solicitudes de paquetes, acreditar créditos, mismo número, número compartido, paginador de empresas, ayuda de campos
-version: 1.9
+version: 1.10
 orden: 0
 estado: activo
 ---
@@ -176,6 +176,7 @@ propia pantalla; aquí solo se ve.
 
 ## Historial de cambios
 
+- **1.10** — Nuevo diseño de las pestañas, igual en todo el sistema.
 - **1.9** (23-12-2026) — La clave, los planes y los créditos de CaMaGaRe también se pueden dar solo para
   Estados Financieros en **Configuración → Asistente IA de Estados Financieros → Empresas**; si allí se
   fija un tope en USD, ese gasto deja de sumar al tope de esta pantalla.

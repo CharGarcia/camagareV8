@@ -51,7 +51,7 @@ $docs = [
         </div>
     </div>
 
-    <ul class="nav nav-tabs mb-3" role="tablist">
+    <ul class="nav nav-tabs nav-tabs-cmg w-100 mb-3" role="tablist">
         <?php $primero = true; foreach ($docs as $tipo => $cfg): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link <?= $primero ? 'active' : '' ?>" data-bs-toggle="tab"

@@ -6,7 +6,7 @@ ruta_modulo: modulos/plantillas-pdf
 tipo: modulo
 visibilidad: admin
 etiquetas: tamaño de hoja de la proforma, media hoja recibo, ancho de columnas nota de credito, letra grande guia, mover totales, mover cuadros, cambiar de lado, totales a la izquierda, logo a la derecha, orden de los cuadros, distribucion, tipo de hoja, tamaño de papel, carta, oficio, media hoja, a5, horizontal, ancho de columnas, letra mas grande, quitar sin logo, quitar vendedor de la factura, quitar plazo, que diseño usa la factura, saber si esta personalizado, documentos personalizados, diseño estandar, personalizar guia de remision, color de la guia, firma del transportista, personalizar liquidacion de compra, personalizar retencion, color de la retencion, diseño de retencion, personalizar recibo, color del recibo, quitar subsidio del recibo, hoja en blanco de mas, personalizar proforma, personalizar nota de credito, color de la proforma, diseño de proforma, diseño de nota de credito, aceptado por el cliente, plantillas pdf, diseno de factura, formato de impresion, cheques, calibrar, membrete, personalizar documento, banco, plantilla por banco, plantilla original, tipos de documento, diseñador, personalizar factura, color de la factura, modelo de factura, logo mas grande, mover logo, ocultar columna, quitar columna, orden de columnas, cuentas bancarias en la factura, texto al pie, condiciones, codigo qr en la factura, firma recibi conforme, numero de pagina, cambiar diseño de factura, vista previa, no puedo activar plantilla de factura, buscar plantilla, filtrar plantillas, filtros, embudo, plantilla activa, borrador
-version: 1.14
+version: 1.15
 orden: 30
 estado: activo
 ---
@@ -249,6 +249,7 @@ este diseñador directamente. Ver [Egresos](modulos/egresos).
 
 ## Historial de cambios
 
+- **1.15** — Nuevo diseño de las pestañas, igual en todo el sistema.
 - **1.14** (22-12-2026) — Tipo de hoja, letra, anchos, cambio de lado, orden de los cuadros y datos que se quitan, también en Proforma, Nota de Crédito, Recibo de Venta, Liquidación de Compra, Retención en Compras y Guía de Remisión.
 - **1.13** (22-12-2026) — Factura de Venta: cambiar de lado el encabezado y los totales, su ancho y el orden de los cuadros.
 - **1.12** (22-12-2026) — Factura de Venta: tipo de hoja, tamaño de letra, ancho de cada columna y más datos que se pueden quitar.

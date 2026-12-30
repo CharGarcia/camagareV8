@@ -47,8 +47,8 @@ $tabActivo = $tabActivo ?? 'ESF';
     </div>
 </div>
 
-<div class="d-flex align-items-center bg-light px-3 pt-2 rounded-top border border-bottom-0">
-    <ul class="nav nav-tabs border-bottom-0 flex-grow-1 tab-pestaña" id="superciasTabs" role="tablist">
+<div class="d-flex align-items-center px-3 mb-2">
+    <ul class="nav nav-tabs nav-tabs-cmg w-100" id="superciasTabs" role="tablist">
         <?php foreach ($tipos as $tipo => $desc): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link <?= ($tabActivo === $tipo) ? 'active' : '' ?>" 
@@ -65,7 +65,7 @@ $tabActivo = $tabActivo ?? 'ESF';
     </ul>
 </div>
 
-<div class="tab-content border border-top-0 px-3 py-3 bg-white rounded-bottom" id="superciasTabsContent">
+<div class="tab-content border px-3 py-3 bg-white rounded" id="superciasTabsContent">
     <?php foreach ($tipos as $tipo => $desc): ?>
         <div class="tab-pane fade <?= ($tabActivo === $tipo) ? 'show active' : '' ?>" id="tab-<?= $tipo ?>" role="tabpanel">
             

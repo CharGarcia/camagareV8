@@ -6,7 +6,7 @@ ruta_modulo: modulos/condominios-config
 tipo: modulo
 visibilidad: todos
 etiquetas: administracion del condominio, administracion de condominios, configuracion de condominios, condominio, condominios, generar cobro, emitir recibos en bloque, facturas masivas, multas masivas, cuota extraordinaria, enviar por correo, emisiones, configuracion condominio, condominos, condomino, inmuebles, inmueble, departamento, parqueadero, bodega, local, propietario, arrendatario, inquilino, propiedad horizontal, edificio, conjunto, urbanizacion, expensas, administrador del condominio, alicuota, alicuotas, cuota de mantenimiento, cuotas extraordinarias, cuota extraordinaria, fondo de reserva, intereses de mora, tasa legal, multas, reglamento, pronto pago, pago anticipado, dias de gracia, restriccion areas comunes, cargar inmuebles excel, reajuste de cuotas, activar condominios, cuota extraordinaria a plazos, pintura del edificio, obra aprobada en asamblea, acta de asamblea, cuotas de una obra, dividir en cuotas, 24 cuotas, plan de pagos, anticipo de clientes, abono inicial, liquidar saldo, venta de inmueble deuda, cronograma de cuotas
-version: 1.8
+version: 1.9
 orden: 1
 estado: activo
 ---
@@ -410,6 +410,7 @@ permiso ven todos los condóminos.
 
 ## Historial de cambios
 
+- **1.9** — Nuevo diseño de las pestañas, igual en todo el sistema.
 - **1.8** — Pestaña **Cuotas extraordinarias**: obras aprobadas en asamblea pagadas a plazos, con
   reparto en partes iguales o por % de alícuota, aplicación del anticipo de clientes (abono
   inicial), número de cuotas por condómino, cuotas con la alícuota (Suscripciones) o aparte,

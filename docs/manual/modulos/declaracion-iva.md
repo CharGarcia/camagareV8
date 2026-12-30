@@ -6,7 +6,7 @@ ruta_modulo: modulos/declaracion_iva
 tipo: modulo
 visibilidad: todos
 etiquetas: iva, cambiar casillero, editar casillero a mano, se pierde el cambio de casillero, demora, lento, se tarda en generar, mostrar mas documentos, valor a pagar, casillero 485, casillero 481, casillero 480, casillero 483, liquidacion diferida, ventas a credito, ventas a plazo, iva diferido, impuesto a liquidar el proximo mes, articulo 67, personalizar, columnas del excel, iva a pagar sale en cero, casillero 902, casillero 499, casillero 484, casillero 564, factor de proporcionalidad, casillero 563, casillero 419, saldo credito tributario proximo mes, casillero 615, casillero 617, credito del mes anterior, casillero 605, casillero 606, declaracion de iva, notas de credito, aviso nota de credito, tarifa distinta, no objeto de iva, casillero 441, casillero 413, casillero negativo, nota de credito no resta, devoluciones en ventas, casillero 411, casillero 421, valor neto, formulario 104, selector de año, no aparece el año, año anterior, impuesto, credito tributario, saldo a favor, pagar iva, casilleros, detalle de casilleros, excel, exportar, filtrar, sumas, cuadrar, casillero 609, retenciones de iva, retenciones que me hicieron, retenciones emitidas, retenciones en compras, agente de retencion, casilleros 721 a 731, codigo de retencion, formula, suma de casilleros, casillero en blanco, no calcula, no genera la declaracion, error al generar, value too long, invalid byte sequence, nombre de producto largo, tildes, acentos, caracteres raros, notas de venta, nota de venta, rise, rimpe, negocio popular, casillero 508, casillero 518, casillero 509, total adquisiciones, notas de credito superan las ventas, notas de credito mayores que las ventas, devoluciones mayores que ventas, ventas negativas, notas de credito por compensar, compensar proximo mes, casillero 442, casillero 443, casillero 453, casillero 543, casillero 544, casillero 554, notas de credito en compras, saldo pendiente de notas de credito
-version: 1.21
+version: 1.22
 orden: 10
 estado: activo
 ---
@@ -470,6 +470,7 @@ Es la misma lógica de los décimos: no se cambia lo que ya se pagó.
 
 ## Historial de cambios
 
+- **1.22** — Nuevo diseño de las pestañas, igual en todo el sistema.
 - **1.21** (23-12-2026) — **Las retenciones de renta ya no se mezclan con el IVA.** Los valores del Formulario 103 por pagos al exterior (casilleros 402 a 433) se sumaban en los casilleros del mismo número de este formulario, y las retenciones de renta aparecían en *Detalle de Casilleros*. Si tuvo pagos al exterior con retención, presione GENERAR y revise el periodo.
 - **1.20** (23-12-2026) — **El casillero cambiado a mano ya no se pierde.** Antes, al guardar el cambio la pantalla regeneraba el periodo y volvía el casillero calculado, aunque avisara «Casillero actualizado». El cambio queda además en el registro de auditoría.
 - **1.19** (23-12-2026) — **GENERAR mucho más rápido.** Los documentos del periodo se procesan en bloque y no uno por uno. Mientras se genera, puede seguir trabajando en otras pestañas. Si algo falla a mitad, los casilleros quedan como estaban. En *Detalle de Casilleros* se muestran 100 documentos a la vez, con el botón **Mostrar más documentos**; los filtros y las sumas siguen tomando todos.

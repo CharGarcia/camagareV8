@@ -6,7 +6,7 @@ ruta_modulo: modulos/carga-facturas
 tipo: modulo
 visibilidad: todos
 etiquetas: carga masiva facturas, importar facturas excel, subir facturas, facturar en lote, plantilla facturas, cargar ventas desde excel, migrar facturas, xlsx facturas, facturas iguales, mismo cliente mismo monto, factura repetida, factura duplicada, producto mismo nombre, ya existe un producto con el mismo nombre, no se pudo crear el producto, no se creó ninguna factura, facturas con errores, todo o nada
-version: 1.3
+version: 1.4
 orden: 0
 estado: activo
 ---
@@ -284,6 +284,7 @@ Dos cosas que **no** hace, a propósito:
 
 ## Historial de cambios
 
+- **1.4** — Nuevo diseño de las pestañas, igual en todo el sistema.
 - **1.3** — **Todo o nada:** si una factura del archivo tiene errores, no se crea
   ninguna; la revisión dice cuáles son y desactiva "Crear facturas". Antes se
   creaban solo las correctas y era fácil perder de vista las omitidas. Además, si un código nuevo trae una `DESCRIPCION` que ya usa otro producto

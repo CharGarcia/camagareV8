@@ -50,7 +50,6 @@ $th = static function (string $col, string $txt, string $clase = ''): string {
     .rct-header { flex-shrink: 0; }
     .red-tareas-scroll thead th { position: sticky; top: 0; z-index: 1; background: #f8f9fa; box-shadow: 0 1px 0 #dee2e6; }
     .red-sup-row { cursor: pointer; }
-    #rct-vistas .nav-link { padding: .2rem .7rem; font-size: .8rem; }
     .rct-ficha dt { font-size: .72rem; color: #6c757d; font-weight: 500; margin-bottom: 0; }
     .rct-ficha dd { font-size: .85rem; margin-bottom: .6rem; }
     .rct-texto { white-space: pre-line; max-height: 160px; overflow-y: auto; }
@@ -64,12 +63,12 @@ $th = static function (string $col, string $txt, string $clase = ''): string {
 
 <div class="rct-header d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <h5 class="mb-0 fw-bold"><i class="bi bi-briefcase"></i> <?= htmlspecialchars($titulo) ?></h5>
-    <ul class="nav nav-pills" id="rct-vistas">
+    <ul class="nav nav-tabs nav-tabs-cmg" id="rct-vistas">
         <?php foreach (RCS::VISTAS_TAREAS as $clave => [$etq]): ?>
             <li class="nav-item">
                 <a class="nav-link <?= $clave === $vista ? 'active' : '' ?>" href="#" data-vista="<?= $clave ?>">
                     <?= htmlspecialchars($etq) ?>
-                    <span class="badge rounded-pill <?= $clave === $vista ? 'bg-white text-primary' : 'bg-secondary bg-opacity-10 text-secondary' ?> ms-1" data-conteo="<?= $clave ?>"><?= (int) ($conteos[$clave] ?? 0) ?></span>
+                    <span class="badge rounded-pill <?= $clave === $vista ? 'bg-primary bg-opacity-10 text-primary' : 'bg-secondary bg-opacity-10 text-secondary' ?> ms-1" data-conteo="<?= $clave ?>"><?= (int) ($conteos[$clave] ?? 0) ?></span>
                 </a>
             </li>
         <?php endforeach; ?>

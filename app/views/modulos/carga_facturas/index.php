@@ -195,7 +195,7 @@ $urlBase = rtrim($base, '/') . '/' . ltrim($rutaModulo, '/');
                 </button>
             </div>
 
-            <ul class="nav nav-tabs mb-2" id="cfTabs">
+            <ul class="nav nav-tabs nav-tabs-cmg w-100 mb-2" id="cfTabs">
                 <li class="nav-item">
                     <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#cfTabFacturas" type="button">
                         Facturas a crear

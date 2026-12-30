@@ -21,12 +21,12 @@
         </div>
         <div class="card-body p-3">
             <!-- Pestañas: estado de cuenta o comportamiento de pago (puntualidad de los clientes) -->
-            <ul class="nav nav-tabs small mb-3" id="rc-pestanas" role="tablist">
+            <ul class="nav nav-tabs nav-tabs-cmg w-100 mb-3" id="rc-pestanas" role="tablist">
                 <li class="nav-item" role="presentation">
-                    <button type="button" class="nav-link active py-1" data-vista="ESTADO" onclick="window.RC_cambiarVista('ESTADO')"><i class="bi bi-journal-text me-1"></i>Estado de cuenta</button>
+                    <button type="button" class="nav-link active" data-vista="ESTADO" onclick="window.RC_cambiarVista('ESTADO')"><i class="bi bi-journal-text me-1"></i>Estado de cuenta</button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button type="button" class="nav-link py-1" data-vista="PUNTUALIDAD" onclick="window.RC_cambiarVista('PUNTUALIDAD')"><i class="bi bi-stopwatch me-1"></i>Comportamiento de pago</button>
+                    <button type="button" class="nav-link" data-vista="PUNTUALIDAD" onclick="window.RC_cambiarVista('PUNTUALIDAD')"><i class="bi bi-stopwatch me-1"></i>Comportamiento de pago</button>
                 </li>
             </ul>
             <form id="form-filtros-reporte" onsubmit="event.preventDefault(); window.RC_generarReporte();">

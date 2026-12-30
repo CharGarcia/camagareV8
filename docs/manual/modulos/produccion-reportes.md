@@ -6,7 +6,7 @@ ruta_modulo: modulos/produccion-reportes
 tipo: modulo
 visibilidad: todos
 etiquetas: filtros de produccion, personalizar reporte de produccion, pdf de produccion, reporte de produccion, cuanto se produjo, produccion por producto, consumo de materia prima, consumo teorico vs real, desperdicio, merma, rendimiento, costo de produccion, costo unitario, desvio de consumo, eficiencia, ordenes cerradas, excel de produccion, pdf de produccion, costo por mes, costo mensual, costos mensuales, costo de produccion mensual, comparativo mensual, mes a mes, tendencia de costos
-version: 1.62
+version: 1.63
 orden: 3
 estado: activo
 ---
@@ -75,6 +75,7 @@ meses sin órdenes cerradas no aparecen.
 
 ## Historial de cambios
 
+- **1.63** — Nuevo diseño de las pestañas, igual en todo el sistema.
 - **1.62** (12-12-2026) — El botón **Personalizar** lo tiene ahora todo usuario: con *Solo para mí* oculta columnas para sí mismo (sin poder mostrar lo que la empresa ocultó); los administradores eligen además *Toda la empresa*. También se pueden **ocultar filtros** de la tarjeta (un filtro oculto deja de filtrar); ver la guía *Personalizar un reporte*.
 - **1.0** — Versión inicial.
 - **1.1** — Nueva pestaña **Costo por mes**: costo de producción por concepto, mes a mes, con fila de total.

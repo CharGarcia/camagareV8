@@ -14,48 +14,48 @@ $rucEmpresa = htmlspecialchars($rucEmpresa ?? '');
 
     <div class="card border-0 shadow-sm rounded-3">
         <div class="card-header bg-white border-bottom-0 pt-3 pb-0 px-4">
-            <ul class="nav nav-tabs border-bottom" id="descargasTabs" role="tablist">
+            <ul class="nav nav-tabs nav-tabs-cmg w-100" id="descargasTabs" role="tablist">
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link active fw-semibold text-primary" id="tab-auto-btn" data-bs-toggle="tab" data-bs-target="#tab-auto" type="button" role="tab" aria-controls="tab-auto" aria-selected="true" onclick="cargarConfigDescarga()">
+                    <button class="nav-link active" id="tab-auto-btn" data-bs-toggle="tab" data-bs-target="#tab-auto" type="button" role="tab" aria-controls="tab-auto" aria-selected="true" onclick="cargarConfigDescarga()">
                         <i class="bi bi-robot me-1"></i> Descarga Automática
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link fw-semibold text-muted" id="tab-clave-btn" data-bs-toggle="tab" data-bs-target="#tab-clave" type="button" role="tab" aria-controls="tab-clave" aria-selected="false">
+                    <button class="nav-link" id="tab-clave-btn" data-bs-toggle="tab" data-bs-target="#tab-clave" type="button" role="tab" aria-controls="tab-clave" aria-selected="false">
                         <i class="bi bi-key me-1"></i> Por Clave de Acceso
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link fw-semibold text-muted" id="tab-txt-btn" data-bs-toggle="tab" data-bs-target="#tab-txt" type="button" role="tab" aria-controls="tab-txt" aria-selected="false">
+                    <button class="nav-link" id="tab-txt-btn" data-bs-toggle="tab" data-bs-target="#tab-txt" type="button" role="tab" aria-controls="tab-txt" aria-selected="false">
                         <i class="bi bi-file-earmark-text me-1"></i> Por Archivo TXT (SRI)
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link fw-semibold text-muted" id="tab-xml-btn" data-bs-toggle="tab" data-bs-target="#tab-xml" type="button" role="tab" aria-controls="tab-xml" aria-selected="false">
+                    <button class="nav-link" id="tab-xml-btn" data-bs-toggle="tab" data-bs-target="#tab-xml" type="button" role="tab" aria-controls="tab-xml" aria-selected="false">
                         <i class="bi bi-filetype-xml me-1"></i> Carga Masiva XML
                     </button>
                 </li>
                 <?php if (!empty($mostrarPdf)): ?>
                 <!-- Solo si la empresa tiene IA propia o el usuario es superadministrador. -->
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link fw-semibold text-muted" id="tab-pdf-btn" data-bs-toggle="tab" data-bs-target="#tab-pdf" type="button" role="tab" aria-controls="tab-pdf" aria-selected="false">
+                    <button class="nav-link" id="tab-pdf-btn" data-bs-toggle="tab" data-bs-target="#tab-pdf" type="button" role="tab" aria-controls="tab-pdf" aria-selected="false">
                         <i class="bi bi-file-earmark-pdf me-1"></i> Desde PDF
                     </button>
                 </li>
                 <?php endif; ?>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link fw-semibold text-muted" id="tab-manual-btn" data-bs-toggle="tab" data-bs-target="#tab-manual" type="button" role="tab" aria-controls="tab-manual" aria-selected="false">
+                    <button class="nav-link" id="tab-manual-btn" data-bs-toggle="tab" data-bs-target="#tab-manual" type="button" role="tab" aria-controls="tab-manual" aria-selected="false">
                         <i class="bi bi-pencil-square me-1"></i> Ingreso manual
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link fw-semibold text-muted" id="tab-ignorados-btn" data-bs-toggle="tab" data-bs-target="#tab-ignorados" type="button" role="tab" aria-controls="tab-ignorados" aria-selected="false" onclick="listarDocumentosIgnorados()">
+                    <button class="nav-link" id="tab-ignorados-btn" data-bs-toggle="tab" data-bs-target="#tab-ignorados" type="button" role="tab" aria-controls="tab-ignorados" aria-selected="false" onclick="listarDocumentosIgnorados()">
                         <i class="bi bi-slash-circle me-1"></i> Claves a no registrar
                     </button>
                 </li>
                 <!-- Se muestra solo si la recepción entre empresas está disponible (la muestra el JS). -->
                 <li class="nav-item d-none" role="presentation" id="tab-entre-empresas-item">
-                    <button class="nav-link fw-semibold text-muted" id="tab-entre-empresas-btn" data-bs-toggle="tab" data-bs-target="#tab-entre-empresas" type="button" role="tab" aria-controls="tab-entre-empresas" aria-selected="false">
+                    <button class="nav-link" id="tab-entre-empresas-btn" data-bs-toggle="tab" data-bs-target="#tab-entre-empresas" type="button" role="tab" aria-controls="tab-entre-empresas" aria-selected="false">
                         <i class="bi bi-diagram-3 me-1"></i> Documentos del sistema
                     </button>
                 </li>

@@ -60,15 +60,17 @@ unset($_SESSION['modulo_msg']);
     <div class="card-body py-2">
         <div class="row g-2 align-items-center">
             <div class="col-auto">
-                <button type="button" class="btn btn-sm cmg-tab-btn <?= $tipo === 'modulos' ? 'btn-primary' : 'btn-outline-secondary' ?>" data-tab="modulos">
+                <ul class="nav nav-tabs nav-tabs-cmg">
+                <li class="nav-item"><button type="button" class="nav-link cmg-tab-btn<?= $tipo === 'modulos' ? ' active' : '' ?>" data-tab="modulos">
                     <i class="bi bi-folder"></i> Módulos
-                </button>
-                <button type="button" class="btn btn-sm cmg-tab-btn <?= $tipo === 'submodulos' ? 'btn-primary' : 'btn-outline-secondary' ?>" data-tab="submodulos">
+                </button></li>
+                <li class="nav-item"><button type="button" class="nav-link cmg-tab-btn<?= $tipo === 'submodulos' ? ' active' : '' ?>" data-tab="submodulos">
                     <i class="bi bi-file-earmark"></i> Submódulos
-                </button>
-                <button type="button" class="btn btn-sm cmg-tab-btn <?= $tipo === 'iconos' ? 'btn-primary' : 'btn-outline-secondary' ?>" data-tab="iconos">
+                </button></li>
+                <li class="nav-item"><button type="button" class="nav-link cmg-tab-btn<?= $tipo === 'iconos' ? ' active' : '' ?>" data-tab="iconos">
                     <i class="bi bi-emoji-smile"></i> Iconos
-                </button>
+                </button></li>
+                </ul>
             </div>
             <div class="col-auto flex-grow-1">
                 <div class="input-group input-group-sm" style="max-width:260px">
@@ -396,8 +398,7 @@ unset($_SESSION['modulo_msg']);
         });
         document.querySelectorAll('.cmg-tab-btn').forEach(function(b) {
             var on = b.getAttribute('data-tab') === tab;
-            b.classList.toggle('btn-primary', on);
-            b.classList.toggle('btn-outline-secondary', !on);
+            b.classList.toggle('active', on);
         });
         cmgFiltrarTabla();
     }

@@ -48,9 +48,9 @@ $json   = static fn ($v): string => json_encode($v, JSON_UNESCAPED_UNICODE | JSO
     </div>
 </div>
 
-<ul class="nav nav-tabs mb-3">
+<ul class="nav nav-tabs nav-tabs-cmg w-100 mb-3">
     <?php foreach (P::TIPOS as $k => $t): ?>
-    <li class="nav-item"><a class="nav-link py-1 px-3 small <?= $k === $tipo ? 'active' : '' ?>" href="<?= $ruta . '/' . $e($t['url']) ?>"><?= $e($t['titulo']) ?></a></li>
+    <li class="nav-item"><a class="nav-link <?= $k === $tipo ? 'active' : '' ?>" href="<?= $ruta . '/' . $e($t['url']) ?>"><?= $e($t['titulo']) ?></a></li>
     <?php endforeach; ?>
 </ul>
 

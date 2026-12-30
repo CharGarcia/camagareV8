@@ -7,7 +7,7 @@ tipo: modulo
 visibilidad: superadmin
 requiere_permiso_modulo: no
 etiquetas: supercias, superintendencia de compañias, casilleros, formulario niif, estado de situacion financiera, estado de resultado integral, estado de cambios en el patrimonio, flujo de efectivo, esf, eri, ecp, efe, formulas, txt supercias, carga de balances
-version: 1.2
+version: 1.3
 orden: 60
 estado: activo
 ---
@@ -166,6 +166,7 @@ fórmula manda sobre ese cálculo.
 
 ## Historial de cambios
 
+- **1.3** — Nuevo diseño de las pestañas, igual en todo el sistema.
 - **1.2** — Se completa el catálogo oficial (ESF 376, ERI 246, ECP 320, EFE 83)
   y se fija el orden del formulario. Las columnas 30 y 31 del ECP (patrimonio
   atribuible a la controladora y participación controladora) forman parte del

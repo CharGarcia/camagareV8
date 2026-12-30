@@ -50,7 +50,6 @@ $prodChip = function (string $id, string $label, string $campo, string $ayuda) u
 <?= \App\Helpers\PreferenciasHelper::renderEstilosPestanasOcultas($vistaConfig ?? []) ?>
 <style>
     .condcfg label { font-size: .83rem; font-weight: 600; color: #495057; margin-bottom: 3px !important; }
-    .condcfg .nav-tabs .nav-link { font-size: .875rem; }
     .condcfg .form-text { font-size: .7rem; }
     .condcfg-dropdown { z-index: 1090; max-height: 240px; overflow-y: auto; }
     .condominos-scroll { max-height: 62vh; overflow: auto; }
@@ -87,12 +86,12 @@ $prodChip = function (string $id, string $label, string $campo, string $ayuda) u
 <form id="formCondConfig" class="condcfg" novalidate>
 <div class="card w-100 border-0 shadow-sm rounded-3">
     <div class="card-header bg-light py-2 px-3 d-flex align-items-center">
-        <ul class="nav nav-tabs border-bottom-0 flex-grow-1 flex-nowrap" role="tablist">
-            <li class="nav-item"><a class="nav-link active py-2 small" id="cfg-tab-general-btn" data-bs-toggle="tab" href="#pane-cfg-general" role="tab"><i class="bi bi-buildings me-1"></i>Condominio</a></li>
-            <li class="nav-item"><a class="nav-link py-2 small" id="cfg-tab-condominos-btn" data-bs-toggle="tab" href="#pane-cfg-condominos" role="tab"><i class="bi bi-people me-1"></i>Condóminos</a></li>
-            <li class="nav-item"><a class="nav-link py-2 small" data-bs-toggle="tab" href="#pane-cfg-mora" role="tab"><i class="bi bi-hourglass-split me-1"></i>Mora y multas</a></li>
-            <li class="nav-item"><a class="nav-link py-2 small" data-bs-toggle="tab" href="#pane-cfg-reajuste" role="tab"><i class="bi bi-arrow-repeat me-1"></i>Reajuste de cuotas</a></li>
-            <li class="nav-item"><a class="nav-link py-2 small" id="cfg-tab-cuotas-extra-btn" data-bs-toggle="tab" href="#pane-cfg-cuotas-extra" role="tab"><i class="bi bi-cash-stack me-1"></i>Cuotas extraordinarias</a></li>
+        <ul class="nav nav-tabs nav-tabs-cmg me-auto" role="tablist">
+            <li class="nav-item"><a class="nav-link active" id="cfg-tab-general-btn" data-bs-toggle="tab" href="#pane-cfg-general" role="tab"><i class="bi bi-buildings me-1"></i>Condominio</a></li>
+            <li class="nav-item"><a class="nav-link" id="cfg-tab-condominos-btn" data-bs-toggle="tab" href="#pane-cfg-condominos" role="tab"><i class="bi bi-people me-1"></i>Condóminos</a></li>
+            <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#pane-cfg-mora" role="tab"><i class="bi bi-hourglass-split me-1"></i>Mora y multas</a></li>
+            <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#pane-cfg-reajuste" role="tab"><i class="bi bi-arrow-repeat me-1"></i>Reajuste de cuotas</a></li>
+            <li class="nav-item"><a class="nav-link" id="cfg-tab-cuotas-extra-btn" data-bs-toggle="tab" href="#pane-cfg-cuotas-extra" role="tab"><i class="bi bi-cash-stack me-1"></i>Cuotas extraordinarias</a></li>
         </ul>
         <div class="flex-shrink-0">
             <?= \App\Helpers\PreferenciasHelper::renderDropdownPestanas($pestanasCfg, $vistaConfig ?? [], basename($rutaModulo)) ?>

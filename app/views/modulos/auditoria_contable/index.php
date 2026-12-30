@@ -186,7 +186,7 @@ $totalIncidencias = array_sum($resumen);
 </div>
 
 <!-- Pestañas: lo corregido sale del listado principal y queda en su propio histórico -->
-<ul class="nav nav-tabs mb-0" id="audTabs">
+<ul class="nav nav-tabs nav-tabs-cmg w-100 mb-2" id="audTabs">
     <li class="nav-item">
         <button class="nav-link <?= $vista === 'pendientes' ? 'active' : '' ?>" data-vista="pendientes" type="button">
             <i class="bi bi-exclamation-triangle me-1"></i> Por corregir
@@ -206,7 +206,7 @@ $totalIncidencias = array_sum($resumen);
     </li>
 </ul>
 
-<div class="card w-100 border-0 shadow-sm rounded-3 rounded-top-0">
+<div class="card w-100 border-0 shadow-sm rounded-3">
     <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <?php

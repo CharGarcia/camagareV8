@@ -70,17 +70,17 @@ $toUni     = $totalUni   > 0 ? min($pageUni * $perPage, $totalUni)   : 0;
 <div class="card border-0 shadow-sm rounded-3 w-100">
 
     <!-- Pestañas -->
-    <div class="card-header bg-white border-bottom-0 pb-0 pt-3 px-3">
-        <ul class="nav nav-tabs border-bottom-0" id="tabsUM" role="tablist">
+    <div class="card-header bg-white border-bottom-0 py-2 px-3">
+        <ul class="nav nav-tabs nav-tabs-cmg w-100" id="tabsUM" role="tablist">
             <li class="nav-item" role="presentation">
-                <button class="nav-link fw-medium py-2 <?= $tab === 'tipos' ? 'active' : '' ?>"
+                <button class="nav-link <?= $tab === 'tipos' ? 'active' : '' ?>"
                         id="tab-tipos-btn" data-tab="tipos" type="button" role="tab" onclick="switchTab('tipos')">
                     <i class="bi bi-tag me-1"></i> Tipos de Medida
                     <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 ms-1" id="badgeTotalTipos"><?= $totalTipos ?></span>
                 </button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link fw-medium py-2 <?= $tab === 'unidades' ? 'active' : '' ?>"
+                <button class="nav-link <?= $tab === 'unidades' ? 'active' : '' ?>"
                         id="tab-unidades-btn" data-tab="unidades" type="button" role="tab" onclick="switchTab('unidades')">
                     <i class="bi bi-rulers me-1"></i> Unidades de Medida
                     <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 ms-1" id="badgeTotalUnidades"><?= $totalUni ?></span>

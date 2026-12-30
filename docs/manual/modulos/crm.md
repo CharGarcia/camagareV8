@@ -6,7 +6,7 @@ ruta_modulo: modulos/crm
 tipo: modulo
 visibilidad: todos
 etiquetas: crm, reportes crm, tasa de cierre, conversion, ticket promedio, ventas por origen, ventas por vendedor, motivos de perdida, tiempo por etapa, embudo, embudo de ventas, pipeline, funnel, kanban, tablero, oportunidad, oportunidades, negocio, negocios, prospecto, prospectos, lead, leads, contacto, contactos, seguimiento, seguimiento de clientes, actividades, tareas, llamadas, reuniones, recordatorio, etapas, ganar, ganada, perder, perdida, motivo de perdida, conversion, convertir en cliente, crear proforma, valor ponderado, probabilidad, ventas, vendedor, responsable, instagram, linkedin, redes sociales, unir contactos, contactos duplicados, duplicado, fusionar, combinar contactos, asistente virtual, bot de instagram, publicaciones, reporte de redes, alcance, seguidores, atribucion
-version: 1.7
+version: 1.8
 orden: 14
 estado: activo
 ---
@@ -226,6 +226,7 @@ cierre estimada. El buscador acepta texto libre (título, contacto, teléfono,
 
 ## Historial de cambios
 
+- **1.8** — Nuevo diseño de las pestañas, igual en todo el sistema.
 - **1.7** — Reportes: bloque **Redes sociales** (publicaciones del período, alcance,
   interacciones y contactos, oportunidades y ventas que trajeron).
 - **1.6** — El **asistente virtual** de Instagram puede crear oportunidades (una por

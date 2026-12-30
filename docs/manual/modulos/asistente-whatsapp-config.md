@@ -6,7 +6,7 @@ ruta_modulo: modulos/asistente-whatsapp-config
 tipo: modulo
 visibilidad: todos
 etiquetas: char, asistente char, asistente whatsapp, bot whatsapp, inteligencia artificial, ia, chatbot, consultar por whatsapp, stock por whatsapp, saldo de clientes por whatsapp, ventas por whatsapp, créditos, creditos del asistente, modo propio, modo compartido, aviso de privacidad, habilitar usuarios, reportes por whatsapp, probar asistente, aviso de créditos, facturar por whatsapp, pedidos por whatsapp, proformas por whatsapp, confirmar con sí, monto máximo, serie por whatsapp, foto de pedido, notas de voz, clave de openai, audio, paquete de créditos, comprar créditos, solicitar créditos, más créditos, reportes programados, cobro por whatsapp, cobrar facturas por whatsapp, ingreso por whatsapp, enviar al sri por whatsapp, factura en borrador
-version: 1.9
+version: 1.10
 orden: 12
 estado: activo
 ---
@@ -255,6 +255,7 @@ enviarlo, *Foto* cuando leyó una foto, *Nota de voz* cuando escuchó un audio y
 
 ## Historial de cambios
 
+- **1.10** — Nuevo diseño de las pestañas, igual en todo el sistema.
 - **1.0** — Versión inicial (16-12-2026): consultas de productos, clientes, saldos y ventas; modos
   propio y compartido; créditos; horario; usuarios habilitados.
 - **1.1** — Reportes en Excel o PDF por WhatsApp (2 créditos), pestaña **Probar** y aviso de

@@ -26,7 +26,6 @@ $base = BASE_URL;
     .met-kpi__sub { font-size:.72rem; color:#6c757d; }
     .met-chart { position:relative; height:260px; }
     .met-card-titulo { font-size:.8rem; font-weight:700; text-transform:uppercase; color:#495057; }
-    #met-tabs .nav-link { font-size:.82rem; }
     @media (max-width: 767.98px) {
         #modulo-metricas-sistema .metricas-scroll { max-height:none !important; height:auto !important; overflow-y:visible !important; }
     }
@@ -138,8 +137,8 @@ $base = BASE_URL;
 
     <!-- ── Pestañas ── -->
     <div class="card border-0 shadow-sm rounded-3">
-        <div class="card-header bg-white border-bottom pb-0 px-3 pt-2">
-            <ul class="nav nav-tabs border-0" id="met-tabs" role="tablist">
+        <div class="card-header bg-white border-bottom px-3 py-2">
+            <ul class="nav nav-tabs nav-tabs-cmg w-100" id="met-tabs" role="tablist">
                 <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#met-pane-usuarios" data-seccion="usuarios" type="button"><i class="bi bi-people me-1"></i>Usuarios</button></li>
                 <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#met-pane-empresas" data-seccion="empresas" type="button"><i class="bi bi-building me-1"></i>Empresas</button></li>
                 <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#met-pane-documentos" data-seccion="documentos" type="button"><i class="bi bi-files me-1"></i>Documentos</button></li>

@@ -6,7 +6,7 @@ ruta_modulo: modulos/crm_publicaciones
 tipo: modulo
 visibilidad: todos
 etiquetas: publicaciones, publicar, duplicar, copiar publicacion, volver a publicar, respuesta automatica, comenta info, palabra clave, mensaje privado, whatsapp, pedir producto, enlace, link, url, pagina web, tarjeta con link, redes sociales, instagram, linkedin, programar publicacion, calendario de contenidos, calendario editorial, post, posteo, reel, carrusel, historia, biblioteca de medios, imagenes, videos, subir fotos, aprobar publicacion, aprobacion, redactar con ia, inteligencia artificial, hashtags, texto alternativo, estadisticas, metricas, alcance, me gusta, seguidores, resultados, marketing, community manager, crm
-version: 1.4
+version: 1.5
 orden: 17
 estado: activo
 ---
@@ -268,6 +268,7 @@ En la misma ventana se fija el **tope de publicaciones por día** de la empresa
 
 ## Historial de cambios
 
+- **1.5** — Nuevo diseño de las pestañas, igual en todo el sistema.
 - **1.0** — Versión inicial: calendario, lista y biblioteca; Instagram (imagen,
   carrusel, reel) y LinkedIn (perfil y página); aprobación previa; redacción con
   IA; estadísticas y atribución al CRM.

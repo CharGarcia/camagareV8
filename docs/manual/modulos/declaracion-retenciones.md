@@ -6,7 +6,7 @@ ruta_modulo: modulos/declaracion_retenciones
 tipo: modulo
 visibilidad: todos
 etiquetas: cambiar casillero, editar casillero a mano, se pierde el cambio de casillero, retenciones, declaracion de retenciones, formulario 103, renta, impuesto a la renta, empleados, pagar retenciones
-version: 1.3
+version: 1.4
 orden: 20
 estado: activo
 ---
@@ -62,6 +62,7 @@ el periodo no arroja saldo, no hay nada que pagar.
 
 ## Historial de cambios
 
+- **1.4** — Nuevo diseño de las pestañas, igual en todo el sistema.
 - **1.3** (23-12-2026) — **El casillero cambiado a mano ya no se pierde.** Antes, al guardar el cambio la pantalla regeneraba el periodo y volvía el casillero calculado. El cambio queda además en el registro de auditoría.
 - **1.2** — Reabrir revisa primero que ni el egreso de pago ni el asiento estén en un período cerrado. Antes podía anular el egreso y fallar en el asiento, dejando la declaración a medio reabrir.
 - **1.1** — Si una línea de retención no está enlazada al catálogo SRI, su casillero se

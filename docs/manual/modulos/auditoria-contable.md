@@ -6,7 +6,7 @@ ruta_modulo: modulos/auditoria_contable
 tipo: modulo
 visibilidad: admin
 etiquetas: auditoria contable, revisar asientos, documentos sin asiento, descuadres, regenerar contabilidad, hallazgos, monto no coincide, cartera del asiento, diferencia asiento documento, ingresos diferidos, devengo de suscripciones, meses sin devengar, cuadre con el mayor, buscar hallazgo, filtrar hallazgos, filtros, embudo, filtro por origen, filtro por revision, red contable, revisión contable de la red
-version: 1.5
+version: 1.6
 orden: 70
 estado: activo
 ---
@@ -122,6 +122,7 @@ llegan a la empresa en el **Informe** de la solicitud.
 
 ## Historial de cambios
 
+- **1.6** — Nuevo diseño de las pestañas, igual en todo el sistema.
 - **1.5** — La **Red Contable** usa esta detección (sin guardar incidencias) para los hallazgos de una Revisión contable.
 - **1.4** — El buscador del listado pasa al diseño estándar: embudo con filtros (fechas, tipo, origen, revisión, documento, diferencia), filtros fijos en la barra; ya no hace falta escribir `tipo:` u `origen:` a mano.
 - **1.3** — Nuevo hallazgo **Devengo de suscripción**: asiento vs cronograma, meses cumplidos sin devengar y cuadre con el mayor de las cuentas de ingresos diferidos.

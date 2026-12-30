@@ -29,7 +29,6 @@ $cabezaExtra  = '<style>
     .exp-link { cursor: pointer; color: #0d6efd; }
     .exp-link:hover { text-decoration: underline; }
     .exp-nivel-1 td { font-weight: 700; } .exp-nivel-2 td { font-weight: 600; }
-    .nav-tabs .nav-link { font-size: .88rem; }
 </style>';
 require MVC_APP . '/views/publica/red-contadores/_cabecera.php';
 ?>
@@ -44,7 +43,7 @@ require MVC_APP . '/views/publica/red-contadores/_cabecera.php';
 
     <div class="card border-0 shadow-sm">
         <div class="card-header bg-white border-bottom-0 pt-3 px-3">
-            <ul class="nav nav-tabs card-header-tabs" id="exp-tabs" role="tablist">
+            <ul class="nav nav-tabs nav-tabs-cmg w-100" id="exp-tabs" role="tablist">
                 <?php foreach ($ctx['pestanas'] as $i => $p): ?>
                     <li class="nav-item" role="presentation">
                         <button class="nav-link <?= $i === 0 ? 'active' : '' ?>" type="button" data-pestana="<?= $e($p) ?>" role="tab">

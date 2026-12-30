@@ -104,7 +104,7 @@ $attrLabel = 'class="form-label small fw-bold mb-1 d-block text-muted text-upper
     </div>
 </div>
 
-<ul class="nav nav-tabs mb-3" id="ifTabs">
+<ul class="nav nav-tabs nav-tabs-cmg w-100 mb-3" id="ifTabs">
     <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#if-tab-tablero" type="button">Tablero</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#if-tab-clasificacion" type="button">
         Clasificación de Cuentas

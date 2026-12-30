@@ -152,10 +152,10 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 
     <!-- ── Vistas ── -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-        <ul class="nav nav-pills nav-sm gap-1">
-            <li class="nav-item"><button class="nav-link py-1 px-3 active" data-pub-vista="calendario" type="button"><i class="bi bi-calendar3 me-1"></i>Calendario</button></li>
-            <li class="nav-item"><button class="nav-link py-1 px-3" data-pub-vista="lista" type="button"><i class="bi bi-list-ul me-1"></i>Lista</button></li>
-            <li class="nav-item"><button class="nav-link py-1 px-3" data-pub-vista="biblioteca" type="button"><i class="bi bi-images me-1"></i>Biblioteca</button></li>
+        <ul class="nav nav-tabs nav-tabs-cmg">
+            <li class="nav-item"><button class="nav-link active" data-pub-vista="calendario" type="button"><i class="bi bi-calendar3 me-1"></i>Calendario</button></li>
+            <li class="nav-item"><button class="nav-link" data-pub-vista="lista" type="button"><i class="bi bi-list-ul me-1"></i>Lista</button></li>
+            <li class="nav-item"><button class="nav-link" data-pub-vista="biblioteca" type="button"><i class="bi bi-images me-1"></i>Biblioteca</button></li>
         </ul>
         <?php if (!empty($perm['crear'])): ?>
             <button type="button" class="btn btn-primary btn-sm" onclick="PUB.nueva()"><i class="bi bi-plus-lg me-1"></i>Nueva publicación</button>

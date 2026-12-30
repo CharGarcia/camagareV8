@@ -71,7 +71,7 @@
             const activa = a.dataset.vista === vista;
             a.classList.toggle('active', activa);
             const b = a.querySelector('[data-conteo]');
-            if (b) b.className = 'badge rounded-pill ms-1 ' + (activa ? 'bg-white text-primary' : 'bg-secondary bg-opacity-10 text-secondary');
+            if (b) b.className = 'badge rounded-pill ms-1 ' + (activa ? 'bg-primary bg-opacity-10 text-primary' : 'bg-secondary bg-opacity-10 text-secondary');
         });
         buscar(1);
     }

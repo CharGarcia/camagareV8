@@ -15,8 +15,6 @@
     .val-cell { background: #fff; border: 1px solid #bbb; padding: 1px 4px; text-align: right; font-family: 'Courier New', monospace; font-weight: 700; font-size: 0.78rem; flex-grow: 1; min-height: 22px; }
     .sri-table td { padding: 2px 4px !important; vertical-align: middle; border: 1px solid #ccc; font-size: 0.7rem; }
     .sri-table .row-bold { background-color: #f2f2f2; font-weight: 700; }
-    .nav-tabs .nav-link { font-weight: 700; font-size: 0.8rem; color: #555; }
-    .nav-tabs .nav-link.active { color: #0d6efd; border-bottom: 2px solid #0d6efd; }
 
     /* Barra de control: controles compactos y de la misma altura (los -sm de Bootstrap no
        rinden igual entre select, input y botón). */
@@ -115,7 +113,7 @@
              GENERAR envía el formulario con form="…" aunque esté fuera de él. -->
         <div class="card-footer bg-white border-top p-0">
           <div class="cmg-control-card__pie px-2">
-            <ul class="nav nav-tabs border-bottom-0 flex-grow-1 align-self-end tab-pestaña d-none pt-1" id="myTab" role="tablist">
+            <ul class="nav nav-tabs nav-tabs-cmg d-none my-1 me-auto" id="myTab" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link active" id="resumen-tab" data-bs-toggle="tab" data-bs-target="#resumen" type="button" role="tab">Resumen 104</button>
                 </li>

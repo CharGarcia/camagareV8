@@ -33,8 +33,6 @@ $esSoc = $ctx['tipo'] === 'soc';
     .renta-tabla td.val { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
     .renta-tabla .nota { color:#6c757d; font-size:.68rem; }
     .renta-tabla input.renta-edit { width:120px; text-align:right; height:24px; font-size:.75rem; padding:0 6px; display:inline-block; }
-    .nav-tabs .nav-link { font-weight:700; font-size:.78rem; color:#555; }
-    .nav-tabs .nav-link.active { color:#0d6efd; border-bottom:2px solid #0d6efd; }
     .renta-kpi { font-size:1rem; }
     .renta-cuentas { color:#6c757d; font-size:.7rem; }
     @media (max-width: 767.98px) {
@@ -183,7 +181,7 @@ $esSoc = $ctx['tipo'] === 'soc';
     </div>
 
     <!-- ── Resultado ── -->
-    <ul class="nav nav-tabs border-bottom-0 flex-grow-1" id="renta-tabs" role="tablist">
+    <ul class="nav nav-tabs nav-tabs-cmg w-100 mb-2" id="renta-tabs" role="tablist">
         <li class="nav-item" role="presentation">
             <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-liquidacion" type="button" role="tab"><i class="bi bi-calculator me-1"></i>Liquidación del impuesto</button>
         </li>
@@ -205,7 +203,7 @@ $esSoc = $ctx['tipo'] === 'soc';
         </li>
     </ul>
 
-    <div class="tab-content border bg-white rounded-bottom shadow-sm" id="renta-tab-content">
+    <div class="tab-content border bg-white rounded shadow-sm" id="renta-tab-content">
         <div class="tab-pane fade show active" id="tab-liquidacion" role="tabpanel">
             <div class="renta-scroll">
                 <table class="table table-sm table-hover mb-0 renta-tabla">

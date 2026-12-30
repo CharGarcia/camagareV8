@@ -45,7 +45,7 @@ $claseFlash = ['success' => 'alert-success', 'warning' => 'alert-warning', 'erro
         </div>
     <?php endif; ?>
 
-    <ul class="nav nav-tabs mb-3" role="tablist">
+    <ul class="nav nav-tabs nav-tabs-cmg w-100 mb-3" role="tablist">
         <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#crmc-canales" type="button"><i class="bi bi-instagram me-1"></i>Canales</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#crmc-asistente" type="button" id="crmc-tab-asistente"><i class="bi bi-robot me-1"></i>Asistente virtual</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#crmc-embudos" type="button"><i class="bi bi-funnel me-1"></i>Embudos y etapas</button></li>
