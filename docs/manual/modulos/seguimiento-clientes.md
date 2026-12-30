@@ -6,7 +6,7 @@ ruta_modulo: modulos/seguimiento-clientes
 tipo: modulo
 visibilidad: superadmin
 etiquetas: postventa, post venta, llamadas, encuesta, satisfacción, satisfaccion, calificación, nps, asesor, referidos, comisión, recomendar, sugerencias, guion, llamar clientes, fidelización
-version: 1.1
+version: 1.2
 orden: 31
 estado: activo
 ---
@@ -18,8 +18,17 @@ vende el sistema.
 ## Qué es y para qué sirve
 
 El sistema arma una lista de **a quién llamar**, muestra al asesor **qué decir**
-y guarda las respuestas, los problemas y las sugerencias. Tiene tres listados:
-**Llamadas**, **Pendientes** y **Referidos**.
+y guarda las respuestas, los problemas y las sugerencias.
+
+Los tres botones de arriba a la derecha abren tres listados distintos:
+
+| Botón | Qué muestra | Cómo se llena |
+|---|---|---|
+| **Llamadas** | Clientes por llamar e historial | Solo, cuando a un cliente le toca una llamada |
+| **Pendientes** | Problemas y sugerencias por resolver | Solo, al guardar un formulario con un problema o una sugerencia |
+| **Referidos** | Personas recomendadas y comisiones | Al registrar a la persona que recomendó un cliente |
+
+Mientras no haya llamadas hechas, **Pendientes** y **Referidos** salen vacíos.
 
 El asesor ve el nombre, el teléfono, el correo y cuánto usa el sistema cada
 cliente. No ve sus ventas, su contabilidad ni sus documentos.
@@ -133,5 +142,6 @@ La configuración, las preguntas y las comisiones son de los niveles 2 y 3.
 
 ## Historial de cambios
 
+- **1.2** — Cada listado muestra su nombre, qué contiene y cómo se llena.
 - **1.1** — El botón Configuración pasa junto a Excel.
 - **1.0** — Versión inicial.

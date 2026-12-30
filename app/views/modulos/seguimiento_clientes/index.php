@@ -79,7 +79,9 @@ $filtros = match ($seccion) {
 <?= PreferenciasHelper::renderEstilosColumnasOcultas($vistaConfig) ?>
 
 <div class="seg-header d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <h5 class="mb-0 fw-bold"><i class="bi bi-telephone-outbound"></i> <?= $h($titulo) ?></h5>
+    <h5 class="mb-0 fw-bold"><i class="bi <?= $def['icono'] ?>"></i> <?= $h($titulo . ': ' . $def['titulo']) ?>
+        <small class="d-block fw-normal text-muted mt-1" style="font-size:.8rem"><?= $h($def['ayuda']) ?></small>
+    </h5>
     <div class="btn-group btn-group-sm">
         <?php foreach (SEG::SECCIONES as $k => $s): ?>
             <a class="btn <?= $k === $seccion ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= $h($urlBase . ($s['accion'] !== '' ? '/' . $s['accion'] : '')) ?>"><i class="bi <?= $s['icono'] ?> me-1"></i><?= $h($s['titulo']) ?></a>

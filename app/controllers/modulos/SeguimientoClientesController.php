@@ -23,10 +23,12 @@ use App\Services\modulos\SeguimientoClientesService;
  */
 class SeguimientoClientesController extends BaseModuloController
 {
-    /** seccion => título, ícono, pestañas (vista => etiqueta), columnas (clave => etiqueta) y orden de fábrica. */
+    /** seccion => título, ícono, ayuda (qué muestra), vacio (cómo se llena), pestañas (vista => etiqueta), columnas (clave => etiqueta) y orden de fábrica. */
     public const SECCIONES = [
         'llamadas' => [
             'titulo' => 'Llamadas', 'icono' => 'bi-telephone', 'accion' => '',
+            'ayuda' => 'Clientes a los que hay que llamar y el historial de las llamadas hechas.',
+            'vacio' => 'Los clientes entran solos a «Por llamar» cuando les toca una llamada.',
             'vistas' => ['por_llamar' => 'Por llamar', 'programadas' => 'Programadas', 'enviados' => 'Formulario enviado',
                          'videos' => 'Preguntar por el video', 'historial' => 'Historial', 'todos' => 'Todos'],
             'columnas' => ['fecha' => 'Fecha', 'empresa' => 'Cliente', 'contacto' => 'Contacto', 'telefono' => 'Teléfono', 'etapa' => 'Motivo',
@@ -36,6 +38,8 @@ class SeguimientoClientesController extends BaseModuloController
         ],
         'pendientes' => [
             'titulo' => 'Pendientes', 'icono' => 'bi-list-check', 'accion' => 'pendientes',
+            'ayuda' => 'Problemas y sugerencias que dijeron los clientes, para resolverlos y avisarles.',
+            'vacio' => 'Los pendientes se crean solos cuando un cliente cuenta un problema o una sugerencia en el formulario.',
             'vistas' => ['abiertos' => 'Abiertos', 'por_avisar' => 'Falta avisar al cliente', 'cerrados' => 'Cerrados', 'todos' => 'Todos'],
             'columnas' => ['fecha' => 'Fecha', 'empresa' => 'Cliente', 'contacto' => 'Contacto', 'tipo' => 'Tipo', 'modulo' => 'Módulo',
                            'motivo' => 'Motivo', 'detalle' => 'Detalle', 'grave' => 'Grave', 'estado' => 'Estado',
@@ -44,6 +48,8 @@ class SeguimientoClientesController extends BaseModuloController
         ],
         'referidos' => [
             'titulo' => 'Referidos', 'icono' => 'bi-people', 'accion' => 'referidos',
+            'ayuda' => 'Personas que recomendaron los clientes y la comisión que les corresponde.',
+            'vacio' => 'Los referidos aparecen cuando un cliente recomienda a alguien.',
             'vistas' => ['en_curso' => 'En curso', 'por_pagar' => 'Comisión por pagar', 'cerrados' => 'Cerrados', 'todos' => 'Todos'],
             'columnas' => ['fecha' => 'Fecha', 'refiere' => 'Recomienda', 'empresa' => 'Su empresa', 'nombre' => 'Referido', 'telefono' => 'Teléfono',
                            'estado' => 'Estado', 'vence' => 'Vence', 'base' => 'Primer pago sin IVA', 'comision' => 'Comisión', 'pagada' => 'Pagada'],
@@ -490,7 +496,7 @@ class SeguimientoClientesController extends BaseModuloController
         $cols = count(self::SECCIONES[$seccion]['columnas']) + ($marca ? 1 : 0);
         if ($rows === []) {
             return '<tr><td colspan="' . $cols . '" class="text-center py-5 text-muted"><i class="bi ' . self::SECCIONES[$seccion]['icono']
-                . ' fs-3 d-block mb-2"></i>No hay registros en esta lista.</td></tr>';
+                . ' fs-3 d-block mb-2"></i>No hay registros en esta lista.<div class="small mt-1">' . self::SECCIONES[$seccion]['vacio'] . '</div></td></tr>';
         }
         $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
         $chip = static fn (string $t, string $c): string => ' <span class="badge bg-' . $c . ' bg-opacity-10 text-' . $c . '">' . $t . '</span>';
